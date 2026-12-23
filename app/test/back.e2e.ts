@@ -41,6 +41,16 @@ try {
   await page.waitForTimeout(1500);
   await page.keyboard.press("Enter"); // первое нажатие только возвращает звук
   check("и после перезагрузки страницы", (await back()) === "/tv menu", await mode());
+  // Доска с кодом поверх эфира: открыли и забыли
+  const pad = () => page.evaluate(() => document.getElementById("pad")!.classList.contains("on"));
+  await page.clock.install();
+  await page.keyboard.press("q");
+  await page.clock.runFor(500);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowDown");
+  const opened = await pad();
+  await page.clock.runFor(61_000);
+  check("забытая доска с кодом прячется сама", opened && !(await pad()), opened);
 } finally {
   await browser.close();
   server.kill();

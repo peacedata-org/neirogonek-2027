@@ -113,7 +113,14 @@ function openPad(on: boolean) {
   $("pad").classList.toggle("on", on);
   if (on) drawTyped();
 }
+let idlePad: ReturnType<typeof setTimeout> | undefined;
+/** Открыли случайно и забыли: посреди эфира доска прячется сама, с телефона её не закрыть */
+const forgetPad = () => {
+  clearTimeout(idlePad);
+  idlePad = setTimeout(() => S && S.on && openPad(false), 60_000);
+};
 function drawTyped() {
+  forgetPad();
   const dots = (from: number, n: number) => `${typed.slice(from, from + n)}${"·".repeat(n)}`.slice(0, n);
   write(child("slots", 0), `${dots(0, 3)} ${dots(3, 3)}`);
   write(child("slots", 1), `пароль ${dots(6, 4)}`);
@@ -702,6 +709,7 @@ function show(p: View) {
   // Невидимые пробелы: длинный адрес переносится по точкам
   const address = `${p.home ?? location.host}/remote`.replace(".dorblu", ".\u200bdorblu").replace("/", "\u200b/");
   for (const e of all(".codes")) write(e, codes);
+  if (old && p.on && old.mode !== p.mode) openPad(false);
   if (old && !old.on && p.on) openPad(false);
   text!.textContent = ready
     ? demo
