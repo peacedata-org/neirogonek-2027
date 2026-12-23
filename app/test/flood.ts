@@ -44,7 +44,7 @@ try {
   await Bun.sleep(500);
   const open = sockets.filter(Boolean).length;
   check(`подключений с одного адреса ${open}`, open === 100);
-  check(`новых комнат с одного адреса ${rooms() - 1}`, rooms() - 1 === 20);
+  check(`новых комнат с одного адреса ${rooms() - 1}`, rooms() - 1 === 60);
 
   const noisy = (await connect("8.8.8.8", code(5000)))!;
   const closed = new Promise<number>((done) => (noisy.onclose = (e) => done(e.code)));

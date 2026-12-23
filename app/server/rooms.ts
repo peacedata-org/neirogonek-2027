@@ -84,6 +84,15 @@ const STAGES: Record<Stage, string> = {
 type Known = { code: string; pin: string; who: string; at: number; on: boolean; tvs: number };
 const print = (ip: string) => Bun.hash(`вечер ${ip}`).toString(36);
 
+/** Беда в одной комнате не должна ронять эфир остальным: пишем в журнал и живём дальше */
+function safely(where: string, work: () => void) {
+  try {
+    work();
+  } catch (e) {
+    journal.note("error", where, e, placeOf(e));
+  }
+}
+
 export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
@@ -113,7 +122,7 @@ export class Rooms {
     setInterval(() => {
       for (const room of this.rooms.values())
         room.then(
-          (r) => r.tick(),
+          (r) => safely("Полночь", () => r.tick()),
           () => {},
         );
     }, 1000);
@@ -235,7 +244,8 @@ export class Rooms {
   }
 
   async message(ws: Socket, text: string) {
-    (await this.rooms.get(ws.data.room)?.catch(() => null))?.receive(ws, text);
+    const room = await this.rooms.get(ws.data.room)?.catch(() => null);
+    safely("Сообщение", () => room?.receive(ws, text));
   }
 }
 
@@ -425,7 +435,7 @@ class Room {
       this.show.s.own = this.show.s.own.filter((q) => q.id !== m.drop);
       this.asked = this.asked.filter((x) => x.id !== m.drop || x.state === "wait");
       this.publish();
-    } else if ("part" in m && Object.hasOwn(this.parts, m.part)) {
+    } else if ("part" in m && typeof m.part === "string" && Object.hasOwn(this.parts, m.part)) {
       const before = this.show.script;
       const had = this.show.moment;
       if (!this.parts[m.part].receive(m.data, ws.data.me)) return;
@@ -782,13 +792,17 @@ class Room {
   private save() {
     const { known } = this;
     if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
-    writeJson(this.file, {
-      ...this.show.s,
-      code: known?.code,
-      who: known?.who,
-      facts: this.facts,
-      parts: this.saved(),
-    });
+    // Кончилось место на диске: эфир идёт дальше, просто без записи
+    safely("Файл вечера", () =>
+      writeJson(this.file, {
+        ...this.show.s,
+        code: known?.code,
+        pin: known?.pin,
+        who: known?.who,
+        facts: this.facts,
+        parts: this.saved(),
+      }),
+    );
   }
 
   private saved() {

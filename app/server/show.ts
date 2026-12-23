@@ -38,6 +38,8 @@ const TWICE = 2500;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
+/** Телевизор присылает что угодно: берём только настоящее время */
+const seconds = (x: unknown) => (typeof x === "number" && x > 0 && x < 86_400 ? round(x) : 0);
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд. */
@@ -679,8 +681,8 @@ export class Show {
       }
       return true;
     }
-    this.s.pos = round(Number(r.pos) || 0);
-    this.s.dur = round(Number(r.dur) || 0);
+    this.s.pos = seconds(r.pos);
+    this.s.dur = seconds(r.dur);
     if (!r.near || !line || this.s.intro || !this.between) return false;
     this.say(line, true);
     this.s.since = -1; // эта песня ещё не кончилась
