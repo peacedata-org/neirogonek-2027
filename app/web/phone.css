@@ -156,6 +156,9 @@ html.pinned {
 .solo .acts {
   margin-bottom: 8px;
 }
+.solo #hush {
+  width: auto;
+}
 #has {
   display: flex;
   align-items: center;

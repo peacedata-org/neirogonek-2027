@@ -921,17 +921,38 @@ input::placeholder {
   gap: 12px;
   margin: 14px 0;
 }
-.drv > span:not(.ava) {
+.who {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 7px;
+  background: none;
+  text-align: left;
+}
+.drv span:not(.ava) {
+  min-width: 0;
+}
+#hush {
+  flex: none;
+  width: 84px;
+  min-height: 72px;
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+#hush .ic {
+  display: block;
+  margin: 0 auto 3px;
 }
 .drv b {
   font-weight: 600;
 }
-.drv > span > b {
+.drv span > b {
   display: block;
   font-size: 16px;
-  white-space: nowrap;
 }
 .ava i {
   position: absolute;
@@ -947,20 +968,10 @@ input::placeholder {
   white-space: nowrap;
   box-shadow: 0 1px 5px #0003;
 }
-.num {
-  border: 2px solid currentColor;
-  border-radius: 8px;
-  padding: 4px 6px;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.num b {
-  font-size: 14px;
-  margin: 0 2px;
-}
 .acts {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .acts button {

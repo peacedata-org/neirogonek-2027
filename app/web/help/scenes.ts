@@ -484,9 +484,14 @@ const SCENES: Record<string, Step[]> = {
   ],
   hush: [
     { text: "Аркадий разговорился. Откройте «Музыка»", tv: "said", at: tab("music") },
-    { text: "Нажмите «Тихо!»", tv: "said", at: "#hush", make: (p) => p.open("music") },
-    { text: "Замолчал. Чтобы не болтал и дальше, выключите «Разговорчивый водитель»", tv: "clip", at: "#talks" },
-    { text: "Между песнями теперь тихо", tv: "clip", make: (p) => p.press("#talks", false) },
+    { text: "Нажмите «Аркадий, тихо!»", tv: "said", at: "#hush", make: (p) => p.open("music") },
+    {
+      text: "Замолчал, и между песнями тихо. Соскучились? Нажмите ещё раз",
+      tv: "clip",
+      at: "#hush",
+      make: (p) => (p.press("#hush"), p.press("#talks", false)),
+    },
+    { text: "Снова болтает", tv: "clip", make: (p) => (p.press("#hush", false), p.press("#talks")) },
   ],
   memory: [
     {

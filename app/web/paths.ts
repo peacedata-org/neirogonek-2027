@@ -91,7 +91,10 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       how: "Как унять Аркадия",
       // На самом телефоне вместо плеера в игре стоят её кнопки
       song: solo,
-      steps: [player, { at: "#hush", name: "Тихо!", text: "Нажмите «Тихо!», и он замолчит" }],
+      steps: [
+        player,
+        { at: "#hush", name: "Аркадий, тихо!", text: "Нажмите, и он замолчит. Ещё раз: снова заговорит" },
+      ],
     },
     facts: early("Что он помнит", ...host, { at: "#facts, #memo", name: "Память", text: "Крестик стирает запись" }),
     whisper: early("Как прошептать", ...host, {

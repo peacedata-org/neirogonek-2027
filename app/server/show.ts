@@ -641,9 +641,12 @@ export class Show {
         return true;
       case "mute":
       case "kar":
-      case "talks":
       case "qr":
         s[a] = !s[a];
+        return true;
+      case "talks":
+        s.talks = !s.talks;
+        if (!s.talks) this.quiet(); // «Аркадий, тихо!»: замолкает на полуслове
         return true;
       case "play":
         s.paused = !s.paused;
