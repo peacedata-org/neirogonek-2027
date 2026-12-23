@@ -151,7 +151,8 @@ export function watcher(folder: string, stall = TIMES.stall, max = HEAVY) {
 
 /** Сам файл кладёт в folder/clip.mp4, субтитры рядом. Без прокси, аккаунтов и обходов. */
 const download: Download = async (link, folder, signal, report) => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/_proxy$/i.test(k)));
+  // Загрузчику чужих роликов незачем знать наши ключи и адреса
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/_proxy$|KEY|PASS|TOKEN|_URL$/i.test(k)));
   const base = ["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings"];
   base.push("--no-playlist", "--js-runtimes", "node", "--use-extractors", "default,-generic");
   base.push("--socket-timeout", "20", "--retries", "2", "--fragment-retries", "3", "--max-filesize", "200M");

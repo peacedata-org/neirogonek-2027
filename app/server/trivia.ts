@@ -17,7 +17,12 @@ export class Trivia {
     this.db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 2000;
       CREATE TABLE IF NOT EXISTS told (room TEXT, song TEXT, fact TEXT, at INTEGER, PRIMARY KEY (room, song, fact)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS told_at ON told (at);`);
-    this.db.query("DELETE FROM told WHERE at < ?").run(Date.now() - KEEP * 24 * 3600_000);
+    this.sweep();
+    // Сервер работает месяцами без перезапуска, а срок обещан на странице /privacy
+    setInterval(() => this.sweep(), 24 * 3600_000).unref();
+  }
+  sweep(now = Date.now()) {
+    this.db.query("DELETE FROM told WHERE at < ?").run(now - KEEP * 24 * 3600_000);
   }
 
   /** Факт, которого в этой комнате ещё не слышали. Рассказаны все: самый давний. */

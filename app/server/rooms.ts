@@ -1,5 +1,6 @@
 /** Комнаты: один телевизор, свой эфир, свои пульты. Живут в памяти, пока кто-то подключён, и в файлах трое суток. */
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { ServerWebSocket } from "bun";
 import {
   type Command,
@@ -86,7 +87,6 @@ const STAGES: Record<Stage, string> = {
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
 type Known = { code: string; pin: string; who: string; at: number; on: boolean; tvs: number };
-const print = (ip: string) => Bun.hash(`вечер ${ip}`).toString(36);
 
 /** Беда в одной комнате не должна ронять эфир остальным: пишем в журнал и живём дальше */
 function safely(where: string, work: () => void) {
@@ -97,10 +97,24 @@ function safely(where: string, work: () => void) {
   }
 }
 
+/** Тайная добавка живёт в своём файле рядом с вечерами */
+function saltOf(file: string) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    const salt = crypto.randomUUID() + crypto.randomUUID();
+    safely("Соль", () => writeFileSync(file, salt, { mode: 0o600 }));
+    return salt;
+  }
+}
+
 export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
   private live = new Map<string, Room>();
+  private salt: string;
+  /** Отпечаток адреса. Всех адресов в мире немного, поэтому без тайной добавки его можно было бы раскрыть перебором */
+  private print = (ip: string) => createHmac("sha256", this.salt).update(ip).digest("base64url").slice(0, 16);
 
   constructor(
     private songs: Song[],
@@ -113,6 +127,7 @@ export class Rooms {
     private midnight: Midnight,
   ) {
     mkdirSync(dir, { recursive: true });
+    this.salt = saltOf(`${dir}/../salt`);
     this.sweep();
     for (const f of readdirSync(dir)) {
       try {
@@ -154,7 +169,7 @@ export class Rooms {
   }
   /** С этого адреса сегодня уже был эфир. За одним адресом бывают разные семьи, поэтому сам вечер не выдаём */
   seen(ip: string) {
-    const who = print(ip);
+    const who = this.print(ip);
     return [...this.known.values()].some((k) => k.who === who && k.on && Date.now() - k.at < 24 * 3600_000);
   }
   private remember(id: string, ip: string) {
@@ -164,7 +179,7 @@ export class Rooms {
     const taken = new Set([...this.known.values()].map((k) => k.code));
     let code = digits(6);
     while (taken.has(code)) code = digits(6);
-    const fresh = { code, pin: digits(4), who: print(ip), at: Date.now(), on: false, tvs: 0 };
+    const fresh = { code, pin: digits(4), who: this.print(ip), at: Date.now(), on: false, tvs: 0 };
     this.known.set(id, fresh);
     return fresh;
   }
