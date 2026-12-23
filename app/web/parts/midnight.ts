@@ -4,6 +4,7 @@ import type { View } from "../../shared.ts";
 import { now } from "../time.ts";
 import { local, zone } from "../zone.ts";
 import "./midnight-remote.css";
+import { TOWER } from "./tower.ts";
 
 const ABOUT: Record<Choice, string> = {
   bells: "Поздравит Аркадий, часы пробьют на экране",
@@ -64,5 +65,29 @@ export function mount(root: HTMLElement, act: (a: string, x?: string | number) =
       $("[data-k=zone]").textContent = `На телефоне ${hhmm(new Date(now()))}. Поставить на экране это же время`;
     $("[data-k=off]").hidden = !on;
     $("[data-k=try]").hidden = on || e.drill || !p.on || p.mode === "tv";
+  };
+}
+
+/** Большая плитка на первой вкладке: обращение президента и куранты одним нажатием */
+export function mountTile(tile: HTMLButtonElement, act: (a: string, x?: string | number) => void) {
+  tile.id = "eve-tile";
+  tile.innerHTML = `${TOWER}<span><time>23:55</time><b>Президент и куранты</b><small></small></span><i class="sw"></i>`;
+  tile.onclick = () => act("eve", tile.ariaPressed === "true" ? "bells" : "show");
+  return (p: View) => {
+    const e = p.midnight;
+    tile.hidden = !e;
+    if (!e) return;
+    const choice = p.eve ?? DEFAULT;
+    tile.disabled = midnightOn(p);
+    tile.ariaPressed = String(choice === "show");
+    tile.querySelector("small")!.textContent = tile.disabled
+      ? "Идёт прямо сейчас"
+      : choice === "show"
+        ? e.rec && !e.rec.test
+          ? "Включено, запись готова"
+          : "Включено. Запись появится 31 декабря"
+        : choice === "tv"
+          ? "Выключено: в полночь эфир молчит"
+          : "Выключено: будут Аркадий и наши часы";
   };
 }

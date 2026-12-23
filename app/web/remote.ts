@@ -4,7 +4,7 @@ import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
-import { midnightOn, mount as mountMidnight } from "./parts/midnight.ts";
+import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
 import { moodArt, MOODS } from "./moods.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
@@ -603,6 +603,9 @@ drawDeal();
 const midnight = document.createElement("section");
 $("teach").after(midnight);
 const drawMidnight = mountMidnight(midnight, act);
+const tile = document.createElement("button");
+$("start").after(tile);
+const drawTile = mountTile(tile, act);
 function show(p: View) {
   const old = S;
   S = p;
@@ -625,6 +628,7 @@ function show(p: View) {
   }
   drawHome(p);
   drawMidnight(p);
+  drawTile(p);
   drawPad(p, old);
   // Эфир уже идёт: нужен пульт, а не список игр
   if (!old && p.on) open("screen");

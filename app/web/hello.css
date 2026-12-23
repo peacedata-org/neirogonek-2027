@@ -754,6 +754,23 @@ article p {
   max-width: 62ch;
   margin-top: 10px;
 }
+.tower {
+  grid-column: 1/-1;
+  width: min(100%, 132vh);
+  margin-top: 14px;
+  height: clamp(240px, 34vw, 460px);
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(#061d47, #123f8f);
+}
+.tower svg {
+  display: block;
+  height: clamp(220px, 32vw, 430px);
+  width: auto;
+  overflow: visible;
+}
 article > [data-toon] {
   grid-column: 1/-1;
   width: min(100%, 132vh);
