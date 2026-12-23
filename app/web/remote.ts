@@ -27,6 +27,7 @@ const demo = location.hash.startsWith("#demo-");
 const given = location.hash.slice(demo ? 6 : 1);
 /** Весь вечер на одном телефоне: эфир сверху, пульт под ним. Всё, чем он отличается, лежит в phone.ts */
 const solo = location.pathname === "/m";
+if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
 let phone: Phone | undefined;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
 const before = demo || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
