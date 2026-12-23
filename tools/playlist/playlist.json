@@ -1,5 +1,5 @@
 {
-  "savedAt": "2026-12-23T03:08:22.936Z",
+  "savedAt": "2026-12-23T18:06:56.312Z",
   "songs": [
     {
       "id": "Людмила Гурченко — Пять минут",
@@ -441,6 +441,24 @@
       "category": "ng",
       "vote": "yes",
       "video": "V3EYjVPRClU"
+    },
+    {
+      "id": "Майя Кристалинская — А снег идёт",
+      "year": 1961,
+      "artist": "Майя Кристалинская",
+      "title": "А снег идёт",
+      "category": "ng",
+      "vote": "no",
+      "video": "6DKRstqSDOM"
+    },
+    {
+      "id": "Верасы — Завируха",
+      "year": 1982,
+      "artist": "Верасы",
+      "title": "Завируха",
+      "category": "ng",
+      "vote": "yes",
+      "video": "ulD11vKEXOo"
     },
     {
       "id": "Алла Пугачёва — Всё могут короли",
@@ -2567,6 +2585,1788 @@
       "video": "atj5m6E_Cjs"
     },
     {
+      "id": "Владимир Трошин — Подмосковные вечера",
+      "year": 1956,
+      "artist": "Владимир Трошин",
+      "title": "Подмосковные вечера",
+      "category": "ru",
+      "vote": "no",
+      "video": "7F4aC2elEp0"
+    },
+    {
+      "id": "Муслим Магомаев — Лучший город Земли",
+      "year": 1964,
+      "artist": "Муслим Магомаев",
+      "title": "Лучший город Земли",
+      "category": "ru",
+      "vote": "yes",
+      "video": "GPrWON4vCzQ"
+    },
+    {
+      "id": "Эдуард Хиль — Как провожают пароходы",
+      "year": 1964,
+      "artist": "Эдуард Хиль",
+      "title": "Как провожают пароходы",
+      "category": "ru",
+      "vote": "no",
+      "video": "5C4bivr_ieg"
+    },
+    {
+      "id": "Эдуард Хиль — Я очень рад, ведь я, наконец, возвращаюсь домой (Трололо)",
+      "year": 1966,
+      "artist": "Эдуард Хиль",
+      "title": "Я очень рад, ведь я, наконец, возвращаюсь домой (Трололо)",
+      "category": "ru",
+      "vote": "yes",
+      "video": "j-DSP2hhJoA"
+    },
+    {
+      "id": "Юрий Никулин — Песня про зайцев",
+      "year": 1967,
+      "artist": "Юрий Никулин",
+      "title": "Песня про зайцев",
+      "category": "ru",
+      "vote": "yes",
+      "video": "XkDQ8YOQAVA"
+    },
+    {
+      "id": "Муслим Магомаев — Луч солнца золотого",
+      "year": 1968,
+      "artist": "Муслим Магомаев",
+      "title": "Луч солнца золотого",
+      "category": "ru",
+      "vote": "yes",
+      "video": "aTkfgOPDjq0"
+    },
+    {
+      "id": "Андрей Миронов — Остров невезения",
+      "year": 1968,
+      "artist": "Андрей Миронов",
+      "title": "Остров невезения",
+      "category": "ru",
+      "vote": "yes",
+      "video": "goFIxxWru78"
+    },
+    {
+      "id": "Валерий Ободзинский — Восточная песня",
+      "year": 1969,
+      "artist": "Валерий Ободзинский",
+      "title": "Восточная песня",
+      "category": "ru",
+      "vote": "no",
+      "video": "UhRrQtecbj4"
+    },
+    {
+      "id": "Песняры — Косил Ясь конюшину",
+      "year": 1971,
+      "artist": "Песняры",
+      "title": "Косил Ясь конюшину",
+      "category": "ru",
+      "vote": "yes",
+      "video": "muPzgpf9Y-g"
+    },
+    {
+      "id": "Муслим Магомаев — Свадьба",
+      "year": 1971,
+      "artist": "Муслим Магомаев",
+      "title": "Свадьба",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Nzn3b8VoKRI"
+    },
+    {
+      "id": "Самоцветы — Не надо печалиться",
+      "year": 1973,
+      "artist": "Самоцветы",
+      "title": "Не надо печалиться",
+      "category": "ru",
+      "vote": "yes",
+      "video": "kMsGWheAhEc"
+    },
+    {
+      "id": "Весёлые ребята — Как прекрасен этот мир",
+      "year": 1973,
+      "artist": "Весёлые ребята",
+      "title": "Как прекрасен этот мир",
+      "category": "ru",
+      "vote": "no",
+      "video": "eGowJZ_5PoU"
+    },
+    {
+      "id": "Весёлые ребята — На чём стоит любовь",
+      "year": 1971,
+      "artist": "Весёлые ребята",
+      "title": "На чём стоит любовь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "1m0jxaqECH8"
+    },
+    {
+      "id": "Самоцветы — Мой адрес — Советский Союз",
+      "year": 1973,
+      "artist": "Самоцветы",
+      "title": "Мой адрес — Советский Союз",
+      "category": "ru",
+      "vote": "yes",
+      "video": "tf_2ytc9CW0"
+    },
+    {
+      "id": "Алла Пугачёва — Арлекино",
+      "year": 1975,
+      "artist": "Алла Пугачёва",
+      "title": "Арлекино",
+      "category": "ru",
+      "vote": "yes",
+      "video": "itzde0VrzFU"
+    },
+    {
+      "id": "Сергей Никитин — Если у вас нету тёти",
+      "year": 1975,
+      "artist": "Сергей Никитин",
+      "title": "Если у вас нету тёти",
+      "category": "ru",
+      "vote": "yes",
+      "video": "7lR9nDzLKXE"
+    },
+    {
+      "id": "Песняры — Беловежская пуща",
+      "year": 1975,
+      "artist": "Песняры",
+      "title": "Беловежская пуща",
+      "category": "ru",
+      "vote": "yes",
+      "video": "zld7kWdAQgk"
+    },
+    {
+      "id": "Песняры — Вологда",
+      "year": 1976,
+      "artist": "Песняры",
+      "title": "Вологда",
+      "category": "ru",
+      "vote": "no",
+      "video": "90KiaZWqOIg"
+    },
+    {
+      "id": "Валерий Ободзинский — Эти глаза напротив",
+      "year": 1976,
+      "artist": "Валерий Ободзинский",
+      "title": "Эти глаза напротив",
+      "category": "ru",
+      "vote": "no",
+      "video": "qF9xhtpuWSQ"
+    },
+    {
+      "id": "София Ротару — Червона рута",
+      "year": 1976,
+      "artist": "София Ротару",
+      "title": "Червона рута",
+      "category": "ru",
+      "vote": "no",
+      "video": "iN3HsCawDMQ"
+    },
+    {
+      "id": "Лев Лещенко — Соловьиная роща",
+      "year": 1976,
+      "artist": "Лев Лещенко",
+      "title": "Соловьиная роща",
+      "category": "ru",
+      "vote": "yes",
+      "video": "UzIag8oqM0k"
+    },
+    {
+      "id": "Андрей Миронов — Бабочка крылышками бяк-бяк-бяк-бяк",
+      "year": 1978,
+      "artist": "Андрей Миронов",
+      "title": "Бабочка крылышками бяк-бяк-бяк-бяк",
+      "category": "ru",
+      "vote": "no",
+      "video": "3Hf7lODoKvs"
+    },
+    {
+      "id": "Сергей и Татьяна Никитины — Александра",
+      "year": 1976,
+      "artist": "Сергей и Татьяна Никитины",
+      "title": "Александра",
+      "category": "ru",
+      "vote": "yes",
+      "video": "To1rRx3sAas"
+    },
+    {
+      "id": "Алла Пугачёва — Куда уходит детство",
+      "year": 1976,
+      "artist": "Алла Пугачёва",
+      "title": "Куда уходит детство",
+      "category": "ru",
+      "vote": "yes",
+      "video": "3_9VSYbstYI"
+    },
+    {
+      "id": "Михаил Боярский — Песня мушкетёров",
+      "year": 1978,
+      "artist": "Михаил Боярский",
+      "title": "Песня мушкетёров",
+      "category": "ru",
+      "vote": "yes",
+      "video": "DuWQ3ROO72M"
+    },
+    {
+      "id": "Алла Пугачёва — Поднимись над суетой",
+      "year": 1979,
+      "artist": "Алла Пугачёва",
+      "title": "Поднимись над суетой",
+      "category": "ru",
+      "vote": "no",
+      "video": "10Tysxo_h-U"
+    },
+    {
+      "id": "Машина времени — Поворот",
+      "year": 1979,
+      "artist": "Машина времени",
+      "title": "Поворот",
+      "category": "ru",
+      "vote": "yes",
+      "video": "pz97EyhDibU"
+    },
+    {
+      "id": "Воскресение — Кто виноват",
+      "year": 1979,
+      "artist": "Воскресение",
+      "title": "Кто виноват",
+      "category": "ru",
+      "vote": "yes",
+      "video": "qfNpIlmwSvI"
+    },
+    {
+      "id": "Алла Пугачёва — Маэстро",
+      "year": 1980,
+      "artist": "Алла Пугачёва",
+      "title": "Маэстро",
+      "category": "ru",
+      "vote": "no",
+      "video": "m0cDlaH9gG4"
+    },
+    {
+      "id": "Лев Лещенко и Татьяна Анциферова — До свиданья, Москва",
+      "year": 1980,
+      "artist": "Лев Лещенко и Татьяна Анциферова",
+      "title": "До свиданья, Москва",
+      "category": "ru",
+      "vote": "yes",
+      "video": "tev6V35jyxU"
+    },
+    {
+      "id": "Михаил Боярский — Рыжий конь",
+      "year": 1980,
+      "artist": "Михаил Боярский",
+      "title": "Рыжий конь",
+      "category": "ru",
+      "vote": "no",
+      "video": "r5OUlNSa4Gs"
+    },
+    {
+      "id": "Юрий Антонов — Двадцать лет спустя",
+      "year": 1980,
+      "artist": "Юрий Антонов",
+      "title": "Двадцать лет спустя",
+      "category": "ru",
+      "vote": "no",
+      "video": "XQbC19ugROo"
+    },
+    {
+      "id": "Юрий Антонов — Зеркало",
+      "year": 1981,
+      "artist": "Юрий Антонов",
+      "title": "Зеркало",
+      "category": "ru",
+      "vote": "no",
+      "video": "UMbuiQ5x368"
+    },
+    {
+      "id": "Алла Пугачёва — Старинные часы",
+      "year": 1982,
+      "artist": "Алла Пугачёва",
+      "title": "Старинные часы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5-wcLPSWmhQ"
+    },
+    {
+      "id": "Машина времени — Марионетки",
+      "year": 1977,
+      "artist": "Машина времени",
+      "title": "Марионетки",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mexyLS8PLtQ"
+    },
+    {
+      "id": "Алла Пугачёва — Любовь, похожая на сон",
+      "year": 1994,
+      "artist": "Алла Пугачёва",
+      "title": "Любовь, похожая на сон",
+      "category": "ru",
+      "vote": "no",
+      "video": "DDp1n2XFP8s"
+    },
+    {
+      "id": "Воскресение — По дороге разочарований",
+      "year": 1983,
+      "artist": "Воскресение",
+      "title": "По дороге разочарований",
+      "category": "ru",
+      "vote": "no",
+      "video": "C1vtT6vqT_c"
+    },
+    {
+      "id": "Земляне — Каскадёры",
+      "year": 1983,
+      "artist": "Земляне",
+      "title": "Каскадёры",
+      "category": "ru",
+      "vote": "yes",
+      "video": "rcSLtKk_Mk4"
+    },
+    {
+      "id": "Юрий Антонов — Море",
+      "year": 1983,
+      "artist": "Юрий Антонов",
+      "title": "Море",
+      "category": "ru",
+      "vote": "yes",
+      "video": "QdXbAOvds9Y"
+    },
+    {
+      "id": "Кино — Восьмиклассница",
+      "year": 1983,
+      "artist": "Кино",
+      "title": "Восьмиклассница",
+      "category": "ru",
+      "vote": "yes",
+      "video": "w5jU_lVQt4o"
+    },
+    {
+      "id": "Анне Вески — Позади крутой поворот",
+      "year": 1984,
+      "artist": "Анне Вески",
+      "title": "Позади крутой поворот",
+      "category": "ru",
+      "vote": "no",
+      "video": "Wy3oUNAstE4"
+    },
+    {
+      "id": "Кино — Последний герой",
+      "year": 1984,
+      "artist": "Кино",
+      "title": "Последний герой",
+      "category": "ru",
+      "vote": "yes",
+      "video": "7ZS_x7n0qgM"
+    },
+    {
+      "id": "София Ротару — Луна, луна",
+      "year": 1985,
+      "artist": "София Ротару",
+      "title": "Луна, луна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "BCxRwkSUm_s"
+    },
+    {
+      "id": "Юрий Антонов — Под крышей дома твоего",
+      "year": 1983,
+      "artist": "Юрий Антонов",
+      "title": "Под крышей дома твоего",
+      "category": "ru",
+      "vote": "yes",
+      "video": "I9euevDmcpk"
+    },
+    {
+      "id": "Секрет — Привет",
+      "year": 1985,
+      "artist": "Секрет",
+      "title": "Привет",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5Xxu3b-S9N0"
+    },
+    {
+      "id": "Алиса — Мы вместе",
+      "year": 1985,
+      "artist": "Алиса",
+      "title": "Мы вместе",
+      "category": "ru",
+      "vote": "yes",
+      "video": "lV8WyTAKcx4"
+    },
+    {
+      "id": "Михаил Боярский — Городские цветы",
+      "year": 1986,
+      "artist": "Михаил Боярский",
+      "title": "Городские цветы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "DX1A_sWR4KI"
+    },
+    {
+      "id": "Весёлые ребята — Бродячие артисты",
+      "year": 1986,
+      "artist": "Весёлые ребята",
+      "title": "Бродячие артисты",
+      "category": "ru",
+      "vote": "yes",
+      "video": "JsiCPFAngkM"
+    },
+    {
+      "id": "София Ротару — Было, но прошло",
+      "year": 1986,
+      "artist": "София Ротару",
+      "title": "Было, но прошло",
+      "category": "ru",
+      "vote": "yes",
+      "video": "6GlOhN6ZPho"
+    },
+    {
+      "id": "Машина времени — За тех, кто в море",
+      "year": 1981,
+      "artist": "Машина времени",
+      "title": "За тех, кто в море",
+      "category": "ru",
+      "vote": "yes",
+      "video": "uTRY1dtwbW8"
+    },
+    {
+      "id": "Аквариум — Город золотой",
+      "year": 1986,
+      "artist": "Аквариум",
+      "title": "Город золотой",
+      "category": "ru",
+      "vote": "yes",
+      "video": "RCu3UNb0pXg"
+    },
+    {
+      "id": "Валерий Леонтьев — Зелёный свет",
+      "year": 1985,
+      "artist": "Валерий Леонтьев",
+      "title": "Зелёный свет",
+      "category": "ru",
+      "vote": "yes",
+      "video": "YO-vb1EUgtE"
+    },
+    {
+      "id": "Наутилус Помпилиус — Я хочу быть с тобой",
+      "year": 1986,
+      "artist": "Наутилус Помпилиус",
+      "title": "Я хочу быть с тобой",
+      "category": "ru",
+      "vote": "no",
+      "video": "3ej5Xp3LEkY"
+    },
+    {
+      "id": "Наутилус Помпилиус — Скованные одной цепью",
+      "year": 1986,
+      "artist": "Наутилус Помпилиус",
+      "title": "Скованные одной цепью",
+      "category": "ru",
+      "vote": "yes",
+      "video": "lVGbNWc3WAQ"
+    },
+    {
+      "id": "Кино — Перемен!",
+      "year": 1986,
+      "artist": "Кино",
+      "title": "Перемен!",
+      "category": "ru",
+      "vote": "yes",
+      "video": "eg7BFXss1hE"
+    },
+    {
+      "id": "Электроклуб — Тёмная лошадка",
+      "year": 1987,
+      "artist": "Электроклуб",
+      "title": "Тёмная лошадка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "oth291P2FdQ"
+    },
+    {
+      "id": "София Ротару — Лаванда",
+      "year": 1986,
+      "artist": "София Ротару",
+      "title": "Лаванда",
+      "category": "ru",
+      "vote": "yes",
+      "video": "S4hOE8zZwE4"
+    },
+    {
+      "id": "Машина времени — Костёр",
+      "year": 1987,
+      "artist": "Машина времени",
+      "title": "Костёр",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5m37gm1-uLw"
+    },
+    {
+      "id": "Александр Серов — Мадонна",
+      "year": 1987,
+      "artist": "Александр Серов",
+      "title": "Мадонна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "oH6o2iat4oY"
+    },
+    {
+      "id": "Секрет — Моя любовь на пятом этаже",
+      "year": 1986,
+      "artist": "Секрет",
+      "title": "Моя любовь на пятом этаже",
+      "category": "ru",
+      "vote": "yes",
+      "video": "bpQ76comUjU"
+    },
+    {
+      "id": "Кино — Закрой за мной дверь, я ухожу",
+      "year": 1987,
+      "artist": "Кино",
+      "title": "Закрой за мной дверь, я ухожу",
+      "category": "ru",
+      "vote": "yes",
+      "video": "x7sKQcsDW98"
+    },
+    {
+      "id": "Алиса — Всё это рок-н-ролл",
+      "year": 1987,
+      "artist": "Алиса",
+      "title": "Всё это рок-н-ролл",
+      "category": "ru",
+      "vote": "no",
+      "video": "wUi5u9vka7E"
+    },
+    {
+      "id": "Ария — Улица роз",
+      "year": 1987,
+      "artist": "Ария",
+      "title": "Улица роз",
+      "category": "ru",
+      "vote": "no",
+      "video": "NQOymV_USkU"
+    },
+    {
+      "id": "Ария — Герой асфальта",
+      "year": 1987,
+      "artist": "Ария",
+      "title": "Герой асфальта",
+      "category": "ru",
+      "vote": "yes",
+      "video": "kLw89Ce6K9c"
+    },
+    {
+      "id": "Бригада С — Человек в шляпе",
+      "year": 1987,
+      "artist": "Бригада С",
+      "title": "Человек в шляпе",
+      "category": "ru",
+      "vote": "no",
+      "video": "GoF5OBPtKO4"
+    },
+    {
+      "id": "Владимир Пресняков — Зурбаган",
+      "year": 1987,
+      "artist": "Владимир Пресняков",
+      "title": "Зурбаган",
+      "category": "ru",
+      "vote": "no",
+      "video": "xuAGROtju7M"
+    },
+    {
+      "id": "Александр Серов — Я люблю тебя до слёз",
+      "year": 1988,
+      "artist": "Александр Серов",
+      "title": "Я люблю тебя до слёз",
+      "category": "ru",
+      "vote": "yes",
+      "video": "hF7jKpli8TA"
+    },
+    {
+      "id": "Кино — Спокойная ночь",
+      "year": 1988,
+      "artist": "Кино",
+      "title": "Спокойная ночь",
+      "category": "ru",
+      "vote": "no",
+      "video": "HHLZRx3EImQ"
+    },
+    {
+      "id": "Мираж — Видео",
+      "year": 1988,
+      "artist": "Мираж",
+      "title": "Видео",
+      "category": "ru",
+      "vote": "yes",
+      "video": "HN6wPderw2Y"
+    },
+    {
+      "id": "Мираж — Наступает ночь",
+      "year": 1988,
+      "artist": "Мираж",
+      "title": "Наступает ночь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "w-CTJhNTCho"
+    },
+    {
+      "id": "Мираж — Я снова вижу тебя",
+      "year": 1988,
+      "artist": "Мираж",
+      "title": "Я снова вижу тебя",
+      "category": "ru",
+      "vote": "no",
+      "video": "2MS7JznqPWA"
+    },
+    {
+      "id": "Браво — Верю я",
+      "year": 1988,
+      "artist": "Браво",
+      "title": "Верю я",
+      "category": "ru",
+      "vote": "no",
+      "video": "SVupsp9dnZc"
+    },
+    {
+      "id": "Натали — О Боже, какой мужчина!",
+      "year": 2012,
+      "artist": "Натали",
+      "title": "О Боже, какой мужчина!",
+      "category": "ru",
+      "vote": "no",
+      "video": "SYAf3JEB7Xc"
+    },
+    {
+      "id": "Женя Белоусов — Ночное такси",
+      "year": 1988,
+      "artist": "Женя Белоусов",
+      "title": "Ночное такси",
+      "category": "ru",
+      "vote": "yes",
+      "video": "SlY1wtf_6io"
+    },
+    {
+      "id": "Наутилус Помпилиус — Прогулки по воде",
+      "year": 1991,
+      "artist": "Наутилус Помпилиус",
+      "title": "Прогулки по воде",
+      "category": "ru",
+      "vote": "no",
+      "video": "29l3BXaOGrM"
+    },
+    {
+      "id": "Браво — Король Оранжевое лето",
+      "year": 1989,
+      "artist": "Браво",
+      "title": "Король Оранжевое лето",
+      "category": "ru",
+      "vote": "no",
+      "video": "3vNlRQdO1jw"
+    },
+    {
+      "id": "Нэнси — Дым сигарет с ментолом",
+      "year": 1993,
+      "artist": "Нэнси",
+      "title": "Дым сигарет с ментолом",
+      "category": "ru",
+      "vote": "no",
+      "video": "6J5kwV_gpeA"
+    },
+    {
+      "id": "Кар-Мэн — Париж, Париж",
+      "year": 1989,
+      "artist": "Кар-Мэн",
+      "title": "Париж, Париж",
+      "category": "ru",
+      "vote": "yes",
+      "video": "xBI5IMPTsXo"
+    },
+    {
+      "id": "Агата Кристи — Вива Кальман!",
+      "year": 1989,
+      "artist": "Агата Кристи",
+      "title": "Вива Кальман!",
+      "category": "ru",
+      "vote": "no",
+      "video": "16ollnruM2c"
+    },
+    {
+      "id": "София Ротару — Хуторянка",
+      "year": 1990,
+      "artist": "София Ротару",
+      "title": "Хуторянка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "gGklvkVXp0Q"
+    },
+    {
+      "id": "Кино — Кукушка",
+      "year": 1990,
+      "artist": "Кино",
+      "title": "Кукушка",
+      "category": "ru",
+      "vote": "no",
+      "video": "vM2O-weQuEA"
+    },
+    {
+      "id": "Кино — Красно-жёлтые дни",
+      "year": 1990,
+      "artist": "Кино",
+      "title": "Красно-жёлтые дни",
+      "category": "ru",
+      "vote": "no",
+      "video": "1YQE7_56GdU"
+    },
+    {
+      "id": "Алиса — Трасса Е-95",
+      "year": 1997,
+      "artist": "Алиса",
+      "title": "Трасса Е-95",
+      "category": "ru",
+      "vote": "no",
+      "video": "o3SoL3minCU"
+    },
+    {
+      "id": "Чайф — Ой-йо",
+      "year": 1990,
+      "artist": "Чайф",
+      "title": "Ой-йо",
+      "category": "ru",
+      "vote": "no",
+      "video": "Bukg9rxUq3g"
+    },
+    {
+      "id": "Женя Белоусов — Девочка моя синеглазая",
+      "year": 1989,
+      "artist": "Женя Белоусов",
+      "title": "Девочка моя синеглазая",
+      "category": "ru",
+      "vote": "no",
+      "video": "9VLmLtYKw7A"
+    },
+    {
+      "id": "Дмитрий Маликов — Ты одна, ты такая",
+      "year": 1990,
+      "artist": "Дмитрий Маликов",
+      "title": "Ты одна, ты такая",
+      "category": "ru",
+      "vote": "yes",
+      "video": "WVtqCk8D3js"
+    },
+    {
+      "id": "Ирина Аллегрова — Младший лейтенант",
+      "year": 1994,
+      "artist": "Ирина Аллегрова",
+      "title": "Младший лейтенант",
+      "category": "ru",
+      "vote": "yes",
+      "video": "CPRTVCL9OOI"
+    },
+    {
+      "id": "Любэ — Дуся-агрегат",
+      "year": 1989,
+      "artist": "Любэ",
+      "title": "Дуся-агрегат",
+      "category": "ru",
+      "vote": "yes",
+      "video": "0Fex2XmO9T4"
+    },
+    {
+      "id": "Лада Дэнс — Девочка-ночь",
+      "year": 1990,
+      "artist": "Лада Дэнс",
+      "title": "Девочка-ночь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Yk81UE3059w"
+    },
+    {
+      "id": "Маша Распутина — Играй, музыкант",
+      "year": 1990,
+      "artist": "Маша Распутина",
+      "title": "Играй, музыкант",
+      "category": "ru",
+      "vote": "no",
+      "video": "zd6cE8GGmLE"
+    },
+    {
+      "id": "Дюна — Привет с большого бодуна",
+      "year": 1990,
+      "artist": "Дюна",
+      "title": "Привет с большого бодуна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "FKYgIoxMGF0"
+    },
+    {
+      "id": "Гарик Сукачёв — Моя бабушка курит трубку",
+      "year": 1991,
+      "artist": "Гарик Сукачёв",
+      "title": "Моя бабушка курит трубку",
+      "category": "ru",
+      "vote": "yes",
+      "video": "vQh3hZIZ76o"
+    },
+    {
+      "id": "Женя Белоусов — Девчонка-девчоночка",
+      "year": 1991,
+      "artist": "Женя Белоусов",
+      "title": "Девчонка-девчоночка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mzplnOJ2NjE"
+    },
+    {
+      "id": "Технология — Странные танцы",
+      "year": 1991,
+      "artist": "Технология",
+      "title": "Странные танцы",
+      "category": "ru",
+      "vote": "no",
+      "video": "5zZ3TI_gQLc"
+    },
+    {
+      "id": "Олег Газманов — Путана",
+      "year": 1991,
+      "artist": "Олег Газманов",
+      "title": "Путана",
+      "category": "ru",
+      "vote": "yes",
+      "video": "iA7To4ODFy4"
+    },
+    {
+      "id": "Богдан Титомир — Делай как я",
+      "year": 1991,
+      "artist": "Богдан Титомир",
+      "title": "Делай как я",
+      "category": "ru",
+      "vote": "yes",
+      "video": "PKjDus0zjs8"
+    },
+    {
+      "id": "Владимир Пресняков — Замок из дождя",
+      "year": 1991,
+      "artist": "Владимир Пресняков",
+      "title": "Замок из дождя",
+      "category": "ru",
+      "vote": "no",
+      "video": "ZUJKWwaRezc"
+    },
+    {
+      "id": "Любэ — Не валяй дурака, Америка",
+      "year": 1992,
+      "artist": "Любэ",
+      "title": "Не валяй дурака, Америка",
+      "category": "ru",
+      "vote": "no",
+      "video": "y_IObE7MIqs"
+    },
+    {
+      "id": "Дюна — Борька-бабник",
+      "year": 1992,
+      "artist": "Дюна",
+      "title": "Борька-бабник",
+      "category": "ru",
+      "vote": "no",
+      "video": "n7HLlj1tH1Q"
+    },
+    {
+      "id": "ДДТ — Родина",
+      "year": 1992,
+      "artist": "ДДТ",
+      "title": "Родина",
+      "category": "ru",
+      "vote": "no",
+      "video": "5DRqD6TznoU"
+    },
+    {
+      "id": "ДДТ — В последнюю осень",
+      "year": 1992,
+      "artist": "ДДТ",
+      "title": "В последнюю осень",
+      "category": "ru",
+      "vote": "yes",
+      "video": "SBJ-WMq_gPs"
+    },
+    {
+      "id": "Валерий Леонтьев — Девять хризантем",
+      "year": 1998,
+      "artist": "Валерий Леонтьев",
+      "title": "Девять хризантем",
+      "category": "ru",
+      "vote": "no",
+      "video": "-VwtmPVy1ZQ"
+    },
+    {
+      "id": "Олег Газманов — Морячка",
+      "year": 1991,
+      "artist": "Олег Газманов",
+      "title": "Морячка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Sj1dfcfmaJw"
+    },
+    {
+      "id": "Агата Кристи — Как на войне",
+      "year": 1993,
+      "artist": "Агата Кристи",
+      "title": "Как на войне",
+      "category": "ru",
+      "vote": "yes",
+      "video": "gH3Rz7y0CzM"
+    },
+    {
+      "id": "Анжелика Варум — Художник, что рисует дождь",
+      "year": 1993,
+      "artist": "Анжелика Варум",
+      "title": "Художник, что рисует дождь",
+      "category": "ru",
+      "vote": "no",
+      "video": "q-5vXfFvcNY"
+    },
+    {
+      "id": "Маша Распутина — Городская сумасшедшая",
+      "year": 1990,
+      "artist": "Маша Распутина",
+      "title": "Городская сумасшедшая",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mj0Ss6tEeoY"
+    },
+    {
+      "id": "Мальчишник — Секс без перерыва",
+      "year": 1991,
+      "artist": "Мальчишник",
+      "title": "Секс без перерыва",
+      "category": "ru",
+      "vote": "no",
+      "video": "B4fGiTFKsBk"
+    },
+    {
+      "id": "Божья коровка — Гранитный камушек",
+      "year": 1994,
+      "artist": "Божья коровка",
+      "title": "Гранитный камушек",
+      "category": "ru",
+      "vote": "no",
+      "video": "pXLzsm6Vidg"
+    },
+    {
+      "id": "Русский размер — Вот так",
+      "year": 1994,
+      "artist": "Русский размер",
+      "title": "Вот так",
+      "category": "ru",
+      "vote": "no",
+      "video": "-aJ9yFuF-hw"
+    },
+    {
+      "id": "Браво — Любите, девушки",
+      "year": 1994,
+      "artist": "Браво",
+      "title": "Любите, девушки",
+      "category": "ru",
+      "vote": "yes",
+      "video": "qvyLSXGwoMw"
+    },
+    {
+      "id": "Валерий Сюткин — Семь тысяч над землёй",
+      "year": 1995,
+      "artist": "Валерий Сюткин",
+      "title": "Семь тысяч над землёй",
+      "category": "ru",
+      "vote": "yes",
+      "video": "hoiKkMtClMg"
+    },
+    {
+      "id": "Агата Кристи — Опиум для никого",
+      "year": 1994,
+      "artist": "Агата Кристи",
+      "title": "Опиум для никого",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Ty8QVhtdsgI"
+    },
+    {
+      "id": "Анжелика Варум — Ля-ля-фа",
+      "year": 1993,
+      "artist": "Анжелика Варум",
+      "title": "Ля-ля-фа",
+      "category": "ru",
+      "vote": "no",
+      "video": "2-LxKHxS7Xc"
+    },
+    {
+      "id": "Татьяна Овсиенко — За розовым морем",
+      "year": 1994,
+      "artist": "Татьяна Овсиенко",
+      "title": "За розовым морем",
+      "category": "ru",
+      "vote": "yes",
+      "video": "UP-Zpr8CJDU"
+    },
+    {
+      "id": "Дюна — Коммунальная квартира",
+      "year": 1994,
+      "artist": "Дюна",
+      "title": "Коммунальная квартира",
+      "category": "ru",
+      "vote": "no",
+      "video": "jLmbN1XB-XA"
+    },
+    {
+      "id": "Михаил Шуфутинский — За милых дам",
+      "year": 1994,
+      "artist": "Михаил Шуфутинский",
+      "title": "За милых дам",
+      "category": "ru",
+      "vote": "yes",
+      "video": "DeaIdSVv400"
+    },
+    {
+      "id": "Чайф — Оранжевое настроение",
+      "year": 1995,
+      "artist": "Чайф",
+      "title": "Оранжевое настроение",
+      "category": "ru",
+      "vote": "no",
+      "video": "6DwEKTVI4-A"
+    },
+    {
+      "id": "Дмитрий Маликов — Звезда моя далёкая",
+      "year": 1995,
+      "artist": "Дмитрий Маликов",
+      "title": "Звезда моя далёкая",
+      "category": "ru",
+      "vote": "yes",
+      "video": "nAA4SukkkwI"
+    },
+    {
+      "id": "Анжелика Варум — Осенний джаз",
+      "year": 1995,
+      "artist": "Анжелика Варум",
+      "title": "Осенний джаз",
+      "category": "ru",
+      "vote": "no",
+      "video": "2nc0jy_F2k4"
+    },
+    {
+      "id": "Владимир Пресняков — Стюардесса по имени Жанна",
+      "year": 1993,
+      "artist": "Владимир Пресняков",
+      "title": "Стюардесса по имени Жанна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "bj6cgLlkQ8E"
+    },
+    {
+      "id": "Стрелки — На вечеринке",
+      "year": 1998,
+      "artist": "Стрелки",
+      "title": "На вечеринке",
+      "category": "ru",
+      "vote": "no",
+      "video": "1W5JkH0jBpM"
+    },
+    {
+      "id": "Ирина Аллегрова — Транзитный пассажир",
+      "year": 1996,
+      "artist": "Ирина Аллегрова",
+      "title": "Транзитный пассажир",
+      "category": "ru",
+      "vote": "no",
+      "video": "GDNwFqOtPaE"
+    },
+    {
+      "id": "Лицей — Осень",
+      "year": 1996,
+      "artist": "Лицей",
+      "title": "Осень",
+      "category": "ru",
+      "vote": "yes",
+      "video": "cGgbQFOK_L4"
+    },
+    {
+      "id": "Линда — Ворона",
+      "year": 1996,
+      "artist": "Линда",
+      "title": "Ворона",
+      "category": "ru",
+      "vote": "no",
+      "video": "54CkirSI-ms"
+    },
+    {
+      "id": "Дискотека Авария — Пей пиво!",
+      "year": 1996,
+      "artist": "Дискотека Авария",
+      "title": "Пей пиво!",
+      "category": "ru",
+      "vote": "yes",
+      "video": "z_pu-rnwOdI"
+    },
+    {
+      "id": "Иванушки International — Вселенная",
+      "year": 1995,
+      "artist": "Иванушки International",
+      "title": "Вселенная",
+      "category": "ru",
+      "vote": "no",
+      "video": "HCksGqtUIuM"
+    },
+    {
+      "id": "Мурат Насыров — Я — это ты",
+      "year": 1996,
+      "artist": "Мурат Насыров",
+      "title": "Я — это ты",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Y1tR6k3dABA"
+    },
+    {
+      "id": "Валерий Меладзе — Девушки из высшего общества",
+      "year": 1996,
+      "artist": "Валерий Меладзе",
+      "title": "Девушки из высшего общества",
+      "category": "ru",
+      "vote": "yes",
+      "video": "CXohN0hSI5M"
+    },
+    {
+      "id": "Король и Шут — Лесник",
+      "year": 1996,
+      "artist": "Король и Шут",
+      "title": "Лесник",
+      "category": "ru",
+      "vote": "no",
+      "video": "TzeFcE9fB5I"
+    },
+    {
+      "id": "Аркадий Укупник — Я на тебе никогда не женюсь",
+      "year": 1996,
+      "artist": "Аркадий Укупник",
+      "title": "Я на тебе никогда не женюсь",
+      "category": "ru",
+      "vote": "no",
+      "video": "sl9PTIcGRhM"
+    },
+    {
+      "id": "Чайф — Аргентина — Ямайка 5:0",
+      "year": 1999,
+      "artist": "Чайф",
+      "title": "Аргентина — Ямайка 5:0",
+      "category": "ru",
+      "vote": "yes",
+      "video": "HjSKgVFEEmI"
+    },
+    {
+      "id": "Любэ — Там за туманами",
+      "year": 1997,
+      "artist": "Любэ",
+      "title": "Там за туманами",
+      "category": "ru",
+      "vote": "no",
+      "video": "_une2X7POJU"
+    },
+    {
+      "id": "Агата Кристи — Ковёр-вертолёт",
+      "year": 1997,
+      "artist": "Агата Кристи",
+      "title": "Ковёр-вертолёт",
+      "category": "ru",
+      "vote": "yes",
+      "video": "gzePpftEqHc"
+    },
+    {
+      "id": "Ногу свело! — Хару Мамбуру",
+      "year": 1993,
+      "artist": "Ногу свело!",
+      "title": "Хару Мамбуру",
+      "category": "ru",
+      "vote": "no",
+      "video": "VNKvtA9AkjI"
+    },
+    {
+      "id": "Иванушки International — Колечко",
+      "year": 1996,
+      "artist": "Иванушки International",
+      "title": "Колечко",
+      "category": "ru",
+      "vote": "no",
+      "video": "H2woi3BhgNg"
+    },
+    {
+      "id": "Валерий Меладзе — Как ты красива сегодня",
+      "year": 1996,
+      "artist": "Валерий Меладзе",
+      "title": "Как ты красива сегодня",
+      "category": "ru",
+      "vote": "no",
+      "video": "fXy4xWVRfdw"
+    },
+    {
+      "id": "Мумий Тролль — Девочка",
+      "year": 1997,
+      "artist": "Мумий Тролль",
+      "title": "Девочка",
+      "category": "ru",
+      "vote": "no",
+      "video": "qHUeInbFOYE"
+    },
+    {
+      "id": "Ляпис Трубецкой — Ты кинула",
+      "year": 1997,
+      "artist": "Ляпис Трубецкой",
+      "title": "Ты кинула",
+      "category": "ru",
+      "vote": "no",
+      "video": "op0yKWX5E5A"
+    },
+    {
+      "id": "Алла Пугачёва — Непогода",
+      "year": 1998,
+      "artist": "Алла Пугачёва",
+      "title": "Непогода",
+      "category": "ru",
+      "vote": "no",
+      "video": "jjNkN0Ebu_o"
+    },
+    {
+      "id": "Филипп Киркоров и Маша Распутина — Роза чайная",
+      "year": 2003,
+      "artist": "Филипп Киркоров и Маша Распутина",
+      "title": "Роза чайная",
+      "category": "ru",
+      "vote": "no",
+      "video": "imdeaE55FZM"
+    },
+    {
+      "id": "Лолита — Пошлю его на",
+      "year": 2005,
+      "artist": "Лолита",
+      "title": "Пошлю его на",
+      "category": "ru",
+      "vote": null,
+      "video": "njcYH1Q2CQ0"
+    },
+    {
+      "id": "Мумий Тролль — Дельфины",
+      "year": 1997,
+      "artist": "Мумий Тролль",
+      "title": "Дельфины",
+      "category": "ru",
+      "vote": null,
+      "video": "V7iCZQgK0SQ"
+    },
+    {
+      "id": "Ляпис Трубецкой — В платье белом",
+      "year": 1998,
+      "artist": "Ляпис Трубецкой",
+      "title": "В платье белом",
+      "category": "ru",
+      "vote": null,
+      "video": "DEaMKXqZj4I"
+    },
+    {
+      "id": "ДДТ — Просвистела",
+      "year": 1998,
+      "artist": "ДДТ",
+      "title": "Просвистела",
+      "category": "ru",
+      "vote": null,
+      "video": "L4_LCUhO7Yw"
+    },
+    {
+      "id": "Стрелки — Ты бросил меня",
+      "year": 1998,
+      "artist": "Стрелки",
+      "title": "Ты бросил меня",
+      "category": "ru",
+      "vote": null,
+      "video": "nbAh_2QPnuA"
+    },
+    {
+      "id": "Би-2 — Серебро",
+      "year": 1999,
+      "artist": "Би-2",
+      "title": "Серебро",
+      "category": "ru",
+      "vote": null,
+      "video": "5kX2Sm4URyw"
+    },
+    {
+      "id": "Би-2 — Варвара",
+      "year": 1999,
+      "artist": "Би-2",
+      "title": "Варвара",
+      "category": "ru",
+      "vote": null,
+      "video": "V-wPjQiebTg"
+    },
+    {
+      "id": "Земфира — Ариведерчи",
+      "year": 1999,
+      "artist": "Земфира",
+      "title": "Ариведерчи",
+      "category": "ru",
+      "vote": null,
+      "video": "llja-5fmVJk"
+    },
+    {
+      "id": "Земфира — Ромашки",
+      "year": 1999,
+      "artist": "Земфира",
+      "title": "Ромашки",
+      "category": "ru",
+      "vote": null,
+      "video": "g3R9djPCogA"
+    },
+    {
+      "id": "Катя Лель — Мой мармеладный",
+      "year": 2003,
+      "artist": "Катя Лель",
+      "title": "Мой мармеладный",
+      "category": "ru",
+      "vote": null,
+      "video": "rsXJ7KApMU8"
+    },
+    {
+      "id": "Децл — Вечеринка",
+      "year": 1999,
+      "artist": "Децл",
+      "title": "Вечеринка",
+      "category": "ru",
+      "vote": null,
+      "video": "NU-XAxBkEaE"
+    },
+    {
+      "id": "Любэ — Позови меня тихо по имени",
+      "year": 2000,
+      "artist": "Любэ",
+      "title": "Позови меня тихо по имени",
+      "category": "ru",
+      "vote": null,
+      "video": "8-QjoizA9fU"
+    },
+    {
+      "id": "Ногу свело! — Московский романс",
+      "year": 1997,
+      "artist": "Ногу свело!",
+      "title": "Московский романс",
+      "category": "ru",
+      "vote": null,
+      "video": "pUCPl_lt2K8"
+    },
+    {
+      "id": "Дискотека Авария — Заколебал ты!",
+      "year": 2000,
+      "artist": "Дискотека Авария",
+      "title": "Заколебал ты!",
+      "category": "ru",
+      "vote": null,
+      "video": "tCbP2nVAW_Y"
+    },
+    {
+      "id": "Би-2 — Мой рок-н-ролл",
+      "year": 2001,
+      "artist": "Би-2",
+      "title": "Мой рок-н-ролл",
+      "category": "ru",
+      "vote": null,
+      "video": "8Qfb6G05oqo"
+    },
+    {
+      "id": "Михаил Круг — Владимирский централ",
+      "year": 1998,
+      "artist": "Михаил Круг",
+      "title": "Владимирский централ",
+      "category": "ru",
+      "vote": null,
+      "video": "_wnQ3Ow02yQ"
+    },
+    {
+      "id": "Чай вдвоём — День рождения",
+      "year": 2004,
+      "artist": "Чай вдвоём",
+      "title": "День рождения",
+      "category": "ru",
+      "vote": null,
+      "video": "hk-nOUFLDpw"
+    },
+    {
+      "id": "Ария — Штиль",
+      "year": 2001,
+      "artist": "Ария",
+      "title": "Штиль",
+      "category": "ru",
+      "vote": null,
+      "video": "OnmRV3AFZj0"
+    },
+    {
+      "id": "Мумий Тролль — Карнавала. Нет",
+      "year": 2000,
+      "artist": "Мумий Тролль",
+      "title": "Карнавала. Нет",
+      "category": "ru",
+      "vote": null,
+      "video": "OKviuPVcWA8"
+    },
+    {
+      "id": "Сплин — Англо-русский словарь",
+      "year": 1997,
+      "artist": "Сплин",
+      "title": "Англо-русский словарь",
+      "category": "ru",
+      "vote": null,
+      "video": "EImY1bhprxE"
+    },
+    {
+      "id": "Король и Шут — Проклятый старый дом",
+      "year": 2001,
+      "artist": "Король и Шут",
+      "title": "Проклятый старый дом",
+      "category": "ru",
+      "vote": null,
+      "video": "pDt6mbrLJhg"
+    },
+    {
+      "id": "Ночные снайперы — 31 весна",
+      "year": 2001,
+      "artist": "Ночные снайперы",
+      "title": "31 весна",
+      "category": "ru",
+      "vote": null,
+      "video": "dwBTi1wWK0Y"
+    },
+    {
+      "id": "Премьер-министр — Девочка с севера",
+      "year": 2001,
+      "artist": "Премьер-министр",
+      "title": "Девочка с севера",
+      "category": "ru",
+      "vote": null,
+      "video": "J-hpzlxVAzY"
+    },
+    {
+      "id": "Ария — Беспечный ангел",
+      "year": 1997,
+      "artist": "Ария",
+      "title": "Беспечный ангел",
+      "category": "ru",
+      "vote": null,
+      "video": "ztKl8qqZr0c"
+    },
+    {
+      "id": "Ночные снайперы — Столица",
+      "year": 2002,
+      "artist": "Ночные снайперы",
+      "title": "Столица",
+      "category": "ru",
+      "vote": null,
+      "video": "e21xQ5uAmKI"
+    },
+    {
+      "id": "Смысловые галлюцинации — Зачем топтать мою любовь",
+      "year": 2001,
+      "artist": "Смысловые галлюцинации",
+      "title": "Зачем топтать мою любовь",
+      "category": "ru",
+      "vote": null,
+      "video": "y5Luw5w3mw0"
+    },
+    {
+      "id": "Дельфин — Весна",
+      "year": 2004,
+      "artist": "Дельфин",
+      "title": "Весна",
+      "category": "ru",
+      "vote": null,
+      "video": "P47V4SASwGc"
+    },
+    {
+      "id": "Каста — Горячее время",
+      "year": 2002,
+      "artist": "Каста",
+      "title": "Горячее время",
+      "category": "ru",
+      "vote": null,
+      "video": "5ObxvXa-uVQ"
+    },
+    {
+      "id": "t.A.T.u. — Я сошла с ума",
+      "year": 2000,
+      "artist": "t.A.T.u.",
+      "title": "Я сошла с ума",
+      "category": "ru",
+      "vote": null,
+      "video": "-F-JfWqMG6g"
+    },
+    {
+      "id": "Ундервуд — Гагарин, я вас любила",
+      "year": 2002,
+      "artist": "Ундервуд",
+      "title": "Гагарин, я вас любила",
+      "category": "ru",
+      "vote": null,
+      "video": "jeVHsi96ZAg"
+    },
+    {
+      "id": "Ленинград — WWW",
+      "year": 2003,
+      "artist": "Ленинград",
+      "title": "WWW",
+      "category": "ru",
+      "vote": null,
+      "video": "XveGQdHa18I"
+    },
+    {
+      "id": "ВИА Гра — Биология",
+      "year": 2003,
+      "artist": "ВИА Гра",
+      "title": "Биология",
+      "category": "ru",
+      "vote": null,
+      "video": "KUUK2jDftBU"
+    },
+    {
+      "id": "Uma2rman — Проститься",
+      "year": 2004,
+      "artist": "Uma2rman",
+      "title": "Проститься",
+      "category": "ru",
+      "vote": null,
+      "video": "-8L9AmmtgG8"
+    },
+    {
+      "id": "5'nizza — Весна",
+      "year": 2003,
+      "artist": "5'nizza",
+      "title": "Весна",
+      "category": "ru",
+      "vote": null,
+      "video": "5jJ5pI_AUqQ"
+    },
+    {
+      "id": "Звери — Просто такая сильная любовь",
+      "year": 2003,
+      "artist": "Звери",
+      "title": "Просто такая сильная любовь",
+      "category": "ru",
+      "vote": null,
+      "video": "J_xdcq0vZw0"
+    },
+    {
+      "id": "Мумий Тролль — Медведица",
+      "year": 2004,
+      "artist": "Мумий Тролль",
+      "title": "Медведица",
+      "category": "ru",
+      "vote": null,
+      "video": "3uDFkM8FH_E"
+    },
+    {
+      "id": "Сплин — Мы сидели и курили",
+      "year": 2004,
+      "artist": "Сплин",
+      "title": "Мы сидели и курили",
+      "category": "ru",
+      "vote": null,
+      "video": "Yzf4qt_VvGc"
+    },
+    {
+      "id": "ВИА Гра — Мир, о котором я не знала до тебя",
+      "year": 2004,
+      "artist": "ВИА Гра",
+      "title": "Мир, о котором я не знала до тебя",
+      "category": "ru",
+      "vote": null,
+      "video": "CQWEZKEvRV0"
+    },
+    {
+      "id": "Земфира — Прогулка",
+      "year": 2004,
+      "artist": "Земфира",
+      "title": "Прогулка",
+      "category": "ru",
+      "vote": null,
+      "video": "Ap6dCyFTk-Y"
+    },
+    {
+      "id": "Пикник — У шамана три руки",
+      "year": 2005,
+      "artist": "Пикник",
+      "title": "У шамана три руки",
+      "category": "ru",
+      "vote": null,
+      "video": "Xhsl6j6xOEM"
+    },
+    {
+      "id": "Глюк'oZa — Швайне",
+      "year": 2005,
+      "artist": "Глюк'oZa",
+      "title": "Швайне",
+      "category": "ru",
+      "vote": null,
+      "video": "Ue5ZBe-GzSM"
+    },
+    {
+      "id": "Звери — До скорой встречи",
+      "year": 2005,
+      "artist": "Звери",
+      "title": "До скорой встречи",
+      "category": "ru",
+      "vote": null,
+      "video": "DF6W1XD25Dc"
+    },
+    {
+      "id": "Баста — Моя игра",
+      "year": 2006,
+      "artist": "Баста",
+      "title": "Моя игра",
+      "category": "ru",
+      "vote": null,
+      "video": "QAYdibGz0DU"
+    },
+    {
+      "id": "МакSим — Нежность",
+      "year": 2005,
+      "artist": "МакSим",
+      "title": "Нежность",
+      "category": "ru",
+      "vote": null,
+      "video": "oORegHpp2EY"
+    },
+    {
+      "id": "Дима Билан — Never Let You Go",
+      "year": 2006,
+      "artist": "Дима Билан",
+      "title": "Never Let You Go",
+      "category": "ru",
+      "vote": null,
+      "video": "AvJCqBqQVSM"
+    },
+    {
+      "id": "МакSим — Отпускаю",
+      "year": 2006,
+      "artist": "МакSим",
+      "title": "Отпускаю",
+      "category": "ru",
+      "vote": null,
+      "video": "w2LMBcMGqUM"
+    },
+    {
+      "id": "Ляпис Трубецкой — Капитал",
+      "year": 2007,
+      "artist": "Ляпис Трубецкой",
+      "title": "Капитал",
+      "category": "ru",
+      "vote": null,
+      "video": "m5qDsOmz-Yk"
+    },
+    {
+      "id": "Каста — Вокруг шум",
+      "year": 2008,
+      "artist": "Каста",
+      "title": "Вокруг шум",
+      "category": "ru",
+      "vote": null,
+      "video": "8zHjanBzZt8"
+    },
+    {
+      "id": "Павел Смеян — Тридцать три коровы",
+      "year": 1983,
+      "artist": "Павел Смеян",
+      "title": "Тридцать три коровы",
+      "category": "ru",
+      "vote": null,
+      "video": "e7FweLnjuno"
+    },
+    {
+      "id": "Ёлка — Город обмана",
+      "year": 2005,
+      "artist": "Ёлка",
+      "title": "Город обмана",
+      "category": "ru",
+      "vote": null,
+      "video": "lixW4vZbnAg"
+    },
+    {
+      "id": "Баста — Сансара",
+      "year": 2017,
+      "artist": "Баста",
+      "title": "Сансара",
+      "category": "ru",
+      "vote": null,
+      "video": "aiCL0-U9WxI"
+    },
+    {
+      "id": "Градусы — Голая",
+      "year": 2011,
+      "artist": "Градусы",
+      "title": "Голая",
+      "category": "ru",
+      "vote": null,
+      "video": "v_VFeyBaDNU"
+    },
+    {
+      "id": "Нервы — Батареи",
+      "year": 2012,
+      "artist": "Нервы",
+      "title": "Батареи",
+      "category": "ru",
+      "vote": null,
+      "video": "oIE5WiJ9oow"
+    },
+    {
+      "id": "Сплин — Чёрный цвет солнца",
+      "year": 1996,
+      "artist": "Сплин",
+      "title": "Чёрный цвет солнца",
+      "category": "ru",
+      "vote": null,
+      "video": "brlChNT6FVY"
+    },
+    {
+      "id": "IOWA — Одно и то же",
+      "year": 2014,
+      "artist": "IOWA",
+      "title": "Одно и то же",
+      "category": "ru",
+      "vote": null,
+      "video": "Ci80zeq7kUI"
+    },
+    {
+      "id": "Ленинград — Экспонат",
+      "year": 2016,
+      "artist": "Ленинград",
+      "title": "Экспонат",
+      "category": "ru",
+      "vote": null,
+      "video": "et281UHNoOU"
+    },
+    {
+      "id": "Ленинград — В Питере — пить",
+      "year": 2016,
+      "artist": "Ленинград",
+      "title": "В Питере — пить",
+      "category": "ru",
+      "vote": null,
+      "video": "1ugivNRYfjc"
+    },
+    {
+      "id": "Мэйби Бэйби и Дора — Барбисайз",
+      "year": 2021,
+      "artist": "Мэйби Бэйби и Дора",
+      "title": "Барбисайз",
+      "category": "ru",
+      "vote": null,
+      "video": "UBsVaSjgTIs"
+    },
+    {
       "id": "Modern Talking — Brother Louie",
       "year": 1986,
       "artist": "Modern Talking",
@@ -4115,6 +5915,1185 @@
       "video": "sOS9aOIXPEk"
     },
     {
+      "id": "Édith Piaf — Non, je ne regrette rien",
+      "year": 1960,
+      "artist": "Édith Piaf",
+      "title": "Non, je ne regrette rien",
+      "category": "eu",
+      "vote": null,
+      "video": "rzy2wZSg5ZM"
+    },
+    {
+      "id": "The Beatles — Twist and Shout",
+      "year": 1963,
+      "artist": "The Beatles",
+      "title": "Twist and Shout",
+      "category": "eu",
+      "vote": null,
+      "video": "pVlr4g5-r18"
+    },
+    {
+      "id": "The Beatles — A Hard Day's Night",
+      "year": 1964,
+      "artist": "The Beatles",
+      "title": "A Hard Day's Night",
+      "category": "eu",
+      "vote": null,
+      "video": "Yjyj8qnqkYI"
+    },
+    {
+      "id": "The Animals — The House of the Rising Sun",
+      "year": 1964,
+      "artist": "The Animals",
+      "title": "The House of the Rising Sun",
+      "category": "eu",
+      "vote": null,
+      "video": "N4bFqW_eu2I"
+    },
+    {
+      "id": "The Beatles — Help!",
+      "year": 1965,
+      "artist": "The Beatles",
+      "title": "Help!",
+      "category": "eu",
+      "vote": null,
+      "video": "2Q_ZzBGPdqE"
+    },
+    {
+      "id": "The Rolling Stones — (I Can't Get No) Satisfaction",
+      "year": 1965,
+      "artist": "The Rolling Stones",
+      "title": "(I Can't Get No) Satisfaction",
+      "category": "eu",
+      "vote": null,
+      "video": "KzYWTIHqutA"
+    },
+    {
+      "id": "The Rolling Stones — Paint It Black",
+      "year": 1966,
+      "artist": "The Rolling Stones",
+      "title": "Paint It Black",
+      "category": "eu",
+      "vote": null,
+      "video": "XfHbqBKS_Io"
+    },
+    {
+      "id": "The Beatles — All You Need Is Love",
+      "year": 1967,
+      "artist": "The Beatles",
+      "title": "All You Need Is Love",
+      "category": "eu",
+      "vote": null,
+      "video": "Mki34tyoCp0"
+    },
+    {
+      "id": "The Beatles — Hey Jude",
+      "year": 1968,
+      "artist": "The Beatles",
+      "title": "Hey Jude",
+      "category": "eu",
+      "vote": null,
+      "video": "A_MjCqQoLLA"
+    },
+    {
+      "id": "Joe Dassin — Siffler sur la colline",
+      "year": 1968,
+      "artist": "Joe Dassin",
+      "title": "Siffler sur la colline",
+      "category": "eu",
+      "vote": null,
+      "video": "VtR0B3Rtbz0"
+    },
+    {
+      "id": "Adriano Celentano — Azzurro",
+      "year": 1968,
+      "artist": "Adriano Celentano",
+      "title": "Azzurro",
+      "category": "eu",
+      "vote": null,
+      "video": "eIXekY18apY"
+    },
+    {
+      "id": "Adriano Celentano — Susanna",
+      "year": 1984,
+      "artist": "Adriano Celentano",
+      "title": "Susanna",
+      "category": "eu",
+      "vote": null,
+      "video": "4MEYAC190Ec"
+    },
+    {
+      "id": "The Beatles — Here Comes the Sun",
+      "year": 1969,
+      "artist": "The Beatles",
+      "title": "Here Comes the Sun",
+      "category": "eu",
+      "vote": null,
+      "video": "KQetemT1sWc"
+    },
+    {
+      "id": "Shocking Blue — Venus",
+      "year": 1969,
+      "artist": "Shocking Blue",
+      "title": "Venus",
+      "category": "eu",
+      "vote": null,
+      "video": "8LhkyyCvUHk"
+    },
+    {
+      "id": "Joe Dassin — Les Champs-Élysées",
+      "year": 1969,
+      "artist": "Joe Dassin",
+      "title": "Les Champs-Élysées",
+      "category": "eu",
+      "vote": null,
+      "video": "bb-DKKRN4o8"
+    },
+    {
+      "id": "The Beatles — Let It Be",
+      "year": 1970,
+      "artist": "The Beatles",
+      "title": "Let It Be",
+      "category": "eu",
+      "vote": null,
+      "video": "CGj85pVzRJs"
+    },
+    {
+      "id": "Led Zeppelin — Immigrant Song",
+      "year": 1970,
+      "artist": "Led Zeppelin",
+      "title": "Immigrant Song",
+      "category": "eu",
+      "vote": null,
+      "video": "RlNhD0oS5pk"
+    },
+    {
+      "id": "Black Sabbath — Paranoid",
+      "year": 1970,
+      "artist": "Black Sabbath",
+      "title": "Paranoid",
+      "category": "eu",
+      "vote": null,
+      "video": "0qanF-91aJo"
+    },
+    {
+      "id": "T. Rex — Get It On",
+      "year": 1971,
+      "artist": "T. Rex",
+      "title": "Get It On",
+      "category": "eu",
+      "vote": null,
+      "video": "wZkTh_T75QY"
+    },
+    {
+      "id": "Slade — Cum On Feel the Noize",
+      "year": 1973,
+      "artist": "Slade",
+      "title": "Cum On Feel the Noize",
+      "category": "eu",
+      "vote": null,
+      "video": "78ezU7x3jfE"
+    },
+    {
+      "id": "Led Zeppelin — Black Dog",
+      "year": 1971,
+      "artist": "Led Zeppelin",
+      "title": "Black Dog",
+      "category": "eu",
+      "vote": null,
+      "video": "6tlSx0jkuLM"
+    },
+    {
+      "id": "Adriano Celentano — Prisencolinensinainciusol",
+      "year": 1972,
+      "artist": "Adriano Celentano",
+      "title": "Prisencolinensinainciusol",
+      "category": "eu",
+      "vote": null,
+      "video": "fU-wH8SrFro"
+    },
+    {
+      "id": "Deep Purple — Smoke on the Water",
+      "year": 1972,
+      "artist": "Deep Purple",
+      "title": "Smoke on the Water",
+      "category": "eu",
+      "vote": null,
+      "video": "Q2FzZSBD5LE"
+    },
+    {
+      "id": "Sweet — The Ballroom Blitz",
+      "year": 1973,
+      "artist": "Sweet",
+      "title": "The Ballroom Blitz",
+      "category": "eu",
+      "vote": null,
+      "video": "tqketmsRz1E"
+    },
+    {
+      "id": "ABBA — Waterloo",
+      "year": 1974,
+      "artist": "ABBA",
+      "title": "Waterloo",
+      "category": "eu",
+      "vote": null,
+      "video": "Sj_9CiNkkn4"
+    },
+    {
+      "id": "Joe Dassin — Et si tu n'existais pas",
+      "year": 1975,
+      "artist": "Joe Dassin",
+      "title": "Et si tu n'existais pas",
+      "category": "eu",
+      "vote": null,
+      "video": "0fYr5vh3wXI"
+    },
+    {
+      "id": "Queen — Bohemian Rhapsody",
+      "year": 1975,
+      "artist": "Queen",
+      "title": "Bohemian Rhapsody",
+      "category": "eu",
+      "vote": null,
+      "video": "fJ9rUzIMcZQ"
+    },
+    {
+      "id": "ABBA — Mamma Mia",
+      "year": 1975,
+      "artist": "ABBA",
+      "title": "Mamma Mia",
+      "category": "eu",
+      "vote": null,
+      "video": "unfzfe8f9NI"
+    },
+    {
+      "id": "Pink Floyd — Wish You Were Here",
+      "year": 1975,
+      "artist": "Pink Floyd",
+      "title": "Wish You Were Here",
+      "category": "eu",
+      "vote": null,
+      "video": "K6qj09OHvjw"
+    },
+    {
+      "id": "Nazareth — Love Hurts",
+      "year": 1975,
+      "artist": "Nazareth",
+      "title": "Love Hurts",
+      "category": "eu",
+      "vote": null,
+      "video": "piC16ss8TXY"
+    },
+    {
+      "id": "Queen — Somebody to Love",
+      "year": 1976,
+      "artist": "Queen",
+      "title": "Somebody to Love",
+      "category": "eu",
+      "vote": null,
+      "video": "kijpcUv-b8M"
+    },
+    {
+      "id": "Boney M. — Daddy Cool",
+      "year": 1976,
+      "artist": "Boney M.",
+      "title": "Daddy Cool",
+      "category": "eu",
+      "vote": null,
+      "video": "FYGTT7YhywA"
+    },
+    {
+      "id": "Smokie — What Can I Do",
+      "year": 1976,
+      "artist": "Smokie",
+      "title": "What Can I Do",
+      "category": "eu",
+      "vote": null,
+      "video": "G09uH4p1rFY"
+    },
+    {
+      "id": "Queen — We Will Rock You",
+      "year": 1977,
+      "artist": "Queen",
+      "title": "We Will Rock You",
+      "category": "eu",
+      "vote": null,
+      "video": "-tJYN-eG1zk"
+    },
+    {
+      "id": "Queen — We Are the Champions",
+      "year": 1977,
+      "artist": "Queen",
+      "title": "We Are the Champions",
+      "category": "eu",
+      "vote": null,
+      "video": "04854XqcfCY"
+    },
+    {
+      "id": "Boney M. — Ma Baker",
+      "year": 1977,
+      "artist": "Boney M.",
+      "title": "Ma Baker",
+      "category": "eu",
+      "vote": null,
+      "video": "9c5yPIQ3LQI"
+    },
+    {
+      "id": "Boney M. — Sunny",
+      "year": 1976,
+      "artist": "Boney M.",
+      "title": "Sunny",
+      "category": "eu",
+      "vote": null,
+      "video": "hutlaauYa2c"
+    },
+    {
+      "id": "Baccara — Yes Sir, I Can Boogie",
+      "year": 1977,
+      "artist": "Baccara",
+      "title": "Yes Sir, I Can Boogie",
+      "category": "eu",
+      "vote": null,
+      "video": "32wDFCM7iSI"
+    },
+    {
+      "id": "Umberto Tozzi — Ti amo",
+      "year": 1977,
+      "artist": "Umberto Tozzi",
+      "title": "Ti amo",
+      "category": "eu",
+      "vote": null,
+      "video": "MFfEqQ1cfSU"
+    },
+    {
+      "id": "David Bowie — Heroes",
+      "year": 1977,
+      "artist": "David Bowie",
+      "title": "Heroes",
+      "category": "eu",
+      "vote": null,
+      "video": "lXgkuM2NhYI"
+    },
+    {
+      "id": "Boney M. — Rivers of Babylon",
+      "year": 1978,
+      "artist": "Boney M.",
+      "title": "Rivers of Babylon",
+      "category": "eu",
+      "vote": null,
+      "video": "l3QxT-w3WMo"
+    },
+    {
+      "id": "Dire Straits — Sultans of Swing",
+      "year": 1978,
+      "artist": "Dire Straits",
+      "title": "Sultans of Swing",
+      "category": "eu",
+      "vote": null,
+      "video": "h0ffIJ7ZO4U"
+    },
+    {
+      "id": "The Police — Roxanne",
+      "year": 1978,
+      "artist": "The Police",
+      "title": "Roxanne",
+      "category": "eu",
+      "vote": null,
+      "video": "3T1c7GkzRQQ"
+    },
+    {
+      "id": "Adriano Celentano — Il tempo se ne va",
+      "year": 1980,
+      "artist": "Adriano Celentano",
+      "title": "Il tempo se ne va",
+      "category": "eu",
+      "vote": null,
+      "video": "QmknSXHo0kE"
+    },
+    {
+      "id": "ABBA — Money, Money, Money",
+      "year": 1976,
+      "artist": "ABBA",
+      "title": "Money, Money, Money",
+      "category": "eu",
+      "vote": null,
+      "video": "ETxmCCsMoD0"
+    },
+    {
+      "id": "Dschinghis Khan — Dschinghis Khan",
+      "year": 1979,
+      "artist": "Dschinghis Khan",
+      "title": "Dschinghis Khan",
+      "category": "eu",
+      "vote": null,
+      "video": "MENFJQ9wz6k"
+    },
+    {
+      "id": "Patrick Hernandez — Born to Be Alive",
+      "year": 1979,
+      "artist": "Patrick Hernandez",
+      "title": "Born to Be Alive",
+      "category": "eu",
+      "vote": null,
+      "video": "9UaJAnnipkY"
+    },
+    {
+      "id": "Pink Floyd — Another Brick in the Wall, Pt. 2",
+      "year": 1979,
+      "artist": "Pink Floyd",
+      "title": "Another Brick in the Wall, Pt. 2",
+      "category": "eu",
+      "vote": null,
+      "video": "HrxX9TBj2zY"
+    },
+    {
+      "id": "AC/DC — Highway to Hell",
+      "year": 1979,
+      "artist": "AC/DC",
+      "title": "Highway to Hell",
+      "category": "eu",
+      "vote": null,
+      "video": "l482T0yNkeo"
+    },
+    {
+      "id": "The Police — Message in a Bottle",
+      "year": 1979,
+      "artist": "The Police",
+      "title": "Message in a Bottle",
+      "category": "eu",
+      "vote": null,
+      "video": "MbXWrmQW-OE"
+    },
+    {
+      "id": "U2 — With or Without You",
+      "year": 1987,
+      "artist": "U2",
+      "title": "With or Without You",
+      "category": "eu",
+      "vote": null,
+      "video": "ujNeHIo7oTE"
+    },
+    {
+      "id": "U2 — I Still Haven't Found What I'm Looking For",
+      "year": 1987,
+      "artist": "U2",
+      "title": "I Still Haven't Found What I'm Looking For",
+      "category": "eu",
+      "vote": null,
+      "video": "e3-5YC_oHjE"
+    },
+    {
+      "id": "Pet Shop Boys — Always on My Mind",
+      "year": 1987,
+      "artist": "Pet Shop Boys",
+      "title": "Always on My Mind",
+      "category": "eu",
+      "vote": null,
+      "video": "bDMCwSP5nf0"
+    },
+    {
+      "id": "Roxette — It Must Have Been Love",
+      "year": 1987,
+      "artist": "Roxette",
+      "title": "It Must Have Been Love",
+      "category": "eu",
+      "vote": null,
+      "video": "k2C5TjS2sh4"
+    },
+    {
+      "id": "Yello — The Race",
+      "year": 1988,
+      "artist": "Yello",
+      "title": "The Race",
+      "category": "eu",
+      "vote": null,
+      "video": "Y4QbJRAWvRU"
+    },
+    {
+      "id": "Depeche Mode — Personal Jesus",
+      "year": 1989,
+      "artist": "Depeche Mode",
+      "title": "Personal Jesus",
+      "category": "eu",
+      "vote": null,
+      "video": "u1xrNaTO1bI"
+    },
+    {
+      "id": "AC/DC — Thunderstruck",
+      "year": 1990,
+      "artist": "AC/DC",
+      "title": "Thunderstruck",
+      "category": "eu",
+      "vote": null,
+      "video": "v2AC41dglnM"
+    },
+    {
+      "id": "Queen — The Show Must Go On",
+      "year": 1991,
+      "artist": "Queen",
+      "title": "The Show Must Go On",
+      "category": "eu",
+      "vote": null,
+      "video": "t99KH0TR-J4"
+    },
+    {
+      "id": "Roxette — Joyride",
+      "year": 1991,
+      "artist": "Roxette",
+      "title": "Joyride",
+      "category": "eu",
+      "vote": null,
+      "video": "xCorJG9mubk"
+    },
+    {
+      "id": "The Cure — Friday I'm in Love",
+      "year": 1992,
+      "artist": "The Cure",
+      "title": "Friday I'm in Love",
+      "category": "eu",
+      "vote": null,
+      "video": "mGgMZpGYiy8"
+    },
+    {
+      "id": "Dr. Alban — Sing Hallelujah!",
+      "year": 1992,
+      "artist": "Dr. Alban",
+      "title": "Sing Hallelujah!",
+      "category": "eu",
+      "vote": null,
+      "video": "pKxJca7LLNM"
+    },
+    {
+      "id": "Radiohead — Creep",
+      "year": 1992,
+      "artist": "Radiohead",
+      "title": "Creep",
+      "category": "eu",
+      "vote": null,
+      "video": "XFkzRNyygfk"
+    },
+    {
+      "id": "Haddaway — Life",
+      "year": 1993,
+      "artist": "Haddaway",
+      "title": "Life",
+      "category": "eu",
+      "vote": null,
+      "video": "xyaGQPjXGyE"
+    },
+    {
+      "id": "DJ BoBo — Somebody Dance with Me",
+      "year": 1992,
+      "artist": "DJ BoBo",
+      "title": "Somebody Dance with Me",
+      "category": "eu",
+      "vote": null,
+      "video": "rAnmLLRphqo"
+    },
+    {
+      "id": "Gipsy Kings — Bamboléo",
+      "year": 1987,
+      "artist": "Gipsy Kings",
+      "title": "Bamboléo",
+      "category": "eu",
+      "vote": null,
+      "video": "7qbEt_lSib4"
+    },
+    {
+      "id": "Scatman John — Scatman's World",
+      "year": 1995,
+      "artist": "Scatman John",
+      "title": "Scatman's World",
+      "category": "eu",
+      "vote": null,
+      "video": "02vDkMEdIkY"
+    },
+    {
+      "id": "Blur — Country House",
+      "year": 1995,
+      "artist": "Blur",
+      "title": "Country House",
+      "category": "eu",
+      "vote": null,
+      "video": "gpuh1WE-RVw"
+    },
+    {
+      "id": "Oasis — Don't Look Back in Anger",
+      "year": 1995,
+      "artist": "Oasis",
+      "title": "Don't Look Back in Anger",
+      "category": "eu",
+      "vote": null,
+      "video": "r8OipmKFDeM"
+    },
+    {
+      "id": "The Prodigy — Firestarter",
+      "year": 1996,
+      "artist": "The Prodigy",
+      "title": "Firestarter",
+      "category": "eu",
+      "vote": null,
+      "video": "wmin5WkOuPw"
+    },
+    {
+      "id": "Blur — Song 2",
+      "year": 1997,
+      "artist": "Blur",
+      "title": "Song 2",
+      "category": "eu",
+      "vote": null,
+      "video": "SSbBvKaM6sk"
+    },
+    {
+      "id": "The Prodigy — Smack My Bitch Up",
+      "year": 1997,
+      "artist": "The Prodigy",
+      "title": "Smack My Bitch Up",
+      "category": "eu",
+      "vote": null,
+      "video": "ySutJTmNcfs"
+    },
+    {
+      "id": "Rammstein — Engel",
+      "year": 1997,
+      "artist": "Rammstein",
+      "title": "Engel",
+      "category": "eu",
+      "vote": null,
+      "video": "x2rQzv8OWEY"
+    },
+    {
+      "id": "Manu Chao — Me Gustas Tú",
+      "year": 2001,
+      "artist": "Manu Chao",
+      "title": "Me Gustas Tú",
+      "category": "eu",
+      "vote": null,
+      "video": "b22wgo919FM"
+    },
+    {
+      "id": "Gigi D'Agostino — L'amour toujours",
+      "year": 1999,
+      "artist": "Gigi D'Agostino",
+      "title": "L'amour toujours",
+      "category": "eu",
+      "vote": null,
+      "video": "w15oWDh02K4"
+    },
+    {
+      "id": "Rammstein — Sonne",
+      "year": 2001,
+      "artist": "Rammstein",
+      "title": "Sonne",
+      "category": "eu",
+      "vote": null,
+      "video": "StZcUAPRRac"
+    },
+    {
+      "id": "Robbie Williams — Feel",
+      "year": 2002,
+      "artist": "Robbie Williams",
+      "title": "Feel",
+      "category": "eu",
+      "vote": null,
+      "video": "iy4mXZN1Zzk"
+    },
+    {
+      "id": "U2 — Vertigo",
+      "year": 2004,
+      "artist": "U2",
+      "title": "Vertigo",
+      "category": "eu",
+      "vote": null,
+      "video": "98W9QuMq-2k"
+    },
+    {
+      "id": "James Blunt — You're Beautiful",
+      "year": 2004,
+      "artist": "James Blunt",
+      "title": "You're Beautiful",
+      "category": "eu",
+      "vote": null,
+      "video": "oofSnsGkops"
+    },
+    {
+      "id": "Placebo — Song to Say Goodbye",
+      "year": 2006,
+      "artist": "Placebo",
+      "title": "Song to Say Goodbye",
+      "category": "eu",
+      "vote": null,
+      "video": "Hs9a9RRcKms"
+    },
+    {
+      "id": "Amy Winehouse — Rehab",
+      "year": 2006,
+      "artist": "Amy Winehouse",
+      "title": "Rehab",
+      "category": "eu",
+      "vote": null,
+      "video": "KUmZp8pR1uc"
+    },
+    {
+      "id": "Amy Winehouse — Back to Black",
+      "year": 2006,
+      "artist": "Amy Winehouse",
+      "title": "Back to Black",
+      "category": "eu",
+      "vote": null,
+      "video": "TJAfLE39ZZ8"
+    },
+    {
+      "id": "Queen — Another One Bites the Dust",
+      "year": 1980,
+      "artist": "Queen",
+      "title": "Another One Bites the Dust",
+      "category": "eu",
+      "vote": null,
+      "video": "rY0WxgSXdEE"
+    },
+    {
+      "id": "ABBA — The Winner Takes It All",
+      "year": 1980,
+      "artist": "ABBA",
+      "title": "The Winner Takes It All",
+      "category": "eu",
+      "vote": null,
+      "video": "92cwKCU8Z5c"
+    },
+    {
+      "id": "ABBA — Super Trouper",
+      "year": 1980,
+      "artist": "ABBA",
+      "title": "Super Trouper",
+      "category": "eu",
+      "vote": null,
+      "video": "BshxCIjNEjY"
+    },
+    {
+      "id": "Ottawan — D.I.S.C.O.",
+      "year": 1979,
+      "artist": "Ottawan",
+      "title": "D.I.S.C.O.",
+      "category": "eu",
+      "vote": null,
+      "video": "F-omVSFbkEA"
+    },
+    {
+      "id": "Umberto Tozzi — Gloria",
+      "year": 1979,
+      "artist": "Umberto Tozzi",
+      "title": "Gloria",
+      "category": "eu",
+      "vote": null,
+      "video": "5JkM4RaTiuw"
+    },
+    {
+      "id": "AC/DC — Back in Black",
+      "year": 1980,
+      "artist": "AC/DC",
+      "title": "Back in Black",
+      "category": "eu",
+      "vote": null,
+      "video": "pAgnJDJN4VA"
+    },
+    {
+      "id": "AC/DC — You Shook Me All Night Long",
+      "year": 1980,
+      "artist": "AC/DC",
+      "title": "You Shook Me All Night Long",
+      "category": "eu",
+      "vote": null,
+      "video": "Lo2qQmj0_h4"
+    },
+    {
+      "id": "Kim Wilde — Kids in America",
+      "year": 1981,
+      "artist": "Kim Wilde",
+      "title": "Kids in America",
+      "category": "eu",
+      "vote": null,
+      "video": "80TfG7C9azA"
+    },
+    {
+      "id": "The Rolling Stones — Start Me Up",
+      "year": 1981,
+      "artist": "The Rolling Stones",
+      "title": "Start Me Up",
+      "category": "eu",
+      "vote": null,
+      "video": "SGyOaCXr8Lw"
+    },
+    {
+      "id": "Queen & David Bowie — Under Pressure",
+      "year": 1981,
+      "artist": "Queen & David Bowie",
+      "title": "Under Pressure",
+      "category": "eu",
+      "vote": null,
+      "video": "a01QQZyl-_I"
+    },
+    {
+      "id": "Ricchi e Poveri — Mamma Maria",
+      "year": 1982,
+      "artist": "Ricchi e Poveri",
+      "title": "Mamma Maria",
+      "category": "eu",
+      "vote": null,
+      "video": "X3nqLQoewB0"
+    },
+    {
+      "id": "Soft Cell — Tainted Love",
+      "year": 1981,
+      "artist": "Soft Cell",
+      "title": "Tainted Love",
+      "category": "eu",
+      "vote": null,
+      "video": "XZVpR3Pk-r8"
+    },
+    {
+      "id": "Phil Collins — In the Air Tonight",
+      "year": 1981,
+      "artist": "Phil Collins",
+      "title": "In the Air Tonight",
+      "category": "eu",
+      "vote": null,
+      "video": "YkADj0TPrJA"
+    },
+    {
+      "id": "Duran Duran — Hungry Like the Wolf",
+      "year": 1982,
+      "artist": "Duran Duran",
+      "title": "Hungry Like the Wolf",
+      "category": "eu",
+      "vote": null,
+      "video": "oJL-lCzEXgI"
+    },
+    {
+      "id": "Depeche Mode — Just Can't Get Enough",
+      "year": 1981,
+      "artist": "Depeche Mode",
+      "title": "Just Can't Get Enough",
+      "category": "eu",
+      "vote": null,
+      "video": "_6FBfAQ-NDE"
+    },
+    {
+      "id": "Culture Club — Karma Chameleon",
+      "year": 1983,
+      "artist": "Culture Club",
+      "title": "Karma Chameleon",
+      "category": "eu",
+      "vote": null,
+      "video": "JmcA9LIIXWw"
+    },
+    {
+      "id": "Righeira — Vamos a la playa",
+      "year": 1983,
+      "artist": "Righeira",
+      "title": "Vamos a la playa",
+      "category": "eu",
+      "vote": null,
+      "video": "fxTFDfe_WNc"
+    },
+    {
+      "id": "Gazebo — I Like Chopin",
+      "year": 1983,
+      "artist": "Gazebo",
+      "title": "I Like Chopin",
+      "category": "eu",
+      "vote": null,
+      "video": "Dtrgwqei7ww"
+    },
+    {
+      "id": "Ryan Paris — Dolce Vita",
+      "year": 1983,
+      "artist": "Ryan Paris",
+      "title": "Dolce Vita",
+      "category": "eu",
+      "vote": null,
+      "video": "j6txk3rdVfg"
+    },
+    {
+      "id": "The Police — Every Breath You Take",
+      "year": 1983,
+      "artist": "The Police",
+      "title": "Every Breath You Take",
+      "category": "eu",
+      "vote": null,
+      "video": "OMOGaugKpzs"
+    },
+    {
+      "id": "David Bowie — Let's Dance",
+      "year": 1983,
+      "artist": "David Bowie",
+      "title": "Let's Dance",
+      "category": "eu",
+      "vote": null,
+      "video": "VbD_kBJc_gI"
+    },
+    {
+      "id": "Elton John — I'm Still Standing",
+      "year": 1983,
+      "artist": "Elton John",
+      "title": "I'm Still Standing",
+      "category": "eu",
+      "vote": null,
+      "video": "ZHwVBirqD2s"
+    },
+    {
+      "id": "Nena — 99 Luftballons",
+      "year": 1983,
+      "artist": "Nena",
+      "title": "99 Luftballons",
+      "category": "eu",
+      "vote": null,
+      "video": "Fpu5a0Bl8eY"
+    },
+    {
+      "id": "New Order — Blue Monday",
+      "year": 1983,
+      "artist": "New Order",
+      "title": "Blue Monday",
+      "category": "eu",
+      "vote": null,
+      "video": "tJBAVTwUzHU"
+    },
+    {
+      "id": "Queen — I Want to Break Free",
+      "year": 1984,
+      "artist": "Queen",
+      "title": "I Want to Break Free",
+      "category": "eu",
+      "vote": null,
+      "video": "f4Mc-NYPHaQ"
+    },
+    {
+      "id": "Al Bano & Romina Power — Ci sarà",
+      "year": 1984,
+      "artist": "Al Bano & Romina Power",
+      "title": "Ci sarà",
+      "category": "eu",
+      "vote": null,
+      "video": "9PZGRJrLerI"
+    },
+    {
+      "id": "Scorpions — Still Loving You",
+      "year": 1984,
+      "artist": "Scorpions",
+      "title": "Still Loving You",
+      "category": "eu",
+      "vote": null,
+      "video": "7pOr3dBFAeY"
+    },
+    {
+      "id": "Scorpions — Rock You Like a Hurricane",
+      "year": 1984,
+      "artist": "Scorpions",
+      "title": "Rock You Like a Hurricane",
+      "category": "eu",
+      "vote": null,
+      "video": "6yP1tcy9a10"
+    },
+    {
+      "id": "Frankie Goes to Hollywood — Relax",
+      "year": 1983,
+      "artist": "Frankie Goes to Hollywood",
+      "title": "Relax",
+      "category": "eu",
+      "vote": null,
+      "video": "Yem_iEHiyJ0"
+    },
+    {
+      "id": "Bronski Beat — Smalltown Boy",
+      "year": 1984,
+      "artist": "Bronski Beat",
+      "title": "Smalltown Boy",
+      "category": "eu",
+      "vote": null,
+      "video": "88sARuFu-tc"
+    },
+    {
+      "id": "Wham! — Freedom",
+      "year": 1984,
+      "artist": "Wham!",
+      "title": "Freedom",
+      "category": "eu",
+      "vote": null,
+      "video": "BFwOs-jy53A"
+    },
+    {
+      "id": "George Michael — Careless Whisper",
+      "year": 1984,
+      "artist": "George Michael",
+      "title": "Careless Whisper",
+      "category": "eu",
+      "vote": null,
+      "video": "izGwDsrQ1eQ"
+    },
+    {
+      "id": "Queen — Crazy Little Thing Called Love",
+      "year": 1979,
+      "artist": "Queen",
+      "title": "Crazy Little Thing Called Love",
+      "category": "eu",
+      "vote": null,
+      "video": "zO6D_BAuYCI"
+    },
+    {
+      "id": "Alphaville — Forever Young",
+      "year": 1984,
+      "artist": "Alphaville",
+      "title": "Forever Young",
+      "category": "eu",
+      "vote": null,
+      "video": "oNjQXmoxiQ8"
+    },
+    {
+      "id": "Savage — Only You",
+      "year": 1985,
+      "artist": "Savage",
+      "title": "Only You",
+      "category": "eu",
+      "vote": null,
+      "video": "zMeBtd8z9go"
+    },
+    {
+      "id": "Tears for Fears — Everybody Wants to Rule the World",
+      "year": 1985,
+      "artist": "Tears for Fears",
+      "title": "Everybody Wants to Rule the World",
+      "category": "eu",
+      "vote": null,
+      "video": "aGCdLKXNF3w"
+    },
+    {
+      "id": "Simple Minds — Don't You (Forget About Me)",
+      "year": 1985,
+      "artist": "Simple Minds",
+      "title": "Don't You (Forget About Me)",
+      "category": "eu",
+      "vote": null,
+      "video": "CdqoNKCCt7A"
+    },
+    {
+      "id": "Sandra — Maria Magdalena",
+      "year": 1985,
+      "artist": "Sandra",
+      "title": "Maria Magdalena",
+      "category": "eu",
+      "vote": null,
+      "video": "qwrrpBc7xWA"
+    },
+    {
+      "id": "a-ha — The Sun Always Shines on T.V.",
+      "year": 1985,
+      "artist": "a-ha",
+      "title": "The Sun Always Shines on T.V.",
+      "category": "eu",
+      "vote": null,
+      "video": "a3ir9HC9vYg"
+    },
+    {
+      "id": "Kate Bush — Running Up That Hill",
+      "year": 1985,
+      "artist": "Kate Bush",
+      "title": "Running Up That Hill",
+      "category": "eu",
+      "vote": null,
+      "video": "wp43OdtAAkM"
+    },
+    {
+      "id": "Kim Wilde — You Keep Me Hangin' On",
+      "year": 1986,
+      "artist": "Kim Wilde",
+      "title": "You Keep Me Hangin' On",
+      "category": "eu",
+      "vote": null,
+      "video": "xJZF-skCY-M"
+    },
+    {
+      "id": "Falco — Rock Me Amadeus",
+      "year": 1985,
+      "artist": "Falco",
+      "title": "Rock Me Amadeus",
+      "category": "eu",
+      "vote": null,
+      "video": "y-H895vrIU8"
+    },
+    {
+      "id": "Status Quo — In the Army Now",
+      "year": 1986,
+      "artist": "Status Quo",
+      "title": "In the Army Now",
+      "category": "eu",
+      "vote": null,
+      "video": "EIxsPBbZ_b8"
+    },
+    {
+      "id": "Modern Talking — Atlantis Is Calling (S.O.S. for Love)",
+      "year": 1986,
+      "artist": "Modern Talking",
+      "title": "Atlantis Is Calling (S.O.S. for Love)",
+      "category": "eu",
+      "vote": null,
+      "video": "CB57CuT4smM"
+    },
+    {
+      "id": "Bad Boys Blue — You're a Woman",
+      "year": 1985,
+      "artist": "Bad Boys Blue",
+      "title": "You're a Woman",
+      "category": "eu",
+      "vote": null,
+      "video": "vzZM1Y0u2uQ"
+    },
+    {
+      "id": "Sandra — In the Heat of the Night",
+      "year": 1985,
+      "artist": "Sandra",
+      "title": "In the Heat of the Night",
+      "category": "eu",
+      "vote": null,
+      "video": "E5pUnW0iunQ"
+    },
+    {
+      "id": "C.C. Catch — Cause You Are Young",
+      "year": 1986,
+      "artist": "C.C. Catch",
+      "title": "Cause You Are Young",
+      "category": "eu",
+      "vote": null,
+      "video": "u0sp-2dF3ME"
+    },
+    {
+      "id": "a-ha — Stay on These Roads",
+      "year": 1988,
+      "artist": "a-ha",
+      "title": "Stay on These Roads",
+      "category": "eu",
+      "vote": null,
+      "video": "nWey1DBAchM"
+    },
+    {
+      "id": "Pet Shop Boys — West End Girls",
+      "year": 1984,
+      "artist": "Pet Shop Boys",
+      "title": "West End Girls",
+      "category": "eu",
+      "vote": null,
+      "video": "p3j2NYZ8FKs"
+    },
+    {
+      "id": "George Michael — Faith",
+      "year": 1987,
+      "artist": "George Michael",
+      "title": "Faith",
+      "category": "eu",
+      "vote": null,
+      "video": "6Cs3Pvmmv0E"
+    },
+    {
       "id": "Bon Jovi — Livin' on a Prayer",
       "year": 1986,
       "artist": "Bon Jovi",
@@ -5490,6 +8469,627 @@
       "category": "us",
       "vote": "yes",
       "video": "LILL0AV0938"
+    },
+    {
+      "id": "Bill Haley & His Comets — Rock Around the Clock",
+      "year": 1954,
+      "artist": "Bill Haley & His Comets",
+      "title": "Rock Around the Clock",
+      "category": "us",
+      "vote": null,
+      "video": "VsAlSuEG26A"
+    },
+    {
+      "id": "Elvis Presley — Hound Dog",
+      "year": 1956,
+      "artist": "Elvis Presley",
+      "title": "Hound Dog",
+      "category": "us",
+      "vote": null,
+      "video": "9zuhsfdTYiY"
+    },
+    {
+      "id": "Elvis Presley — Jailhouse Rock",
+      "year": 1957,
+      "artist": "Elvis Presley",
+      "title": "Jailhouse Rock",
+      "category": "us",
+      "vote": null,
+      "video": "gj0Rz-uP4Mk"
+    },
+    {
+      "id": "Jerry Lee Lewis — Great Balls of Fire",
+      "year": 1957,
+      "artist": "Jerry Lee Lewis",
+      "title": "Great Balls of Fire",
+      "category": "us",
+      "vote": null,
+      "video": "lgCNOsSYP4I"
+    },
+    {
+      "id": "Chuck Berry — Johnny B. Goode",
+      "year": 1958,
+      "artist": "Chuck Berry",
+      "title": "Johnny B. Goode",
+      "category": "us",
+      "vote": null,
+      "video": "6ROwVrF0Ceg"
+    },
+    {
+      "id": "Chubby Checker — The Twist",
+      "year": 1960,
+      "artist": "Chubby Checker",
+      "title": "The Twist",
+      "category": "us",
+      "vote": null,
+      "video": "hbSYDZbFpOM"
+    },
+    {
+      "id": "Elvis Presley — Can't Help Falling in Love",
+      "year": 1961,
+      "artist": "Elvis Presley",
+      "title": "Can't Help Falling in Love",
+      "category": "us",
+      "vote": null,
+      "video": "ipJtTQkYZZk"
+    },
+    {
+      "id": "Ben E. King — Stand by Me",
+      "year": 1961,
+      "artist": "Ben E. King",
+      "title": "Stand by Me",
+      "category": "us",
+      "vote": null,
+      "video": "h5k8oDa0JrI"
+    },
+    {
+      "id": "Ray Charles — Hit the Road Jack",
+      "year": 1961,
+      "artist": "Ray Charles",
+      "title": "Hit the Road Jack",
+      "category": "us",
+      "vote": null,
+      "video": "x9A7h_vGp6c"
+    },
+    {
+      "id": "Dick Dale — Misirlou",
+      "year": 1962,
+      "artist": "Dick Dale",
+      "title": "Misirlou",
+      "category": "us",
+      "vote": null,
+      "video": "cztu-juq1mw"
+    },
+    {
+      "id": "Roy Orbison — Oh, Pretty Woman",
+      "year": 1964,
+      "artist": "Roy Orbison",
+      "title": "Oh, Pretty Woman",
+      "category": "us",
+      "vote": null,
+      "video": "Am38jAK38DU"
+    },
+    {
+      "id": "James Brown — I Got You (I Feel Good)",
+      "year": 1964,
+      "artist": "James Brown",
+      "title": "I Got You (I Feel Good)",
+      "category": "us",
+      "vote": null,
+      "video": "Lrv-Morm-c0"
+    },
+    {
+      "id": "The Mamas & the Papas — California Dreamin'",
+      "year": 1965,
+      "artist": "The Mamas & the Papas",
+      "title": "California Dreamin'",
+      "category": "us",
+      "vote": null,
+      "video": "tNlwimUxUME"
+    },
+    {
+      "id": "Nancy Sinatra — These Boots Are Made for Walkin'",
+      "year": 1965,
+      "artist": "Nancy Sinatra",
+      "title": "These Boots Are Made for Walkin'",
+      "category": "us",
+      "vote": null,
+      "video": "GM1kzbAgo_E"
+    },
+    {
+      "id": "The Monkees — I'm a Believer",
+      "year": 1966,
+      "artist": "The Monkees",
+      "title": "I'm a Believer",
+      "category": "us",
+      "vote": null,
+      "video": "gv2MLlZKarM"
+    },
+    {
+      "id": "Louis Armstrong — What a Wonderful World",
+      "year": 1967,
+      "artist": "Louis Armstrong",
+      "title": "What a Wonderful World",
+      "category": "us",
+      "vote": null,
+      "video": "rBrd_3VMC3c"
+    },
+    {
+      "id": "Aretha Franklin — Respect",
+      "year": 1967,
+      "artist": "Aretha Franklin",
+      "title": "Respect",
+      "category": "us",
+      "vote": null,
+      "video": "s3Itb17PXvw"
+    },
+    {
+      "id": "The Doors — Light My Fire",
+      "year": 1967,
+      "artist": "The Doors",
+      "title": "Light My Fire",
+      "category": "us",
+      "vote": null,
+      "video": "aKd6yarfkxA"
+    },
+    {
+      "id": "The Doors — People Are Strange",
+      "year": 1967,
+      "artist": "The Doors",
+      "title": "People Are Strange",
+      "category": "us",
+      "vote": null,
+      "video": "sezc05A4s2g"
+    },
+    {
+      "id": "Frank Sinatra — My Way",
+      "year": 1969,
+      "artist": "Frank Sinatra",
+      "title": "My Way",
+      "category": "us",
+      "vote": null,
+      "video": "eE9Hi3XY6Oc"
+    },
+    {
+      "id": "Creedence Clearwater Revival — Fortunate Son",
+      "year": 1969,
+      "artist": "Creedence Clearwater Revival",
+      "title": "Fortunate Son",
+      "category": "us",
+      "vote": null,
+      "video": "9RUGJAWIslE"
+    },
+    {
+      "id": "Creedence Clearwater Revival — Bad Moon Rising",
+      "year": 1969,
+      "artist": "Creedence Clearwater Revival",
+      "title": "Bad Moon Rising",
+      "category": "us",
+      "vote": null,
+      "video": "Ej5n2oieXYo"
+    },
+    {
+      "id": "Creedence Clearwater Revival — Have You Ever Seen the Rain",
+      "year": 1970,
+      "artist": "Creedence Clearwater Revival",
+      "title": "Have You Ever Seen the Rain",
+      "category": "us",
+      "vote": null,
+      "video": "u1V8YRJnr4Q"
+    },
+    {
+      "id": "The Doors — Riders on the Storm",
+      "year": 1971,
+      "artist": "The Doors",
+      "title": "Riders on the Storm",
+      "category": "us",
+      "vote": null,
+      "video": "W1hn1pF-ilQ"
+    },
+    {
+      "id": "Eagles — Hotel California",
+      "year": 1976,
+      "artist": "Eagles",
+      "title": "Hotel California",
+      "category": "us",
+      "vote": null,
+      "video": "09839DpTctU"
+    },
+    {
+      "id": "Bee Gees — How Deep Is Your Love",
+      "year": 1977,
+      "artist": "Bee Gees",
+      "title": "How Deep Is Your Love",
+      "category": "us",
+      "vote": null,
+      "video": "XpqqjU7u5Yc"
+    },
+    {
+      "id": "Earth, Wind & Fire — September",
+      "year": 1978,
+      "artist": "Earth, Wind & Fire",
+      "title": "September",
+      "category": "us",
+      "vote": null,
+      "video": "Gs069dndIYk"
+    },
+    {
+      "id": "Blondie — Heart of Glass",
+      "year": 1978,
+      "artist": "Blondie",
+      "title": "Heart of Glass",
+      "category": "us",
+      "vote": null,
+      "video": "WGU_4-5RaxU"
+    },
+    {
+      "id": "Donna Summer — Hot Stuff",
+      "year": 1979,
+      "artist": "Donna Summer",
+      "title": "Hot Stuff",
+      "category": "us",
+      "vote": null,
+      "video": "242sPp8jh_c"
+    },
+    {
+      "id": "Kiss — I Was Made for Lovin' You",
+      "year": 1979,
+      "artist": "Kiss",
+      "title": "I Was Made for Lovin' You",
+      "category": "us",
+      "vote": null,
+      "video": "ZhIsAZO5gl0"
+    },
+    {
+      "id": "Michael Jackson — Don't Stop 'Til You Get Enough",
+      "year": 1979,
+      "artist": "Michael Jackson",
+      "title": "Don't Stop 'Til You Get Enough",
+      "category": "us",
+      "vote": null,
+      "video": "yURRmWtbTbo"
+    },
+    {
+      "id": "Blondie — Call Me",
+      "year": 1980,
+      "artist": "Blondie",
+      "title": "Call Me",
+      "category": "us",
+      "vote": null,
+      "video": "StKVS0eI85I"
+    },
+    {
+      "id": "Journey — Don't Stop Believin'",
+      "year": 1981,
+      "artist": "Journey",
+      "title": "Don't Stop Believin'",
+      "category": "us",
+      "vote": null,
+      "video": "VcjzHMhBtf0"
+    },
+    {
+      "id": "Toto — Africa",
+      "year": 1982,
+      "artist": "Toto",
+      "title": "Africa",
+      "category": "us",
+      "vote": null,
+      "video": "FTQbiNvZqaY"
+    },
+    {
+      "id": "Laura Branigan — Self Control",
+      "year": 1984,
+      "artist": "Laura Branigan",
+      "title": "Self Control",
+      "category": "us",
+      "vote": null,
+      "video": "RP0_8J7uxhs"
+    },
+    {
+      "id": "Michael Jackson — Beat It",
+      "year": 1982,
+      "artist": "Michael Jackson",
+      "title": "Beat It",
+      "category": "us",
+      "vote": null,
+      "video": "oRdxUFDoQe0"
+    },
+    {
+      "id": "Michael Jackson — Thriller",
+      "year": 1982,
+      "artist": "Michael Jackson",
+      "title": "Thriller",
+      "category": "us",
+      "vote": null,
+      "video": "sOnqjkJTMaA"
+    },
+    {
+      "id": "Kenny Loggins — Footloose",
+      "year": 1984,
+      "artist": "Kenny Loggins",
+      "title": "Footloose",
+      "category": "us",
+      "vote": null,
+      "video": "ltrMfT4Qz5Y"
+    },
+    {
+      "id": "Prince — Purple Rain",
+      "year": 1984,
+      "artist": "Prince",
+      "title": "Purple Rain",
+      "category": "us",
+      "vote": null,
+      "video": "TvnYmWpD_T8"
+    },
+    {
+      "id": "Van Halen — Jump",
+      "year": 1983,
+      "artist": "Van Halen",
+      "title": "Jump",
+      "category": "us",
+      "vote": null,
+      "video": "SwYN7mTi6HM"
+    },
+    {
+      "id": "Madonna — Material Girl",
+      "year": 1984,
+      "artist": "Madonna",
+      "title": "Material Girl",
+      "category": "us",
+      "vote": null,
+      "video": "6p-lDYPR2P8"
+    },
+    {
+      "id": "Berlin — Take My Breath Away",
+      "year": 1986,
+      "artist": "Berlin",
+      "title": "Take My Breath Away",
+      "category": "us",
+      "vote": null,
+      "video": "Bx51eegLTY8"
+    },
+    {
+      "id": "Bon Jovi — You Give Love a Bad Name",
+      "year": 1986,
+      "artist": "Bon Jovi",
+      "title": "You Give Love a Bad Name",
+      "category": "us",
+      "vote": null,
+      "video": "KrZHPOeOxQQ"
+    },
+    {
+      "id": "Guns N' Roses — Welcome to the Jungle",
+      "year": 1987,
+      "artist": "Guns N' Roses",
+      "title": "Welcome to the Jungle",
+      "category": "us",
+      "vote": null,
+      "video": "o1tj2zJ2Wvg"
+    },
+    {
+      "id": "Tracy Chapman — Fast Car",
+      "year": 1988,
+      "artist": "Tracy Chapman",
+      "title": "Fast Car",
+      "category": "us",
+      "vote": null,
+      "video": "AIOAlaACuv4"
+    },
+    {
+      "id": "Madonna — Like a Prayer",
+      "year": 1989,
+      "artist": "Madonna",
+      "title": "Like a Prayer",
+      "category": "us",
+      "vote": null,
+      "video": "79fzeNUqQbQ"
+    },
+    {
+      "id": "Chris Isaak — Wicked Game",
+      "year": 1989,
+      "artist": "Chris Isaak",
+      "title": "Wicked Game",
+      "category": "us",
+      "vote": null,
+      "video": "jd-qI62gNJM"
+    },
+    {
+      "id": "Madonna — Vogue",
+      "year": 1990,
+      "artist": "Madonna",
+      "title": "Vogue",
+      "category": "us",
+      "vote": null,
+      "video": "GuJQSAiODqI"
+    },
+    {
+      "id": "Guns N' Roses — November Rain",
+      "year": 1991,
+      "artist": "Guns N' Roses",
+      "title": "November Rain",
+      "category": "us",
+      "vote": null,
+      "video": "8SbUC-UaAxE"
+    },
+    {
+      "id": "Metallica — Enter Sandman",
+      "year": 1991,
+      "artist": "Metallica",
+      "title": "Enter Sandman",
+      "category": "us",
+      "vote": null,
+      "video": "CD-E-LDc384"
+    },
+    {
+      "id": "Nirvana — Come as You Are",
+      "year": 1991,
+      "artist": "Nirvana",
+      "title": "Come as You Are",
+      "category": "us",
+      "vote": null,
+      "video": "vabnZ9-ex7o"
+    },
+    {
+      "id": "Red Hot Chili Peppers — Under the Bridge",
+      "year": 1991,
+      "artist": "Red Hot Chili Peppers",
+      "title": "Under the Bridge",
+      "category": "us",
+      "vote": null,
+      "video": "GLvohMXgcBo"
+    },
+    {
+      "id": "Whitney Houston — I Will Always Love You",
+      "year": 1992,
+      "artist": "Whitney Houston",
+      "title": "I Will Always Love You",
+      "category": "us",
+      "vote": null,
+      "video": "3JWTaaS7LdU"
+    },
+    {
+      "id": "House of Pain — Jump Around",
+      "year": 1992,
+      "artist": "House of Pain",
+      "title": "Jump Around",
+      "category": "us",
+      "vote": null,
+      "video": "jrL_LzX5wv4"
+    },
+    {
+      "id": "Rage Against the Machine — Killing in the Name",
+      "year": 1992,
+      "artist": "Rage Against the Machine",
+      "title": "Killing in the Name",
+      "category": "us",
+      "vote": null,
+      "video": "bWXazVhlyxQ"
+    },
+    {
+      "id": "Bon Jovi — Always",
+      "year": 1994,
+      "artist": "Bon Jovi",
+      "title": "Always",
+      "category": "us",
+      "vote": null,
+      "video": "9BMwcO6_hyA"
+    },
+    {
+      "id": "Aerosmith — Cryin'",
+      "year": 1993,
+      "artist": "Aerosmith",
+      "title": "Cryin'",
+      "category": "us",
+      "vote": null,
+      "video": "qfNmyxV2Ncw"
+    },
+    {
+      "id": "Michael Jackson — They Don't Care About Us",
+      "year": 1995,
+      "artist": "Michael Jackson",
+      "title": "They Don't Care About Us",
+      "category": "us",
+      "vote": null,
+      "video": "QNJL6nfu__Q"
+    },
+    {
+      "id": "Madonna — Frozen",
+      "year": 1998,
+      "artist": "Madonna",
+      "title": "Frozen",
+      "category": "us",
+      "vote": null,
+      "video": "XS088Opj9o0"
+    },
+    {
+      "id": "Aerosmith — I Don't Want to Miss a Thing",
+      "year": 1998,
+      "artist": "Aerosmith",
+      "title": "I Don't Want to Miss a Thing",
+      "category": "us",
+      "vote": null,
+      "video": "JkK8g6FMEXE"
+    },
+    {
+      "id": "Limp Bizkit — Rollin' (Air Raid Vehicle)",
+      "year": 2000,
+      "artist": "Limp Bizkit",
+      "title": "Rollin' (Air Raid Vehicle)",
+      "category": "us",
+      "vote": null,
+      "video": "RYnFIRc0k6E"
+    },
+    {
+      "id": "Bruce Springsteen — Dancing in the Dark",
+      "year": 1984,
+      "artist": "Bruce Springsteen",
+      "title": "Dancing in the Dark",
+      "category": "us",
+      "vote": null,
+      "video": "129kuDCQtHs"
+    },
+    {
+      "id": "OutKast — Ms. Jackson",
+      "year": 2000,
+      "artist": "OutKast",
+      "title": "Ms. Jackson",
+      "category": "us",
+      "vote": null,
+      "video": "MYxAiK6VnXw"
+    },
+    {
+      "id": "System of a Down — Chop Suey!",
+      "year": 2001,
+      "artist": "System of a Down",
+      "title": "Chop Suey!",
+      "category": "us",
+      "vote": null,
+      "video": "CSvFpBOe8eY"
+    },
+    {
+      "id": "Red Hot Chili Peppers — Can't Stop",
+      "year": 2002,
+      "artist": "Red Hot Chili Peppers",
+      "title": "Can't Stop",
+      "category": "us",
+      "vote": null,
+      "video": "8DyziWtkfBw"
+    },
+    {
+      "id": "Eminem — Lose Yourself",
+      "year": 2002,
+      "artist": "Eminem",
+      "title": "Lose Yourself",
+      "category": "us",
+      "vote": null,
+      "video": "xFYQQPAOz7Y"
+    },
+    {
+      "id": "Linkin Park — Numb",
+      "year": 2003,
+      "artist": "Linkin Park",
+      "title": "Numb",
+      "category": "us",
+      "vote": null,
+      "video": "kXYiU_JCYtU"
+    },
+    {
+      "id": "Green Day — Boulevard of Broken Dreams",
+      "year": 2004,
+      "artist": "Green Day",
+      "title": "Boulevard of Broken Dreams",
+      "category": "us",
+      "vote": null,
+      "video": "Soa3gO7tL-c"
+    },
+    {
+      "id": "Cyndi Lauper — Time After Time",
+      "year": 1983,
+      "artist": "Cyndi Lauper",
+      "title": "Time After Time",
+      "category": "us",
+      "vote": null,
+      "video": "VdQY7BusJNU"
     }
   ],
   "state": {
@@ -6103,7 +9703,149 @@
       "Yeah Yeah Yeahs и A-Trak — Heads Will Roll (A-Trak Remix Radio Edit)": "no",
       "Johnny Cash — God's Gonna Cut You Down": "yes",
       "The Neighbourhood — Daddy Issues": "yes",
-      "The Neighbourhood — Afraid": "yes"
+      "The Neighbourhood — Afraid": "yes",
+      "Майя Кристалинская — А снег идёт": "no",
+      "Верасы — Завируха": "yes",
+      "Владимир Трошин — Подмосковные вечера": "no",
+      "Муслим Магомаев — Лучший город Земли": "yes",
+      "Эдуард Хиль — Как провожают пароходы": "no",
+      "Эдуард Хиль — Я очень рад, ведь я, наконец, возвращаюсь домой (Трололо)": "yes",
+      "Юрий Никулин — Песня про зайцев": "yes",
+      "Муслим Магомаев — Луч солнца золотого": "yes",
+      "Андрей Миронов — Остров невезения": "yes",
+      "Валерий Ободзинский — Восточная песня": "no",
+      "Песняры — Косил Ясь конюшину": "yes",
+      "Муслим Магомаев — Свадьба": "yes",
+      "Самоцветы — Не надо печалиться": "yes",
+      "Весёлые ребята — Как прекрасен этот мир": "no",
+      "Весёлые ребята — На чём стоит любовь": "yes",
+      "Самоцветы — Мой адрес — Советский Союз": "yes",
+      "Алла Пугачёва — Арлекино": "yes",
+      "Сергей Никитин — Если у вас нету тёти": "yes",
+      "Песняры — Беловежская пуща": "yes",
+      "Песняры — Вологда": "no",
+      "Валерий Ободзинский — Эти глаза напротив": "no",
+      "София Ротару — Червона рута": "no",
+      "Лев Лещенко — Соловьиная роща": "yes",
+      "Андрей Миронов — Бабочка крылышками бяк-бяк-бяк-бяк": "no",
+      "Сергей и Татьяна Никитины — Александра": "yes",
+      "Алла Пугачёва — Куда уходит детство": "yes",
+      "Михаил Боярский — Песня мушкетёров": "yes",
+      "Алла Пугачёва — Поднимись над суетой": "no",
+      "Машина времени — Поворот": "yes",
+      "Воскресение — Кто виноват": "yes",
+      "Алла Пугачёва — Маэстро": "no",
+      "Лев Лещенко и Татьяна Анциферова — До свиданья, Москва": "yes",
+      "Михаил Боярский — Рыжий конь": "no",
+      "Юрий Антонов — Двадцать лет спустя": "no",
+      "Юрий Антонов — Зеркало": "no",
+      "Алла Пугачёва — Старинные часы": "yes",
+      "Машина времени — Марионетки": "yes",
+      "Алла Пугачёва — Любовь, похожая на сон": "no",
+      "Воскресение — По дороге разочарований": "no",
+      "Земляне — Каскадёры": "yes",
+      "Юрий Антонов — Море": "yes",
+      "Кино — Восьмиклассница": "yes",
+      "Анне Вески — Позади крутой поворот": "no",
+      "Кино — Последний герой": "yes",
+      "София Ротару — Луна, луна": "yes",
+      "Юрий Антонов — Под крышей дома твоего": "yes",
+      "Секрет — Привет": "yes",
+      "Алиса — Мы вместе": "yes",
+      "Михаил Боярский — Городские цветы": "yes",
+      "Весёлые ребята — Бродячие артисты": "yes",
+      "София Ротару — Было, но прошло": "yes",
+      "Машина времени — За тех, кто в море": "yes",
+      "Аквариум — Город золотой": "yes",
+      "Валерий Леонтьев — Зелёный свет": "yes",
+      "Наутилус Помпилиус — Я хочу быть с тобой": "no",
+      "Наутилус Помпилиус — Скованные одной цепью": "yes",
+      "Кино — Перемен!": "yes",
+      "Электроклуб — Тёмная лошадка": "yes",
+      "София Ротару — Лаванда": "yes",
+      "Машина времени — Костёр": "yes",
+      "Александр Серов — Мадонна": "yes",
+      "Секрет — Моя любовь на пятом этаже": "yes",
+      "Кино — Закрой за мной дверь, я ухожу": "yes",
+      "Алиса — Всё это рок-н-ролл": "no",
+      "Ария — Улица роз": "no",
+      "Ария — Герой асфальта": "yes",
+      "Бригада С — Человек в шляпе": "no",
+      "Владимир Пресняков — Зурбаган": "no",
+      "Александр Серов — Я люблю тебя до слёз": "yes",
+      "Кино — Спокойная ночь": "no",
+      "Мираж — Видео": "yes",
+      "Мираж — Наступает ночь": "yes",
+      "Мираж — Я снова вижу тебя": "no",
+      "Браво — Верю я": "no",
+      "Натали — О Боже, какой мужчина!": "no",
+      "Женя Белоусов — Ночное такси": "yes",
+      "Наутилус Помпилиус — Прогулки по воде": "no",
+      "Браво — Король Оранжевое лето": "no",
+      "Нэнси — Дым сигарет с ментолом": "no",
+      "Кар-Мэн — Париж, Париж": "yes",
+      "Агата Кристи — Вива Кальман!": "no",
+      "София Ротару — Хуторянка": "yes",
+      "Кино — Кукушка": "no",
+      "Кино — Красно-жёлтые дни": "no",
+      "Алиса — Трасса Е-95": "no",
+      "Чайф — Ой-йо": "no",
+      "Женя Белоусов — Девочка моя синеглазая": "no",
+      "Дмитрий Маликов — Ты одна, ты такая": "yes",
+      "Ирина Аллегрова — Младший лейтенант": "yes",
+      "Любэ — Дуся-агрегат": "yes",
+      "Лада Дэнс — Девочка-ночь": "yes",
+      "Маша Распутина — Играй, музыкант": "no",
+      "Дюна — Привет с большого бодуна": "yes",
+      "Гарик Сукачёв — Моя бабушка курит трубку": "yes",
+      "Женя Белоусов — Девчонка-девчоночка": "yes",
+      "Технология — Странные танцы": "no",
+      "Олег Газманов — Путана": "yes",
+      "Богдан Титомир — Делай как я": "yes",
+      "Владимир Пресняков — Замок из дождя": "no",
+      "Любэ — Не валяй дурака, Америка": "no",
+      "Дюна — Борька-бабник": "no",
+      "ДДТ — Родина": "no",
+      "ДДТ — В последнюю осень": "yes",
+      "Валерий Леонтьев — Девять хризантем": "no",
+      "Олег Газманов — Морячка": "yes",
+      "Агата Кристи — Как на войне": "yes",
+      "Анжелика Варум — Художник, что рисует дождь": "no",
+      "Маша Распутина — Городская сумасшедшая": "yes",
+      "Мальчишник — Секс без перерыва": "no",
+      "Божья коровка — Гранитный камушек": "no",
+      "Русский размер — Вот так": "no",
+      "Браво — Любите, девушки": "yes",
+      "Валерий Сюткин — Семь тысяч над землёй": "yes",
+      "Агата Кристи — Опиум для никого": "yes",
+      "Анжелика Варум — Ля-ля-фа": "no",
+      "Татьяна Овсиенко — За розовым морем": "yes",
+      "Дюна — Коммунальная квартира": "no",
+      "Михаил Шуфутинский — За милых дам": "yes",
+      "Чайф — Оранжевое настроение": "no",
+      "Дмитрий Маликов — Звезда моя далёкая": "yes",
+      "Анжелика Варум — Осенний джаз": "no",
+      "Владимир Пресняков — Стюардесса по имени Жанна": "yes",
+      "Стрелки — На вечеринке": "no",
+      "Ирина Аллегрова — Транзитный пассажир": "no",
+      "Лицей — Осень": "yes",
+      "Линда — Ворона": "no",
+      "Дискотека Авария — Пей пиво!": "yes",
+      "Иванушки International — Вселенная": "no",
+      "Мурат Насыров — Я — это ты": "yes",
+      "Валерий Меладзе — Девушки из высшего общества": "yes",
+      "Король и Шут — Лесник": "no",
+      "Аркадий Укупник — Я на тебе никогда не женюсь": "no",
+      "Чайф — Аргентина — Ямайка 5:0": "yes",
+      "Любэ — Там за туманами": "no",
+      "Агата Кристи — Ковёр-вертолёт": "yes",
+      "Ногу свело! — Хару Мамбуру": "no",
+      "Иванушки International — Колечко": "no",
+      "Валерий Меладзе — Как ты красива сегодня": "no",
+      "Мумий Тролль — Девочка": "no",
+      "Ляпис Трубецкой — Ты кинула": "no",
+      "Алла Пугачёва — Непогода": "no",
+      "Филипп Киркоров и Маша Распутина — Роза чайная": "no"
     },
     "alt": {
       "Нина Бродская — Звенит январская вьюга": 0,
@@ -6207,7 +9949,91 @@
       "Placebo — Shout": 1,
       "Rammstein — Deutschland": 0,
       "Yeah Yeah Yeahs и A-Trak — Heads Will Roll (A-Trak Remix Radio Edit)": 0,
-      "Johnny Cash — God's Gonna Cut You Down": 0
+      "Johnny Cash — God's Gonna Cut You Down": 0,
+      "Владимир Трошин — Подмосковные вечера": 1,
+      "Юрий Никулин — Песня про зайцев": 1,
+      "Муслим Магомаев — Луч солнца золотого": 1,
+      "Андрей Миронов — Остров невезения": 1,
+      "Песняры — Косил Ясь конюшину": 2,
+      "Муслим Магомаев — Свадьба": 0,
+      "Весёлые ребята — Как прекрасен этот мир": 1,
+      "Песняры — Вологда": 2,
+      "Валерий Ободзинский — Эти глаза напротив": 1,
+      "Алла Пугачёва — Куда уходит детство": 2,
+      "Машина времени — Поворот": 0,
+      "Михаил Боярский — Рыжий конь": 1,
+      "Юрий Антонов — Зеркало": 1,
+      "Алла Пугачёва — Старинные часы": 0,
+      "Машина времени — Марионетки": 1,
+      "Земляне — Каскадёры": 1,
+      "Юрий Антонов — Море": 1,
+      "Кино — Восьмиклассница": 1,
+      "Кино — Последний герой": 2,
+      "София Ротару — Луна, луна": 0,
+      "Юрий Антонов — Под крышей дома твоего": 1,
+      "Алиса — Мы вместе": 2,
+      "Михаил Боярский — Городские цветы": 2,
+      "София Ротару — Было, но прошло": 2,
+      "Машина времени — За тех, кто в море": 2,
+      "Аквариум — Город золотой": 2,
+      "Валерий Леонтьев — Зелёный свет": 1,
+      "Наутилус Помпилиус — Я хочу быть с тобой": 1,
+      "Наутилус Помпилиус — Скованные одной цепью": 2,
+      "Кино — Перемен!": 1,
+      "Электроклуб — Тёмная лошадка": 2,
+      "София Ротару — Лаванда": 0,
+      "Машина времени — Костёр": 2,
+      "Александр Серов — Мадонна": 1,
+      "Секрет — Моя любовь на пятом этаже": 1,
+      "Кино — Закрой за мной дверь, я ухожу": 2,
+      "Алиса — Всё это рок-н-ролл": 1,
+      "Ария — Улица роз": 2,
+      "Александр Серов — Я люблю тебя до слёз": 0,
+      "Кино — Спокойная ночь": 1,
+      "Мираж — Видео": 2,
+      "Мираж — Наступает ночь": 2,
+      "Женя Белоусов — Ночное такси": 1,
+      "Наутилус Помпилиус — Прогулки по воде": 1,
+      "Кар-Мэн — Париж, Париж": 1,
+      "Агата Кристи — Вива Кальман!": 2,
+      "София Ротару — Хуторянка": 2,
+      "Кино — Кукушка": 2,
+      "Алиса — Трасса Е-95": 1,
+      "Чайф — Ой-йо": 1,
+      "Дмитрий Маликов — Ты одна, ты такая": 2,
+      "Ирина Аллегрова — Младший лейтенант": 4,
+      "Любэ — Дуся-агрегат": 2,
+      "Лада Дэнс — Девочка-ночь": 0,
+      "Маша Распутина — Играй, музыкант": 1,
+      "Гарик Сукачёв — Моя бабушка курит трубку": 2,
+      "Женя Белоусов — Девчонка-девчоночка": 2,
+      "Богдан Титомир — Делай как я": 0,
+      "ДДТ — В последнюю осень": 1,
+      "Олег Газманов — Морячка": 1,
+      "Агата Кристи — Как на войне": 1,
+      "Маша Распутина — Городская сумасшедшая": 2,
+      "Божья коровка — Гранитный камушек": 1,
+      "Русский размер — Вот так": 2,
+      "Валерий Сюткин — Семь тысяч над землёй": 1,
+      "Агата Кристи — Опиум для никого": 0,
+      "Анжелика Варум — Ля-ля-фа": 1,
+      "Татьяна Овсиенко — За розовым морем": 0,
+      "Дюна — Коммунальная квартира": 1,
+      "Михаил Шуфутинский — За милых дам": 1,
+      "Чайф — Оранжевое настроение": 2,
+      "Владимир Пресняков — Стюардесса по имени Жанна": 0,
+      "Ирина Аллегрова — Транзитный пассажир": 1,
+      "Иванушки International — Вселенная": 2,
+      "Валерий Меладзе — Девушки из высшего общества": 2,
+      "Король и Шут — Лесник": 0,
+      "Аркадий Укупник — Я на тебе никогда не женюсь": 1,
+      "Чайф — Аргентина — Ямайка 5:0": 1,
+      "Любэ — Там за туманами": 1,
+      "Ногу свело! — Хару Мамбуру": 1,
+      "Иванушки International — Колечко": 1,
+      "Валерий Меладзе — Как ты красива сегодня": 1,
+      "Ляпис Трубецкой — Ты кинула": 2,
+      "Филипп Киркоров и Маша Распутина — Роза чайная": 1
     },
     "own": [],
     "kar": {}

@@ -65,6 +65,20 @@ describe("счётчики", () => {
     expect(b.read(SPAN.hour, 0, "way:on:pc").map((r) => r.at)).toEqual([NOON]);
   });
 
+  it("телефон пришёл в старый вечер без экрана: пультов не больше, чем открытых вечеров", () => {
+    let now = NOON;
+    const p = new Pulse(() => now);
+    p.step(ROOM, "pair");
+    p.step(ROOM, "on");
+    expect([sum(p, "way:pair:tv"), sum(p, "way:on:tv")]).toEqual([0, 0]);
+    now += HOUR;
+    p.step(ROOM, "open", "pc");
+    p.step(ROOM, "pair");
+    expect(["open", "pair", "on"].map((x) => sum(p, `way:${x}:pc`))).toEqual([1, 1, 1]);
+    expect(sum(p, "way:pair:tv")).toBe(0);
+    expect(p.read(SPAN.hour, 0, "way:pair:pc").map((r) => r.at)).toEqual([NOON + HOUR]);
+  });
+
   it("минуты прослушивания открывают шаги 5 и 30", () => {
     const p = new Pulse(() => NOON);
     p.step(ROOM, "open", "tv");

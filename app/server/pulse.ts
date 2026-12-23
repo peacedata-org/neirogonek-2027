@@ -107,8 +107,13 @@ export class Pulse {
     mark.seen = at;
     this.dirty.add(id);
     if (` ${mark.steps} `.includes(` ${step} `)) return;
+    // Телефон вернулся в старый вечер раньше экрана: его шаги ждут, пока экран откроется, иначе пультов выйдет больше, чем вечеров
+    if (step === "open") Object.assign(mark, { at, kind });
     mark.steps = `${mark.steps} ${step}`.trim();
-    this.spread(`way:${step}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
+    const steps = mark.steps.split(" ");
+    if (!steps.includes("open")) return;
+    for (const x of step === "open" ? steps : [step])
+      this.spread(`way:${x}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
   });
   /** Ещё минуту слушали этот вечер */
   listened = guard((room: string) => {

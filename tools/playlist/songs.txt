@@ -48,6 +48,8 @@
 1984|Queen|Thank God It's Christmas
 2000|Britney Spears|My Only Wish (This Year)
 2017|Sia|Santa's Coming for Us
+1961|Майя Кристалинская|А снег идёт
+1982|Верасы|Завируха
 #ru
 1978|Алла Пугачёва|Всё могут короли
 1982|Алла Пугачёва|Миллион алых роз
@@ -285,6 +287,204 @@
 1985|Форум и Виктор Салтыков|Островок
 1986|Форум и Виктор Салтыков|Улетели листья
 1987|Электроклуб и Виктор Салтыков|Ты замуж за него не выходи
+1956|Владимир Трошин|Подмосковные вечера
+1964|Муслим Магомаев|Лучший город Земли
+1964|Эдуард Хиль|Как провожают пароходы
+1966|Эдуард Хиль|Я очень рад, ведь я, наконец, возвращаюсь домой (Трололо)
+1967|Юрий Никулин|Песня про зайцев
+1968|Муслим Магомаев|Луч солнца золотого
+1968|Андрей Миронов|Остров невезения
+1969|Валерий Ободзинский|Восточная песня
+1971|Песняры|Косил Ясь конюшину
+1971|Муслим Магомаев|Свадьба
+1973|Самоцветы|Не надо печалиться
+1973|Весёлые ребята|Как прекрасен этот мир
+1971|Весёлые ребята|На чём стоит любовь
+1973|Самоцветы|Мой адрес — Советский Союз
+1975|Алла Пугачёва|Арлекино
+1975|Сергей Никитин|Если у вас нету тёти
+1975|Песняры|Беловежская пуща
+1976|Песняры|Вологда
+1976|Валерий Ободзинский|Эти глаза напротив
+1976|София Ротару|Червона рута
+1976|Лев Лещенко|Соловьиная роща
+1978|Андрей Миронов|Бабочка крылышками бяк-бяк-бяк-бяк
+1976|Сергей и Татьяна Никитины|Александра
+1976|Алла Пугачёва|Куда уходит детство
+1978|Михаил Боярский|Песня мушкетёров
+1979|Алла Пугачёва|Поднимись над суетой
+1979|Машина времени|Поворот
+1979|Воскресение|Кто виноват
+1980|Алла Пугачёва|Маэстро
+1980|Лев Лещенко и Татьяна Анциферова|До свиданья, Москва
+1980|Михаил Боярский|Рыжий конь
+1980|Юрий Антонов|Двадцать лет спустя
+1981|Юрий Антонов|Зеркало
+1982|Алла Пугачёва|Старинные часы
+1977|Машина времени|Марионетки
+1994|Алла Пугачёва|Любовь, похожая на сон
+1983|Воскресение|По дороге разочарований
+1983|Земляне|Каскадёры
+1983|Юрий Антонов|Море
+1983|Кино|Восьмиклассница
+1984|Анне Вески|Позади крутой поворот
+1984|Кино|Последний герой
+1985|София Ротару|Луна, луна
+1983|Юрий Антонов|Под крышей дома твоего
+1985|Секрет|Привет
+1985|Алиса|Мы вместе
+1986|Михаил Боярский|Городские цветы
+1986|Весёлые ребята|Бродячие артисты
+1986|София Ротару|Было, но прошло
+1981|Машина времени|За тех, кто в море
+1986|Аквариум|Город золотой
+1985|Валерий Леонтьев|Зелёный свет
+1986|Наутилус Помпилиус|Я хочу быть с тобой
+1986|Наутилус Помпилиус|Скованные одной цепью
+1986|Кино|Перемен!
+1987|Электроклуб|Тёмная лошадка
+1986|София Ротару|Лаванда
+1987|Машина времени|Костёр
+1987|Александр Серов|Мадонна
+1986|Секрет|Моя любовь на пятом этаже
+1987|Кино|Закрой за мной дверь, я ухожу
+1987|Алиса|Всё это рок-н-ролл
+1987|Ария|Улица роз
+1987|Ария|Герой асфальта
+1987|Бригада С|Человек в шляпе
+1987|Владимир Пресняков|Зурбаган
+1988|Александр Серов|Я люблю тебя до слёз
+1988|Кино|Спокойная ночь
+1988|Мираж|Видео
+1988|Мираж|Наступает ночь
+1988|Мираж|Я снова вижу тебя
+1988|Браво|Верю я
+2012|Натали|О Боже, какой мужчина!
+1988|Женя Белоусов|Ночное такси
+1991|Наутилус Помпилиус|Прогулки по воде
+1989|Браво|Король Оранжевое лето
+1993|Нэнси|Дым сигарет с ментолом
+1989|Кар-Мэн|Париж, Париж
+1989|Агата Кристи|Вива Кальман!
+1990|София Ротару|Хуторянка
+1990|Кино|Кукушка
+1990|Кино|Красно-жёлтые дни
+1997|Алиса|Трасса Е-95
+1990|Чайф|Ой-йо
+1989|Женя Белоусов|Девочка моя синеглазая
+1990|Дмитрий Маликов|Ты одна, ты такая
+1994|Ирина Аллегрова|Младший лейтенант
+1989|Любэ|Дуся-агрегат
+1990|Лада Дэнс|Девочка-ночь
+1990|Маша Распутина|Играй, музыкант
+1990|Дюна|Привет с большого бодуна
+1991|Гарик Сукачёв|Моя бабушка курит трубку
+1991|Женя Белоусов|Девчонка-девчоночка
+1991|Технология|Странные танцы
+1991|Олег Газманов|Путана
+1991|Богдан Титомир|Делай как я
+1991|Владимир Пресняков|Замок из дождя
+1992|Любэ|Не валяй дурака, Америка
+1992|Дюна|Борька-бабник
+1992|ДДТ|Родина
+1992|ДДТ|В последнюю осень
+1998|Валерий Леонтьев|Девять хризантем
+1991|Олег Газманов|Морячка
+1993|Агата Кристи|Как на войне
+1993|Анжелика Варум|Художник, что рисует дождь
+1990|Маша Распутина|Городская сумасшедшая
+1991|Мальчишник|Секс без перерыва
+1994|Божья коровка|Гранитный камушек
+1994|Русский размер|Вот так
+1994|Браво|Любите, девушки
+1995|Валерий Сюткин|Семь тысяч над землёй
+1994|Агата Кристи|Опиум для никого
+1993|Анжелика Варум|Ля-ля-фа
+1994|Татьяна Овсиенко|За розовым морем
+1994|Дюна|Коммунальная квартира
+1994|Михаил Шуфутинский|За милых дам
+1995|Чайф|Оранжевое настроение
+1995|Дмитрий Маликов|Звезда моя далёкая
+1995|Анжелика Варум|Осенний джаз
+1993|Владимир Пресняков|Стюардесса по имени Жанна
+1998|Стрелки|На вечеринке
+1996|Ирина Аллегрова|Транзитный пассажир
+1996|Лицей|Осень
+1996|Линда|Ворона
+1996|Дискотека Авария|Пей пиво!
+1995|Иванушки International|Вселенная
+1996|Мурат Насыров|Я — это ты
+1996|Валерий Меладзе|Девушки из высшего общества
+1996|Король и Шут|Лесник
+1996|Аркадий Укупник|Я на тебе никогда не женюсь
+1999|Чайф|Аргентина — Ямайка 5:0
+1997|Любэ|Там за туманами
+1997|Агата Кристи|Ковёр-вертолёт
+1993|Ногу свело!|Хару Мамбуру
+1996|Иванушки International|Колечко
+1996|Валерий Меладзе|Как ты красива сегодня
+1997|Мумий Тролль|Девочка
+1997|Ляпис Трубецкой|Ты кинула
+1998|Алла Пугачёва|Непогода
+2003|Филипп Киркоров и Маша Распутина|Роза чайная
+2005|Лолита|Пошлю его на
+1997|Мумий Тролль|Дельфины
+1998|Ляпис Трубецкой|В платье белом
+1998|ДДТ|Просвистела
+1998|Стрелки|Ты бросил меня
+1999|Би-2|Серебро
+1999|Би-2|Варвара
+1999|Земфира|Ариведерчи
+1999|Земфира|Ромашки
+2003|Катя Лель|Мой мармеладный
+1999|Децл|Вечеринка
+2000|Любэ|Позови меня тихо по имени
+1997|Ногу свело!|Московский романс
+2000|Дискотека Авария|Заколебал ты!
+2001|Би-2|Мой рок-н-ролл
+1998|Михаил Круг|Владимирский централ
+2004|Чай вдвоём|День рождения
+2001|Ария|Штиль
+2000|Мумий Тролль|Карнавала. Нет
+1997|Сплин|Англо-русский словарь
+2001|Король и Шут|Проклятый старый дом
+2001|Ночные снайперы|31 весна
+2001|Премьер-министр|Девочка с севера
+1997|Ария|Беспечный ангел
+2002|Ночные снайперы|Столица
+2001|Смысловые галлюцинации|Зачем топтать мою любовь
+2004|Дельфин|Весна
+2002|Каста|Горячее время
+2000|t.A.T.u.|Я сошла с ума
+2002|Ундервуд|Гагарин, я вас любила
+2003|Ленинград|WWW
+2003|ВИА Гра|Биология
+2004|Uma2rman|Проститься
+2003|5'nizza|Весна
+2003|Звери|Просто такая сильная любовь
+2004|Мумий Тролль|Медведица
+2004|Сплин|Мы сидели и курили
+2004|ВИА Гра|Мир, о котором я не знала до тебя
+2004|Земфира|Прогулка
+2005|Пикник|У шамана три руки
+2005|Глюк'oZa|Швайне
+2005|Звери|До скорой встречи
+2006|Баста|Моя игра
+2005|МакSим|Нежность
+2006|Дима Билан|Never Let You Go
+2006|МакSим|Отпускаю
+2007|Ляпис Трубецкой|Капитал
+2008|Каста|Вокруг шум
+1983|Павел Смеян|Тридцать три коровы
+2005|Ёлка|Город обмана
+2017|Баста|Сансара
+2011|Градусы|Голая
+2012|Нервы|Батареи
+1996|Сплин|Чёрный цвет солнца
+2014|IOWA|Одно и то же
+2016|Ленинград|Экспонат
+2016|Ленинград|В Питере — пить
+2021|Мэйби Бэйби и Дора|Барбисайз
 #eu
 1986|Modern Talking|Brother Louie
 1986|Europe|The Final Countdown
@@ -458,6 +658,137 @@
 2010|Gorillaz feat. Mick Jones and Paul Simonon|Plastic Beach
 2000|Gorillaz|Tomorrow Comes Today
 2001|Daft Punk|Something About Us
+1960|Édith Piaf|Non, je ne regrette rien
+1963|The Beatles|Twist and Shout
+1964|The Beatles|A Hard Day's Night
+1964|The Animals|The House of the Rising Sun
+1965|The Beatles|Help!
+1965|The Rolling Stones|(I Can't Get No) Satisfaction
+1966|The Rolling Stones|Paint It Black
+1967|The Beatles|All You Need Is Love
+1968|The Beatles|Hey Jude
+1968|Joe Dassin|Siffler sur la colline
+1968|Adriano Celentano|Azzurro
+1984|Adriano Celentano|Susanna
+1969|The Beatles|Here Comes the Sun
+1969|Shocking Blue|Venus
+1969|Joe Dassin|Les Champs-Élysées
+1970|The Beatles|Let It Be
+1970|Led Zeppelin|Immigrant Song
+1970|Black Sabbath|Paranoid
+1971|T. Rex|Get It On
+1973|Slade|Cum On Feel the Noize
+1971|Led Zeppelin|Black Dog
+1972|Adriano Celentano|Prisencolinensinainciusol
+1972|Deep Purple|Smoke on the Water
+1973|Sweet|The Ballroom Blitz
+1974|ABBA|Waterloo
+1975|Joe Dassin|Et si tu n'existais pas
+1975|Queen|Bohemian Rhapsody
+1975|ABBA|Mamma Mia
+1975|Pink Floyd|Wish You Were Here
+1975|Nazareth|Love Hurts
+1976|Queen|Somebody to Love
+1976|Boney M.|Daddy Cool
+1976|Smokie|What Can I Do
+1977|Queen|We Will Rock You
+1977|Queen|We Are the Champions
+1977|Boney M.|Ma Baker
+1976|Boney M.|Sunny
+1977|Baccara|Yes Sir, I Can Boogie
+1977|Umberto Tozzi|Ti amo
+1977|David Bowie|Heroes
+1978|Boney M.|Rivers of Babylon
+1978|Dire Straits|Sultans of Swing
+1978|The Police|Roxanne
+1980|Adriano Celentano|Il tempo se ne va
+1976|ABBA|Money, Money, Money
+1979|Dschinghis Khan|Dschinghis Khan
+1979|Patrick Hernandez|Born to Be Alive
+1979|Pink Floyd|Another Brick in the Wall, Pt. 2
+1979|AC/DC|Highway to Hell
+1979|The Police|Message in a Bottle
+1987|U2|With or Without You
+1987|U2|I Still Haven't Found What I'm Looking For
+1987|Pet Shop Boys|Always on My Mind
+1987|Roxette|It Must Have Been Love
+1988|Yello|The Race
+1989|Depeche Mode|Personal Jesus
+1990|AC/DC|Thunderstruck
+1991|Queen|The Show Must Go On
+1991|Roxette|Joyride
+1992|The Cure|Friday I'm in Love
+1992|Dr. Alban|Sing Hallelujah!
+1992|Radiohead|Creep
+1993|Haddaway|Life
+1992|DJ BoBo|Somebody Dance with Me
+1987|Gipsy Kings|Bamboléo
+1995|Scatman John|Scatman's World
+1995|Blur|Country House
+1995|Oasis|Don't Look Back in Anger
+1996|The Prodigy|Firestarter
+1997|Blur|Song 2
+1997|The Prodigy|Smack My Bitch Up
+1997|Rammstein|Engel
+2001|Manu Chao|Me Gustas Tú
+1999|Gigi D'Agostino|L'amour toujours
+2001|Rammstein|Sonne
+2002|Robbie Williams|Feel
+2004|U2|Vertigo
+2004|James Blunt|You're Beautiful
+2006|Placebo|Song to Say Goodbye
+2006|Amy Winehouse|Rehab
+2006|Amy Winehouse|Back to Black
+1980|Queen|Another One Bites the Dust
+1980|ABBA|The Winner Takes It All
+1980|ABBA|Super Trouper
+1979|Ottawan|D.I.S.C.O.
+1979|Umberto Tozzi|Gloria
+1980|AC/DC|Back in Black
+1980|AC/DC|You Shook Me All Night Long
+1981|Kim Wilde|Kids in America
+1981|The Rolling Stones|Start Me Up
+1981|Queen & David Bowie|Under Pressure
+1982|Ricchi e Poveri|Mamma Maria
+1981|Soft Cell|Tainted Love
+1981|Phil Collins|In the Air Tonight
+1982|Duran Duran|Hungry Like the Wolf
+1981|Depeche Mode|Just Can't Get Enough
+1983|Culture Club|Karma Chameleon
+1983|Righeira|Vamos a la playa
+1983|Gazebo|I Like Chopin
+1983|Ryan Paris|Dolce Vita
+1983|The Police|Every Breath You Take
+1983|David Bowie|Let's Dance
+1983|Elton John|I'm Still Standing
+1983|Nena|99 Luftballons
+1983|New Order|Blue Monday
+1984|Queen|I Want to Break Free
+1984|Al Bano & Romina Power|Ci sarà
+1984|Scorpions|Still Loving You
+1984|Scorpions|Rock You Like a Hurricane
+1983|Frankie Goes to Hollywood|Relax
+1984|Bronski Beat|Smalltown Boy
+1984|Wham!|Freedom
+1984|George Michael|Careless Whisper
+1979|Queen|Crazy Little Thing Called Love
+1984|Alphaville|Forever Young
+1985|Savage|Only You
+1985|Tears for Fears|Everybody Wants to Rule the World
+1985|Simple Minds|Don't You (Forget About Me)
+1985|Sandra|Maria Magdalena
+1985|a-ha|The Sun Always Shines on T.V.
+1985|Kate Bush|Running Up That Hill
+1986|Kim Wilde|You Keep Me Hangin' On
+1985|Falco|Rock Me Amadeus
+1986|Status Quo|In the Army Now
+1986|Modern Talking|Atlantis Is Calling (S.O.S. for Love)
+1985|Bad Boys Blue|You're a Woman
+1985|Sandra|In the Heat of the Night
+1986|C.C. Catch|Cause You Are Young
+1988|a-ha|Stay on These Roads
+1984|Pet Shop Boys|West End Girls
+1987|George Michael|Faith
 #us
 1986|Bon Jovi|Livin' on a Prayer
 1986|Madonna|La Isla Bonita
@@ -612,3 +943,72 @@
 2006|Johnny Cash|God's Gonna Cut You Down
 2015|The Neighbourhood|Daddy Issues
 2013|The Neighbourhood|Afraid
+1954|Bill Haley & His Comets|Rock Around the Clock
+1956|Elvis Presley|Hound Dog
+1957|Elvis Presley|Jailhouse Rock
+1957|Jerry Lee Lewis|Great Balls of Fire
+1958|Chuck Berry|Johnny B. Goode
+1960|Chubby Checker|The Twist
+1961|Elvis Presley|Can't Help Falling in Love
+1961|Ben E. King|Stand by Me
+1961|Ray Charles|Hit the Road Jack
+1962|Dick Dale|Misirlou
+1964|Roy Orbison|Oh, Pretty Woman
+1964|James Brown|I Got You (I Feel Good)
+1965|The Mamas & the Papas|California Dreamin'
+1965|Nancy Sinatra|These Boots Are Made for Walkin'
+1966|The Monkees|I'm a Believer
+1967|Louis Armstrong|What a Wonderful World
+1967|Aretha Franklin|Respect
+1967|The Doors|Light My Fire
+1967|The Doors|People Are Strange
+1969|Frank Sinatra|My Way
+1969|Creedence Clearwater Revival|Fortunate Son
+1969|Creedence Clearwater Revival|Bad Moon Rising
+1970|Creedence Clearwater Revival|Have You Ever Seen the Rain
+1971|The Doors|Riders on the Storm
+1976|Eagles|Hotel California
+1977|Bee Gees|How Deep Is Your Love
+1978|Earth, Wind & Fire|September
+1978|Blondie|Heart of Glass
+1979|Donna Summer|Hot Stuff
+1979|Kiss|I Was Made for Lovin' You
+1979|Michael Jackson|Don't Stop 'Til You Get Enough
+1980|Blondie|Call Me
+1981|Journey|Don't Stop Believin'
+1982|Toto|Africa
+1984|Laura Branigan|Self Control
+1982|Michael Jackson|Beat It
+1982|Michael Jackson|Thriller
+1984|Kenny Loggins|Footloose
+1984|Prince|Purple Rain
+1983|Van Halen|Jump
+1984|Madonna|Material Girl
+1986|Berlin|Take My Breath Away
+1986|Bon Jovi|You Give Love a Bad Name
+1987|Guns N' Roses|Welcome to the Jungle
+1988|Tracy Chapman|Fast Car
+1989|Madonna|Like a Prayer
+1989|Chris Isaak|Wicked Game
+1990|Madonna|Vogue
+1991|Guns N' Roses|November Rain
+1991|Metallica|Enter Sandman
+1991|Nirvana|Come as You Are
+1991|Red Hot Chili Peppers|Under the Bridge
+1992|Whitney Houston|I Will Always Love You
+1992|House of Pain|Jump Around
+1992|Rage Against the Machine|Killing in the Name
+1994|Bon Jovi|Always
+1993|Aerosmith|Cryin'
+1995|Michael Jackson|They Don't Care About Us
+1998|Madonna|Frozen
+1998|Aerosmith|I Don't Want to Miss a Thing
+2000|Limp Bizkit|Rollin' (Air Raid Vehicle)
+1984|Bruce Springsteen|Dancing in the Dark
+2000|OutKast|Ms. Jackson
+2001|System of a Down|Chop Suey!
+2002|Red Hot Chili Peppers|Can't Stop
+2002|Eminem|Lose Yourself
+2003|Linkin Park|Numb
+2004|Green Day|Boulevard of Broken Dreams
+1983|Cyndi Lauper|Time After Time
