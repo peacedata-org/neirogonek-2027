@@ -1536,3 +1536,30 @@ body {
   bottom: 4.2rem;
   font-size: 2.1rem;
 }
+/* Возврат на главную и выбор экрана, только до начала эфира */
+#ways {
+  display: none;
+  left: 39%;
+  bottom: 2rem;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 0.6rem;
+  border-radius: 3rem;
+  background: #050a16d9;
+  font-size: 1.6rem;
+  white-space: nowrap;
+}
+.idle #ways {
+  display: block;
+}
+#ways a {
+  display: inline-block;
+  padding: 0.7rem 1.6rem;
+  border-radius: 2.4rem;
+  color: var(--cream);
+  text-decoration: none;
+}
+#ways .on {
+  background: var(--cream);
+  color: #241703;
+}

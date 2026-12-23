@@ -228,7 +228,7 @@ section {
     display: none;
   }
 }
-@media (min-width: 1101px) and (max-width: 1300px) {
+@media (min-width: 1101px) and (max-width: 1440px) {
   .dorblu span {
     display: none;
   }
@@ -273,6 +273,28 @@ section {
 }
 .air:hover::after {
   transform: rotate(-34deg);
+}
+/* Переключалка: лендинг, эфир для телевизора, эфир для компьютера */
+.ways {
+  gap: 4px;
+  padding: 14px 8px 9px;
+}
+.ways:hover,
+.ways:active {
+  transform: none;
+}
+.ways a {
+  padding: 8px 13px;
+  border-radius: 20px;
+  color: #fff;
+  text-decoration: none;
+}
+.ways a:hover {
+  background: #0003;
+}
+.ways a[aria-current] {
+  background: #fff;
+  color: #b3121f;
 }
 .dorblu {
   display: flex;
@@ -1471,12 +1493,28 @@ footer img {
   .bar {
     gap: 18px;
   }
-  .bar nav svg {
+  .bar nav svg,
+  .dorblu span {
     display: none;
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 480px) {
   .dorblu span {
     display: none;
+  }
+  .ways {
+    padding: 13px 7px 8px;
+  }
+  .ways a {
+    padding: 8px 10px;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1300px), (max-width: 350px) {
+  .ways {
+    gap: 0;
+    font-size: 15px;
+  }
+  .ways a {
+    padding: 8px 7px;
   }
 }
