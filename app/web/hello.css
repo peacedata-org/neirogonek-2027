@@ -668,11 +668,26 @@ h1 {
   height: 780px;
   transform-origin: 0 0;
 }
-.phone img {
-  width: 100%;
+/* Пока пульт грузится. Не снимок пульта: он устаревал и не совпадал с настоящим по размеру */
+.wait {
   height: 100%;
-  object-fit: cover;
-  object-position: 0 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: #21201f;
+  font-weight: 700;
+}
+.wait img {
+  width: 84px;
+  height: auto;
+}
+.phone iframe {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.live .phone iframe {
+  opacity: 1;
 }
 /* Программа: Аркадий стоит, передачи едут мимо */
 .program {

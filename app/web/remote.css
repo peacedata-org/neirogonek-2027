@@ -1619,18 +1619,23 @@ form.code input:first-child {
 #lesson.now {
   background: var(--gold);
   color: #21201f;
-  padding: 11px 16px 13px;
+  padding: 12px 16px 26px;
+  margin-bottom: 18px;
   box-shadow: 0 6px 20px #0004;
 }
-/* Сколько кнопок пройдено */
+/* Сколько кнопок пройдено: полоска внутри карточки, под ней светлая дорожка */
+#lesson.now::before,
 #lesson.now::after {
   content: "";
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 0;
+  left: 16px;
+  right: 16px;
+  bottom: 11px;
   height: 4px;
   border-radius: 4px;
+  background: #21201f2b;
+}
+#lesson.now::after {
   background: #21201f;
   transform: scaleX(var(--done, 0));
   transform-origin: 0 50%;

@@ -108,12 +108,15 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
   const line = document.createElement("span");
   cap.append(line);
   tv.append(cap);
+  const sub = document.querySelector("#sub")!;
   let said = "";
   let parts: string[] = [];
   let since = 0;
   function caption() {
     const s = state();
-    const text = tv.classList.contains("talk") ? (s?.say ?? "") : "";
+    // Полночью речь ведёт сам телевизор по часам, а не сервер
+    const night = tv.dataset.eve ? (sub.textContent ?? "") : "";
+    const text = tv.classList.contains("talk") ? night || (s?.say ?? "") : "";
     if (text !== said) {
       said = text;
       parts = pieces(text);
@@ -121,10 +124,12 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
       cap.classList.toggle("on", !!text);
     }
     if (!text) return;
-    if (s && !s.paused) since += 0.2;
+    if (night || (s && !s.paused)) since += 0.2;
     // Без записи голоса эфир держит реплику 1,8 с и ещё по 60 мс на знак
-    const long = s?.voice && voice.duration > 0 ? voice.duration : 1.8 + text.length * 0.06;
-    const done = s?.voice && voice.duration > 0 ? voice.currentTime / long : since / long;
+    const heard = !night && !!s?.voice && voice.duration > 0;
+    const planned = s?.midnight && [...s.midnight.speech, s.midnight.cheer].find((x) => x.text === text)?.seconds;
+    const long = heard ? voice.duration : (night && planned) || 1.8 + text.length * 0.06;
+    const done = (heard ? voice.currentTime : since) / long;
     let at = done * text.length;
     const now = parts.find((x) => (at -= x.length + 1) < 0) ?? parts[parts.length - 1]!;
     if (line.textContent !== now) line.textContent = now;
@@ -136,7 +141,9 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
   let at = -1;
   setInterval(() => {
     const s = state();
-    const due = s?.on && !s.paused && (s.mode === "clip" || s.mode === "studio" || s.mode === "rest");
+    // В полночь песня молчит по делу, а запись обращения тоже видео: она стоять не должна
+    const eve = tv.dataset.eve;
+    const due = s?.on && (eve ? eve === "film" : !s.paused && plain(s));
     const moved = video.currentTime !== at;
     at = video.currentTime;
     still = due && video.paused && !video.ended && !moved ? still + 0.5 : 0;
