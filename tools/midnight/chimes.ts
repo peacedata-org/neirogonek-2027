@@ -4,9 +4,11 @@ const RATE = 8000;
 /** Шаг, с которым смотрим на звук: 20 мс */
 const HOP = 160;
 const SECOND = RATE / HOP;
+/** От начала перезвона до первого удара, секунды. Часы играют одинаково: на четырёх записях 2025 и 2026 годов вышло 20,92 */
+export const PEAL_LONG = 20.92;
 
 export type Chimes = {
-  /** Начало перезвона. Равно first, если перезвона не слышно */
+  /** Начало перезвона. Если его не слышно, отсчитано от первого удара, и sure меньше 2 */
   peal: number;
   first: number;
   last: number;
@@ -92,21 +94,24 @@ function strokes(rise: Float32Array): Chimes | null {
   const { chain } = found;
   const [first, last] = [chain[0]!.at, chain[11]!.at];
   const at = (i: number) => Math.round((i / SECOND) * 100) / 100;
+  const peal = pealOf(hits, first, Math.min(...chain.map((h) => h.loud)));
+  const sure = peal === null ? Math.min(found.sure, 1.5) : found.sure;
   return {
-    peal: at(pealOf(hits, first, Math.min(...chain.map((h) => h.loud)))),
+    peal: at(peal ?? Math.max(0, first - PEAL_LONG * SECOND)),
     first: at(first),
     last: at(last),
     period: at((last - first) / 11),
-    sure: Math.round(found.sure * 10) / 10,
+    sure: Math.round(sure * 10) / 10,
   };
 }
 
 /** Перезвон: четыре одинаковые фразы через равное время, потом первый удар.
- *  Ищем именно их: перед перезвоном бывает речь, и по громкости она на колокола похожа. */
-function pealOf(hits: Hit[], first: number, loud: number): number {
+ *  Ищем именно их и только там, где им положено быть: речь перед ними по громкости на колокола похожа. */
+function pealOf(hits: Hit[], first: number, loud: number): number | null {
   const early = hits.filter((h) => h.at < first - 3 * SECOND && h.at > first - 32 * SECOND && h.loud > loud * 0.5);
-  let top = { score: 0, at: first };
-  for (const a of early)
+  let top: { score: number; at: number } | null = null;
+  for (const a of early) {
+    if (Math.abs(first - a.at - PEAL_LONG * SECOND) > SECOND) continue;
     for (const b of early) {
       const step = b.at - a.at;
       if (step < 3 * SECOND || step > 7 * SECOND) continue;
@@ -114,9 +119,10 @@ function pealOf(hits: Hit[], first: number, loud: number): number {
       const end = rest[1];
       if (!rest[0] || !end || first - end.at > 2 * step) continue;
       const score = Math.min(a.loud, b.loud, rest[0].loud, end.loud);
-      if (score > top.score) top = { score, at: a.at };
+      if (!top || score > top.score) top = { score, at: a.at };
     }
-  return top.at;
+  }
+  return top?.at ?? null;
 }
 
 export async function findChimes(file: string): Promise<Chimes | null> {

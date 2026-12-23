@@ -1,4 +1,4 @@
-/** Настоящая полночь за две с половиной минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
+/** Настоящая полночь за три с половиной минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
  *  Запуск: bun test/midnight.e2e.ts [папка для снимков]. Порты 2087 и 2088, запись-заглушку делает сам. */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -267,10 +267,11 @@ async function midnight() {
   const q = await look(pause.page);
   check("после полуночи музыка идёт, паузы нет", !q.paused && q.m === "clip", q);
   await main.net(true);
+  await till(64);
   check("после записи поздравление", await until(async () => (await look(main.page)).eve === "party", 8000));
   await Bun.sleep(1500);
   await main.page.screenshot({ path: `${shots}/party.png` });
-  await till(70);
+  await till(84);
   m = await look(main.page);
   check(
     "праздник продолжается песней",
