@@ -611,12 +611,21 @@ h1 {
   display: none;
 }
 .phone {
+  position: relative;
   height: 100%;
   background: #111318;
   border-radius: 40px;
   padding: 9px;
 }
 /* Снег поверх страницы, нажатиям не мешает */
+/* Сугроб лежит на полке и едет вместе с ней */
+.heap {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
 #snowfall {
   position: fixed;
   z-index: 7;
@@ -1211,6 +1220,9 @@ footer img {
   }
   .remote.drag {
     transition: none;
+  }
+  .phone .heap {
+    display: none;
   }
   .remote:not(.open):not(.drag) .phone {
     visibility: hidden;
