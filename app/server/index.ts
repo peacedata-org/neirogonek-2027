@@ -141,7 +141,10 @@ function clockAt(said: string | null, clock: number, host: string) {
 /** Продолжить вечер по коду и паролю. На ошибки ворчит Аркадий */
 async function enter(req: Request, ip: string) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const part = (key: string, max: number) => String(body?.[key] ?? "").slice(0, max);
+  const part = (key: string, max: number) => {
+    const x = body?.[key];
+    return typeof x === "string" ? x.slice(0, max) : "";
+  };
   const got = gate.enter(ip, part("me", 32), part("code", 6), part("pin", 4));
   if (got.room !== null) return Response.json({ room: got.room } satisfies Entry, { headers: NO_STORE });
   const say = grumble(got.left, got.wait === REST);
@@ -199,6 +202,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
 const server = Bun.serve<Client>({
   hostname: "0.0.0.0",
   port: PORT,
+  maxRequestBodySize: 10_000, // нам шлют только коды, вести и ссылки
   idleTimeout: 120, // клип на паузе или с полным буфером молчит подолгу
   fetch(req, srv) {
     const since = performance.now();
