@@ -187,7 +187,7 @@ async function pause() {
 }
 
 async function spare() {
-  const { tv, r, now, send, rows, fits, open, right, asked } = await studio(PORT + 2, true, 1280, 720);
+  const { tv, r, now, send, fits, open, right, asked } = await studio(PORT + 2, true, 1280, 720);
   // Модель сломалась, новости длинные, экран меньше
   await r.locator('[data-t="guests"]').click();
   await send("Мария Петровна испекла пирог с вишней");

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 
 const PORT = 2096;
-const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
+const REAL = process.env.SHOW_REAL ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/load-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
@@ -47,6 +47,20 @@ for (const mode of ["clip", "studio", "menu", "rest"]) {
   await tv.waitForTimeout(4000);
   const b = usage();
   console.log(mode.padEnd(7), `процессор ${Math.round(((b.cpu - a.cpu) / 4) * 100)}% ядра, память ${b.mb} МБ`);
+}
+// Полночь: короткая репетиция, наши часы и поздравление. Полночь на сороковой секунде
+ws.send(JSON.stringify({ do: { a: "go", x: "clip" } }));
+ws.send(JSON.stringify({ do: { a: "eve", x: "bells" } }));
+ws.send(JSON.stringify({ do: { a: "drill", x: "short" } }));
+for (const [name, wait] of [
+  ["часы", 5000],
+  ["удары", 33_000],
+] as const) {
+  await tv.waitForTimeout(wait);
+  const a = usage();
+  await tv.waitForTimeout(4000);
+  const b = usage();
+  console.log(name.padEnd(7), `процессор ${Math.round(((b.cpu - a.cpu) / 4) * 100)}% ядра, память ${b.mb} МБ`);
 }
 ws.close();
 await ctx.close();

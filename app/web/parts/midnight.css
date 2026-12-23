@@ -1,0 +1,160 @@
+/* Полночь: студия и клип общие с эфиром, свои здесь только часы, поздравление и плашки */
+#tv.eve #now,
+#tv.eve #kar,
+#tv.eve #count,
+#tv.eve #till,
+#tv.eve-film #logo {
+  opacity: 0;
+}
+#tv.eve #kar {
+  display: none;
+}
+#eve {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  overflow: hidden;
+  background: #0b1c3a;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+#eve.on {
+  opacity: 1;
+}
+#eve > * {
+  position: absolute;
+}
+#eve .dial {
+  left: 7rem;
+  top: 9rem;
+  width: 34rem;
+  height: 34rem;
+}
+#eve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#eve .say {
+  left: 45rem;
+  right: 4rem;
+  top: 15rem;
+  text-align: center;
+  line-height: 1.1;
+}
+#eve .say span {
+  display: block;
+  font-size: 4.4rem;
+}
+#eve .say b {
+  display: block;
+  margin-top: 1rem;
+  font-size: 9rem;
+  color: #f3c465;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#eve.last .say b {
+  font-size: 15rem;
+}
+#eve.come .say span {
+  font-size: 5.4rem;
+}
+#eve.come .say b {
+  font-size: 7.6rem;
+}
+/* После записи часы уже не нужны: поздравление по центру */
+#eve.plain .dial {
+  display: none;
+}
+#eve.plain .say {
+  left: 4rem;
+}
+#eve.plain.come .say b {
+  font-size: 11rem;
+}
+/* Салют: три готовые звезды, двигаются только целиком и только после полуночи */
+#eve i {
+  width: 20rem;
+  height: 20rem;
+  opacity: 0;
+}
+#eve i path {
+  stroke: #f3c465;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+#eve i:nth-of-type(1) {
+  left: 44rem;
+  top: 34rem;
+}
+#eve i:nth-of-type(2) {
+  left: 44rem;
+  top: 0;
+}
+#eve i:nth-of-type(3) {
+  left: 76rem;
+  top: 28rem;
+}
+#eve i:nth-of-type(2) path {
+  stroke: #ff6b6b;
+}
+#eve i:nth-of-type(3) path {
+  stroke: #7ec8ff;
+}
+#eve.come i {
+  animation: eve-star 2.7s steps(40) 6;
+}
+#eve.come i:nth-of-type(2) {
+  animation-delay: 0.9s;
+}
+#eve.come i:nth-of-type(3) {
+  animation-delay: 1.8s;
+}
+@keyframes eve-star {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+#eve-notice,
+#eve-credit {
+  z-index: 10;
+  background: #fff3d9;
+  color: #241703;
+  border-radius: 0.8rem;
+  padding: 0.9rem 1.6rem;
+  font-size: 2.1rem;
+  line-height: 1.25;
+  font-weight: 700;
+  visibility: hidden;
+}
+#eve-notice {
+  left: 12rem;
+  top: 2rem;
+  max-width: 64rem;
+}
+#eve-credit {
+  left: 3rem;
+  bottom: 3rem;
+  font-size: 1.6rem;
+  background: #0b1c3a;
+  color: #fff3d9;
+}
+#eve-notice.on,
+#eve-credit.on {
+  visibility: visible;
+}

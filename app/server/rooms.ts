@@ -1,18 +1,43 @@
 /** Комнаты: один телевизор, свой эфир, свои пульты. Живут в памяти, пока кто-то подключён, и в файлах трое суток. */
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import type { ServerWebSocket } from "bun";
-import { hhmm, type Asked, type Fact, type FromServer, type PartName, type Song, type ToServer } from "../shared.ts";
+import {
+  type Command,
+  hhmm,
+  type Asked,
+  type Fact,
+  type FromServer,
+  type PartName,
+  type Song,
+  type ToServer,
+} from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
-import { linkId, type Links, readLink, type Stage } from "./links.ts";
-import { LIMITS, STUDIO } from "./limits.ts";
 import { journal, placeOf } from "./journal.ts";
+import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
+import { LIMITS, STUDIO } from "./limits.ts";
+import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
 import type { Air } from "./parts/moment.ts";
+import {
+  BEFORE,
+  CHEER,
+  type Choice,
+  DEFAULT,
+  type Eve,
+  HORIZON,
+  HUSH,
+  newYear,
+  plan,
+  type Said,
+  sceneAt,
+  SPEECH,
+  yearOf,
+} from "./parts/midnight-plan.ts";
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { Show } from "./show.ts";
@@ -70,6 +95,7 @@ export class Rooms {
     private voice: Voice,
     private links: Links,
     private trivia: Trivia,
+    private midnight: Midnight,
   ) {
     mkdirSync(dir, { recursive: true });
     this.sweep();
@@ -83,6 +109,13 @@ export class Rooms {
       }
     }
     setInterval(() => this.sweep(), 3600_000);
+    setInterval(() => {
+      for (const room of this.rooms.values())
+        room.then(
+          (r) => r.tick(),
+          () => {},
+        );
+    }, 1000);
   }
 
   private sweep() {
@@ -145,6 +178,7 @@ export class Rooms {
       known,
       this.has,
       watch,
+      this.midnight,
     );
   }
 
@@ -161,8 +195,8 @@ export class Rooms {
     return census(all.flatMap((x) => (x ? [x.glance()] : [])));
   }
   /** Раз в минуту: кто слушал эфир */
-  async tick() {
-    for (const x of this.rooms.values()) (await x.catch(() => null))?.tick();
+  async minute() {
+    for (const x of this.rooms.values()) (await x.catch(() => null))?.minute();
   }
 
   /** Комнату заводит телевизор, пульт может только войти в готовую. */
@@ -247,6 +281,7 @@ class Room {
     private known: Known | null,
     private has: (id: string) => boolean,
     private watch: Watch,
+    private midnight: Midnight,
   ) {
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
@@ -254,7 +289,7 @@ class Room {
       ready: () => {
         const { on, mode } = this.show.s;
         const tv = [...this.clients].some((c) => c.data.tv);
-        return this.show.moment ? "busy" : !tv ? "away" : !on ? "off" : mode === "tv" ? "quiet" : "ok";
+        return this.show.moment || this.eveOn ? "busy" : !tv ? "away" : !on ? "off" : mode === "tv" ? "quiet" : "ok";
       },
       begin: (slides, song) => this.show.begin(slides, song),
       now: () => this.show.moment,
@@ -275,7 +310,8 @@ class Room {
     const doing = !on ? "wait" : paused ? "pause" : mode;
     return { demo: !this.known, doing, screens, remotes: all.length - screens.length, heard: on && !paused };
   }
-  tick() {
+  /** Раз в минуту: слушают ли сейчас */
+  minute() {
     const { heard, screens } = this.glance();
     if (heard && screens.length) this.watch.minute();
   }
@@ -286,7 +322,9 @@ class Room {
   }
 
   join(ws: Socket) {
-    this.show.zone = ws.data.zone ?? this.show.zone;
+    // Второй экран может стоять в другом городе: полночь у вечера одна, по первому
+    const alone = ![...this.clients].some((c) => c.data.tv);
+    if (alone && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
@@ -327,6 +365,9 @@ class Room {
     }
     if (typeof m !== "object" || m === null) return;
     if ("do" in m && m.do) {
+      if (this.known && (this.eveOn || m.do.a === "drill" || m.do.x === "off")) {
+        if (this.eveDo(m.do)) return;
+      }
       const before = this.show.script;
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
@@ -356,7 +397,7 @@ class Room {
         void this.prepare();
       }
     } else if ("ask" in m && typeof m.ask === "string") {
-      if (this.show.moment || !LIMITS.asks.ok(ws.data.ip)) return;
+      if (this.show.moment || this.eveOn || !LIMITS.asks.ok(ws.data.ip)) return;
       pulse.count("ask");
       void this.ask(m.ask.trim().slice(0, 300));
       return;
@@ -400,6 +441,120 @@ class Room {
     this.save();
   }
 
+  // Полночь
+
+  private born = Date.now();
+  /** Репетиция: какая «полночь» назначена. 0: репетиции нет */
+  private drill = 0;
+  private eveOn = false;
+  private eveSeen: string | undefined;
+  /** Пока полночь идёт, её расписание не меняется, даже если голос или запись пришли только что */
+  private frozen: Eve | null = null;
+  /** Запись, которую успели узнать до начала */
+  private recIn = "";
+  private hushed = 0;
+
+  private eve(): Eve {
+    if (this.frozen) return this.frozen;
+    const now = Date.now();
+    const { s, zone } = this.show;
+    const { drill } = this;
+    const at = drill || newYear(now, zone);
+    const choice: Choice = s.eve ?? DEFAULT;
+    const said = (text: string): Said => ({
+      text,
+      voice: this.voice.ready(text),
+      seconds: Math.round((this.voice.seconds(text) ?? 1.5 + text.length / 14) * 10) / 10,
+    });
+    const make = (rec: Eve["rec"]): Eve => ({
+      choice: drill && choice === "tv" ? "bells" : choice,
+      picked: s.eve !== null,
+      at,
+      rec,
+      // Слова нужны только ближе к делу, весь вечер их не пересылаем
+      speech:
+        at - now < HORIZON
+          ? [...SPEECH, choice === "show" && rec ? BEFORE.show : BEFORE.bells].map((x) => said(x))
+          : [],
+      cheer: said(CHEER),
+      drill: !!drill,
+      off: s.eveOff === at,
+    });
+    const rec = drill ? this.midnight.any() : this.midnight.real(yearOf(at, zone));
+    const eve = make(rec);
+    if (!rec || drill) return eve;
+    // Запись пришла, когда её начало уже позади: не врываемся на полуслове. Только что открытой комнате можно
+    const start = plan({ ...eve, choice: "show", off: false })!.from;
+    if (now < start || now - this.born < 60_000) this.recIn = rec.id;
+    return this.recIn === rec.id ? eve : make(null);
+  }
+
+  /** Раз в секунду: пора ли начинать, кончилось ли, не появилась ли запись. */
+  tick() {
+    if (!this.known || this.empty) return;
+    const now = Date.now();
+    const { show } = this;
+    const { on, mode } = show.s;
+    const eve = this.eve();
+    const p = plan(eve);
+    if (eve.choice === "tv" && !eve.off && on && !show.moment && now >= eve.at - HUSH && now < eve.at)
+      if (this.hushed !== eve.at) {
+        this.hushed = eve.at;
+        if (mode !== "tv") show.do({ a: "go", x: "tv" });
+        this.publish();
+        this.save();
+        return;
+      }
+    const active = on && mode !== "tv" && !show.moment && sceneAt(p, now) !== "";
+    if (active !== this.eveOn) {
+      this.eveOn = active;
+      this.frozen = active ? eve : null;
+      if (active) show.giveWay();
+      else {
+        if (now >= eve.at && !eve.drill && !eve.off) show.celebrate();
+        this.drill = 0;
+      }
+      this.publish();
+      this.save();
+      if (!active) {
+        void this.compose();
+        void this.read();
+      }
+    } else if (this.drill && (!p || now >= p.to)) {
+      this.drill = 0; // репетицию назначили, а показать не вышло
+      this.publish();
+    } else if (JSON.stringify(this.eve()) !== this.eveSeen) {
+      for (const x of [...eve.speech, eve.cheer]) if (!x.voice && eve.speech.length) void this.voice.say(x.text);
+      this.publish();
+    }
+  }
+
+  /** Команды полуночи. true: дальше команду не пускаем */
+  private eveDo({ a, x }: Command): boolean {
+    if (a === "drill") {
+      const { on, mode } = this.show.s;
+      const now = Date.now();
+      const soon = newYear(now, this.show.zone) - now;
+      if (this.eveOn || !on || mode === "tv" || this.show.moment || (soon < 30 * 60_000 && soon > -5 * 60_000))
+        return true;
+      this.drill = now + 60_000;
+      const p = plan({ ...this.eve(), off: false })!;
+      this.drill = x === "short" ? now + 40_000 : now + 6000 + this.drill - p.from;
+      for (const { said } of p.lines) if (!said.voice) void this.voice.say(said.text);
+      this.publish();
+      return true;
+    }
+    if (a === "eve" && x === "off") {
+      if (!this.eveOn) return true;
+      if (this.drill) this.drill = 0;
+      else this.show.s.eveOff = this.frozen!.at;
+      this.frozen = null;
+      this.tick();
+      return true;
+    }
+    return !["vp", "vm", "vol", "mute"].includes(a);
+  }
+
   /** Клип по ссылке: показываем на пульте, как идут дела, и ставим в очередь. */
   private async fetch(raw: string, ip: string) {
     const read = readLink(raw);
@@ -411,6 +566,18 @@ class Room {
     const fail = (note: string) => put({ title: raw.trim().slice(0, 80), state: "fail", note });
     if ("why" in read) return fail(SAY[read.why]);
     const { link } = read;
+    // Этот самый ролик уже есть среди песен эфира: качать нечего
+    const ours = youtubeId(link);
+    const known = ours && this.show.byClip(ours);
+    if (known) {
+      const { id, artist, title } = known;
+      this.asked = [...this.asked.filter((o) => o.id !== id), { id, artist, title, state: "ready" as const }].slice(
+        -12,
+      );
+      this.show.addSong(known);
+      this.publish();
+      return this.save();
+    }
     if (this.asked.some((x) => x.id === id && x.state === "wait")) return;
     if (this.show.s.mine.length + this.asked.filter((x) => x.state === "wait").length >= MINE)
       return fail(`В одном эфире помещается ${MINE} своих клипов`);
@@ -469,7 +636,7 @@ class Room {
         ? `${game.phase}${game.i}`
         : "";
     // Слова есть, но ещё не звучат: ждём, пока подготовится голос
-    const key = !place || paused || !on || (script && !say && this.turn.key !== place) ? "" : place;
+    const key = !place || paused || this.eveOn || !on || (script && !say && this.turn.key !== place) ? "" : place;
     if (key === this.turn.key) return;
     clearTimeout(this.turn.timer);
     this.turn = { key };
@@ -481,7 +648,7 @@ class Room {
   }
   private turnAfter(key: string, seconds: number) {
     this.turn.timer = setTimeout(() => {
-      if (this.turn.key !== key || !this.show.do({ a: "ok" })) return;
+      if (this.turn.key !== key || this.eveOn || !this.show.do({ a: "ok" })) return;
       this.publish();
       this.save();
       void this.compose(); // после «Особого момента» могла вернуться несобранная передача
@@ -495,7 +662,7 @@ class Room {
     const { story } = this.show.s;
     if (!text) return;
     await this.voice.say(text);
-    if (this.show.script !== text) return;
+    if (this.show.script !== text || this.eveOn) return;
     if (story?.name === "news") this.parts.news.aired(text, hhmm(this.show.zone));
     this.show.say(readable(text));
     this.publish();
@@ -577,7 +744,7 @@ class Room {
     ) as Turn[];
     this.remember(remember);
     this.thinking = false;
-    if (!this.show.moment) this.show.say(readable(said));
+    if (!this.show.moment && !this.eveOn) this.show.say(readable(said));
     this.publish();
     this.save();
   }
@@ -614,7 +781,9 @@ class Room {
     const remotes = this.clients.size - tvs;
     const { say } = this.show.s;
     const voice = say ? this.voice.ready(say) : null;
-    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking };
+    const midnight = this.known ? this.eve() : undefined;
+    this.eveSeen = JSON.stringify(midnight);
+    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking, midnight };
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;

@@ -28,7 +28,7 @@ rm -rf "$near/server/part"
 rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/karaoke --exclude=/voice --exclude=/phrases \
   --exclude='/links/*/' --exclude='/show.db*' "$far/" "$near/server/part/"
 mv "$near/server/part" "$new"
-ls -1d "$near"/server/20* | head -n -30 | while read -r old; do rm -rf "$old"; done
+deploy/thin.sh "$near/server"
 echo "   $new, комнат: $(ls "$new/rooms" | wc -l)"
 [ "${1:-}" = copy ] && exit
 
@@ -46,6 +46,7 @@ STAGE=$stage bun -e '
   await Bun.write(`${process.env.STAGE}/files`, [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`${data}/${f}`)).join("\n"));
 '
 rsync -a --partial --stats --files-from="$stage/files" "$near/" "$far/" | grep "files transferred"
+cp "$stage/files" "$near/server/files" # по нему check.py сверяет копии
 rm "$stage/files"
 
 echo "3. Код на сервере"
@@ -76,3 +77,6 @@ else
   echo "   Голос не отвечает, новые реплики не озвучены"
 fi
 [ ! -d "$near/phrases" ] || rsync -a --delete "$near/phrases/" "$far/phrases/"
+
+echo "6. Сверка копий"
+deploy/check.py "$near" || echo "   Есть файлы без целой копии, смотри выше"

@@ -109,6 +109,22 @@ async function evening1() {
   await wait(1500);
   const c = await look(page);
   check("вернулись: играет с того же места", !c.paused && c.t >= b.t && c.t < b.t + 3 && (await locks(page)) === 1);
+  // Окошко: телефон ушёл в другую программу, а клип идёт. В безголовом Chrome окошко есть
+  await page.locator("#tap").tap();
+  await page.locator("#small").tap();
+  await wait(700);
+  const boxed = () => air(page).evaluate(() => !!document.pictureInPictureElement);
+  if (await boxed()) {
+    await away(page, true);
+    await wait(900);
+    check("окошко: ушли со страницы, клип идёт", !(await look(page)).paused);
+    await air(page).evaluate(() => document.exitPictureInPicture());
+    await wait(900);
+    check("окошко закрыли: эфир ждёт", (await look(page)).paused);
+    await away(page, false);
+    await wait(900);
+    check("окошко: вернулись, эфир идёт", !(await look(page)).paused && !(await boxed()));
+  } else console.log("  ?? окошко в этом браузере не открылось:", await page.locator("#toast").textContent());
   await page.locator("#hold").tap();
   await wait(400);
   await away(page, true);
@@ -293,6 +309,19 @@ async function iphone() {
 }
 
 /** Лендинг ведёт в подходящий режим */
+/** Мобильный интернет: на кнопку нажимают раньше, чем пульт дозвонился до сервера */
+async function hasty() {
+  const page = await phone(390, 780);
+  await page.routeWebSocket(/live\?me=/, async (ws) => {
+    await wait(1500);
+    ws.connectToServer();
+  });
+  await begin(page);
+  check("медленная связь: кнопка отвечает сразу", await page.locator("#begin", { hasText: "Включаю" }).isVisible());
+  await page.locator("#veil").waitFor({ state: "hidden" });
+  await wait(4000);
+  check("медленная связь: эфир начался с первого нажатия", !(await look(page)).paused);
+}
 async function landing() {
   const page = await phone(360, 664);
   await page.goto(`${base}/`);
@@ -316,7 +345,7 @@ async function landing() {
   );
 }
 
-const parts = { evening1, games, guests, scan, iphone, landing };
+const parts = { evening1, games, guests, scan, iphone, hasty, landing };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),

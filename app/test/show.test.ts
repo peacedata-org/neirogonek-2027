@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { parseAnswer } from "../server/brain.ts";
@@ -411,6 +413,12 @@ describe("пульт во время клипа", () => {
     s.do({ a: "right" });
     expect([s.s.vol, s.s.panel]).toEqual([vol + 5, 2]);
     s.do({ a: "down" });
+    s.do({ a: "right" });
+    expect(s.s.eve).toBe("show");
+    s.do({ a: "left" });
+    s.do({ a: "left" });
+    expect(s.s.eve).toBe("tv");
+    s.do({ a: "down" });
     expect(s.s.panel).toBe(null);
     s.do({ a: "up" });
     s.do({ a: "back" });
@@ -502,7 +510,7 @@ describe("ответ Аркадия", () => {
 describe("настройка плейлиста", () => {
   const tagged = SONGS.map((s, i) => ({
     ...s,
-    tags: [i % 3 ? "язык:ru" : "язык:other", i % 2 ? "жанр:Рок" : "жанр:Поп"],
+    tags: [i % 3 ? "язык:ru" : "язык:other", i % 2 ? "настр:рок" : "настр:танцы"],
   }));
   const make = (saved = {}) => new Show(tagged, TILES, { on: true, mode: "clip", ...saved }, seeded(2));
   const ru = (s: Show) => !!s.cur.tags?.includes("язык:ru");
@@ -510,17 +518,38 @@ describe("настройка плейлиста", () => {
   it("ненужное не играет, даже когда подходящие пошли по второму кругу", () => {
     const s = make();
     s.do({ a: "want", x: "-язык:other" });
-    s.do({ a: "want", x: "-жанр:Поп" });
+    s.do({ a: "want", x: "-настр:танцы" });
     const fit = s.tuning.fit;
     const heard = new Set<string>();
     for (let i = 0; i < 70; i++) {
       s.do({ a: "next" });
-      expect(ru(s) && s.cur.tags!.includes("жанр:Рок")).toBe(true);
+      expect(ru(s) && s.cur.tags!.includes("настр:рок")).toBe(true);
       expect(s.view().next.length).toBeGreaterThan(0);
       if (i < fit - 1) heard.add(s.cur.id);
     }
     expect(heard.size).toBeGreaterThanOrEqual(fit - 1);
     expect(complete(s)).toBe(true);
+  });
+  it("настроения складываются, язык и «без рока» сужают", () => {
+    const s = make();
+    const fit = () => s.tuning.fit;
+    s.do({ a: "want", x: "+настр:рок" });
+    expect(fit()).toBe(30);
+    s.do({ a: "want", x: "+настр:танцы" });
+    expect(fit()).toBe(60);
+    s.do({ a: "want", x: "+язык:ru" });
+    expect(fit()).toBe(40);
+    s.do({ a: "want", x: "-настр:рок" });
+    expect(fit()).toBe(20);
+    s.do({ a: "next" });
+    expect(ru(s) && s.cur.tags!.includes("настр:танцы")).toBe(true);
+  });
+  it("у каждой песни есть настроение, и все они известны", async () => {
+    const tags = JSON.parse(await readFile(`${import.meta.dirname}/../../tools/playlist/tags.json`, "utf8")) as Tags;
+    for (const [id, { moods }] of Object.entries(tags)) {
+      expect(moods?.length, id).toBeGreaterThan(0);
+      for (const m of moods!) expect(MOODS, id).toContain(m);
+    }
   });
   it("заказ важнее настройки, а сброс возвращает всё", () => {
     const s = make();
@@ -533,7 +562,7 @@ describe("настройка плейлиста", () => {
     expect(ru(s)).toBe(true);
     s.do({ a: "want", x: "clear" });
     expect(s.tuning.fit).toBe(60);
-    expect(s.do({ a: "want", x: "+жанр:Нет такого" })).toBe(false);
+    expect(s.do({ a: "want", x: "+настр:Нет такого" })).toBe(false);
   });
   it("песни 18+ молчат, пока их не включат, а заказать можно всегда", () => {
     const songs = tagged.map((s, i) => ({ ...s, adult: i % 4 === 0 }));

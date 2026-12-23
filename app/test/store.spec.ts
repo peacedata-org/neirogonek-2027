@@ -9,7 +9,15 @@ import { Trivia } from "../server/trivia.ts";
 
 const folder = () => mkdtempSync(`${tmpdir()}/store-`);
 const log = (key: string, last: number): Entry => ({
-  ...{ key, level: "warn", source: "Голос", text: "нет", place: "", n: 1, first: last, last, version: "1" },
+  key,
+  level: "warn",
+  source: "Голос",
+  text: "нет",
+  place: "",
+  n: 1,
+  first: last,
+  last,
+  version: "1",
 });
 
 test("числа складываются, переживают перезапуск и живут рядом с фактами о песнях", () => {

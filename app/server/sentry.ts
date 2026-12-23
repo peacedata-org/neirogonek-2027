@@ -66,7 +66,7 @@ export function keep(data: string, rooms: Rooms) {
   };
   setInterval(() => void look().catch(() => {}), 10_000).unref();
   setInterval(() => {
-    void rooms.tick().catch(() => {});
+    void rooms.minute().catch(() => {});
     flush();
   }, MINUTE).unref();
   return { crashed };

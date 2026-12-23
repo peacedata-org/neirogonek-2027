@@ -110,8 +110,16 @@ describe("счётчики", () => {
 
 describe("наблюдатель за эфиром", () => {
   const SONGS = Array.from({ length: 30 }, (_, i): Song => ({
-    ...{ id: `w${i}`, artist: `a${i}`, title: `t${i}`, year: null, group: "ru", must: false },
-    ...{ clip: `clip${i}`, shift: 0, words: true, gain: 1 },
+    id: `w${i}`,
+    artist: `a${i}`,
+    title: `t${i}`,
+    year: null,
+    group: "ru",
+    must: false,
+    clip: `clip${i}`,
+    shift: 0,
+    words: true,
+    gain: 1,
   }));
   const got = (name: string) => sum(pulse, name);
   const all = (prefix: string) => pulse.read(SPAN.day, 0, prefix).reduce((s, r) => s + r.sum, 0);
@@ -247,19 +255,25 @@ describe("вход хозяина", () => {
 
 describe("строка здоровья", () => {
   const fine: Vitals = {
-    ...{ rooms: 20, limit: 200, screens: 20, refused: 0, drops: 0, broken: 0, voice: 0, brain: 0, brainLimit: 0 },
-    ...{
-      clip: 0,
-      robot: false,
-      memory: 0.4,
-      own: 0.2,
-      disk: 0.5,
-      cpu: 0.1,
-      lag: 3,
-      errors: 0,
-      crashed: false,
-      trouble: "",
-    },
+    rooms: 20,
+    limit: 200,
+    screens: 20,
+    refused: 0,
+    drops: 0,
+    broken: 0,
+    voice: 0,
+    brain: 0,
+    brainLimit: 0,
+    clip: 0,
+    robot: false,
+    memory: 0.4,
+    own: 0.2,
+    disk: 0.5,
+    cpu: 0.1,
+    lag: 3,
+    errors: 0,
+    crashed: false,
+    trouble: "",
   };
   it("молчит, когда всё хорошо, и называет беду первой", () => {
     expect(signs(fine)).toEqual([]);

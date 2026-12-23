@@ -1105,57 +1105,84 @@ input::placeholder {
   width: 100%;
   margin-top: 8px;
 }
-/* Настрой плейлист */
-.pill {
-  --far: 84px;
+/* Настроение */
+#moods {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#moods button {
   position: relative;
-  margin-top: 6px;
-  overflow: hidden;
-  border-radius: 20px;
-}
-.pill button,
-.pill button[aria-pressed="true"] {
-  background: var(--soft);
-  color: var(--dim);
-  border-radius: 0;
-  min-height: 54px;
-  padding: 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 104px;
+  padding: 12px 14px 32px;
   text-align: left;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--soft);
+  color: var(--ink);
 }
-.pill button:last-of-type {
-  text-align: right;
-}
-.pill > div {
-  position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 50%;
-  width: 160px;
-  margin-left: -80px;
-  border-radius: 16px;
-  background: var(--lift);
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-  cursor: grab;
-  touch-action: pan-y;
-  transition: transform 0.2s;
-}
-.pill > div.drag {
-  transition: none;
-}
-.pill[data-want="1"] > div {
-  transform: translateX(var(--far));
+#moods button[aria-pressed="true"] {
   background: var(--gold);
   color: #21201f;
 }
-.pill[data-want="-1"] > div {
-  transform: translateX(calc(-1 * var(--far)));
-  background: var(--line);
+#moods b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.15;
+}
+#moods small {
+  display: block;
+  margin-top: 2px;
+  padding-right: 40px;
+  line-height: 1.2;
   color: var(--dim);
-  text-decoration: line-through;
+}
+#moods [aria-pressed="true"] small {
+  color: #21201f;
+}
+#moods i {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+#moods svg {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  width: 52px;
+  height: 52px;
+}
+#moods .no {
+  opacity: 0.45;
+}
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 4px;
+  margin: 14px 0 6px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+.seg button {
+  min-height: 46px;
+  padding: 0 4px;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #21201f;
 }
 .last {
   position: sticky;
@@ -1619,18 +1646,23 @@ form.code input:first-child {
 #lesson.now {
   background: var(--gold);
   color: #21201f;
-  padding: 11px 16px 13px;
+  padding: 12px 16px 26px;
+  margin-bottom: 18px;
   box-shadow: 0 6px 20px #0004;
 }
-/* Сколько кнопок пройдено */
+/* Сколько кнопок пройдено: полоска внутри карточки, под ней светлая дорожка */
+#lesson.now::before,
 #lesson.now::after {
   content: "";
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 0;
+  left: 16px;
+  right: 16px;
+  bottom: 11px;
   height: 4px;
   border-radius: 4px;
+  background: #21201f2b;
+}
+#lesson.now::after {
   background: #21201f;
   transform: scaleX(var(--done, 0));
   transform-origin: 0 50%;

@@ -1,4 +1,6 @@
 /** Общее для сервера, телевизора и пульта. */
+import type { Choice, Eve } from "./server/parts/midnight-plan.ts";
+
 export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
 export type GameName = "battle" | "reviews" | "movies" | "own" | "art";
 /** Передачи: Аркадий ведёт, кадры сменяются сами */
@@ -17,13 +19,13 @@ export type Song = Brief & {
   gain: number;
   /** Вместо клипа неподвижная картинка */
   still?: boolean;
-  /** Таблетки, под которые песня подходит: язык, жанры, годы */
+  /** Под что песня подходит: язык и настроения */
   tags?: string[];
   /** Не для детских ушей */
   adult?: boolean;
 };
-/** Таблетка настройки: 1 хочу, -1 не надо, 0 всё равно */
-export type Pill = { key: string; name: string; count: number; want: number };
+/** Карточка настройки. late: сколько ещё прибавят песни 18+. want: 1 хочу, -1 не надо, 0 всё равно */
+export type Pill = { key: string; name: string; count: number; late: number; want: number };
 /** Сколько песен осталось после настройки */
 export type Tuning = {
   pills: Pill[];
@@ -112,6 +114,8 @@ export type State = {
   again: { a: "left" | "right" | "down"; n: number } | null;
   /** Строка в настройках плеера, null: закрыты */
   panel: number | null;
+  /** Что будет в полночь. null: не выбирали */
+  eve: Choice | null;
 };
 
 /** Что Аркадий запомнил о компании в этой комнате */
@@ -150,6 +154,8 @@ export type View = State & {
   pin?: string;
   /** На сколько минут часы у телевизора впереди Гринвича */
   zone?: number;
+  /** Полночь этого вечера. У пробы на лендинге её нет */
+  midnight?: Eve;
 };
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
@@ -157,7 +163,8 @@ export type Entry = { room: string | null; say?: string; voice?: string | null; 
 export type FromServer =
   | View
   | Progress
-  | { type: "ping" }
+  /** now: время сервера, по нему телевизор поправляет свои часы */
+  | { type: "ping"; now: number }
   | { type: "gone" }
   | { type: "full" }
   | { type: "move"; room: string };

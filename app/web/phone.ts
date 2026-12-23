@@ -19,6 +19,7 @@ type Remote = {
 };
 export type Phone = Awaited<ReturnType<typeof mount>>;
 
+const SMALL = "M21 11V5H3v14h8M13 14h8v6h-8z";
 const FULL = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
 /** Телефон лежит. По «landscape» не судим: с открытой клавиатурой страница и стоя шире, чем выше. То же условие в phone.css */
 const lying = matchMedia("(min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px)");
@@ -45,11 +46,11 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   const frame = make("iframe");
   frame.src = `/tv#solo-${room}`;
   frame.title = "Эфир";
-  frame.allow = "autoplay; fullscreen; screen-wake-lock";
+  frame.allow = "autoplay; fullscreen; picture-in-picture; screen-wake-lock";
   const tap = make("button", "tap");
   tap.ariaLabel = "Кнопки эфира";
   const over = make("div", "over");
-  over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
+  over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="small" aria-label="Клип в окошко" hidden>${icon(SMALL)}</button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
   const veil = make("div", "veil");
   veil.innerHTML = `<button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
   air.append(frame, tap, over, veil);
@@ -120,14 +121,21 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     },
     true,
   );
-  $("begin").onclick = () => {
-    screen()?.unlock();
+  /** Нажали раньше, чем появилась связь: начнём, как только она будет */
+  let wish = false;
+  function begin() {
     const s = state();
-    if (!s?.on) {
+    wish = !s;
+    if (s && !s.on) {
       act("ok");
       open("screen");
-    } else if (s.paused) act("play");
-    veil.hidden = true;
+    } else if (s?.paused) act("play");
+  }
+  $("begin").onclick = () => {
+    screen()?.unlock();
+    begin();
+    drawVeil();
+    if (!wish) veil.hidden = true;
   };
   let full = false;
   function drawVeil() {
@@ -135,11 +143,16 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     const x = screen();
     const need = !s?.on || (!unlocked && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
-    $("begin").lastElementChild!.textContent = s?.on ? "Продолжить" : "Включить эфир";
-    ($("begin") as HTMLButtonElement).disabled = !x || !s;
+    $("begin").lastElementChild!.textContent = wish ? "Включаю…" : s?.on ? "Продолжить" : "Включить эфир";
+    ($("begin") as HTMLButtonElement).disabled = !x || wish;
     veil.lastElementChild!.textContent = s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час";
   }
-  setInterval(() => document.hidden || drawVeil(), 500);
+  drawVeil();
+  setInterval(() => {
+    if (!document.hidden) drawVeil();
+    // Окошко есть, а клип встал: заблокировали экран
+    else if (!ours && !local && screen()?.small.on() && screen()!.stuck()) leave();
+  }, 500);
 
   // Кнопки поверх кадра: показываются по касанию и прячутся сами
   let hide: ReturnType<typeof setTimeout> | undefined;
@@ -212,25 +225,46 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     }
   }
 
-  /** Экран заблокировали или телефон убрали: эфир ждёт. Смотрит ещё и телевизор: ему не мешаем */
+  /** Экран заблокировали или телефон убрали: эфир ждёт. Смотрит ещё и телевизор: ему не мешаем.
+   *  Клип в окошке: телефон ушёл в другую программу, а эфир идёт */
   let ours = false;
   let local = false;
-  document.addEventListener("visibilitychange", () => {
+  function leave() {
     const s = state();
-    if (document.hidden) {
-      if (!s?.on || s.paused || s.mode === "tv") return;
-      ours = s.tvs < 2 && send("play");
-      local = !ours;
-      if (local) screen()?.away(true);
-    } else {
-      if (local) screen()?.away(false);
-      local = false;
-      back(s);
-    }
+    if (!s?.on || s.paused || s.mode === "tv") return;
+    ours = s.tvs < 2 && send("play");
+    local = !ours;
+    if (local) screen()?.away(true);
+  }
+  function comeBack() {
+    if (local) screen()?.away(false);
+    local = false;
+    back(state());
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      void screen()
+        ?.small.set(false)
+        .catch(() => {});
+      comeBack();
+    } else if (!screen()?.small.on()) leave();
     void awake();
   });
+  /** Окошко открыли или закрыли */
+  function smallChanged() {
+    const on = !!screen()?.small.on();
+    $("small").classList.toggle("on", on);
+    if (document.hidden) (on ? comeBack : leave)();
+  }
+  $("small").onclick = () => {
+    const x = screen();
+    const s = state();
+    if (!x) return;
+    if (s?.mode === "game" || s?.mode === "story") return note("В окошко уходит только клип");
+    x.small.set(!x.small.on()).catch(() => note("Не вышло. Дождитесь, пока пойдёт клип"));
+  };
   function back(s: View | null) {
-    if (!ours || document.hidden || !s?.paused) return;
+    if (!ours || (document.hidden && !screen()?.small.on()) || !s?.paused) return;
     if (send("play")) ours = false;
   }
 
@@ -270,12 +304,14 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     addEventListener("message", (e) => {
       if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
       if (e.data === "full") off("Студия полна", "Гостей больше, чем стульев. Место освободится, и эфир откроется сам");
+      if (e.data === "small") smallChanged();
       if (e.data === "ready") ok();
     }),
   );
   off("Включаю студию…", "Секунду");
   await ready;
   document.body.classList.toggle("fixed", !!screen()?.fixed);
+  $("small").hidden = !screen()?.small.can;
 
   return {
     /** Сколько места сверху занимает кадр */
@@ -295,6 +331,8 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
       const part = (v: View | null) => (v?.mode === "game" ? v.game?.name : v?.mode === "story" ? v.story?.name : "");
       if (part(p) && old && part(p) !== part(old) && !$("home").hidden) open("screen");
       document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
+      if (old?.paused && !p.paused) ours = false;
+      if (wish) begin();
       drawRead(p);
       drawVeil();
       back(p);

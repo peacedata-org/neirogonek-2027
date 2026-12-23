@@ -10,11 +10,13 @@ import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { live } from "./live.ts";
+import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, sound } from "./sound.ts";
 import { setZone, zone } from "./zone.ts";
+import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
 const tv = $("tv");
@@ -173,7 +175,7 @@ const WIDE = TILES.length + 2;
 
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -223,16 +225,18 @@ const master = () =>
 const lesson = () => !!S && S.mode === "story" && !!S.story && S.story.name === "guide";
 const piece = (): Media | null => {
   if (!S) return null;
+  if (eve.scene) return eve.piece();
   const toon = lesson() && S.story!.slide && S.story!.slide.toon;
   if (toon) return { clip: `toon.${toon}`, at: 0, gain: 1, mute: true };
   return S.mode === "game" && S.game ? S.game.media : null;
 };
 /** В играх эфир молчит, чтобы думалось. Звучат только отрывки, которые нужны самому вопросу */
-const silence = () => !!S && !piece() && (lesson() || (S.mode === "game" && !!S.game));
+const silence = () => !!S && !eve.scene && !piece() && (lesson() || (S.mode === "game" && !!S.game));
 const target = () => {
   if (leaving) return Math.min(0.01, master());
   if (moment.on) return Math.min(0.01, master());
   const p = piece();
+  if (eve.scene) return p ? loud() * p.gain : Math.min(0.01, loud());
   if (p) return master() * p.gain * (ducked ? 0.2 : 1);
   // Конец песни уводим за три секунды
   const left = loaded > 0 ? video.duration - video.currentTime : 9;
@@ -242,6 +246,22 @@ const target = () => {
 const voiceVolume = () => far * (!S || S.mute ? 0 : Math.min(1, (S.vol / 100) ** 1.6 * 1.6));
 
 const moment = makeMoment(tv, { music: master, voice: voiceVolume });
+/** В полночь громкость та, что на пульте, где бы мы ни были до неё */
+const loud = () => (!S || S.mute ? 0 : far * (S.vol / 100) ** 1.6);
+const eve = makeEve(tv, {
+  video,
+  music: loud,
+  voice: () => voiceVolume(),
+  calm: () => video.paused || video.readyState > 3,
+  taken: () => moment.on,
+  changed: () => {
+    gentleUntil = Date.now() + 4000;
+    if (S) show(S);
+  },
+  subtitle: (text) => write(child("sub", 0), text),
+  leave: () => act("eve", "off"),
+  hud: (text) => hud(text, 3000),
+});
 
 function finish() {
   if (loaded < 0) return;
@@ -256,7 +276,7 @@ function finish() {
 const solo = new Map<number, string>();
 /** Связи нет: ставит следующую песню из запаса. */
 function alone(n: number) {
-  if (!S || S.n !== n || moment.on || !S.next[0] || !ready(S.next[0].clip)) return false;
+  if (!S || S.n !== n || moment.on || eve.scene || !S.next[0] || !ready(S.next[0].clip)) return false;
   const [song, ...next] = S.next as [View["song"], ...View["song"][]];
   solo.set(n, S.song.clip).set(n + 1, song.clip);
   show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, say: null, intro: false });
@@ -273,7 +293,7 @@ function behind(p: View) {
 }
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
-  if (!S || n !== S.n || loaded !== n || video.paused || leaving || fresh || moment.on || piece()) return;
+  if (!S || n !== S.n || loaded !== n || video.paused || leaving || fresh || moment.on || eve.scene || piece()) return;
   const late = pos + 0.05 - video.currentTime;
   if (Math.abs(late) > 1.5) video.currentTime = pos + 0.3;
   // Следующая сверка через пять секунд, к ней и подойдём вровень
@@ -287,6 +307,7 @@ video.onended = finish;
 video.onseeked = video.onloadedmetadata = report;
 video.onplaying = () => {
   failures = 0;
+  if (eve.scene && video.muted) return; // идёт без звука: просьба нажать ОК остаётся на экране
   blocked = false;
   const m = piece();
   if (demo && !(m && m.mute)) video.muted = false;
@@ -310,13 +331,14 @@ video.onerror = () => {
     }, 400);
     return;
   }
+  if (eve.scene === "film") return eve.fail();
   if (++failures > 4) warn("Клипы не открываются. Проверьте интернет");
   else setTimeout(finish, 1500);
 };
 setInterval(() => video.paused || report(), 5000);
 /** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
 function nearEnd() {
-  if (!S || S.mode !== "clip" || aside || leaving || video.paused || S.intro || loaded !== S.n) return;
+  if (!S || S.mode !== "clip" || eve.scene || aside || leaving || video.paused || S.intro || loaded !== S.n) return;
   const left = video.duration - video.currentTime;
   if (!(video.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
   warned = Date.now();
@@ -325,12 +347,18 @@ function nearEnd() {
 
 function run() {
   if (moment.on) return; // песня стихает и замирает сама, в step()
+  if (eve.scene && eve.scene !== "film") return; // и здесь тоже
   if (S?.on && S.mode === "tv" && !S.paused && !video.paused) return; // тоже стихает сама
-  if (!S?.on || ident || S.paused || S.mode === "tv" || silence()) return video.pause();
+  if (eve.scene !== "film" && (!S?.on || ident || S.paused || S.mode === "tv" || silence())) return video.pause();
   if (!video.paused || video.ended) return;
   video.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError") return;
     blocked = true;
+    if (eve.scene && !video.muted) {
+      // После перезагрузки звук ждёт нажатия, а куранты ждать не станут
+      video.muted = true;
+      run();
+    }
     if (demo && !video.muted) {
       // На лендинге картинка важнее: идём без звука, пока гость не нажмёт на телевизор
       video.muted = true;
@@ -350,7 +378,7 @@ let playing = "";
 function open(clip: string) {
   const kept = ready(clip);
   playing = clip;
-  video.src = kept ? kept.url : `/clip/${clip}`;
+  video.src = kept ? kept.url : (eve.url(clip) ?? `/clip/${clip}`);
 }
 /** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть. */
 function change() {
@@ -405,7 +433,17 @@ let frozen = false;
 let gentleUntil = 0;
 const cat = () => !!S && S.mode === "story" && !!S.story && !!S.story.slide && S.story.slide.kind === "live";
 const stage = () =>
-  moment.on ? tv.dataset.m! : aside && S?.mode === "clip" ? "studio" : cat() ? "rest" : (S?.mode ?? "studio");
+  moment.on
+    ? tv.dataset.m!
+    : eve.scene
+      ? eve.scene === "film"
+        ? "clip"
+        : "studio"
+      : aside && S?.mode === "clip"
+        ? "studio"
+        : cat()
+          ? "rest"
+          : (S?.mode ?? "studio");
 
 function setStage() {
   const m = stage();
@@ -516,7 +554,7 @@ function drawPlayer(p: View, old: View | null) {
   $("panel").classList.toggle("on", p.panel !== null);
   if (p.panel === null) return clearTimeout(idlePanel);
   const yes = (x: boolean) => (x ? "Да" : "Нет");
-  const value = { kar: yes(p.kar), talks: yes(p.talks), vol: `◀ ${p.vol} ▶` };
+  const value = { kar: yes(p.kar), talks: yes(p.talks), vol: `◀ ${p.vol} ▶`, eve: `◀ ${NAMES[p.eve ?? DEFAULT]} ▶` };
   PANEL.forEach(({ key }, i) => {
     rows[i + 1]!.classList.toggle("on", p.panel === i);
     write(rows[i + 1]!.lastElementChild!, value[key]);
@@ -528,7 +566,7 @@ function drawPlayer(p: View, old: View | null) {
 
 let hint = false;
 function showHint() {
-  if (hint && S && S.mode === "clip") hud("▶▶ дальше   ▲ настройки   ▼▼ меню", 7000);
+  if (hint && S && S.mode === "clip" && !eve.scene) hud("▶▶ дальше   ▲ настройки   ▼▼ меню", 7000);
   hint = false;
 }
 function playIdent() {
@@ -577,6 +615,35 @@ for (const t of TILES) {
   $("tiles").append(e);
 }
 
+/** Полночь: игра, меню и передача прячутся, но остаются на своих местах. */
+function drawEve(p: View, old: View | null) {
+  if (tv.dataset.eve !== eve.scene) {
+    if (!tv.dataset.eve) hush();
+    tv.dataset.eve = eve.scene;
+  }
+  setStage();
+  tv.classList.remove("bg", "off", "idle", "think", "film", "empty", "art", "shown");
+  for (const id of ["board", "hello", "card", "code", "panel"]) $(id).classList.remove("on");
+  if (padOpen()) openPad(false);
+  // Кадр остановленной песни за спиной ведущего ни к чему
+  $("board").classList.toggle("on", eve.scene === "host");
+  if (eve.scene === "host") {
+    $("card").classList.add("on");
+    $("card").innerHTML = "<span>С наступающим!</span><small>Осталось совсем чуть-чуть</small>";
+  }
+  const m = piece();
+  if (m && cue !== `eve${m.clip}`) {
+    cue = `eve${m.clip}`;
+    clearTimeout(talking);
+    void load(p);
+  }
+  run();
+  if (old && (old.vol !== p.vol || old.mute !== p.mute)) {
+    showVolume(p);
+    gentleUntil = 0;
+  }
+}
+
 function show(p: View) {
   const old = S;
   S = p;
@@ -590,6 +657,11 @@ function show(p: View) {
     return;
   }
   if (was) gentleUntil = Date.now() + 4000;
+  const night = eve.scene;
+  eve.show(p);
+  if (night !== eve.scene) gentleUntil = Date.now() + 4000;
+  if (eve.scene) return drawEve(p, old);
+  tv.dataset.eve = "";
   const g = p.mode === "game" ? p.game : null;
   const studio = p.mode === "studio";
   setStage();
@@ -845,7 +917,7 @@ function tick() {
   const [title, text] = child("till", 0).parentElement!.children as unknown as HTMLElement[];
   write(title!, c.title);
   write(text!, c.text);
-  if (S?.on && c.due && chimed !== c.text) {
+  if (S?.on && !eve.scene && c.due && chimed !== c.text) {
     chimed = c.text;
     tillUntil = Date.now() + 13_000;
     sound("clock", master());
@@ -865,15 +937,16 @@ function step() {
     video.volume = Math.min(1, video.volume + (want - video.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
   moment.step();
   // «Особый момент» и «На ТВ»: песня плавно стихает и только потом замирает
-  if ((moment.on || S.mode === "tv") && !video.paused && video.volume < 0.02) {
+  if ((moment.on || (eve.scene && eve.scene !== "film") || S.mode === "tv") && !video.paused && video.volume < 0.02) {
     report();
     video.pause();
   }
-  if (moment.on) return;
+  eve.step();
+  if (tv.classList.contains("talk")) tv.classList.toggle("open", Math.random() < 0.55);
+  if (moment.on || eve.scene) return;
   nearEnd();
   drawKaraoke(S.kar && stage() === "clip" ? video.currentTime - S.song.shift + 0.1 : null);
   announce();
-  if (tv.classList.contains("talk")) tv.classList.toggle("open", Math.random() < 0.55);
 }
 /** Соня спит: иногда поведёт ухом, махнёт хвостом или проверит одним глазом, на месте ли все. */
 let nextIdle = 0;
@@ -1020,11 +1093,13 @@ function unblock() {
   if (!blocked) return false;
   blocked = false;
   warn();
+  if (eve.scene) video.muted = false;
   run();
   return true;
 }
 onclick = () => {
   moment.poke();
+  eve.poke();
   unblock();
 };
 /** Стрелка плеера, которую ещё держат: коротко это кнопка, долго это перемотка */
@@ -1055,12 +1130,19 @@ onkeyup = (e) => {
 };
 onkeydown = (e) => {
   moment.poke();
+  eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (padOpen()) {
     e.preventDefault();
     return padKey(e.key);
   }
   if (e.code === "KeyF") return void fullscreen();
+  if (eve.scene) {
+    const a = KEYS[e.key] ?? LETTERS[e.code];
+    if (a) e.preventDefault();
+    if (unblock()) return;
+    return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? void act(a) : undefined;
+  }
   if (S && S.on && S.qr && e.key === "ArrowDown" && !demo) {
     e.preventDefault();
     return openPad(true);

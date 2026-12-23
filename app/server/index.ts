@@ -11,11 +11,14 @@ import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
-import { Links } from "./links.ts";
+import { borrowFrom, cleanLink, Links } from "./links.ts";
+import { Fail } from "./errors.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { Stopwatch } from "./machine.ts";
 import { pulse } from "./pulse.ts";
 import { type Client, Rooms } from "./rooms.ts";
+import { Midnight } from "./midnight.ts";
+import { trueZone } from "./parts/midnight-plan.ts";
 import { SEO } from "./seo.ts";
 import { keep } from "./sentry.ts";
 import { Trivia } from "./trivia.ts";
@@ -35,9 +38,20 @@ const env = Object.fromEntries(
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
 );
 const voice = new Voice(`${DATA}/voice`);
-const links = new Links(`${DATA}/links`);
+/** HELPER_URL стоит на сервере и ведёт на домашний компьютер, SHOW_LENDS=1 на самом компьютере */
+const helper = process.env.HELPER_URL;
+const links = new Links(`${DATA}/links`, undefined, undefined, undefined, helper ? borrowFrom(helper) : undefined);
 const brain = new Brain(env);
-const rooms = new Rooms(songs, quiz, `${DATA}/rooms`, brain, voice, links, new Trivia(`${DATA}/show.db`));
+const rooms = new Rooms(
+  songs,
+  quiz,
+  `${DATA}/rooms`,
+  brain,
+  voice,
+  links,
+  new Trivia(`${DATA}/show.db`),
+  new Midnight(DATA),
+);
 const { crashed } = keep(DATA, rooms);
 const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);
@@ -87,6 +101,7 @@ function video(path: string, range: string | null) {
   });
 }
 
+const ping = () => JSON.stringify({ type: "ping", now: Date.now() } satisfies FromServer);
 const sockets = new Map<string, number>();
 let connected = 0;
 const admin = new Admin(process.env.ADMIN_KEY, {
@@ -117,8 +132,8 @@ const PAGES: Record<string, string | undefined> = {
 const near = (host: string) =>
   /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host);
 /** Пояс телевизора. Браузер скрыл его: дома верим этому компьютеру, на публичном сайте берём Москву */
-function clockAt(said: string | null, host: string) {
-  if (said && Math.abs(Number(said)) <= 14 * 60) return Number(said);
+function clockAt(said: string | null, clock: number, host: string) {
+  if (said && Math.abs(Number(said)) <= 14 * 60) return trueZone(Number(said), clock || Date.now(), Date.now());
   return near(host) ? -new Date().getTimezoneOffset() : MOSCOW;
 }
 
@@ -135,6 +150,20 @@ async function enter(req: Request, ip: string) {
   return Response.json(answer, { headers: NO_STORE });
 }
 
+/** Скачать клип для сервера: дома площадки сговорчивее. Заголовок отсекает чужие страницы в браузере */
+async function lend(req: Request, server: Bun.Server<Client>) {
+  if (req.headers.get("x-lend") !== "1") return fail(403);
+  const link = cleanLink((await req.text()).slice(0, 500));
+  if (!link) return fail(400);
+  server.timeout(req, 0); // качаем до нескольких минут и всё это время молчим
+  try {
+    return Response.json({ song: await links.add(link) }, { headers: NO_STORE });
+  } catch (e) {
+    const { kind, detail } = e instanceof Fail ? e : new Fail("other", String(e));
+    return Response.json({ why: kind, detail }, { headers: NO_STORE });
+  }
+}
+
 function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   if (connected >= SOCKETS.total || (sockets.get(ip) ?? 0) >= SOCKETS.perAddress) return fail(429);
   const host = req.headers.get("host") ?? "";
@@ -148,7 +177,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const me = url.searchParams.get("me") ?? "";
   const tv = url.searchParams.get("as") === "tv";
   const kind = kindOf(req.headers.get("user-agent") ?? "", url.searchParams.get("via") ?? "");
-  const zone = tv ? clockAt(url.searchParams.get("zone"), host) : undefined;
+  const zone = tv ? clockAt(url.searchParams.get("zone"), Number(url.searchParams.get("clock")), host) : undefined;
   return server.upgrade(req, {
     data: {
       id,
@@ -180,6 +209,7 @@ const server = Bun.serve<Client>({
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
     if (path === "/beat" && req.method === "POST") return beat(req, ip);
     if (path === "/admin" || path.startsWith("/admin/")) return admin.handle(req, url, ip);
+    if (path === "/lend" && req.method === "POST" && process.env.SHOW_LENDS === "1") return lend(req, srv);
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
@@ -239,6 +269,7 @@ const server = Bun.serve<Client>({
       connected++;
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
+      ws.send(ping()); // часы нужны телевизору сразу
       void rooms.open(ws);
     },
     close(ws, code) {
@@ -258,7 +289,7 @@ const server = Bun.serve<Client>({
     },
   },
 });
-setInterval(() => server.publish("all", JSON.stringify({ type: "ping" } satisfies FromServer)), 4000);
+setInterval(() => server.publish("all", ping()), 4000);
 
 console.log(
   `Песен в эфире: ${songs.length}\nНа этом компьютере: http://localhost:${PORT}/pc\nНа телевизоре:      http://${homeIp()}:${PORT}/tv\nОстановить: Ctrl+C`,

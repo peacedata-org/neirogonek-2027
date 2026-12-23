@@ -213,9 +213,7 @@ async function flow() {
     readFileSync(`${data}/show.db`).toString("latin1") +
     ((await Bun.file(`${data}/show.db-wal`).exists()) ? readFileSync(`${data}/show.db-wal`).toString("latin1") : "");
   const db = new Database(`${data}/show.db`);
-  const tables = JSON.stringify(
-    [..."cells marks log".split(" ")].map((t) => db.query(`SELECT * FROM pulse_${t}`).all()),
-  );
+  const tables = JSON.stringify("cells marks log".split(" ").map((t) => db.query(`SELECT * FROM pulse_${t}`).all()));
   db.close();
   check(
     "в таблицах счёта нет номера комнаты, кода, адреса и секретов",
