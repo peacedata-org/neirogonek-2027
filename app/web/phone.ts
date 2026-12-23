@@ -60,6 +60,7 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
 
   // Пульт: вместо кнопок со стрелками плеер из вкладки «Музыка»
   document.querySelector(".ring")!.before($("seek"), document.querySelector(".acts")!);
+  document.querySelector(".acts")!.append($("hush")); // строки с водителем тут нет
   // Круга на этом телефоне нет: Аркадий встаёт строкой под громкостью
   document.querySelector(".vol")!.after($("chat"));
   $("chat").lastElementChild!.textContent = "Спросите Аркадия: ответит и покажет, где что нажать";

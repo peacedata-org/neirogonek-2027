@@ -165,7 +165,9 @@ describe("перебивки", () => {
     const { n } = s.s;
     s.do({ a: "next" });
     expect([s.s.n, s.s.intro, s.s.say]).toEqual([n, false, null]);
-    s.do({ a: "talks" });
+    for (let i = 0; i < 3 && !s.s.intro; i++) end(s);
+    s.do({ a: "talks" }); // на полуслове
+    expect([s.s.talks, s.s.intro, s.s.say]).toEqual([false, false, null]);
     for (let i = 0; i < 3; i++) end(s);
     expect(s.between).toBe(null);
     s.do({ a: "talks" });

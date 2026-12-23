@@ -700,7 +700,8 @@ function show(p: View) {
         ? "Слова раньше"
         : "Слова вовремя?";
   press("[data-a=qr]", p.qr);
-  press("[data-a=talks]", p.talks);
+  press("#talks", p.talks);
+  press("#hush", !p.talks);
   for (const b of all("[data-go]")) b.ariaPressed = String(p.on && b.dataset.go === p.mode);
   for (const b of all("[data-a=play]")) {
     const path = b.querySelector("path");
