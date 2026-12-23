@@ -149,6 +149,18 @@ $("enter").onclick = (e) => {
   openPad(true);
 };
 
+/** Комнат слишком много. Сервер сам пустит, когда кто-нибудь уйдёт */
+function full() {
+  tv.classList.add("idle");
+  $("board").classList.add("on");
+  $("hello").classList.add("on", "ready", "full");
+  const [title, text] = child("hello", 1).children as unknown as HTMLElement[];
+  title!.textContent = "Студия полна";
+  text!.textContent = demo
+    ? "Гостей много, проба подождёт. Откройте эфир на телевизоре: для вечеров места больше"
+    : "Гостей сегодня больше, чем стульев. Не уходите: место освободится, и эфир начнётся сам";
+}
+
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
 
@@ -158,7 +170,11 @@ const post = live(
   (m) => {
     if (m.type === "move") moveTo(m.room);
     else if (m.type === "progress") follow(m);
-    else if (m.type === "state" && !behind(m)) show(m);
+    else if (m.type === "full") full();
+    else if (m.type === "state" && !behind(m)) {
+      $("hello").classList.remove("full");
+      show(m);
+    }
   },
 );
 const act = (a: string, x?: string | number) => post({ do: { a, x } });

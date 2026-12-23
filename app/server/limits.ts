@@ -40,6 +40,10 @@ export const LIMITS = {
   /** Команды одного подключения */
   messages: new Limit(60, 15),
 };
+/** Сколько комнат живёт разом: дальше канал не успевает отдавать клипы, и тормозит уже у всех.
+ *  Пробы на лендинге уступают место настоящим вечерам. Начатый вечер пускаем обратно всегда */
+const evenings = Number(process.env.SHOW_ROOMS ?? 200);
+export const STUDIO = { evenings, demos: Math.floor(evenings * 0.6), retry: 10_000 };
 export const SOCKETS = { perAddress: 100, total: 5000 };
 setInterval(() => Object.values(LIMITS).forEach((l) => l.sweep()), 60_000).unref();
 

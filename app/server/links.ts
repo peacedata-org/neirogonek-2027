@@ -153,6 +153,27 @@ const download: Download = async (link, folder, signal, report) => {
   base.push("--no-playlist", "--js-runtimes", "node", "--use-extractors", "default,-generic");
   base.push("--socket-timeout", "20", "--retries", "2", "--fragment-retries", "3", "--max-filesize", "200M");
   base.push("-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480][ext=mp4]/b[height<=480]");
+  // Серверам YouTube иногда отказывает в самом файле, а со свежими адресами отдаёт
+  for (let left = 4; ; left--)
+    try {
+      return await attempt(link, folder, signal, report, base, env);
+    } catch (e) {
+      if (!left || !(e instanceof Fail) || !/HTTP Error 403/.test(e.detail)) throw e;
+      console.log("Площадка отказала в файле, беру свежие адреса:", link);
+      for (const f of readdirSync(folder)) rmSync(`${folder}/${f}`);
+      await Bun.sleep(3 * SECOND);
+      signal.throwIfAborted();
+    }
+};
+
+async function attempt(
+  link: string,
+  folder: string,
+  signal: AbortSignal,
+  report: (stage: Stage) => void,
+  base: string[],
+  env: Record<string, string | undefined>,
+) {
   report("look");
   const looked = await run([...base, "-J", "--", link], { ms: TIMES.look, signal, env });
   if (looked.code !== 0) throw explain(looked.err);
@@ -175,7 +196,7 @@ const download: Download = async (link, folder, signal, report) => {
   if (got.code !== 0) throw explain(got.err);
   if (!readdirSync(folder).some((f) => /^clip\.(mp4|mkv|webm)$/.test(f))) throw new Fail("heavy", "файла нет");
   return found;
-};
+}
 
 async function tool(ms: number, signal: AbortSignal, ...command: string[]) {
   const { out, err, code } = await run(command, { ms, signal });

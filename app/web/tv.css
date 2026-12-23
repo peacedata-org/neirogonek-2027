@@ -463,6 +463,9 @@ body {
 #hello.ready .codes {
   display: none;
 }
+#hello.full button {
+  display: none !important;
+}
 .codes {
   margin: 0.8rem 0 0;
   font-size: 1.35rem;

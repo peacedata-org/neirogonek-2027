@@ -8,7 +8,7 @@ import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, SAY } from "./errors.ts";
 import { linkId, type Links, readLink, type Stage } from "./links.ts";
-import { LIMITS } from "./limits.ts";
+import { LIMITS, STUDIO } from "./limits.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
 import type { Air } from "./parts/moment.ts";
 import type { Part } from "./parts/part.ts";
@@ -126,12 +126,19 @@ export class Rooms {
     return new Room(id, show, facts, file, this.brain, this.voice, this.links, this.trivia, parts, known, this.has);
   }
 
+  /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
+  private fits({ room, tv, demo }: Client) {
+    if (this.rooms.size >= MAX) return false;
+    if (!tv || this.known.get(room)?.on) return true;
+    return this.rooms.size < (demo ? STUDIO.demos : STUDIO.evenings);
+  }
+
   /** Комнату заводит телевизор, пульт может только войти в готовую. */
   async open(ws: Socket) {
     const { room: id, tv } = ws.data;
     let room = this.rooms.get(id);
     if (!room) {
-      const found = this.rooms.size < MAX ? this.load(id, tv, ws.data.ip, ws.data.demo) : Promise.resolve(null);
+      const found = this.fits(ws.data) ? this.load(id, tv, ws.data.ip, ws.data.demo) : Promise.resolve(null);
       room = found.then((r) => r ?? Promise.reject(new Error("нет комнаты")));
       this.rooms.set(id, room);
     }
@@ -139,7 +146,13 @@ export class Rooms {
       (await room).join(ws);
     } catch {
       if (this.rooms.get(id) === room) this.rooms.delete(id);
-      ws.send(JSON.stringify({ type: "gone" } satisfies FromServer));
+      ws.send(JSON.stringify({ type: tv ? "full" : "gone" } satisfies FromServer));
+      // Телевизор ждёт у дверей: освободится место, эфир начнётся сам
+      if (tv)
+        setTimeout(
+          () => ws.readyState === WebSocket.OPEN && void this.open(ws),
+          STUDIO.retry * (1 + Math.random() / 2),
+        );
     }
   }
 

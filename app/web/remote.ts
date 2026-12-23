@@ -967,7 +967,7 @@ async function start() {
       if (m.type === "gone") return noRoom();
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") return show(m);
-      if (S?.n !== m.n) return;
+      if (m.type === "full" || S?.n !== m.n) return;
       Object.assign(S, { pos: m.pos, dur: m.dur });
       heard = performance.now();
       drawTime();

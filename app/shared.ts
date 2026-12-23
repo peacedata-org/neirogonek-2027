@@ -152,7 +152,13 @@ export type View = State & {
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
-export type FromServer = View | Progress | { type: "ping" } | { type: "gone" } | { type: "move"; room: string };
+export type FromServer =
+  | View
+  | Progress
+  | { type: "ping" }
+  | { type: "gone" }
+  | { type: "full" }
+  | { type: "move"; room: string };
 
 export type Command = { a: string; x?: string | number };
 /** near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
