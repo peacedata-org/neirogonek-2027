@@ -6,9 +6,9 @@
   while read -r _ sha ref _; do
     [ "$ref" = refs/heads/main ] && [ "$sha" != $zero ] || continue
     root=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
-    # Переменные git от самого пуша фоновой работе не нужны
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX \
-      setsid -f "$root/deploy/on-push.sh" run "$sha" >>"$root/data/deploy.log" 2>&1 </dev/null
+    # Отдельной задачей пользователя: закрытый терминал или агент её не оборвёт
+    systemd-run --user --quiet --collect --setenv=PATH="$PATH" \
+      sh -c 'exec "$0/deploy/on-push.sh" run "$1" >>"$0/data/deploy.log" 2>&1' "$root" "$sha"
   done
   exit 0
 }
