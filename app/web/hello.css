@@ -611,12 +611,21 @@ h1 {
   display: none;
 }
 .phone {
+  position: relative;
   height: 100%;
   background: #111318;
   border-radius: 40px;
   padding: 9px;
 }
 /* Снег поверх страницы, нажатиям не мешает */
+/* Сугроб лежит на полке и едет вместе с ней */
+.heap {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
 #snowfall {
   position: fixed;
   z-index: 7;
@@ -1212,6 +1221,9 @@ footer img {
   .remote.drag {
     transition: none;
   }
+  .phone .heap {
+    display: none;
+  }
   .remote:not(.open):not(.drag) .phone {
     visibility: hidden;
     transition: visibility 0s 0.35s;
@@ -1409,13 +1421,19 @@ footer img {
   .faq ul + ul::before {
     display: none;
   }
+  /* Шары один под другим: каждая нитка выходит из-под карточки выше и держит кольцо */
   .faq li,
-  .faq ul li:nth-child(n) {
+  .faq ul li:nth-child(n),
+  .faq ul + ul li:nth-child(n) {
     --drop: 0px;
   }
   .faq li::before {
     top: -60px;
-    height: 110px;
+    height: 72px;
+  }
+  .faq li > div {
+    position: relative;
+    z-index: 1;
   }
   .faq li > svg {
     width: 190px;
@@ -1608,6 +1626,24 @@ footer img {
     zoom: 0.75;
     --side: 372px;
   }
+  .bar {
+    padding-top: 54px;
+  }
+  .hero {
+    padding-top: 6px;
+  }
+  .lead {
+    row-gap: 10px;
+  }
+  .logo {
+    width: 520px;
+  }
+  .lead .with {
+    font-size: 36px;
+  }
+  .pitch {
+    gap: 10px;
+  }
 }
 /* Телевизор: слабый, управляется стрелками. Лишнее движение убираем, выбранное обводим крупно */
 .telly #snowfall {
@@ -1615,6 +1651,7 @@ footer img {
 }
 .telly .garland i,
 .telly .cheer .like,
+.telly .host .head,
 .telly .dorblu .wave-hand {
   animation: none;
 }
