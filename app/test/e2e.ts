@@ -220,9 +220,12 @@ try {
     server.kill("SIGINT");
     await server.exited;
     await tv.waitForTimeout(800);
-    check("сервер упал: клип играет, пульт это видит", (await playing()) && (await r.locator("#off").isVisible()));
+    const blink = await r.evaluate(() => document.body.classList.contains("blink"));
+    const calm = await r.locator("#off").isHidden();
+    check("сервер упал: клип играет, пульт предупреждает, но не закрывается", (await playing()) && blink && calm);
     server = await start();
     await tv.waitForTimeout(3500);
+    check("предупреждение ушло", !(await r.evaluate(() => document.body.classList.contains("blink"))));
     check(
       "пульт вернулся сам, клип не сбился",
       (await r.locator("#off").isHidden()) && (await time()) > 83 && (await state()).n === s.n,
