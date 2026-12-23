@@ -28,7 +28,7 @@ rm -rf "$near/server/part"
 rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/karaoke --exclude=/voice --exclude=/phrases \
   --exclude='/links/*/' --exclude='/show.db*' "$far/" "$near/server/part/"
 mv "$near/server/part" "$new"
-ls -1d "$near"/server/20* | head -n -30 | while read -r old; do rm -rf "$old"; done
+deploy/thin.sh "$near/server"
 echo "   $new, комнат: $(ls "$new/rooms" | wc -l)"
 [ "${1:-}" = copy ] && exit
 
