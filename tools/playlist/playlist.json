@@ -1,5 +1,5 @@
 {
-  "savedAt": "2026-12-23T18:06:56.312Z",
+  "savedAt": "2026-12-23T18:58:12.150Z",
   "songs": [
     {
       "id": "Людмила Гурченко — Пять минут",
@@ -3850,7 +3850,7 @@
       "artist": "Лолита",
       "title": "Пошлю его на",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "njcYH1Q2CQ0"
     },
     {
@@ -3859,7 +3859,7 @@
       "artist": "Мумий Тролль",
       "title": "Дельфины",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "V7iCZQgK0SQ"
     },
     {
@@ -3868,8 +3868,8 @@
       "artist": "Ляпис Трубецкой",
       "title": "В платье белом",
       "category": "ru",
-      "vote": null,
-      "video": "DEaMKXqZj4I"
+      "vote": "no",
+      "video": "2dbUS0C0kQ8"
     },
     {
       "id": "ДДТ — Просвистела",
@@ -3877,7 +3877,7 @@
       "artist": "ДДТ",
       "title": "Просвистела",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "L4_LCUhO7Yw"
     },
     {
@@ -3886,7 +3886,7 @@
       "artist": "Стрелки",
       "title": "Ты бросил меня",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "nbAh_2QPnuA"
     },
     {
@@ -3895,7 +3895,7 @@
       "artist": "Би-2",
       "title": "Серебро",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "5kX2Sm4URyw"
     },
     {
@@ -3904,8 +3904,8 @@
       "artist": "Би-2",
       "title": "Варвара",
       "category": "ru",
-      "vote": null,
-      "video": "V-wPjQiebTg"
+      "vote": "yes",
+      "video": "L3MGcBN0fpg"
     },
     {
       "id": "Земфира — Ариведерчи",
@@ -3913,7 +3913,7 @@
       "artist": "Земфира",
       "title": "Ариведерчи",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "llja-5fmVJk"
     },
     {
@@ -3922,8 +3922,8 @@
       "artist": "Земфира",
       "title": "Ромашки",
       "category": "ru",
-      "vote": null,
-      "video": "g3R9djPCogA"
+      "vote": "yes",
+      "video": "BSvVESE8yac"
     },
     {
       "id": "Катя Лель — Мой мармеладный",
@@ -3931,7 +3931,7 @@
       "artist": "Катя Лель",
       "title": "Мой мармеладный",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "rsXJ7KApMU8"
     },
     {
@@ -3940,7 +3940,7 @@
       "artist": "Децл",
       "title": "Вечеринка",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "NU-XAxBkEaE"
     },
     {
@@ -3949,7 +3949,7 @@
       "artist": "Любэ",
       "title": "Позови меня тихо по имени",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "8-QjoizA9fU"
     },
     {
@@ -3958,7 +3958,7 @@
       "artist": "Ногу свело!",
       "title": "Московский романс",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "pUCPl_lt2K8"
     },
     {
@@ -3967,8 +3967,8 @@
       "artist": "Дискотека Авария",
       "title": "Заколебал ты!",
       "category": "ru",
-      "vote": null,
-      "video": "tCbP2nVAW_Y"
+      "vote": "no",
+      "video": "IDfx3-Mnk60"
     },
     {
       "id": "Би-2 — Мой рок-н-ролл",
@@ -3976,7 +3976,7 @@
       "artist": "Би-2",
       "title": "Мой рок-н-ролл",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "8Qfb6G05oqo"
     },
     {
@@ -3985,7 +3985,7 @@
       "artist": "Михаил Круг",
       "title": "Владимирский централ",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "_wnQ3Ow02yQ"
     },
     {
@@ -3994,8 +3994,8 @@
       "artist": "Чай вдвоём",
       "title": "День рождения",
       "category": "ru",
-      "vote": null,
-      "video": "hk-nOUFLDpw"
+      "vote": "no",
+      "video": "1y5IJVTuZSc"
     },
     {
       "id": "Ария — Штиль",
@@ -4003,7 +4003,7 @@
       "artist": "Ария",
       "title": "Штиль",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "OnmRV3AFZj0"
     },
     {
@@ -4012,7 +4012,7 @@
       "artist": "Мумий Тролль",
       "title": "Карнавала. Нет",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "OKviuPVcWA8"
     },
     {
@@ -4021,7 +4021,7 @@
       "artist": "Сплин",
       "title": "Англо-русский словарь",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "EImY1bhprxE"
     },
     {
@@ -4030,7 +4030,7 @@
       "artist": "Король и Шут",
       "title": "Проклятый старый дом",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "pDt6mbrLJhg"
     },
     {
@@ -4039,8 +4039,8 @@
       "artist": "Ночные снайперы",
       "title": "31 весна",
       "category": "ru",
-      "vote": null,
-      "video": "dwBTi1wWK0Y"
+      "vote": "yes",
+      "video": "-oCW5hXqpjU"
     },
     {
       "id": "Премьер-министр — Девочка с севера",
@@ -4048,7 +4048,7 @@
       "artist": "Премьер-министр",
       "title": "Девочка с севера",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "J-hpzlxVAzY"
     },
     {
@@ -4057,7 +4057,7 @@
       "artist": "Ария",
       "title": "Беспечный ангел",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "ztKl8qqZr0c"
     },
     {
@@ -4066,8 +4066,8 @@
       "artist": "Ночные снайперы",
       "title": "Столица",
       "category": "ru",
-      "vote": null,
-      "video": "e21xQ5uAmKI"
+      "vote": "no",
+      "video": "oa2nqkcQ4k4"
     },
     {
       "id": "Смысловые галлюцинации — Зачем топтать мою любовь",
@@ -4075,8 +4075,8 @@
       "artist": "Смысловые галлюцинации",
       "title": "Зачем топтать мою любовь",
       "category": "ru",
-      "vote": null,
-      "video": "y5Luw5w3mw0"
+      "vote": "no",
+      "video": "Okg0bSW3CSY"
     },
     {
       "id": "Дельфин — Весна",
@@ -4084,7 +4084,7 @@
       "artist": "Дельфин",
       "title": "Весна",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "P47V4SASwGc"
     },
     {
@@ -4093,8 +4093,8 @@
       "artist": "Каста",
       "title": "Горячее время",
       "category": "ru",
-      "vote": null,
-      "video": "5ObxvXa-uVQ"
+      "vote": "no",
+      "video": "Q0eeJ-174B0"
     },
     {
       "id": "t.A.T.u. — Я сошла с ума",
@@ -4102,7 +4102,7 @@
       "artist": "t.A.T.u.",
       "title": "Я сошла с ума",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "-F-JfWqMG6g"
     },
     {
@@ -4111,7 +4111,7 @@
       "artist": "Ундервуд",
       "title": "Гагарин, я вас любила",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "jeVHsi96ZAg"
     },
     {
@@ -4120,8 +4120,8 @@
       "artist": "Ленинград",
       "title": "WWW",
       "category": "ru",
-      "vote": null,
-      "video": "XveGQdHa18I"
+      "vote": "yes",
+      "video": "zDuE82c5lbA"
     },
     {
       "id": "ВИА Гра — Биология",
@@ -4129,7 +4129,7 @@
       "artist": "ВИА Гра",
       "title": "Биология",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "KUUK2jDftBU"
     },
     {
@@ -4138,8 +4138,8 @@
       "artist": "Uma2rman",
       "title": "Проститься",
       "category": "ru",
-      "vote": null,
-      "video": "-8L9AmmtgG8"
+      "vote": "yes",
+      "video": "q5C7Jvr6v4A"
     },
     {
       "id": "5'nizza — Весна",
@@ -4147,8 +4147,8 @@
       "artist": "5'nizza",
       "title": "Весна",
       "category": "ru",
-      "vote": null,
-      "video": "5jJ5pI_AUqQ"
+      "vote": "no",
+      "video": "Amvhed6BAso"
     },
     {
       "id": "Звери — Просто такая сильная любовь",
@@ -4156,7 +4156,7 @@
       "artist": "Звери",
       "title": "Просто такая сильная любовь",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "J_xdcq0vZw0"
     },
     {
@@ -4165,8 +4165,8 @@
       "artist": "Мумий Тролль",
       "title": "Медведица",
       "category": "ru",
-      "vote": null,
-      "video": "3uDFkM8FH_E"
+      "vote": "no",
+      "video": "ovgKjSIXrQs"
     },
     {
       "id": "Сплин — Мы сидели и курили",
@@ -4174,7 +4174,7 @@
       "artist": "Сплин",
       "title": "Мы сидели и курили",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "Yzf4qt_VvGc"
     },
     {
@@ -4183,7 +4183,7 @@
       "artist": "ВИА Гра",
       "title": "Мир, о котором я не знала до тебя",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "CQWEZKEvRV0"
     },
     {
@@ -4192,7 +4192,7 @@
       "artist": "Земфира",
       "title": "Прогулка",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "Ap6dCyFTk-Y"
     },
     {
@@ -4201,7 +4201,7 @@
       "artist": "Пикник",
       "title": "У шамана три руки",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "Xhsl6j6xOEM"
     },
     {
@@ -4210,7 +4210,7 @@
       "artist": "Глюк'oZa",
       "title": "Швайне",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "Ue5ZBe-GzSM"
     },
     {
@@ -4219,7 +4219,7 @@
       "artist": "Звери",
       "title": "До скорой встречи",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "DF6W1XD25Dc"
     },
     {
@@ -4228,8 +4228,8 @@
       "artist": "Баста",
       "title": "Моя игра",
       "category": "ru",
-      "vote": null,
-      "video": "QAYdibGz0DU"
+      "vote": "yes",
+      "video": "WdEP8nJJO4s"
     },
     {
       "id": "МакSим — Нежность",
@@ -4237,8 +4237,8 @@
       "artist": "МакSим",
       "title": "Нежность",
       "category": "ru",
-      "vote": null,
-      "video": "oORegHpp2EY"
+      "vote": "no",
+      "video": "EJoPTBO7-Kk"
     },
     {
       "id": "Дима Билан — Never Let You Go",
@@ -4246,7 +4246,7 @@
       "artist": "Дима Билан",
       "title": "Never Let You Go",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "AvJCqBqQVSM"
     },
     {
@@ -4255,8 +4255,8 @@
       "artist": "МакSим",
       "title": "Отпускаю",
       "category": "ru",
-      "vote": null,
-      "video": "w2LMBcMGqUM"
+      "vote": "yes",
+      "video": "VF06HUiiV2I"
     },
     {
       "id": "Ляпис Трубецкой — Капитал",
@@ -4264,7 +4264,7 @@
       "artist": "Ляпис Трубецкой",
       "title": "Капитал",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "m5qDsOmz-Yk"
     },
     {
@@ -4273,7 +4273,7 @@
       "artist": "Каста",
       "title": "Вокруг шум",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "8zHjanBzZt8"
     },
     {
@@ -4282,7 +4282,7 @@
       "artist": "Павел Смеян",
       "title": "Тридцать три коровы",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "e7FweLnjuno"
     },
     {
@@ -4291,7 +4291,7 @@
       "artist": "Ёлка",
       "title": "Город обмана",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "lixW4vZbnAg"
     },
     {
@@ -4300,8 +4300,8 @@
       "artist": "Баста",
       "title": "Сансара",
       "category": "ru",
-      "vote": null,
-      "video": "aiCL0-U9WxI"
+      "vote": "yes",
+      "video": "Mzzlj-bHyPM"
     },
     {
       "id": "Градусы — Голая",
@@ -4309,8 +4309,8 @@
       "artist": "Градусы",
       "title": "Голая",
       "category": "ru",
-      "vote": null,
-      "video": "v_VFeyBaDNU"
+      "vote": "yes",
+      "video": "W_RU_p-ivBo"
     },
     {
       "id": "Нервы — Батареи",
@@ -4318,7 +4318,7 @@
       "artist": "Нервы",
       "title": "Батареи",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "oIE5WiJ9oow"
     },
     {
@@ -4327,7 +4327,7 @@
       "artist": "Сплин",
       "title": "Чёрный цвет солнца",
       "category": "ru",
-      "vote": null,
+      "vote": "no",
       "video": "brlChNT6FVY"
     },
     {
@@ -4336,7 +4336,7 @@
       "artist": "IOWA",
       "title": "Одно и то же",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "Ci80zeq7kUI"
     },
     {
@@ -4345,7 +4345,7 @@
       "artist": "Ленинград",
       "title": "Экспонат",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "et281UHNoOU"
     },
     {
@@ -4354,7 +4354,7 @@
       "artist": "Ленинград",
       "title": "В Питере — пить",
       "category": "ru",
-      "vote": null,
+      "vote": "yes",
       "video": "1ugivNRYfjc"
     },
     {
@@ -4363,8 +4363,17 @@
       "artist": "Мэйби Бэйби и Дора",
       "title": "Барбисайз",
       "category": "ru",
-      "vote": null,
-      "video": "UBsVaSjgTIs"
+      "vote": "yes",
+      "video": "a-wL98T9Tt0"
+    },
+    {
+      "id": "Дора — Дорадура",
+      "year": 2019,
+      "artist": "Дора",
+      "title": "Дорадура",
+      "category": "ru",
+      "vote": "must",
+      "video": "WNadEfGnV04"
     },
     {
       "id": "Modern Talking — Brother Louie",
@@ -5920,7 +5929,7 @@
       "artist": "Édith Piaf",
       "title": "Non, je ne regrette rien",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "rzy2wZSg5ZM"
     },
     {
@@ -5929,8 +5938,8 @@
       "artist": "The Beatles",
       "title": "Twist and Shout",
       "category": "eu",
-      "vote": null,
-      "video": "pVlr4g5-r18"
+      "vote": "yes",
+      "video": "j3ih1uVS7UU"
     },
     {
       "id": "The Beatles — A Hard Day's Night",
@@ -5938,7 +5947,7 @@
       "artist": "The Beatles",
       "title": "A Hard Day's Night",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "Yjyj8qnqkYI"
     },
     {
@@ -5947,7 +5956,7 @@
       "artist": "The Animals",
       "title": "The House of the Rising Sun",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "N4bFqW_eu2I"
     },
     {
@@ -5956,7 +5965,7 @@
       "artist": "The Beatles",
       "title": "Help!",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "2Q_ZzBGPdqE"
     },
     {
@@ -5965,8 +5974,8 @@
       "artist": "The Rolling Stones",
       "title": "(I Can't Get No) Satisfaction",
       "category": "eu",
-      "vote": null,
-      "video": "KzYWTIHqutA"
+      "vote": "yes",
+      "video": "pN5f25tzNqo"
     },
     {
       "id": "The Rolling Stones — Paint It Black",
@@ -5974,8 +5983,8 @@
       "artist": "The Rolling Stones",
       "title": "Paint It Black",
       "category": "eu",
-      "vote": null,
-      "video": "XfHbqBKS_Io"
+      "vote": "yes",
+      "video": "zHOA3DJyd6U"
     },
     {
       "id": "The Beatles — All You Need Is Love",
@@ -5983,7 +5992,7 @@
       "artist": "The Beatles",
       "title": "All You Need Is Love",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "Mki34tyoCp0"
     },
     {
@@ -5992,7 +6001,7 @@
       "artist": "The Beatles",
       "title": "Hey Jude",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "A_MjCqQoLLA"
     },
     {
@@ -6001,7 +6010,7 @@
       "artist": "Joe Dassin",
       "title": "Siffler sur la colline",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "VtR0B3Rtbz0"
     },
     {
@@ -6010,7 +6019,7 @@
       "artist": "Adriano Celentano",
       "title": "Azzurro",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "eIXekY18apY"
     },
     {
@@ -6019,7 +6028,7 @@
       "artist": "Adriano Celentano",
       "title": "Susanna",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "4MEYAC190Ec"
     },
     {
@@ -6028,7 +6037,7 @@
       "artist": "The Beatles",
       "title": "Here Comes the Sun",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "KQetemT1sWc"
     },
     {
@@ -6037,7 +6046,7 @@
       "artist": "Shocking Blue",
       "title": "Venus",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "8LhkyyCvUHk"
     },
     {
@@ -6046,7 +6055,7 @@
       "artist": "Joe Dassin",
       "title": "Les Champs-Élysées",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "bb-DKKRN4o8"
     },
     {
@@ -6055,7 +6064,7 @@
       "artist": "The Beatles",
       "title": "Let It Be",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "CGj85pVzRJs"
     },
     {
@@ -6064,7 +6073,7 @@
       "artist": "Led Zeppelin",
       "title": "Immigrant Song",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "RlNhD0oS5pk"
     },
     {
@@ -6073,7 +6082,7 @@
       "artist": "Black Sabbath",
       "title": "Paranoid",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "0qanF-91aJo"
     },
     {
@@ -6082,8 +6091,8 @@
       "artist": "T. Rex",
       "title": "Get It On",
       "category": "eu",
-      "vote": null,
-      "video": "wZkTh_T75QY"
+      "vote": "yes",
+      "video": "mF1qfLMczNo"
     },
     {
       "id": "Slade — Cum On Feel the Noize",
@@ -6091,7 +6100,7 @@
       "artist": "Slade",
       "title": "Cum On Feel the Noize",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "78ezU7x3jfE"
     },
     {
@@ -6100,8 +6109,8 @@
       "artist": "Led Zeppelin",
       "title": "Black Dog",
       "category": "eu",
-      "vote": null,
-      "video": "6tlSx0jkuLM"
+      "vote": "yes",
+      "video": "fpigDGf6vXM"
     },
     {
       "id": "Adriano Celentano — Prisencolinensinainciusol",
@@ -6109,7 +6118,7 @@
       "artist": "Adriano Celentano",
       "title": "Prisencolinensinainciusol",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "fU-wH8SrFro"
     },
     {
@@ -6118,8 +6127,8 @@
       "artist": "Deep Purple",
       "title": "Smoke on the Water",
       "category": "eu",
-      "vote": null,
-      "video": "Q2FzZSBD5LE"
+      "vote": "yes",
+      "video": "5Ak12PBrTuw"
     },
     {
       "id": "Sweet — The Ballroom Blitz",
@@ -6127,7 +6136,7 @@
       "artist": "Sweet",
       "title": "The Ballroom Blitz",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "tqketmsRz1E"
     },
     {
@@ -6136,8 +6145,8 @@
       "artist": "ABBA",
       "title": "Waterloo",
       "category": "eu",
-      "vote": null,
-      "video": "Sj_9CiNkkn4"
+      "vote": "yes",
+      "video": "YFk6-Mn-8yg"
     },
     {
       "id": "Joe Dassin — Et si tu n'existais pas",
@@ -6145,8 +6154,8 @@
       "artist": "Joe Dassin",
       "title": "Et si tu n'existais pas",
       "category": "eu",
-      "vote": null,
-      "video": "0fYr5vh3wXI"
+      "vote": "yes",
+      "video": "m_HZFDYw2jU"
     },
     {
       "id": "Queen — Bohemian Rhapsody",
@@ -6154,8 +6163,8 @@
       "artist": "Queen",
       "title": "Bohemian Rhapsody",
       "category": "eu",
-      "vote": null,
-      "video": "fJ9rUzIMcZQ"
+      "vote": "yes",
+      "video": "PadKCVBIN94"
     },
     {
       "id": "ABBA — Mamma Mia",
@@ -6163,7 +6172,7 @@
       "artist": "ABBA",
       "title": "Mamma Mia",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "unfzfe8f9NI"
     },
     {
@@ -6172,8 +6181,8 @@
       "artist": "Pink Floyd",
       "title": "Wish You Were Here",
       "category": "eu",
-      "vote": null,
-      "video": "K6qj09OHvjw"
+      "vote": "yes",
+      "video": "KmIkJgHISMo"
     },
     {
       "id": "Nazareth — Love Hurts",
@@ -6181,7 +6190,7 @@
       "artist": "Nazareth",
       "title": "Love Hurts",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "piC16ss8TXY"
     },
     {
@@ -6190,7 +6199,7 @@
       "artist": "Queen",
       "title": "Somebody to Love",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "kijpcUv-b8M"
     },
     {
@@ -6199,8 +6208,8 @@
       "artist": "Boney M.",
       "title": "Daddy Cool",
       "category": "eu",
-      "vote": null,
-      "video": "FYGTT7YhywA"
+      "vote": "yes",
+      "video": "doL-_eWN7W4"
     },
     {
       "id": "Smokie — What Can I Do",
@@ -6208,8 +6217,8 @@
       "artist": "Smokie",
       "title": "What Can I Do",
       "category": "eu",
-      "vote": null,
-      "video": "G09uH4p1rFY"
+      "vote": "no",
+      "video": "h7nnMRuFT8U"
     },
     {
       "id": "Queen — We Will Rock You",
@@ -6217,8 +6226,8 @@
       "artist": "Queen",
       "title": "We Will Rock You",
       "category": "eu",
-      "vote": null,
-      "video": "-tJYN-eG1zk"
+      "vote": "yes",
+      "video": "Jooer8liGE8"
     },
     {
       "id": "Queen — We Are the Champions",
@@ -6226,7 +6235,7 @@
       "artist": "Queen",
       "title": "We Are the Champions",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "04854XqcfCY"
     },
     {
@@ -6235,7 +6244,7 @@
       "artist": "Boney M.",
       "title": "Ma Baker",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "9c5yPIQ3LQI"
     },
     {
@@ -6244,7 +6253,7 @@
       "artist": "Boney M.",
       "title": "Sunny",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "hutlaauYa2c"
     },
     {
@@ -6253,8 +6262,8 @@
       "artist": "Baccara",
       "title": "Yes Sir, I Can Boogie",
       "category": "eu",
-      "vote": null,
-      "video": "32wDFCM7iSI"
+      "vote": "yes",
+      "video": "Uy20PCv89S0"
     },
     {
       "id": "Umberto Tozzi — Ti amo",
@@ -6262,8 +6271,8 @@
       "artist": "Umberto Tozzi",
       "title": "Ti amo",
       "category": "eu",
-      "vote": null,
-      "video": "MFfEqQ1cfSU"
+      "vote": "no",
+      "video": "wPqZAa-nZTg"
     },
     {
       "id": "David Bowie — Heroes",
@@ -6271,7 +6280,7 @@
       "artist": "David Bowie",
       "title": "Heroes",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "lXgkuM2NhYI"
     },
     {
@@ -6280,8 +6289,8 @@
       "artist": "Boney M.",
       "title": "Rivers of Babylon",
       "category": "eu",
-      "vote": null,
-      "video": "l3QxT-w3WMo"
+      "vote": "no",
+      "video": "rpDj1UTIn4Y"
     },
     {
       "id": "Dire Straits — Sultans of Swing",
@@ -6289,7 +6298,7 @@
       "artist": "Dire Straits",
       "title": "Sultans of Swing",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "h0ffIJ7ZO4U"
     },
     {
@@ -6298,7 +6307,7 @@
       "artist": "The Police",
       "title": "Roxanne",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "3T1c7GkzRQQ"
     },
     {
@@ -6307,7 +6316,7 @@
       "artist": "Adriano Celentano",
       "title": "Il tempo se ne va",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "QmknSXHo0kE"
     },
     {
@@ -6316,8 +6325,8 @@
       "artist": "ABBA",
       "title": "Money, Money, Money",
       "category": "eu",
-      "vote": null,
-      "video": "ETxmCCsMoD0"
+      "vote": "yes",
+      "video": "LfcX-gEG9Q4"
     },
     {
       "id": "Dschinghis Khan — Dschinghis Khan",
@@ -6325,8 +6334,8 @@
       "artist": "Dschinghis Khan",
       "title": "Dschinghis Khan",
       "category": "eu",
-      "vote": null,
-      "video": "MENFJQ9wz6k"
+      "vote": "yes",
+      "video": "1AXlVZRpweI"
     },
     {
       "id": "Patrick Hernandez — Born to Be Alive",
@@ -6334,7 +6343,7 @@
       "artist": "Patrick Hernandez",
       "title": "Born to Be Alive",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "9UaJAnnipkY"
     },
     {
@@ -6343,8 +6352,8 @@
       "artist": "Pink Floyd",
       "title": "Another Brick in the Wall, Pt. 2",
       "category": "eu",
-      "vote": null,
-      "video": "HrxX9TBj2zY"
+      "vote": "yes",
+      "video": "krYK1jWz0Lo"
     },
     {
       "id": "AC/DC — Highway to Hell",
@@ -6352,7 +6361,7 @@
       "artist": "AC/DC",
       "title": "Highway to Hell",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "l482T0yNkeo"
     },
     {
@@ -6361,7 +6370,7 @@
       "artist": "The Police",
       "title": "Message in a Bottle",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "MbXWrmQW-OE"
     },
     {
@@ -6370,7 +6379,7 @@
       "artist": "U2",
       "title": "With or Without You",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "ujNeHIo7oTE"
     },
     {
@@ -6379,7 +6388,7 @@
       "artist": "U2",
       "title": "I Still Haven't Found What I'm Looking For",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "e3-5YC_oHjE"
     },
     {
@@ -6388,7 +6397,7 @@
       "artist": "Pet Shop Boys",
       "title": "Always on My Mind",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "bDMCwSP5nf0"
     },
     {
@@ -6397,7 +6406,7 @@
       "artist": "Roxette",
       "title": "It Must Have Been Love",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "k2C5TjS2sh4"
     },
     {
@@ -6406,7 +6415,7 @@
       "artist": "Yello",
       "title": "The Race",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "Y4QbJRAWvRU"
     },
     {
@@ -6415,8 +6424,8 @@
       "artist": "Depeche Mode",
       "title": "Personal Jesus",
       "category": "eu",
-      "vote": null,
-      "video": "u1xrNaTO1bI"
+      "vote": "yes",
+      "video": "ELRR7rPDvh0"
     },
     {
       "id": "AC/DC — Thunderstruck",
@@ -6424,7 +6433,7 @@
       "artist": "AC/DC",
       "title": "Thunderstruck",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "v2AC41dglnM"
     },
     {
@@ -6433,7 +6442,7 @@
       "artist": "Queen",
       "title": "The Show Must Go On",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "t99KH0TR-J4"
     },
     {
@@ -6442,7 +6451,7 @@
       "artist": "Roxette",
       "title": "Joyride",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "xCorJG9mubk"
     },
     {
@@ -6451,7 +6460,7 @@
       "artist": "The Cure",
       "title": "Friday I'm in Love",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "mGgMZpGYiy8"
     },
     {
@@ -6460,7 +6469,7 @@
       "artist": "Dr. Alban",
       "title": "Sing Hallelujah!",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "pKxJca7LLNM"
     },
     {
@@ -6469,7 +6478,7 @@
       "artist": "Radiohead",
       "title": "Creep",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "XFkzRNyygfk"
     },
     {
@@ -6478,7 +6487,7 @@
       "artist": "Haddaway",
       "title": "Life",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "xyaGQPjXGyE"
     },
     {
@@ -6487,7 +6496,7 @@
       "artist": "DJ BoBo",
       "title": "Somebody Dance with Me",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "rAnmLLRphqo"
     },
     {
@@ -6496,8 +6505,8 @@
       "artist": "Gipsy Kings",
       "title": "Bamboléo",
       "category": "eu",
-      "vote": null,
-      "video": "7qbEt_lSib4"
+      "vote": "no",
+      "video": "659fYhZcmKk"
     },
     {
       "id": "Scatman John — Scatman's World",
@@ -6505,7 +6514,7 @@
       "artist": "Scatman John",
       "title": "Scatman's World",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "02vDkMEdIkY"
     },
     {
@@ -6514,7 +6523,7 @@
       "artist": "Blur",
       "title": "Country House",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "gpuh1WE-RVw"
     },
     {
@@ -6523,7 +6532,7 @@
       "artist": "Oasis",
       "title": "Don't Look Back in Anger",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "r8OipmKFDeM"
     },
     {
@@ -6532,7 +6541,7 @@
       "artist": "The Prodigy",
       "title": "Firestarter",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "wmin5WkOuPw"
     },
     {
@@ -6541,7 +6550,7 @@
       "artist": "Blur",
       "title": "Song 2",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "SSbBvKaM6sk"
     },
     {
@@ -6550,7 +6559,7 @@
       "artist": "The Prodigy",
       "title": "Smack My Bitch Up",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "ySutJTmNcfs"
     },
     {
@@ -6559,7 +6568,7 @@
       "artist": "Rammstein",
       "title": "Engel",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "x2rQzv8OWEY"
     },
     {
@@ -6568,7 +6577,7 @@
       "artist": "Manu Chao",
       "title": "Me Gustas Tú",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "b22wgo919FM"
     },
     {
@@ -6577,7 +6586,7 @@
       "artist": "Gigi D'Agostino",
       "title": "L'amour toujours",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "w15oWDh02K4"
     },
     {
@@ -6586,7 +6595,7 @@
       "artist": "Rammstein",
       "title": "Sonne",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "StZcUAPRRac"
     },
     {
@@ -6595,7 +6604,7 @@
       "artist": "Robbie Williams",
       "title": "Feel",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "iy4mXZN1Zzk"
     },
     {
@@ -6604,7 +6613,7 @@
       "artist": "U2",
       "title": "Vertigo",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "98W9QuMq-2k"
     },
     {
@@ -6613,7 +6622,7 @@
       "artist": "James Blunt",
       "title": "You're Beautiful",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "oofSnsGkops"
     },
     {
@@ -6622,8 +6631,8 @@
       "artist": "Placebo",
       "title": "Song to Say Goodbye",
       "category": "eu",
-      "vote": null,
-      "video": "Hs9a9RRcKms"
+      "vote": "no",
+      "video": "byIMzuMYjps"
     },
     {
       "id": "Amy Winehouse — Rehab",
@@ -6631,7 +6640,7 @@
       "artist": "Amy Winehouse",
       "title": "Rehab",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "KUmZp8pR1uc"
     },
     {
@@ -6640,7 +6649,7 @@
       "artist": "Amy Winehouse",
       "title": "Back to Black",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "TJAfLE39ZZ8"
     },
     {
@@ -6649,7 +6658,7 @@
       "artist": "Queen",
       "title": "Another One Bites the Dust",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "rY0WxgSXdEE"
     },
     {
@@ -6658,7 +6667,7 @@
       "artist": "ABBA",
       "title": "The Winner Takes It All",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "92cwKCU8Z5c"
     },
     {
@@ -6667,7 +6676,7 @@
       "artist": "ABBA",
       "title": "Super Trouper",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "BshxCIjNEjY"
     },
     {
@@ -6676,8 +6685,8 @@
       "artist": "Ottawan",
       "title": "D.I.S.C.O.",
       "category": "eu",
-      "vote": null,
-      "video": "F-omVSFbkEA"
+      "vote": "yes",
+      "video": "xwxUSDhcvR4"
     },
     {
       "id": "Umberto Tozzi — Gloria",
@@ -6685,8 +6694,8 @@
       "artist": "Umberto Tozzi",
       "title": "Gloria",
       "category": "eu",
-      "vote": null,
-      "video": "5JkM4RaTiuw"
+      "vote": "no",
+      "video": "WPNImvImML0"
     },
     {
       "id": "AC/DC — Back in Black",
@@ -6694,7 +6703,7 @@
       "artist": "AC/DC",
       "title": "Back in Black",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "pAgnJDJN4VA"
     },
     {
@@ -6703,7 +6712,7 @@
       "artist": "AC/DC",
       "title": "You Shook Me All Night Long",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "Lo2qQmj0_h4"
     },
     {
@@ -6712,7 +6721,7 @@
       "artist": "Kim Wilde",
       "title": "Kids in America",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "80TfG7C9azA"
     },
     {
@@ -6721,7 +6730,7 @@
       "artist": "The Rolling Stones",
       "title": "Start Me Up",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "SGyOaCXr8Lw"
     },
     {
@@ -6730,8 +6739,8 @@
       "artist": "Queen & David Bowie",
       "title": "Under Pressure",
       "category": "eu",
-      "vote": null,
-      "video": "a01QQZyl-_I"
+      "vote": "yes",
+      "video": "FUU67fcSKOU"
     },
     {
       "id": "Ricchi e Poveri — Mamma Maria",
@@ -6739,7 +6748,7 @@
       "artist": "Ricchi e Poveri",
       "title": "Mamma Maria",
       "category": "eu",
-      "vote": null,
+      "vote": "must",
       "video": "X3nqLQoewB0"
     },
     {
@@ -6748,8 +6757,8 @@
       "artist": "Soft Cell",
       "title": "Tainted Love",
       "category": "eu",
-      "vote": null,
-      "video": "XZVpR3Pk-r8"
+      "vote": "yes",
+      "video": "-waeTGJxOj8"
     },
     {
       "id": "Phil Collins — In the Air Tonight",
@@ -6757,7 +6766,7 @@
       "artist": "Phil Collins",
       "title": "In the Air Tonight",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "YkADj0TPrJA"
     },
     {
@@ -6766,7 +6775,7 @@
       "artist": "Duran Duran",
       "title": "Hungry Like the Wolf",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "oJL-lCzEXgI"
     },
     {
@@ -6775,7 +6784,7 @@
       "artist": "Depeche Mode",
       "title": "Just Can't Get Enough",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "_6FBfAQ-NDE"
     },
     {
@@ -6784,7 +6793,7 @@
       "artist": "Culture Club",
       "title": "Karma Chameleon",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "JmcA9LIIXWw"
     },
     {
@@ -6793,7 +6802,7 @@
       "artist": "Righeira",
       "title": "Vamos a la playa",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "fxTFDfe_WNc"
     },
     {
@@ -6802,7 +6811,7 @@
       "artist": "Gazebo",
       "title": "I Like Chopin",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "Dtrgwqei7ww"
     },
     {
@@ -6811,7 +6820,7 @@
       "artist": "Ryan Paris",
       "title": "Dolce Vita",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "j6txk3rdVfg"
     },
     {
@@ -6820,8 +6829,8 @@
       "artist": "The Police",
       "title": "Every Breath You Take",
       "category": "eu",
-      "vote": null,
-      "video": "OMOGaugKpzs"
+      "vote": "yes",
+      "video": "HwvNkB5GwJ0"
     },
     {
       "id": "David Bowie — Let's Dance",
@@ -6829,7 +6838,7 @@
       "artist": "David Bowie",
       "title": "Let's Dance",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "VbD_kBJc_gI"
     },
     {
@@ -6838,7 +6847,7 @@
       "artist": "Elton John",
       "title": "I'm Still Standing",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "ZHwVBirqD2s"
     },
     {
@@ -6847,7 +6856,7 @@
       "artist": "Nena",
       "title": "99 Luftballons",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "Fpu5a0Bl8eY"
     },
     {
@@ -6856,7 +6865,7 @@
       "artist": "New Order",
       "title": "Blue Monday",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "tJBAVTwUzHU"
     },
     {
@@ -6865,8 +6874,8 @@
       "artist": "Queen",
       "title": "I Want to Break Free",
       "category": "eu",
-      "vote": null,
-      "video": "f4Mc-NYPHaQ"
+      "vote": "yes",
+      "video": "cw0tGVxUIbg"
     },
     {
       "id": "Al Bano & Romina Power — Ci sarà",
@@ -6874,7 +6883,7 @@
       "artist": "Al Bano & Romina Power",
       "title": "Ci sarà",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "9PZGRJrLerI"
     },
     {
@@ -6883,7 +6892,7 @@
       "artist": "Scorpions",
       "title": "Still Loving You",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "7pOr3dBFAeY"
     },
     {
@@ -6892,7 +6901,7 @@
       "artist": "Scorpions",
       "title": "Rock You Like a Hurricane",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "6yP1tcy9a10"
     },
     {
@@ -6901,8 +6910,8 @@
       "artist": "Frankie Goes to Hollywood",
       "title": "Relax",
       "category": "eu",
-      "vote": null,
-      "video": "Yem_iEHiyJ0"
+      "vote": "yes",
+      "video": "Wg2YCu3NkMw"
     },
     {
       "id": "Bronski Beat — Smalltown Boy",
@@ -6910,7 +6919,7 @@
       "artist": "Bronski Beat",
       "title": "Smalltown Boy",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "88sARuFu-tc"
     },
     {
@@ -6919,7 +6928,7 @@
       "artist": "Wham!",
       "title": "Freedom",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "BFwOs-jy53A"
     },
     {
@@ -6928,7 +6937,7 @@
       "artist": "George Michael",
       "title": "Careless Whisper",
       "category": "eu",
-      "vote": null,
+      "vote": "must",
       "video": "izGwDsrQ1eQ"
     },
     {
@@ -6937,7 +6946,7 @@
       "artist": "Queen",
       "title": "Crazy Little Thing Called Love",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "zO6D_BAuYCI"
     },
     {
@@ -6946,7 +6955,7 @@
       "artist": "Alphaville",
       "title": "Forever Young",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "oNjQXmoxiQ8"
     },
     {
@@ -6955,7 +6964,7 @@
       "artist": "Savage",
       "title": "Only You",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "zMeBtd8z9go"
     },
     {
@@ -6964,7 +6973,7 @@
       "artist": "Tears for Fears",
       "title": "Everybody Wants to Rule the World",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "aGCdLKXNF3w"
     },
     {
@@ -6973,7 +6982,7 @@
       "artist": "Simple Minds",
       "title": "Don't You (Forget About Me)",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "CdqoNKCCt7A"
     },
     {
@@ -6982,7 +6991,7 @@
       "artist": "Sandra",
       "title": "Maria Magdalena",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "qwrrpBc7xWA"
     },
     {
@@ -6991,7 +7000,7 @@
       "artist": "a-ha",
       "title": "The Sun Always Shines on T.V.",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "a3ir9HC9vYg"
     },
     {
@@ -7000,7 +7009,7 @@
       "artist": "Kate Bush",
       "title": "Running Up That Hill",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "wp43OdtAAkM"
     },
     {
@@ -7009,7 +7018,7 @@
       "artist": "Kim Wilde",
       "title": "You Keep Me Hangin' On",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "xJZF-skCY-M"
     },
     {
@@ -7018,7 +7027,7 @@
       "artist": "Falco",
       "title": "Rock Me Amadeus",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "y-H895vrIU8"
     },
     {
@@ -7027,8 +7036,8 @@
       "artist": "Status Quo",
       "title": "In the Army Now",
       "category": "eu",
-      "vote": null,
-      "video": "EIxsPBbZ_b8"
+      "vote": "no",
+      "video": "ObntvRcKMrE"
     },
     {
       "id": "Modern Talking — Atlantis Is Calling (S.O.S. for Love)",
@@ -7036,7 +7045,7 @@
       "artist": "Modern Talking",
       "title": "Atlantis Is Calling (S.O.S. for Love)",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "CB57CuT4smM"
     },
     {
@@ -7045,7 +7054,7 @@
       "artist": "Bad Boys Blue",
       "title": "You're a Woman",
       "category": "eu",
-      "vote": null,
+      "vote": "must",
       "video": "vzZM1Y0u2uQ"
     },
     {
@@ -7054,7 +7063,7 @@
       "artist": "Sandra",
       "title": "In the Heat of the Night",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "E5pUnW0iunQ"
     },
     {
@@ -7063,7 +7072,7 @@
       "artist": "C.C. Catch",
       "title": "Cause You Are Young",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "u0sp-2dF3ME"
     },
     {
@@ -7072,7 +7081,7 @@
       "artist": "a-ha",
       "title": "Stay on These Roads",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "nWey1DBAchM"
     },
     {
@@ -7081,7 +7090,7 @@
       "artist": "Pet Shop Boys",
       "title": "West End Girls",
       "category": "eu",
-      "vote": null,
+      "vote": "yes",
       "video": "p3j2NYZ8FKs"
     },
     {
@@ -7090,7 +7099,7 @@
       "artist": "George Michael",
       "title": "Faith",
       "category": "eu",
-      "vote": null,
+      "vote": "no",
       "video": "6Cs3Pvmmv0E"
     },
     {
@@ -8476,7 +8485,7 @@
       "artist": "Bill Haley & His Comets",
       "title": "Rock Around the Clock",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "VsAlSuEG26A"
     },
     {
@@ -8485,8 +8494,8 @@
       "artist": "Elvis Presley",
       "title": "Hound Dog",
       "category": "us",
-      "vote": null,
-      "video": "9zuhsfdTYiY"
+      "vote": "no",
+      "video": "aNYWl13IWhY"
     },
     {
       "id": "Elvis Presley — Jailhouse Rock",
@@ -8494,8 +8503,8 @@
       "artist": "Elvis Presley",
       "title": "Jailhouse Rock",
       "category": "us",
-      "vote": null,
-      "video": "gj0Rz-uP4Mk"
+      "vote": "yes",
+      "video": "xqBdTn3_0Rw"
     },
     {
       "id": "Jerry Lee Lewis — Great Balls of Fire",
@@ -8503,7 +8512,7 @@
       "artist": "Jerry Lee Lewis",
       "title": "Great Balls of Fire",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "lgCNOsSYP4I"
     },
     {
@@ -8512,8 +8521,8 @@
       "artist": "Chuck Berry",
       "title": "Johnny B. Goode",
       "category": "us",
-      "vote": null,
-      "video": "6ROwVrF0Ceg"
+      "vote": "no",
+      "video": "lNeEb7I3bwI"
     },
     {
       "id": "Chubby Checker — The Twist",
@@ -8521,8 +8530,8 @@
       "artist": "Chubby Checker",
       "title": "The Twist",
       "category": "us",
-      "vote": null,
-      "video": "hbSYDZbFpOM"
+      "vote": "no",
+      "video": "QDGprGUreOc"
     },
     {
       "id": "Elvis Presley — Can't Help Falling in Love",
@@ -8530,7 +8539,7 @@
       "artist": "Elvis Presley",
       "title": "Can't Help Falling in Love",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "ipJtTQkYZZk"
     },
     {
@@ -8539,7 +8548,7 @@
       "artist": "Ben E. King",
       "title": "Stand by Me",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "h5k8oDa0JrI"
     },
     {
@@ -8548,8 +8557,8 @@
       "artist": "Ray Charles",
       "title": "Hit the Road Jack",
       "category": "us",
-      "vote": null,
-      "video": "x9A7h_vGp6c"
+      "vote": "yes",
+      "video": "CyVuYAHiZb8"
     },
     {
       "id": "Dick Dale — Misirlou",
@@ -8557,8 +8566,8 @@
       "artist": "Dick Dale",
       "title": "Misirlou",
       "category": "us",
-      "vote": null,
-      "video": "cztu-juq1mw"
+      "vote": "yes",
+      "video": "iFyB9N5qtAE"
     },
     {
       "id": "Roy Orbison — Oh, Pretty Woman",
@@ -8566,7 +8575,7 @@
       "artist": "Roy Orbison",
       "title": "Oh, Pretty Woman",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "Am38jAK38DU"
     },
     {
@@ -8575,8 +8584,8 @@
       "artist": "James Brown",
       "title": "I Got You (I Feel Good)",
       "category": "us",
-      "vote": null,
-      "video": "Lrv-Morm-c0"
+      "vote": "no",
+      "video": "L0FbFJJOpnM"
     },
     {
       "id": "The Mamas & the Papas — California Dreamin'",
@@ -8584,8 +8593,8 @@
       "artist": "The Mamas & the Papas",
       "title": "California Dreamin'",
       "category": "us",
-      "vote": null,
-      "video": "tNlwimUxUME"
+      "vote": "yes",
+      "video": "p-zsHskSObo"
     },
     {
       "id": "Nancy Sinatra — These Boots Are Made for Walkin'",
@@ -8593,7 +8602,7 @@
       "artist": "Nancy Sinatra",
       "title": "These Boots Are Made for Walkin'",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "GM1kzbAgo_E"
     },
     {
@@ -8602,8 +8611,8 @@
       "artist": "The Monkees",
       "title": "I'm a Believer",
       "category": "us",
-      "vote": null,
-      "video": "gv2MLlZKarM"
+      "vote": "yes",
+      "video": "AZYPlNuljHE"
     },
     {
       "id": "Louis Armstrong — What a Wonderful World",
@@ -8611,7 +8620,7 @@
       "artist": "Louis Armstrong",
       "title": "What a Wonderful World",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "rBrd_3VMC3c"
     },
     {
@@ -8620,7 +8629,7 @@
       "artist": "Aretha Franklin",
       "title": "Respect",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "s3Itb17PXvw"
     },
     {
@@ -8629,7 +8638,7 @@
       "artist": "The Doors",
       "title": "Light My Fire",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "aKd6yarfkxA"
     },
     {
@@ -8638,7 +8647,7 @@
       "artist": "The Doors",
       "title": "People Are Strange",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "sezc05A4s2g"
     },
     {
@@ -8647,7 +8656,7 @@
       "artist": "Frank Sinatra",
       "title": "My Way",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "eE9Hi3XY6Oc"
     },
     {
@@ -8656,8 +8665,8 @@
       "artist": "Creedence Clearwater Revival",
       "title": "Fortunate Son",
       "category": "us",
-      "vote": null,
-      "video": "9RUGJAWIslE"
+      "vote": "yes",
+      "video": "b0Upk41P7aw"
     },
     {
       "id": "Creedence Clearwater Revival — Bad Moon Rising",
@@ -8665,7 +8674,7 @@
       "artist": "Creedence Clearwater Revival",
       "title": "Bad Moon Rising",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "Ej5n2oieXYo"
     },
     {
@@ -8674,8 +8683,8 @@
       "artist": "Creedence Clearwater Revival",
       "title": "Have You Ever Seen the Rain",
       "category": "us",
-      "vote": null,
-      "video": "u1V8YRJnr4Q"
+      "vote": "yes",
+      "video": "a11nBxc8kDQ"
     },
     {
       "id": "The Doors — Riders on the Storm",
@@ -8683,8 +8692,8 @@
       "artist": "The Doors",
       "title": "Riders on the Storm",
       "category": "us",
-      "vote": null,
-      "video": "W1hn1pF-ilQ"
+      "vote": "yes",
+      "video": "Ue4mNQbj9V4"
     },
     {
       "id": "Eagles — Hotel California",
@@ -8692,7 +8701,7 @@
       "artist": "Eagles",
       "title": "Hotel California",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "09839DpTctU"
     },
     {
@@ -8701,7 +8710,7 @@
       "artist": "Bee Gees",
       "title": "How Deep Is Your Love",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "XpqqjU7u5Yc"
     },
     {
@@ -8710,8 +8719,8 @@
       "artist": "Earth, Wind & Fire",
       "title": "September",
       "category": "us",
-      "vote": null,
-      "video": "Gs069dndIYk"
+      "vote": "yes",
+      "video": "ldOqa1d4SmU"
     },
     {
       "id": "Blondie — Heart of Glass",
@@ -8719,7 +8728,7 @@
       "artist": "Blondie",
       "title": "Heart of Glass",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "WGU_4-5RaxU"
     },
     {
@@ -8728,8 +8737,8 @@
       "artist": "Donna Summer",
       "title": "Hot Stuff",
       "category": "us",
-      "vote": null,
-      "video": "242sPp8jh_c"
+      "vote": "yes",
+      "video": "0E3Ikfu2-fQ"
     },
     {
       "id": "Kiss — I Was Made for Lovin' You",
@@ -8737,7 +8746,7 @@
       "artist": "Kiss",
       "title": "I Was Made for Lovin' You",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "ZhIsAZO5gl0"
     },
     {
@@ -8746,7 +8755,7 @@
       "artist": "Michael Jackson",
       "title": "Don't Stop 'Til You Get Enough",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "yURRmWtbTbo"
     },
     {
@@ -8755,8 +8764,8 @@
       "artist": "Blondie",
       "title": "Call Me",
       "category": "us",
-      "vote": null,
-      "video": "StKVS0eI85I"
+      "vote": "yes",
+      "video": "CkYCOcXQHh0"
     },
     {
       "id": "Journey — Don't Stop Believin'",
@@ -8764,7 +8773,7 @@
       "artist": "Journey",
       "title": "Don't Stop Believin'",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "VcjzHMhBtf0"
     },
     {
@@ -8773,7 +8782,7 @@
       "artist": "Toto",
       "title": "Africa",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "FTQbiNvZqaY"
     },
     {
@@ -8782,8 +8791,8 @@
       "artist": "Laura Branigan",
       "title": "Self Control",
       "category": "us",
-      "vote": null,
-      "video": "RP0_8J7uxhs"
+      "vote": "yes",
+      "video": "gm5F1-kfaJ8"
     },
     {
       "id": "Michael Jackson — Beat It",
@@ -8791,7 +8800,7 @@
       "artist": "Michael Jackson",
       "title": "Beat It",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "oRdxUFDoQe0"
     },
     {
@@ -8800,8 +8809,8 @@
       "artist": "Michael Jackson",
       "title": "Thriller",
       "category": "us",
-      "vote": null,
-      "video": "sOnqjkJTMaA"
+      "vote": "no",
+      "video": "RaP8Ubioul8"
     },
     {
       "id": "Kenny Loggins — Footloose",
@@ -8809,7 +8818,7 @@
       "artist": "Kenny Loggins",
       "title": "Footloose",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "ltrMfT4Qz5Y"
     },
     {
@@ -8818,7 +8827,7 @@
       "artist": "Prince",
       "title": "Purple Rain",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "TvnYmWpD_T8"
     },
     {
@@ -8827,7 +8836,7 @@
       "artist": "Van Halen",
       "title": "Jump",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "SwYN7mTi6HM"
     },
     {
@@ -8836,7 +8845,7 @@
       "artist": "Madonna",
       "title": "Material Girl",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "6p-lDYPR2P8"
     },
     {
@@ -8845,7 +8854,7 @@
       "artist": "Berlin",
       "title": "Take My Breath Away",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "Bx51eegLTY8"
     },
     {
@@ -8854,7 +8863,7 @@
       "artist": "Bon Jovi",
       "title": "You Give Love a Bad Name",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "KrZHPOeOxQQ"
     },
     {
@@ -8863,7 +8872,7 @@
       "artist": "Guns N' Roses",
       "title": "Welcome to the Jungle",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "o1tj2zJ2Wvg"
     },
     {
@@ -8872,7 +8881,7 @@
       "artist": "Tracy Chapman",
       "title": "Fast Car",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "AIOAlaACuv4"
     },
     {
@@ -8881,7 +8890,7 @@
       "artist": "Madonna",
       "title": "Like a Prayer",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "79fzeNUqQbQ"
     },
     {
@@ -8890,7 +8899,7 @@
       "artist": "Chris Isaak",
       "title": "Wicked Game",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "jd-qI62gNJM"
     },
     {
@@ -8899,7 +8908,7 @@
       "artist": "Madonna",
       "title": "Vogue",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "GuJQSAiODqI"
     },
     {
@@ -8908,7 +8917,7 @@
       "artist": "Guns N' Roses",
       "title": "November Rain",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "8SbUC-UaAxE"
     },
     {
@@ -8917,8 +8926,8 @@
       "artist": "Metallica",
       "title": "Enter Sandman",
       "category": "us",
-      "vote": null,
-      "video": "CD-E-LDc384"
+      "vote": "no",
+      "video": "hFq0hgptcAI"
     },
     {
       "id": "Nirvana — Come as You Are",
@@ -8926,7 +8935,7 @@
       "artist": "Nirvana",
       "title": "Come as You Are",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "vabnZ9-ex7o"
     },
     {
@@ -8935,7 +8944,7 @@
       "artist": "Red Hot Chili Peppers",
       "title": "Under the Bridge",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "GLvohMXgcBo"
     },
     {
@@ -8944,7 +8953,7 @@
       "artist": "Whitney Houston",
       "title": "I Will Always Love You",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "3JWTaaS7LdU"
     },
     {
@@ -8953,7 +8962,7 @@
       "artist": "House of Pain",
       "title": "Jump Around",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "jrL_LzX5wv4"
     },
     {
@@ -8962,7 +8971,7 @@
       "artist": "Rage Against the Machine",
       "title": "Killing in the Name",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "bWXazVhlyxQ"
     },
     {
@@ -8971,7 +8980,7 @@
       "artist": "Bon Jovi",
       "title": "Always",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "9BMwcO6_hyA"
     },
     {
@@ -8980,7 +8989,7 @@
       "artist": "Aerosmith",
       "title": "Cryin'",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "qfNmyxV2Ncw"
     },
     {
@@ -8989,8 +8998,8 @@
       "artist": "Michael Jackson",
       "title": "They Don't Care About Us",
       "category": "us",
-      "vote": null,
-      "video": "QNJL6nfu__Q"
+      "vote": "yes",
+      "video": "t1pqi8vjTLY"
     },
     {
       "id": "Madonna — Frozen",
@@ -8998,7 +9007,7 @@
       "artist": "Madonna",
       "title": "Frozen",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "XS088Opj9o0"
     },
     {
@@ -9007,7 +9016,7 @@
       "artist": "Aerosmith",
       "title": "I Don't Want to Miss a Thing",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "JkK8g6FMEXE"
     },
     {
@@ -9016,7 +9025,7 @@
       "artist": "Limp Bizkit",
       "title": "Rollin' (Air Raid Vehicle)",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "RYnFIRc0k6E"
     },
     {
@@ -9025,7 +9034,7 @@
       "artist": "Bruce Springsteen",
       "title": "Dancing in the Dark",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "129kuDCQtHs"
     },
     {
@@ -9034,7 +9043,7 @@
       "artist": "OutKast",
       "title": "Ms. Jackson",
       "category": "us",
-      "vote": null,
+      "vote": "no",
       "video": "MYxAiK6VnXw"
     },
     {
@@ -9043,7 +9052,7 @@
       "artist": "System of a Down",
       "title": "Chop Suey!",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "CSvFpBOe8eY"
     },
     {
@@ -9052,7 +9061,7 @@
       "artist": "Red Hot Chili Peppers",
       "title": "Can't Stop",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "8DyziWtkfBw"
     },
     {
@@ -9061,7 +9070,7 @@
       "artist": "Eminem",
       "title": "Lose Yourself",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "xFYQQPAOz7Y"
     },
     {
@@ -9070,7 +9079,7 @@
       "artist": "Linkin Park",
       "title": "Numb",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "kXYiU_JCYtU"
     },
     {
@@ -9079,7 +9088,7 @@
       "artist": "Green Day",
       "title": "Boulevard of Broken Dreams",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "Soa3gO7tL-c"
     },
     {
@@ -9088,7 +9097,7 @@
       "artist": "Cyndi Lauper",
       "title": "Time After Time",
       "category": "us",
-      "vote": null,
+      "vote": "yes",
       "video": "VdQY7BusJNU"
     }
   ],
@@ -9845,7 +9854,266 @@
       "Мумий Тролль — Девочка": "no",
       "Ляпис Трубецкой — Ты кинула": "no",
       "Алла Пугачёва — Непогода": "no",
-      "Филипп Киркоров и Маша Распутина — Роза чайная": "no"
+      "Филипп Киркоров и Маша Распутина — Роза чайная": "no",
+      "Лолита — Пошлю его на": "yes",
+      "Мумий Тролль — Дельфины": "yes",
+      "Ляпис Трубецкой — В платье белом": "no",
+      "ДДТ — Просвистела": "no",
+      "Стрелки — Ты бросил меня": "no",
+      "Би-2 — Серебро": "no",
+      "Би-2 — Варвара": "yes",
+      "Земфира — Ариведерчи": "yes",
+      "Земфира — Ромашки": "yes",
+      "Катя Лель — Мой мармеладный": "yes",
+      "Децл — Вечеринка": "yes",
+      "Любэ — Позови меня тихо по имени": "no",
+      "Ногу свело! — Московский романс": "no",
+      "Дискотека Авария — Заколебал ты!": "no",
+      "Би-2 — Мой рок-н-ролл": "yes",
+      "Михаил Круг — Владимирский централ": "yes",
+      "Чай вдвоём — День рождения": "no",
+      "Ария — Штиль": "no",
+      "Мумий Тролль — Карнавала. Нет": "yes",
+      "Сплин — Англо-русский словарь": "no",
+      "Король и Шут — Проклятый старый дом": "yes",
+      "Ночные снайперы — 31 весна": "yes",
+      "Премьер-министр — Девочка с севера": "no",
+      "Ария — Беспечный ангел": "yes",
+      "Ночные снайперы — Столица": "no",
+      "Смысловые галлюцинации — Зачем топтать мою любовь": "no",
+      "Дельфин — Весна": "no",
+      "Каста — Горячее время": "no",
+      "t.A.T.u. — Я сошла с ума": "yes",
+      "Ундервуд — Гагарин, я вас любила": "no",
+      "Ленинград — WWW": "yes",
+      "ВИА Гра — Биология": "no",
+      "Uma2rman — Проститься": "yes",
+      "5'nizza — Весна": "no",
+      "Звери — Просто такая сильная любовь": "yes",
+      "Мумий Тролль — Медведица": "no",
+      "Сплин — Мы сидели и курили": "yes",
+      "ВИА Гра — Мир, о котором я не знала до тебя": "no",
+      "Земфира — Прогулка": "yes",
+      "Пикник — У шамана три руки": "no",
+      "Глюк'oZa — Швайне": "yes",
+      "Звери — До скорой встречи": "yes",
+      "Баста — Моя игра": "yes",
+      "МакSим — Нежность": "no",
+      "Дима Билан — Never Let You Go": "yes",
+      "МакSим — Отпускаю": "yes",
+      "Ляпис Трубецкой — Капитал": "yes",
+      "Каста — Вокруг шум": "yes",
+      "Павел Смеян — Тридцать три коровы": "no",
+      "Ёлка — Город обмана": "no",
+      "Баста — Сансара": "yes",
+      "Градусы — Голая": "yes",
+      "Нервы — Батареи": "yes",
+      "Сплин — Чёрный цвет солнца": "no",
+      "IOWA — Одно и то же": "yes",
+      "Ленинград — Экспонат": "yes",
+      "Ленинград — В Питере — пить": "yes",
+      "Мэйби Бэйби и Дора — Барбисайз": "yes",
+      "Édith Piaf — Non, je ne regrette rien": "no",
+      "The Beatles — Twist and Shout": "yes",
+      "The Beatles — A Hard Day's Night": "yes",
+      "The Animals — The House of the Rising Sun": "yes",
+      "The Beatles — Help!": "yes",
+      "The Rolling Stones — (I Can't Get No) Satisfaction": "yes",
+      "The Rolling Stones — Paint It Black": "yes",
+      "The Beatles — All You Need Is Love": "yes",
+      "The Beatles — Hey Jude": "yes",
+      "Joe Dassin — Siffler sur la colline": "no",
+      "Adriano Celentano — Azzurro": "no",
+      "Adriano Celentano — Susanna": "no",
+      "The Beatles — Here Comes the Sun": "yes",
+      "Shocking Blue — Venus": "yes",
+      "Joe Dassin — Les Champs-Élysées": "no",
+      "The Beatles — Let It Be": "yes",
+      "Led Zeppelin — Immigrant Song": "yes",
+      "Black Sabbath — Paranoid": "yes",
+      "T. Rex — Get It On": "yes",
+      "Slade — Cum On Feel the Noize": "no",
+      "Led Zeppelin — Black Dog": "yes",
+      "Adriano Celentano — Prisencolinensinainciusol": "no",
+      "Deep Purple — Smoke on the Water": "yes",
+      "Sweet — The Ballroom Blitz": "no",
+      "ABBA — Waterloo": "yes",
+      "Joe Dassin — Et si tu n'existais pas": "yes",
+      "Queen — Bohemian Rhapsody": "yes",
+      "ABBA — Mamma Mia": "yes",
+      "Pink Floyd — Wish You Were Here": "yes",
+      "Nazareth — Love Hurts": "yes",
+      "Queen — Somebody to Love": "yes",
+      "Boney M. — Daddy Cool": "yes",
+      "Smokie — What Can I Do": "no",
+      "Queen — We Will Rock You": "yes",
+      "Queen — We Are the Champions": "yes",
+      "Boney M. — Ma Baker": "yes",
+      "Boney M. — Sunny": "yes",
+      "Baccara — Yes Sir, I Can Boogie": "yes",
+      "Umberto Tozzi — Ti amo": "no",
+      "David Bowie — Heroes": "yes",
+      "Boney M. — Rivers of Babylon": "no",
+      "Dire Straits — Sultans of Swing": "yes",
+      "The Police — Roxanne": "yes",
+      "Adriano Celentano — Il tempo se ne va": "yes",
+      "ABBA — Money, Money, Money": "yes",
+      "Dschinghis Khan — Dschinghis Khan": "yes",
+      "Patrick Hernandez — Born to Be Alive": "no",
+      "Pink Floyd — Another Brick in the Wall, Pt. 2": "yes",
+      "AC/DC — Highway to Hell": "yes",
+      "The Police — Message in a Bottle": "yes",
+      "U2 — With or Without You": "no",
+      "U2 — I Still Haven't Found What I'm Looking For": "no",
+      "Pet Shop Boys — Always on My Mind": "yes",
+      "Roxette — It Must Have Been Love": "no",
+      "Yello — The Race": "no",
+      "Depeche Mode — Personal Jesus": "yes",
+      "AC/DC — Thunderstruck": "yes",
+      "Queen — The Show Must Go On": "yes",
+      "Roxette — Joyride": "no",
+      "The Cure — Friday I'm in Love": "yes",
+      "Dr. Alban — Sing Hallelujah!": "no",
+      "Radiohead — Creep": "yes",
+      "Haddaway — Life": "no",
+      "DJ BoBo — Somebody Dance with Me": "no",
+      "Gipsy Kings — Bamboléo": "no",
+      "Scatman John — Scatman's World": "no",
+      "Blur — Country House": "no",
+      "Oasis — Don't Look Back in Anger": "no",
+      "The Prodigy — Firestarter": "no",
+      "Blur — Song 2": "yes",
+      "The Prodigy — Smack My Bitch Up": "yes",
+      "Rammstein — Engel": "no",
+      "Manu Chao — Me Gustas Tú": "no",
+      "Gigi D'Agostino — L'amour toujours": "no",
+      "Rammstein — Sonne": "yes",
+      "Robbie Williams — Feel": "no",
+      "U2 — Vertigo": "no",
+      "James Blunt — You're Beautiful": "no",
+      "Placebo — Song to Say Goodbye": "no",
+      "Amy Winehouse — Rehab": "no",
+      "Amy Winehouse — Back to Black": "yes",
+      "Queen — Another One Bites the Dust": "yes",
+      "ABBA — The Winner Takes It All": "yes",
+      "ABBA — Super Trouper": "no",
+      "Ottawan — D.I.S.C.O.": "yes",
+      "Umberto Tozzi — Gloria": "no",
+      "AC/DC — Back in Black": "no",
+      "AC/DC — You Shook Me All Night Long": "yes",
+      "Kim Wilde — Kids in America": "yes",
+      "The Rolling Stones — Start Me Up": "no",
+      "Queen & David Bowie — Under Pressure": "yes",
+      "Ricchi e Poveri — Mamma Maria": "must",
+      "Soft Cell — Tainted Love": "yes",
+      "Phil Collins — In the Air Tonight": "yes",
+      "Duran Duran — Hungry Like the Wolf": "yes",
+      "Depeche Mode — Just Can't Get Enough": "yes",
+      "Culture Club — Karma Chameleon": "yes",
+      "Righeira — Vamos a la playa": "no",
+      "Gazebo — I Like Chopin": "no",
+      "Ryan Paris — Dolce Vita": "no",
+      "The Police — Every Breath You Take": "yes",
+      "David Bowie — Let's Dance": "yes",
+      "Elton John — I'm Still Standing": "yes",
+      "Nena — 99 Luftballons": "yes",
+      "New Order — Blue Monday": "no",
+      "Queen — I Want to Break Free": "yes",
+      "Al Bano & Romina Power — Ci sarà": "no",
+      "Scorpions — Still Loving You": "yes",
+      "Scorpions — Rock You Like a Hurricane": "yes",
+      "Frankie Goes to Hollywood — Relax": "yes",
+      "Bronski Beat — Smalltown Boy": "yes",
+      "Wham! — Freedom": "no",
+      "George Michael — Careless Whisper": "must",
+      "Queen — Crazy Little Thing Called Love": "yes",
+      "Alphaville — Forever Young": "no",
+      "Savage — Only You": "no",
+      "Tears for Fears — Everybody Wants to Rule the World": "yes",
+      "Simple Minds — Don't You (Forget About Me)": "no",
+      "Sandra — Maria Magdalena": "no",
+      "a-ha — The Sun Always Shines on T.V.": "no",
+      "Kate Bush — Running Up That Hill": "no",
+      "Kim Wilde — You Keep Me Hangin' On": "no",
+      "Falco — Rock Me Amadeus": "no",
+      "Status Quo — In the Army Now": "no",
+      "Modern Talking — Atlantis Is Calling (S.O.S. for Love)": "yes",
+      "Bad Boys Blue — You're a Woman": "must",
+      "Sandra — In the Heat of the Night": "no",
+      "C.C. Catch — Cause You Are Young": "yes",
+      "a-ha — Stay on These Roads": "no",
+      "Pet Shop Boys — West End Girls": "yes",
+      "George Michael — Faith": "no",
+      "Bill Haley & His Comets — Rock Around the Clock": "yes",
+      "Elvis Presley — Hound Dog": "no",
+      "Elvis Presley — Jailhouse Rock": "yes",
+      "Jerry Lee Lewis — Great Balls of Fire": "no",
+      "Chuck Berry — Johnny B. Goode": "no",
+      "Chubby Checker — The Twist": "no",
+      "Elvis Presley — Can't Help Falling in Love": "no",
+      "Ben E. King — Stand by Me": "no",
+      "Ray Charles — Hit the Road Jack": "yes",
+      "Dick Dale — Misirlou": "yes",
+      "Roy Orbison — Oh, Pretty Woman": "yes",
+      "James Brown — I Got You (I Feel Good)": "no",
+      "The Mamas & the Papas — California Dreamin'": "yes",
+      "Nancy Sinatra — These Boots Are Made for Walkin'": "yes",
+      "The Monkees — I'm a Believer": "yes",
+      "Louis Armstrong — What a Wonderful World": "no",
+      "Aretha Franklin — Respect": "no",
+      "The Doors — Light My Fire": "no",
+      "The Doors — People Are Strange": "yes",
+      "Frank Sinatra — My Way": "yes",
+      "Creedence Clearwater Revival — Fortunate Son": "yes",
+      "Creedence Clearwater Revival — Bad Moon Rising": "no",
+      "Creedence Clearwater Revival — Have You Ever Seen the Rain": "yes",
+      "The Doors — Riders on the Storm": "yes",
+      "Eagles — Hotel California": "yes",
+      "Bee Gees — How Deep Is Your Love": "no",
+      "Earth, Wind & Fire — September": "yes",
+      "Blondie — Heart of Glass": "yes",
+      "Donna Summer — Hot Stuff": "yes",
+      "Kiss — I Was Made for Lovin' You": "yes",
+      "Michael Jackson — Don't Stop 'Til You Get Enough": "no",
+      "Blondie — Call Me": "yes",
+      "Journey — Don't Stop Believin'": "no",
+      "Toto — Africa": "yes",
+      "Laura Branigan — Self Control": "yes",
+      "Michael Jackson — Beat It": "yes",
+      "Michael Jackson — Thriller": "no",
+      "Kenny Loggins — Footloose": "no",
+      "Prince — Purple Rain": "no",
+      "Van Halen — Jump": "yes",
+      "Madonna — Material Girl": "no",
+      "Berlin — Take My Breath Away": "no",
+      "Bon Jovi — You Give Love a Bad Name": "no",
+      "Guns N' Roses — Welcome to the Jungle": "yes",
+      "Tracy Chapman — Fast Car": "no",
+      "Madonna — Like a Prayer": "no",
+      "Chris Isaak — Wicked Game": "yes",
+      "Madonna — Vogue": "no",
+      "Guns N' Roses — November Rain": "no",
+      "Metallica — Enter Sandman": "no",
+      "Nirvana — Come as You Are": "yes",
+      "Red Hot Chili Peppers — Under the Bridge": "yes",
+      "Whitney Houston — I Will Always Love You": "yes",
+      "House of Pain — Jump Around": "yes",
+      "Rage Against the Machine — Killing in the Name": "no",
+      "Bon Jovi — Always": "no",
+      "Aerosmith — Cryin'": "no",
+      "Michael Jackson — They Don't Care About Us": "yes",
+      "Madonna — Frozen": "no",
+      "Aerosmith — I Don't Want to Miss a Thing": "no",
+      "Limp Bizkit — Rollin' (Air Raid Vehicle)": "yes",
+      "Bruce Springsteen — Dancing in the Dark": "no",
+      "OutKast — Ms. Jackson": "no",
+      "System of a Down — Chop Suey!": "yes",
+      "Red Hot Chili Peppers — Can't Stop": "yes",
+      "Eminem — Lose Yourself": "yes",
+      "Linkin Park — Numb": "yes",
+      "Green Day — Boulevard of Broken Dreams": "yes",
+      "Cyndi Lauper — Time After Time": "yes",
+      "Дора — Дорадура": "must"
     },
     "alt": {
       "Нина Бродская — Звенит январская вьюга": 0,
@@ -10033,7 +10301,92 @@
       "Иванушки International — Колечко": 1,
       "Валерий Меладзе — Как ты красива сегодня": 1,
       "Ляпис Трубецкой — Ты кинула": 2,
-      "Филипп Киркоров и Маша Распутина — Роза чайная": 1
+      "Филипп Киркоров и Маша Распутина — Роза чайная": 1,
+      "Лолита — Пошлю его на": 0,
+      "Ляпис Трубецкой — В платье белом": 2,
+      "Би-2 — Варвара": 1,
+      "Земфира — Ромашки": 1,
+      "Децл — Вечеринка": 0,
+      "Дискотека Авария — Заколебал ты!": 2,
+      "Чай вдвоём — День рождения": 2,
+      "Мумий Тролль — Карнавала. Нет": 0,
+      "Ночные снайперы — 31 весна": 2,
+      "Ночные снайперы — Столица": 1,
+      "Смысловые галлюцинации — Зачем топтать мою любовь": 1,
+      "Каста — Горячее время": 1,
+      "Ленинград — WWW": 2,
+      "Uma2rman — Проститься": 2,
+      "5'nizza — Весна": 2,
+      "Мумий Тролль — Медведица": 1,
+      "Сплин — Мы сидели и курили": 0,
+      "Глюк'oZa — Швайне": 0,
+      "Баста — Моя игра": 1,
+      "МакSим — Нежность": 2,
+      "МакSим — Отпускаю": 2,
+      "Павел Смеян — Тридцать три коровы": 0,
+      "Баста — Сансара": 1,
+      "Градусы — Голая": 1,
+      "Мэйби Бэйби и Дора — Барбисайз": 1,
+      "The Beatles — Twist and Shout": 2,
+      "The Beatles — A Hard Day's Night": 0,
+      "The Rolling Stones — (I Can't Get No) Satisfaction": 2,
+      "The Rolling Stones — Paint It Black": 1,
+      "Led Zeppelin — Immigrant Song": 0,
+      "T. Rex — Get It On": 1,
+      "Led Zeppelin — Black Dog": 1,
+      "Deep Purple — Smoke on the Water": 2,
+      "ABBA — Waterloo": 2,
+      "Joe Dassin — Et si tu n'existais pas": 2,
+      "Queen — Bohemian Rhapsody": 2,
+      "Pink Floyd — Wish You Were Here": 2,
+      "Nazareth — Love Hurts": 0,
+      "Boney M. — Daddy Cool": 1,
+      "Smokie — What Can I Do": 2,
+      "Queen — We Will Rock You": 1,
+      "Baccara — Yes Sir, I Can Boogie": 2,
+      "Umberto Tozzi — Ti amo": 1,
+      "Boney M. — Rivers of Babylon": 1,
+      "ABBA — Money, Money, Money": 2,
+      "Dschinghis Khan — Dschinghis Khan": 1,
+      "Pink Floyd — Another Brick in the Wall, Pt. 2": 2,
+      "AC/DC — Highway to Hell": 0,
+      "Depeche Mode — Personal Jesus": 1,
+      "Queen — The Show Must Go On": 0,
+      "Gipsy Kings — Bamboléo": 1,
+      "The Prodigy — Firestarter": 0,
+      "The Prodigy — Smack My Bitch Up": 0,
+      "Rammstein — Sonne": 0,
+      "Placebo — Song to Say Goodbye": 1,
+      "Ottawan — D.I.S.C.O.": 1,
+      "Umberto Tozzi — Gloria": 2,
+      "Queen & David Bowie — Under Pressure": 1,
+      "Soft Cell — Tainted Love": 2,
+      "The Police — Every Breath You Take": 2,
+      "Elton John — I'm Still Standing": 0,
+      "Nena — 99 Luftballons": 0,
+      "Queen — I Want to Break Free": 2,
+      "Frankie Goes to Hollywood — Relax": 1,
+      "Status Quo — In the Army Now": 1,
+      "Elvis Presley — Hound Dog": 1,
+      "Elvis Presley — Jailhouse Rock": 1,
+      "Chuck Berry — Johnny B. Goode": 1,
+      "Chubby Checker — The Twist": 1,
+      "Ray Charles — Hit the Road Jack": 1,
+      "Dick Dale — Misirlou": 1,
+      "James Brown — I Got You (I Feel Good)": 1,
+      "The Mamas & the Papas — California Dreamin'": 2,
+      "The Monkees — I'm a Believer": 2,
+      "Creedence Clearwater Revival — Fortunate Son": 1,
+      "Creedence Clearwater Revival — Have You Ever Seen the Rain": 1,
+      "The Doors — Riders on the Storm": 1,
+      "Earth, Wind & Fire — September": 1,
+      "Donna Summer — Hot Stuff": 1,
+      "Blondie — Call Me": 1,
+      "Laura Branigan — Self Control": 1,
+      "Michael Jackson — Thriller": 1,
+      "Metallica — Enter Sandman": 1,
+      "Michael Jackson — They Don't Care About Us": 1,
+      "Eminem — Lose Yourself": 0
     },
     "own": [],
     "kar": {}

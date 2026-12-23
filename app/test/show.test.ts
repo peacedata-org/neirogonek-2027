@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { parseAnswer } from "../server/brain.ts";
 import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
@@ -512,10 +512,68 @@ describe("ответ Аркадия", () => {
   });
 });
 
+describe("полки и час", () => {
+  const kinds = [["ретро"], ["хором"], ["танцы"], ["рок"], ["новогоднее"], ["под разговор"], ["рок", "хором"], ["рэп"]];
+  const songs = Array.from({ length: 480 }, (_, i) => ({
+    ...SONGS[0]!,
+    id: `p${i}`,
+    artist: `a${i % 90}`,
+    group: "ru",
+    must: false,
+    clip: `p${i}`,
+    tags: ["язык:ru", ...kinds[i % 8]!.map((m) => `настр:${m}`)],
+  }));
+  const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso) });
+  const make = (saved = {}) => new Show(songs, TILES, { on: true, mode: "clip", ...saved }, seeded(4));
+  const moods = (s: Show, n: number) =>
+    s
+      .view()
+      .up.slice(0, n)
+      .map((id) => s.songs.get(id)!.tags!.slice(1).join());
+  const count = (list: string[], ...names: string[]) => list.filter((t) => names.some((m) => t.includes(m))).length;
+  afterEach(() => vi.useRealTimers());
+
+  it("за столом семейные песни, а рок и рэп без спроса молчат", () => {
+    at("2026-12-31T17:00:00Z"); // 20:00 в Москве
+    const s = make();
+    expect(count([s.cur.tags!.join()], "рэп")).toBe(0);
+    const up = moods(s, 40);
+    expect(up).toHaveLength(40);
+    expect(up.filter((t) => t === "настр:рок" || t === "настр:рэп")).toEqual([]);
+    expect(count(up, "новогоднее")).toBeGreaterThanOrEqual(7);
+    expect(up.filter((t) => /новогоднее|ретро|^настр:хором/.test(t)).length).toBeGreaterThanOrEqual(28);
+  });
+  it("после полуночи танцы, но ближайшие песни остаются на местах", () => {
+    at("2026-12-31T20:55:00Z"); // 23:55
+    const s = make();
+    const before = s.view().up;
+    vi.setSystemTime(new Date("2026-12-31T21:05:00Z"));
+    s.do({ a: "next" });
+    expect(s.view().up.slice(0, 5)).toEqual(before.slice(1, 6));
+    const night = moods(s, 25).slice(5);
+    expect(count(night, "танцы")).toBeGreaterThanOrEqual(10);
+    expect(count(night, "новогоднее")).toBeGreaterThanOrEqual(1);
+    const same = s.view().up;
+    s.do({ a: "next" });
+    expect(s.view().up.slice(0, 30)).toEqual(same.slice(1, 31));
+    expect(make({ ...s.s }).view().up).toEqual(s.view().up);
+  });
+  it("попросили рок: играет весь, и карточка честно считает песни", () => {
+    at("2026-12-31T17:00:00Z");
+    const s = make();
+    expect(s.tuning.fit).toBe(360);
+    expect(s.tuning.pills.find((p) => p.key === "настр:рок")!.count).toBe(120);
+    s.do({ a: "want", x: "+настр:рок" });
+    expect(s.tuning.fit).toBe(120);
+    expect(moods(s, 40).every((t) => t.includes("рок"))).toBe(true);
+    expect(moods(s, 40)).toContain("настр:рок");
+  });
+});
+
 describe("настройка плейлиста", () => {
   const tagged = SONGS.map((s, i) => ({
     ...s,
-    tags: [i % 3 ? "язык:ru" : "язык:other", i % 2 ? "настр:рок" : "настр:танцы"],
+    tags: [i % 3 ? "язык:ru" : "язык:other", ...(i % 2 ? ["настр:рок", "настр:хором"] : ["настр:танцы"])],
   }));
   const make = (saved = {}) => new Show(tagged, TILES, { on: true, mode: "clip", ...saved }, seeded(2));
   const ru = (s: Show) => !!s.cur.tags?.includes("язык:ru");

@@ -44,13 +44,55 @@ export function tagsOf(song: Song, tags: Tags, lines?: Line[]): string[] | undef
   return [ru ? RU : OTHER, ...(t.moods ?? []).map(mood)];
 }
 
+const has = ({ tags }: Song, ...names: string[]) => names.some((x) => tags?.includes(mood(x)));
+const HARD = ["рок", "рэп"];
+/** Рок и рэп, которые за столом не подпоют: сами не играют, только когда их попросили */
+const onRequest = (s: Song) => !s.must && has(s, ...HARD) && !has(s, "хором", "ретро", "новогоднее");
+/** Рок, который играет, но после остальных */
+export const rough = (s: Song) => has(s, "рок") && !has(s, "хором", "танцы");
+const festive = (s: Song) => s.group === "ng" || has(s, "новогоднее");
+/** Семейная песня: её знают все поколения */
+const family = (s: Song) => festive(s) || (!has(s, ...HARD) && has(s, "ретро", "хором"));
+const dance = (s: Song) => has(s, "танцы", "дискотека 90-х") && !rough(s);
+const rest = () => true;
+
+export type Phase = "table" | "dance" | "late";
+/** До полуночи за столом вся семья, потом танцы, к двум часам всего поровну */
+export const phaseAt = (hour: number): Phase => {
+  const h = ((hour % 24) + 24) % 24;
+  return h < 2 ? "dance" : h < 6 ? "late" : "table";
+};
+/** Из чего складывается каждая часть вечера: доля и какие песни. Песня попадает в первую подходящую строку */
+export const SHELVES: Record<Phase, [share: number, is: (s: Song) => boolean][]> = {
+  table: [
+    [0.2, festive],
+    [0.55, family],
+    [0.25, rest],
+  ],
+  dance: [
+    [0.1, festive],
+    [0.55, dance],
+    [0.2, family],
+    [0.15, rest],
+  ],
+  late: [
+    [0.1, festive],
+    [0.4, family],
+    [0.5, rest],
+  ],
+};
+/** Компания ничего не выбрала: вечер складываем сами, по полкам и часу */
+export const byDefault = (taste: Taste) => !MOODS.some((m) => taste[mood(m)] === 1);
+
 const kind = (key: string) => key.slice(0, key.indexOf(":"));
 /** «Не надо» решает сразу. Выбрали что-то: у песни должно быть хоть одно из выбранных настроений и тот язык.
  *  Песни без меток принесли гости по ссылке, они подходят всегда. */
-export function fits({ tags, adult }: Song, taste: Taste): boolean {
+export function fits(song: Song, taste: Taste): boolean {
+  const { tags, adult } = song;
   if (adult && taste[ADULT] !== 1) return false;
   if (!tags) return true;
   if (tags.some((t) => taste[t] === -1)) return false;
+  if (onRequest(song) && !HARD.some((x) => has(song, x) && taste[mood(x)] === 1)) return false;
   return ["язык", "настр"].every((k) => {
     const chosen = KEYS.filter((t) => kind(t) === k && taste[t] === 1);
     return !chosen.length || chosen.some((t) => tags.includes(t));
@@ -62,7 +104,7 @@ export function tuning(songs: Iterable<Song>, taste: Taste): Tuning {
   // На карточке столько песен, сколько она добавит при нынешнем языке и запретах
   const open = Object.fromEntries(Object.entries(taste).filter(([k, x]) => kind(k) !== "настр" || x === -1));
   const count = (key: string, late: number) => {
-    const now = { ...open, [key]: 0, [ADULT]: late };
+    const now = { ...open, [key]: 1, [ADULT]: late };
     return all.filter((s) => s.tags?.includes(key) && fits(s, now)).length;
   };
   const on = taste[ADULT] ?? 0;

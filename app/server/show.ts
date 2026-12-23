@@ -1,7 +1,7 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { HELLOS } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
-import { ADULT, fits, type Taste, tuning } from "./taste.ts";
+import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type {
@@ -28,6 +28,8 @@ type Saved = State & {
   since: number;
   /** Настройка плейлиста */
   taste: Taste;
+  /** Для какой части вечера сложена очередь */
+  phase: Phase | null;
   game: SavedGame | null;
   /** Передача. slides = null: ещё сочиняется */
   story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back } | null;
@@ -56,19 +58,39 @@ const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** di
 const seconds = (x: unknown) => (typeof x === "number" && x > 0 && x < 86_400 ? round(x) : 0);
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
-/** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд. */
-export function makeOrder(songs: Song[], random: Random = Math.random): string[] {
-  const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) }));
+/** Часов на одну песню вместе с разговорами: по ним прикидываем, во сколько она прозвучит */
+const SONG = 1 / 12;
+/** Сколько ближайших песен не трогаем, когда вечер переходит к танцам */
+const SOON = 5;
+
+/** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд.
+ *  С часом начала песни ещё и берутся с полок этого времени: за столом семейные, после полуночи танцы. */
+export function makeOrder(songs: Song[], random: Random = Math.random, hour?: number): string[] {
+  const back = (song: Song) => (hour !== undefined && rough(song) ? 1 : 0);
+  const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) + back(song) }));
   for (const group of new Set(songs.map((s) => s.group))) {
     const part = slots.filter((x) => x.song.group === group).sort((a, b) => a.at - b.at);
     part.forEach((x, k) => (x.at = 0.35 * x.at + (0.65 * (k + random())) / part.length));
   }
-  const left = slots.sort((a, b) => a.at - b.at).map((x) => x.song);
+  const all = slots.sort((a, b) => a.at - b.at).map((x) => x.song);
   const out: Song[] = [];
-  while (left.length) {
+  let phase: Phase | null = null;
+  let shelves = [{ share: 1, turn: 0, left: [...all] }];
+  while (out.length < all.length) {
+    const now = hour === undefined ? null : phaseAt(hour + out.length * SONG);
+    if (now && now !== phase) {
+      phase = now;
+      const gone = new Set(out);
+      shelves = SHELVES[now].map(([share]) => ({ share, turn: random() * share, left: [] as Song[] }));
+      for (const s of all) if (!gone.has(s)) shelves[SHELVES[now].findIndex(([, is]) => is(s))]!.left.push(s);
+    }
+    const open = shelves.filter((x) => x.left.length);
+    for (const x of open) x.turn += x.share;
+    const shelf = open.reduce((a, b) => (b.turn > a.turn ? b : a));
+    shelf.turn -= 1;
     const last = new Set(out.slice(-4).map((s) => s.artist));
-    const k = left.findIndex((s) => !last.has(s.artist));
-    out.push(...left.splice(Math.max(k, 0), 1));
+    const k = shelf.left.findIndex((s) => !last.has(s.artist));
+    out.push(...shelf.left.splice(Math.max(k, 0), 1));
   }
   return out.map((s) => s.id);
 }
@@ -111,6 +133,7 @@ export class Show {
       shift: {},
       talks: true,
       taste: {},
+      phase: null,
       game: null,
       story: null,
       used: [],
@@ -143,18 +166,31 @@ export class Show {
     else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
-    // Новый эфир с песни 18+ не начинаем
-    const first = this.s.order.findIndex(this.fits);
-    if (!old.length && first > 0) this.s.order.unshift(...this.s.order.splice(first, 1));
-    this.tune(!old.length);
+    // Новый эфир начинаем с песни этого часа, а не с 18+
+    const first = old.length ? undefined : this.arrange(this.s.order.filter(this.fits))[0];
+    if (first) this.s.order = [first, ...this.s.order.filter((id) => id !== first)];
+    // Песни добавились: очередь складываем заново, иначе новые стояли бы в самом конце
+    this.tune(kept.length < this.s.order.length);
   }
 
+  private hour = () => (Date.now() / 3_600_000 + this.zone / 60) % 24;
+  private arrange(ids: string[]) {
+    const songs = ids.map((id) => this.songs.get(id)!);
+    return makeOrder(songs, this.random, byDefault(this.s.taste) ? this.hour() : undefined);
+  }
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
    *  Подходящие кончились: берём уже сыгранные. */
   private tune(anew = false) {
     const s = this.s;
-    const k = s.i + 1 + s.q;
+    let k = s.i + 1 + s.q;
+    const phase = phaseAt(this.hour());
+    if (phase !== s.phase) {
+      // Настало другое время вечера: ближайшие песни гости уже видят, меняем дальше
+      if (!anew && s.phase && byDefault(s.taste)) k += SOON;
+      anew ||= byDefault(s.taste);
+      s.phase = phase;
+    }
     if (!anew && s.order[k] && s.order.slice(k, k + SHOWN).every(this.fits)) return;
     const now = s.order.slice(s.i, k);
     let head = s.order.slice(0, s.i);
@@ -166,11 +202,7 @@ export class Show {
       head = head.filter((id) => !this.fits(id));
     }
     if (!good.length) return;
-    if (anew)
-      good = makeOrder(
-        good.map((id) => this.songs.get(id)!),
-        this.random,
-      );
+    if (anew) good = this.arrange(good);
     const rest = tail.filter((id) => !this.fits(id));
     s.order = [...head, ...now, ...good, ...rest];
     s.i = head.length;
@@ -200,6 +232,7 @@ export class Show {
       own: _o,
       mine: _m,
       taste: _t,
+      phase: _h,
       eveOff: _e,
       zoneFix: _z,
       game,
@@ -653,8 +686,7 @@ export class Show {
       case "shuffle": {
         // Заказанное и уже сыгранное остаётся на местах
         const k = s.i + 1 + s.q;
-        const rest = s.order.slice(k).map((id) => this.songs.get(id)!);
-        s.order = [...s.order.slice(0, k), ...makeOrder(rest, this.random)];
+        s.order = [...s.order.slice(0, k), ...this.arrange(s.order.slice(k))];
         this.tune(true);
         return true;
       }
