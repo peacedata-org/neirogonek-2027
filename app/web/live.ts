@@ -6,16 +6,21 @@ export function live(
   url: () => string,
   onMessage: (m: Exclude<FromServer, { type: "ping" }>) => void,
   onLost?: () => void,
+  /** Столько мс после обрыва последнее нажатие ждёт связи и уходит само, а не теряется */
+  patience = 0,
 ) {
   let ws: WebSocket | null = null;
   let heard = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let tries = 0;
+  let since = 0;
+  let late: { m: ToServer; at: number } | null = null;
 
   function drop() {
     if (!ws) return;
     const old = ws;
     ws = null;
+    since ||= Date.now();
     old.onclose = old.onmessage = null;
     old.close();
     onLost?.();
@@ -28,7 +33,9 @@ export function live(
     heard = Date.now();
     ws.onmessage = (e) => {
       heard = Date.now();
-      tries = 0;
+      tries = since = 0;
+      if (late && Date.now() - late.at < patience) ws?.send(JSON.stringify(late.m));
+      late = null;
       const m = JSON.parse(String(e.data)) as FromServer;
       if (m.type !== "ping") onMessage(m);
       else if (m.now) sync(m.now);
@@ -38,7 +45,11 @@ export function live(
   setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
   connect();
   return (m: ToServer) => {
-    if (ws?.readyState !== WebSocket.OPEN) return false;
+    if (ws?.readyState !== WebSocket.OPEN) {
+      if (!since || Date.now() - since > patience) return false;
+      late = { m, at: Date.now() };
+      return true;
+    }
     ws.send(JSON.stringify(m));
     return true;
   };

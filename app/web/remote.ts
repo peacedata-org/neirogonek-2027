@@ -51,6 +51,14 @@ function off(title = "", text = "", code = false) {
   put("off", 2, text);
 }
 const lost = () => off("Нет связи", "Пульт подключится сам");
+/** Связь моргнула: столько мс обходимся строчкой внизу, заслонка только потом */
+const BLINK = 7000;
+let gone: ReturnType<typeof setTimeout> | undefined;
+function found() {
+  clearTimeout(gone);
+  gone = undefined;
+  document.body.classList.remove("blink");
+}
 
 let post: ReturnType<typeof live> = () => false;
 function act(a: string, x?: string | number) {
@@ -1038,6 +1046,7 @@ async function start() {
     () =>
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}`,
     (m) => {
+      found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново
       if (m.type === "gone") return solo ? void setTimeout(() => location.reload(), 3000) : noRoom();
       if (m.type === "move") return enter(m.room);
@@ -1048,7 +1057,12 @@ async function start() {
       heard = performance.now();
       drawTime();
     },
-    () => S && lost(),
+    () => {
+      if (!S) return;
+      document.body.classList.add("blink");
+      gone ??= setTimeout(lost, BLINK);
+    },
+    BLINK,
   );
 }
 void start();

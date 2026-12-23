@@ -70,7 +70,7 @@ try {
   check("и в общей рассылке заготовки нет", ![tv, boris].some((p) => has(p, "ТАЙНА")));
 
   // Тайная миссия: слова видит только тот, кто её взял
-  anna.send({ part: "party", data: { do: "add", name: "Вера" } });
+  anna.send({ part: "party", data: { do: "add", name: "ГОСТЬЯ-ВЕРОНЬКА" } });
   await wait();
   anna.send({ part: "party", data: { do: "take", id: parts(anna).party.guests[0]!.id } });
   await wait();
@@ -109,7 +109,18 @@ try {
 
   // Соседний вечер
   const { code, pin } = tv.view();
-  const secrets = ["ТАЙНА", "Вера", inside, "БАРСИК", "первого кота", "ШЁПОТ", ANNA, BORIS, OURS, `"code":"${code}"`];
+  const secrets = [
+    "ТАЙНА",
+    "ВЕРОНЬКА",
+    inside,
+    "БАРСИК",
+    "первого кота",
+    "ШЁПОТ",
+    ANNA,
+    BORIS,
+    OURS,
+    `"code":"${code}"`,
+  ];
   const leaked = secrets.filter((x) => has(other, x) || has(stranger, x));
   check("в соседний вечер не попало ничего", leaked.length === 0, leaked);
   const later = await enter(THEIRS, ANNA);
