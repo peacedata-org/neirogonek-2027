@@ -65,6 +65,9 @@ curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --noproxy '*' -o /dev/nu
 
 # В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
 echo "5. Реплики Аркадия"
+flock -u 9
+exec 8>"$near/server/.voice.lock"
+flock -n 8 || { echo "   Уже озвучиваются, новые допишем в следующий раз"; exit; }
 docker compose -f deploy/home.yaml up -d voice stt 2>&1 | grep -iE "error|recreated" || true
 voice=http://127.0.0.1:2033
 if curl -fsS --retry 20 --retry-delay 3 --retry-all-errors --noproxy '*' "$voice/health" -o /dev/null 2>/dev/null; then
