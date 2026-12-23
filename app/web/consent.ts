@@ -1,8 +1,8 @@
 /** Лендинг: плашка про политику и Яндекс Метрика. Метрика считает с открытия страницы, «Принять» только прячет плашку.
  *  На эфире, пульте и телевизоре нет ни того, ни другого */
 
-/** Номер счётчика Яндекс Метрики. 0: не подключена. Появился номер: абзац для privacy.html лежит в docs/admin.md */
-export const COUNTER: number = 0;
+/** Номер счётчика Яндекс Метрики, он публичный. 0: не подключена, тогда и абзац в privacy.html другой */
+export const COUNTER: number = 115407143;
 /** Дата политики. Сменилась: спрашиваем заново */
 const POLICY = "2026-12-23";
 const KEY = "policy";
@@ -17,6 +17,28 @@ const read = () => {
 };
 type Ym = { (...x: unknown[]): void; a?: unknown[][]; l?: number };
 
+/** Адрес страницы для Метрики: после # лежит номер комнаты, из параметров нужны только метки рекламы */
+function here() {
+  const from = new URLSearchParams(location.search);
+  const tags = new URLSearchParams();
+  for (const name of ["utm_source", "utm_medium", "utm_campaign", "utm_content"])
+    if (from.get(name)) tags.set(name, from.get(name)!);
+  return location.origin + location.pathname + (tags.size ? `?${tags}` : "");
+}
+/** Откуда пришли: только сайт, без страницы. Телеграм на Android называет себя android-app://…, у него origin пустой */
+function whence(url: string) {
+  if (!document.referrer) return url;
+  const { protocol, host } = new URL(document.referrer);
+  // Пустое значение тег сам подменил бы на полный document.referrer
+  return host === location.host ? url : `${protocol}//${host}/`;
+}
+
+let counting = false;
+/** Цель в Метрике. Счётчик не запущен: ничего не делает */
+export function goal(name: "start" | "air") {
+  if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "reachGoal", name);
+}
+
 function count() {
   // Кто попросил браузер «Не отслеживать», того не считаем
   const veto =
@@ -26,16 +48,18 @@ function count() {
   const ym: Ym = (...x) => void (ym.a ??= []).push(x);
   ym.l = Date.now();
   w.ym = ym;
+  counting = true;
   const s = document.createElement("script");
   s.async = true;
   s.referrerPolicy = "no-referrer";
   s.src = `https://mc.yandex.ru/metrika/tag.js?id=${COUNTER}`;
   document.head.append(s);
-  // Только адрес страницы: после # лежит номер комнаты. Записи экрана нет, на странице живой пульт
-  const url = location.origin + location.pathname;
+  const url = here();
+  const referrer = whence(url);
+  // Записи экрана нет: на странице живой пульт
   const quiet = { webvisor: false, clickmap: false, trackLinks: false, trackHash: false, accurateTrackBounce: false };
-  ym(COUNTER, "init", { url, referrer: url, defer: true, ...quiet });
-  ym(COUNTER, "hit", url, { referrer: url });
+  ym(COUNTER, "init", { url, referrer, defer: true, ...quiet });
+  ym(COUNTER, "hit", url, { referrer });
 }
 
 export function consent() {
