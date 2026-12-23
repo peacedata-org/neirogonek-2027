@@ -135,6 +135,12 @@ async function flow() {
     "числа без входа не отдаёт",
     (await fetch(`${base}/admin/data`)).status === 401 && (await fetch(`${base}/admin/journal`)).status === 401,
   );
+  const knock = (headers: Record<string, string>) =>
+    fetch(`${base}/admin/live`, { headers: { Upgrade: "websocket", Connection: "Upgrade", ...headers } });
+  check(
+    "живая связь без входа и с чужого сайта закрыта",
+    (await knock({ Origin: base })).status === 401 && (await knock({ Origin: "https://example.com" })).status === 403,
+  );
   check("вход с чужого сайта закрыт", (await enter(KEY, "5.5.5.6", "https://example.com")).status === 403);
   const tries = [];
   for (let i = 0; i < 7; i++) tries.push((await enter(`мимо ${i}`)).status);
@@ -384,6 +390,33 @@ async function look() {
   const top = (await wide.locator("#signs").innerText()).trim();
   check(`всё хорошо одной строкой: ${top}`, top === "Всё хорошо");
   check("37 вечеров и 9 проб", (await wide.locator(".hero").innerText()).replace(/\s+/g, " ").includes("37 вечеров"));
+  // Живая связь: новый вечер появляется сам, страница ничего не спрашивает
+  const asked: string[] = [];
+  wide.on("request", (r) => asked.push(r.url()));
+  check("горит «живая связь»", (await wide.locator("#fresh.live").count()) === 1);
+  const extra = new WebSocket(`ws://localhost:${PORT}/live?room=newroom000000001&as=tv`, {
+    headers: { "User-Agent": agents[0]!, "X-Forwarded-For": "10.3.0.1" },
+  } as unknown as string[]);
+  live.push(extra);
+  const since = Date.now();
+  await wide.waitForFunction(() => document.querySelector(".hero")!.textContent!.includes("38"), null, {
+    timeout: 5000,
+  });
+  check(`новый вечер на странице через ${((Date.now() - since) / 1000).toFixed(1)} с`, Date.now() - since < 2500);
+  check("страница при этом сама ничего не спрашивала", !asked.length);
+  const jar = (await wide.context().cookies(`${base}/admin`)).map((c) => `${c.name}=${c.value}`).join("; ");
+  const wire = new WebSocket(`ws://localhost:${PORT}/admin/live`, {
+    headers: { Origin: base, Cookie: jar },
+  } as unknown as string[]);
+  const sizes: number[] = [];
+  wire.onmessage = (e) => sizes.push(String(e.data).length);
+  await wait(5000);
+  wire.close();
+  const bytes = sizes.slice(1).reduce((a, b) => a + b, 0);
+  check(
+    `дальше летит только изменившееся: сначала ${sizes[0]} знаков, потом ${bytes} за ${sizes.length - 1} раза`,
+    sizes.length >= 4 && bytes < sizes[0]! * 2,
+  );
   await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
   check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Открыли эфир"));
   await wide.screenshot({ path: `${shots}/admin-hover.png` });

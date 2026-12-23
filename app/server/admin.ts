@@ -1,14 +1,15 @@
 /** Страница хозяина. Нет ADMIN_KEY в окружении: страницы нет. Отдаёт только числа: войти отсюда в чужой вечер нельзя. */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import type { Server, ServerWebSocket } from "bun";
 import type { AdminData, Bars, Named } from "../shared.ts";
 import type { Brain } from "./brain.ts";
 import { signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
 import type { Links } from "./links.ts";
-import { wholeNet } from "./machine.ts";
+import { pace, wholeNet } from "./machine.ts";
 import { DAY, dayOf, HOUR, LISTENED, MINUTE, pulse, type Row, SPAN } from "./pulse.ts";
-import type { Rooms } from "./rooms.ts";
+import type { Client, Rooms } from "./rooms.ts";
 import type { Voice } from "./voice.ts";
 import type { Census } from "./watch.ts";
 
@@ -30,6 +31,8 @@ export function same(a: string, b: string) {
   const hash = (x: string) => createHash("sha256").update(x).digest();
   return timingSafeEqual(hash(a), hash(b));
 }
+const cookieOf = (req: Request) =>
+  new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
 /** В cookie лежит не ключ, а подпись со сроком. Сменили ключ: старые подписи умерли */
 const sign = (key: string, until: number) => createHmac("sha256", key).update(`вход до ${until}`).digest("base64url");
 export const ticket = (key: string, now = Date.now()) => `${now + LIVE}.${sign(key, now + LIVE)}`;
@@ -37,6 +40,11 @@ export function valid(key: string, cookie: string, now = Date.now()) {
   const [until = "", mark = ""] = cookie.split(".");
   return /^\d{13}$/.test(until) && Number(until) > now && same(mark, sign(key, Number(until)));
 }
+
+/** Открытая страница хозяина: что на ней выбрано и что она уже получила */
+export type Owner = { cookie: string; span: string; q: string; level: string; sent: Map<string, string>; log: string };
+const OWNERS = 20;
+const TICK = 1000;
 
 type World = {
   rooms: Rooms;
@@ -97,14 +105,96 @@ export class Admin {
       return answer(204, jar(ticket(key), LIVE / 1000));
     }
     if (req.method !== "GET") return answer(405);
-    const cookie = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
-    if (!valid(key, cookie)) return answer(401);
+    if (!valid(key, cookieOf(req))) return answer(401);
     if (path === "/admin/data") return Response.json(await this.data(url.searchParams.get("span")), { headers: HEAD });
     if (path === "/admin/journal") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 100);
       return Response.json(journal.list({ q, level: url.searchParams.get("level") ?? "" }), { headers: HEAD });
     }
     return answer(404);
+  }
+
+  // Живая связь: раз в секунду страница получает только то, что изменилось
+
+  private owners = new Set<ServerWebSocket<Client>>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Пускаем с той же cookie, что и к числам, и только со своей страницы */
+  connect(req: Request, server: Server<Client>, ip: string): Response | undefined {
+    const no = (status: number) => new Response(null, { status, headers: HEAD });
+    if (!this.key) return no(404);
+    const origin = req.headers.get("origin") ?? "";
+    if (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host")) return no(403);
+    const cookie = cookieOf(req);
+    if (!valid(this.key, cookie)) return no(401);
+    if (this.owners.size >= OWNERS) return no(429);
+    const owner: Owner = { cookie, span: "day", q: "", level: "", sent: new Map(), log: "" };
+    const id = crypto.randomUUID();
+    return server.upgrade(req, { data: { id, me: id, ip, room: "", tv: false, kind: "pc", owner } })
+      ? undefined
+      : no(400);
+  }
+  open(ws: ServerWebSocket<Client>) {
+    this.owners.add(ws);
+    pace.live = true;
+    this.timer ??= setTimeout(this.tick, TICK);
+  }
+  close(ws: ServerWebSocket<Client>) {
+    this.owners.delete(ws);
+    if (this.owners.size) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    pace.live = false;
+  }
+  /** Хозяин выбрал другой срок или ищет в журнале */
+  hear(ws: ServerWebSocket<Client>, text: string) {
+    const { owner } = ws.data;
+    if (!owner) return;
+    try {
+      const m = JSON.parse(text) as Record<string, unknown> | null;
+      const word = (key: string) => (typeof m?.[key] === "string" ? m[key].slice(0, 100) : "");
+      const span = word("span");
+      if (span !== owner.span) owner.sent.clear();
+      Object.assign(owner, { span, q: word("q"), level: word("level") });
+    } catch {
+      return;
+    }
+    void this.tell([ws]);
+  }
+  private tick = async () => {
+    const since = performance.now();
+    await this.tell([...this.owners]);
+    // Месяц считать дольше, чем сутки: страница не должна отнимать у эфира больше двадцатой части времени
+    if (this.owners.size) this.timer = setTimeout(this.tick, Math.max(TICK, (performance.now() - since) * 20));
+    else this.timer = undefined;
+  };
+  private async tell(list: ServerWebSocket<Client>[]) {
+    const ready = new Map<string, [string, string][]>();
+    for (const ws of list)
+      try {
+        const owner = ws.data.owner!;
+        if (!valid(this.key!, owner.cookie)) {
+          ws.close(4401, "вход устарел");
+          continue;
+        }
+        if (ws.getBufferedAmount() > 1e6) continue; // канал не успевает, подождём
+        const { span } = owner;
+        if (!ready.has(span))
+          ready.set(
+            span,
+            Object.entries(await this.data(span)).map(([k, v]) => [k, JSON.stringify(v)]),
+          );
+        if (span !== owner.span || ws.readyState !== WebSocket.OPEN) continue; // пока считали, выбрали другое
+        const parts = ready.get(span)!.filter(([k, v]) => owner.sent.get(k) !== v);
+        for (const [k, v] of parts) owner.sent.set(k, v);
+        const log = JSON.stringify([journal.turn, owner.q, owner.level]);
+        if (log !== owner.log) parts.push(["journal", JSON.stringify(journal.list(owner))]);
+        owner.log = log;
+        parts.push(["span", JSON.stringify(span)]);
+        ws.send(`{${parts.map(([k, v]) => `"${k}":${v}`).join()}}`);
+      } catch (e) {
+        console.log("Страница хозяина не обновилась:", e instanceof Error ? e.message : e);
+      }
   }
 
   private vitals(census: Census) {

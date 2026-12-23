@@ -10,6 +10,7 @@ export function live(
   let ws: WebSocket | null = null;
   let heard = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  let tries = 0;
 
   function drop() {
     if (!ws) return;
@@ -19,13 +20,15 @@ export function live(
     old.close();
     onLost?.();
     clearTimeout(retry);
-    retry = setTimeout(connect, 1500);
+    // Сервер перезапустился: все возвращаются вразнобой, а не одной волной
+    retry = setTimeout(connect, Math.min(8000, 1500 * 1.5 ** tries++) * (0.6 + Math.random() * 0.8));
   }
   function connect() {
     ws = new WebSocket(url());
     heard = Date.now();
     ws.onmessage = (e) => {
       heard = Date.now();
+      tries = 0;
       const m = JSON.parse(String(e.data)) as FromServer;
       if (m.type !== "ping") onMessage(m);
       else if (m.now) sync(m.now);

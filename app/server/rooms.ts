@@ -17,9 +17,10 @@ import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
+import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
-import { LIMITS, STUDIO } from "./limits.ts";
+import { LIMITS, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -42,6 +43,7 @@ import {
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { Show } from "./show.ts";
+import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { census, type Glance, Watch } from "./watch.ts";
@@ -60,6 +62,8 @@ export type Client = {
   kind: Kind;
   /** Отказ «Студия полна» уже посчитан */
   refused?: boolean;
+  /** Это не гость, а страница хозяина */
+  owner?: Owner;
 };
 type Socket = ServerWebSocket<Client>;
 
@@ -68,7 +72,6 @@ const MAX = 2000;
 const FACTS = 40;
 const OWN = 40; // своих вопросов на комнату
 const MINE = 20; // своих клипов на комнату
-const GAP = 50; // мс между рассылками одной комнаты, столько же ждёт запись в файл
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
 const WHISPER = 200; // знаков в одном секрете на ухо
 const ASKS = 80; // вопросов Аркадию на комнату, пока она живёт в памяти
@@ -97,8 +100,7 @@ function safely(where: string, work: () => void) {
 export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
-  /** Те же комнаты, уже открытые */
-  private live = new Set<Room>();
+  private live = new Map<string, Room>();
 
   constructor(
     private songs: Song[],
@@ -178,7 +180,7 @@ export class Rooms {
     const known = demo ? null : this.remember(id, ip);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
     const watch = new Watch(id, !!demo);
-    const room = new Room(
+    return new Room(
       id,
       show,
       facts,
@@ -193,8 +195,6 @@ export class Rooms {
       watch,
       this.midnight,
     );
-    this.live.add(room);
-    return room;
   }
 
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
@@ -224,7 +224,11 @@ export class Rooms {
       this.rooms.set(id, room);
     }
     try {
-      (await room).join(ws);
+      const found = await room;
+      this.live.set(id, found);
+      // Столько гостей в одном вечере не бывает: это шум
+      if (found.size >= SOCKETS.perRoom) return ws.close(1013, "тесно");
+      found.join(ws);
     } catch {
       if (this.rooms.get(id) === room) this.rooms.delete(id);
       ws.send(JSON.stringify({ type: tv ? "full" : "gone" } satisfies FromServer));
@@ -247,16 +251,13 @@ export class Rooms {
     room.leave(ws);
     setTimeout(() => {
       if (!room.empty || this.rooms.get(id) !== promise) return;
-      room.settle();
       this.rooms.delete(id);
-      this.live.delete(room);
+      this.live.delete(id);
     }, 60_000);
   }
 
-  /** Перед выходом сохраняем последние нажатия */
-  settle() {
-    for (const room of this.live) room.settle();
-  }
+  /** Сервер выключается: дописываем отложенное */
+  finish = () => this.live.forEach((r) => r.finish());
 
   async message(ws: Socket, text: string) {
     const room = await this.rooms.get(ws.data.room)?.catch(() => null);
@@ -331,6 +332,9 @@ class Room {
     return !!host && LIMITS.lines.ok(host.data.ip);
   }
 
+  get size() {
+    return this.clients.size;
+  }
   get empty() {
     return !this.clients.size;
   }
@@ -813,20 +817,21 @@ class Room {
     this.save();
   }
 
-  private saving: ReturnType<typeof setTimeout> | undefined;
+  /** Пишем не чаще трёх раз в секунду: громкость на пульте крутят быстро, а диск один на всех */
+  private disk = new Soon(
+    () => this.write(),
+    () => 300,
+  );
   private save() {
-    this.saving ??= setTimeout(() => {
-      this.saving = undefined;
-      this.write();
-    }, GAP);
+    const { known } = this;
+    if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
+    this.disk.ask();
   }
-  /** Сервер останавливают: дописываем то, что не успели */
-  settle() {
-    if (this.saving) this.write();
+  finish() {
+    this.disk.finish();
   }
   private write() {
     const { known } = this;
-    if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
     // Кончилось место на диске: эфир идёт дальше, просто без записи
     safely("Файл вечера", () =>
       writeJson(this.file, {
@@ -844,31 +849,34 @@ class Room {
     return Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.save()]));
   }
 
+  /** Чем больше экранов и пультов, тем реже рассылка: шумная комната не должна тормозить соседей */
+  private gap = () => Math.max(60, this.clients.size * 6);
+
+  private ticks = new Soon(() => {
+    const { n, pos, dur } = this.show.s;
+    const text = JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer);
+    for (const ws of this.clients) if (ws !== this.lead?.ws) ws.send(text);
+  }, this.gap);
   private progress() {
     this.watch.see(this.show);
-    const { n, pos, dur } = this.show.s;
-    for (const ws of this.clients)
-      if (ws !== this.lead?.ws) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
+    this.ticks.ask();
   }
 
-  private flushed = 0;
-  private flushing: ReturnType<typeof setTimeout> | undefined;
-  /** only: код телефона, если новость касается только его. Всем сразу рассылаем не чаще 20 раз в секунду:
-   *  иначе один шустрый гость с пачкой подключений занимает сервер целиком */
+  /** Кому отправить: всем или только телефонам с этими кодами */
+  private to: "all" | Set<string> = new Set();
+  private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
+
+  /** only: код телефона, если новость касается только его */
   private publish(only?: string) {
     this.watch.see(this.show);
     this.arm();
-    if (only) return this.send(only);
-    if (this.flushing) return;
-    const wait = this.flushed + GAP - Date.now();
-    if (wait <= 0) return this.send();
-    this.flushing = setTimeout(() => {
-      this.flushing = undefined;
-      safely("Рассылка", () => this.send());
-    }, wait);
+    if (!only) this.to = "all";
+    else if (this.to !== "all") this.to.add(only);
+    this.mail.ask();
   }
-  private send(only?: string) {
-    if (!only) this.flushed = Date.now();
+  private deliver() {
+    const { to } = this;
+    this.to = new Set();
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
     const remotes = this.clients.size - tvs;
@@ -880,25 +888,26 @@ class Room {
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
+    const state = { ...view, zone, code: this.known?.code, pin: this.known?.pin };
+    // Общее для всех собираем один раз, своё у телефона только «parts»
+    let screen = "";
+    let phone = "";
     for (const ws of this.clients) {
-      if (only && (ws.data.tv || ws.data.me !== only)) continue;
-      ws.send(
-        JSON.stringify(
-          (ws.data.tv
-            ? { ...view, zone, home: ws.data.home, code: this.known?.code, pin: this.known?.pin }
-            : {
-                ...view,
-                zone,
-                code: this.known?.code,
-                pin: this.known?.pin,
-                facts: this.facts,
-                own: this.show.s.own.map(({ id, text }) => ({ id, text })),
-                asked,
-                tuning: this.show.tuning,
-                parts: Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(ws.data.me)])),
-              }) satisfies FromServer,
-        ),
-      );
+      const { tv, me, home } = ws.data;
+      if (to !== "all" && (tv || !to.has(me))) continue;
+      if (tv) {
+        ws.send((screen ||= JSON.stringify({ ...state, home } satisfies FromServer)));
+        continue;
+      }
+      phone ||= JSON.stringify({
+        ...state,
+        facts: this.facts,
+        own: this.show.s.own.map(({ id, text }) => ({ id, text })),
+        asked,
+        tuning: this.show.tuning,
+      } satisfies FromServer).slice(0, -1);
+      const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
+      ws.send(`${phone},"parts":${JSON.stringify(parts)}}`);
     }
   }
 }

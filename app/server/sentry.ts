@@ -52,7 +52,7 @@ export function keep(data: string, rooms: Rooms) {
   process.on("unhandledRejection", fall);
   process.on("SIGTERM", () => process.exit());
   process.on("exit", () => {
-    rooms.settle();
+    rooms.finish();
     flush();
     if (!falling) rmSync(flag, { force: true });
   });

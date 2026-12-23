@@ -213,6 +213,7 @@ const server = Bun.serve<Client>({
     if (!LIMITS.http.ok(ip)) return fail(429);
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
     if (path === "/beat" && req.method === "POST") return beat(req, ip);
+    if (path === "/admin/live") return admin.connect(req, srv, ip);
     if (path === "/admin" || path.startsWith("/admin/")) return admin.handle(req, url, ip);
     if (path === "/lend" && req.method === "POST" && process.env.SHOW_LENDS === "1") return lend(req, srv);
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
@@ -274,6 +275,7 @@ const server = Bun.serve<Client>({
     maxPayloadLength: 10_000,
     idleTimeout: 20,
     open(ws) {
+      if (ws.data.owner) return admin.open(ws);
       connected++;
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
@@ -281,6 +283,7 @@ const server = Bun.serve<Client>({
       void rooms.open(ws);
     },
     close(ws, code) {
+      if (ws.data.owner) return admin.close(ws);
       connected--;
       // Страницу закрыли сами: 1001 или 1005. Всё остальное это обрыв
       if (code === 1006 && !ws.data.demo) pulse.count(ws.data.tv ? "drop:screen" : "drop:remote");
@@ -291,9 +294,13 @@ const server = Bun.serve<Client>({
     },
     message(ws, text) {
       const since = performance.now();
-      if (!LIMITS.messages.ok(ws.data.id)) ws.close(1008, "слишком часто");
-      else if (LIMITS.crowd.ok(ws.data.ip))
-        void rooms.message(ws, String(text)).then(() => answers.add(performance.now() - since));
+      if (ws.data.owner) {
+        if (LIMITS.messages.ok(ws.data.id)) admin.hear(ws, String(text));
+        return;
+      }
+      if (!LIMITS.messages.ok(ws.data.id)) return ws.close(1008, "слишком часто");
+      if (!LIMITS.crowd.ok(ws.data.ip) || !LIMITS.evening.ok(ws.data.room)) return;
+      void rooms.message(ws, String(text)).then(() => answers.add(performance.now() - since));
     },
   },
 });

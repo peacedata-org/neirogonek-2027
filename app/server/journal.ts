@@ -38,6 +38,8 @@ export class Journal {
   private fresh = new Map<string, Entry>();
   private shelf: Shelf | null = null;
   version = "";
+  /** Растёт с каждой записью: по нему видно, что журнал пора показать заново */
+  turn = 0;
 
   constructor(private clock: () => number = Date.now) {}
   open(shelf: Shelf, version: string) {
@@ -46,6 +48,7 @@ export class Journal {
   }
 
   note(level: Level, source: string, what: unknown, place = "", guest = false) {
+    this.turn++;
     try {
       const text = clean(what instanceof Error ? `${what.name}: ${what.message}` : String(what), guest) || "без текста";
       const at = this.clock();

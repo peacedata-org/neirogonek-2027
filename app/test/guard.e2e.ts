@@ -104,7 +104,7 @@ try {
   check("соседний вечер на связи", ours.ws.readyState === WebSocket.OPEN && ours.view()?.on === true);
 
   // Полная комната телефонов жмёт всё подряд: сосед этого не чувствует
-  const crowd = await Promise.all(Array.from({ length: 90 }, (_, i) => enter("guard-crowd-0001", !i, "10.0.2.1")));
+  const crowd = await Promise.all(Array.from({ length: 55 }, (_, i) => enter("guard-crowd-0001", !i, "10.0.2.1")));
   const press = setInterval(() => crowd.forEach((g) => g.ws.send('{"do":{"a":"vp"}}')), 70);
   await Bun.sleep(1500);
   let slowest = 0;

@@ -1,37 +1,52 @@
 #!/bin/sh
-# Копия сервера домой раз в 10 минут, пока включён этот компьютер. Включить: deploy/timer.sh, выключить: deploy/timer.sh off
+# Пока включён этот компьютер: копия сервера домой раз в 10 минут и сторож раз в минуту, он пишет на почту о поломках.
+# Включить: deploy/timer.sh, выключить: deploy/timer.sh off. Почта для сторожа в data/.env, образец в .env.example
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
-name=neirogonek-copy
+copy=neirogonek-copy
+watch=neirogonek-watch
 if [ "${1:-}" = off ]; then
-  systemctl --user disable --now $name.timer
-  rm -f "$units/$name.service" "$units/$name.timer"
+  for name in $copy $watch; do
+    systemctl --user disable --now $name.timer || true
+    rm -f "$units/$name.service" "$units/$name.timer"
+  done
   systemctl --user daemon-reload
   exit
 fi
 mkdir -p "$units"
-cat >"$units/$name.service" <<END
+# имя, описание, команда, предел времени, расписание
+unit() {
+  cat >"$units/$1.service" <<END
 [Unit]
-Description=Нейрогонёк: копия сервера домой
+Description=Нейрогонёк: $2
 
 [Service]
 Type=oneshot
-ExecStart="$root/deploy/sync.sh" copy
-TimeoutStartSec=5min
+ExecStart=$3
+TimeoutStartSec=$4
 Nice=10
 END
-cat >"$units/$name.timer" <<END
+  cat >"$units/$1.timer" <<END
 [Unit]
-Description=Нейрогонёк: копия сервера раз в 10 минут
+Description=Нейрогонёк: $2
 
 [Timer]
-OnCalendar=*:0/10
+OnCalendar=$5
+AccuracySec=5s
 Persistent=true
 
 [Install]
 WantedBy=timers.target
 END
+}
+unit $copy "копия сервера домой" "\"$root/deploy/sync.sh\" copy" 5min "*:0/10"
+unit $watch "сторож сайта" "\"$root/deploy/watch.py\"" 55s "*:*:20"
 systemctl --user daemon-reload
-systemctl --user enable --now $name.timer
-systemctl --user list-timers $name.timer --no-pager
+systemctl --user enable --now $copy.timer
+if grep -q '^MAIL_PASSWORD=.' "$root/data/.env" 2>/dev/null; then
+  systemctl --user enable --now $watch.timer
+else
+  echo "Сторож не включён: в data/.env нет почты, образец в .env.example"
+fi
+systemctl --user list-timers $copy.timer $watch.timer --no-pager
