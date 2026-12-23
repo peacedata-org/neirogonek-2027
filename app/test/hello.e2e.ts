@@ -69,6 +69,23 @@ await Promise.all(
     }));
     check(`${name}: эфир пошёл по кнопке на пульте`, !video.paused && video.t > 0.5);
     check(`${name}: и со звуком`, !video.muted);
+    const go = page.locator("#go");
+    if (await go.isVisible()) {
+      const says = async () => (await go.innerText()).trim();
+      check(`${name}: большая кнопка теперь ставит на паузу`, (await says()) === "Эфир на паузу");
+      await go.evaluate((e: HTMLElement) => e.click());
+      await page.waitForTimeout(900);
+      check(
+        `${name}: нажали, эфир замер`,
+        (await says()) === "Включить эфир" && (await tv.locator("#tv.off").count()) === 1,
+      );
+      await go.evaluate((e: HTMLElement) => e.click());
+      await page.waitForTimeout(900);
+      check(
+        `${name}: ещё раз, и он идёт дальше`,
+        (await says()) === "Эфир на паузу" && !(await tv.locator("#tv.off").count()),
+      );
+    }
     await remote.locator("#screen [data-a=menu]").click();
     await page.waitForTimeout(1200);
     check(`${name}: меню открылось`, (await tv.locator("#tv").getAttribute("data-m")) === "menu");

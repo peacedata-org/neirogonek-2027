@@ -21,10 +21,11 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
     if (text.startsWith("Теперь вечер")) return path;
     if (path.at(-1) !== text) {
       path.push(text);
-      if ([1, 7, 21].includes(path.length)) await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
+      if ([1, 7, 21].includes(path.length) || /Аркади[йя]/.test(text))
+        await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
     }
     const got = at.locator("#got");
-    if (await got.isVisible()) {
+    if ((await got.isVisible()) && !text.includes("«Сказать»")) {
       await got.click();
       await wait(300);
       continue;
@@ -71,7 +72,9 @@ async function home() {
   };
   const first = await phone();
   const path = await walk(first, first, "phone");
-  check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 29);
+  check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 31);
+  const said = path.findIndex((x) => x.includes("«Сказать»"));
+  check("вопрос Аркадию написан и отправлен", said > 0 && path[said + 1]!.startsWith("Аркадий говорит"));
   await first.reload();
   await wait(1200);
   check("второй раз сам не начинается", await first.locator("#lesson").isHidden());

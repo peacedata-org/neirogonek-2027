@@ -17,6 +17,8 @@ export type Stop = {
   real?: boolean;
   /** Кнопка пульта от телевизора: когда эфир идёт на самом телефоне, её нет */
   tv?: boolean;
+  /** Перед шагом: подготовить поле */
+  prep?: () => void;
   /** Получилось. Засчитываем, даже если гость забежал вперёд */
   done?: (p: View, old: View) => boolean;
   /** Получилось, но смотрим только на своём шаге: вкладка открыта, список показан */
@@ -51,13 +53,41 @@ export const TOUR: Stop[] = [
     (p, old) => old.panel !== null && p.panel === null,
     { tv: true },
   ),
+  {
+    at: "#chat",
+    text: "«Аркадий»: спросите о чём угодно, даже где какая кнопка",
+    page: "screen",
+    here: shown("host"),
+  },
+  {
+    at: "#ask button:not(#whisper)",
+    text: "Вопрос уже написан. Нажмите «Сказать»",
+    page: "host",
+    // Он ответит вслух на весь вечер. На лендинге не спрашиваем: там эфир для показа
+    loud: true,
+    real: true,
+    look: true,
+    prep() {
+      const field = $<HTMLInputElement>("text");
+      if (!field.value) field.value = "Где поменять песню?";
+    },
+    done: (p, old) => p.thinking && !old.thinking,
+  },
+  {
+    at: "#aid",
+    text: "Аркадий говорит с экрана, а точный ответ появится здесь",
+    page: "host",
+    loud: true,
+    real: true,
+    look: true,
+  },
   screen("#vol", "Ведите пальцем: громкость", (p, old) => p.vol !== old.vol),
   screen("#screen [data-a=mute]", "«Без звука»: если зазвонил телефон", (p) => p.mute, real),
   screen("#screen [data-a=mute]", "Поговорили? Верните звук", (p, old) => old.mute && !p.mute, real),
   screen("#screen .side [data-a=menu]", "«Меню»: игры и передачи", (p) => p.mode === "menu", { tv: true }),
   screen(go("studio"), "«Студия»: Аркадий без песен", (p) => p.mode === "studio"),
   screen(go("rest"), "«Мы едим»: тише, в эфире кошка Соня", (p) => p.mode === "rest"),
-  screen(go("tv"), "«На ТВ»: эфир замолкает под куранты", (p) => p.mode === "tv"),
+  screen(go("tv"), "«На ТВ»: эфир молчит, пока смотрите обычный канал", (p) => p.mode === "tv"),
   screen(go("clip"), "«Клип»: и снова песни", (p, old) => old.mode === "tv" && p.mode === "clip"),
   screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, { real: true, tv: true }),
   screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, { real: true, tv: true }),
@@ -85,18 +115,14 @@ export const TOUR: Stop[] = [
   { at: "#own", text: "Вопросы о своих: из них выйдет игра про вас", page: "guests", look: true },
   { at: ".dock [data-t=home]", text: "«Игры»: здесь игры и передачи", here: shown("home") },
   { at: "#plays", text: "Нажали на плитку, и она уже на телевизоре", page: "home", look: true },
-  {
-    at: "#home .w[data-open=host]",
-    text: "«Аркадий»: спросите его о чём угодно",
-    page: "home",
-    here: shown("host"),
-  },
-  { at: ".dock [data-t=more]", text: "«Ещё»: ролики, код вечера, связь с нами", here: shown("more") },
+  { at: ".dock [data-t=more]", text: "«Ещё»: справка, ролики, код вечера, связь с нами", here: shown("more") },
 ];
 
 const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", guests: "Гости" };
 /** Куда показать прямо сейчас: гость мог уйти на другую вкладку, в игру или поставить паузу */
 export function aimAt(stop: Stop, p: View): { at: string; text: string } {
+  if (stop.page === "host" && $("host").hidden)
+    return { at: "#chat, #home [data-open=host]", text: "Вернитесь к Аркадию" };
   if (stop.page && $(stop.page).hidden) {
     const text = `Откройте внизу «${TABS[stop.page]}»`;
     return { at: `.dock [data-t=${stop.page}]`, text };

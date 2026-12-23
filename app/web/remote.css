@@ -615,7 +615,67 @@ input::placeholder {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.gaming .pad {
+/* Угол у круга свободен: там Аркадий, всегда под пальцем */
+.ring {
+  position: relative;
+  max-width: 372px;
+  margin: 0 auto;
+}
+#chat {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  font-weight: 500;
+}
+#chat .ava,
+#chat .face {
+  display: block;
+  width: 60px;
+  height: 60px;
+}
+.ring #chat {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.ring #chat small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--dim);
+}
+.vol + #chat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 14px;
+  background: var(--soft);
+  text-align: left;
+}
+.vol + #chat .ava,
+.vol + #chat .face {
+  width: 44px;
+  height: 44px;
+}
+.vol + #chat small {
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.25;
+}
+@media (max-width: 359px) {
+  .ring #chat .ava,
+  .ring #chat .face {
+    width: 46px;
+    height: 46px;
+  }
+  .ring #chat small {
+    display: none;
+  }
+}
+.gaming .ring {
   display: none;
 }
 .side button {

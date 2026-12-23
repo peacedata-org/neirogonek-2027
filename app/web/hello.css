@@ -428,6 +428,45 @@ h1 {
   font-family: inherit;
   font-size: 21px;
 }
+/* Надпись на барабане: включили эфир, и он провернулся. Поворот в web/drum.ts */
+.reel {
+  display: grid;
+  text-align: left;
+}
+.reel > * {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+}
+.reel > [aria-hidden="true"] {
+  visibility: hidden;
+}
+/* Две половинки: вместе треугольник, порознь две полоски паузы */
+.glyph {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.glyph i {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(29% 19%, 55% 35.2%, 55% 64.8%, 29% 81%);
+}
+.glyph i + i {
+  clip-path: polygon(54% 34.6%, 79% 50%, 79% 50%, 54% 65.4%);
+}
+.airing .glyph i {
+  clip-path: polygon(23% 20%, 43% 20%, 43% 80%, 23% 80%);
+}
+.airing .glyph i + i {
+  clip-path: polygon(57% 20%, 77% 20%, 77% 80%, 57% 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glyph i {
+    transition: clip-path 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
 .cheer .like {
   transform-box: fill-box;
   transform-origin: 30% 100%;

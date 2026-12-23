@@ -59,7 +59,10 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   over.querySelector<HTMLElement>("[data-a]")!.onclick = () => act("play");
 
   // Пульт: вместо кнопок со стрелками плеер из вкладки «Музыка»
-  document.querySelector(".pad")!.before($("seek"), document.querySelector(".acts")!);
+  document.querySelector(".ring")!.before($("seek"), document.querySelector(".acts")!);
+  // Круга на этом телефоне нет: Аркадий встаёт строкой под громкостью
+  document.querySelector(".vol")!.after($("chat"));
+  $("chat").lastElementChild!.textContent = "Спросите Аркадия: ответит и покажет, где что нажать";
   $("screen").querySelector("[data-a=back]")!.parentElement!.classList.add("away");
   const read = make("div", "read");
   $("play").prepend(read);
@@ -85,7 +88,7 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   const quiet = LEGENDS.quiet!.steps[1]!;
   Object.assign(quiet, { name: "Тишина", text: "Нажмите «Тишина», эфир замолчит" });
   Object.assign(LEGENDS.start!.steps[1]!, { at: "#screen .acts [data-a=next]", text: "Нажмите «Дальше»" });
-  for (const x of TOUR) if (x.at === quiet.at) x.text = "«Тишина»: эфир замолкает под куранты";
+  for (const x of TOUR) if (x.at === quiet.at) x.text = "«Тишина»: эфир молчит, пока не позовёте";
 
   const card = (id: string, title: string, text: string) => {
     const e = make("section", id);

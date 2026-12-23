@@ -141,7 +141,7 @@ html.pinned {
   top: calc(var(--air) + var(--top));
 }
 /* Лишнее: стрелки, «Назад» и «Меню» нужны экрану через комнату */
-.solo .pad,
+.solo .ring,
 .solo #start,
 .solo #trip,
 .solo .sheet,

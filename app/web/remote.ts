@@ -653,6 +653,9 @@ function show(p: View) {
   if (!old && p.on) open("screen");
   teach(p, old);
   if (demo && p.on && !old?.on) parent.postMessage("on", location.origin);
+  // Кнопка в шапке лендинга меняет надпись вместе с эфиром
+  if (demo && p.on && (!old?.on || old.paused !== p.paused))
+    parent.postMessage(p.paused ? "stands" : "goes", location.origin);
   press("[data-a=mute]", p.mute);
   press("[data-a=kar]", p.kar);
   press("[data-a=qr]", p.qr);
@@ -736,8 +739,10 @@ function show(p: View) {
 /** Кнопки, которые осталось показать. Пусто: туториала нет */
 let tour: Stop[] = [];
 const learned = new Set<Stop>();
+let ready: Stop | null = null;
 let bye = 0;
 function startTour(whole = true) {
+  ready = null;
   learned.clear();
   tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
   // Проходят из «Ещё», когда эфир уже идёт, а кнопки «Включить эфир» больше нет
@@ -870,6 +875,10 @@ function lesson() {
   }
   if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат в «Ещё»: «Как это работает»");
   if (!demo) tourAt(stop);
+  if (stop.prep && stop !== ready && !$(stop.page!).hidden) {
+    ready = stop;
+    stop.prep();
+  }
   const { at, text } = aimAt(stop, p);
   $("got").hidden = !stop.look || at !== stop.at;
   hint(`Кнопка ${tour.indexOf(stop) + 1} из ${tour.length}`, [], -1, text);
@@ -938,6 +947,7 @@ if (demo) {
     if (e.origin !== location.origin) return;
     if (typeof e.data === "boolean") return draw(e.data);
     if (typeof e.data !== "string") return;
+    if (e.data === "play") return act("play");
     legend = e.data;
     lesson();
   };

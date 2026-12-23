@@ -19,6 +19,7 @@ import { arrows, telly } from "./arrows.ts";
 import { came } from "./beat.ts";
 import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
+import { drum } from "./drum.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
 import { toons } from "./toons.ts";
@@ -198,9 +199,11 @@ function wake() {
   };
   new ResizeObserver(fit).observe($("phone"));
 }
+const turn = drum($("go"));
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !phone || e.source !== phone.contentWindow) return;
   if (e.data === "sound") flip();
+  if (e.data === "goes" || e.data === "stands") turn(e.data === "goes");
   if (e.data === "on") {
     live = true;
     dismissed = false;
@@ -221,8 +224,10 @@ $("shut").onclick = () => {
   dismissed = true;
   pull(false);
 };
-/** Большая кнопка рядом с Аркадием: показываем телевизор и включаем его */
+/** Большая кнопка рядом с Аркадием: показываем телевизор и включаем его, дальше ставит на паузу */
 $("go").onclick = () => {
+  // Эфир уже начат: теперь это пауза, и страница никуда не едет
+  if (live) return phone?.contentWindow?.postMessage("play", location.origin);
   $("stage").scrollIntoView({ behavior: "smooth", block: "center" });
   $("start").click();
 };
