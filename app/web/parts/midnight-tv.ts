@@ -2,6 +2,7 @@
 import { type Plan, plan, type Said, type Scene, sceneAt, STROKES, warning } from "../../server/parts/midnight-plan.ts";
 import type { Media, View } from "../../shared.ts";
 import { local } from "../zone.ts";
+import { source } from "../sound.ts";
 import { now } from "../time.ts";
 import { makeStore } from "./midnight-store.ts";
 import "./midnight.css";
@@ -55,7 +56,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   let left = 0;
   let pressed = 0;
   let line: Said | null = null;
-  const voice = new Audio();
+  const voice = source();
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let rung = new Set<number>();

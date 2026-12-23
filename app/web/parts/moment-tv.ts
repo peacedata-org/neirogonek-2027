@@ -3,6 +3,7 @@ import type { View } from "../../shared.ts";
 import { type Frame, makeFrame } from "./moment-frame.ts";
 import finaleFile from "./moment/finale.mp3";
 import themeFile from "./moment/theme.mp3";
+import { source } from "../sound.ts";
 
 /** Круг темы в секундах, из tools/moment/music.py. Дальше в файле только затухание: на него ложится следующий круг */
 const LOOP = 68.571;
@@ -23,7 +24,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
   let speaking = false;
   let blocked = false;
   let said = -1;
-  const voice = new Audio();
+  const voice = source();
+  const [first, second, last] = [source(), source(), source()];
   let speech: ReturnType<typeof setTimeout> | undefined;
   let cover: ReturnType<typeof setTimeout> | undefined;
 
@@ -31,8 +33,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
     a.play().catch((e: Error) => {
       if (e.name === "NotAllowedError") blocked = true; // после перезагрузки звук ждёт нажатия, кадры идут и без него
     });
-  const track = (src: string) => {
-    const a = new Audio(src);
+  const track = (a: HTMLAudioElement, src: string) => {
+    a.src = src;
     a.preload = "auto";
     a.volume = 0;
     return a;
@@ -45,14 +47,14 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
     keys.textContent = "ОК: дальше   Назад: к музыке";
     frame.box.append(keys);
     tv.append(frame.box);
-    const theme = [track(themeFile), track(themeFile)];
+    const theme = [track(first, themeFile), track(second, themeFile)];
     theme.forEach((a, k) => {
       // Обычно вторая копия уже играет. Если таймер проспал стык, начинаем круг здесь
       a.onended = () => {
         if (lead === k && kind !== "yes" && !paused) turn();
       };
     });
-    return { frame, keys, theme, finale: track(finaleFile) };
+    return { frame, keys, theme, finale: track(last, finaleFile) };
   }
   function turn() {
     lead = 1 - lead;
@@ -95,13 +97,14 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
     old.frame.box.classList.remove("on");
     setTimeout(() => {
       old.frame.box.remove();
+      if (scene !== old) return; // уже идёт следующий, источники заняты им
       for (const a of [...old.theme, old.finale]) {
         a.onended = null;
         a.pause();
         a.removeAttribute("src"); // отдаём память сразу
         a.load();
       }
-      if (scene === old) scene = null;
+      scene = null;
     }, FADE);
   }
 

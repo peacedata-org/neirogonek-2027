@@ -61,8 +61,10 @@ export function tuning(songs: Iterable<Song>, taste: Taste): Tuning {
   const all = [...songs];
   // На карточке столько песен, сколько она добавит при нынешнем языке и запретах
   const open = Object.fromEntries(Object.entries(taste).filter(([k, x]) => kind(k) !== "настр" || x === -1));
-  const count = (key: string, late: number) =>
-    all.filter((s) => s.tags?.includes(key) && fits(s, { ...open, [key]: 0, [ADULT]: late })).length;
+  const count = (key: string, late: number) => {
+    const now = { ...open, [key]: 0, [ADULT]: late };
+    return all.filter((s) => s.tags?.includes(key) && fits(s, now)).length;
+  };
   const on = taste[ADULT] ?? 0;
   const pills = KEYS.filter((key) => all.some((s) => s.tags?.includes(key))).map((key) => {
     const name = key.slice(key.indexOf(":") + 1);

@@ -326,7 +326,7 @@ class Room {
     private midnight: Midnight,
   ) {
     const write = async (task: string, max = 400) =>
-      this.asks++ < ASKS ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
+      this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
       ready: () => {
         const { on, mode } = this.show.s;
@@ -339,6 +339,12 @@ class Room {
       warm: (lines) => lines.forEach((x) => void this.voice.say(x)),
     };
     this.parts = makeParts({ random: Math.random, write }, air, saved);
+  }
+
+  /** Можно ли ещё тратить на эту комнату ответы модели. Нет: Аркадий обходится заготовками */
+  private allowed() {
+    const host = [...this.clients].find((c) => c.data.tv) ?? [...this.clients][0];
+    return !!host && LIMITS.lines.ok(host.data.ip);
   }
 
   get size() {
@@ -753,7 +759,10 @@ class Room {
     for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.id, s.id);
     this.line = { pair, text: "", facts };
     const news = await this.parts.news.between(this.breaks);
-    const own = news ? null : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
+    const own =
+      news || !this.allowed()
+        ? null
+        : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
     const spoken = news
       ? `Новости между песнями. ${news} А дальше в эфире ${called(between.next)}.`
       : (own ?? plain(between));

@@ -38,8 +38,11 @@ try {
       }
     return { shown: c.getAttribute("aria-label"), asked: !!w.asked, white: rows };
   });
-  const here = new Date().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
-  check(`время местное, а не по Гринвичу: ${shown}`, shown === here);
+  // Минута могла смениться, пока читали экран
+  const here = [0, 60_000].map((ago) =>
+    new Date(Date.now() - ago).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }),
+  );
+  check(`время местное, а не по Гринвичу: ${shown}`, here.includes(shown!));
   check("часы не читают пиксели", !asked);
   check("снег есть и лежит на цифрах", white.length > 30 && Math.min(...white) > 0.12);
   await tv.locator("#clock").screenshot({ path: shot });

@@ -95,6 +95,7 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--night);
+  overflow-wrap: break-word; /* гости пишут что угодно, слово без пробелов не должно вылезать */
 }
 #tv > * {
   position: absolute;
@@ -1021,12 +1022,19 @@ body {
   top: 15rem;
   font-size: 4.6rem;
 }
+#game.long #ask {
+  font-size: 2.4rem;
+}
 #ans {
   bottom: 13rem;
   font-size: 3.8rem;
   line-height: 1.15;
   font-weight: 700;
   color: var(--gold);
+}
+#game.long #ans {
+  bottom: 9.5rem;
+  font-size: 2.8rem;
 }
 #note {
   bottom: 6.5rem;

@@ -11,6 +11,9 @@ const NAME = process.env.ARKADY_VOICE ?? "znatok";
 const TEMPO = process.env.ARKADY_TEMPO ?? "1.2";
 const KEEP = 3 * 24 * 3600_000;
 
+/** Больше фраз голос за отведённые 15 секунд всё равно не прочтёт: остальные сразу идут субтитрами */
+const QUEUE = 60;
+
 /** Метки вздохов и пауз нужны только голосу, на экран они не попадают. */
 export const readable = (text: string) =>
   text
@@ -74,6 +77,7 @@ export class Voice {
     if (existsSync(this.file(name))) return name;
     let job = this.busy.get(name);
     if (!job) {
+      if (this.busy.size >= QUEUE) return null;
       job = this.make(text, this.file(name)).finally(() => this.busy.delete(name));
       this.busy.set(name, job);
     }

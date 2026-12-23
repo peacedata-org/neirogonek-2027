@@ -8,6 +8,24 @@ export function keepSound() {
   kept ??= new AudioContext();
   void kept.resume();
 }
+/** Часть телевизоров разрешает звук каждому источнику отдельно и только сразу после нажатия на своём пульте.
+ *  Заводим источники заранее, и первое же нажатие открывает их все: голос, речь в полночь, музыку «Особого момента» */
+const shut = new Set<HTMLAudioElement>();
+export function source() {
+  const a = new Audio();
+  shut.add(a);
+  return a;
+}
+/** pressed: зовут прямо из нажатия. Иначе спрашиваем браузер, было ли оно только что */
+export function openSources(pressed = false) {
+  const press = navigator.userActivation as UserActivation | undefined;
+  if (!shut.size || !(press ? press.isActive : pressed)) return;
+  for (const a of shut)
+    if (a.paused && !a.currentTime) {
+      shut.delete(a);
+      a.load();
+    }
+}
 /** Звук игры. Не чаще раза в полсекунды: торопливые нажатия не превращаем в кашу. */
 export function effect(kind: Effect, volume: number) {
   if (Date.now() - last < 500) return;

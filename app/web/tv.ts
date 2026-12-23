@@ -14,7 +14,7 @@ import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
-import { effect, sound } from "./sound.ts";
+import { effect, openSources, sound, source } from "./sound.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -113,7 +113,14 @@ function openPad(on: boolean) {
   $("pad").classList.toggle("on", on);
   if (on) drawTyped();
 }
+let idlePad: ReturnType<typeof setTimeout> | undefined;
+/** Открыли случайно и забыли: посреди эфира доска прячется сама, с телефона её не закрыть */
+const forgetPad = () => {
+  clearTimeout(idlePad);
+  idlePad = setTimeout(() => S && S.on && openPad(false), 60_000);
+};
 function drawTyped() {
+  forgetPad();
   const dots = (from: number, n: number) => `${typed.slice(from, from + n)}${"·".repeat(n)}`.slice(0, n);
   write(child("slots", 0), `${dots(0, 3)} ${dots(3, 3)}`);
   write(child("slots", 1), `пароль ${dots(6, 4)}`);
@@ -204,6 +211,7 @@ function write(e: Element, text: string) {
   if (e.textContent !== text) e.textContent = text;
 }
 
+const ASK_SOUND = "Нажмите ОК на пульте телевизора, чтобы включить звук";
 function warn(text = "") {
   $("warn").textContent = text;
   $("warn").classList.toggle("on", !!text);
@@ -365,7 +373,7 @@ function run() {
       run();
       return warn("Нажмите на телевизор, чтобы включить звук");
     }
-    if (!inPhone) warn("Нажмите ОК на пульте телевизора, чтобы включить звук");
+    if (!inPhone) warn(ASK_SOUND);
   });
 }
 
@@ -420,7 +428,7 @@ async function load(p: View) {
 
 /** Сколько клип едет между кадром и полным экраном, столько же в tv.css */
 const MOVE = 900;
-const voice = new Audio();
+const voice = source();
 let talking: ReturnType<typeof setTimeout> | undefined;
 let covering: ReturnType<typeof setTimeout> | undefined;
 /** Ради ответа прерываем клип студией, а потом возвращаемся */
@@ -487,6 +495,10 @@ function speak() {
   talking = setTimeout(finishTalk, 40_000);
   voice.play().catch((e: Error) => {
     if (e.name === "AbortError") return;
+    if (e.name === "NotAllowedError" && !demo && !inPhone) {
+      blocked = true;
+      warn(ASK_SOUND);
+    }
     clearTimeout(talking);
     talking = setTimeout(finishTalk, 1800 + ((S && S.say) || "").length * 60);
   });
@@ -647,6 +659,7 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
   const was = moment.on;
   if (moment.show(p)) {
@@ -674,6 +687,7 @@ function show(p: View) {
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
   if (old && !old.on && p.on) playIdent();
+  stay();
   // На «На ТВ» музыка уходит за три секунды и так же мягко возвращается
   if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
   const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn : p.intro);
@@ -701,6 +715,7 @@ function show(p: View) {
   // Невидимые пробелы: длинный адрес переносится по точкам
   const address = `${p.home ?? location.host}/remote`.replace(".dorblu", ".\u200bdorblu").replace("/", "\u200b/");
   for (const e of all(".codes")) write(e, codes);
+  if (old && p.on && old.mode !== p.mode) openPad(false);
   if (old && !old.on && p.on) openPad(false);
   text!.textContent = ready
     ? demo
@@ -785,7 +800,9 @@ function drawGame(g: Game | null) {
   const end = g.phase === "end";
   const [a, b] = g.score;
   const box = $("game");
-  box.className = `${g.phase}${g.big ? " big" : ""}`;
+  // Свой вопрос бывает длинным: мельче, иначе он ляжет на ответ
+  const long = g.name === "own" && g.text.length > 90;
+  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Правила строчками, заставка с эмблемой
@@ -1095,9 +1112,26 @@ function unblock() {
   warn();
   if (eve.scene) video.muted = false;
   run();
+  // Аркадий начал без звука: повторяет ту же фразу
+  if (S?.voice && aside && tv.classList.contains("talk") && voice.paused && !frozen) {
+    clearTimeout(talking);
+    speak();
+  }
   return true;
 }
+/** «Назад» на многих телевизорах не клавиша, а «прошлая страница»: ушли бы с эфира посреди песни.
+ *  Держим в истории свою ступеньку. До начала вечера уйти можно, а на компьютере это обычная кнопка браузера */
+function stay() {
+  if (S?.on && !demo && !inPhone && !pc && history.state !== "эфир") history.pushState("эфир", "");
+}
+onpopstate = () => {
+  if (!S?.on || history.state === "эфир") return;
+  stay();
+  dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+};
 onclick = () => {
+  openSources(true);
+  stay();
   moment.poke();
   eve.poke();
   unblock();
@@ -1129,6 +1163,8 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
+  openSources(true);
+  stay();
   moment.poke();
   eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
