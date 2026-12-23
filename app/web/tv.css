@@ -360,7 +360,9 @@ body {
 .covered #snow,
 .covered .lights,
 [data-m="rest"] .scene,
-[data-m="rest"] .lights,
+[data-m="rest"] .lights {
+  display: none;
+}
 .bg #clip {
   z-index: 1;
   transform: translate(66rem, 12.4rem) scale(0.284);

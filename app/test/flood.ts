@@ -55,7 +55,42 @@ try {
   guest!.send('{"do":{"a":"ok"}}');
   await Bun.sleep(300);
   check("эфир соседа работает", seen > before);
-  for (const ws of sockets) ws?.close();
+
+  // Двадцать пультов одного вечера без остановки крутят громкость, каждый в своих пределах
+  const delay = async () => {
+    const all: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const from = performance.now();
+      const answer = new Promise<void>(
+        (done) => (guest!.onmessage = (e) => String(e.data).includes("state") && done()),
+      );
+      guest!.send(JSON.stringify({ do: { a: i % 2 ? "vp" : "vm" } }));
+      await Promise.race([answer, Bun.sleep(3000)]);
+      all.push(performance.now() - from);
+      await Bun.sleep(100);
+    }
+    return all.sort((x, y) => x - y)[28]!;
+  };
+  const calm = await delay();
+  const crowd = await Promise.all(
+    Array.from({ length: 20 }, (_, i) => connect("5.5.5.5", code(7000), i === 0).then((ws) => ws!)),
+  );
+  const spin = setInterval(() => crowd.forEach((ws, i) => ws.send(`{"do":{"a":"vol","x":${(i * 7) % 100}}}`)), 77);
+  await Bun.sleep(1000);
+  const loud = await delay();
+  clearInterval(spin);
+  check(`сосед ждёт ответа ${calm.toFixed(1)} мс в тишине и ${loud.toFixed(1)} мс при шуме`, loud < 60);
+  check(
+    "шумных никто не отключил",
+    crowd.every((ws) => ws.readyState === WebSocket.OPEN),
+  );
+  for (const ws of crowd) ws.close();
+
+  const full = await Promise.all(Array.from({ length: 80 }, (_, i) => connect("4.4.4.4", code(8000), i === 0)));
+  await Bun.sleep(500);
+  const inside = full.filter((ws) => ws?.readyState === WebSocket.OPEN).length;
+  check(`в одном вечере помещается ${inside}`, inside === 60);
+  for (const ws of [...sockets, ...full]) ws?.close();
   await Bun.sleep(300);
   check("после отключения место освободилось", !!(await connect("7.7.7.7", code(1))));
 } finally {

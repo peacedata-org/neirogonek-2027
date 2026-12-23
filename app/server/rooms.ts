@@ -20,7 +20,7 @@ import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
-import { LIMITS, STUDIO } from "./limits.ts";
+import { LIMITS, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -43,6 +43,7 @@ import {
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { Show } from "./show.ts";
+import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { census, type Glance, Watch } from "./watch.ts";
@@ -99,6 +100,7 @@ function safely(where: string, work: () => void) {
 export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
+  private live = new Map<string, Room>();
 
   constructor(
     private songs: Song[],
@@ -222,7 +224,11 @@ export class Rooms {
       this.rooms.set(id, room);
     }
     try {
-      (await room).join(ws);
+      const found = await room;
+      this.live.set(id, found);
+      // Столько гостей в одном вечере не бывает: это шум
+      if (found.size >= SOCKETS.perRoom) return ws.close(1013, "тесно");
+      found.join(ws);
     } catch {
       if (this.rooms.get(id) === room) this.rooms.delete(id);
       ws.send(JSON.stringify({ type: tv ? "full" : "gone" } satisfies FromServer));
@@ -243,8 +249,15 @@ export class Rooms {
     const room = await promise?.catch(() => null);
     if (!room) return;
     room.leave(ws);
-    setTimeout(() => room.empty && this.rooms.get(id) === promise && this.rooms.delete(id), 60_000);
+    setTimeout(() => {
+      if (!room.empty || this.rooms.get(id) !== promise) return;
+      this.rooms.delete(id);
+      this.live.delete(id);
+    }, 60_000);
   }
+
+  /** Сервер выключается: дописываем отложенное */
+  finish = () => this.live.forEach((r) => r.finish());
 
   async message(ws: Socket, text: string) {
     const room = await this.rooms.get(ws.data.room)?.catch(() => null);
@@ -313,6 +326,9 @@ class Room {
     this.parts = makeParts({ random: Math.random, write }, air, saved);
   }
 
+  get size() {
+    return this.clients.size;
+  }
   get empty() {
     return !this.clients.size;
   }
@@ -792,9 +808,21 @@ class Room {
     this.save();
   }
 
+  /** Пишем не чаще трёх раз в секунду: громкость на пульте крутят быстро, а диск один на всех */
+  private disk = new Soon(
+    () => this.write(),
+    () => 300,
+  );
   private save() {
     const { known } = this;
     if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
+    this.disk.ask();
+  }
+  finish() {
+    this.disk.finish();
+  }
+  private write() {
+    const { known } = this;
     // Кончилось место на диске: эфир идёт дальше, просто без записи
     safely("Файл вечера", () =>
       writeJson(this.file, {
@@ -812,17 +840,34 @@ class Room {
     return Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.save()]));
   }
 
+  /** Чем больше экранов и пультов, тем реже рассылка: шумная комната не должна тормозить соседей */
+  private gap = () => Math.max(60, this.clients.size * 6);
+
+  private ticks = new Soon(() => {
+    const { n, pos, dur } = this.show.s;
+    const text = JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer);
+    for (const ws of this.clients) if (ws !== this.lead?.ws) ws.send(text);
+  }, this.gap);
   private progress() {
     this.watch.see(this.show);
-    const { n, pos, dur } = this.show.s;
-    for (const ws of this.clients)
-      if (ws !== this.lead?.ws) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
+    this.ticks.ask();
   }
+
+  /** Кому отправить: всем или только телефонам с этими кодами */
+  private to: "all" | Set<string> = new Set();
+  private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
 
   /** only: код телефона, если новость касается только его */
   private publish(only?: string) {
     this.watch.see(this.show);
     this.arm();
+    if (!only) this.to = "all";
+    else if (this.to !== "all") this.to.add(only);
+    this.mail.ask();
+  }
+  private deliver() {
+    const { to } = this;
+    this.to = new Set();
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
     const remotes = this.clients.size - tvs;
@@ -834,25 +879,26 @@ class Room {
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
+    const state = { ...view, zone, code: this.known?.code, pin: this.known?.pin };
+    // Общее для всех собираем один раз, своё у телефона только «parts»
+    let screen = "";
+    let phone = "";
     for (const ws of this.clients) {
-      if (only && (ws.data.tv || ws.data.me !== only)) continue;
-      ws.send(
-        JSON.stringify(
-          (ws.data.tv
-            ? { ...view, zone, home: ws.data.home, code: this.known?.code, pin: this.known?.pin }
-            : {
-                ...view,
-                zone,
-                code: this.known?.code,
-                pin: this.known?.pin,
-                facts: this.facts,
-                own: this.show.s.own.map(({ id, text }) => ({ id, text })),
-                asked,
-                tuning: this.show.tuning,
-                parts: Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(ws.data.me)])),
-              }) satisfies FromServer,
-        ),
-      );
+      const { tv, me, home } = ws.data;
+      if (to !== "all" && (tv || !to.has(me))) continue;
+      if (tv) {
+        ws.send((screen ||= JSON.stringify({ ...state, home } satisfies FromServer)));
+        continue;
+      }
+      phone ||= JSON.stringify({
+        ...state,
+        facts: this.facts,
+        own: this.show.s.own.map(({ id, text }) => ({ id, text })),
+        asked,
+        tuning: this.show.tuning,
+      } satisfies FromServer).slice(0, -1);
+      const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
+      ws.send(`${phone},"parts":${JSON.stringify(parts)}}`);
     }
   }
 }

@@ -43,12 +43,15 @@ export const LIMITS = {
   links: new Limit(12, 12 / 1800),
   /** Команды одного подключения */
   messages: new Limit(60, 15),
+  /** Команды всех подключений одного адреса и одного вечера: лишние пропускаем, никого не отключая */
+  crowd: new Limit(600, 150),
+  evening: new Limit(240, 60),
 };
 /** Сколько комнат живёт разом: дальше канал не успевает отдавать клипы, и тормозит уже у всех.
  *  Пробы на лендинге уступают место настоящим вечерам. Начатый вечер пускаем обратно всегда */
 const evenings = Number(process.env.SHOW_ROOMS ?? 200);
 export const STUDIO = { evenings, demos: Math.floor(evenings * 0.6), retry: 10_000 };
-export const SOCKETS = { perAddress: 100, total: 5000 };
+export const SOCKETS = { perAddress: 100, perRoom: 60, total: 5000 };
 setInterval(() => Object.values(LIMITS).forEach((l) => l.sweep()), 60_000).unref();
 
 /** Свои: этот компьютер, домашняя сеть и Tailscale. Реверс-прокси приходит оттуда, из интернета напрямую так не попасть. */
