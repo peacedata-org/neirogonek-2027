@@ -53,27 +53,28 @@ def online():
 
 
 def look(key):
-    """Что сломано: {название: что делать}. None: сказать нельзя, дома нет интернета."""
+    """Что сломано: {название: что делать}, и что ещё не в порядке. None: сказать нельзя, дома нет интернета."""
     try:
         ask(f"{SITE}/tv").close()
     except (OSError, ValueError) as e:
         if not online():
             return None
-        return {DOWN: f"Причина: {e}. Проверьте сервер: docker compose ps и docker compose logs app"}
+        return {DOWN: f"Причина: {e}. Проверьте сервер: docker compose ps и docker compose logs app"}, ()
     if not key:
-        return {}
+        return {}, ()
     try:
         with ask(f"{SITE}/admin/enter", key.encode(), {"Origin": SITE}) as r:
             cookie = r.headers["Set-Cookie"].split(";")[0]
         with ask(f"{SITE}/admin/data", headers={"Cookie": cookie}) as r:
-            # warn гости не замечают, ради него не будим
-            return {s["what"]: s["todo"] for s in json.load(r)["signs"] if s["level"] == "bad"}
+            signs = json.load(r)["signs"]
+            # warn гости не замечают, ради него не будим. Но пока он есть, поломка не прошла
+            return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs]
     except urllib.error.HTTPError as e:
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
-        return {}
+        return {}, ()
     except (OSError, ValueError, KeyError, AttributeError) as e:
         print(f"Здоровье не узнал: {e}")
-        return {}
+        return {}, ()
 
 
 def name(what):
@@ -81,9 +82,10 @@ def name(what):
     return re.sub(r"\d+([.,]\d+)?", "N", what)
 
 
-def step(book, found, now, tell):
-    """Обновляет книгу поломок. tell(тема, текст) бросает OSError, если письмо не ушло: тогда повторим через минуту."""
+def step(book, found, near, now, tell):
+    """found: сломано, near: ещё не в порядке. Обновляет книгу поломок. tell(тема, текст) бросает OSError, если письмо не ушло: тогда повторим через минуту."""
     found = {name(what): (what, todo) for what, todo in found.items()}
+    near = {name(what) for what in near}
     for key, (what, todo) in found.items():
         p = book.setdefault(key, {"since": now, "seen": 0, "told": False})
         p.update(what=what, todo=todo, seen=p["seen"] + 1, clear=0)
@@ -91,6 +93,11 @@ def step(book, found, now, tell):
         if key not in found:
             # Пока сайт лежит, об остальном ничего не известно
             if DOWN in found:
+                continue
+            # Память была 97%, стала 96%: ещё не наладилось
+            if p["told"] and key in near:
+                p["clear"] = 0
+                p.pop("ended", None)
                 continue
             p["clear"] += 1
             p.setdefault("ended", now)
@@ -136,7 +143,7 @@ def main():
     except (OSError, ValueError):
         book = {}
     try:
-        step(book, found, time.time(), lambda subject, text: post(env, subject, text))
+        step(book, *found, time.time(), lambda subject, text: post(env, subject, text))
     except (OSError, smtplib.SMTPException) as e:
         print(f"Письмо не ушло, повторю через минуту: {e}")
     part = BOOK.with_suffix(".part")
