@@ -18,7 +18,7 @@ if (!PART) {
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 const PORT = 2096 + PART;
-const REAL = `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/show-`);
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
