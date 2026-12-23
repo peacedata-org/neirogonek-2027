@@ -5,6 +5,7 @@
 На компьютере Саши эфир постоянно работает в Docker (`deploy/home.yaml`) и обновляется после каждого пуша в `main`, `start.sh` там не нужен.
 
 - `web/index.html`, `web/tv.ts`: телевизор. `web/p.html`, `web/remote.ts`: пульт на телефоне
+- `/m`, `web/phone.ts` и `web/solo.ts`: весь вечер на одном телефоне, эфир в рамке над пультом. Проверка: `bun test/mobile.e2e.ts [папка]`, в копии проекта с `HOME_DATA=…`
 - `server/show.ts`: логика эфира, `server/rooms.ts`: комнаты, `server/songs.ts`: список песен и громкость
 - `test/ahead.e2e.ts`: запас клипов и работа без связи
 - `test/e2e.ts`: проверка в браузере, `test/load.ts`: нагрузка на телевизор

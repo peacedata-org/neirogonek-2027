@@ -80,12 +80,14 @@ function video(path: string, range: string | null) {
 const sockets = new Map<string, number>();
 let connected = 0;
 
-/** Лендинг на главной, эфир для компьютера и для телевизора, пульт. Короткие старые адреса тоже живы */
+/** Лендинг на главной, эфир для компьютера и для телевизора, пульт, весь вечер на одном телефоне.
+ *  Короткие старые адреса тоже живы */
 const PAGES: Record<string, string | undefined> = {
   "/": "hello",
   "/pc": "index",
   "/tv": "index",
   "/remote": "p",
+  "/m": "p",
   "/p": "p",
 };
 

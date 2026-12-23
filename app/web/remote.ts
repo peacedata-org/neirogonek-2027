@@ -7,6 +7,7 @@ import { live } from "./live.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
+import type { Phone } from "./phone.ts";
 import { aimAt, type Stop, TOUR } from "./tour.ts";
 import { TILES } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
@@ -19,11 +20,20 @@ let tab: Tab = "up";
 // Код комнаты из QR запоминаем, чтобы пульт открывался и без него
 const demo = location.hash.startsWith("#demo-");
 const given = location.hash.slice(demo ? 6 : 1);
-/** Вечер, который этот телефон вёл до сих пор */
-const before = demo ? null : localStorage.getItem("remote");
-if (given && !demo) localStorage.setItem("remote", given);
-history.replaceState(null, "", "/remote");
-const room = given || (localStorage.getItem("remote") ?? "");
+/** Весь вечер на одном телефоне: эфир сверху, пульт под ним. Всё, чем он отличается, лежит в phone.ts */
+const solo = location.pathname === "/m";
+let phone: Phone | undefined;
+/** Вечера, которые этот телефон показывал сам или вёл до сих пор */
+const before = demo || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
+if (given && !demo && !solo) localStorage.setItem("remote", given);
+history.replaceState(null, "", solo ? "/m" : "/remote");
+/** Свой вечер телефон запоминает, только когда эфир начался */
+const own = () =>
+  localStorage.getItem("solo") ??
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
+const room = solo ? own() : given || (localStorage.getItem("remote") ?? "");
 
 const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
 const put = (id: string, k: number, text: string) => ($(id).children[k]!.textContent = text);
@@ -685,7 +695,7 @@ function show(p: View) {
   // Началась игра: с вкладки «Игры» сразу переходим к её кнопкам, остальных не дёргаем
   if ((g || story) && old?.mode !== p.mode && !($("home").hidden && $("learn").hidden)) open("screen");
   $("screen").classList.toggle("gaming", !!g || !!story);
-  follow($("toon"), story?.slide?.toon);
+  if (!solo) follow($("toon"), story?.slide?.toon); // на телефоне этот же ролик уже идёт в кадре
   if (story) {
     const place = `${story.title}. Кадр ${story.step + 1} из ${story.total}`;
     $("ptext").textContent = story.slide ? place : `${story.title}. Аркадий готовится`;
@@ -729,6 +739,12 @@ function show(p: View) {
   for (const b of all("#ask button:not(#whisper), [data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
   const key = (v: View) => [v.song.id, v.q, v.up, v.hist.length, v.asked?.length].join();
   if (!old || key(old) !== key(p)) drawList();
+  phone?.show(p, old);
+  // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия
+  if (!old && sessionStorage.getItem("moved")) {
+    sessionStorage.removeItem("moved");
+    if (p.on && p.paused) act("play");
+  }
 }
 
 // Туториал и подсказки: рука показывает, что нажать. На лендинге здесь же включается звук страницы
@@ -739,7 +755,9 @@ const learned = new Set<Stop>();
 let bye = 0;
 function startTour(whole = true) {
   learned.clear();
-  tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real));
+  tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
+  // Проходят из «Ещё», когда эфир уже идёт, а кнопки «Включить эфир» больше нет
+  if (solo && S?.on) tour = tour.filter((x) => !x.at.startsWith("#start"));
   legend = "";
   open(demo || S?.on ? "screen" : "home");
   lesson();
@@ -755,6 +773,8 @@ function endTour(text = "") {
 /** Раздел лендинга, который сейчас читают: подсказываем, что нажать именно для него */
 let legend = "";
 let aim: Element | null = null;
+/** Выше этой черты кнопку закрывают карточка урока и эфир */
+const roof = () => 90 + (phone?.tall() ?? 0);
 let aimed = "";
 /** Обводит нужную кнопку. Списки перерисовываются, поэтому ищем её каждый раз заново */
 function point(at: string) {
@@ -770,14 +790,15 @@ function point(at: string) {
   if (!e || e.closest(".dock")) return;
   // Кнопка ниже края: подкручиваем только сам пульт, страницу не трогаем
   const { top, bottom } = e.getBoundingClientRect();
-  if (top < 90 || bottom > innerHeight - 90) scrollTo({ top: scrollY + top - innerHeight * 0.4, behavior: "smooth" });
+  if (top < roof() || bottom > innerHeight - 90)
+    scrollTo({ top: scrollY + top - innerHeight * 0.4, behavior: "smooth" });
 }
 /** Рука стоит на нужной кнопке и показывает нажатие. Под карточкой и меню вкладок её прячем */
 const hand = document.createElement("div");
 function touch() {
   const box = aim?.getBoundingClientRect();
   const dock = !!aim?.closest(".dock");
-  const seen = !!box && box.bottom > 90 && (dock || box.top + box.height / 2 < innerHeight - 84);
+  const seen = !!box && box.bottom > roof() && (dock || box.top + box.height / 2 < innerHeight - 84);
   hand.hidden = !seen;
   if (box)
     hand.style.transform = `translate(${box.left + Math.min(box.width / 2, 150)}px,${box.top + box.height / 2}px)`;
@@ -850,7 +871,8 @@ function lesson() {
 }
 function teach(p: View, old: View | null) {
   // Первый телефон вечера проходит всё, гость посреди эфира только то, что не мешает остальным
-  if (!old && (demo || !localStorage.getItem("taught"))) return startTour(demo || !p.on);
+  // Эфир на самом телефоне: пульт виден весь сразу, туториал ждёт в «Ещё»
+  if (!old && !solo && (demo || !localStorage.getItem("taught"))) return startTour(demo || !p.on);
   for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
   lesson();
 }
@@ -921,7 +943,7 @@ if (demo) {
 
 /** Телефон переходит в другой вечер */
 function enter(id: string) {
-  localStorage.setItem("remote", id);
+  localStorage.setItem(solo ? "solo" : "remote", id);
   location.reload();
 }
 for (const form of all("form.code")) {
@@ -942,15 +964,23 @@ for (const form of all("form.code")) {
   };
 }
 // Новый экран, а телефон помнит прошлый вечер: предлагаем продолжить его здесь
-if (before && given && before !== given)
-  void fetch(`/evening?room=${before}`)
-    .then((r) => r.json() as Promise<Entry>)
-    .then((x) => {
-      if (!x.room) return;
-      $("resume").hidden = false;
-      $("again").onclick = () => post({ move: before });
-      $("anew").onclick = () => ($("resume").hidden = true);
-    });
+async function offer() {
+  for (const id of before) {
+    if (!id || id === given) continue;
+    const x = await fetch(`/evening?room=${id}`)
+      .then((r) => r.json() as Promise<Entry>)
+      .catch((): Entry => ({ room: null }));
+    if (!x.room) continue;
+    if (!S?.on) $("resume").hidden = false;
+    $("again").onclick = () => {
+      sessionStorage.setItem("moved", "1");
+      post({ move: id });
+    };
+    $("anew").onclick = () => ($("resume").hidden = true);
+    return;
+  }
+}
+if (given) void offer();
 const noRoom = () => off("Наведите камеру на телевизор", "Или введите код вечера, его видно на любом пульте", true);
 async function start() {
   if (!room) return noRoom();
@@ -960,11 +990,16 @@ async function start() {
     return setTimeout(start, 2000);
   }
   songs = new Map(((await r.json()) as Brief[]).map((s) => [s.id, s]));
+  if (solo && !phone)
+    phone = await (
+      await import("./phone.ts")
+    ).mount({ room, act, open, off, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}`,
     (m) => {
-      if (m.type === "gone") return noRoom();
+      // Свою комнату телефон заводит сам: пропала, значит заводим заново
+      if (m.type === "gone") return solo ? void setTimeout(() => location.reload(), 3000) : noRoom();
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") return show(m);
       if (m.type === "full" || S?.n !== m.n) return;

@@ -131,6 +131,8 @@ export type View = State & {
   game: Game | null;
   story: Story | null;
   remotes: number;
+  /** Сколько экранов в этом вечере: телевизоры и телефон, который сам показывает эфир */
+  tvs: number;
   /** Запись голоса для say, если готова */
   voice: string | null;
   /** Аркадий придумывает ответ */

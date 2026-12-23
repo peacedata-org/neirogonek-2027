@@ -1526,6 +1526,82 @@ footer img {
     padding: 8px 7px;
   }
 }
+/* Телефон: сначала выбор, где смотреть, потом рассказ */
+.choice {
+  display: none;
+}
+.how .alone {
+  display: none;
+}
+.how .btn {
+  margin-top: 18px;
+}
+.slip a {
+  display: inline-block;
+  padding: 8px 0;
+}
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  #go {
+    display: none;
+  }
+  .choice {
+    display: grid;
+    gap: 26px;
+    width: 100%;
+    max-width: 420px;
+    margin: 14px 0 6px;
+    text-align: center;
+  }
+  .choice .key {
+    justify-content: center;
+    padding: 18px 20px 16px;
+    border-radius: 30px;
+    font-size: 19px;
+  }
+  .how .alone {
+    display: block;
+  }
+  .how .btn.alone {
+    display: inline-block;
+  }
+  .ways a {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  footer a {
+    display: inline-block;
+    padding: 9px 0;
+  }
+}
+@media (max-width: 760px) {
+  section {
+    padding-top: 68px;
+    padding-bottom: 68px;
+  }
+  .cheer {
+    width: min(56%, 230px);
+  }
+  .pitch h1 {
+    font-size: 27px;
+  }
+  /* Обе кнопки на первом экране, Аркадий под ними */
+  .pitch {
+    display: contents;
+  }
+  .choice {
+    margin: 8px 0 14px;
+  }
+  .cheer {
+    order: 1;
+  }
+  .pitch p {
+    order: 2;
+  }
+  .use .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 /* Экран телевизора: 960 точек в ширину. Всё чуть мельче, как на ноутбуке, и пульт стоит справа */
 @media (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
   :root {

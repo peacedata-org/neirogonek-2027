@@ -1,6 +1,13 @@
 /** Звуки эфира: рисуем сами, без файлов. */
 type Effect = "title" | "ask" | "answer" | "win" | "miss" | "end";
 let last = 0;
+/** Телефон держит одну звуковую систему: iPhone разрешает звук только той, что открыта нажатием */
+let kept: AudioContext | null = null;
+let nap: ReturnType<typeof setTimeout> | undefined;
+export function keepSound() {
+  kept ??= new AudioContext();
+  void kept.resume();
+}
 /** Звук игры. Не чаще раза в полсекунды: торопливые нажатия не превращаем в кашу. */
 export function effect(kind: Effect, volume: number) {
   if (Date.now() - last < 500) return;
@@ -9,9 +16,13 @@ export function effect(kind: Effect, volume: number) {
 }
 export function sound(kind: "plate" | "clock" | "ident" | Effect, volume: number) {
   if (volume <= 0) return;
-  const ctx = new AudioContext();
+  const ctx = kept ?? new AudioContext();
   // Открытая звуковая система держит около 25 МБ: слабому телевизору это дорого
-  setTimeout(() => void ctx.close(), 4500);
+  if (kept) {
+    void kept.resume();
+    clearTimeout(nap);
+    nap = setTimeout(() => void ctx.suspend(), 4500);
+  } else setTimeout(() => void ctx.close(), 4500);
   const t = ctx.currentTime + 0.02;
   const out = ctx.createGain();
   out.gain.value = volume;

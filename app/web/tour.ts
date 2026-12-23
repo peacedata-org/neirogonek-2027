@@ -15,6 +15,8 @@ export type Stop = {
   look?: boolean;
   /** На лендинге этой кнопки нет */
   real?: boolean;
+  /** Кнопка пульта от телевизора: когда эфир идёт на самом телефоне, её нет */
+  tv?: boolean;
   /** Получилось. Засчитываем, даже если гость забежал вперёд */
   done?: (p: View, old: View) => boolean;
   /** Получилось, но смотрим только на своём шаге: вкладка открыта, список показан */
@@ -32,32 +34,33 @@ const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop
   loud: true,
   ...more,
 });
-const player = { player: true };
+const player = { player: true, tv: true };
 const real = { real: true };
 
 export const TOUR: Stop[] = [
-  { at: "#start, .pad .ok", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },
+  { at: "#start, .pad .ok, #begin", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },
   screen(pad("right"), "▶ два раза: следующая песня", (p, old) => p.n > old.n && !old.intro, player),
   screen(pad("right"), "Подержите ▶: перемотка", (p, old) => p.seek > old.seek && p.pos > 1, player),
   screen(pad("left"), "◀: песня с начала. Два раза: прошлая", (p) => p.again?.a === "left", player),
   screen(".pad .ok", "«Пауза»: всё замерло", (p) => p.on && p.paused, player),
-  screen(".pad .ok", "И ещё раз: поехали дальше", (p, old) => old.paused && !p.paused),
+  screen(".pad .ok", "И ещё раз: поехали дальше", (p, old) => old.paused && !p.paused, { tv: true }),
   screen(pad("up"), "«Настройки»: слова, голос, громкость", (p) => p.panel !== null, player),
   screen(
     "#screen .side [data-a=back]",
     "«Назад»: закрыть настройки",
     (p, old) => old.panel !== null && p.panel === null,
+    { tv: true },
   ),
   screen("#vol", "Ведите пальцем: громкость", (p, old) => p.vol !== old.vol),
   screen("#screen [data-a=mute]", "«Без звука»: если зазвонил телефон", (p) => p.mute, real),
   screen("#screen [data-a=mute]", "Поговорили? Верните звук", (p, old) => old.mute && !p.mute, real),
-  screen("#screen .side [data-a=menu]", "«Меню»: игры и передачи", (p) => p.mode === "menu"),
+  screen("#screen .side [data-a=menu]", "«Меню»: игры и передачи", (p) => p.mode === "menu", { tv: true }),
   screen(go("studio"), "«Студия»: Аркадий без песен", (p) => p.mode === "studio"),
   screen(go("rest"), "«Мы едим»: тише, в эфире кошка Соня", (p) => p.mode === "rest"),
   screen(go("tv"), "«На ТВ»: эфир замолкает под куранты", (p) => p.mode === "tv"),
   screen(go("clip"), "«Клип»: и снова песни", (p, old) => old.mode === "tv" && p.mode === "clip"),
-  screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, real),
-  screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, real),
+  screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, { real: true, tv: true }),
+  screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, { real: true, tv: true }),
   { at: ".dock [data-t=music]", text: "«Музыка»: все песни и очередь", here: shown("music") },
   {
     at: "#lists [data-l=all]",
