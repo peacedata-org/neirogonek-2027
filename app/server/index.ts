@@ -56,7 +56,11 @@ const fail = (status: number) => new Response(null, { status, headers: NO_STORE 
 /** Из страниц в поиске нужен только лендинг */
 const page = (name: string) =>
   new Response(Bun.file(`${DIST}/${name}.html`), {
-    headers: { "Cache-Control": "no-cache", ...(name === "hello" ? {} : { "X-Robots-Tag": "noindex" }) },
+    headers: {
+      "Cache-Control": "no-cache",
+
+      ...(name === "hello" ? {} : { "X-Robots-Tag": "noindex" }),
+    },
   });
 
 function video(path: string, range: string | null) {

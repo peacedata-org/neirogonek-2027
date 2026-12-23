@@ -15,6 +15,7 @@ import howSay from "./hello/say-how.mp3";
 import mamaSay from "./hello/say-mama.mp3";
 import priceSay from "./hello/say-price.mp3";
 import faqSay from "./hello/say-faq.mp3";
+import { arrows } from "./arrows.ts";
 import { $, all } from "./dom.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
@@ -144,7 +145,14 @@ addEventListener("keydown", unlock);
 // Живая проба включается сама: у телевизора и пульта общая комната, настоящий пульт гостя она не трогает
 
 const remote = $("remote");
-const wide = matchMedia("(min-width: 1101px)");
+/** Пульт сбоку. То же условие в hello.css */
+const wide = matchMedia("(min-width: 1101px), (min-width: 900px) and (min-height: 440px) and (min-aspect-ratio: 3/2)");
+/** Лендинг открыли на телевизоре */
+const telly = /smart-?tv|tizen|web0s|webos|bravia|mitv|mibox|(google|android) ?tv|hbbtv|netcast|vidaa|\baft[a-z]/i.test(
+  navigator.userAgent,
+);
+document.documentElement.classList.toggle("telly", telly);
+const reach = telly ? arrows(() => phone) : null;
 function frame(src: string, title: string) {
   const f = document.createElement("iframe");
   f.src = src;
@@ -176,6 +184,7 @@ function wake() {
   pult.onload = () => {
     phone = pult;
     phone.contentWindow!.postMessage(on, location.origin);
+    reach?.();
     tell();
     setTimeout(() => document.body.classList.add("live"), 500);
   };
@@ -378,11 +387,11 @@ for (const e of all(parts)) {
 }
 
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
-if (/\b(smart-?tv|tizen|web0s|bravia|mitv|android tv|aft[a-z])/i.test(navigator.userAgent))
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
+if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
 toons();
-snowfall(
-  $("snowfall"),
-  [document.querySelector<HTMLElement>(".set")!, document.querySelector<HTMLElement>(".phone")!],
-  $("screen"),
-);
+if (!telly)
+  snowfall(
+    $("snowfall"),
+    [document.querySelector<HTMLElement>(".set")!, document.querySelector<HTMLElement>(".phone")!],
+    $("screen"),
+  );

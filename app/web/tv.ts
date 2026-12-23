@@ -183,7 +183,9 @@ const pc = location.pathname === "/pc";
 if (demo) {
   $("ways").remove();
   $("enter").remove();
-} else for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
+} else {
+  for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
+}
 if (!pc) for (const b of all("#big, #again, #again2, #full")) b.textContent = b.textContent!.replace(/ \(.\)$/, "");
 const child = (id: string, k: number) => $(id).children[k] as HTMLElement;
 /** Меняет текст, только если он другой: лишняя запись заставляет браузер перерисовывать. */
@@ -610,7 +612,7 @@ function show(p: View) {
   $("hello").classList.toggle("on", !p.on);
   const ready = p.remotes > 0 && !p.qr;
   $("hello").classList.toggle("ready", ready);
-  if (!ready) focusAgain(false);
+  if (!ready && chosen === "again") choose("");
   const [title, text] = child("hello", 1).children as unknown as HTMLElement[];
   title!.textContent = ready ? "Пульт на связи" : "Это пульт";
   // Камеры нет или она не читает QR: то же самое цифрами
@@ -634,8 +636,8 @@ function show(p: View) {
   $("learn").classList.toggle("on", p.sel === TILES.length);
   $("pair").classList.toggle("on", p.sel === TILES.length + 1);
   $("wide").classList.toggle("on", p.sel === WIDE);
-  const chosen = TILES[p.sel];
-  write($("about"), chosen ? chosen.about : "");
+  const picked = TILES[p.sel];
+  write($("about"), picked ? picked.about : "");
   if (old && old.wide !== p.wide) void toggleFull(false);
 
   const tile = p.card === null ? null : TILES[p.card];
@@ -942,10 +944,11 @@ if (demo) {
 }
 
 // Пульт потерялся: показываем код заново. На стартовом экране кнопка выбирается стрелками телевизора
-let again = false;
-function focusAgain(on: boolean) {
-  again = on;
-  $("again").classList.toggle("on", on);
+let chosen = "";
+function choose(what: string) {
+  chosen = what;
+  $("again").classList.toggle("on", what === "again");
+  if (!demo) $("ways").firstElementChild!.classList.toggle("pick", what === "home");
 }
 for (const id of ["again", "again2", "pair"])
   $(id).onclick = (e) => {
@@ -1053,14 +1056,17 @@ onkeydown = (e) => {
         return void act("guide");
       }
       if (e.key === "ArrowDown") return demo ? undefined : openPad(true);
-      return focusAgain(ready && !again);
+      const stops = ready ? ["again", "home"] : ["home"];
+      const next = stops.indexOf(chosen) + (e.key === "ArrowLeft" ? -1 : 1);
+      return choose(next < -1 ? stops[stops.length - 1]! : (stops[next] ?? ""));
     }
     if (/^\d$/.test(e.key) && !demo) {
       openPad(true);
       return padKey(e.key);
     }
-    if (e.key === "Enter" && again) {
+    if (e.key === "Enter" && chosen) {
       e.preventDefault();
+      if (chosen === "home") return ($("ways").firstElementChild as HTMLElement).click();
       return void act("qr");
     }
   }

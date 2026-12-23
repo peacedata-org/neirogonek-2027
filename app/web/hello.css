@@ -216,7 +216,8 @@ section {
     0 0 0 var(--d);
 }
 /* Пульт справа забирает место: клавиши худеют */
-@media (min-width: 1101px) and (max-width: 1500px) {
+@media (min-width: 1101px) and (max-width: 1500px),
+  (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
   .bar {
     gap: 18px;
   }
@@ -228,7 +229,8 @@ section {
     display: none;
   }
 }
-@media (min-width: 1101px) and (max-width: 1440px) {
+@media (min-width: 1101px) and (max-width: 1440px),
+  (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
   .dorblu span {
     display: none;
   }
@@ -1176,7 +1178,10 @@ footer img {
     transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   transition-delay: calc(var(--i, 0) * 80ms);
 }
-@media (max-width: 1100px) {
+/* Телевизор 16:9 с крупными точками узкий только на словах, у него раскладка широкая */
+@media (max-width: 899px),
+  (max-width: 1100px) and (max-height: 439px),
+  (max-width: 1100px) and (max-aspect-ratio: 149/100) {
   :root {
     --side: 0px;
     --bar: 76px;
@@ -1292,7 +1297,8 @@ footer img {
     max-width: none;
   }
 }
-@media (min-width: 1101px) and (max-width: 1280px) {
+@media (min-width: 1101px) and (max-width: 1280px),
+  (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
   nav {
     gap: 18px;
   }
@@ -1489,7 +1495,7 @@ footer img {
     display: none;
   }
 }
-@media (min-width: 901px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) and (max-aspect-ratio: 149/100) {
   .bar {
     gap: 18px;
   }
@@ -1509,7 +1515,9 @@ footer img {
     padding: 8px 10px;
   }
 }
-@media (min-width: 1101px) and (max-width: 1300px), (max-width: 350px) {
+@media (min-width: 1101px) and (max-width: 1300px),
+  (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2),
+  (max-width: 350px) {
   .ways {
     gap: 0;
     font-size: 15px;
@@ -1517,4 +1525,24 @@ footer img {
   .ways a {
     padding: 8px 7px;
   }
+}
+/* Экран телевизора: 960 точек в ширину. Всё чуть мельче, как на ноутбуке, и пульт стоит справа */
+@media (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
+  :root {
+    zoom: 0.75;
+    --side: 372px;
+  }
+}
+/* Телевизор: слабый, управляется стрелками. Лишнее движение убираем, выбранное обводим крупно */
+.telly #snowfall {
+  display: none;
+}
+.telly .garland i,
+.telly .cheer .like,
+.telly .dorblu .wave-hand {
+  animation: none;
+}
+.telly .here {
+  outline: 6px solid #fff;
+  outline-offset: 4px;
 }

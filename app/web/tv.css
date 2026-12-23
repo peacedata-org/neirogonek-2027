@@ -1585,6 +1585,10 @@ body {
   color: var(--cream);
   text-decoration: none;
 }
+#ways .pick {
+  background: var(--gold) !important;
+  color: #241703;
+}
 #ways .on {
   background: var(--cream);
   color: #241703;
