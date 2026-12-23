@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 
 const PORT = 2096;
-const REAL = `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/load-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
