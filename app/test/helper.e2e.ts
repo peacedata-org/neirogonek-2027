@@ -47,6 +47,10 @@ try {
   const file = site.file(song.clip, "ready.mp4");
   check(`сервер отказал, ролик принёс домашний компьютер: ${song.title}`, !!file && statSync(file).size > 100_000);
   check("второй раз не качаем", (await site.add(REAL)).clip === song.clip && tries === 1);
+  const song1 = `${data}/site/${song.clip}/song.json`;
+  utimesSync(song1, 1, 1);
+  await site.add(REAL);
+  check("снова заказали: срок хранения пошёл заново", Date.now() - statSync(song1).mtimeMs < 60_000);
   why = new Fail("gone");
   check("удалённый ролик у помощника не просим", (await kind(site.add(tube("a")))) === "gone");
   const bare = await fetch(`${url}/lend`, { method: "POST", body: REAL });

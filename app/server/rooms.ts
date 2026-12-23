@@ -16,7 +16,7 @@ import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, SAY } from "./errors.ts";
-import { linkId, type Links, readLink, type Stage } from "./links.ts";
+import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { LIMITS, STUDIO } from "./limits.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -513,6 +513,18 @@ class Room {
     const fail = (note: string) => put({ title: raw.trim().slice(0, 80), state: "fail", note });
     if ("why" in read) return fail(SAY[read.why]);
     const { link } = read;
+    // Этот самый ролик уже есть среди песен эфира: качать нечего
+    const ours = youtubeId(link);
+    const known = ours && this.show.byClip(ours);
+    if (known) {
+      const { id, artist, title } = known;
+      this.asked = [...this.asked.filter((o) => o.id !== id), { id, artist, title, state: "ready" as const }].slice(
+        -12,
+      );
+      this.show.addSong(known);
+      this.publish();
+      return this.save();
+    }
     if (this.asked.some((x) => x.id === id && x.state === "wait")) return;
     if (this.show.s.mine.length + this.asked.filter((x) => x.state === "wait").length >= MINE)
       return fail(`В одном эфире помещается ${MINE} своих клипов`);

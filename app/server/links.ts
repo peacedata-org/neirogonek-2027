@@ -1,6 +1,6 @@
 /** Клипы гостей по ссылке: с каждой площадки качаем по одному, храним сутки, раздаём как свои. */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import type { Line, Song } from "../shared.ts";
 import { explain, Fail, type Kind } from "./errors.ts";
 import { readJson, writeJson } from "./files.ts";
@@ -294,6 +294,8 @@ type Job = { done: Promise<Song>; stage: Stage; listeners: Set<(stage: Stage) =>
 const place = (link: string) => (URL.canParse(link) ? new URL(link).hostname : "");
 const youtube = (link: string) => link.startsWith("https://www.youtube.com/");
 
+export const youtubeId = (link: string) => (youtube(link) ? link.slice(-11) : null);
+
 export class Links {
   private jobs = new Map<string, Job>();
   private lines = new Map<string, Promise<unknown>>();
@@ -355,7 +357,12 @@ export class Links {
     const blocked = (await readJson<string[]>(`${this.dir}/blocked.json`)) ?? [];
     if (blocked.includes(id)) throw new Fail("blocked");
     const done = await readJson<Song>(`${this.dir}/${id}/song.json`);
-    if (done) return done;
+    if (done) {
+      // Снова понадобился: сутки отсчитываем заново, чтобы не качать любимое каждый день
+      const now = new Date();
+      for (const f of ["song.json", "ready.mp4"]) utimesSync(`${this.dir}/${id}/${f}`, now, now);
+      return done;
+    }
     let job = this.jobs.get(id);
     if (!job) {
       this.notRobot(link);

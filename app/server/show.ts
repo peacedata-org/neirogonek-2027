@@ -249,6 +249,11 @@ export class Show {
     return far;
   }
 
+  /** Песня с таким клипом, если она уже есть в эфире */
+  byClip(clip: string) {
+    return [...this.songs.values()].find((s) => s.clip === clip);
+  }
+
   /** Клип по ссылке: встаёт в конец заказов. */
   addSong(song: Song) {
     const s = this.s;
