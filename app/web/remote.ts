@@ -276,7 +276,7 @@ function drawTuning(t?: Tuning) {
     b.ariaPressed = String(p.want > 0);
     b.classList.toggle("no", p.want < 0 || !p.count);
     b.lastElementChild!.textContent =
-      p.want < 0 ? "не ставим" : p.late > p.count ? `${p.count} и ещё ${p.late} в 18+` : String(p.count);
+      p.want < 0 ? "не ставим" : p.late > p.count ? `${p.count} и ${p.late} в 18+` : String(p.count);
   }
   const ru = (at["язык:ru"]?.want ?? 0) - (at["язык:other"]?.want ?? 0);
   for (const b of all("#lang button")) b.ariaPressed = String(Number(b.dataset.x) === Math.sign(ru));
