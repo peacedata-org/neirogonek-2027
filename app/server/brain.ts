@@ -10,7 +10,7 @@ export type Trivium = Record<string, string | null>;
 /** help: какую тему справки назвала модель, null: вопрос не о приложении */
 export type Answer = { say: string; remember: string[]; help?: string | null };
 export type Turn = { role: "user" | "assistant"; content: string };
-const LIMIT = 3000; // ответов в сутки на весь сервис
+const LIMIT = 20_000; // ответов в сутки на весь сервис: вечеров на двести. Решение Саши
 const LOST = [
   "Ответ был гениальный. Настолько, что техника его не выдержала.",
   "Я намеренно выдержал паузу. Великие так делают. Повторите вопрос.",
