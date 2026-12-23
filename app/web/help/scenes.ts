@@ -373,7 +373,7 @@ const SCENES: Record<string, Step[]> = {
       make: (p) => (p.open("music"), p.press("#music [data-a=kar]", false)),
     },
     {
-      text: "Слова появились. Спешат или отстают? Рядом две кнопки",
+      text: "Слова появились. Спешат или отстают? Рядом минус и плюс",
       tv: "words",
       at: "#music [data-a=shift]",
       make: (p) => p.press("#music [data-a=kar]"),

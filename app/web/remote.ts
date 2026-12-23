@@ -689,6 +689,16 @@ function show(p: View) {
     parent.postMessage(p.paused ? "stands" : "goes", location.origin);
   press("[data-a=mute]", p.mute);
   press("[data-a=kar]", p.kar);
+  const { moved, words } = p.song;
+  const [value, hint] = $("moved").querySelector("p")!.children as unknown as [HTMLElement, HTMLElement];
+  value.textContent = `${moved > 0 ? "+" : moved < 0 ? "−" : ""}${String(Math.abs(moved)).replace(".", ",")} с`;
+  hint.textContent = !words
+    ? "У этой песни слов нет"
+    : moved > 0
+      ? "Слова позже"
+      : moved < 0
+        ? "Слова раньше"
+        : "Слова вовремя?";
   press("[data-a=qr]", p.qr);
   press("[data-a=talks]", p.talks);
   for (const b of all("[data-go]")) b.ariaPressed = String(p.on && b.dataset.go === p.mode);

@@ -128,7 +128,8 @@ export type Own = { id: string; text: string };
 
 export type View = State & {
   type: "state";
-  song: Brief & Pick<Song, "clip" | "gain" | "words" | "shift">;
+  /** moved: на сколько секунд гости сдвинули слова этой песни, это часть shift */
+  song: Brief & Pick<Song, "clip" | "gain" | "words" | "shift"> & { moved: number };
   next: View["song"][];
   up: string[];
   hist: [id: string, time: string][];

@@ -113,7 +113,7 @@ describe("музыка", () => {
     const saved = JSON.parse(JSON.stringify(s.s));
     const again = start(saved);
     expect([again.cur.id, again.s.pos, again.s.mode, again.s.order]).toEqual([s.cur.id, 71.3, "clip", s.s.order]);
-    expect(again.view().song.shift).toBe(0.2);
+    expect(again.view().song).toMatchObject({ shift: 0.2, moved: 0.2 });
     const fewer = new Show(
       SONGS.filter((x) => x.id !== s.s.order[0]),
       TILES,

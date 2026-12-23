@@ -1012,6 +1012,31 @@ input::placeholder {
 .opt span {
   flex: 1;
 }
+/* Сдвиг слов: минус, на сколько сдвинули, плюс */
+#moved {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  align-items: center;
+  border-radius: 20px;
+  background: var(--soft);
+}
+#moved button {
+  display: grid;
+  place-items: center;
+}
+#moved p {
+  margin: 0;
+  text-align: center;
+}
+#moved b {
+  display: block;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+#moved small {
+  color: var(--dim);
+  font-size: 13px;
+}
 .sw {
   width: 50px;
   height: 30px;

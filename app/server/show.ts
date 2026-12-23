@@ -213,7 +213,7 @@ export class Show {
     const brief = ({ id, artist, title }: Song) => ({ id, artist, title });
     const onAir = (s: Song) => {
       const { clip, gain, words } = s;
-      return { ...brief(s), clip, gain, words, shift: round(s.shift + (shift[clip] ?? 0), 2) };
+      return { ...brief(s), clip, gain, words, shift: round(s.shift + (shift[clip] ?? 0), 2), moved: shift[clip] ?? 0 };
     };
     const up = Array.from({ length: Math.min(order.length - 1, SHOWN) }, (_, k) => this.at(i + 1 + k));
     // Дальше неподходящих не показываем: до них очередь не дойдёт
