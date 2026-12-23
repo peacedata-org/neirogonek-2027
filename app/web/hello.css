@@ -1409,13 +1409,19 @@ footer img {
   .faq ul + ul::before {
     display: none;
   }
+  /* Шары один под другим: каждая нитка выходит из-под карточки выше и держит кольцо */
   .faq li,
-  .faq ul li:nth-child(n) {
+  .faq ul li:nth-child(n),
+  .faq ul + ul li:nth-child(n) {
     --drop: 0px;
   }
   .faq li::before {
     top: -60px;
-    height: 110px;
+    height: 72px;
+  }
+  .faq li > div {
+    position: relative;
+    z-index: 1;
   }
   .faq li > svg {
     width: 190px;
