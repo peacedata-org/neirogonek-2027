@@ -366,6 +366,23 @@ $("read").onclick = () => play(SAY.mama!, null);
 $("yes").onclick = () => ($("useful").textContent = "Мама благодарит");
 $("no").onclick = () => ($("useful").textContent = "Мама всё видит. Засчитано «Да»");
 
+// Почта. Буфера обмена может не быть: тогда выделяем адрес, чтобы гость скопировал сам
+
+let copied: ReturnType<typeof setTimeout> | undefined;
+$("copy").onclick = async () => {
+  const mail = $("mail");
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(mail.textContent!);
+  } catch {
+    getSelection()?.selectAllChildren(mail);
+    ok = document.execCommand("copy");
+  }
+  $("copy").textContent = ok ? "Скопировано" : "Адрес выделен";
+  clearTimeout(copied);
+  copied = setTimeout(() => ($("copy").textContent = "Скопировать"), 2500);
+};
+
 // Появление
 
 const seen = new IntersectionObserver(
@@ -379,7 +396,7 @@ const seen = new IntersectionObserver(
   { rootMargin: "0px 0px -8% 0px" },
 );
 const parts =
-  ".lead > *,  main h2, article time, article > div, article > :nth-child(3), .how p, .slip, .sum > *, .letter .card, dl > div, .faq li, .acts, .off > svg, footer > *";
+  ".lead > *,  main h2, article time, article > div, article > :nth-child(3), .how p, .slip, .sum > *, .letter .card, dl > div, .faq li, .off .acts, .off > svg, .write > :not(h2), footer > *";
 document.documentElement.classList.add("js");
 for (const e of all(parts)) {
   e.classList.add("in");

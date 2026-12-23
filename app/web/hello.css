@@ -1162,6 +1162,39 @@ dd {
   max-width: 430px;
   justify-self: center;
 }
+/* Письма */
+.write {
+  background: var(--wine);
+  padding-top: clamp(56px, 7vw, 110px);
+  padding-bottom: clamp(56px, 7vw, 110px);
+}
+.write p {
+  margin-top: 18px;
+  max-width: 44ch;
+  font-size: clamp(18px, 1.6vw, 24px);
+  line-height: 1.4;
+}
+.mail {
+  display: block;
+  width: fit-content;
+  margin: clamp(22px, 2.6vw, 38px) 0 clamp(18px, 2vw, 28px);
+  font-size: clamp(25px, 4vw, 60px);
+  line-height: 1.15;
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.write .acts {
+  align-items: center;
+  gap: 12px 28px;
+}
+#copy {
+  min-width: 172px;
+}
+.tg {
+  padding: 12px 0;
+  font-weight: 700;
+}
 footer {
   background: var(--night);
   padding: clamp(56px, 6vw, 96px) var(--pad) 96px;
