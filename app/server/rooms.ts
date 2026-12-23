@@ -43,6 +43,7 @@ import {
 } from "./parts/midnight-plan.ts";
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
+import { TIRED } from "./hello.ts";
 import { Show } from "./show.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
@@ -187,7 +188,7 @@ export class Rooms {
   private async load(id: string, create: boolean, ip: string, demo?: boolean) {
     const file = `${this.dir}/${id}.json`;
     const saved = await readJson<{ facts?: Fact[]; parts?: Partial<Record<PartName, unknown>> }>(file);
-    if (!saved && !(create && LIMITS.rooms.ok(ip))) return null;
+    if (!saved && !(create && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
     const { facts = [], parts, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
@@ -802,8 +803,18 @@ class Room {
     for (const c of this.clients) if (!c.data.tv && c.data.me === me) c.send(JSON.stringify(card));
   }
 
+  /** Молчать в ответ невежливо: гость решит, что всё сломалось */
+  private async tired() {
+    const line = TIRED[this.asks % TIRED.length]!;
+    await this.voice.say(line);
+    if (this.show.moment || this.eveOn) return;
+    this.show.say(line);
+    this.publish();
+  }
+
   private async ask(text: string, me: string, solo: boolean) {
-    if (!text || this.thinking || this.asks++ >= ASKS) return;
+    if (!text || this.thinking) return;
+    if (this.asks++ >= ASKS) return this.tired();
     this.thinking = true;
     this.publish();
     const aid = this.aid(text, me, solo);

@@ -70,7 +70,7 @@ export async function loadSongs(data: string): Promise<Song[]> {
       must: vote === "must",
       clip,
       shift: kar?.off ?? 0,
-      words: kar?.w !== "bad",
+      words: kar?.w !== "bad" && existsSync(`${data}/karaoke/${clip}.json`),
       gain: 1,
     });
   }

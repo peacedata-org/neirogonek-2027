@@ -4,7 +4,7 @@ import type { GameName } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { type Question, type Quiz, reaction, type Saved, speech, verdict } from "./game.ts";
 import { GRUMBLES } from "./gate.ts";
-import { HELLOS } from "./hello.ts";
+import { HELLOS, TIRED } from "./hello.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
 
@@ -30,7 +30,14 @@ function everyQuestion(quiz: Quiz, name: GameName) {
 }
 
 export function phrases(quiz: Quiz): string[] {
-  const out: (string | null | undefined)[] = [HOST, JOY, ...EVE_LINES, ...HELLOS, ...Object.values(GRUMBLES).flat()];
+  const out: (string | null | undefined)[] = [
+    HOST,
+    JOY,
+    ...EVE_LINES,
+    ...HELLOS,
+    ...TIRED,
+    ...Object.values(GRUMBLES).flat(),
+  ];
   out.push(...TILES.map((t) => t.line), ...LESSONS.map((l) => l.say));
   for (const name of [...GAMES, "own" as const])
     for (const again of [0, 1, 2, 3])
