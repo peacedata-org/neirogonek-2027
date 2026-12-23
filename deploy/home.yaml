@@ -1,7 +1,28 @@
-# Домашний компьютер с видеокартой: голос Аркадия и распознавание речи. Поднимаются сами после перезагрузки.
-# Нужны Docker и nvidia-container-toolkit. Запуск: docker compose -f deploy/home.yaml up -d --build
+# Домашний компьютер с видеокартой: домашний эфир, голос Аркадия и распознавание речи. Поднимаются сами после перезагрузки.
+# Нужны Docker и nvidia-container-toolkit. Запуск: deploy/sync.sh, он собирает и образ домашнего эфира.
 name: neirogonek-home
 services:
+  # Тот же образ, что на сервере, но с домашними данными и открыт для домашней сети: http://localhost:2028/tv
+  app:
+    image: neirogonek-home-app
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    # Своя сеть скрыла бы домашний адрес, он нужен для кода на экране
+    network_mode: host
+    environment:
+      VOICE_URL: http://127.0.0.1:2033
+    volumes:
+      - ../data:/data
+      - /etc/localtime:/etc/localtime:ro
+      - cache:/cache
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    logging:
+      options: { max-size: 10m, max-file: "3" }
   voice:
     build: ../tools/voice
     restart: unless-stopped
@@ -42,3 +63,4 @@ services:
       options: { max-size: 10m, max-file: "3" }
 volumes:
   stt:
+  cache:

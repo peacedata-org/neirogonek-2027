@@ -1,21 +1,26 @@
 #!/bin/sh
-# Домашний компьютер и сервер одной командой. У каждого файла один хозяин, поэтому затирать друг друга им нечем.
+# Домашний компьютер и сервер одной командой. После пуша в main запускается сам, см. deploy/on-push.sh.
+# У каждого файла один хозяин, поэтому затирать друг друга им нечем:
 #   домой:     комнаты, память и настройки сервера, копией с датой в data/server
-#   на сервер: песни эфира со словами, озвученные реплики, потом код, если он изменился
+#   на сервер: песни эфира со словами, озвученные реплики
+#   туда и туда: код из origin/main, если он изменился
 # ./deploy/sync.sh        всё
-# ./deploy/sync.sh copy   только копия домой: эфир на сервере не прерывается
+# ./deploy/sync.sh copy   только копия домой: эфир нигде не прерывается
 set -eu
 cd "$(dirname "$0")/.."
 far=neirogonek:/srv/neirogonek/data
 near=$PWD/data
+mkdir -p "$near/server"
+chmod 700 "$near/server"
+# Второй запуск ждёт первого
+exec 9>"$near/server/.lock"
+flock 9
 
 echo "1. Копия с сервера"
 # Базу снимаем её же средствами: простой файл посреди записи мог бы оказаться битым
 ssh neirogonek 'cd /srv/neirogonek/src/deploy && rm -f ../../data/copy.db && docker compose exec -T app bun -e "
   import { Database } from \"bun:sqlite\";
   new Database(\"/data/show.db\", { readonly: true }).run(\"VACUUM INTO \x27/data/copy.db\x27\");"'
-mkdir -p "$near/server"
-chmod 700 "$near/server"
 last=$(ls -1d "$near"/server/20* 2>/dev/null | tail -1)
 new=$near/server/$(date +%Y-%m-%d_%H-%M-%S)
 # Незаконченная копия носит другое имя, за готовую её не примем. Что не изменилось, второй раз места не занимает
@@ -27,31 +32,44 @@ ls -1d "$near"/server/20* | head -n -30 | while read -r old; do rm -rf "$old"; d
 echo "   $new, комнат: $(ls "$new/rooms" | wc -l)"
 [ "${1:-}" = copy ] && exit
 
-echo "2. Реплики Аркадия"
-voice=http://127.0.0.1:2033
-if curl -fs -m 3 --noproxy '*' "$voice/health" >/dev/null; then
-  VOICE_URL=$voice bun app/server/record.ts || echo "   Озвучили не всё, остальное в следующий раз"
-else
-  echo "   Голос выключен, новые реплики не озвучены: docker compose -f deploy/home.yaml up -d"
-fi
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+deploy/stage.sh "$stage"
+export SHOW_DATA="$near"
 
-echo "3. Песни и реплики на сервер"
-list=$(mktemp)
-trap 'rm -f "$list"' EXIT
-bun -e '
-  const { loadSongs } = await import(`${process.cwd()}/app/server/songs.ts`);
+echo "2. Песни на сервер"
+STAGE=$stage bun -e '
+  const { loadSongs } = await import(`${process.env.STAGE}/app/server/songs.ts`);
   const { existsSync } = await import("node:fs");
-  const files = (await loadSongs("data")).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`]);
-  await Bun.write(process.argv[1], [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`data/${f}`)).join("\n"));
-' "$list"
-rsync -a --partial --stats --files-from="$list" "$near/" "$far/" | grep "files transferred"
-[ -d "$near/phrases" ] && rsync -a --delete "$near/phrases/" "$far/phrases/"
+  const data = process.env.SHOW_DATA;
+  const files = (await loadSongs(data)).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`]);
+  await Bun.write(`${process.env.STAGE}/files`, [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`${data}/${f}`)).join("\n"));
+'
+rsync -a --partial --stats --files-from="$stage/files" "$near/" "$far/" | grep "files transferred"
+rm "$stage/files"
 
-echo "4. Код"
-songs() { cat tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.json | sha256sum; }
-there=$(ssh neirogonek 'cd /srv/neirogonek/src/ && cat tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.json | sha256sum')
-if [ -n "$(git tag --points-at HEAD 'v*')" ] && [ "$(songs)" = "$there" ]; then
-  echo "   На сервере уже последняя версия, не перезапускаю"
+echo "3. Код на сервере"
+songs() { cat playlist.json index.html tags.json | sha256sum; }
+there=$(ssh neirogonek 'cd /srv/neirogonek/src/tools/playlist && cat playlist.json index.html tags.json | sha256sum')
+if [ -n "$(git tag --points-at origin/main 'v*')" ] && [ "$(cd "$stage/tools/playlist" && songs)" = "$there" ]; then
+  echo "   Уже последняя версия, не перезапускаю"
 else
-  ./deploy/push.sh
+  deploy/push.sh
 fi
+
+echo "4. Код дома"
+# Если образ не изменился, контейнер продолжает работать как был
+docker build -q -f "$stage/deploy/Dockerfile" -t neirogonek-home-app "$stage" >/dev/null
+docker compose -f deploy/home.yaml up -d --no-build app 2>&1 | tail -1
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --noproxy '*' -o /dev/null http://127.0.0.1:2028/tv && echo "   http://localhost:2028/tv"
+
+# В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
+echo "5. Реплики Аркадия"
+docker compose -f deploy/home.yaml up -d voice stt 2>&1 | grep -iE "error|recreated" || true
+voice=http://127.0.0.1:2033
+if curl -fsS --retry 20 --retry-delay 3 --retry-all-errors --noproxy '*' "$voice/health" -o /dev/null 2>/dev/null; then
+  VOICE_URL=$voice bun "$stage/app/server/record.ts" || echo "   Озвучили не всё, остальное в следующий раз"
+else
+  echo "   Голос не отвечает, новые реплики не озвучены"
+fi
+[ ! -d "$near/phrases" ] || rsync -a --delete "$near/phrases/" "$far/phrases/"
