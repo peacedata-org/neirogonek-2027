@@ -27,3 +27,18 @@ test("факты в комнате не повторяются, пока не к
     rmSync(dir, { recursive: true });
   }
 });
+
+test("письмо в редакцию звучит в комнате один раз", () => {
+  const dir = mkdtempSync(`${tmpdir()}/trivia-`);
+  try {
+    const t = new Trivia(`${dir}/show.db`, FACTS);
+    expect(t.fresh("дом", "песня", null)).toBeNull();
+    expect(t.fresh("дом", "песня", "Пишет Тамара")).toBe("Пишет Тамара");
+    t.told("дом", "песня", "Пишет Тамара");
+    expect(t.fresh("дом", "песня", "Пишет Тамара")).toBeNull();
+    expect(t.fresh("дача", "песня", "Пишет Тамара")).toBe("Пишет Тамара");
+    expect(["а", "б", "в", "г"]).toContain(t.pick("дом", "песня")!); // письмо за факт не считается
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});

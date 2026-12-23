@@ -5,6 +5,7 @@ import { TILES } from "../tiles.ts";
 import { type Question, type Quiz, reaction, type Saved, speech, verdict } from "./game.ts";
 import { GRUMBLES } from "./gate.ts";
 import { HELLOS, TIRED } from "./hello.ts";
+import { mail } from "./letters.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
 
@@ -36,6 +37,7 @@ export function phrases(quiz: Quiz): string[] {
     ...EVE_LINES,
     ...HELLOS,
     ...TIRED,
+    ...mail(),
     ...Object.values(GRUMBLES).flat(),
   ];
   out.push(...TILES.map((t) => t.line), ...LESSONS.map((l) => l.say));

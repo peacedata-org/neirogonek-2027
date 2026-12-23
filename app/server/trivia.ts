@@ -36,6 +36,12 @@ export class Trivia {
     return fresh[Math.floor(random() * fresh.length)] ?? told.find((x) => all.includes(x)) ?? null;
   }
 
+  /** Текст, если в этой комнате он ещё не звучал */
+  fresh(room: string, song: string, text: string | null) {
+    const q = this.db.query("SELECT 1 FROM told WHERE room = ? AND song = ? AND fact = ?");
+    return text && !q.get(room, song, text) ? text : null;
+  }
+
   told(room: string, song: string, fact: string) {
     this.db.query("INSERT OR REPLACE INTO told VALUES (?, ?, ?, ?)").run(room, song, fact, Date.now());
   }

@@ -14,7 +14,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /usr/local/bin/
 ENV TZ=Europe/Moscow SHOW_DATA=/data HOME=/cache UV_CACHE_DIR=/cache/uv UV_PYTHON_PREFERENCE=only-system
 WORKDIR /src/app
 # version кладёт stage.sh, без неё образ тоже собирается
-COPY app/package.json app/*.ts app/facts.json app/version* ./
+COPY app/package.json app/*.ts app/facts.json app/letters.json app/version* ./
 COPY app/server ./server
 COPY app/web/art ./web/art
 COPY app/web/guide ./web/guide

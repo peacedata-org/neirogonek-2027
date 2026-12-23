@@ -21,6 +21,7 @@ import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
+import { letter, postman } from "./letters.ts";
 import { LIMITS, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
@@ -760,15 +761,18 @@ class Room {
     for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.id, s.id);
     this.line = { pair, text: "", facts };
     const news = await this.parts.news.between(this.breaks);
+    // Письмо на бис не читаем. Модель молчит: тоже выручает почта
+    const mail = this.trivia.fresh(this.id, between.next.id, letter(between.next.id));
     const own =
-      news || !this.allowed()
+      news || (mail && postman(this.breaks)) || !this.allowed()
         ? null
         : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
     const spoken = news
       ? `Новости между песнями. ${news} А дальше в эфире ${called(between.next)}.`
-      : (own ?? plain(between));
+      : (own ?? mail ?? plain(between));
     if (news && this.line.pair === pair) this.line.news = news;
-    if (!own && this.line.pair === pair) this.line.facts = {}; // в запасной фразе фактов нет
+    // Прозвучит не факт, а письмо: его и запомним
+    if (!own && this.line.pair === pair) this.line.facts = mail && !news ? { [between.next.id]: mail } : {};
     await this.voice.say(spoken);
     const text = readable(spoken);
     if (this.line.pair !== pair) return;
