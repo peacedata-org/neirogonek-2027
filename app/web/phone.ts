@@ -120,14 +120,21 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     },
     true,
   );
-  $("begin").onclick = () => {
-    screen()?.unlock();
+  /** Нажали раньше, чем появилась связь: начнём, как только она будет */
+  let wish = false;
+  function begin() {
     const s = state();
-    if (!s?.on) {
+    wish = !s;
+    if (s && !s.on) {
       act("ok");
       open("screen");
-    } else if (s.paused) act("play");
-    veil.hidden = true;
+    } else if (s?.paused) act("play");
+  }
+  $("begin").onclick = () => {
+    screen()?.unlock();
+    begin();
+    drawVeil();
+    if (!wish) veil.hidden = true;
   };
   let full = false;
   function drawVeil() {
@@ -135,10 +142,11 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
     const x = screen();
     const need = !s?.on || (!unlocked && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
-    $("begin").lastElementChild!.textContent = s?.on ? "Продолжить" : "Включить эфир";
-    ($("begin") as HTMLButtonElement).disabled = !x || !s;
+    $("begin").lastElementChild!.textContent = wish ? "Включаю…" : s?.on ? "Продолжить" : "Включить эфир";
+    ($("begin") as HTMLButtonElement).disabled = !x || wish;
     veil.lastElementChild!.textContent = s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час";
   }
+  drawVeil();
   setInterval(() => document.hidden || drawVeil(), 500);
 
   // Кнопки поверх кадра: показываются по касанию и прячутся сами
@@ -295,6 +303,7 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
       const part = (v: View | null) => (v?.mode === "game" ? v.game?.name : v?.mode === "story" ? v.story?.name : "");
       if (part(p) && old && part(p) !== part(old) && !$("home").hidden) open("screen");
       document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
+      if (wish) begin();
       drawRead(p);
       drawVeil();
       back(p);

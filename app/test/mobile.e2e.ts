@@ -293,6 +293,19 @@ async function iphone() {
 }
 
 /** Лендинг ведёт в подходящий режим */
+/** Мобильный интернет: на кнопку нажимают раньше, чем пульт дозвонился до сервера */
+async function hasty() {
+  const page = await phone(390, 780);
+  await page.routeWebSocket(/live\?me=/, async (ws) => {
+    await wait(1500);
+    ws.connectToServer();
+  });
+  await begin(page);
+  check("медленная связь: кнопка отвечает сразу", await page.locator("#begin", { hasText: "Включаю" }).isVisible());
+  await page.locator("#veil").waitFor({ state: "hidden" });
+  await wait(4000);
+  check("медленная связь: эфир начался с первого нажатия", !(await look(page)).paused);
+}
 async function landing() {
   const page = await phone(360, 664);
   await page.goto(`${base}/`);
@@ -316,7 +329,7 @@ async function landing() {
   );
 }
 
-const parts = { evening1, games, guests, scan, iphone, landing };
+const parts = { evening1, games, guests, scan, iphone, hasty, landing };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
