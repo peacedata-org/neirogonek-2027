@@ -17,7 +17,7 @@ import priceSay from "./hello/say-price.mp3";
 import faqSay from "./hello/say-faq.mp3";
 import { arrows } from "./arrows.ts";
 import { came } from "./beat.ts";
-import { consent } from "./consent.ts";
+import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
@@ -231,6 +231,7 @@ $("go").onclick = () => {
   $("start").click();
 };
 $("start").onclick = () => {
+  goal("start");
   wake();
   // Нажали раньше, чем телевизор загрузился: включим эфир за гостя
   const wait = setInterval(() => {
@@ -423,6 +424,11 @@ if (!telly && pocket.matches) {
 toons();
 came();
 if (!telly) consent();
+// Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
+addEventListener("click", (e) => {
+  const a = (e.target as Element).closest<HTMLAnchorElement>("a");
+  if (a && ["/pc", "/tv", "/m"].includes(a.getAttribute("href")!)) goal("air");
+});
 if (!telly)
   snowfall(
     $("snowfall"),
