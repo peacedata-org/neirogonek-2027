@@ -151,7 +151,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
     if (wide && !box) {
       box = make("eve", tv);
       box.innerHTML = HTML;
-      for (const e of [...box.querySelectorAll("i")])
+      for (const e of box.querySelectorAll("i"))
         e.innerHTML = `<svg viewBox="-100 -100 200 200" aria-hidden="true">${RAYS}</svg>`;
       box.getBoundingClientRect();
       box.classList.add("on");
