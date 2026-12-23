@@ -39,7 +39,7 @@ try {
   const code = tv.locator("#hello .qr");
   const lost = await phone();
   check("пульт на связи, код спрятан", !(await code.isVisible()));
-  await tv.keyboard.press("ArrowDown");
+  await tv.keyboard.press("ArrowRight");
   await tv.screenshot({ path: `${shots}/pair-hello.png` });
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(300);

@@ -40,13 +40,24 @@ try {
   check("экран занят: второму свой вечер", (await room(other)) !== evening);
   for (const d of `${code}${pin === "0000" ? "1111" : "0000"}`) await other.keyboard.press(d);
   await wait(500);
-  const grumble = await other.locator("#hello small").innerText();
+  const grumble = await other.locator("#refusal").innerText();
   check(`неверный пароль: ${grumble}`, /^(Мимо|Не подошло)/.test(grumble));
   await other.screenshot({ path: `${shots}/evening-miss.png` });
   for (const d of code + pin.slice(0, 2)) await other.keyboard.press(d);
   await other.screenshot({ path: `${shots}/evening-type.png` });
   await first.context().close();
-  for (const d of pin.slice(2)) await other.keyboard.press(d);
+  // Последние две цифры стрелками: на пульте телевизора цифр может не быть
+  for (const d of pin.slice(2)) {
+    const to = "1234567890".indexOf(d);
+    const at = () =>
+      other.evaluate(() => [...document.querySelectorAll("#keys button")].findIndex((x) => x.className === "on"));
+    for (let i = 0; i < 9 && (await at()) !== to; i++) {
+      const from = await at();
+      const down = Math.floor(to / 6) - Math.floor(from / 6);
+      await other.keyboard.press(down ? (down > 0 ? "ArrowDown" : "ArrowUp") : to > from ? "ArrowRight" : "ArrowLeft");
+    }
+    await other.keyboard.press("Enter");
+  }
   await wait(1800);
   check(
     "по коду открылся прошлый вечер",

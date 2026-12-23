@@ -516,7 +516,7 @@ body {
 }
 #code b {
   display: block;
-  font-size: 3.4rem;
+  font-size: 2.9rem;
   line-height: 1.1;
   margin-bottom: 1.4rem;
 }
@@ -531,7 +531,9 @@ body {
   text-align: left;
 }
 #code small {
+  display: block;
   font-size: 1.7rem;
+  line-height: 1.45;
 }
 #now {
   left: 2.2rem;
@@ -1583,4 +1585,77 @@ body {
 #ways .on {
   background: var(--cream);
   color: #241703;
+}
+/* Вернуться в другой вечер: код набирают стрелками, цифр на пульте может не быть */
+#enter {
+  display: none;
+  left: 39%;
+  top: 40.6rem;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: 1.8rem;
+  white-space: nowrap;
+}
+.idle #enter {
+  display: block;
+}
+#pad {
+  left: 18rem;
+  top: 7rem;
+  width: 64rem;
+  z-index: 13;
+  display: none;
+  background: #fff3d9;
+  color: #241703;
+  border-radius: 1.6rem;
+  padding: 2rem 2.6rem 2.6rem;
+  text-align: center;
+  font-size: 1.9rem;
+  box-shadow: 0 0 0 0.6rem var(--gold);
+}
+#pad.on {
+  display: block;
+}
+#pad > b {
+  font-size: 3.4rem;
+}
+#pad p {
+  margin: 0.6rem 0 0;
+}
+#slots {
+  margin-top: 1.4rem;
+  font-size: 4.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+#slots span + span {
+  margin-left: 3rem;
+}
+#pad #refusal {
+  min-height: 2.6rem;
+  font-weight: 700;
+  color: #a3182a;
+}
+#keys {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+#keys button {
+  height: 6rem;
+  padding: 0;
+  background: #1d3866;
+  color: #fff3d9;
+  font-size: 2.8rem;
+}
+#keys button:last-child {
+  font-size: 1.9rem;
+}
+#keys .on {
+  background: var(--gold);
+  color: #241703;
+  box-shadow: 0 0 0 0.35rem #241703;
 }

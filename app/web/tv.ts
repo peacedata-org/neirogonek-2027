@@ -74,6 +74,7 @@ function type(digit: string) {
   refusal = "";
   drawTyped();
   if (typed.length < 10) return;
+  padAt = 0;
   const [code, pin] = [typed.slice(0, 6), typed.slice(6)];
   fetch("/evening", { method: "POST", body: JSON.stringify({ code, pin, me: room }) })
     .then((r) => r.json())
@@ -89,14 +90,64 @@ function type(digit: string) {
     })
     .catch(() => {
       typed = "";
-      if (S) show(S);
+      refusal = "Нет связи, попробуйте ещё раз";
+      drawTyped();
     });
 }
-function drawTyped() {
-  const dots = (from: number, n: number) => `${typed.slice(from, from + n)}${"·".repeat(from + n)}`.slice(0, n);
-  const pin = typed.length < 6 ? "" : `   пароль: ${dots(6, 4)}`;
-  child("hello", 1).children[1]!.textContent = refusal || `Код вечера: ${dots(0, 6)}${pin}`;
+/** Кнопки для набора: на многих пультах телевизора цифр нет, их выбирают стрелками */
+const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", "Закрыть"];
+const ROW = 6;
+let padAt = 0;
+const padOpen = () => $("pad").classList.contains("on");
+function openPad(on: boolean) {
+  typed = refusal = "";
+  padAt = 0;
+  $("pad").classList.toggle("on", on);
+  if (on) drawTyped();
 }
+function drawTyped() {
+  const dots = (from: number, n: number) => `${typed.slice(from, from + n)}${"·".repeat(n)}`.slice(0, n);
+  write(child("slots", 0), `${dots(0, 3)} ${dots(3, 3)}`);
+  write(child("slots", 1), `пароль ${dots(6, 4)}`);
+  write($("refusal"), refusal);
+  [...$("keys").children].forEach((e, i) => e.classList.toggle("on", i === padAt));
+}
+function pressPad(i: number) {
+  padAt = i;
+  const key = PAD[i]!;
+  if (key === "Закрыть") return openPad(false);
+  if (key !== "⌫") return typed.length < 10 ? type(key) : undefined;
+  typed = typed.slice(0, -1);
+  drawTyped();
+}
+/** Пока открыт набор кода, пульт телевизора управляет только им */
+function padKey(key: string) {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -ROW, ArrowDown: ROW }[key];
+  if (step) {
+    const to = padAt + step;
+    const flat = Math.abs(step) === 1;
+    if (to >= 0 && to < PAD.length && (!flat || Math.floor(to / ROW) === Math.floor(padAt / ROW))) padAt = to;
+    drawTyped();
+  } else if (/^\d$/.test(key)) pressPad(PAD.indexOf(key));
+  else if (key === "Enter") pressPad(padAt);
+  else if (key === "Escape" || (key === "Backspace" && !typed)) openPad(false);
+  else if (key === "Backspace") pressPad(PAD.indexOf("⌫"));
+}
+PAD.forEach((x, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.tabIndex = -1;
+  b.textContent = x;
+  b.onclick = (e) => {
+    e.stopPropagation();
+    pressPad(i);
+  };
+  $("keys").append(b);
+});
+$("enter").onclick = (e) => {
+  e.stopPropagation();
+  openPad(true);
+};
 
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
@@ -113,8 +164,10 @@ const post = live(
 const act = (a: string, x?: string | number) => post({ do: { a, x } });
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
 const pc = location.pathname === "/pc";
-if (demo) $("ways").remove();
-else for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
+if (demo) {
+  $("ways").remove();
+  $("enter").remove();
+} else for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
 if (!pc) for (const b of all("#big, #again, #again2, #full")) b.textContent = b.textContent!.replace(/ \(.\)$/, "");
 const child = (id: string, k: number) => $(id).children[k] as HTMLElement;
 /** Меняет текст, только если он другой: лишняя запись заставляет браузер перерисовывать. */
@@ -549,19 +602,18 @@ function show(p: View) {
   // Невидимые пробелы: длинный адрес переносится по точкам
   const address = `${p.home ?? location.host}/remote`.replace(".dorblu", ".\u200bdorblu").replace("/", "\u200b/");
   for (const e of all(".codes")) write(e, codes);
-  if (typed || refusal) drawTyped();
-  else
-    text!.textContent = ready
-      ? demo
-        ? "Нажмите на нём «Окей»"
-        : "Нажмите «Окей», и начнём"
-      : seen
-        ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или наберите код и пароль вечера цифрами"
-        : p.home
-          ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
-          : pc
-            ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
-            : `Наведите камеру или откройте на телефоне ${address}`;
+  if (old && !old.on && p.on) openPad(false);
+  text!.textContent = ready
+    ? demo
+      ? "Нажмите на нём «Окей»"
+      : "Нажмите «Окей», и начнём"
+    : seen
+      ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или нажмите ▼ и введите код вечера"
+      : p.home
+        ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
+        : pc
+          ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
+          : `Наведите камеру или откройте на телефоне ${address}`;
   $("code").classList.toggle("on", p.on && p.qr);
   $("learn").classList.toggle("on", p.sel === TILES.length);
   $("pair").classList.toggle("on", p.sel === TILES.length + 1);
@@ -967,7 +1019,15 @@ onkeyup = (e) => {
 onkeydown = (e) => {
   moment.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (padOpen()) {
+    e.preventDefault();
+    return padKey(e.key);
+  }
   if (e.code === "KeyF") return void fullscreen();
+  if (S && S.on && S.qr && e.key === "ArrowDown" && !demo) {
+    e.preventDefault();
+    return openPad(true);
+  }
   if (S && !S.on) {
     const ready = $("hello").classList.contains("ready");
     if (e.key.startsWith("Arrow")) {
@@ -976,9 +1036,13 @@ onkeydown = (e) => {
         void fullscreen();
         return void act("guide");
       }
+      if (e.key === "ArrowDown") return demo ? undefined : openPad(true);
       return focusAgain(ready && !again);
     }
-    if (/^\d$/.test(e.key) && !demo) return type(e.key);
+    if (/^\d$/.test(e.key) && !demo) {
+      openPad(true);
+      return padKey(e.key);
+    }
     if (e.key === "Enter" && again) {
       e.preventDefault();
       return void act("qr");
