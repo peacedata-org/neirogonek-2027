@@ -1532,6 +1532,24 @@ footer img {
     zoom: 0.75;
     --side: 372px;
   }
+  .bar {
+    padding-top: 54px;
+  }
+  .hero {
+    padding-top: 6px;
+  }
+  .lead {
+    row-gap: 10px;
+  }
+  .logo {
+    width: 520px;
+  }
+  .lead .with {
+    font-size: 36px;
+  }
+  .pitch {
+    gap: 10px;
+  }
 }
 /* Телевизор: слабый, управляется стрелками. Лишнее движение убираем, выбранное обводим крупно */
 .telly #snowfall {
@@ -1539,6 +1557,7 @@ footer img {
 }
 .telly .garland i,
 .telly .cheer .like,
+.telly .host .head,
 .telly .dorblu .wave-hand {
   animation: none;
 }

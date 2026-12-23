@@ -166,6 +166,8 @@ function place() {
   const pulled = remote.classList.contains("open");
   const mini = wide.matches ? live && !near && !dismissed : pulled;
   $("screen").classList.toggle("mini", mini);
+  // Телевизору тяжело рисовать эфир, которого не видно
+  if (telly && tv) tv.style.visibility = near || mini ? "" : "hidden";
 }
 function wake() {
   if (tv) return;
