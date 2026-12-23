@@ -109,6 +109,22 @@ async function evening1() {
   await wait(1500);
   const c = await look(page);
   check("вернулись: играет с того же места", !c.paused && c.t >= b.t && c.t < b.t + 3 && (await locks(page)) === 1);
+  // Окошко: телефон ушёл в другую программу, а клип идёт. В безголовом Chrome окошко есть
+  await page.locator("#tap").tap();
+  await page.locator("#small").tap();
+  await wait(700);
+  const boxed = () => air(page).evaluate(() => !!document.pictureInPictureElement);
+  if (await boxed()) {
+    await away(page, true);
+    await wait(900);
+    check("окошко: ушли со страницы, клип идёт", !(await look(page)).paused);
+    await air(page).evaluate(() => document.exitPictureInPicture());
+    await wait(900);
+    check("окошко закрыли: эфир ждёт", (await look(page)).paused);
+    await away(page, false);
+    await wait(900);
+    check("окошко: вернулись, эфир идёт", !(await look(page)).paused && !(await boxed()));
+  } else console.log("  ?? окошко в этом браузере не открылось:", await page.locator("#toast").textContent());
   await page.locator("#hold").tap();
   await wait(400);
   await away(page, true);

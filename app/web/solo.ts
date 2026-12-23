@@ -28,8 +28,35 @@ export type Screen = {
   fixed: boolean;
   /** Песня сейчас без звука на самом деле, а не по расчёту эфира */
   silent: () => boolean;
+  /** Клип в окошке поверх других программ. can: телефон это умеет */
+  small: { can: boolean; on: () => boolean; set: (on: boolean) => Promise<void> };
 };
 export type Solo = ReturnType<typeof mount>;
+
+/** У Safari на iPhone окошко называется по-своему */
+type SafariVideo = HTMLVideoElement & {
+  webkitSupportsPresentationMode?: (mode: string) => boolean;
+  webkitSetPresentationMode?: (mode: string) => void;
+  webkitPresentationMode?: string;
+};
+const PIP = "picture-in-picture";
+function makeSmall(video: SafariVideo): Screen["small"] {
+  const safari = !document.pictureInPictureEnabled && !!video.webkitSupportsPresentationMode?.(PIP);
+  const on = () => (safari ? video.webkitPresentationMode === PIP : document.pictureInPictureElement === video);
+  const changed = () => parent.postMessage("small", location.origin);
+  for (const x of ["enterpictureinpicture", "leavepictureinpicture", "webkitpresentationmodechanged"])
+    video.addEventListener(x, changed);
+  return {
+    can: safari || document.pictureInPictureEnabled,
+    on,
+    async set(want) {
+      if (want === on()) return;
+      if (safari) video.webkitSetPresentationMode!(want ? PIP : "inline");
+      else if (want) await video.requestPictureInPicture();
+      else await document.exitPictureInPicture();
+    },
+  };
+}
 
 /** Тишина в пять сотых секунды: ею отпираем голос Аркадия */
 const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA${"gICA".repeat(133)}`;
@@ -129,9 +156,22 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
       act(a);
     });
 
+  const small = makeSmall(video);
+  /** В играх клип бывает подсказкой или ответом: в окошке ему не место */
+  const plain = (s: View | null) => s?.mode === "clip" || s?.mode === "studio" || s?.mode === "rest";
+  try {
+    // Новый Chrome сам предлагает окошко, когда уходят со страницы
+    media?.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => {
+      if (plain(state())) void small.set(true).catch(() => {});
+    });
+  } catch {
+    // остальные такого действия не знают
+  }
+
   let unlocked = false;
   const screen: Screen = {
     fixed,
+    small,
     silent: () => real.get!.call(video) as boolean,
     unlock() {
       if (!unlocked) {
@@ -165,6 +205,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
     show(p: View) {
       if (!ready) parent.postMessage("ready", location.origin);
       ready = true;
+      if (small.on() && !plain(p)) void small.set(false).catch(() => {});
       if (!media || song === p.song.id) return;
       song = p.song.id;
       media.metadata = new MediaMetadata({ title: p.song.title, artist: p.song.artist, album: "Нейрогонёк" });
