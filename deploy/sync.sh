@@ -18,9 +18,10 @@ flock 9
 
 echo "1. Копия с сервера"
 # Базу снимаем её же средствами: простой файл посреди записи мог бы оказаться битым
-ssh neirogonek 'cd /srv/neirogonek/src/deploy && rm -f ../../data/copy.db && docker compose exec -T app bun -e "
-  import { Database } from \"bun:sqlite\";
-  new Database(\"/data/show.db\", { readonly: true }).run(\"VACUUM INTO \x27/data/copy.db\x27\");"'
+# Приложение упало: снимаем разовым контейнером, иначе исправление не выложить
+ssh neirogonek 'cd /srv/neirogonek/src/deploy && rm -f ../../data/copy.db
+  save="import { Database } from \"bun:sqlite\"; new Database(\"/data/show.db\", { readonly: true }).run(\"VACUUM INTO \x27/data/copy.db\x27\")"
+  docker compose exec -T app bun -e "$save" || docker compose run --rm --no-deps -T app bun -e "$save"'
 last=$(ls -1d "$near"/server/20* 2>/dev/null | tail -1)
 new=$near/server/$(date +%Y-%m-%d_%H-%M-%S)
 # Незаконченная копия носит другое имя, за готовую её не примем. Что не изменилось, второй раз места не занимает
