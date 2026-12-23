@@ -674,6 +674,7 @@ function show(p: View) {
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
   if (old && !old.on && p.on) playIdent();
+  stay();
   // На «На ТВ» музыка уходит за три секунды и так же мягко возвращается
   if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
   const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn : p.intro);
@@ -1097,7 +1098,18 @@ function unblock() {
   run();
   return true;
 }
+/** «Назад» на многих телевизорах не клавиша, а «прошлая страница»: ушли бы с эфира посреди песни.
+ *  Держим в истории свою ступеньку. До начала вечера уйти можно, а на компьютере это обычная кнопка браузера */
+function stay() {
+  if (S?.on && !demo && !inPhone && !pc && history.state !== "эфир") history.pushState("эфир", "");
+}
+onpopstate = () => {
+  if (!S?.on || history.state === "эфир") return;
+  stay();
+  dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+};
 onclick = () => {
+  stay();
   moment.poke();
   eve.poke();
   unblock();
@@ -1129,6 +1141,7 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
+  stay();
   moment.poke();
   eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
