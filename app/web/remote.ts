@@ -1,7 +1,7 @@
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { tourAt, tourEnd } from "./beat.ts";
-import { $, all, icon } from "./dom.ts";
+import { $, all, HEART, icon } from "./dom.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { paths } from "./paths.ts";
@@ -506,6 +506,11 @@ vol.onchange = () => act("vol", Number(vol.value));
 
 // Списки песен
 
+const TIPS: Record<Tab, string> = {
+  up: "Сердечко: сыграет пораньше. Смахните песню вбок, и она уйдёт в конец очереди",
+  all: "Песня: в очередь. Сердечко: пораньше. Стрелка: включить сейчас",
+  hist: "Песня: в очередь. Сердечко: любимая. Стрелка: включить сейчас",
+};
 const plain = (t: string) => t.toLowerCase().replaceAll("ё", "е");
 function listed(p: View): { song: Brief; time?: string }[] {
   const get = (id: string, time?: string) => {
@@ -545,13 +550,15 @@ function slide(change: () => void) {
     e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
   }
 }
+/** Песню тянут пальцем: список под ним не перерисовываем */
+let held: HTMLElement | null = null;
 function drawList() {
-  if (!S) return;
+  if (!S || held) return;
   const p = S;
   const queue = p.up.slice(0, p.q);
   const list = listed(p);
   const empty = tab === "hist" ? "Здесь появятся сыгранные песни" : "Ничего не нашлось";
-  $("tip").textContent = list.length ? "Песня: в очередь. Стрелка: включить сейчас" : empty;
+  $("tip").textContent = list.length ? TIPS[tab] : empty;
   const rows = list.map(({ song, time }) => {
     const k = queue.indexOf(song.id);
     const on = p.song.id === song.id && tab !== "hist";
@@ -565,7 +572,14 @@ function drawList() {
     const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
     note.textContent = on ? "Сейчас играет" : prefix + song.artist;
     main.append(title, note);
-    row.append(main);
+    const loved = p.loved.includes(song.id);
+    const like = button(`${loved ? "Убрать сердечко" : "Поставить пораньше"}: ${song.title}`, () =>
+      act("love", song.id),
+    );
+    like.className = "heart";
+    like.ariaPressed = String(loved);
+    like.innerHTML = icon(HEART);
+    row.append(main, like);
     if (on) return row;
     const drop = k >= 0 && tab === "up";
     const side = drop
@@ -578,6 +592,67 @@ function drawList() {
   slide(() => $("list").replaceChildren(...rows));
 }
 $("find").oninput = drawList;
+
+/** Свайп по песне в «Маршруте» уносит её в самый конец очереди */
+const FAR = 90;
+let grip: { row: HTMLElement; id: number; x: number; y: number } | null = null;
+let swiped = 0;
+const list = $("list");
+const pull = (row: HTMLElement, by: number) => {
+  row.style.transform = by ? `translateX(${by}px)` : "";
+  row.classList.toggle("far", Math.abs(by) > FAR);
+};
+function release(gone: boolean) {
+  const row = held;
+  grip = null;
+  held = null;
+  if (!row) return;
+  swiped = Date.now();
+  const by = new DOMMatrix(getComputedStyle(row).transform).m41;
+  const to = gone && Math.abs(by) > FAR ? Math.sign(by) * innerWidth : 0;
+  const { id = "" } = row.dataset;
+  pull(row, 0);
+  const move = row.animate([{ transform: `translateX(${by}px)` }, { transform: `translateX(${to}px)` }], {
+    duration: calm.matches ? 0 : 180,
+    easing: "ease-out",
+    fill: to ? "forwards" : "none",
+  });
+  if (!to) return drawList();
+  act("later", id);
+  $("undo").dataset.id = id;
+  $("undo").firstElementChild!.textContent = `«${songs.get(id)?.title}» теперь в конце очереди`;
+  $("undo").hidden = false;
+  clearTimeout(undoing);
+  undoing = setTimeout(() => ($("undo").hidden = true), 6000);
+  // Связь пропала, и песня осталась на месте: возвращаем строку
+  setTimeout(() => move.cancel(), 1500);
+}
+let undoing: ReturnType<typeof setTimeout> | undefined;
+$("undo").lastElementChild!.addEventListener("click", () => {
+  $("undo").hidden = true;
+  act("recall", $("undo").dataset.id);
+});
+list.addEventListener("pointerdown", (e) => {
+  const row = (e.target as Element).closest<HTMLElement>(".row");
+  if (tab === "up" && row && !row.classList.contains("on") && e.isPrimary && !e.button)
+    grip = { row, id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!grip || e.pointerId !== grip.id) return;
+  const by = e.clientX - grip.x;
+  if (!held) {
+    const down = Math.abs(e.clientY - grip.y);
+    if (down > 12 && down > Math.abs(by)) grip = null;
+    if (!grip || Math.abs(by) < 12) return;
+    held = grip.row;
+    list.setPointerCapture(e.pointerId);
+  }
+  pull(held, by);
+});
+window.addEventListener("pointerup", (e) => e.pointerId === grip?.id && release(true));
+window.addEventListener("pointercancel", (e) => e.pointerId === grip?.id && release(false));
+// Палец отпустили на кнопке: это был свайп, а не нажатие
+list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
 
 // Состояние эфира
 
@@ -766,7 +841,7 @@ function show(p: View) {
   for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k](p.parts?.[k]);
   for (const b of all("#ask button:not(#whisper)")) (b as HTMLButtonElement).disabled = p.thinking;
   for (const b of all("[data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
-  const key = (v: View) => [v.song.id, v.q, v.up, v.hist.length, v.asked?.length].join();
+  const key = (v: View) => [v.song.id, v.q, v.up, v.loved, v.hist.length, v.asked?.length].join();
   if (!old || key(old) !== key(p)) drawList();
   phone?.show(p, old);
   // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия

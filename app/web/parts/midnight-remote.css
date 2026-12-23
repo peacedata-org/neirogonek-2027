@@ -1,3 +1,53 @@
+/* Что будет в полночь: список, выбранное отмечено галочкой */
+#eve-remote .picks {
+  border-radius: 24px;
+  background: var(--tile);
+  overflow: hidden;
+}
+#eve-remote .picks button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 66px;
+  padding: 10px 18px;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+#eve-remote .picks button + button {
+  border-top: 1px solid var(--line);
+}
+#eve-remote .picks i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--mute);
+  color: transparent;
+}
+#eve-remote .picks [aria-pressed="true"] i {
+  box-shadow: none;
+  background: var(--gold);
+  color: #21201f;
+}
+#eve-remote .picks .ic {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+#eve-remote .picks b,
+#eve-remote .picks small {
+  display: block;
+}
+#eve-remote .picks small {
+  margin-top: 2px;
+  color: var(--dim);
+  font-weight: 400;
+}
 #eve-remote .wide,
 #eve-remote [data-k="try"] {
   margin-top: 8px;

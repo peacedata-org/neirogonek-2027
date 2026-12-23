@@ -123,6 +123,49 @@ describe("музыка", () => {
   });
 });
 
+describe("сердечки и свайп", () => {
+  const ahead = (s: Show) => s.view().up;
+  it("любимая встаёт за заказами и прежними любимыми", () => {
+    const s = start();
+    const [a, , b, c, d] = ahead(s) as [string, string, string, string, string];
+    s.do({ a: "add", x: d });
+    expect(s.do({ a: "love", x: c })).toBe(true);
+    s.do({ a: "love", x: b });
+    expect(ahead(s).slice(0, 4)).toEqual([d, c, b, a]);
+    s.do({ a: "love", x: c }); // погасили: место не меняется
+    expect(s.s.loved).toEqual([b]);
+    expect(ahead(s).slice(0, 4)).toEqual([d, c, b, a]);
+    s.do({ a: "shuffle" });
+    expect(ahead(s).slice(0, 2)).toEqual([d, b]);
+    expect(s.do({ a: "love", x: "чужая" })).toBe(false);
+  });
+  it("ту, что играет, можно отметить, и она не сдвинется", () => {
+    const s = start();
+    const { id } = s.cur;
+    const was = ahead(s);
+    s.do({ a: "love", x: id });
+    expect([s.cur.id, s.s.loved, ahead(s)]).toEqual([id, [id], was]);
+  });
+  it("свайп уносит в самый конец очереди, «Вернуть» ставит обратно", () => {
+    const s = start();
+    const was = ahead(s);
+    const [a, b] = was as [string, string];
+    s.do({ a: "add", x: b });
+    s.do({ a: "love", x: b });
+    expect(s.do({ a: "later", x: b })).toBe(true);
+    expect([s.s.q, s.s.loved, s.s.order.at(-1)]).toEqual([0, [], b]);
+    s.do({ a: "shuffle" });
+    expect(s.s.order.at(-1)).toBe(b); // перемешали, а она всё равно последняя
+    expect(s.do({ a: "recall", x: b })).toBe(true);
+    expect([s.s.q, s.s.loved, ahead(s)[0]]).toEqual([1, [b], b]);
+    expect(s.do({ a: "recall", x: b })).toBe(false);
+    expect(s.do({ a: "later", x: s.cur.id })).toBe(false);
+    s.do({ a: "later", x: a });
+    s.do({ a: "playNow", x: a });
+    expect(s.s.later).toEqual([]);
+  });
+});
+
 describe("перебивки", () => {
   const end = (s: Show, line: string | null = "Дальше песня") => s.report({ n: s.s.n, ended: true }, line);
   it("идут после первой песни, потом через две", () => {

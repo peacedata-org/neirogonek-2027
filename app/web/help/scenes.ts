@@ -2,7 +2,7 @@
  *  Пульт не нарисован: это страница /remote без её скрипта, поэтому он меняется вместе с настоящим. */
 import { TILES } from "../../tiles.ts";
 import { CHANNELS } from "../channels.ts";
-import { icon } from "../dom.ts";
+import { HEART, icon } from "../dom.ts";
 import { moodArt, MOODS } from "../moods.ts";
 import { mount as mountMidnight } from "../parts/midnight.ts";
 
@@ -76,7 +76,7 @@ class Pult {
           const [title, who] = SONGS[k]!;
           const side =
             note === "Сейчас играет" ? "" : `<button>${icon(note ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z")}</button>`;
-          return `<div class="row${note === "Сейчас играет" ? " on" : note ? " q" : ""}"><button><b>${title}</b><small>${note ?? who}</small></button>${side}</div>`;
+          return `<div class="row${note === "Сейчас играет" ? " on" : note ? " q" : ""}"><button><b>${title}</b><small>${note ?? who}</small></button><button class="heart" aria-pressed="false">${icon(HEART)}</button>${side}</div>`;
         })
         .join(""),
     );

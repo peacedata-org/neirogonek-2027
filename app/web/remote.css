@@ -1112,38 +1112,85 @@ input::placeholder {
   display: grid;
   gap: 4px;
 }
-/* Маршрут: песни как остановки */
+/* Песни: слева сердечко, свайп вбок уносит в конец очереди */
+#list {
+  overflow-x: clip;
+}
 .row {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px;
+  grid-template-columns: 44px minmax(0, 1fr) 54px;
   align-items: center;
+  touch-action: pan-y;
 }
 .row button {
+  grid-row: 1;
   background: none;
 }
 .row button:first-child {
-  position: relative;
+  grid-column: 2;
   text-align: left;
-  padding: 8px 6px 8px 30px;
+  padding: 8px 6px;
   font-weight: 400;
 }
-.row button:first-child::before {
-  content: "";
+.row .heart {
+  grid-column: 1;
+  height: 100%;
+  padding: 0;
+  color: var(--dim);
+}
+.row .heart[aria-pressed="true"] {
+  color: var(--red);
+}
+.row .heart[aria-pressed="true"] path {
+  fill: currentColor;
+}
+.row.q small {
+  color: var(--ink);
+}
+#list .row::before,
+#list .row::after {
+  content: "В конец очереди";
   position: absolute;
-  left: 6px;
   top: 50%;
-  margin-top: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--line);
+  right: calc(100% + 14px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dim);
 }
-.row.q button:first-child::before {
-  background: var(--red);
-  border-radius: 3px;
+#list .row::after {
+  right: auto;
+  left: calc(100% + 14px);
 }
-.row.on button:first-child::before {
-  background: var(--blue);
+#list .row.far::before,
+#list .row.far::after {
+  color: var(--gold);
+}
+#undo {
+  position: sticky;
+  z-index: 3;
+  bottom: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 8px 8px 8px 16px;
+  border-radius: 18px;
+  background: #fff3d9;
+  color: #21201f;
+  font-size: 15px;
+}
+#undo[hidden] {
+  display: none;
+}
+#undo button {
+  flex: none;
+  padding: 8px 16px;
+  background: #21201f;
+  color: #fff;
 }
 .row b,
 .row small {
@@ -1163,7 +1210,10 @@ input::placeholder {
   height: 22px;
 }
 .row.on {
-  grid-template-columns: 1fr;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.row.on b {
+  color: var(--blue);
 }
 /* Аркадий */
 #reply {
@@ -1403,8 +1453,8 @@ input::placeholder {
   color: #21201f;
 }
 .talk {
-  margin: 10px 8px 0;
-  border-radius: 30px;
+  margin: 10px 0 0;
+  border-radius: 24px;
   background: var(--tile);
 }
 .talk summary {
@@ -1505,10 +1555,10 @@ form.code input:first-child {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: calc(100% - 16px);
-  margin: 0 8px 8px;
+  width: 100%;
+  margin: 0 0 10px;
   padding: 8px 18px;
-  border-radius: 30px;
+  border-radius: 24px;
   text-align: left;
 }
 #teach small {

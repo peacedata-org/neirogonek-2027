@@ -28,6 +28,8 @@ type Saved = State & {
   since: number;
   /** Настройка плейлиста */
   taste: Taste;
+  /** Отложенные свайпом: стоят в самом конце очереди */
+  later: string[];
   /** Для какой части вечера сложена очередь */
   phase: Phase | null;
   game: SavedGame | null;
@@ -49,6 +51,8 @@ export type Between = { prev: Song; next: Song };
 type Random = () => number;
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
+/** Сколько сердечек помнит один вечер */
+const LOVED = 200;
 /** Сколько песен вперёд видно на пульте */
 const SHOWN = 40;
 
@@ -139,6 +143,8 @@ export class Show {
       used: [],
       own: [],
       mine: [],
+      loved: [],
+      later: [],
       eve: null,
       eveOff: 0,
       zoneFix: null,
@@ -176,7 +182,11 @@ export class Show {
   private hour = () => (Date.now() / 3_600_000 + this.zone / 60) % 24;
   private arrange(ids: string[]) {
     const songs = ids.map((id) => this.songs.get(id)!);
-    return makeOrder(songs, this.random, byDefault(this.s.taste) ? this.hour() : undefined);
+    const all = makeOrder(songs, this.random, byDefault(this.s.taste) ? this.hour() : undefined);
+    // Сначала любимые, отложенные в самом конце
+    const { loved, later } = this.s;
+    const rank = (id: string) => (later.includes(id) ? 2 : loved.includes(id) ? 0 : 1);
+    return [0, 1, 2].flatMap((r) => all.filter((id) => rank(id) === r));
   }
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
@@ -233,6 +243,7 @@ export class Show {
       mine: _m,
       taste: _t,
       phase: _h,
+      later: _l,
       eveOff: _e,
       zoneFix: _z,
       game,
@@ -294,6 +305,7 @@ export class Show {
     s.i = (s.i + d + s.order.length) % s.order.length;
     s.q = d > 0 ? Math.max(0, s.q - 1) : 0;
     if (d > 0) this.tune();
+    this.wake(this.cur.id);
     Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
   }
 
@@ -322,6 +334,28 @@ export class Show {
       s.order.push(song.id);
     }
     this.do({ a: "add", x: song.id });
+  }
+
+  /** Песню снова ждут: она больше не отложена */
+  private wake(id: string) {
+    const { s } = this;
+    if (s.later.includes(id)) s.later = s.later.filter((k) => k !== id);
+  }
+  /** Откуда свайпом унесли песню: пригодится для «Вернуть» */
+  private away = new Map<string, { far: number; ordered: boolean; loved: boolean }>();
+
+  /** Сердечко: песня встаёт сразу за заказами и прежними любимыми. Место уже сыгранной не меняем */
+  private love(id: string) {
+    const s = this.s;
+    if (s.loved.includes(id)) s.loved = s.loved.filter((k) => k !== id);
+    else {
+      this.wake(id);
+      let to = s.q + 1;
+      while (s.loved.includes(s.order[s.i + to]!)) to++;
+      s.loved = [...s.loved, id].slice(-LOVED);
+      if (s.order.indexOf(id) - s.i > to && this.fits(id)) this.move(id, to);
+    }
+    return true;
   }
 
   private queued(id: string) {
@@ -672,6 +706,7 @@ export class Show {
       }
       case "add":
         if (!other || this.queued(other)) return false;
+        this.wake(other);
         s.q++;
         this.move(other, s.q);
         return true;
@@ -681,6 +716,32 @@ export class Show {
         this.move(other, 1);
         this.jump(1);
         return true;
+      case "love":
+        return typeof x === "string" && this.songs.has(x) && this.love(x);
+      case "later": {
+        // Свайп: в самый конец очереди. Уже сыгранные там и стоят
+        const far = other ? s.order.indexOf(other) - s.i : 0;
+        if (!other || far < 1) return false;
+        const ordered = this.queued(other);
+        this.away.set(other, { far, ordered, loved: s.loved.includes(other) });
+        if (ordered) s.q--;
+        s.loved = s.loved.filter((id) => id !== other);
+        s.later = [...s.later.filter((id) => id !== other), other];
+        this.move(other, s.order.length);
+        this.tune();
+        return true;
+      }
+      case "recall": {
+        const was = other && s.later.includes(other) ? this.away.get(other) : undefined;
+        if (!other || !was) return false;
+        this.away.delete(other);
+        this.wake(other);
+        if (was.loved) s.loved = [...s.loved, other];
+        const to = was.ordered ? Math.min(was.far, s.q + 1) : Math.max(was.far, s.q + 1);
+        if (was.ordered) s.q++;
+        this.move(other, to);
+        return true;
+      }
       case "drop":
         if (!other || !this.queued(other)) return false;
         s.q--;

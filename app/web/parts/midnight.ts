@@ -3,11 +3,12 @@ import { type Choice, CHOICES, DEFAULT, NAMES, plan, sceneAt } from "../../serve
 import type { View } from "../../shared.ts";
 import { now } from "../time.ts";
 import { local, zone } from "../zone.ts";
+import { icon } from "../dom.ts";
 import "./midnight-remote.css";
 import { TOWER } from "./tower.ts";
 
 const ABOUT: Record<Choice, string> = {
-  bells: "Поздравит Аркадий, часы пробьют на экране",
+  bells: "Поздравит Аркадий, пробьют наши часы",
   show: "Аркадий, запись обращения, бой курантов",
   tv: "За 6 минут эфир сам замолчит",
 };
@@ -19,15 +20,15 @@ export const midnightOn = (p: View) =>
 
 export function mount(root: HTMLElement, act: (a: string, x?: string | number) => void) {
   root.id = "eve-remote";
-  root.innerHTML = `<h2 class="mem">В полночь</h2><div class="g picks"></div><p class="tip" role="status"></p>
+  root.innerHTML = `<h2 class="mem">В полночь</h2><div class="picks"></div><p class="tip" role="status"></p>
 <button class="wide" data-k="zone" hidden></button><button class="wide" data-k="off" hidden>Выйти из полуночи к музыке</button>
 <div class="g g2" data-k="try"><button>Репетиция целиком</button><button>Только куранты</button></div>`;
   const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
   const picks = CHOICES.map((c) => {
     const b = document.createElement("button");
-    b.innerHTML = "<span></span><small></small>";
-    b.children[0]!.textContent = NAMES[c];
-    b.children[1]!.textContent = ABOUT[c];
+    b.innerHTML = `<i>${icon("M5 12.500l4.500 4.500L19 7.500")}</i><span><b></b><small></small></span>`;
+    b.querySelector("b")!.textContent = NAMES[c];
+    b.querySelector("small")!.textContent = ABOUT[c];
     b.onclick = () => act("eve", c);
     $(".picks").append(b);
     return b;
