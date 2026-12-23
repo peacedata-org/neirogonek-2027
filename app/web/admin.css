@@ -108,6 +108,26 @@ button {
   outline: 3px solid var(--s1);
   outline-offset: 2px;
 }
+/* Зелёная точка: числа идут прямо сейчас */
+#fresh.live::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #1f9d55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #fresh.live::before {
+    animation: beat 2s ease-in-out infinite;
+  }
+  @keyframes beat {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
 #door {
   max-width: 340px;
   margin: 18vh auto 0;

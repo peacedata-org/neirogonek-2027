@@ -68,7 +68,8 @@ export function watchMachine(data: string) {
     }
   };
   safe();
-  setInterval(safe, 10_000).unref();
+  let turn = 0;
+  setInterval(() => (pace.live || ++turn % 5 === 0) && safe(), 2000).unref();
 
   // Насколько сервер опаздывает к собственному будильнику: столько же ждут и гости
   let due = Date.now() + 1000;
@@ -82,6 +83,9 @@ export function watchMachine(data: string) {
     worst = 0;
   }, 10_000).unref();
 }
+
+/** Хозяин смотрит на страницу: показания снимаем раз в две секунды, а не в десять */
+export const pace = { live: false };
 
 /** Время ответа. Хранить каждое дорого, поэтому раскладываем по полкам и раз в минуту берём 95-е из ста */
 export class Stopwatch {

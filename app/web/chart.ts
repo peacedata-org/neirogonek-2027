@@ -47,6 +47,7 @@ export class Chart {
   private plot: Plot | null = null;
   private at: number | null = null;
   private wide = 0;
+  private print = "";
 
   constructor() {
     const more = make("details", "", "", make("summary", "", "Таблица"), make("div", "scroll", "", this.table));
@@ -77,6 +78,9 @@ export class Chart {
   }
 
   set(plot: Plot) {
+    const print = JSON.stringify(plot);
+    if (print === this.print) return;
+    this.print = print;
     this.plot = plot;
     this.draw();
   }

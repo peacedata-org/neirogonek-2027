@@ -17,6 +17,7 @@ import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
+import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { LIMITS, STUDIO } from "./limits.ts";
@@ -60,6 +61,8 @@ export type Client = {
   kind: Kind;
   /** Отказ «Студия полна» уже посчитан */
   refused?: boolean;
+  /** Это не гость, а страница хозяина */
+  owner?: Owner;
 };
 type Socket = ServerWebSocket<Client>;
 

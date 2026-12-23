@@ -1,4 +1,4 @@
-/** Страница хозяина: раз в десять секунд берёт числа с сервера и рисует. Скрытая вкладка ничего не спрашивает. */
+/** Страница хозяина: сервер сам присылает изменившиеся числа, до раза в секунду. Скрытая вкладка связь закрывает. */
 import "./admin.css";
 import type { AdminData } from "../shared.ts";
 import type { Entry } from "../server/journal.ts";
@@ -9,7 +9,8 @@ import { fails } from "./fail.ts";
 import { TOUR } from "./tour.ts";
 
 fails();
-const EVERY = 10_000;
+/** Столько молчит сервер, прежде чем скажем об этом */
+const QUIET = 8000;
 const [BLUE, ORANGE, AQUA] = ["var(--s1)", "var(--s2)", "var(--s3)"];
 const num = (x: number) => Math.round(x).toLocaleString("ru");
 const percent = (x: number) => `${Math.round(x * 100)}%`;
@@ -82,6 +83,7 @@ $("door").onsubmit = async (e) => {
 };
 $("leave").onclick = async () => {
   await fetch("/admin/leave", { method: "POST" }).catch(() => {});
+  hang();
   last = null;
   door(true);
 };
@@ -89,29 +91,78 @@ $("leave").onclick = async () => {
 // Данные
 
 let asked = 0;
+let line: WebSocket | null = null;
+let again: ReturnType<typeof setTimeout> | undefined;
+let pause = 1000;
+/** Первые числа берём обычным запросом: он скажет, впускают ли нас. Дальше живая связь */
 async function load() {
+  clearTimeout(again);
   const mine = ++asked;
   const r = await fetch(`/admin/data?span=${span}`, { signal: AbortSignal.timeout(9000) }).catch(() => null);
   if (mine !== asked) return; // уже спросили за другой срок
-  $("scope").classList.remove("old");
   if (r?.status === 401) return door(true);
   if (r?.ok) {
-    last = (await r.json()) as AdminData;
-    heard = Date.now();
+    take((await r.json()) as AdminData);
     door(false);
-    draw(last);
-    void journal();
-  } else if (!last) {
-    door(true);
-    $("wrong").textContent = "Сервер не отвечает";
+    draw(last!);
+    listen();
+  } else {
+    if (!last) {
+      door(true);
+      $("wrong").textContent = "Сервер не отвечает";
+    } else retry();
   }
   signs();
 }
+function take(part: Partial<AdminData>) {
+  last = { ...last, ...part } as AdminData;
+  heard = Date.now();
+  $("scope").classList.remove("old");
+}
+function retry() {
+  clearTimeout(again);
+  again = setTimeout(() => void load(), pause);
+  pause = Math.min(pause * 2, 10_000);
+}
+function hang() {
+  clearTimeout(again);
+  asked++;
+  const old = line;
+  line = null;
+  old?.close();
+}
+/** Что показывать: срок и отбор в журнале */
+const tell = () => {
+  if (line?.readyState !== WebSocket.OPEN) return;
+  line.send(JSON.stringify({ span, q: $<HTMLInputElement>("q").value, level: $<HTMLSelectElement>("level").value }));
+};
+type News = Partial<AdminData> & { span: string; journal?: Entry[] };
+function listen() {
+  hang();
+  const ws = new WebSocket(`${location.origin.replace("http", "ws")}/admin/live`);
+  line = ws;
+  ws.onopen = tell;
+  ws.onmessage = (e) => {
+    const { span: about, journal, ...part } = JSON.parse(String(e.data)) as News;
+    if (ws !== line || about !== span) return;
+    pause = 1000;
+    take(part);
+    if (Object.keys(part).some((k) => k !== "now")) draw(last!);
+    if (journal) drawJournal(journal);
+    signs();
+  };
+  ws.onclose = () => {
+    if (ws !== line) return;
+    line = null;
+    retry();
+  };
+}
 function signs() {
   if (!last) return;
-  const quiet = Date.now() - heard > EVERY * 2.5;
+  const quiet = Date.now() - heard > QUIET;
   $("fresh").textContent =
     `${quiet ? "Данные от " : ""}${when(last.now, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  $("fresh").classList.toggle("live", !quiet && line?.readyState === WebSocket.OPEN);
   const list = quiet
     ? [
         sign(
@@ -125,19 +176,39 @@ function signs() {
       : [sign("good", "Всё хорошо")];
   put("signs", ...list);
 }
-/** Меняем только то, что поменялось: иначе читалка с экрана повторяла бы одно и то же */
+/** Меняем только то, что поменялось: иначе читалка с экрана повторяла бы одно и то же, а выделение и раскрытое сбивались */
 function put(id: string, ...list: Node[]) {
-  const box = $(id);
-  const fresh = make("div", "", "", ...list);
-  if (box.innerHTML !== fresh.innerHTML) box.replaceChildren(...fresh.childNodes);
+  blend($(id), make("div", "", "", ...list));
 }
+function blend(old: Element, fresh: Element) {
+  const [a, b] = [[...old.childNodes], [...fresh.childNodes]];
+  const alike = a.length === b.length && a.every((x, i) => x.nodeName === b[i]!.nodeName);
+  if (!alike) return old.replaceChildren(...b);
+  a.forEach((x, i) => {
+    const y = b[i]!;
+    if (!(x instanceof Element)) {
+      if (x.nodeValue === y.nodeValue) return;
+      x.nodeValue = y.nodeValue;
+      if (old.matches(".stat b, .hero b, .rows b")) blink(old);
+      return;
+    }
+    const e = y as Element;
+    for (const { name } of [...x.attributes]) if (!e.hasAttribute(name)) x.removeAttribute(name);
+    for (const { name, value } of e.attributes) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+    blend(x, e);
+  });
+}
+/** Число сменилось: коротко подсвечиваем */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const blink = (e: Element) => calm.matches || e.animate([{ color: "var(--s1)" }, {}], { duration: 900 });
 
 for (const b of all("[data-span]"))
   b.onclick = () => {
     span = b.dataset.span!;
     mark();
     $("scope").classList.add("old");
-    void load();
+    if (line?.readyState === WebSocket.OPEN) tell();
+    else void load();
   };
 const mark = () => all("[data-span]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.span === span)));
 mark();
@@ -513,13 +584,7 @@ function keepOpen(id: string, ...list: HTMLElement[]) {
 // Журнал
 
 const LEVEL = { error: "Ошибка", warn: "Предупреждение", info: "Заметка" };
-let seek = 0;
-async function journal() {
-  const mine = ++seek;
-  const query = new URLSearchParams({ q: $<HTMLInputElement>("q").value, level: $<HTMLSelectElement>("level").value });
-  const r = await fetch(`/admin/journal?${query}`).catch(() => null);
-  if (!r?.ok || mine !== seek) return;
-  const list = (await r.json()) as Entry[];
+function drawJournal(list: Entry[]) {
   const stamp = (at: number) => `${date(at)}, ${clock(at)}`;
   put(
     "journal",
@@ -552,24 +617,28 @@ async function journal() {
             ),
           ),
         ]
-      : [none(query.get("q") || query.get("level") ? "Ничего не нашлось" : "Записей нет")]),
+      : [
+          none(
+            $<HTMLInputElement>("q").value || $<HTMLSelectElement>("level").value ? "Ничего не нашлось" : "Записей нет",
+          ),
+        ]),
   );
 }
 let typing: ReturnType<typeof setTimeout> | undefined;
 $("q").oninput = () => {
   clearTimeout(typing);
-  typing = setTimeout(() => void journal(), 250);
+  typing = setTimeout(tell, 250);
 };
-$("level").onchange = () => void journal();
+$("level").onchange = tell;
 $("find").onsubmit = (e) => {
   e.preventDefault();
-  void journal();
+  tell();
 };
 
-setInterval(() => {
-  if (document.hidden || $("desk").hidden) return;
-  void load();
-}, EVERY);
-setInterval(signs, 2000);
-document.addEventListener("visibilitychange", () => !document.hidden && last && void load());
+setInterval(signs, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!last || !$("door").hidden) return;
+  if (document.hidden) hang();
+  else void load();
+});
 void load();
