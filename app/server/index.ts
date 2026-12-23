@@ -291,9 +291,9 @@ const server = Bun.serve<Client>({
     },
     message(ws, text) {
       const since = performance.now();
-      if (LIMITS.messages.ok(ws.data.id))
+      if (!LIMITS.messages.ok(ws.data.id)) ws.close(1008, "слишком часто");
+      else if (LIMITS.crowd.ok(ws.data.ip))
         void rooms.message(ws, String(text)).then(() => answers.add(performance.now() - since));
-      else ws.close(1008, "слишком часто");
     },
   },
 });

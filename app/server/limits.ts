@@ -39,10 +39,14 @@ export const LIMITS = {
   rooms: new Limit(60, 60 / 3600),
   /** Вопросы Аркадию: они стоят денег */
   asks: new Limit(20, 20 / 600),
+  /** Перебивки и передачи по просьбе комнат с одного адреса. На вечер уходит около сотни, а дневной запас ответов общий на всех */
+  lines: new Limit(300, 300 / 86_400),
   /** Клипы по ссылкам: качаем на домашний компьютер */
   links: new Limit(12, 12 / 1800),
   /** Команды одного подключения */
   messages: new Limit(60, 15),
+  /** Команды со всего адреса. Обычный вечер шлёт меньше одной в секунду, лишнее просто не слушаем */
+  crowd: new Limit(400, 80),
 };
 /** Сколько комнат живёт разом: дальше канал не успевает отдавать клипы, и тормозит уже у всех.
  *  Пробы на лендинге уступают место настоящим вечерам. Начатый вечер пускаем обратно всегда */
@@ -58,6 +62,16 @@ const OURS = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-
 export function address(peer: string, forwarded: string | null) {
   const last = OURS.test(peer.replace("::ffff:", "")) && forwarded ? forwarded.split(",").pop()!.trim() : "";
   const ip = last || peer;
-  // IPv6 выдают целыми подсетями, считаем подсеть одним гостем
-  return ip.includes(":") && !ip.startsWith("::ffff:") ? ip.split(":").slice(0, 4).join(":") : ip;
+  return ip.includes(":") && !ip.startsWith("::ffff:") ? network(ip) : ip;
+}
+/** IPv6 выдают домам целыми подсетями до /48, поэтому всю подсеть считаем одним гостем. «::» это пропущенные нули */
+function network(ip: string) {
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head.split(":").filter(Boolean);
+  const right = tail?.split(":").filter(Boolean) ?? [];
+  const zeros = Array.from({ length: Math.max(0, 8 - left.length - right.length) }, () => "0");
+  return [...left, ...(tail === undefined ? [] : zeros), ...right]
+    .slice(0, 3)
+    .map((x) => x.replace(/^0+(?=.)/, ""))
+    .join(":");
 }

@@ -4,7 +4,19 @@ import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, fits, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
-import type { Command, Mode, MomentKind, Report, Slide, Song, State, StoryName, Tile, View } from "../shared.ts";
+import type {
+  Command,
+  Mode,
+  MomentKind,
+  Report,
+  Slide,
+  Song,
+  State,
+  StoryName,
+  Tile,
+  Tuning,
+  View,
+} from "../shared.ts";
 
 type Saved = State & {
   prev: Mode;
@@ -155,8 +167,13 @@ export class Show {
     s.order = [...head, ...now, ...makeOrder(songs, this.random), ...rest];
     s.i = head.length;
   }
-  get tuning() {
-    return tuning(this.songs.values(), this.s.taste);
+  private tuned = { key: "", value: null as Tuning | null };
+  /** Счёт долгий, а нужен каждому пульту при каждом нажатии: помним, пока не поменяли вкус или песни */
+  get tuning(): Tuning {
+    const key = `${this.songs.size} ${JSON.stringify(this.s.taste)}`;
+    if (this.tuned.key !== key || !this.tuned.value)
+      this.tuned = { key, value: tuning(this.songs.values(), this.s.taste) };
+    return this.tuned.value!;
   }
 
   private at(k: number): Song {

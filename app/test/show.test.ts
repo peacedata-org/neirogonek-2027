@@ -351,7 +351,12 @@ describe("защита", () => {
     expect(address("100.128.0.1", "1.1.1.1")).toBe("100.128.0.1");
     for (const proxy of ["127.0.0.1", "::ffff:100.101.2.3", "192.168.1.5"])
       expect(address(proxy, "6.6.6.6, 1.1.1.1")).toBe("1.1.1.1");
-    expect(address("2001:db8:1:2:3:4:5:6", null)).toBe("2001:db8:1:2");
+  });
+  it("подсеть IPv6 это один гость, как её ни запиши", () => {
+    for (const ip of ["2001:db8:1:2:3:4:5:6", "2001:0DB8:0001:ff::1", "2001:db8:1::"])
+      expect(address(ip, null)).toBe("2001:db8:1");
+    for (const ip of ["2001:db8::1", "2001:db8::2", "2001:db8:0:5::7"]) expect(address(ip, null)).toBe("2001:db8:0");
+    expect(address("::ffff:8.8.8.8", null)).toBe("::ffff:8.8.8.8");
   });
 });
 

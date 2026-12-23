@@ -68,6 +68,7 @@ const MAX = 2000;
 const FACTS = 40;
 const OWN = 40; // своих вопросов на комнату
 const MINE = 20; // своих клипов на комнату
+const GAP = 50; // мс между рассылками одной комнаты, столько же ждёт запись в файл
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
 const WHISPER = 200; // знаков в одном секрете на ухо
 const ASKS = 80; // вопросов Аркадию на комнату, пока она живёт в памяти
@@ -96,6 +97,8 @@ function safely(where: string, work: () => void) {
 export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
+  /** Те же комнаты, уже открытые */
+  private live = new Set<Room>();
 
   constructor(
     private songs: Song[],
@@ -175,7 +178,7 @@ export class Rooms {
     const known = demo ? null : this.remember(id, ip);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
     const watch = new Watch(id, !!demo);
-    return new Room(
+    const room = new Room(
       id,
       show,
       facts,
@@ -190,6 +193,8 @@ export class Rooms {
       watch,
       this.midnight,
     );
+    this.live.add(room);
+    return room;
   }
 
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
@@ -240,7 +245,17 @@ export class Rooms {
     const room = await promise?.catch(() => null);
     if (!room) return;
     room.leave(ws);
-    setTimeout(() => room.empty && this.rooms.get(id) === promise && this.rooms.delete(id), 60_000);
+    setTimeout(() => {
+      if (!room.empty || this.rooms.get(id) !== promise) return;
+      room.settle();
+      this.rooms.delete(id);
+      this.live.delete(room);
+    }, 60_000);
+  }
+
+  /** Перед выходом сохраняем последние нажатия */
+  settle() {
+    for (const room of this.live) room.settle();
   }
 
   async message(ws: Socket, text: string) {
@@ -295,7 +310,7 @@ class Room {
     private midnight: Midnight,
   ) {
     const write = async (task: string, max = 400) =>
-      this.asks++ < ASKS ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
+      this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
       ready: () => {
         const { on, mode } = this.show.s;
@@ -308,6 +323,12 @@ class Room {
       warm: (lines) => lines.forEach((x) => void this.voice.say(x)),
     };
     this.parts = makeParts({ random: Math.random, write }, air, saved);
+  }
+
+  /** Можно ли ещё тратить на эту комнату ответы модели. Нет: Аркадий обходится заготовками */
+  private allowed() {
+    const host = [...this.clients].find((c) => c.data.tv) ?? [...this.clients][0];
+    return !!host && LIMITS.lines.ok(host.data.ip);
   }
 
   get empty() {
@@ -719,7 +740,10 @@ class Room {
     for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.id, s.id);
     this.line = { pair, text: "", facts };
     const news = await this.parts.news.between(this.breaks);
-    const own = news ? null : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
+    const own =
+      news || !this.allowed()
+        ? null
+        : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
     const spoken = news
       ? `Новости между песнями. ${news} А дальше в эфире ${called(between.next)}.`
       : (own ?? plain(between));
@@ -789,7 +813,18 @@ class Room {
     this.save();
   }
 
+  private saving: ReturnType<typeof setTimeout> | undefined;
   private save() {
+    this.saving ??= setTimeout(() => {
+      this.saving = undefined;
+      this.write();
+    }, GAP);
+  }
+  /** Сервер останавливают: дописываем то, что не успели */
+  settle() {
+    if (this.saving) this.write();
+  }
+  private write() {
     const { known } = this;
     if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
     // Кончилось место на диске: эфир идёт дальше, просто без записи
@@ -816,10 +851,24 @@ class Room {
       if (ws !== this.lead?.ws) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
   }
 
-  /** only: код телефона, если новость касается только его */
+  private flushed = 0;
+  private flushing: ReturnType<typeof setTimeout> | undefined;
+  /** only: код телефона, если новость касается только его. Всем сразу рассылаем не чаще 20 раз в секунду:
+   *  иначе один шустрый гость с пачкой подключений занимает сервер целиком */
   private publish(only?: string) {
     this.watch.see(this.show);
     this.arm();
+    if (only) return this.send(only);
+    if (this.flushing) return;
+    const wait = this.flushed + GAP - Date.now();
+    if (wait <= 0) return this.send();
+    this.flushing = setTimeout(() => {
+      this.flushing = undefined;
+      safely("Рассылка", () => this.send());
+    }, wait);
+  }
+  private send(only?: string) {
+    if (!only) this.flushed = Date.now();
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
     const remotes = this.clients.size - tvs;

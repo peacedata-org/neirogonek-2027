@@ -24,9 +24,10 @@ function check(what: string, ok: boolean, more: unknown = "") {
 }
 
 type Guest = { ws: WebSocket; view: () => View | undefined };
-const enter = (room: string, tv: boolean) =>
+const enter = (room: string, tv: boolean, ip = "10.0.0.2") =>
   new Promise<Guest>((done, no) => {
-    const ws = new WebSocket(`ws://${base}/live?room=${room}${tv ? "&as=tv" : ""}`);
+    const headers = { "X-Forwarded-For": ip };
+    const ws = new WebSocket(`ws://${base}/live?room=${room}${tv ? "&as=tv" : ""}`, { headers } as unknown as string[]);
     let view: View | undefined;
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as FromServer;
@@ -91,7 +92,8 @@ try {
     spread((x) => ({ part: "moment", data: { do: "save", draft: { [field]: x } } }));
   // С одного подключения можно немного сообщений, поэтому подключений много
   for (let i = 0; i < send.length; i += 400) {
-    const guests = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map((k) => enter("guard-stranger-1", k % 2 === 0)));
+    const ip = `10.0.1.${i / 400}`;
+    const guests = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map((k) => enter("guard-stranger-1", k % 2 === 0, ip)));
     send.slice(i, i + 400).forEach((x, k) => guests[k >> 3 & 7]!.ws.send(JSON.stringify(x))); // prettier-ignore
     guests[0]!.ws.send('{"do":');
     await Bun.sleep(150);
@@ -100,6 +102,24 @@ try {
   }
   check(`сервер пережил ${send.length} странных сообщений`, server.exitCode === null && (await alive()));
   check("соседний вечер на связи", ours.ws.readyState === WebSocket.OPEN && ours.view()?.on === true);
+
+  // Полная комната телефонов жмёт всё подряд: сосед этого не чувствует
+  const crowd = await Promise.all(Array.from({ length: 90 }, (_, i) => enter("guard-crowd-0001", !i, "10.0.2.1")));
+  const press = setInterval(() => crowd.forEach((g) => g.ws.send('{"do":{"a":"vp"}}')), 70);
+  await Bun.sleep(1500);
+  let slowest = 0;
+  for (let i = 0; i < 5; i++) {
+    const { mute } = ours.view()!;
+    const since = performance.now();
+    ours.ws.send('{"do":{"a":"mute"}}');
+    while (ours.view()!.mute === mute && performance.now() - since < 3000) await Bun.sleep(5);
+    slowest = Math.max(slowest, performance.now() - since);
+    await Bun.sleep(100);
+  }
+  clearInterval(press);
+  for (const g of crowd) g.ws.close();
+  check("полная комната телефонов не тормозит соседа", slowest < 400, slowest);
+  await Bun.sleep(100);
 
   // Папку вечеров не записать: место кончилось. Эфир идёт
   chmodSync(`${data}/rooms`, 0o500);
