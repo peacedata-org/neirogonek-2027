@@ -786,7 +786,9 @@ function drawGame(g: Game | null) {
   const end = g.phase === "end";
   const [a, b] = g.score;
   const box = $("game");
-  box.className = `${g.phase}${g.big ? " big" : ""}`;
+  // Свой вопрос бывает длинным: мельче, иначе он ляжет на ответ
+  const long = g.name === "own" && g.text.length > 90;
+  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Правила строчками, заставка с эмблемой
