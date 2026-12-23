@@ -40,7 +40,7 @@ export function keep(data: string, rooms: Rooms) {
   if (crashed) journal.note("error", "Сервер", "Сервер упал или был остановлен внезапно, запущен снова");
   else journal.note("info", "Сервер", "Сервер запущен");
 
-  // Как и раньше, после такой ошибки процесс выходит и поднимается заново, но теперь причина остаётся в журнале
+  // После такой ошибки процесс выходит и поднимается заново, а причина остаётся в журнале
   let falling = false;
   const fall = (e: unknown) => {
     console.error(e);
@@ -49,7 +49,11 @@ export function keep(data: string, rooms: Rooms) {
     process.exit(1);
   };
   process.on("uncaughtException", fall);
-  process.on("unhandledRejection", fall);
+  // Одна забытая неудача в одном вечере не повод гасить эфир остальным: записали и живём дальше
+  process.on("unhandledRejection", (e) => {
+    console.error(e);
+    journal.note("error", "Сервер", e, placeOf(e));
+  });
   process.on("SIGTERM", () => process.exit());
   process.on("exit", () => {
     rooms.finish();

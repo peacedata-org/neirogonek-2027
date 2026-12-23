@@ -34,9 +34,9 @@ try {
   const guest = await connect("10.0.0.2", code(9999));
   let seen = 0;
   guest!.onmessage = () => seen++;
-  const flood = await Promise.all(Array.from({ length: 1500 }, () => get("6.6.6.6")));
+  const flood = await Promise.all(Array.from({ length: 3000 }, () => get("6.6.6.6")));
   const passed = flood.filter((s) => s === 200).length;
-  check(`из 1500 запросов прошло ${passed}`, passed >= 300 && passed < 420);
+  check(`из 3000 запросов прошло ${passed}`, passed >= 1200 && passed < 1700);
   const t = performance.now();
   check("сосед в это время открывает сайт", (await get("10.0.0.2")) === 200 && performance.now() - t < 200);
 

@@ -77,12 +77,15 @@ function homeIp() {
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const fail = (status: number) => new Response(null, { status, headers: NO_STORE });
+/** Чужой код на наших страницах не запустится, даже если в разметку однажды просочится текст гостя. Яндексу место нужно для Метрики */
+const GUARD =
+  "script-src 'self' https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 /** Из страниц в поиске нужны только лендинг и справка */
 const page = (name: string) =>
   new Response(Bun.file(`${DIST}/${name}.html`), {
     headers: {
       "Cache-Control": "no-cache",
-
+      "Content-Security-Policy": GUARD,
       ...(name === "hello" || name === "help" || name === "privacy" ? {} : { "X-Robots-Tag": "noindex" }),
     },
   });
@@ -273,6 +276,9 @@ const server = Bun.serve<Client>({
   },
   websocket: {
     maxPayloadLength: 10_000,
+    // Экран открылся и не читает: копить ему мегабайты незачем, вернётся сам
+    backpressureLimit: 1_000_000,
+    closeOnBackpressureLimit: true,
     idleTimeout: 20,
     open(ws) {
       if (ws.data.owner) return admin.open(ws);
