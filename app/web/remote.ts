@@ -208,6 +208,9 @@ const aid = mountAid(
   (x) => {
     // Открытый выбор настроения прячет остальную «Музыку»
     tuneOpen(false);
+    // В туториале нажали «Показать кнопку»: шаг с карточкой пройден, после показа идём дальше
+    const stop = tour.find((s) => !learned.has(s));
+    if (stop?.at === "#aid") learned.add(stop);
     learn(x);
   },
 );

@@ -9,14 +9,14 @@ const marks = Array.from({ length: 60 }, (_, i) => {
   const hour = i % 5 === 0;
   return `<path d="M0-134v${hour ? 20 : 8}" stroke-width="${hour ? 8 : 3}" transform="rotate(${i * 6})"/>`;
 }).join("");
-const face = `<g transform="translate(1410 190)"><g stroke="${INK}">${marks}</g><g stroke="${INK}" stroke-linecap="round"><path d="M0 16V-68" stroke-width="15"/><path d="M0 20V-106" stroke-width="9"/></g><path d="M0 28V-116" stroke="#c3222f" stroke-width="4" stroke-linecap="round"/><circle r="11" fill="${INK}"/><circle r="4" fill="#eadfb8"/></g>`;
+const face = `<g transform="translate(1410 190)"><g stroke="${INK}">${marks}</g><g stroke="${INK}" stroke-linecap="round"><path d="M0 16V-68" stroke-width="15"/><path d="M0 20V-106" stroke-width="9"/></g><path class="sec" d="M0 28V-116" stroke="#c3222f" stroke-width="4" stroke-linecap="round"/><circle r="11" fill="${INK}"/><circle r="4" fill="#eadfb8"/></g>`;
 const line = (y: number, size: number) =>
   `<text x="190" y="${y}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${INK}"></text>`;
 
 const box = $("dial");
 box.innerHTML = ring(190) + ring(1410) + face + line(140, 26) + line(206, 62) + line(256, 38);
 const [hour, minute] = box.querySelectorAll("g > g:nth-child(2) > path");
-const second = box.querySelector("g > path:nth-child(3)")!;
+const second = box.querySelector(".sec")!;
 const texts = box.querySelectorAll("text");
 
 /** Крупная строка и мелкая под ней */

@@ -24,6 +24,12 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
       if ([1, 7, 21].includes(path.length) || /Аркади[йя]/.test(text))
         await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
     }
+    // Карточка под ответом: идём к кнопке, а после неё дальше, не обратно к Аркадию
+    if (text.startsWith("Аркадий говорит")) {
+      await at.locator("#aid button").click();
+      await wait(300);
+      continue;
+    }
     const got = at.locator("#got");
     if ((await got.isVisible()) && !text.includes("«Сказать»")) {
       await got.click();
@@ -75,6 +81,9 @@ async function home() {
   check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 31);
   const said = path.findIndex((x) => x.includes("«Сказать»"));
   check("вопрос Аркадию написан и отправлен", said > 0 && path[said + 1]!.startsWith("Аркадий говорит"));
+  const back = path.filter((x) => x.startsWith("Аркадий говорит")).length;
+  const next = path.findIndex((x) => x.startsWith("Ведите"));
+  check("после «Показать кнопку» сразу следующий шаг", back === 1 && next > said && next <= said + 4);
   await first.reload();
   await wait(1200);
   check("второй раз сам не начинается", await first.locator("#lesson").isHidden());

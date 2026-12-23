@@ -28,6 +28,8 @@ export type Stop = {
 const pad = (a: string) => `.pad [data-a=${a}]`;
 const go = (mode: string) => `#screen [data-go=${mode}]`;
 const shown = (page: string) => () => !$(page).hidden;
+/** Ушёл от Аркадия сам: обратно не тянем, идём к следующей кнопке */
+const away = () => !!$("host").hidden;
 const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop> = {}): Stop => ({
   at,
   text,
@@ -72,6 +74,7 @@ export const TOUR: Stop[] = [
       if (!field.value) field.value = "Где поменять песню?";
     },
     done: (p, old) => p.thinking && !old.thinking,
+    here: away,
   },
   {
     at: "#aid",
@@ -80,6 +83,7 @@ export const TOUR: Stop[] = [
     loud: true,
     real: true,
     look: true,
+    here: away,
   },
   screen("#vol", "Ведите пальцем: громкость", (p, old) => p.vol !== old.vol),
   screen("#screen [data-a=mute]", "«Без звука»: если зазвонил телефон", (p) => p.mute, real),
@@ -121,8 +125,6 @@ export const TOUR: Stop[] = [
 const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", guests: "Гости" };
 /** Куда показать прямо сейчас: гость мог уйти на другую вкладку, в игру или поставить паузу */
 export function aimAt(stop: Stop, p: View): { at: string; text: string } {
-  if (stop.page === "host" && $("host").hidden)
-    return { at: "#chat, #home [data-open=host]", text: "Вернитесь к Аркадию" };
   if (stop.page && $(stop.page).hidden) {
     const text = `Откройте внизу «${TABS[stop.page]}»`;
     return { at: `.dock [data-t=${stop.page}]`, text };

@@ -61,5 +61,22 @@ check(
   "пульт второго телевизора переключает оба",
   (await n()) !== before && (await n()) === (await b.locator("#now b").textContent()),
 );
+// «На ТВ»: красная стрелка идёт, а чёрточки на циферблате стоят
+await a.evaluate(() => {
+  const ws = new WebSocket(`ws://${location.host}/live?room=${localStorage.getItem("room")}`);
+  ws.onopen = () => ws.send(JSON.stringify({ do: { a: "go", x: "tv" } }));
+});
+await wait(1500);
+const dial = () =>
+  a.evaluate(() => {
+    const turn = (e: Element) => Number(/rotate\(([\d.]+)/.exec(e.getAttribute("transform") ?? "")?.[1] ?? -1);
+    const e = document.querySelector("#dial")!;
+    return { red: turn(e.querySelector("[stroke='#c3222f']")!), third: turn(e.querySelectorAll("path")[2]!) };
+  });
+const was = await dial();
+await wait(3000);
+const now = await dial();
+const went = (now.red - was.red + 360) % 360;
+check(`секундная стрелка идёт: ${went}° за три секунды`, went >= 12 && went <= 24 && now.third === 12);
 await browser.close();
 process.exit(failed ? 1 : 0);
