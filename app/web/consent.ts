@@ -23,7 +23,9 @@ function here() {
   const tags = new URLSearchParams();
   for (const name of ["utm_source", "utm_medium", "utm_campaign", "utm_content"])
     if (from.get(name)) tags.set(name, from.get(name)!);
-  return location.origin + location.pathname + (tags.size ? `?${tags}` : "");
+  // Не tags.size: он только с Chrome 113 и Safari 17, на старых метки пропали бы молча
+  const query = tags.toString();
+  return location.origin + location.pathname + (query && `?${query}`);
 }
 /** Откуда пришли: только сайт, без страницы. Телеграм на Android называет себя android-app://…, у него origin пустой */
 function whence(url: string) {
