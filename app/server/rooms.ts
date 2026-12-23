@@ -707,12 +707,13 @@ class Room {
   private publish(only?: string) {
     this.arm();
     const { zone } = this.show;
-    const remotes = [...this.clients].filter((ws) => !ws.data.tv).length;
+    const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
+    const remotes = this.clients.size - tvs;
     const { say } = this.show.s;
     const voice = say ? this.voice.ready(say) : null;
     const midnight = this.known ? this.eve() : undefined;
     this.eveSeen = JSON.stringify(midnight);
-    const view = { ...this.show.view(), remotes, voice, thinking: this.thinking, midnight };
+    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking, midnight };
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;

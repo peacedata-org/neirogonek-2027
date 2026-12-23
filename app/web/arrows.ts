@@ -49,9 +49,12 @@ export function arrows(frame: () => HTMLIFrameElement | null) {
     const all = spots();
     const at = now && now.isConnected ? spot(now) : null;
     if (!at) {
-      // Начинаем с главной кнопки, если она видна, иначе с самой верхней
-      const first = all.find((s) => s.e.id === "go") ?? all.sort((a, b) => a.y - b.y)[0];
-      return first ? go(first.e) : scroll(dy || 1);
+      // Выбранная кнопка уехала за край: берём ближайшую на той же странице, а если её нет, листаем дальше
+      const doc = now && now.isConnected ? now.ownerDocument : document;
+      const near = all.filter((s) => s.e.ownerDocument === doc);
+      near.sort((a, b) => (dy < 0 ? b.y - a.y : a.y - b.y) || a.x - b.x);
+      const first = (now ? undefined : near.find((s) => s.e.id === "go")) ?? near[0];
+      return first ? go(first.e) : scroll(dy || 1, doc);
     }
     let best: Spot | null = null;
     let cost = 1e9;
@@ -89,13 +92,14 @@ export function arrows(frame: () => HTMLIFrameElement | null) {
     move(way);
   };
   addEventListener("keydown", onKey);
-  /** Рамка пульта загрузилась: слушаем стрелки и в ней */
+  /** Рамка пульта загрузилась: слушаем стрелки и в ней. Мигание гасим: из-за него слабый телевизор рисует страницу вдвое реже */
   return () => {
     const doc = inside();
     if (!doc) return;
     doc.addEventListener("keydown", onKey);
     const css = doc.createElement("style");
-    css.textContent = ".here{outline:5px solid #ff6a00!important;outline-offset:2px}";
+    css.textContent =
+      ".here{outline:5px solid #ff6a00!important;outline-offset:2px} *,*::before,*::after{animation:none!important}";
     doc.head.append(css);
   };
 }

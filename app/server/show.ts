@@ -166,7 +166,7 @@ export class Show {
     return this.at(this.s.i);
   }
 
-  view(): Omit<View, "remotes" | "home" | "voice" | "thinking" | "facts"> {
+  view(): Omit<View, "remotes" | "tvs" | "home" | "voice" | "thinking" | "facts"> {
     const {
       prev: _p,
       since: _s,

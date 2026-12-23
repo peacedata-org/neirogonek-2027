@@ -1,0 +1,313 @@
+/** Весь вечер на одном телефоне: сверху эфир, под ним тот же пульт.
+ *  Эфир это обычная страница телевизора в рамке, поэтому логика у них одна. Здесь только то, чего нет у пульта от телевизора. */
+import "./phone.css";
+import qrcode from "qrcode-generator";
+import type { View } from "../shared.ts";
+import { $, all, icon } from "./dom.ts";
+import { LEGENDS } from "./legend.ts";
+import type { Screen } from "./solo.ts";
+import { TOUR } from "./tour.ts";
+
+type Remote = {
+  room: string;
+  act: (a: string, x?: string | number) => void;
+  open: (page: string) => void;
+  off: (title?: string, text?: string) => void;
+  state: () => View | null;
+  /** Команда без вибрации. false: связи нет */
+  send: (a: string) => boolean;
+};
+export type Phone = Awaited<ReturnType<typeof mount>>;
+
+const FULL = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
+/** Телефон лежит. По «landscape» не судим: с открытой клавиатурой страница и стоя шире, чем выше. То же условие в phone.css */
+const lying = matchMedia("(min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px)");
+
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "") {
+  const e = document.createElement(tag);
+  if (id) e.id = id;
+  if (text) e.textContent = text;
+  return e;
+}
+
+export async function mount({ room, act, open, off, state, send }: Remote) {
+  document.title = "Нейрогонёк: эфир на телефоне";
+  document.body.classList.add("solo");
+  document.documentElement.classList.add("pinned");
+  // Рамка браузера сливается с кадром, а клавиатура ужимает страницу, а не ложится поверх поля
+  for (const m of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) m.content = "#000000";
+  const viewport = document.querySelector<HTMLMetaElement>("meta[name=viewport]")!;
+  viewport.content += ",interactive-widget=resizes-content";
+
+  // Кадр
+  const air = make("section", "air");
+  air.ariaLabel = "Эфир";
+  const frame = make("iframe");
+  frame.src = `/tv#solo-${room}`;
+  frame.title = "Эфир";
+  frame.allow = "autoplay; fullscreen; screen-wake-lock";
+  const tap = make("button", "tap");
+  tap.ariaLabel = "Кнопки эфира";
+  const over = make("div", "over");
+  over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
+  const veil = make("div", "veil");
+  veil.innerHTML = `<button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  air.append(frame, tap, over, veil);
+  document.querySelector("main")!.before(air);
+  const screen = () => (frame.contentWindow as (Window & { screenApi?: Screen }) | null)?.screenApi;
+  over.querySelector<HTMLElement>("[data-a]")!.onclick = () => act("play");
+
+  // Пульт: вместо кнопок со стрелками плеер из вкладки «Музыка»
+  document.querySelector(".pad")!.before($("seek"), document.querySelector(".acts")!);
+  $("screen").querySelector("[data-a=back]")!.parentElement!.classList.add("away");
+  const read = make("div", "read");
+  $("play").prepend(read);
+  const more = document.querySelector("#evening")!;
+  const link = `${location.origin}/remote#${room}`;
+  const q = qrcode(0, "M");
+  q.addData(link);
+  q.make();
+  const invite = make("div", "invite");
+  invite.innerHTML = `<b>Второй телефон</b><p>Наведите его камеру на код, и он станет вторым пультом</p><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 4, scalable: true })}</div><b>Телевизор</b><p>Откройте на нём <span></span>, нажмите ▼ и наберите код и пароль. Или наведите этот телефон на код с телевизора и нажмите «Продолжить»</p>`;
+  invite.querySelector("span")!.textContent = `${location.host}/tv`;
+  more.querySelector(".pass")!.before(invite);
+  more.querySelector("b")!.textContent = "Позвать телевизор или телефон";
+  function callOthers() {
+    open("more");
+    (more as HTMLDetailsElement).open = true;
+    more.scrollIntoView({ block: "start" });
+  }
+  for (const b of all("[data-a=qr]")) b.onclick = callOthers;
+  $("screen").querySelector("[data-a=qr]")!.lastChild!.textContent = "Позвать экран";
+  document.querySelector("#learn [data-a=guide]")!.textContent = "Смотреть в эфире";
+  document.querySelector("#screen [data-go=tv] b")!.textContent = "Тишина";
+  const quiet = LEGENDS.quiet!.steps[1]!;
+  Object.assign(quiet, { name: "Тишина", text: "Нажмите «Тишина», эфир замолчит" });
+  Object.assign(LEGENDS.start!.steps[1]!, { at: "#screen .acts [data-a=next]", text: "Нажмите «Дальше»" });
+  for (const x of TOUR) if (x.at === quiet.at) x.text = "«Тишина»: эфир замолкает под куранты";
+
+  const card = (id: string, title: string, text: string) => {
+    const e = make("section", id);
+    e.append(make("b", "", title), make("p", "", text));
+    return e;
+  };
+  const has = make("button", "has");
+  has.innerHTML = `${icon("M3 6h18v12H3zM8 21h8")}<span><b>Есть телевизор?</b><small>Эфир пойдёт на нём, а телефон станет пультом</small></span>`;
+  has.onclick = callOthers;
+  $("start").after(has);
+  const joined = card("joined", "Телевизор подключился", "Эфир теперь идёт и там, и здесь");
+  joined.hidden = true;
+  const pair = make("div");
+  pair.className = "g g2";
+  const remote = make("button", "", "Сделать телефон пультом");
+  remote.onclick = () => location.assign(link);
+  const both = make("button", "", "Оставить оба");
+  let kept = false;
+  both.onclick = () => (joined.hidden = kept = true);
+  pair.append(remote, both);
+  joined.append(pair);
+  document.querySelector("main")!.prepend(joined);
+
+  // Звук. Браузер разрешает его только внутри нажатия, поэтому первое же касание отпирает и видео, и голос
+  let unlocked = false;
+  addEventListener(
+    "click",
+    () => {
+      if (unlocked || !screen()) return;
+      unlocked = true;
+      screen()!.unlock();
+      drawVeil();
+    },
+    true,
+  );
+  /** Нажали раньше, чем появилась связь: начнём, как только она будет */
+  let wish = false;
+  function begin() {
+    const s = state();
+    wish = !s;
+    if (s && !s.on) {
+      act("ok");
+      open("screen");
+    } else if (s?.paused) act("play");
+  }
+  $("begin").onclick = () => {
+    screen()?.unlock();
+    begin();
+    drawVeil();
+    if (!wish) veil.hidden = true;
+  };
+  let full = false;
+  function drawVeil() {
+    const s = state();
+    const x = screen();
+    const need = !s?.on || (!unlocked && !x?.playing()) || !!x?.stuck();
+    veil.hidden = !need;
+    $("begin").lastElementChild!.textContent = wish ? "Включаю…" : s?.on ? "Продолжить" : "Включить эфир";
+    ($("begin") as HTMLButtonElement).disabled = !x || wish;
+    veil.lastElementChild!.textContent = s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час";
+  }
+  drawVeil();
+  setInterval(() => document.hidden || drawVeil(), 500);
+
+  // Кнопки поверх кадра: показываются по касанию и прячутся сами
+  let hide: ReturnType<typeof setTimeout> | undefined;
+  function touch(on: boolean) {
+    document.body.classList.toggle("touch", on);
+    clearTimeout(hide);
+    if (on) hide = setTimeout(touch, 4000, false);
+  }
+  tap.onclick = () => touch(!document.body.classList.contains("touch"));
+  addEventListener("pointerdown", (e) => {
+    if (lying.matches && document.body.classList.contains("touch") && e.target !== tap) touch(true);
+  });
+  $("wide").onclick = async () => {
+    if (document.fullscreenElement) return void document.exitFullscreen();
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      full = true;
+      await (screenOrientation() as { lock?: (x: string) => Promise<void> }).lock?.("landscape");
+    } catch {
+      // iPhone весь экран странице не даёт, а некоторые телефоны не дают повернуть
+      if (!full && !lying.matches) note("Поверните телефон боком");
+    }
+  };
+  const screenOrientation = () => window.screen.orientation as unknown;
+  document.onfullscreenchange = () => (full = !!document.fullscreenElement);
+  let noted: ReturnType<typeof setTimeout> | undefined;
+  const toast = make("p", "toast");
+  toast.role = "status";
+  air.append(toast);
+  function note(text: string) {
+    toast.textContent = text;
+    clearTimeout(noted);
+    noted = setTimeout(() => (toast.textContent = ""), 3500);
+  }
+  // Лёжа видна только вкладка «Пульт», и то поверх кадра. Встали обратно: открываем ту, что была
+  let was = "";
+  function turn() {
+    const now = document.querySelector<HTMLElement>(".dock [aria-selected=true]")?.dataset.t ?? "screen";
+    if (lying.matches) {
+      was = now;
+      open("screen");
+    } else if (was) {
+      open(was);
+      was = "";
+    }
+    touch(false);
+  }
+  lying.onchange = turn;
+  if (lying.matches) turn();
+
+  // Клавиатура съедает полэкрана: пока печатают, кадр не прилипает к верху, а вкладки спрятаны
+  const field = (e: Event) => (e.target as Element).matches("input:not([type=range]),textarea,select");
+  addEventListener("focusin", (e) => document.body.classList.toggle("typing", field(e)));
+  addEventListener("focusout", () => document.body.classList.remove("typing"));
+
+  // Экран не гаснет, пока идёт эфир
+  let lock: WakeLockSentinel | null = null;
+  let asking = false;
+  async function awake() {
+    const s = state();
+    const want = !!s?.on && !s.paused && !document.hidden;
+    if (!want) {
+      void lock?.release();
+      lock = null;
+    } else if (!lock && !asking && "wakeLock" in navigator) {
+      asking = true;
+      lock = await navigator.wakeLock.request("screen").catch(() => null); // батарея почти пуста: не дают
+      asking = false;
+      lock?.addEventListener("release", () => (lock = null));
+    }
+  }
+
+  /** Экран заблокировали или телефон убрали: эфир ждёт. Смотрит ещё и телевизор: ему не мешаем */
+  let ours = false;
+  let local = false;
+  document.addEventListener("visibilitychange", () => {
+    const s = state();
+    if (document.hidden) {
+      if (!s?.on || s.paused || s.mode === "tv") return;
+      ours = s.tvs < 2 && send("play");
+      local = !ours;
+      if (local) screen()?.away(true);
+    } else {
+      if (local) screen()?.away(false);
+      local = false;
+      back(s);
+    }
+    void awake();
+  });
+  function back(s: View | null) {
+    if (!ours || document.hidden || !s?.paused) return;
+    if (send("play")) ours = false;
+  }
+
+  function drawRead(p: View) {
+    const g = p.mode === "game" ? p.game : null;
+    const c = p.mode === "story" && p.story?.name !== "moment" ? p.story?.slide : null;
+    read.hidden = !g && !c;
+    read.classList.toggle("large", !!g?.big && g.phase !== "rules");
+    // В вопросах и правилах сказано «от телевизора», а его тут нет
+    const home = (x?: string | null) => (x ?? "").replaceAll("от телевизора", "от телефона");
+    const lines: [string, string | null | undefined][] = g
+      ? g.phase === "end"
+        ? [["h2", g.score[0] === g.score[1] ? "Ничья!" : `Победа: ${g.teams[g.score[0] > g.score[1] ? 0 : 1]}`]]
+        : [
+            // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
+            ["strong", g.phase === "react" ? "" : g.answer],
+            [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(g.text)],
+            ["p", g.phase === "rules" ? "" : home(g.note)],
+          ]
+      : c
+        ? [
+            ["small", c.tag],
+            ["h2", home(c.title)],
+            ["p", home(c.text)],
+            ["i", c.note],
+          ]
+        : [];
+    const key = JSON.stringify(lines);
+    if (read.dataset.key === key) return;
+    read.dataset.key = key;
+    if (!$("screen").hidden) scrollTo(0, 0); // новый вопрос читают с начала
+    read.replaceChildren(...lines.filter(([, x]) => x).map(([tag, x]) => make(tag as "p", "", x!)));
+    read.classList.toggle("rules", g?.phase === "rules");
+  }
+
+  const ready = new Promise<void>((ok) =>
+    addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+      if (e.data === "full") off("Студия полна", "Гостей больше, чем стульев. Место освободится, и эфир откроется сам");
+      if (e.data === "ready") ok();
+    }),
+  );
+  off("Включаю студию…", "Секунду");
+  await ready;
+  document.body.classList.toggle("fixed", !!screen()?.fixed);
+
+  return {
+    /** Сколько места сверху занимает кадр */
+    tall: () => (lying.matches ? 0 : air.offsetHeight),
+    show(p: View, old: View | null) {
+      if (p.on) localStorage.setItem("solo", room);
+      has.hidden = p.on;
+      joined.hidden = kept || p.tvs < 2;
+      if (p.tvs < 2) kept = false;
+      else if (old && old.tvs < 2) scrollTo(0, 0); // карточка стоит над всеми вкладками
+      // Меню нарисовано для телевизора. Здесь его место занимает вкладка «Игры»
+      if (p.mode === "menu" && p.tvs < 2) {
+        act("go", "clip");
+        if (old?.mode === "game" || old?.mode === "story") open("home");
+      }
+      // Одну игру сменила другая: пульт от телевизора остаётся на месте, а здесь вопрос нужен сразу
+      const part = (v: View | null) => (v?.mode === "game" ? v.game?.name : v?.mode === "story" ? v.story?.name : "");
+      if (part(p) && old && part(p) !== part(old) && !$("home").hidden) open("screen");
+      document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
+      if (wish) begin();
+      drawRead(p);
+      drawVeil();
+      back(p);
+      void awake();
+    },
+  };
+}

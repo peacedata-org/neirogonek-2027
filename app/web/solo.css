@@ -1,0 +1,227 @@
+/* Кадр эфира на телефоне. 1rem это сотая часть ширины: на узком экране всего 3,6 точки, поэтому телевизорный текст крупнее.
+   Стоя длинный текст живёт под кадром (phone.ts), в кадре картинка. Лёжа кадр большой, текст остаётся в нём */
+.solo #tv > :is(#menu, #code, #panel, #enter, #pad, #ways, #again2, #full, #sub),
+.solo .idle #board,
+.solo #till,
+.solo #pause,
+.solo .keys {
+  display: none !important;
+}
+.solo .off #clip::after {
+  opacity: 0.45;
+}
+#cap {
+  left: 4%;
+  right: 4%;
+  bottom: 3rem;
+  z-index: 8;
+  text-align: center;
+  font-size: 3rem;
+  line-height: 1.5;
+  font-weight: 700;
+  visibility: hidden;
+}
+#cap.on {
+  visibility: visible;
+}
+#cap span {
+  background: #050a16;
+  padding: 0.3rem 1rem;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.shown #cap {
+  display: none;
+}
+.solo #kar {
+  font-size: 4.6rem;
+}
+.solo #warn {
+  width: 92%;
+  text-align: center;
+  font-size: 3rem;
+}
+.solo #game footer,
+.solo #story footer {
+  display: none;
+}
+/* Лёжа */
+@media (min-width: 560px) {
+  [data-m="game"] #cap,
+  [data-m="story"] #cap {
+    left: 3%;
+    right: 36%;
+    font-size: 2.6rem;
+  }
+  .solo .film #ask,
+  .solo .film #game.big #ask {
+    top: 4.8rem;
+    font-size: 2.3rem;
+  }
+  .solo .film #note,
+  .solo .film #game.react #note {
+    bottom: 1.4rem;
+    font-size: 2.3rem;
+  }
+  .solo .film #ans {
+    bottom: 5rem;
+  }
+  /* Длинный вопрос лёг бы на клип, а ответ уже известен */
+  .solo .film #game:not(.ask) #ask {
+    display: none;
+  }
+  .solo #note,
+  .solo #game.react #note {
+    font-size: 2.5rem;
+  }
+  .solo .art #game #note {
+    bottom: 1.6rem;
+    font-size: 2.3rem;
+  }
+  .solo #story.toon p {
+    font-size: 2.35rem;
+  }
+}
+/* Стоя */
+@media (max-width: 559px) {
+  .solo #cap {
+    left: 1%;
+    right: 1%;
+    bottom: 1.6rem;
+    font-size: 4.2rem;
+    line-height: 1.42;
+  }
+  .solo #kar {
+    left: 2%;
+    right: 2%;
+    bottom: 2.4rem;
+    font-size: 5.8rem;
+  }
+  .solo .sung #now {
+    transform: translateY(-17rem);
+  }
+  .solo #count {
+    bottom: 22rem;
+  }
+  .solo #now {
+    max-width: 90rem;
+  }
+  .solo #now span {
+    display: none;
+  }
+  .solo [data-m="studio"] #now {
+    display: none;
+  }
+  .solo #now b,
+  .solo [data-m="clip"] #now b {
+    font-size: 4.8rem;
+  }
+  .solo #now i,
+  .solo [data-m="clip"] #now i {
+    font-size: 4rem;
+  }
+  .solo #hud,
+  .solo #vol {
+    font-size: 4.4rem;
+  }
+  .solo #warn {
+    font-size: 4.2rem;
+  }
+  .solo #ident b {
+    font-size: 6.4rem;
+  }
+  .solo #ident span {
+    font-size: 4.2rem;
+  }
+  .solo .cover {
+    padding: 1rem;
+    gap: 0.4rem;
+    font-size: 4.8rem;
+    line-height: 1.1;
+  }
+  .solo .cover small {
+    font-size: 4rem;
+    line-height: 1.15;
+  }
+  .solo #card .ic {
+    display: none;
+  }
+  .solo #live {
+    left: 11rem;
+    top: 2.4rem;
+    max-width: 66rem;
+    padding: 0.4rem 1.6rem;
+    font-size: 4rem;
+    line-height: 1.2;
+  }
+  .solo #live b,
+  .solo [data-m="story"] #live {
+    display: none;
+  }
+  /* Игра и передача: на доске рубрика, номер и счёт. Вопрос, ответ и новость читают под кадром */
+  .solo #game,
+  .solo #story {
+    left: 18.62%;
+    top: 11.55%;
+    width: 44.76%;
+    height: 45.56%;
+    padding: 1.6rem;
+  }
+  .solo [data-m="game"] #game,
+  .solo [data-m="story"] #story {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .solo :is(#game, #story) > :not(header):not(#pic):not(#emblem) {
+    display: none !important;
+  }
+  .solo :is(#game, #story) header {
+    display: block;
+    text-align: center;
+    font-size: 4.8rem;
+    line-height: 1.15;
+  }
+  .solo :is(#game, #story) header :is(b, span) {
+    display: block;
+  }
+  .solo :is(#game, #story) header span {
+    margin-top: 1.4rem;
+    font-size: 4rem;
+  }
+  .solo [data-m="game"].art #game,
+  .solo #game.title {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    z-index: 5;
+  }
+  .solo .art #pic {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  .solo .art #game header,
+  .solo #game.title header {
+    display: none;
+  }
+  .solo #game.title #emblem {
+    top: 7rem;
+  }
+  .solo #emblem svg {
+    height: 24rem;
+  }
+  .solo #emblem b {
+    font-size: 6rem;
+  }
+  .solo [data-m="game"].film #clip,
+  .solo [data-m="story"].film #clip {
+    z-index: 6;
+    transform: none;
+  }
+}

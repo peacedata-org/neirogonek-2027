@@ -162,6 +162,16 @@ article .toon p {
     margin-left: auto;
   }
 }
+/* На узком телефоне подписи шагов налезают друг на друга: оставляем только текущую */
+@media (max-width: 480px) {
+  .steps b {
+    white-space: nowrap;
+    visibility: hidden;
+  }
+  .steps .on b {
+    visibility: visible;
+  }
+}
 /* Нажатие на настоящем экране пульта */
 .toon .tapped {
   fill: #ffdd0055;

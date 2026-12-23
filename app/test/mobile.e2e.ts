@@ -1,0 +1,342 @@
+/** Весь вечер на одном телефоне: звук по нажатию, чтение под кадром, блокировка, второй телефон, телевизор, iPhone.
+ *  Запуск: bun test/mobile.e2e.ts [папка для снимков]. Сервер поднимает сам, MOBILE_PORT (2097), клипы из HOME_DATA */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
+
+const PORT = Number(process.env.MOBILE_PORT ?? 2097);
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
+const shots = process.argv[2] ?? "/tmp/shots";
+mkdirSync(shots, { recursive: true });
+const data = mkdtempSync(`${tmpdir()}/mobile-`);
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
+
+let failed = 0;
+function check(what: string, ok: boolean) {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what);
+}
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+// Как на настоящем телефоне: до нажатия звука нет
+const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=document-user-activation-required"];
+const browser = await chromium.launch({ channel: "chrome", args });
+
+/** Телефон. Видимость страницы и запрет гасить экран подменяем: в безголовом браузере их нет */
+async function phone(width: number, height: number, more: BrowserContextOptions = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, ...more });
+  await context.addInitScript(() => {
+    if (top !== window) return;
+    const w = window as unknown as { gone: boolean; locks: number };
+    Object.assign(w, { gone: false, locks: 0 });
+    Object.defineProperty(document, "hidden", { get: () => w.gone });
+    const request = () => {
+      w.locks++;
+      const lock = new EventTarget();
+      return Promise.resolve(Object.assign(lock, { release: () => Promise.resolve(void w.locks--) }));
+    };
+    Object.defineProperty(navigator, "wakeLock", { value: { request } });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
+  page.on("dialog", (d) => void d.accept());
+  return page;
+}
+const away = (page: Page, gone: boolean) =>
+  page.evaluate((x) => {
+    (window as unknown as { gone: boolean }).gone = x;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, gone);
+const locks = (page: Page) => page.evaluate(() => (window as unknown as { locks: number }).locks);
+async function begin(page: Page) {
+  await page.goto(`${base}/m`);
+  await page.locator("#begin:enabled").waitFor();
+  await page.tap("#begin");
+}
+/** Кадр эфира внутри страницы */
+const air = (page: Page) => page.frames().find((f) => f.url().includes("/tv"))!;
+const look = (page: Page) =>
+  air(page).evaluate(() => {
+    const v = document.querySelector("video")!;
+    return { t: v.currentTime, paused: v.paused, muted: v.muted, mode: document.getElementById("tv")!.dataset.m };
+  });
+const room = (page: Page) => page.evaluate(() => localStorage.getItem("solo")!);
+const evening = async (page: Page) =>
+  (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as { paused: boolean; mode: string };
+/** Телевизор входит в вечер по коду и паролю с телефона */
+async function callTv(page: Page) {
+  const [code, pin] = await page.evaluate(() => ["code", "pin"].map((x) => document.getElementById(x)!.textContent!));
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await tv.goto(`${base}/tv?new`);
+  await tv.locator("#hello .codes:not(:empty)").waitFor();
+  for (const d of code!.replace(/\D/g, "") + pin) await tv.keyboard.press(d);
+  await tv.locator("#tv:not(.idle)").waitFor();
+  return tv;
+}
+
+/** Начало вечера, блокировка экрана, перезагрузка */
+async function evening1() {
+  const page = await phone(360, 640);
+  const clips = new Set<string>();
+  page.on("request", (r) => r.url().includes("/clip/") && clips.add(r.url()));
+  await page.goto(`${base}/m`);
+  await page.locator("#begin:enabled").waitFor();
+  await page.screenshot({ path: `${shots}/mobile-start.png` });
+  check("телефон: до нажатия тихо, экран может гаснуть", (await look(page)).paused && !(await locks(page)));
+  await page.tap("#begin");
+  await air(page).locator("#cap.on").waitFor();
+  const cap = await air(page)
+    .locator("#cap")
+    .evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), top: e.getBoundingClientRect().top }));
+  check(`телефон: подпись читается (${cap.size.toFixed(1)} точек)`, cap.size >= 14.5 && cap.top > 0);
+  await page.screenshot({ path: `${shots}/mobile-hello.png` });
+  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  const a = await look(page);
+  check("телефон: клип идёт со звуком", !a.paused && !a.muted && a.t > 0);
+  check("телефон: экран не гаснет", (await locks(page)) === 1);
+  check("телефон: заранее следующий клип не качаем", clips.size === 1);
+  check("телефон: адрес прежний", new URL(page.url()).pathname === "/m");
+  await away(page, true);
+  await wait(900);
+  const b = await look(page);
+  check("блокировка: эфир ждёт", b.paused && (await evening(page)).paused && !(await locks(page)));
+  await away(page, false);
+  await wait(1500);
+  const c = await look(page);
+  check("вернулись: играет с того же места", !c.paused && c.t >= b.t && c.t < b.t + 3 && (await locks(page)) === 1);
+  await page.locator("#hold").tap();
+  await wait(400);
+  await away(page, true);
+  await away(page, false);
+  await wait(700);
+  check("свою паузу блокировка не снимает", (await look(page)).paused);
+  await page.locator("#hold").tap();
+  await wait(5500);
+  const was = (await look(page)).t;
+  // Вкладку закрыли и открыли заново: звук снова ждёт нажатия
+  const again = await page.context().newPage();
+  await page.close();
+  await again.goto(`${base}/m`);
+  // Любой запрос Playwright браузер принимает за нажатие, поэтому сначала просто ждём, пока эфир попробует и не сможет
+  await wait(3000);
+  check("открыли заново: просим нажать", await again.locator("#begin", { hasText: "Продолжить" }).isVisible());
+  await again.screenshot({ path: `${shots}/mobile-again.png` });
+  await again.tap("#begin");
+  await wait(1500);
+  const d = await look(again);
+  check(`открыли заново: продолжили с ${d.t.toFixed(0)} с`, !d.paused && !d.muted && Math.abs(d.t - was) < 9);
+  check("открыли заново: заслонка ушла", await again.locator("#veil").isHidden());
+}
+
+/** Читаем под кадром, клавиатура, ширина, лёжа */
+async function games() {
+  const page = await phone(360, 640, { colorScheme: "dark" });
+  await begin(page);
+  await wait(1500);
+  await page.tap(".dock [data-t=home]");
+  await page.locator("#plays button").first().tap();
+  await page.locator("#read h2").waitFor();
+  check("игра: правила под кадром", (await page.locator("#read").innerText()).includes("Слева от телефона"));
+  const seen = async (at: string) => {
+    const x = (await page.locator(at).boundingBox())!;
+    return x.y > 200 && x.y + x.height <= 640 - 60;
+  };
+  check("игра: «Мы готовы» видно без прокрутки", await seen("#open"));
+  await page.tap("#open");
+  await wait(700);
+  if ((await page.locator("#open").innerText()) === "Дальше") await page.tap("#open");
+  await wait(700);
+  const size = await page.locator("#read h2").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  check(`игра: вопрос крупно (${size})`, size >= 20 && (await page.locator("#read h2").innerText()).length > 3);
+  await page.tap("#open");
+  await wait(700);
+  check("игра: ответ и кнопки очков на экране", (await seen("#read strong")) && (await seen("#who")));
+  await page.screenshot({ path: `${shots}/mobile-answer.png` });
+  for (const [w, h] of [
+    [320, 568],
+    [430, 932],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const tab of ["home", "music", "guests", "more", "screen"]) {
+      await page.tap(`.dock [data-t=${tab}]`);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (wide > 0) check(`ширина ${w}: ${tab} едет вбок на ${wide}`, false);
+    }
+  }
+  await page.setViewportSize({ width: 740, height: 360 });
+  await wait(500);
+  const frame = (await page.locator("#air iframe").boundingBox())!;
+  check("лёжа: эфир на весь экран", frame.width === 740 && frame.height === 360);
+  check("лёжа: кнопки игры под рукой", await page.locator("#who").isVisible());
+  await page.screenshot({ path: `${shots}/mobile-land-game.png` });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.tap("#stop");
+  await wait(900);
+  check("бросили игру: меню телевизора не показываем", (await evening(page)).mode === "clip");
+  check("вместо него вкладка «Игры»", await page.locator("#home").isVisible());
+  await page.setViewportSize({ width: 740, height: 360 });
+  await wait(300);
+  check("лёжа: клип без кнопок", !(await page.locator(".acts").isVisible()));
+  await page.tap("#tap");
+  await wait(400);
+  check("лёжа: касание достаёт плеер", await page.locator(".acts [data-a=next]").isVisible());
+  await page.screenshot({ path: `${shots}/mobile-land.png` });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.tap(".dock [data-t=guests]");
+  await page.locator("#own input").first().tap();
+  // Клавиатура ужимает страницу
+  await page.setViewportSize({ width: 360, height: 340 });
+  await page
+    .locator("#own input")
+    .first()
+    .evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await wait(300);
+  const hit = await page
+    .locator("#own input")
+    .first()
+    .evaluate((e) => {
+      const { left, top, width, height } = e.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2) === e;
+    });
+  check("клавиатура: поле ничем не закрыто", hit);
+  await page.screenshot({ path: `${shots}/mobile-typing.png` });
+}
+
+/** Второй телефон и телевизор */
+async function guests() {
+  const page = await phone(390, 780);
+  await begin(page);
+  await wait(6000);
+  await page.locator("#screen [data-a=qr]").tap();
+  await wait(300);
+  check("код для второго телефона на странице", await page.locator("#invite .qr svg").isVisible());
+  await page.screenshot({ path: `${shots}/mobile-invite.png` });
+  const second = await phone(390, 780);
+  await second.goto(`${base}/remote#${await room(page)}`);
+  await second.locator("#lesson button:last-child").tap();
+  await second.locator("#hold").tap();
+  await wait(500);
+  check("второй телефон ставит паузу", (await look(page)).paused);
+  await second.locator("#hold").tap();
+  const tv = await callTv(page);
+  await page.locator("#joined").waitFor();
+  check("телефон заметил телевизор", true);
+  await wait(1500);
+  await page.screenshot({ path: `${shots}/mobile-joined.png` });
+  await away(page, true);
+  await wait(900);
+  const quiet = await look(page);
+  const big = await tv.evaluate(() => document.querySelector("video")!.paused);
+  check("телефон убрали, телевизор играет дальше", quiet.paused && !big && !(await evening(page)).paused);
+  await away(page, false);
+  await page.locator("#joined button").first().tap();
+  await page.waitForURL("**/remote");
+  await page.locator("#screen .pad .ok").waitFor();
+  check("телефон стал обычным пультом", (await page.locator("#air").count()) === 0);
+}
+
+/** Телевизор показал код, а вечер уже идёт на телефоне */
+async function scan() {
+  const page = await phone(390, 780);
+  await begin(page);
+  await wait(5500);
+  const mine = await room(page);
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await tv.goto(`${base}/tv?new`);
+  await tv.locator("#hello .codes:not(:empty)").waitFor();
+  const fresh = await tv.evaluate(() => localStorage.getItem("room"));
+  await away(page, true); // камера ушла в другую вкладку
+  const tab = await page.context().newPage();
+  await tab.addInitScript(() => localStorage.setItem("taught", "1"));
+  await tab.goto(`${base}/remote#${fresh}`);
+  await tab.locator("#again").tap();
+  await tv.waitForFunction((x) => localStorage.getItem("room") === x, mine);
+  await tv.waitForFunction(() => !document.querySelector("video")!.paused, null, { timeout: 12_000 });
+  check("навели телефон на телевизор: вечер переехал и сразу играет", true);
+}
+
+/** iPhone: громкость странице не даётся, на весь экран нельзя */
+async function iphone() {
+  const page = await phone(375, 667);
+  await page.context().addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, "volume", { configurable: true, get: () => 1, set() {} });
+    Object.defineProperty(Element.prototype, "requestFullscreen", { value: undefined });
+  });
+  await begin(page);
+  check("iPhone: ползунка громкости нет", await page.locator("#vol").isHidden());
+  await air(page).locator("#tv.talk").waitFor();
+  const quiet = () =>
+    air(page).evaluate(() => (window as unknown as { screenApi: { silent: () => boolean } }).screenApi.silent());
+  await wait(700);
+  check("iPhone: под голос музыка молчит", await quiet());
+  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await wait(1500);
+  const x = await look(page);
+  check("iPhone: потом песня со звуком", !x.paused && !(await quiet()));
+  await page.locator("[data-a=mute]").tap();
+  await wait(700);
+  check("iPhone: «Без звука» работает", await quiet());
+  await page.locator("[data-a=mute]").tap();
+  await wait(2500);
+  check("iPhone: звук вернулся", !(await quiet()));
+  await page.locator("#screen [data-go=tv]").tap();
+  await wait(3500);
+  check("iPhone: «Тишина» останавливает клип", (await look(page)).paused);
+  await page.tap("#tap");
+  await page.tap("#wide");
+  check("iPhone: подсказка повернуть", (await page.locator("#toast").innerText()).includes("боком"));
+}
+
+/** Лендинг ведёт в подходящий режим */
+/** Мобильный интернет: на кнопку нажимают раньше, чем пульт дозвонился до сервера */
+async function hasty() {
+  const page = await phone(390, 780);
+  await page.routeWebSocket(/live\?me=/, async (ws) => {
+    await wait(1500);
+    ws.connectToServer();
+  });
+  await begin(page);
+  check("медленная связь: кнопка отвечает сразу", await page.locator("#begin", { hasText: "Включаю" }).isVisible());
+  await page.locator("#veil").waitFor({ state: "hidden" });
+  await wait(4000);
+  check("медленная связь: эфир начался с первого нажатия", !(await look(page)).paused);
+}
+async function landing() {
+  const page = await phone(360, 664);
+  await page.goto(`${base}/`);
+  const choice = page.locator(".choice a");
+  const bottom = async (k: number) => {
+    const x = (await choice.nth(k).boundingBox())!;
+    return x.y + x.height;
+  };
+  check("лендинг: обе кнопки на первом экране", (await bottom(0)) < 588 && (await bottom(1)) < 588);
+  await page.screenshot({ path: `${shots}/mobile-landing.png` });
+  const links = await page.locator(".ways a, .off .btn").evaluateAll((l) => l.map((e) => e.getAttribute("href")));
+  check(`лендинг: ссылки для телефона (${links.join(" ")})`, !links.includes("/pc") && !links.includes("/tv"));
+  await choice.first().tap();
+  await page.locator("#begin:enabled").waitFor();
+  check("лендинг: «Смотреть прямо здесь» открывает эфир на телефоне", new URL(page.url()).pathname === "/m");
+  const big = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await big.goto(`${base}/`);
+  check(
+    "лендинг: на компьютере всё по-старому",
+    (await big.locator("#go").isVisible()) && !(await big.locator(".choice").isVisible()),
+  );
+}
+
+const parts = { evening1, games, guests, scan, iphone, hasty, landing };
+await Promise.all(
+  Object.entries(parts).map(([name, run]) =>
+    run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
+  ),
+);
+await browser.close();
+server.kill();
+await server.exited;
+rmSync(data, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

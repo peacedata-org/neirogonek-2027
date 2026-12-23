@@ -12,6 +12,7 @@ import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { makeFlakes } from "./snow.ts";
+import type { Solo } from "./solo.ts";
 import { effect, sound } from "./sound.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
@@ -40,10 +41,13 @@ let tillUntil = 0;
 /** Комната этого телевизора. Кто знает её код, тот и держит пульт. */
 /** Проба на лендинге получает готовый код и настоящую комнату гостя не трогает */
 const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
+/** Эфир прямо на телефоне: страница встроена в пульт, всё мобильное лежит в solo.ts */
+const inPhone = /^#solo-([\w-]{16})$/.exec(location.hash)?.[1];
+let phone: Solo | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 if (anew) history.replaceState(null, "", location.pathname);
-let room = demo ?? (anew ? "" : (localStorage.getItem("room") ?? ""));
+let room = demo ?? inPhone ?? (anew ? "" : (localStorage.getItem("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
 if (!/^[\w-]{16}$/.test(room)) {
@@ -153,6 +157,7 @@ $("enter").onclick = (e) => {
 
 /** Комнат слишком много. Сервер сам пустит, когда кто-нибудь уйдёт */
 function full() {
+  if (inPhone) return parent.postMessage("full", location.origin);
   tv.classList.add("idle");
   $("board").classList.add("on");
   $("hello").classList.add("on", "ready", "full");
@@ -170,12 +175,14 @@ const post = live(
   () =>
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : ""}`,
   (m) => {
-    if (m.type === "move") moveTo(m.room);
-    else if (m.type === "progress") follow(m);
+    if (m.type === "move") {
+      if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
+    } else if (m.type === "progress") follow(m);
     else if (m.type === "full") full();
     else if (m.type === "state" && !behind(m)) {
       $("hello").classList.remove("full");
       show(m);
+      phone?.show(m);
     }
   },
 );
@@ -356,7 +363,7 @@ function run() {
       run();
       return warn("Нажмите на телевизор, чтобы включить звук");
     }
-    warn("Нажмите ОК на пульте телевизора, чтобы включить звук");
+    if (!inPhone) warn("Нажмите ОК на пульте телевизора, чтобы включить звук");
   });
 }
 
@@ -973,8 +980,17 @@ setInterval(second, 1000);
 if (!demo)
   setInterval(() => {
     if (S && S.on && !leaving && playing)
-      stock([playing, S.song.clip], S.next, video.readyState > 3 && (video.currentTime > 4 || video.paused));
+      stock(
+        [playing, S.song.clip],
+        phone ? phone.spare(S.next) : S.next,
+        video.readyState > 3 && (phone ? phone.calm() : video.currentTime > 4 || video.paused),
+      );
   }, 1000);
+if (inPhone)
+  void import("./solo.ts").then((x) => {
+    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, act });
+    if (S) phone.show(S);
+  });
 second();
 
 // Весь экран. Браузер разрешает его только по нажатию на самом телевизоре

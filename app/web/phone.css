@@ -1,0 +1,375 @@
+/* Эфир на телефоне: кадр сверху, пульт под ним */
+.solo {
+  --top: env(safe-area-inset-top);
+  --air: min(56.25vw, 42vh);
+}
+@supports (height: 1svh) {
+  .solo {
+    --air: min(56.25vw, 42svh);
+  }
+}
+#air {
+  position: sticky;
+  z-index: 8;
+  top: 0;
+  height: calc(var(--air) + var(--top));
+  padding-top: var(--top);
+  background: #000;
+  overflow: hidden;
+}
+#air iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+#tap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+#over {
+  position: absolute;
+  inset: var(--top) 0 0;
+  display: grid;
+  place-items: center;
+  background: #0006;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+.touch #over {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s;
+}
+#over button {
+  pointer-events: auto;
+  color: #fff;
+  background: #050a16;
+  border-radius: 50%;
+}
+#over [data-a] {
+  width: 68px;
+  height: 68px;
+}
+#over [data-a] svg,
+#begin svg {
+  display: block;
+  width: 30px;
+  margin: auto;
+  fill: currentColor;
+}
+#wide {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 48px;
+  min-height: 48px;
+  padding: 12px;
+}
+#wide .ic {
+  display: block;
+}
+#veil {
+  position: absolute;
+  inset: var(--top) 0 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #050a16b3;
+}
+#begin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 0 26px 0 20px;
+  border-radius: 31px;
+  background: var(--gold);
+  color: #21201f;
+  font-size: 20px;
+  font-weight: 700;
+}
+#veil small {
+  color: #fff;
+  font-size: 14px;
+}
+#toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 14px;
+  background: #fff3d9;
+  color: #21201f;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#toast:empty {
+  display: none;
+}
+html.pinned {
+  scroll-padding-top: calc(min(56.25vw, 42vh) + 12px);
+}
+.solo main {
+  min-height: calc(100dvh - var(--air));
+  padding-top: 12px;
+}
+.solo #lesson {
+  top: calc(var(--air) + var(--top) + 8px);
+}
+.solo #off {
+  top: calc(var(--air) + var(--top));
+}
+/* Лишнее: стрелки, «Назад» и «Меню» нужны экрану через комнату */
+.solo .pad,
+.solo #start,
+.solo #trip,
+.solo .sheet,
+.solo #resume,
+.solo.fixed .vol,
+.solo .gaming :is(#now, #seek, .acts) {
+  display: none !important;
+}
+.solo #seek {
+  margin: 10px 0 8px;
+}
+.solo .acts {
+  margin-bottom: 8px;
+}
+#has {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 18px;
+  text-align: left;
+}
+#has small {
+  margin-top: 2px;
+}
+#joined {
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--gold);
+  color: #21201f;
+}
+#joined b {
+  font-size: 19px;
+}
+#joined p {
+  margin: 2px 0 10px;
+}
+#joined button {
+  background: #fff;
+  color: #21201f;
+}
+/* Вопрос, правила и новость: в маленьком кадре их не прочесть */
+#read {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--card);
+}
+#read h2 {
+  font-size: 21px;
+  line-height: 1.28;
+  font-weight: 700;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+#read p {
+  font-size: 17px;
+  line-height: 1.4;
+}
+#read strong {
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--money);
+}
+#read i {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--sky);
+  color: var(--sky-ink);
+}
+#read.large h2 {
+  font-size: 40px;
+  text-align: center;
+}
+#read.rules h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.solo #play {
+  margin-top: 0;
+}
+.solo #play > button {
+  min-height: 64px;
+}
+.solo #ptext {
+  order: -1;
+  min-height: 0;
+  margin: 0 4px;
+}
+/* Главная кнопка не прячется под длинным вопросом */
+.solo #play > #open,
+.solo #play > #who {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+/* Текст уходит под кнопку плавно, а не обрывается на полуслове */
+.solo #play > #open,
+.solo #play > #who {
+  box-shadow:
+    0 -14px 12px var(--bg),
+    0 12px 0 4px var(--bg);
+}
+.solo #play > #who {
+  background: var(--bg);
+}
+#invite {
+  padding: 0 18px 10px;
+}
+#invite p {
+  margin: 2px 0 12px;
+  overflow-wrap: anywhere;
+}
+#invite .qr {
+  width: 200px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+#invite svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Печатают: кадр уезжает вместе со страницей, всё место полю */
+.typing #air {
+  position: relative;
+}
+.typing .dock {
+  display: none;
+}
+@media (max-width: 345px) {
+  .solo .acts button {
+    padding: 6px 2px;
+  }
+}
+/* Лёжа: эфир на весь экран, кнопки по касанию */
+@media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  body.solo {
+    overflow: hidden;
+  }
+  .solo #air {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    padding: 0;
+  }
+  .solo .dock,
+  .solo #over [data-a],
+  .solo #hand,
+  .solo main > :not(#screen),
+  .solo #screen > :not(#seek):not(.acts):not(#play),
+  .solo #read,
+  .solo #repeat,
+  .solo #ptext {
+    display: none !important;
+  }
+  #over,
+  #veil {
+    inset: 0;
+  }
+  #wide {
+    right: calc(14px + env(safe-area-inset-right));
+    top: 14px;
+    bottom: auto;
+  }
+  .solo main {
+    --bg: #14161b;
+    --soft: #2b2e36;
+    --line: #50545f;
+    --ink: #fff;
+    --dim: #c3c6ce;
+    position: fixed;
+    z-index: 9;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 640px;
+    min-height: 0;
+    padding: 6px 14px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+    background: var(--bg);
+    color: var(--ink);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition:
+      transform 0.25s,
+      visibility 0s 0.25s;
+  }
+  .touch main {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.25s;
+  }
+  .solo #seek {
+    margin: 0 0 6px;
+  }
+  .solo .acts {
+    margin: 0;
+  }
+  .solo .acts button {
+    min-height: 56px;
+  }
+  .solo .acts svg {
+    margin-bottom: 1px;
+  }
+  /* В игре и передаче кнопки нужны всё время. Стоят у стола Аркадия, вопрос слева не закрывают */
+  .solo.gamer main {
+    left: auto;
+    right: calc(50vw - min(50vw, 88.89vh) + 8px);
+    width: calc(min(100vw, 177.78vh) * 0.33);
+    padding: 8px;
+    margin: 0;
+    bottom: 8px;
+    border-radius: 20px;
+    transform: none;
+    visibility: visible;
+  }
+  .solo #play {
+    margin: 0;
+    gap: 6px;
+  }
+  .solo #play button,
+  .solo #play > button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .solo #play #stop {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .solo #play #who {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+}

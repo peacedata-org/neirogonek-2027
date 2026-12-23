@@ -166,6 +166,8 @@ function place() {
   const pulled = remote.classList.contains("open");
   const mini = wide.matches ? live && !near && !dismissed : pulled;
   $("screen").classList.toggle("mini", mini);
+  // Телевизору тяжело рисовать эфир, которого не видно
+  if (telly && tv) tv.style.visibility = near || mini ? "" : "hidden";
 }
 function wake() {
   if (tv) return;
@@ -388,6 +390,17 @@ for (const e of all(parts)) {
 
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
 if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
+/** Телефон в руках: выбор «здесь» или «на телевизоре» вместо страниц для большого экрана. То же условие в hello.css */
+const pocket = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)");
+if (!telly && pocket.matches) {
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) {
+    a.href = "/m";
+    if (a.closest(".ways")) a.textContent = "На телефоне";
+  }
+  const tv = document.querySelector<HTMLAnchorElement>('.ways a[href="/tv"]')!;
+  tv.href = "#how";
+  tv.textContent = "На ТВ";
+}
 toons();
 if (!telly)
   snowfall(

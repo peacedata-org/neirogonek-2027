@@ -7,7 +7,8 @@ import { Brain } from "./brain.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS } from "./hello.ts";
 import { library } from "./library.ts";
-import { Links } from "./links.ts";
+import { borrowFrom, cleanLink, Links } from "./links.ts";
+import { Fail } from "./errors.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { type Client, Rooms } from "./rooms.ts";
 import { Midnight } from "./midnight.ts";
@@ -30,7 +31,9 @@ const env = Object.fromEntries(
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
 );
 const voice = new Voice(`${DATA}/voice`);
-const links = new Links(`${DATA}/links`);
+/** HELPER_URL стоит на сервере и ведёт на домашний компьютер, SHOW_LENDS=1 на самом компьютере */
+const helper = process.env.HELPER_URL;
+const links = new Links(`${DATA}/links`, undefined, undefined, undefined, helper ? borrowFrom(helper) : undefined);
 const rooms = new Rooms(
   songs,
   quiz,
@@ -92,12 +95,14 @@ const ping = () => JSON.stringify({ type: "ping", now: Date.now() } satisfies Fr
 const sockets = new Map<string, number>();
 let connected = 0;
 
-/** Лендинг на главной, эфир для компьютера и для телевизора, пульт. Короткие старые адреса тоже живы */
+/** Лендинг на главной, эфир для компьютера и для телевизора, пульт, весь вечер на одном телефоне.
+ *  Короткие старые адреса тоже живы */
 const PAGES: Record<string, string | undefined> = {
   "/": "hello",
   "/pc": "index",
   "/tv": "index",
   "/remote": "p",
+  "/m": "p",
   "/p": "p",
 };
 
@@ -121,6 +126,20 @@ async function enter(req: Request, ip: string) {
   if (!voiced) void voice.say(say); // к следующему разу успеет
   const answer: Entry = { room: null, say, voice: voiced, left: got.left, minutes: Math.ceil(got.wait / 60_000) };
   return Response.json(answer, { headers: NO_STORE });
+}
+
+/** Скачать клип для сервера: дома площадки сговорчивее. Заголовок отсекает чужие страницы в браузере */
+async function lend(req: Request, server: Bun.Server<Client>) {
+  if (req.headers.get("x-lend") !== "1") return fail(403);
+  const link = cleanLink((await req.text()).slice(0, 500));
+  if (!link) return fail(400);
+  server.timeout(req, 0); // качаем до нескольких минут и всё это время молчим
+  try {
+    return Response.json({ song: await links.add(link) }, { headers: NO_STORE });
+  } catch (e) {
+    const { kind, detail } = e instanceof Fail ? e : new Fail("other", String(e));
+    return Response.json({ why: kind, detail }, { headers: NO_STORE });
+  }
 }
 
 function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
@@ -153,6 +172,7 @@ const server = Bun.serve<Client>({
     const ip = address(srv.requestIP(req)?.address ?? "", req.headers.get("x-forwarded-for"));
     if (!LIMITS.http.ok(ip)) return fail(429);
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
+    if (path === "/lend" && req.method === "POST" && process.env.SHOW_LENDS === "1") return lend(req, srv);
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
