@@ -564,6 +564,22 @@ describe("настройка плейлиста", () => {
     expect(s.tuning.fit).toBe(60);
     expect(s.do({ a: "want", x: "+настр:Нет такого" })).toBe(false);
   });
+  it("очередь на пульте просто едет вверх: длинная и без перемешивания", () => {
+    const songs = SONGS.map((x, i) => ({ ...x, adult: i % 5 === 0 }));
+    // Старый вечер: 18+ стоят вперемешку с остальными, как до починки
+    const old = { order: songs.map((x) => x.id), i: 1 };
+    for (const saved of [{}, old]) {
+      const s = new Show(songs, TILES, saved, seeded(2));
+      for (let i = 0; i < 12; i++) {
+        const { up } = s.view();
+        expect(up.length).toBeGreaterThan(20);
+        s.do({ a: "next" });
+        expect(s.cur.id).toBe(up[0]);
+        expect(s.view().up.slice(0, 10)).toEqual(up.slice(1, 11));
+      }
+    }
+  });
+
   it("песни 18+ молчат, пока их не включат, а заказать можно всегда", () => {
     const songs = tagged.map((s, i) => ({ ...s, adult: i % 4 === 0 }));
     const s = new Show(songs, TILES, { on: true, mode: "clip" }, seeded(3));

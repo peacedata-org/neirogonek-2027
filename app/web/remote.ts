@@ -503,7 +503,8 @@ function listed(p: View): { song: Brief; time?: string }[] {
     const song = songs.get(id);
     return song ? [{ song, time }] : [];
   };
-  if (tab === "up") return p.up.flatMap((id) => get(id));
+  // Сверху то, что играет: видно, куда уходит очередь
+  if (tab === "up") return [p.song.id, ...p.up].flatMap((id) => get(id));
   if (tab === "hist") return p.hist.flatMap(([id, time]) => get(id, time));
   const words = plain($<HTMLInputElement>("find").value).split(/\s+/);
   return [...songs.values()]
@@ -517,6 +518,24 @@ function button(label: string, onclick: () => void) {
   b.onclick = onclick;
   return b;
 }
+/** Песня доиграла: очередь едет вверх, а не подменяется на глазах */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let drawn: Tab | "" = "";
+function slide(change: () => void) {
+  const same = drawn === tab;
+  drawn = tab;
+  const rows = () => [...$("list").children] as HTMLElement[];
+  const was = new Map(rows().map((e) => [e.dataset.id, e.offsetTop]));
+  change();
+  if (!same || calm.matches || tab !== "up" || !was.size || !$("list").offsetParent) return;
+  for (const e of rows()) {
+    const from = was.get(e.dataset.id);
+    const way = from === undefined ? 0 : from - e.offsetTop;
+    if (from !== undefined && !way) continue;
+    const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${way}px)` };
+    e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
+  }
+}
 function drawList() {
   if (!S) return;
   const p = S;
@@ -524,30 +543,30 @@ function drawList() {
   const list = listed(p);
   const empty = tab === "hist" ? "Здесь появятся сыгранные песни" : "Ничего не нашлось";
   $("tip").textContent = list.length ? "Песня: в очередь. Стрелка: включить сейчас" : empty;
-  $("list").replaceChildren(
-    ...list.map(({ song, time }) => {
-      const k = queue.indexOf(song.id);
-      const on = p.song.id === song.id && tab !== "hist";
-      const row = document.createElement("div");
-      row.className = `row${on ? " on" : k >= 0 ? " q" : ""}`;
-      const main = button(`Поставить в очередь: ${song.title}`, () => on || k >= 0 || act("add", song.id));
-      const title = document.createElement("b");
-      const note = document.createElement("small");
-      title.textContent = song.title;
-      const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
-      note.textContent = on ? "Сейчас играет" : prefix + song.artist;
-      main.append(title, note);
-      row.append(main);
-      if (on) return row;
-      const drop = k >= 0 && tab === "up";
-      const side = drop
-        ? button(`Убрать из очереди: ${song.title}`, () => act("drop", song.id))
-        : button(`Включить сейчас: ${song.title}`, () => act("playNow", song.id));
-      side.innerHTML = icon(drop ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z");
-      row.append(side);
-      return row;
-    }),
-  );
+  const rows = list.map(({ song, time }) => {
+    const k = queue.indexOf(song.id);
+    const on = p.song.id === song.id && tab !== "hist";
+    const row = document.createElement("div");
+    row.dataset.id = song.id;
+    row.className = `row${on ? " on" : k >= 0 ? " q" : ""}`;
+    const main = button(`Поставить в очередь: ${song.title}`, () => on || k >= 0 || act("add", song.id));
+    const title = document.createElement("b");
+    const note = document.createElement("small");
+    title.textContent = song.title;
+    const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
+    note.textContent = on ? "Сейчас играет" : prefix + song.artist;
+    main.append(title, note);
+    row.append(main);
+    if (on) return row;
+    const drop = k >= 0 && tab === "up";
+    const side = drop
+      ? button(`Убрать из очереди: ${song.title}`, () => act("drop", song.id))
+      : button(`Включить сейчас: ${song.title}`, () => act("playNow", song.id));
+    side.innerHTML = icon(drop ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z");
+    row.append(side);
+    return row;
+  });
+  slide(() => $("list").replaceChildren(...rows));
 }
 $("find").oninput = drawList;
 

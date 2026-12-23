@@ -35,6 +35,8 @@ export type Between = { prev: Song; next: Song };
 type Random = () => number;
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
+/** Сколько песен вперёд видно на пульте */
+const SHOWN = 40;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -132,27 +134,33 @@ export class Show {
     // Новый эфир с песни 18+ не начинаем
     const first = this.s.order.findIndex(this.fits);
     if (!old.length && first > 0) this.s.order.unshift(...this.s.order.splice(first, 1));
-    this.tune();
+    this.tune(!old.length);
   }
 
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
-  /** Следующей должна стоять подходящая песня. Подходящие кончились: берём уже сыгранные. */
+  /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
+   *  Подходящие кончились: берём уже сыгранные. */
   private tune(anew = false) {
     const s = this.s;
     const k = s.i + 1 + s.q;
-    if (!anew && s.order[k] && this.fits(s.order[k])) return;
+    if (!anew && s.order[k] && s.order.slice(k, k + SHOWN).every(this.fits)) return;
     const now = s.order.slice(s.i, k);
     let head = s.order.slice(0, s.i);
     const tail = s.order.slice(k);
     let good = tail.filter(this.fits);
     if (!good.length) {
+      anew = true;
       good = head.filter(this.fits);
       head = head.filter((id) => !this.fits(id));
     }
     if (!good.length) return;
-    const songs = good.map((id) => this.songs.get(id)!);
+    if (anew)
+      good = makeOrder(
+        good.map((id) => this.songs.get(id)!),
+        this.random,
+      );
     const rest = tail.filter((id) => !this.fits(id));
-    s.order = [...head, ...now, ...makeOrder(songs, this.random), ...rest];
+    s.order = [...head, ...now, ...good, ...rest];
     s.i = head.length;
   }
   get tuning() {
@@ -191,7 +199,7 @@ export class Show {
       const { clip, gain, words } = s;
       return { ...brief(s), clip, gain, words, shift: round(s.shift + (shift[clip] ?? 0), 2) };
     };
-    const up = Array.from({ length: Math.min(order.length - 1, 40) }, (_, k) => this.at(i + 1 + k));
+    const up = Array.from({ length: Math.min(order.length - 1, SHOWN) }, (_, k) => this.at(i + 1 + k));
     // Дальше неподходящих не показываем: до них очередь не дойдёт
     const end = up.findIndex((x, k) => k >= Math.max(1, this.s.q) && !fits(x, this.s.taste));
     if (end > 0) up.length = end;
