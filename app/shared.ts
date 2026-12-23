@@ -197,6 +197,74 @@ export type Tile = {
   story?: StoryName;
 };
 
+/** Столбики по порядку времени */
+export type Bars = number[];
+/** То же с пропусками: сервер тогда не работал */
+export type Lines = (number | null)[];
+export type Named = [name: string, n: number];
+type Service = { ok: number; bad: number; ms: number | null; streak: number };
+/** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
+export type AdminData = {
+  now: number;
+  started: number;
+  version: string;
+  signs: { level: "bad" | "warn"; what: string; todo: string }[];
+  census: {
+    rooms: number;
+    demos: number;
+    empty: number;
+    tv: number;
+    pc: number;
+    phone: number;
+    remotes: number;
+    doing: Record<string, number>;
+  };
+  limit: number;
+  sockets: number;
+  /** Длина столбика, мс, и начало каждого */
+  step: number;
+  starts: number[];
+  land: Bars;
+  opened: Bars;
+  peak: Lines;
+  refused: number;
+  refusedDemo: number;
+  landed: number;
+  /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
+  ways: Record<"tv" | "pc" | "phone", number[]>;
+  minutes: number;
+  songs: { name: string; played: number; ordered: number; skipped: number }[];
+  broken: Named[];
+  games: { id: string; n: number; done: number }[];
+  tour: Named[];
+  asks: number;
+  machine: {
+    cpu: number | null;
+    memory: number | null;
+    own: number | null;
+    disk: number | null;
+    free: number | null;
+    rate: number | null;
+    lag: number | null;
+    answer: number | null;
+    /** Трафик всей машины. false: только приложения, без клипов, которые раздаёт Caddy */
+    whole: boolean;
+    sent: number;
+    drops: number;
+    dropsRemote: number;
+    cpuLine: Lines;
+    memoryLine: Lines;
+    rateLine: Lines;
+    answerLine: Lines;
+    dropBars: Bars;
+  };
+  voice: Service & { queue: number };
+  brain: Service & { awake: boolean };
+  clip: Service & { queue: number; why: Named[] };
+  /** Когда числа последний раз ушли в базу */
+  saved: number;
+};
+
 /** Московское время: на сколько минут впереди Гринвича */
 export const MOSCOW = 180;
 /** Часы и минуты там, где стоит телевизор */

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
 import { SEO } from "../server/seo.ts";
+import { COUNTER } from "../web/consent.ts";
 
 const html = readFileSync(new URL("../web/hello.html", import.meta.url), "utf8");
 
@@ -26,4 +27,11 @@ test("разметка читается, шуточный отзыв в неё �
 test("кнопки эфира не ведут обратно на лендинг", () => {
   // Одна ссылка на главную нужна: это переключалка в шапке
   expect(html.replace('<a href="/" aria-current="page">Главная</a>', "")).not.toContain('href="/"');
+});
+
+test("политика говорит о Метрике правду: появился счётчик, появился и абзац о нём", () => {
+  const policy = readFileSync(new URL("../web/privacy.html", import.meta.url), "utf8");
+  expect(policy.includes("Яндекс Метрик")).toBe(COUNTER > 0);
+  expect(policy.includes("Чужих счётчиков")).toBe(!COUNTER);
+  expect(html).toContain('href="/privacy"');
 });

@@ -1,0 +1,73 @@
+/** Часовой: открывает базу счётчиков, раз в минуту сохраняет, замечает падения. Без базы сервер работает как обычно. */
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { journal, placeOf } from "./journal.ts";
+import { watchMachine } from "./machine.ts";
+import { MINUTE, pulse } from "./pulse.ts";
+import type { Rooms } from "./rooms.ts";
+import { Shelves } from "./store.ts";
+
+/** Какой код работает: последний коммит, который менял app. Файл кладёт deploy/stage.sh */
+function versionOf() {
+  const file = `${import.meta.dir}/../version`;
+  return existsSync(file) ? readFileSync(file, "utf8").trim() : "из рабочей папки";
+}
+
+export function keep(data: string, rooms: Rooms) {
+  const version = versionOf();
+  try {
+    const shelves = new Shelves(`${data}/show.db`);
+    pulse.open(shelves);
+    journal.open(shelves, version);
+  } catch (e) {
+    pulse.trouble = e instanceof Error ? e.message : String(e);
+    journal.version = version;
+    console.log("Статистика не открылась:", pulse.trouble);
+  }
+  const flush = () => {
+    pulse.flush();
+    journal.flush();
+  };
+
+  // Пока файл лежит, сервер работает. Нашли его при запуске: в прошлый раз остановились не сами
+  const flag = `${data}/.running`;
+  let crashed = false;
+  try {
+    crashed = existsSync(flag);
+    writeFileSync(flag, "");
+  } catch {
+    // папка только для чтения: падений просто не заметим
+  }
+  if (crashed) journal.note("error", "Сервер", "Сервер упал или был остановлен внезапно, запущен снова");
+  else journal.note("info", "Сервер", "Сервер запущен");
+
+  // Как и раньше, после такой ошибки процесс выходит и поднимается заново, но теперь причина остаётся в журнале
+  let falling = false;
+  const fall = (e: unknown) => {
+    console.error(e);
+    falling = true;
+    journal.note("error", "Сервер", e, placeOf(e));
+    process.exit(1);
+  };
+  process.on("uncaughtException", fall);
+  process.on("unhandledRejection", fall);
+  process.on("SIGTERM", () => process.exit());
+  process.on("exit", () => {
+    flush();
+    if (!falling) rmSync(flag, { force: true });
+  });
+
+  watchMachine(data);
+  const look = async () => {
+    const x = await rooms.census();
+    // Занятое место: и вечера, и пробы, и комнаты, из которых только что ушли
+    pulse.gauge("rooms", x.rooms + x.demos + x.empty);
+    pulse.gauge("evenings", x.rooms);
+    pulse.gauge("remotes", x.remotes);
+  };
+  setInterval(() => void look().catch(() => {}), 10_000).unref();
+  setInterval(() => {
+    void rooms.tick().catch(() => {});
+    flush();
+  }, MINUTE).unref();
+  return { crashed };
+}

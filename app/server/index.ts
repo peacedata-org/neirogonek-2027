@@ -3,14 +3,21 @@ import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
 import { TILES } from "../tiles.ts";
+import { Admin } from "./admin.ts";
+import { beat } from "./beat.ts";
 import { Brain } from "./brain.ts";
+import { kindOf } from "./device.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS } from "./hello.ts";
+import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
 import { Links } from "./links.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
+import { Stopwatch } from "./machine.ts";
+import { pulse } from "./pulse.ts";
 import { type Client, Rooms } from "./rooms.ts";
 import { SEO } from "./seo.ts";
+import { keep } from "./sentry.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
@@ -29,7 +36,10 @@ const env = Object.fromEntries(
 );
 const voice = new Voice(`${DATA}/voice`);
 const links = new Links(`${DATA}/links`);
-const rooms = new Rooms(songs, quiz, `${DATA}/rooms`, new Brain(env), voice, links, new Trivia(`${DATA}/show.db`));
+const brain = new Brain(env);
+const rooms = new Rooms(songs, quiz, `${DATA}/rooms`, brain, voice, links, new Trivia(`${DATA}/show.db`));
+const { crashed } = keep(DATA, rooms);
+const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);
 setInterval(() => gate.sweep(), 60_000).unref();
 /** Озвучиваем меню заранее, чтобы отвечал сразу. Голос просыпается дольше сайта, поэтому ждём его. */
@@ -59,7 +69,7 @@ const page = (name: string) =>
     headers: {
       "Cache-Control": "no-cache",
 
-      ...(name === "hello" ? {} : { "X-Robots-Tag": "noindex" }),
+      ...(name === "hello" || name === "privacy" ? {} : { "X-Robots-Tag": "noindex" }),
     },
   });
 
@@ -79,6 +89,17 @@ function video(path: string, range: string | null) {
 
 const sockets = new Map<string, number>();
 let connected = 0;
+const admin = new Admin(process.env.ADMIN_KEY, {
+  rooms,
+  voice,
+  links,
+  brain,
+  crashed,
+  songs: list,
+  page: `${DIST}/admin.html`,
+  started: Date.now(),
+  sockets: () => connected,
+});
 
 /** Лендинг на главной, эфир для компьютера и для телевизора, пульт, весь вечер на одном телефоне.
  *  Короткие старые адреса тоже живы */
@@ -89,6 +110,7 @@ const PAGES: Record<string, string | undefined> = {
   "/remote": "p",
   "/m": "p",
   "/p": "p",
+  "/privacy": "privacy",
 };
 
 /** Открыли по домашней сети */
@@ -125,9 +147,20 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const id = crypto.randomUUID();
   const me = url.searchParams.get("me") ?? "";
   const tv = url.searchParams.get("as") === "tv";
+  const kind = kindOf(req.headers.get("user-agent") ?? "", url.searchParams.get("via") ?? "");
   const zone = tv ? clockAt(url.searchParams.get("zone"), host) : undefined;
   return server.upgrade(req, {
-    data: { id, me: /^[\w-]{16}$/.test(me) ? me : id, ip, room, tv, zone, home, demo: url.searchParams.has("demo") },
+    data: {
+      id,
+      me: /^[\w-]{16}$/.test(me) ? me : id,
+      ip,
+      room,
+      tv,
+      zone,
+      home,
+      demo: url.searchParams.has("demo"),
+      kind,
+    },
   })
     ? undefined
     : fail(400);
@@ -138,11 +171,15 @@ const server = Bun.serve<Client>({
   port: PORT,
   idleTimeout: 120, // клип на паузе или с полным буфером молчит подолгу
   fetch(req, srv) {
+    const since = performance.now();
+    queueMicrotask(() => answers.add(performance.now() - since)); // сработает сразу после ответа
     const url = new URL(req.url);
     const path = url.pathname;
     const ip = address(srv.requestIP(req)?.address ?? "", req.headers.get("x-forwarded-for"));
     if (!LIMITS.http.ok(ip)) return fail(429);
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
+    if (path === "/beat" && req.method === "POST") return beat(req, ip);
+    if (path === "/admin" || path.startsWith("/admin/")) return admin.handle(req, url, ip);
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
@@ -190,6 +227,11 @@ const server = Bun.serve<Client>({
       ? video(file, req.headers.get("range"))
       : new Response(Bun.file(file), { headers: NO_STORE });
   },
+  error(e) {
+    console.log("Запрос не обработан:", e);
+    journal.note("error", "Сервер", e, placeOf(e));
+    return fail(500);
+  },
   websocket: {
     maxPayloadLength: 10_000,
     idleTimeout: 20,
@@ -199,15 +241,19 @@ const server = Bun.serve<Client>({
       ws.subscribe("all");
       void rooms.open(ws);
     },
-    close(ws) {
+    close(ws, code) {
       connected--;
+      // Страницу закрыли сами: 1001 или 1005. Всё остальное это обрыв
+      if (code === 1006 && !ws.data.demo) pulse.count(ws.data.tv ? "drop:screen" : "drop:remote");
       const left = (sockets.get(ws.data.ip) ?? 1) - 1;
       if (left > 0) sockets.set(ws.data.ip, left);
       else sockets.delete(ws.data.ip);
       void rooms.close(ws);
     },
     message(ws, text) {
-      if (LIMITS.messages.ok(ws.data.id)) void rooms.message(ws, String(text));
+      const since = performance.now();
+      if (LIMITS.messages.ok(ws.data.id))
+        void rooms.message(ws, String(text)).then(() => answers.add(performance.now() - since));
       else ws.close(1008, "слишком часто");
     },
   },

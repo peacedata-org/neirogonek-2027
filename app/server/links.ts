@@ -331,6 +331,16 @@ export class Links {
     return job.done;
   }
 
+  /** Сколько клипов ждёт очереди вместе с тем, что качается */
+  get busy() {
+    return this.waiting;
+  }
+
+  /** YouTube просил проверку, и мы его пока не трогаем */
+  get robots() {
+    return Date.now() < this.robot;
+  }
+
   private notRobot(link: string) {
     if (youtube(link) && Date.now() < this.robot) throw new Fail("bot", "недавно уже отказал");
   }

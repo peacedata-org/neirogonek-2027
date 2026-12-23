@@ -2,6 +2,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 
+import { journal } from "./journal.ts";
+import { pulse } from "./pulse.ts";
+
 const URL = process.env.VOICE_URL ?? "http://127.0.0.1:2031";
 const NAME = process.env.ARKADY_VOICE ?? "znatok";
 /** Во сколько раз речь быстрее исходной. Входит в имя записи: старые, медленные, не подхватятся */
@@ -18,6 +21,10 @@ export const readable = (text: string) =>
     .trim();
 
 export class Voice {
+  /** Сколько фраз озвучивается прямо сейчас */
+  get waiting() {
+    return this.busy.size;
+  }
   /** Одну фразу одновременно просят разные комнаты: озвучиваем один раз */
   private busy = new Map<string, Promise<boolean>>();
 
@@ -74,6 +81,7 @@ export class Voice {
   }
 
   private async make(text: string, file: string) {
+    const since = Date.now();
     try {
       const r = await fetch(`${URL}/speak`, {
         method: "POST",
@@ -84,9 +92,12 @@ export class Voice {
       if (!r.ok) throw new Error(`ответ ${r.status}`);
       await Bun.write(`${file}.tmp`, await r.arrayBuffer());
       renameSync(`${file}.tmp`, file);
+      pulse.service("voice", true, Date.now() - since);
       return true;
     } catch (e) {
       console.log("Голос не ответил:", e instanceof Error ? e.message : e);
+      pulse.service("voice", false);
+      journal.note("warn", "Голос", e);
       return false;
     }
   }

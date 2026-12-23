@@ -1,0 +1,72 @@
+/** База счётчиков. Нужен Bun, поэтому запуск: bun test test/store.spec.ts */
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import type { Entry } from "../server/journal.ts";
+import { DAY, HOUR, Pulse, SPAN } from "../server/pulse.ts";
+import { Shelves } from "../server/store.ts";
+import { Trivia } from "../server/trivia.ts";
+
+const folder = () => mkdtempSync(`${tmpdir()}/store-`);
+const log = (key: string, last: number): Entry => ({
+  ...{ key, level: "warn", source: "Голос", text: "нет", place: "", n: 1, first: last, last, version: "1" },
+});
+
+test("числа складываются, переживают перезапуск и живут рядом с фактами о песнях", () => {
+  const dir = folder();
+  try {
+    const at = 1000 * DAY;
+    for (let i = 0; i < 2; i++) {
+      new Trivia(`${dir}/show.db`, {}).told("дом", "песня", `факт ${i}`);
+      const s = new Shelves(`${dir}/show.db`, undefined, () => at);
+      const p = new Pulse(() => at);
+      p.open(s);
+      p.count("ask", 2);
+      p.gauge("rooms", 5 + i);
+      p.step("комната", "open", "tv");
+      p.flush();
+      s.put([log("a", at + i)]);
+      s.close();
+    }
+    const s = new Shelves(`${dir}/show.db`, undefined, () => at);
+    expect(s.read(SPAN.day, 0, "ask")[0]).toMatchObject({ sum: 4, n: 2 });
+    expect(s.read(SPAN.hour, 0, "rooms")[0]).toMatchObject({ sum: 11, max: 6 });
+    expect(s.read(SPAN.day, 0, "way:open:tv")[0]).toMatchObject({ sum: 1 });
+    expect(s.list()).toMatchObject([{ n: 2, first: at, last: at + 1 }]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("старое уходит, размер ограничен, полная база не роняет счёт", () => {
+  const dir = folder();
+  try {
+    let now = 1000 * DAY;
+    const s = new Shelves(`${dir}/show.db`, { soft: 400_000, hard: 700_000 }, () => now);
+    const p = new Pulse(() => now);
+    p.open(s);
+    s.put(Array.from({ length: 1200 }, (_, i) => log(`k${i}`, now - i)));
+    for (let hour = 0; hour < 24 * 12; hour++) {
+      for (let k = 0; k < 60; k++) p.count(`имя-${k}`);
+      p.flush();
+      now += HOUR;
+    }
+    s.sweep();
+    expect(s.list().length).toBe(1000);
+    expect(s.bytes()).toBeLessThan(700_000);
+    expect(statSync(`${dir}/show.db`).size).toBeLessThanOrEqual(704_512);
+    expect(s.read(SPAN.minute, 0).every((r) => r.at >= now - 3 * DAY)).toBe(true);
+    expect(p.read(SPAN.day, now - DAY, "имя-1").length).toBeGreaterThan(0);
+
+    const tiny = new Shelves(`${dir}/tiny.db`, { soft: 1e9, hard: 60_000 }, () => now);
+    const q = new Pulse(() => now);
+    q.open(tiny);
+    for (let k = 0; k < 4000; k++) q.tally(`длинное имя номер ${k}`);
+    q.flush();
+    expect(q.trouble).not.toBe("");
+    q.count("ask");
+    expect(q.read(SPAN.day, 0, "ask")).toHaveLength(1);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});

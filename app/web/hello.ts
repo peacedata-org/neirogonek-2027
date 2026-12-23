@@ -16,6 +16,8 @@ import mamaSay from "./hello/say-mama.mp3";
 import priceSay from "./hello/say-price.mp3";
 import faqSay from "./hello/say-faq.mp3";
 import { arrows } from "./arrows.ts";
+import { came } from "./beat.ts";
+import { consent } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
@@ -419,6 +421,8 @@ if (!telly && pocket.matches) {
   tv.textContent = "На ТВ";
 }
 toons();
+came();
+if (!telly) consent();
 if (!telly)
   snowfall(
     $("snowfall"),

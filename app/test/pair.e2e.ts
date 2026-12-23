@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 
 const PORT = Number(process.env.PAIR_PORT ?? 2092);
-const REAL = `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/pair-`);
 const shots = process.argv[2] ?? "/tmp/shots";
 mkdirSync(shots, { recursive: true });

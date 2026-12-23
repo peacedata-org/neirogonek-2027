@@ -1,0 +1,111 @@
+/** Смотрит на эфир со стороны: сравнивает, как было и как стало, и отмечает песни, игры и пропуски.
+ *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
+import type { Command } from "../shared.ts";
+import type { Kind } from "./device.ts";
+import { pulse } from "./pulse.ts";
+import type { Show } from "./show.ts";
+
+/** Сменили раньше, чем за столько секунд до конца: это пропуск */
+const END = 12;
+/** Клипы гостей по ссылке это их личное: в счёт идут одной строкой */
+const named = (id: string) => (id.startsWith("link:") ? "link" : id);
+
+type Look = { on: boolean; n: number; i: number; song: string; pos: number; dur: number; game: unknown; story: Story };
+type Story = Show["s"]["story"] | undefined;
+
+export class Watch {
+  private was: Look | null = null;
+  private over = "";
+  private broken = false;
+  constructor(
+    private room: string,
+    private demo: boolean,
+  ) {}
+
+  /** Зовут после каждой перемены. Ничего не меняет и не бросает ошибок */
+  see(show: Show) {
+    if (this.demo) return;
+    try {
+      this.compare(show);
+    } catch {
+      // без счёта вечер всё равно идёт
+    }
+  }
+  private compare(show: Show) {
+    const { on, n, i, pos, dur, game } = show.s;
+    // «Особый момент» это тайна, его не считаем совсем
+    const story = show.s.story?.name === "moment" ? this.was?.story : show.s.story;
+    const { was } = this;
+    const now: Look = { on, n, i, song: show.cur.id, pos, dur, game, story };
+    this.was = now;
+    // Вечер подняли из файла: с этого места и начинаем
+    if (!was) {
+      if (on) pulse.step(this.room, "on");
+      return;
+    }
+    if (on && !was.on) pulse.step(this.room, "on");
+    if (on && (n !== was.n || !was.on)) {
+      pulse.tally(`song:${named(now.song)}`);
+      const forward = i > was.i || (i === 0 && was.i > 0);
+      if (was.on && forward && was.song !== now.song && !this.broken) {
+        // dur = 0: клип ещё не успел загрузиться, а его уже сменили
+        if (was.dur - was.pos > END || !was.dur) pulse.tally(`skip:${named(was.song)}`);
+      }
+      this.broken = false;
+    }
+    if (game && game !== was.game) {
+      this.over = "";
+      pulse.tally(`game:${game.name}`);
+    }
+    if (game?.phase === "end" && !this.over) {
+      this.over = "end";
+      pulse.tally(`done:${game.name}`);
+    }
+    const left = was.story;
+    if (story && story !== left && story.name !== left?.name) pulse.tally(`game:${story.name}`);
+    // Передачу убирают и с последнего кадра, и посередине: смотрим, где была
+    if (left && !story && left.slides && left.i >= left.slides.length - 1) pulse.tally(`done:${left.name}`);
+  }
+
+  did({ a, x }: Command) {
+    if (!this.demo && (a === "add" || a === "playNow") && typeof x === "string") pulse.tally(`order:${named(x)}`);
+  }
+  /** Клип не открылся на экране */
+  fail(show: Show) {
+    this.broken = true;
+    if (this.demo) return;
+    pulse.count("broken");
+    pulse.tally(`broken:${named(show.cur.id)}`);
+  }
+  opened(kind: Kind) {
+    if (!this.demo) pulse.step(this.room, "open", kind);
+  }
+  paired() {
+    if (!this.demo) pulse.step(this.room, "pair");
+  }
+  minute() {
+    if (!this.demo) pulse.listened(this.room);
+  }
+}
+
+/** Что сейчас происходит в одной комнате */
+export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; heard: boolean };
+/** Перепись всех комнат */
+export function census(list: Glance[]) {
+  const real = list.filter((x) => !x.demo && x.screens.length + x.remotes > 0);
+  const screens = real.flatMap((x) => x.screens);
+  const doing: Record<string, number> = {};
+  for (const x of real) if (x.screens.length) doing[x.doing] = (doing[x.doing] ?? 0) + 1;
+  return {
+    rooms: real.length,
+    demos: list.filter((x) => x.demo).length,
+    /** Все ушли, комната держится ещё минуту на случай обрыва */
+    empty: list.filter((x) => !x.demo).length - real.length,
+    tv: screens.filter((x) => x === "tv").length,
+    pc: screens.filter((x) => x === "pc").length,
+    phone: screens.filter((x) => x === "phone").length,
+    remotes: real.reduce((sum, x) => sum + x.remotes, 0),
+    doing,
+  };
+}
+export type Census = ReturnType<typeof census>;

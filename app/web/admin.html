@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Нейрогонёк: хозяину</title><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f2f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="./brand/icon.svg"></head><body>
+<form id="door" hidden><h1>Нейрогонёк</h1><label for="key">Ключ хозяина</label><input id="key" type="password" autocomplete="current-password" required aria-describedby="wrong"><p id="wrong" role="alert"></p><button>Войти</button></form>
+<main id="desk" hidden>
+<header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="leave" type="button">Выйти</button></header>
+<section id="signs" aria-live="polite"></section>
+<section class="now card"><h2>Сейчас</h2><div id="now"></div></section>
+<div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сутки</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div>
+<div id="scope">
+<section class="card wide"><h2>Гости</h2><div id="guests"></div></section>
+<section class="card wide"><h2>Путь вечера</h2><div id="ways"></div></section>
+<section class="card tall"><h2>Песни</h2><div id="songs"></div></section>
+<section class="card"><h2>Занято комнат</h2><div id="peak"></div></section>
+<section class="card"><h2>Игры и передачи</h2><div id="games"></div></section>
+<section class="card"><h2>Туториал</h2><div id="tour"></div></section>
+<section class="card"><h2>Помощники</h2><div id="helpers"></div></section>
+<section class="card wide"><h2>Сервер</h2><div id="machine"></div></section>
+</div>
+<section class="card"><h2>Журнал</h2><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div></section>
+</main>
+<noscript>Нужен JavaScript</noscript>
+<script type="module" src="./admin.ts"></script></body></html>

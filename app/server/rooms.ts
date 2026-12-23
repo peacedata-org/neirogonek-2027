@@ -3,18 +3,22 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import type { ServerWebSocket } from "bun";
 import { hhmm, type Asked, type Fact, type FromServer, type PartName, type Song, type ToServer } from "../shared.ts";
 import { TILES } from "../tiles.ts";
+import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
-import { Fail, SAY } from "./errors.ts";
+import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import { linkId, type Links, readLink, type Stage } from "./links.ts";
 import { LIMITS, STUDIO } from "./limits.ts";
+import { journal, placeOf } from "./journal.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
 import type { Air } from "./parts/moment.ts";
 import type { Part } from "./parts/part.ts";
+import { pulse } from "./pulse.ts";
 import { Show } from "./show.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
+import { census, type Glance, Watch } from "./watch.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
 export type Client = {
@@ -26,6 +30,10 @@ export type Client = {
   zone?: number;
   home?: string;
   demo?: boolean;
+  /** Для счёта: телевизор, компьютер или телефон */
+  kind: Kind;
+  /** Отказ «Студия полна» уже посчитан */
+  refused?: boolean;
 };
 type Socket = ServerWebSocket<Client>;
 
@@ -123,7 +131,21 @@ export class Rooms {
     // Пробам на лендинге код не нужен
     const known = demo ? null : this.remember(id, ip);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
-    return new Room(id, show, facts, file, this.brain, this.voice, this.links, this.trivia, parts, known, this.has);
+    const watch = new Watch(id, !!demo);
+    return new Room(
+      id,
+      show,
+      facts,
+      file,
+      this.brain,
+      this.voice,
+      this.links,
+      this.trivia,
+      parts,
+      known,
+      this.has,
+      watch,
+    );
   }
 
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
@@ -131,6 +153,16 @@ export class Rooms {
     if (this.rooms.size >= MAX) return false;
     if (!tv || this.known.get(room)?.on) return true;
     return this.rooms.size < (demo ? STUDIO.demos : STUDIO.evenings);
+  }
+
+  /** Кто сейчас в эфире, для страницы хозяина */
+  async census() {
+    const all = await Promise.all([...this.rooms.values()].map((x) => x.catch(() => null)));
+    return census(all.flatMap((x) => (x ? [x.glance()] : [])));
+  }
+  /** Раз в минуту: кто слушал эфир */
+  async tick() {
+    for (const x of this.rooms.values()) (await x.catch(() => null))?.tick();
   }
 
   /** Комнату заводит телевизор, пульт может только войти в готовую. */
@@ -147,6 +179,8 @@ export class Rooms {
     } catch {
       if (this.rooms.get(id) === room) this.rooms.delete(id);
       ws.send(JSON.stringify({ type: tv ? "full" : "gone" } satisfies FromServer));
+      if (tv && !ws.data.refused) pulse.count(ws.data.demo ? "full:demo" : "full");
+      ws.data.refused = true;
       // Телевизор ждёт у дверей: освободится место, эфир начнётся сам
       if (tv)
         setTimeout(
@@ -168,6 +202,17 @@ export class Rooms {
   async message(ws: Socket, text: string) {
     (await this.rooms.get(ws.data.room)?.catch(() => null))?.receive(ws, text);
   }
+}
+
+/** Ролик закрыт, удалён или слишком длинный: это не наша беда. Остальное хозяину стоит видеть */
+const OURS: ReadonlySet<string> = new Set<Why>(["bot", "slow", "queue", "full", "other"]);
+function countFail(link: string, e: unknown) {
+  const kind = e instanceof Fail ? e.kind : "other";
+  const ours = OURS.has(kind);
+  pulse.count(`clip:why:${kind}`);
+  if (ours) pulse.service("clip", false);
+  const site = URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, "") : "";
+  journal.note(ours ? "warn" : "info", "Клипы гостей", e instanceof Fail ? `${kind}: ${e.detail}` : e, site);
 }
 
 class Room {
@@ -201,6 +246,7 @@ class Room {
     saved: Partial<Record<PartName, unknown>> | undefined,
     private known: Known | null,
     private has: (id: string) => boolean,
+    private watch: Watch,
   ) {
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
@@ -222,6 +268,18 @@ class Room {
     return !this.clients.size;
   }
 
+  glance(): Glance {
+    const { on, mode, paused } = this.show.s;
+    const all = [...this.clients].map((c) => c.data);
+    const screens = all.filter((c) => c.tv).map((c) => c.kind);
+    const doing = !on ? "wait" : paused ? "pause" : mode;
+    return { demo: !this.known, doing, screens, remotes: all.length - screens.length, heard: on && !paused };
+  }
+  tick() {
+    const { heard, screens } = this.glance();
+    if (heard && screens.length) this.watch.minute();
+  }
+
   /** Телефон, который ведёт «Особый момент», на связи */
   private get led() {
     return [...this.clients].some((c) => !c.data.tv && this.parts.moment.leads(c.data.me));
@@ -232,6 +290,8 @@ class Room {
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
+    if (ws.data.tv) this.watch.opened(ws.data.kind);
+    else this.watch.paired();
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
     this.publish();
     this.save();
@@ -271,6 +331,7 @@ class Room {
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
       if (!command || !this.show.do(command)) return;
+      this.watch.did(command);
       this.publish();
       void this.compose();
       this.rehearse();
@@ -280,6 +341,7 @@ class Room {
       const before = this.show.s.intro;
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась
       if (!this.leads(ws) && (!m.tv.ended || m.tv.broken)) return;
+      if (m.tv.broken && m.tv.n === this.show.s.n) this.watch.fail(this.show);
       const usable = pair === this.pair && (!news || this.parts.news.holds(news));
       if (this.show.report(m.tv, usable ? text : null)) {
         // Перебивка пошла в эфир: эти факты и новости комната услышала
@@ -294,7 +356,9 @@ class Room {
         void this.prepare();
       }
     } else if ("ask" in m && typeof m.ask === "string") {
-      if (!this.show.moment && LIMITS.asks.ok(ws.data.ip)) void this.ask(m.ask.trim().slice(0, 300));
+      if (this.show.moment || !LIMITS.asks.ok(ws.data.ip)) return;
+      pulse.count("ask");
+      void this.ask(m.ask.trim().slice(0, 300));
       return;
     } else if ("whisper" in m && typeof m.whisper === "string") {
       if (!this.remember([m.whisper.replace(/\s+/g, " ").trim().slice(0, WHISPER)])) return;
@@ -355,12 +419,14 @@ class Room {
     put({ title, state: "wait", note: STAGES.queue });
     try {
       const song = await this.links.add(link, (stage) => put({ title, state: "wait", note: STAGES[stage] }));
+      pulse.service("clip", true);
       this.asked = this.asked.filter((x) => x.id !== id);
       this.show.addSong(song);
       this.publish();
       this.save();
     } catch (e) {
       console.log("Клип не скачался:", link, e instanceof Fail ? `${e.kind}: ${e.detail}` : e);
+      countFail(link, e);
       fail(e instanceof Fail ? e.message : SAY.other);
     }
   }
@@ -372,6 +438,7 @@ class Room {
     this.preparing = true;
     const slides = await (this.parts[OWNER[story.name]] as Part).slides(story.name).catch((e: unknown) => {
       console.log("Передача не собралась:", e instanceof Error ? e.message : e);
+      journal.note("error", "Передачи", e, placeOf(e));
       return [];
     });
     this.preparing = false;
@@ -532,6 +599,7 @@ class Room {
   }
 
   private progress() {
+    this.watch.see(this.show);
     const { n, pos, dur } = this.show.s;
     for (const ws of this.clients)
       if (ws !== this.lead?.ws) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
@@ -539,6 +607,7 @@ class Room {
 
   /** only: код телефона, если новость касается только его */
   private publish(only?: string) {
+    this.watch.see(this.show);
     this.arm();
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;

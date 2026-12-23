@@ -1,0 +1,167 @@
+/** Пульс сервиса: счётчики в памяти, раз в минуту уходят в базу пачкой. Сбой здесь никогда не доходит до эфира. */
+import { createHash } from "node:crypto";
+import type { Kind } from "./device.ts";
+
+export const MINUTE = 60_000;
+export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
+/** Сутки эфира начинаются в шесть утра по Москве: новогодняя ночь остаётся одним днём */
+const SHIFT = -3 * HOUR;
+export const dayOf = (at: number) => Math.floor((at + SHIFT) / DAY) * DAY - SHIFT;
+
+/** Как мелко храним число: по минутам, по часам, по дням */
+export const SPAN = { minute: 0, hour: 1, day: 2 } as const;
+export type Span = (typeof SPAN)[keyof typeof SPAN];
+/** Число: сумма, сколько раз записано, наибольшее */
+export type Cell = { sum: number; n: number; max: number };
+export type Row = Cell & { span: Span; at: number; name: string };
+/** Вечер помним, только чтобы не посчитать его дважды */
+export type Mark = { id: string; at: number; seen: number; kind: Kind; steps: string; minutes: number };
+export type Store = {
+  add(rows: Row[], marks: Mark[]): void;
+  mark(id: string): Mark | null;
+  read(span: Span, from: number, prefix?: string): Row[];
+};
+
+/** Номер комнаты открывает вечер, поэтому наружу и в базу уходит только необратимый отпечаток */
+export const shortRoom = (room: string) => createHash("sha256").update(`комната ${room}`).digest("hex").slice(0, 8);
+
+/** Сколько минут слушали */
+export const LISTENED = [5, 30, 60];
+const NAMES = 5000; // разных чисел за минуту: дальше кто-то балуется
+const guard =
+  <A extends unknown[]>(work: (...a: A) => void) =>
+  (...a: A) => {
+    try {
+      work(...a);
+    } catch (e) {
+      console.log("Счётчик споткнулся:", e instanceof Error ? e.message : e);
+    }
+  };
+
+export class Pulse {
+  private cells = new Map<string, Row>();
+  private marks = new Map<string, Mark>();
+  private dirty = new Set<string>();
+  private store: Store | null = null;
+  /** Почему база не пишется. Пусто: всё хорошо */
+  trouble = "";
+  saved = 0;
+  /** Сколько отказов подряд у голоса, нейросети и клипов, и когда был последний успех */
+  readonly streak = new Map<string, { bad: number; good: number }>();
+  /** Последние показания, чтобы не ждать конца минуты */
+  readonly now = new Map<string, number>();
+
+  constructor(private clock: () => number = Date.now) {}
+
+  open(store: Store) {
+    this.store = store;
+    this.saved = this.clock();
+  }
+
+  private put(span: Span, at: number, name: string, cell: Cell) {
+    const key = `${span} ${at} ${name}`;
+    const old = this.cells.get(key);
+    if (old) {
+      old.sum += cell.sum;
+      old.n += cell.n;
+      old.max = Math.max(old.max, cell.max);
+    } else if (this.cells.size < NAMES) this.cells.set(key, { span, at, name, ...cell });
+  }
+  private spread(name: string, cell: Cell, at: number, spans: Span[]) {
+    for (const span of spans)
+      this.put(span, span === SPAN.day ? dayOf(at) : at - (at % (span === SPAN.hour ? HOUR : MINUTE)), name, cell);
+  }
+
+  /** Событие */
+  count = guard((name: string, n: number = 1) =>
+    this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]),
+  );
+  /** Событие, у которого много имён (песни, шаги туториала): только по дням */
+  tally = guard((name: string) => this.spread(name, { sum: 1, n: 1, max: 1 }, this.clock(), [SPAN.day]));
+  /** Показание: сколько комнат, памяти, миллисекунд */
+  gauge = guard((name: string, value: number) => {
+    if (!Number.isFinite(value)) return;
+    this.now.set(name, value);
+    this.spread(name, { sum: value, n: 1, max: value }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]);
+  });
+  /** Чужая служба ответила или нет, и за сколько */
+  service = guard((name: string, ok: boolean, ms?: number) => {
+    this.count(`${name}:${ok ? "ok" : "bad"}`);
+    if (ok && ms !== undefined) this.gauge(`${name}:ms`, ms);
+    const was = this.streak.get(name) ?? { bad: 0, good: 0 };
+    this.streak.set(name, ok ? { bad: 0, good: this.clock() } : { ...was, bad: was.bad + 1 });
+  });
+
+  private known(id: string) {
+    const old = this.marks.get(id) ?? this.store?.mark(id);
+    if (old) this.marks.set(id, old);
+    return old ?? null;
+  }
+  /** Шаг вечера. Каждый считаем один раз и пишем на час, когда вечер открыли */
+  step = guard((room: string, step: string, kind: Kind = "tv") => {
+    const id = shortRoom(room);
+    const at = this.clock();
+    const mark = this.known(id) ?? { id, at, seen: at, kind, steps: "", minutes: 0 };
+    this.marks.set(id, mark);
+    mark.seen = at;
+    this.dirty.add(id);
+    if (` ${mark.steps} `.includes(` ${step} `)) return;
+    mark.steps = `${mark.steps} ${step}`.trim();
+    this.spread(`way:${step}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
+  });
+  /** Ещё минуту слушали этот вечер */
+  listened = guard((room: string) => {
+    const mark = this.known(shortRoom(room));
+    if (!mark) return;
+    mark.minutes++;
+    this.count("minutes");
+    this.dirty.add(mark.id);
+    if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));
+  });
+
+  /** Отдаёт базе всё накопленное. Не вышло: числа остаются в памяти до следующего раза */
+  flush = () => {
+    if (!this.store) return;
+    const rows = [...this.cells.values()];
+    const marks = [...this.dirty].flatMap((id) => this.marks.get(id) ?? []);
+    try {
+      this.store.add(rows, marks);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      if (!this.trouble) console.log("Статистика не пишется:", why);
+      this.trouble = why;
+      // Минуты уже не так важны, а память не резиновая
+      if (this.cells.size > NAMES * 0.8)
+        for (const [key, row] of this.cells) if (row.span === SPAN.minute) this.cells.delete(key);
+      return;
+    }
+    this.trouble = "";
+    this.saved = this.clock();
+    this.cells.clear();
+    this.dirty.clear();
+    for (const [id, m] of this.marks) if (this.clock() - m.seen > HOUR && m.steps) this.marks.delete(id);
+  };
+
+  /** Числа за срок вместе с теми, что ещё не в базе */
+  read(span: Span, from: number, prefix = "") {
+    let rows: Row[] = [];
+    try {
+      rows = this.store?.read(span, from, prefix) ?? [];
+    } catch (e) {
+      this.trouble = e instanceof Error ? e.message : String(e);
+    }
+    const all = new Map(rows.map((r) => [`${r.at} ${r.name}`, { ...r }]));
+    for (const r of this.cells.values()) {
+      if (r.span !== span || r.at < from || !r.name.startsWith(prefix)) continue;
+      const key = `${r.at} ${r.name}`;
+      const old = all.get(key);
+      if (old) Object.assign(old, { sum: old.sum + r.sum, n: old.n + r.n, max: Math.max(old.max, r.max) });
+      else all.set(key, { ...r });
+    }
+    return [...all.values()].sort((a, b) => a.at - b.at);
+  }
+}
+
+/** Один на весь сервер. Пока базу не открыли, просто считает в памяти: так живут проверки */
+export const pulse = new Pulse();

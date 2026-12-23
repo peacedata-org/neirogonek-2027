@@ -4,5 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 git fetch -q origin main
 git archive origin/main app deploy tools/voice | tar -x -C "$1"
+# Последний коммит, который менял сам сайт: правка документов версию не меняет, и домашний эфир из-за неё не перезапускается
+git log -1 --format="%h %cs" origin/main -- app deploy/Dockerfile >"$1/app/version"
 mkdir -p "$1/tools/playlist"
 cp tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.json "$1/tools/playlist/"

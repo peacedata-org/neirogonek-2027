@@ -15,7 +15,13 @@ export default defineConfig({
     cssTarget: "chrome61",
     reportCompressedSize: false,
     rolldownOptions: {
-      input: { index: "web/index.html", p: "web/p.html", hello: "web/hello.html" },
+      input: {
+        index: "web/index.html",
+        p: "web/p.html",
+        hello: "web/hello.html",
+        admin: "web/admin.html",
+        privacy: "web/privacy.html",
+      },
     },
   },
   test: { root: ".", include: ["test/*.test.ts"] },

@@ -1,4 +1,5 @@
 import type { Asked, Brief, Entry, Fact, Own, PartName, Pill, Tuning, View } from "../shared.ts";
+import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, icon } from "./dom.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
@@ -766,7 +767,10 @@ function startTour(whole = true) {
 function endTour(text = "") {
   tour = [];
   bye = text ? Date.now() + 5000 : 0;
-  if (!demo) localStorage.setItem("taught", "1");
+  if (!demo) {
+    localStorage.setItem("taught", "1");
+    tourEnd(!!text);
+  }
   if (text) hint("Туториал пройден", [], -1, text);
   lesson();
 }
@@ -863,6 +867,7 @@ function lesson() {
     stop = tour.find((x) => !learned.has(x));
   }
   if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат в «Ещё»: «Как это работает»");
+  if (!demo) tourAt(stop);
   const { at, text } = aimAt(stop, p);
   $("got").hidden = !stop.look || at !== stop.at;
   hint(`Кнопка ${tour.indexOf(stop) + 1} из ${tour.length}`, [], -1, text);

@@ -19,6 +19,10 @@ export class Limit {
     return pass;
   }
 
+  forget(who: string) {
+    this.seen.delete(who);
+  }
+
   /** Забываем тех, у кого ведро снова полное. */
   sweep() {
     const now = this.now();

@@ -8,6 +8,7 @@ import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
+import { fails } from "./fail.ts";
 import { live } from "./live.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { makeFlakes } from "./snow.ts";
@@ -15,6 +16,7 @@ import type { Solo } from "./solo.ts";
 import { effect, sound } from "./sound.ts";
 import { setZone, zone } from "./zone.ts";
 
+fails();
 const tv = $("tv");
 const video = $<HTMLVideoElement>("v");
 let S: View | null = null;
@@ -171,7 +173,7 @@ const WIDE = TILES.length + 2;
 
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт

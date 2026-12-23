@@ -1,0 +1,59 @@
+/** Короткие вести со страниц: пришёл гость, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
+import { browserOf, isBot, kindOf } from "./device.ts";
+import { journal } from "./journal.ts";
+import { Limit } from "./limits.ts";
+import { pulse } from "./pulse.ts";
+
+const HEAVY = 2000;
+/** За одним адресом целый район, поэтому с запасом. Ошибок с адреса нужно мало */
+const calls = new Limit(200, 1);
+const errors = new Limit(20, 1 / 30);
+setInterval(() => {
+  calls.sweep();
+  errors.sweep();
+}, 60_000).unref();
+
+const PAGES: Record<string, string> = {
+  hello: "Лендинг",
+  screen: "Экран",
+  remote: "Пульт",
+  phone: "Телефон /m",
+  admin: "Страница хозяина",
+};
+const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "телефон" };
+
+/** false: такое не принимаем */
+export function hear(x: unknown, agent: string, ip: string) {
+  if (typeof x !== "object" || x === null || isBot(agent)) return false;
+  const { come, tour, of, fail, at, page } = x as Record<string, unknown>;
+  const kind = kindOf(agent);
+  if (come === 1) pulse.count(`land:${kind}`);
+  else if (typeof tour === "string") {
+    // Начали, прошли до конца или бросили. of: сколько всего кнопок, у другой версии туториала счёт свой
+    const small = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 64;
+    if (!small(of) || !["start", "done", "quit"].includes(tour) || (tour === "quit" && !small(at))) return false;
+    pulse.tally(`tour:${of}:${tour === "quit" ? String(at) : tour}`);
+  } else if (typeof fail === "string" && fail) {
+    if (!errors.ok(ip)) return true;
+    const source = typeof page === "string" && Object.hasOwn(PAGES, page) ? PAGES[page] : null;
+    if (!source) return false;
+    const spot = /^[\w.-]{1,60}:\d{1,7}(:\d{1,7})?$/.test(String(at)) ? `${String(at)}, ` : "";
+    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true);
+  } else return false;
+  return true;
+}
+
+export async function beat(req: Request, ip: string) {
+  const answer = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+  const origin = req.headers.get("origin");
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) return answer(403);
+  if (!calls.ok(ip)) return answer(429);
+  if (Number(req.headers.get("content-length") ?? 0) > HEAVY) return answer(413);
+  const text = await req.text().catch(() => "");
+  if (text.length > HEAVY) return answer(413);
+  try {
+    return answer(hear(JSON.parse(text), req.headers.get("user-agent") ?? "", ip) ? 204 : 400);
+  } catch {
+    return answer(400);
+  }
+}

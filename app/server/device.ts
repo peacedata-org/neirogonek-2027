@@ -1,0 +1,24 @@
+/** Чем открыли страницу. Саму строку браузера не храним, только это */
+export type Kind = "tv" | "pc" | "phone";
+
+const TV = /smart-?tv|tizen|web0s|webos|bravia|mitv|mibox|(google|android) ?tv|hbbtv|netcast|vidaa|crkey|\baft[a-z]/i;
+
+/** via: страница сама говорит, что эфир идёт внутри телефона (/m) */
+export function kindOf(agent: string, via = ""): Kind {
+  if (via === "m") return "phone";
+  if (TV.test(agent)) return "tv";
+  if (/iphone|ipad|ipod|mobile/i.test(agent)) return "phone";
+  if (/windows nt|macintosh|x11|cros/i.test(agent)) return "pc";
+  return "tv"; // Android без слова Mobile: приставка или телевизор
+}
+
+export const isBot = (agent: string) => !agent || /bot\b|crawl|spider|slurp|preview|lighthouse/i.test(agent);
+
+/** «Chrome 79»: по версии видно, старый ли телевизор */
+export function browserOf(agent: string) {
+  const m =
+    /(YaBrowser|Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome)\/(\d+)/.exec(
+      agent.replace(/Chrome\/\S+ (?=.*(YaBrowser|Edg|OPR)\/)/, ""),
+    ) ?? /(Version)\/(\d+).*Safari/.exec(agent);
+  return m ? `${m[1] === "Version" ? "Safari" : m[1]} ${m[2]}` : "браузер неизвестен";
+}

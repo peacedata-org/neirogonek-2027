@@ -1,0 +1,575 @@
+/** Страница хозяина: раз в десять секунд берёт числа с сервера и рисует. Скрытая вкладка ничего не спрашивает. */
+import "./admin.css";
+import type { AdminData } from "../shared.ts";
+import type { Entry } from "../server/journal.ts";
+import { GUIDE, TILES } from "../tiles.ts";
+import { Chart, make, rows } from "./chart.ts";
+import { $, all } from "./dom.ts";
+import { fails } from "./fail.ts";
+import { TOUR } from "./tour.ts";
+
+fails();
+const EVERY = 10_000;
+const [BLUE, ORANGE, AQUA] = ["var(--s1)", "var(--s2)", "var(--s3)"];
+const num = (x: number) => Math.round(x).toLocaleString("ru");
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+const share = (x: number, of: number) => (of ? percent(x / of) : "0%");
+const ms = (x: number) =>
+  x >= 1000
+    ? `${(x / 1000).toFixed(1).replace(".", ",")} с`
+    : `${x < 10 ? x.toFixed(1).replace(".", ",") : Math.round(x)} мс`;
+const UNITS = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+function size(x: number) {
+  const k = x > 0 ? Math.min(4, Math.floor(Math.log10(x) / 3)) : 0;
+  const v = x / 1000 ** k;
+  return `${v >= 10 || !k ? Math.round(v) : v.toFixed(1).replace(".", ",")} ${UNITS[k]}`;
+}
+const bits = (x: number) =>
+  x * 8 >= 1e6
+    ? `${((x * 8) / 1e6).toFixed(x * 8 < 1e7 ? 1 : 0).replace(".", ",")} Мбит/с`
+    : `${Math.round((x * 8) / 1000)} кбит/с`;
+const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "считаем" : f(x));
+/** Одно, два, пять */
+function many(n: number, one: string, two: string, five: string) {
+  const [a, b] = [Math.round(n) % 10, Math.round(n) % 100];
+  return `${num(n)} ${a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 10 || b > 20) ? two : five}`;
+}
+// Сервер, гости и сутки живут по Москве, где бы ни был хозяин
+const when = (at: number, how: Intl.DateTimeFormatOptions) =>
+  new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", ...how });
+const clock = (at: number) => when(at, { hour: "2-digit", minute: "2-digit" });
+const date = (at: number) => when(at, { day: "numeric", month: "short" });
+
+const SIGN = {
+  good: "M5 12l5 5L20 7",
+  warn: "M12 4l9 16H3zM12 10v4M12 17v.5",
+  bad: "M6 6l12 12M18 6L6 18",
+};
+function sign(kind: keyof typeof SIGN, title: string, text = "") {
+  const e = make("article", kind);
+  e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGN[kind]}"/></svg>`;
+  e.append(make("div", "", "", make("h3", "", title), ...(text ? [make("p", "", text)] : [])));
+  return e;
+}
+
+let span = "day";
+let last: AdminData | null = null;
+let heard = 0;
+
+// Вход
+
+function door(open: boolean) {
+  $("door").hidden = !open;
+  $("desk").hidden = open;
+  if (open) $("key").focus();
+}
+$("door").onsubmit = async (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>("key");
+  const button = $("door").querySelector("button")!;
+  button.disabled = true;
+  const status = await fetch("/admin/enter", { method: "POST", body: input.value }).then(
+    (r) => r.status,
+    () => 0,
+  );
+  button.disabled = false;
+  const why = { 0: "Нет связи", 401: "Ключ не подошёл", 429: "Слишком много попыток. Подождите 15 минут" }[status];
+  $("wrong").textContent = status === 204 ? "" : (why ?? "Не получилось войти");
+  if (status !== 204) return input.select();
+  input.value = "";
+  await load();
+  if (!$("door").hidden) $("wrong").textContent = "Браузер не сохранил вход. Откройте страницу по HTTPS";
+};
+$("leave").onclick = async () => {
+  await fetch("/admin/leave", { method: "POST" }).catch(() => {});
+  last = null;
+  door(true);
+};
+
+// Данные
+
+let asked = 0;
+async function load() {
+  const mine = ++asked;
+  const r = await fetch(`/admin/data?span=${span}`, { signal: AbortSignal.timeout(9000) }).catch(() => null);
+  if (mine !== asked) return; // уже спросили за другой срок
+  $("scope").classList.remove("old");
+  if (r?.status === 401) return door(true);
+  if (r?.ok) {
+    last = (await r.json()) as AdminData;
+    heard = Date.now();
+    door(false);
+    draw(last);
+    void journal();
+  } else if (!last) {
+    door(true);
+    $("wrong").textContent = "Сервер не отвечает";
+  }
+  signs();
+}
+function signs() {
+  if (!last) return;
+  const quiet = Date.now() - heard > EVERY * 2.5;
+  $("fresh").textContent =
+    `${quiet ? "Данные от " : ""}${when(last.now, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  const list = quiet
+    ? [
+        sign(
+          "bad",
+          "Сервер не отвечает",
+          "Проверьте интернет здесь и откройте сайт с телефона. Не открывается: дело в сервере",
+        ),
+      ]
+    : last.signs.length
+      ? last.signs.map((x) => sign(x.level, x.what, x.todo))
+      : [sign("good", "Всё хорошо")];
+  put("signs", ...list);
+}
+/** Меняем только то, что поменялось: иначе читалка с экрана повторяла бы одно и то же */
+function put(id: string, ...list: Node[]) {
+  const box = $(id);
+  const fresh = make("div", "", "", ...list);
+  if (box.innerHTML !== fresh.innerHTML) box.replaceChildren(...fresh.childNodes);
+}
+
+for (const b of all("[data-span]"))
+  b.onclick = () => {
+    span = b.dataset.span!;
+    mark();
+    $("scope").classList.add("old");
+    void load();
+  };
+const mark = () => all("[data-span]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.span === span)));
+mark();
+
+// Блоки. Графики живут всё время, остальное собираем заново
+
+const charts = new Map<string, Chart>();
+function chart(id: string) {
+  const c = charts.get(id) ?? new Chart();
+  charts.set(id, c);
+  return c;
+}
+/** Место для чисел и графиков блока */
+function room(id: string, ...kids: string[]) {
+  const box = $(id);
+  if (!box.children.length)
+    box.append(
+      ...kids.map((k) => (k.startsWith("#") ? chart(k).root : Object.assign(make("div"), { id: `${id}-${k}` }))),
+    );
+}
+const stat = (name: string, value: string, note = "", mood = "") =>
+  make(
+    "div",
+    `stat ${mood}`.trim(),
+    "",
+    make("span", "", name),
+    make("b", "", value),
+    ...(note ? [make("small", "", note)] : []),
+  );
+const stats = (...list: Node[]) => make("div", "stats", "", ...list);
+const none = (text: string) => make("p", "none", text);
+
+const DOING: Record<string, string> = {
+  clip: "Смотрят клип",
+  game: "Играют",
+  story: "Смотрят передачу",
+  menu: "Выбирают в меню",
+  studio: "В студии с Аркадием",
+  rest: "Едят",
+  tv: "Смотрят обычный канал",
+  pause: "Поставили на паузу",
+  wait: "Ещё не включили",
+};
+const PLAYS: Record<string, string> = { own: "Вопросы от своих", guide: GUIDE };
+for (const t of TILES) if (t.game ?? t.story) PLAYS[(t.game ?? t.story)!] = t.name;
+const WHY: Record<string, string> = {
+  bot: "YouTube просит проверку",
+  age: "18+",
+  private: "Закрытый ролик",
+  geo: "Недоступен в стране сервера",
+  gone: "Удалён",
+  blocked: "Убран по жалобе",
+  long: "Длиннее 20 минут",
+  heavy: "Слишком тяжёлый",
+  live: "Прямой эфир",
+  format: "Не тот формат",
+  slow: "Площадка не ответила",
+  queue: "Очередь полна",
+  full: "Нет места",
+  other: "Другое",
+};
+
+function draw(d: AdminData) {
+  const c = d.census;
+  const day = d.step < 86_400_000;
+  const ticks = d.starts.map((t) => (day ? when(t, { hour: "2-digit" }) : date(t)));
+  const names = d.starts.map((t) =>
+    day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`,
+  );
+  const x = { ticks, names };
+
+  const busy = c.rooms + c.demos + c.empty;
+  const meter = make("div", `meter ${busy >= d.limit ? "bad" : busy >= d.limit * 0.85 ? "warn" : ""}`.trim());
+  const fill = make("i");
+  fill.style.width = `${Math.min(100, (busy / d.limit) * 100)}%`;
+  meter.append(fill);
+  const doing = Object.entries(c.doing).sort((a, b) => b[1] - a[1]);
+  put(
+    "now",
+    make(
+      "div",
+      "hero",
+      "",
+      make("p", "", "", make("b", "", num(c.rooms)), many(c.rooms, "вечер", "вечера", "вечеров").replace(/^\S+ /, "")),
+      meter,
+      make(
+        "p",
+        "",
+        `Занято ${num(busy)} из ${num(d.limit)} мест: ещё ${many(c.demos, "проба", "пробы", "проб")} на лендинге${c.empty ? ` и ${many(c.empty, "вечер держит", "вечера держат", "вечеров держат")} место после обрыва` : ""}`,
+      ),
+    ),
+    stats(
+      stat("Телевизоры", num(c.tv)),
+      stat("Компьютеры", num(c.pc)),
+      stat("Телефоны с эфиром", num(c.phone)),
+      stat("Пульты", num(c.remotes)),
+    ),
+    doing.length
+      ? rows(doing.map(([k, n]) => ({ name: DOING[k] ?? k, part: n / c.rooms, value: num(n) })))
+      : none("Сейчас никто не смотрит"),
+  );
+
+  // Гости
+  const opened = d.ways.tv[0]! + d.ways.pc[0]! + d.ways.phone[0]!;
+  const began = d.ways.tv[2]! + d.ways.pc[2]! + d.ways.phone[2]!;
+  room("guests", "sum", "#guests");
+  put(
+    "guests-sum",
+    stats(
+      stat("Пришли на лендинг", num(d.landed)),
+      stat("Открыли эфир", num(opened)),
+      stat("Включили эфир", num(began), opened ? `${share(began, opened)} открывших` : ""),
+      stat(
+        "Отказы «Студия полна»",
+        num(d.refused),
+        d.refusedDemo ? `и ${many(d.refusedDemo, "проба", "пробы", "проб")} на лендинге` : "",
+        d.refused ? "bad" : "",
+      ),
+    ),
+  );
+  chart("#guests").set({
+    ...x,
+    about: "Гости лендинга и открытые вечера по времени",
+    kind: "bars",
+    format: num,
+    series: [
+      { name: "Пришли на лендинг", color: BLUE, values: d.land },
+      { name: "Открыли эфир", color: ORANGE, values: d.opened },
+    ],
+  });
+
+  // Путь
+  const STEPS = ["Открыли эфир", "Подключили пульт", "Включили эфир", "Слушали 5 минут", "30 минут", "Час"];
+  const way = (title: string, list: number[], skip = -1) => {
+    const e = make("div", "way", "", make("h3", "", title));
+    if (!list[0]) e.append(none("Пока никого"));
+    else
+      e.append(
+        rows(
+          STEPS.map((name, i) => ({
+            name,
+            part: list[i]! / list[0]!,
+            value: num(list[i]!),
+            note: i ? share(list[i]!, list[0]!) : "",
+          })).filter((_, i) => i !== skip),
+        ),
+      );
+    return e;
+  };
+  put("ways", way("Телевизор", d.ways.tv), way("Компьютер", d.ways.pc), way("Телефон", d.ways.phone, 1));
+
+  room("peak", "sum", "#peak");
+  put(
+    "peak-sum",
+    stats(
+      stat("Пик", num(Math.max(0, ...d.peak.map((v) => v ?? 0))), `предел ${num(d.limit)}`),
+      stat("Слушали всего", `${num(d.minutes / 60)} ч`),
+    ),
+  );
+  chart("#peak").set({
+    ...x,
+    about: "Наибольшее число занятых комнат по времени",
+    kind: "lines",
+    format: num,
+    series: [{ name: "Занято комнат", color: BLUE, values: d.peak }],
+    limit: { name: "Предел", value: d.limit },
+  });
+
+  // Песни
+  const plays = [...d.songs].sort((a, b) => b.played - a.played);
+  const most = plays[0]?.played ?? 0;
+  const skips = d.songs
+    .filter((s) => s.played >= 5 && s.skipped)
+    .sort((a, b) => b.skipped / b.played - a.skipped / a.played);
+  const orders = d.songs.filter((s) => s.ordered).sort((a, b) => b.ordered - a.ordered);
+  const TOP = 8;
+  const part = (title: string, list: Node, open = false) => {
+    const e = make("details", "part", "", make("summary", "", title), list);
+    (e as HTMLDetailsElement).open = open;
+    return e;
+  };
+  keepOpen(
+    "songs",
+    part(
+      "Чаще всего звучат",
+      plays.length
+        ? rows(plays.slice(0, TOP).map((s) => ({ name: s.name, part: s.played / most, value: num(s.played) })))
+        : none("Песен ещё не было"),
+      true,
+    ),
+    part(
+      "Чаще всего заказывают",
+      orders.length
+        ? rows(
+            orders
+              .slice(0, TOP)
+              .map((s) => ({ name: s.name, part: s.ordered / orders[0]!.ordered, value: num(s.ordered) })),
+          )
+        : none("Заказов ещё не было"),
+    ),
+    part(
+      "Чаще всего пропускают",
+      skips.length
+        ? rows(
+            skips.slice(0, TOP).map((s) => ({
+              name: s.name,
+              part: s.skipped / s.played,
+              value: percent(s.skipped / s.played),
+              note: `${num(s.skipped)} из ${num(s.played)}`,
+            })),
+          )
+        : none("Мало данных: песня должна прозвучать хотя бы пять раз"),
+      true,
+    ),
+    ...(d.broken.length
+      ? [
+          part(
+            "Не открылись на экране",
+            rows(d.broken.map(([name, n]) => ({ name, part: n / d.broken[0]![1], value: num(n) }))),
+            true,
+          ),
+        ]
+      : []),
+  );
+
+  put(
+    "games",
+    d.games.length
+      ? rows(
+          d.games.map((g) => ({
+            name: PLAYS[g.id] ?? g.id,
+            part: g.n / d.games[0]!.n,
+            value: num(g.n),
+            note: `до конца ${share(Math.min(g.done, g.n), g.n)}`,
+          })),
+        )
+      : none("Ещё никто не играл"),
+    stats(stat("Вопросов Аркадию", num(d.asks))),
+  );
+
+  // Туториал: только нынешняя версия, у прежних номера кнопок другие
+  const tour = new Map(d.tour.filter(([k]) => k.startsWith(`${TOUR.length}:`)).map(([k, n]) => [k.split(":")[1]!, n]));
+  const began2 = tour.get("start") ?? 0;
+  const quits = TOUR.map((s, i) => ({ name: s.text, n: tour.get(String(i)) ?? 0 })).filter((s) => s.n);
+  quits.sort((a, b) => b.n - a.n);
+  put(
+    "tour",
+    ...(began2
+      ? [
+          stats(
+            stat("Начали", num(began2)),
+            stat("Прошли до конца", num(tour.get("done") ?? 0), share(tour.get("done") ?? 0, began2)),
+          ),
+          make("h3", "", "На чём бросают"),
+          quits.length
+            ? rows(quits.slice(0, 6).map((s) => ({ name: s.name, part: s.n / began2, value: num(s.n) })))
+            : none("Никто не бросил"),
+        ]
+      : [none("Туториал ещё не проходили")]),
+  );
+
+  // Помощники
+  const helper = (
+    title: string,
+    s: AdminData["voice"] | AdminData["brain"] | AdminData["clip"],
+    extra: string[],
+    off = "",
+  ) => {
+    const bad = s.streak >= 3;
+    const mood = off || (!s.ok && !s.bad) ? "idle" : bad ? "warn" : "good";
+    const word = off || (!s.ok && !s.bad ? "Не звали" : bad ? "Не отвечает" : "Работает");
+    return make(
+      "div",
+      `helper ${mood}`,
+      "",
+      make("h3", "", title),
+      make("em", "", word),
+      make(
+        "p",
+        "",
+        [
+          `${many(s.ok, "ответ", "ответа", "ответов")}, ${many(s.bad, "отказ", "отказа", "отказов")}`,
+          ...(s.ms === null ? [] : [`последний за ${ms(s.ms)}`]),
+          ...extra,
+        ].join(" · "),
+      ),
+    );
+  };
+  put(
+    "helpers",
+    helper("Голос", d.voice, [`в очереди ${num(d.voice.queue)}`]),
+    helper("Нейросеть", d.brain, [], d.brain.awake ? "" : "Нет ключа"),
+    helper("Клипы по ссылке", d.clip, [`в очереди ${num(d.clip.queue)}`]),
+    ...(d.clip.why.length
+      ? [
+          make("h3", "", "Почему клипы не вышли"),
+          rows(d.clip.why.map(([k, n]) => ({ name: WHY[k] ?? k, part: n / d.clip.why[0]![1], value: num(n) }))),
+        ]
+      : []),
+  );
+
+  // Сервер
+  const m = d.machine;
+  room("machine", "sum", "plots");
+  put(
+    "machine-sum",
+    stats(
+      stat("Процессор", maybe(m.cpu, percent), "", (m.cpu ?? 0) >= 0.85 ? "warn" : ""),
+      stat(
+        "Память",
+        maybe(m.memory, percent),
+        m.own === null ? "" : `приложение ${size(m.own)}`,
+        (m.memory ?? 0) >= 0.9 ? "warn" : "",
+      ),
+      stat(
+        "Диск",
+        maybe(m.disk, percent),
+        m.free === null ? "" : `свободно ${size(m.free)}`,
+        (m.disk ?? 0) >= 0.9 ? "warn" : "",
+      ),
+      stat("Отдаём", maybe(m.rate, bits), `${size(m.sent)} за срок${m.whole ? "" : ", без клипов Caddy"}`),
+      stat("Ответ сервера", maybe(m.answer, ms), "95 из 100 не дольше"),
+      stat("Обрывы связи", num(m.drops), `экраны, и ${many(m.dropsRemote, "пульт", "пульта", "пультов")}`),
+      stat("Подключений", num(d.sockets)),
+      stat("Работает с", clock(d.started), `${date(d.started)}, код ${d.version || "без версии"}`),
+    ),
+  );
+  const plots = $("machine-plots");
+  const plot = (id: string, title: string, p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names">) => {
+    const box = chart(id);
+    if (!box.root.isConnected) plots.append(make("div", "", "", make("h3", "", title), box.root));
+    box.set({ ...x, ...p });
+  };
+  plot("#load", "Процессор и память", {
+    about: "Загрузка процессора и памяти по времени",
+    kind: "lines",
+    format: percent,
+    top: 1,
+    series: [
+      { name: "Процессор, в среднем", color: BLUE, values: m.cpuLine },
+      { name: "Память, пик", color: ORANGE, values: m.memoryLine },
+    ],
+  });
+  plot("#rate", "Отдаём в сеть", {
+    about: "Скорость отдачи по времени",
+    kind: "lines",
+    format: bits,
+    series: [{ name: "Отдаём", color: AQUA, values: m.rateLine }],
+  });
+  plot("#answer", "Время ответа", {
+    about: "Время ответа по времени",
+    kind: "lines",
+    format: ms,
+    series: [{ name: "95 из 100 не дольше", color: BLUE, values: m.answerLine }],
+  });
+  plot("#drops", "Обрывы экранов", {
+    about: "Обрывы связи с экранами по времени",
+    kind: "bars",
+    format: num,
+    series: [{ name: "Обрывы", color: ORANGE, values: m.dropBars }],
+  });
+}
+/** Обновление не должно захлопывать раскрытое */
+function keepOpen(id: string, ...list: HTMLElement[]) {
+  const old = [...$(id).querySelectorAll("details")];
+  for (const e of list as HTMLDetailsElement[]) {
+    const was = old.find((o) => o.firstChild!.textContent === e.firstChild!.textContent);
+    if (was) e.open = was.open;
+  }
+  put(id, ...list);
+}
+
+// Журнал
+
+const LEVEL = { error: "Ошибка", warn: "Предупреждение", info: "Заметка" };
+let seek = 0;
+async function journal() {
+  const mine = ++seek;
+  const query = new URLSearchParams({ q: $<HTMLInputElement>("q").value, level: $<HTMLSelectElement>("level").value });
+  const r = await fetch(`/admin/journal?${query}`).catch(() => null);
+  if (!r?.ok || mine !== seek) return;
+  const list = (await r.json()) as Entry[];
+  const stamp = (at: number) => `${date(at)}, ${clock(at)}`;
+  put(
+    "journal",
+    ...(list.length
+      ? [
+          make(
+            "ol",
+            "log",
+            "",
+            ...list.map((x) =>
+              make(
+                "li",
+                x.level,
+                "",
+                make("em", "", LEVEL[x.level]),
+                make("span", "from", x.source),
+                make("b", "", x.n > 1 ? `×${num(x.n)}` : ""),
+                make("p", "", x.text),
+                make(
+                  "small",
+                  "",
+                  [
+                    stamp(x.last),
+                    ...(x.n > 1 ? [`впервые ${stamp(x.first)}`] : []),
+                    ...(x.place ? [x.place] : []),
+                    `код ${x.version}`,
+                  ].join(" · "),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : [none(query.get("q") || query.get("level") ? "Ничего не нашлось" : "Записей нет")]),
+  );
+}
+let typing: ReturnType<typeof setTimeout> | undefined;
+$("q").oninput = () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => void journal(), 250);
+};
+$("level").onchange = () => void journal();
+$("find").onsubmit = (e) => {
+  e.preventDefault();
+  void journal();
+};
+
+setInterval(() => {
+  if (document.hidden || $("desk").hidden) return;
+  void load();
+}, EVERY);
+setInterval(signs, 2000);
+document.addEventListener("visibilitychange", () => !document.hidden && last && void load());
+void load();

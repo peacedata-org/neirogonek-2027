@@ -1,0 +1,430 @@
+/** Страница хозяина от замка до чисел: настоящий вечер попадает в счёт, чужого не видно, перезапуск ничего не теряет.
+ *  Запуск: bun test/admin.e2e.ts flow, bun test/admin.e2e.ts look [папка для снимков]. Можно рядом: порты 2107 и 2108.
+ *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе. Клипы из HOME_DATA */
+import { Database } from "bun:sqlite";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium, type Page } from "playwright-core";
+import { DAY, dayOf, HOUR, MINUTE } from "../server/pulse.ts";
+import type { AdminData } from "../shared.ts";
+
+const part = process.argv[2] ?? "flow";
+const PORT = part === "look" ? 2108 : 2107;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
+const shots = process.argv[3] ?? "/tmp/shots/admin";
+mkdirSync(shots, { recursive: true });
+const data = mkdtempSync(`${tmpdir()}/admin-`);
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+const KEY = crypto.randomUUID();
+// Голос понарошку: иначе страница честно жаловалась бы, что он молчит
+const voice = Bun.serve({ port: 0, fetch: () => new Response(new Uint8Array(8000)) });
+const base = `http://localhost:${PORT}`;
+let log = "";
+async function serve(more: Record<string, string> = {}) {
+  const env = {
+    ...process.env,
+    SHOW_DATA: data,
+    SHOW_PORT: String(PORT),
+    VOICE_URL: `http://127.0.0.1:${voice.port}`,
+    ...more,
+  };
+  const p = Bun.spawn(["bun", "server/index.ts"], {
+    cwd: `${import.meta.dir}/..`,
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  for (const s of [p.stdout, p.stderr])
+    void (async () => {
+      for await (const x of s) log += new TextDecoder().decode(x);
+    })();
+  for (let i = 0; i < 100 && !(await fetch(`${base}/robots.txt`).catch(() => null)); i++) await Bun.sleep(100);
+  return p;
+}
+
+let failed = 0;
+function check(what: string, ok: boolean) {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what);
+}
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
+const browser = await chromium.launch({ channel: "chrome", args });
+const enter = (key: string, ip = "5.5.5.5", origin = base) =>
+  fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
+
+/** Выдуманная неделя: вечером людно, ночью пусто */
+function invent() {
+  const db = new Database(`${data}/show.db`);
+  const put = db.query("INSERT OR REPLACE INTO pulse_cells VALUES (?, ?, ?, ?, ?, ?)");
+  const now = Date.now();
+  const crowd = (at: number) => {
+    const h = (new Date(at).getUTCHours() + 3) % 24;
+    return Math.exp(-(((h < 6 ? h + 24 : h) - 21) ** 2) / 14) * (0.75 + 0.25 * Math.sin(at / 7e6));
+  };
+  const total: Record<string, Record<number, number>> = {};
+  const add = (at: number, name: string, n: number) => {
+    put.run(1, at, name, n, 1, n);
+    const day = (total[name] ??= {});
+    day[dayOf(at)] = (day[dayOf(at)] ?? 0) + n;
+  };
+  const gauge = (at: number, name: string, avg: number, max: number) => {
+    put.run(1, at, name, avg * 360, 360, max);
+    if (at === dayOf(at) + 15 * HOUR || at + HOUR > now) put.run(2, dayOf(at), name, avg * 8640, 8640, max);
+  };
+  const first = dayOf(now) - 29 * DAY;
+  for (let at = first; at <= now; at += HOUR) {
+    const grow = 0.25 + (0.75 * (at - first)) / (30 * DAY);
+    const c = crowd(at) * grow;
+    const r = (n: number) => Math.round(n * c);
+    for (const [k, n] of [
+      ["phone", 210],
+      ["pc", 120],
+      ["tv", 14],
+    ] as const)
+      add(at, `land:${k}`, r(n));
+    for (const [k, n] of [
+      ["tv", 42],
+      ["pc", 31],
+      ["phone", 58],
+    ] as const)
+      ["open", "pair", "on", "5", "30", "60"].forEach((s, i) =>
+        add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22][i]!)),
+      );
+    add(at, "minutes", r(3400));
+    add(at, "ask", r(60));
+    add(at, "drop:screen", r(5));
+    add(at, "drop:remote", r(26));
+    add(at, "sent", r(42e9));
+    add(at, "voice:ok", r(240));
+    add(at, "brain:ok", r(120));
+    add(at, "brain:bad", r(2));
+    gauge(at, "rooms", 118 * c, Math.round(141 * c));
+    gauge(at, "cpu", 0.06 + 0.42 * c, 0.1 + 0.5 * c);
+    gauge(at, "memory", 0.38 + 0.2 * c, 0.41 + 0.22 * c);
+    gauge(at, "sent:rate", 11.5e6 * c, 15e6 * c);
+    gauge(at, "answer", 0.6 + 3 * c, 9 * c + 1);
+  }
+  for (const name in total)
+    for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
+  const ids = (JSON.parse(readFileSync(`${import.meta.dir}/../../tools/playlist/playlist.json`, "utf8")) as unknown[])
+    .length;
+  return { db, put, now, ids };
+}
+
+const servers: { kill: (s?: number) => void; exited: Promise<number> }[] = [];
+async function flow() {
+  // Без ключа страницы нет
+  let server = await serve({ ADMIN_KEY: "" });
+  servers.push(server);
+  const closed = await Promise.all(["/admin", "/admin/data", "/admin/journal"].map((p) => fetch(base + p)));
+  check("без ключа страницы нет: 404", closed.every((r) => r.status === 404) && (await enter("")).status === 404);
+  server.kill();
+  await server.exited;
+
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  const front = await fetch(`${base}/admin`);
+  const head = (k: string) => front.headers.get(k) ?? "";
+  check(
+    "страница закрыта от поиска и чужих рамок",
+    head("x-robots-tag").includes("noindex") && head("content-security-policy").includes("frame-ancestors 'none'"),
+  );
+  check(
+    "числа без входа не отдаёт",
+    (await fetch(`${base}/admin/data`)).status === 401 && (await fetch(`${base}/admin/journal`)).status === 401,
+  );
+  check("вход с чужого сайта закрыт", (await enter(KEY, "5.5.5.6", "https://example.com")).status === 403);
+  const tries = [];
+  for (let i = 0; i < 7; i++) tries.push((await enter(`мимо ${i}`)).status);
+  check(`подбор ключа упирается в предел: ${tries.join(" ")}`, tries.join() === "401,401,401,401,401,429,429");
+  check("после предела не пускает и с верным ключом", (await enter(KEY)).status === 429);
+  const good = await enter(KEY, "5.5.5.7");
+  const cookie = good.headers.get("set-cookie") ?? "";
+  check(
+    "cookie закрыта: HttpOnly, Secure, SameSite=Strict",
+    ["HttpOnly", "Secure", "SameSite=Strict", "Path=/admin"].every((x) => cookie.includes(x)),
+  );
+  check("ключа в cookie нет", !cookie.includes(KEY));
+  const own = { headers: { Cookie: cookie.split(";")[0]! } };
+  const numbers = async (span = "day") =>
+    (await (await fetch(`${base}/admin/data?span=${span}`, own)).json()) as AdminData;
+
+  // Настоящий вечер
+  const guest = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await guest.goto(`${base}/`);
+  await guest.waitForTimeout(500);
+  await guest.reload();
+  await guest.waitForTimeout(2500);
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await tv.goto(`${base}/pc?new`);
+  await tv.waitForTimeout(1200);
+  const room = (await tv.evaluate(() => localStorage.getItem("room")))!;
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await phone.goto(`${base}/remote#${room}`);
+  await phone.waitForTimeout(1500);
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(6000);
+  await phone.locator("#lesson button:visible").last().click(); // «Пропустить туториал»
+  const body = `setTimeout(() => { throw new Error("Проверка: «Мама печёт пирог» https://example.com/x") })`;
+  await phone.route("**/assets/boom.js", (r) => r.fulfill({ body, contentType: "text/javascript; charset=utf-8" }));
+  await phone.addScriptTag({ url: "/assets/boom.js" });
+  await tv.keyboard.press("ArrowRight");
+  await tv.waitForTimeout(300);
+  await tv.keyboard.press("ArrowRight");
+  await tv.waitForTimeout(1500);
+  const ws = new WebSocket(`ws://localhost:${PORT}/live?room=${room}`);
+  await new Promise((ok) => (ws.onopen = ok));
+  ws.send(JSON.stringify({ do: { a: "tile", x: 4 } }));
+  ws.send(JSON.stringify({ whisper: "СЕКРЕТ-НА-УХО" }));
+  await wait(500);
+  let d = await numbers();
+  check("гость лендинга посчитан один раз, хотя страницу обновили", d.landed === 1);
+  check("вечер компьютера: открыли, пульт, включили", d.ways.pc.slice(0, 3).join() === "1,1,1" && !d.ways.tv[0]);
+  check("проба на лендинге в вечера не попала", d.census.rooms === 1 && d.census.demos === 1);
+  check("видно, чем заняты: игра", d.census.doing.game === 1 && d.games.some((g) => g.id === "reviews" && g.n === 1));
+  check("песни звучали, одну пропустили", d.songs.length === 2 && d.songs.filter((s) => s.skipped === 1).length === 1);
+  check(
+    "туториал: начат и брошен",
+    d.tour.some(([k]) => k.endsWith(":start")) && d.tour.some(([k]) => /^\d+:\d+$/.test(k)),
+  );
+  const entries = await (await fetch(`${base}/admin/journal`, own)).text();
+  check(
+    "ошибка со страницы в журнале, чужих слов в ней нет",
+    !entries.includes("Проверка") &&
+      entries.includes("boom.js:1") &&
+      !entries.includes("пирог") &&
+      !entries.includes("example.com"),
+  );
+  const pass = JSON.parse(readFileSync(`${data}/rooms/${room}.json`, "utf8")) as { code: string; pin: string };
+  const text = JSON.stringify(d) + entries;
+  check(
+    "ни номера комнаты, ни кода, ни секретов на странице",
+    ![room, pass.code, "СЕКРЕТ", KEY].some((x) => text.includes(x)),
+  );
+  await Promise.all([guest, tv, phone].map((p) => p.context().close()));
+  ws.close();
+
+  // Перезапуск: числа на месте, внезапная смерть замечена
+  server.kill(15);
+  await server.exited;
+  const raw =
+    readFileSync(`${data}/show.db`).toString("latin1") +
+    ((await Bun.file(`${data}/show.db-wal`).exists()) ? readFileSync(`${data}/show.db-wal`).toString("latin1") : "");
+  const db = new Database(`${data}/show.db`);
+  const tables = JSON.stringify(
+    [..."cells marks log".split(" ")].map((t) => db.query(`SELECT * FROM pulse_${t}`).all()),
+  );
+  db.close();
+  check(
+    "в таблицах счёта нет номера комнаты, кода, адреса и секретов",
+    ![room, pass.code, "СЕКРЕТ", "5.5.5.7", KEY].some((x) => tables.includes(x)) && !raw.includes(KEY),
+  );
+  check("в журнале сервера нет ключа", !log.includes(KEY));
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  d = await numbers();
+  check(
+    "после выкладки числа на месте, вход тоже",
+    d.landed === 1 && d.ways.pc[2] === 1 && !d.signs.some((s) => s.what.includes("внезапно")),
+  );
+  server.kill(9);
+  await server.exited;
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  d = await numbers();
+  check(
+    "внезапная смерть видна сверху",
+    d.signs.some((s) => s.what.includes("внезапно")),
+  );
+}
+
+/** Вид страницы. База заполнена, живых комнат 46 */
+async function look() {
+  let server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  server.kill(15);
+  await server.exited;
+  // Снимки с выдуманной неделей
+  const { db: base2, put, now } = invent();
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  const songs = (await (await fetch(`${base}/songs`)).json()) as { id: string }[];
+  for (let k = 0; k < 90; k++)
+    for (let day = dayOf(now) - 29 * DAY; day <= now; day += DAY) {
+      const n = Math.round((60 / (1 + k / 6)) * (0.6 + 0.4 * Math.sin(k + day)));
+      put.run(2, day, `song:${songs[(k * 37) % songs.length]!.id}`, n, n, 1);
+      put.run(
+        2,
+        day,
+        `skip:${songs[(k * 37) % songs.length]!.id}`,
+        Math.round(n * (0.1 + 0.6 * Math.abs(Math.sin(k * 3)))),
+        1,
+        1,
+      );
+      if (k % 3 === 0) put.run(2, day, `order:${songs[(k * 37) % songs.length]!.id}`, Math.round(n / 3), 1, 1);
+      if (!k) {
+        put.run(2, day, "song:link", 41, 1, 1);
+        for (const [i, g] of [
+          "battle",
+          "reviews",
+          "movies",
+          "news",
+          "art",
+          "guide",
+          "missions",
+          "awards",
+          "own",
+        ].entries()) {
+          put.run(2, day, `game:${g}`, Math.round(70 / (1 + i / 2)), 1, 1);
+          put.run(2, day, `done:${g}`, Math.round(41 / (1 + i / 1.5)), 1, 1);
+        }
+        const { TOUR } = await import("../web/tour.ts");
+        put.run(2, day, `tour:${TOUR.length}:start`, 88, 1, 1);
+        put.run(2, day, `tour:${TOUR.length}:done`, 31, 1, 1);
+        for (const [i, n2] of [
+          [1, 12],
+          [2, 19],
+          [3, 9],
+          [8, 6],
+          [22, 5],
+          [6, 4],
+        ] as const)
+          put.run(2, day, `tour:${TOUR.length}:${i}`, n2, 1, 1);
+        for (const [w, n3] of [
+          ["ok", 60],
+          ["bad", 9],
+        ] as const)
+          put.run(2, day, `clip:${w}`, n3, 1, 1);
+        for (const [w, n3] of [
+          ["age", 7],
+          ["bot", 6],
+          ["long", 4],
+          ["gone", 2],
+        ] as const)
+          put.run(2, day, `clip:why:${w}`, n3, 1, 1);
+      }
+    }
+  const line = base2.query("INSERT OR REPLACE INTO pulse_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  for (const [i, x] of (
+    [
+      ["error", "Передачи", "TypeError: undefined is not an object (evaluating 'x.title')", "news.ts:118", 3],
+      [
+        "warn",
+        "Экран",
+        "TypeError: e.replaceAll is not a function",
+        "index-DHFrIdn5.js:1:20931, Chrome 79, телевизор",
+        41,
+      ],
+      ["warn", "Нейросеть", "ответ 429", "", 12],
+      ["info", "Клипы гостей", "age: ERROR: [youtube] Sign in to confirm your age", "youtube.com", 7],
+      ["warn", "Вход хозяина", "Неверный ключ", "", 2],
+    ] as const
+  ).entries())
+    line.run(`выдумка${i}`, x[0], x[1], x[2], x[3], x[4], now - 2 * DAY, now - i * 47 * MINUTE, "c67bec4 2026-12-23");
+  base2.close();
+  // Живые комнаты: телевизоры, компьютеры, телефоны
+  const agents = [
+    "Mozilla/5.0 (Linux; Android 9; MiTV) Chrome/138.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Linux x86_64) Chrome/143.0 Safari/537.36",
+    "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1",
+  ];
+  const live: WebSocket[] = [];
+  for (let i = 0; i < 46; i++) {
+    const id = `room${String(i).padStart(12, "0")}`;
+    const join = (tv2: boolean) =>
+      new Promise<WebSocket>((ok) => {
+        const s = new WebSocket(
+          `ws://localhost:${PORT}/live?room=${id}${tv2 ? `&as=tv${i % 5 > 2 ? "&via=m" : ""}` : ""}${i > 36 ? "&demo" : ""}`,
+          {
+            headers: { "User-Agent": agents[i % 3]!, "X-Forwarded-For": `10.1.${i}.2` },
+          } as unknown as string[],
+        );
+        s.onopen = () => ok(s);
+      });
+    const screen = await join(true);
+    await wait(15);
+    const pult = await join(false);
+    live.push(screen, pult);
+    if (i % 9) screen.send(JSON.stringify({ do: { a: "ok" } }));
+    if (i % 4 === 1) screen.send(JSON.stringify({ do: { a: "tile", x: 0 } }));
+    if (i % 7 === 2) screen.send(JSON.stringify({ do: { a: "menu" } }));
+    if (i % 11 === 3) screen.send(JSON.stringify({ do: { a: "play" } }));
+  }
+  await wait(10_500);
+
+  const open = async (width: number, scheme: "light" | "dark", span = "Сутки") => {
+    const context = await browser.newContext({
+      viewport: { width, height: width < 500 ? 780 : 900 },
+      colorScheme: scheme,
+      extraHTTPHeaders: { "X-Forwarded-For": `10.2.0.${width % 250}` },
+    });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && !m.text().includes("401") && errors.push(m.text()));
+    await page.goto(`${base}/admin`);
+    await page.locator("#key").fill("не тот");
+    await page.keyboard.press("Enter");
+    await page.getByText("Ключ не подошёл").waitFor({ timeout: 4000 });
+    if (width === 360) await page.screenshot({ path: `${shots}/door-${width}-${scheme}.png` });
+    await page.locator("#key").fill(KEY);
+    await page.keyboard.press("Enter");
+    await page.locator("#desk").waitFor({ timeout: 5000 });
+    if (span !== "Сутки") await page.getByRole("button", { name: span }).click();
+    await page.waitForTimeout(900);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(`${width} ${scheme}: вбок не едет, ошибок нет ${errors.join("; ")}`, over <= 0 && !errors.length);
+    check(`${width} ${scheme}: ключа в адресе нет`, !page.url().includes(KEY) && page.url().endsWith("/admin"));
+    const name = `admin-${width}-${scheme}${span === "Сутки" ? "" : "-30"}`;
+    await page.screenshot({ path: `${shots}/${name}-top.png` });
+    await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+    return page;
+  };
+  const wide = await open(1440, "light");
+  const top = (await wide.locator("#signs").innerText()).trim();
+  check(`всё хорошо одной строкой: ${top}`, top === "Всё хорошо");
+  check("37 вечеров и 9 проб", (await wide.locator(".hero").innerText()).replace(/\s+/g, " ").includes("37 вечеров"));
+  await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
+  check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Открыли эфир"));
+  await wide.screenshot({ path: `${shots}/admin-hover.png` });
+  await wide.locator("#peak .plot").focus();
+  await wide.keyboard.press("ArrowLeft");
+  check("и с клавиатуры", await wide.locator("#peak .tip").isVisible());
+  await wide.locator("#q").fill("replaceall");
+  await wide.waitForTimeout(700);
+  check("поиск по журналу", (await wide.locator(".log li").count()) === 1);
+  await wide.locator("#q").fill("");
+  await wide.locator("#level").selectOption("error");
+  await wide.waitForTimeout(700);
+  check(
+    "фильтр по важности",
+    (await wide.locator(".log li").evaluateAll((all) => all.every((e) => e.className === "error"))) &&
+      (await wide.locator(".log li").count()) > 0,
+  );
+  const narrow = await open(360, "dark");
+  const small = await narrow
+    .locator("#desk button:visible, #desk summary:visible, #desk input:visible")
+    .evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 43).length);
+  check("кнопки на телефоне не мельче 44 точек", !small);
+  await Promise.all([open(360, "light"), open(1440, "dark", "30 дней")]);
+
+  // Сервер пропал: страница говорит об этом сама
+  for (const s of live) s.close();
+  server.kill(15);
+  await server.exited;
+  await (wide as Page).getByText("Сервер не отвечает").waitFor({ timeout: 40_000 });
+  check("сервер пропал: сверху написано", true);
+  await wide.screenshot({ path: `${shots}/admin-lost.png` });
+}
+
+try {
+  await (part === "look" ? look() : flow());
+} finally {
+  await browser.close();
+  await voice.stop(true);
+  for (const s of servers) s.kill(9);
+  rmSync(data, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);
