@@ -79,6 +79,8 @@ async function size(name: string, width: number, height: number, more: BrowserCo
   await first.click();
   await inView(page, "zvuk");
   await page.goto(`${base}/help#sleduyushchaya`);
+  // Перезагрузка возвращает туда, где стояла прокрутка: сначала доезжаем
+  await inView(page, "sleduyushchaya");
   await page.reload();
   await inView(page, "sleduyushchaya");
   check(`${name}: якорь открывает свой вопрос`, true);
