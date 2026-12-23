@@ -1,0 +1,634 @@
+import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
+import { HELLOS } from "./hello.ts";
+import { ADULT, fits, loved, type Taste, tuning } from "./taste.ts";
+import { GUIDE, PANEL } from "../tiles.ts";
+import { hhmm, MOSCOW } from "../shared.ts";
+import type { Command, Mode, MomentKind, Report, Slide, Song, State, StoryName, Tile, View } from "../shared.ts";
+
+type Saved = State & {
+  prev: Mode;
+  i: number;
+  order: string[];
+  shift: Record<string, number>;
+  hist: [string, string][];
+  /** Сколько песен прослушано после последней перебивки */
+  since: number;
+  /** Настройка плейлиста */
+  taste: Taste;
+  game: SavedGame | null;
+  /** Передача. slides = null: ещё сочиняется */
+  story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back } | null;
+  /** Вопросы, которые здесь уже были */
+  used: string[];
+  own: { id: string; text: string; answer: string }[];
+  /** Клипы гостей по ссылке, живут сутки */
+  mine: Song[];
+};
+/** Куда вернуться после «Особого момента» и какую песню включить на «Да» */
+type Back = { mode: Mode; story: Saved["story"]; song: string | null };
+/** Песни по обе стороны перебивки */
+export type Between = { prev: Song; next: Song };
+type Random = () => number;
+/** За сколько миллисекунд ждём второе нажатие стрелки */
+const TWICE = 2500;
+
+const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
+const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+
+/** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд. */
+export function makeOrder(songs: Song[], random: Random = Math.random): string[] {
+  const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) }));
+  for (const group of new Set(songs.map((s) => s.group))) {
+    const part = slots.filter((x) => x.song.group === group).sort((a, b) => a.at - b.at);
+    part.forEach((x, k) => (x.at = 0.35 * x.at + (0.65 * (k + random())) / part.length));
+  }
+  const left = slots.sort((a, b) => a.at - b.at).map((x) => x.song);
+  const out: Song[] = [];
+  while (left.length) {
+    const last = new Set(out.slice(-4).map((s) => s.artist));
+    const k = left.findIndex((s) => !last.has(s.artist));
+    out.push(...left.splice(Math.max(k, 0), 1));
+  }
+  return out.map((s) => s.id);
+}
+
+/** Состояние эфира. Только логика: без сети, браузера и файлов. */
+export class Show {
+  readonly songs: Map<string, Song>;
+  readonly s: Saved;
+  /** Пояс телевизора, в минутах от Гринвича. Сервер может стоять в другой стране */
+  zone = MOSCOW;
+
+  constructor(
+    songs: Song[],
+    private tiles: Tile[],
+    saved: Partial<Saved> = {},
+    private random: Random = Math.random,
+    private quiz: Quiz = () => [],
+  ) {
+    if (!songs.length) throw new Error("Для эфира нет ни одной песни");
+    songs = [...songs, ...(saved.mine ?? [])];
+    this.songs = new Map(songs.map((s) => [s.id, s]));
+    this.s = {
+      on: false,
+      mode: "studio",
+      prev: "clip",
+      paused: false,
+      vol: 60,
+      mute: false,
+      kar: true,
+      sel: 0,
+      card: null,
+      qr: false,
+      i: 0,
+      q: 0,
+      n: 1,
+      pos: 0,
+      dur: 0,
+      seek: 0,
+      hist: [],
+      shift: {},
+      talks: true,
+      taste: {},
+      game: null,
+      story: null,
+      used: [],
+      own: [],
+      mine: [],
+      since: 1, // первая перебивка уже после первой песни
+      sayn: 0,
+      ...saved,
+      again: null,
+      panel: null,
+      intro: false,
+      say: null,
+      order: [],
+    };
+    const old = saved.order ?? [];
+    const kept = old.filter((id) => this.songs.has(id));
+    const known = new Set(kept);
+    this.s.order = [
+      ...kept,
+      ...makeOrder(
+        songs.filter((s) => !known.has(s.id)),
+        random,
+      ),
+    ];
+    const cur = this.s.order.indexOf(old[this.s.i] ?? "");
+    if (cur >= 0) this.s.i = cur;
+    else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
+    this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
+    // Новый эфир с песни 18+ не начинаем
+    const first = this.s.order.findIndex(this.fits);
+    if (!old.length && first > 0) this.s.order.unshift(...this.s.order.splice(first, 1));
+    this.tune();
+  }
+
+  private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
+  /** Следующей должна стоять подходящая песня. Подходящие кончились: берём уже сыгранные. */
+  private tune(anew = false) {
+    const s = this.s;
+    const k = s.i + 1 + s.q;
+    if (!anew && s.order[k] && this.fits(s.order[k])) return;
+    const now = s.order.slice(s.i, k);
+    let head = s.order.slice(0, s.i);
+    const tail = s.order.slice(k);
+    let good = tail.filter(this.fits);
+    if (!good.length) {
+      good = head.filter(this.fits);
+      head = head.filter((id) => !this.fits(id));
+    }
+    if (!good.length) return;
+    const songs = good.map((id) => this.songs.get(id)!).map((x) => ({ ...x, must: x.must || loved(x, s.taste) }));
+    const rest = tail.filter((id) => !this.fits(id));
+    s.order = [...head, ...now, ...makeOrder(songs, this.random), ...rest];
+    s.i = head.length;
+  }
+  get tuning() {
+    return tuning(this.songs.values(), this.s.taste);
+  }
+
+  private at(k: number): Song {
+    const { order } = this.s;
+    return this.songs.get(order[(k + order.length) % order.length]!)!;
+  }
+
+  get cur(): Song {
+    return this.at(this.s.i);
+  }
+
+  view(): Omit<View, "remotes" | "home" | "voice" | "thinking" | "facts"> {
+    const {
+      prev: _p,
+      since: _s,
+      used: _u,
+      own: _o,
+      mine: _m,
+      taste: _t,
+      game,
+      story,
+      i,
+      order,
+      shift,
+      hist,
+      ...state
+    } = this.s;
+    const brief = ({ id, artist, title }: Song) => ({ id, artist, title });
+    const onAir = (s: Song) => {
+      const { clip, gain, words } = s;
+      return { ...brief(s), clip, gain, words, shift: round(s.shift + (shift[clip] ?? 0), 2) };
+    };
+    const up = Array.from({ length: Math.min(order.length - 1, 40) }, (_, k) => this.at(i + 1 + k));
+    // Дальше неподходящих не показываем: до них очередь не дойдёт
+    const end = up.findIndex((x, k) => k >= Math.max(1, this.s.q) && !fits(x, this.s.taste));
+    if (end > 0) up.length = end;
+    return {
+      type: "state",
+      ...state,
+      game: game && viewGame(game),
+      story: story && this.viewStory(),
+      song: onAir(this.cur),
+      next: up.slice(0, 3).map(onAir),
+      up: up.map((s) => s.id),
+      hist: hist.slice(-50).reverse(),
+    };
+  }
+
+  say(text: string, intro = false) {
+    Object.assign(this.s, { say: text, sayn: this.s.sayn + 1, intro });
+  }
+
+  private quiet() {
+    Object.assign(this.s, { say: null, intro: false });
+  }
+
+  /** Песня, перебивка, две песни, перебивка. Только поверх клипов: в меню и за столом не мешаем. */
+  get between(): Between | null {
+    const { on, mode, talks, since, i } = this.s;
+    return on && mode === "clip" && talks && since >= 1 ? { prev: this.cur, next: this.at(i + 1) } : null;
+  }
+
+  private go(mode: Mode) {
+    Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
+  }
+
+  private jump(d: number, ended = false) {
+    const s = this.s;
+    // Пролистанное в историю не пишем
+    if (ended || s.pos >= 20) {
+      s.since++;
+      s.hist = [...s.hist, [this.cur.id, hhmm(this.zone)] as [string, string]].slice(-200);
+    }
+    // Песня доиграла под голос ведущего: он договаривает уже поверх новой
+    if (s.intro && !ended) this.quiet();
+    s.i = (s.i + d + s.order.length) % s.order.length;
+    s.q = d > 0 ? Math.max(0, s.q - 1) : 0;
+    if (d > 0) this.tune();
+    Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
+  }
+
+  /** Ставит песню на место `to` после текущей и возвращает её прежнее расстояние от текущей. */
+  private move(id: string, to: number) {
+    const s = this.s;
+    const k = s.order.indexOf(id);
+    const far = k - s.i;
+    s.order.splice(k, 1);
+    if (far < 0) s.i--;
+    s.order.splice(Math.min(s.order.length, s.i + to), 0, id);
+    return far;
+  }
+
+  /** Клип по ссылке: встаёт в конец заказов. */
+  addSong(song: Song) {
+    const s = this.s;
+    if (!this.songs.has(song.id)) {
+      this.songs.set(song.id, song);
+      s.mine = [...s.mine, song];
+      s.order.push(song.id);
+    }
+    this.do({ a: "add", x: song.id });
+  }
+
+  private queued(id: string) {
+    const far = this.s.order.indexOf(id) - this.s.i;
+    return far > 0 && far <= this.s.q;
+  }
+
+  /** Начинает игру или возвращается в недоигранную. */
+  private play(name: SavedGame["name"]): boolean {
+    const s = this.s;
+    if (s.game?.name !== name || s.game.phase === "end") {
+      const kind = "Вопрос от своих";
+      const list = name === "own" ? s.own.map((q) => ({ ...q, kind })) : this.quiz(name, s.used, this.random);
+      if (!list.length) return false;
+      s.game = { name, list, i: 0, phase: "rules", score: [0, 0] };
+      s.used = [...s.used, ...list.map((q) => q.id)].slice(-300);
+    }
+    this.go("game");
+    return true;
+  }
+
+  private viewStory(): View["story"] {
+    const { name, title, slides, i } = this.s.story!;
+    const { say: _, ...slide } = slides?.[i] ?? ({} as Slide);
+    return { name, title, step: i, total: slides?.length ?? 0, slide: slides?.[i] ? slide : null };
+  }
+
+  /** Открывает передачу. Недосмотренную продолжает, для новой комната готовит кадры и зовёт `ready`. */
+  private tell(name: StoryName, title: string) {
+    if (this.s.story?.name !== name) this.s.story = { name, title, slides: null, i: 0 };
+    this.go("story");
+    return true;
+  }
+  ready(slides: Slide[]) {
+    const { story } = this.s;
+    if (!story || story.slides) return;
+    if (slides.length) story.slides = slides;
+    else this.endStory();
+  }
+  /** Данные передачи поменялись. Если показанные кадры те же, берём свежие, иначе спокойно досматриваем старые. */
+  renew(slides: Slide[]) {
+    const { story } = this.s;
+    if (!story?.slides) return;
+    const shown = (list: Slide[]) => JSON.stringify(list.slice(1, story.i + 1).map((x) => x.title));
+    if (slides.length > story.i && shown(slides) === shown(story.slides)) {
+      const old = this.slide?.say;
+      story.slides = slides;
+      if (this.slide?.say !== old) this.quiet(); // прежние слова к новому кадру не подходят
+    } else if (this.s.mode !== "story") this.s.story = null; // никто не смотрит: в следующий раз начнём заново
+  }
+  /** «Особый момент» ложится поверх любого режима, а потом возвращает всё как было. */
+  begin(slides: Slide[], song: string | null) {
+    const { mode, story } = this.s;
+    this.s.story = { name: "moment", title: "Особый момент", slides, i: 0, back: { mode, story, song } };
+    this.go("story");
+    this.s.paused = false;
+  }
+  get moment() {
+    const { story, paused } = this.s;
+    const { slide } = this;
+    if (!slide || !story?.back) return null;
+    const next = (story.slides?.[story.i + 1]?.kind as MomentKind | undefined) ?? null;
+    const { say: _, ...seen } = slide;
+    return { step: story.i, slide: seen, next, song: !!story.back.song, paused };
+  }
+  private giveBack({ mode, story, song }: Back) {
+    const s = this.s;
+    const yes = !this.moment?.next;
+    s.story = story;
+    s.paused = false;
+    const same = mode === "rest" || (yes && ((mode === "game" && !!s.game) || (mode === "story" && !!story)));
+    const ours = yes && song && this.songs.has(song) ? song : null;
+    this.go(same && !ours ? mode : "clip");
+    if (ours === this.cur.id) Object.assign(s, { n: s.n + 1, pos: 0, dur: 0 });
+    else if (ours) this.do({ a: "playNow", x: ours });
+    s.since = 0; // Аркадий ещё одну песню молчит
+    return true;
+  }
+  private endStory() {
+    const back = this.s.story?.back;
+    if (back) return this.giveBack(back);
+    const lesson = this.s.story?.name === "guide";
+    this.s.story = null;
+    if (this.s.mode === "story") this.go(lesson ? "clip" : "menu"); // после урока сразу музыка
+    return true;
+  }
+  /** Кадр, который сейчас на экране */
+  get slide(): Slide | null {
+    const { mode, story } = this.s;
+    return mode === "story" ? (story?.slides?.[story.i] ?? null) : null;
+  }
+  private inStory(a: string): boolean {
+    const { story } = this.s;
+    if (!story || this.s.mode !== "story") return false;
+    if (a === "stop") return this.endStory();
+    const d = { ok: 1, open: 1, right: 1, left: -1 }[a];
+    if (!d || !story.slides || story.i + d < 0) return false;
+    this.quiet();
+    this.s.paused = false;
+    if (story.i + d >= story.slides.length) return this.endStory();
+    story.i += d;
+    return true;
+  }
+
+  private inGame(a: string, x?: string | number): boolean {
+    const g = this.s.game;
+    if (!g || this.s.mode !== "game") return false;
+    // Доиграли: сразу обратно к песне. Бросили на полпути: в меню
+    if (a === "stop" || (g.phase === "end" && a === "ok")) {
+      this.s.game = null;
+      this.go(g.phase === "end" ? "clip" : "menu");
+      return true;
+    }
+    if (g.phase === "end") return false;
+    if (g.phase === "rules") {
+      if (a === "ok" || a === "open") g.phase = opening(g, g.i);
+      else if (a === "left") g.again = (g.again ?? 0) + 1;
+      else return false;
+      this.quiet();
+      return true;
+    }
+    if (g.phase === "title") {
+      if (a !== "ok" && a !== "open" && a !== "right") return false;
+      g.phase = "ask";
+      this.quiet();
+      return true;
+    }
+    if (g.phase === "ask") {
+      if (a !== "ok" && a !== "open") return false;
+      g.phase = "answer";
+      this.quiet();
+      return true;
+    }
+    if (g.phase === "answer") {
+      const team = { left: 0, right: 1, ok: -1, down: -1, up: 2, score: x }[a];
+      if (team !== 0 && team !== 1 && team !== -1 && team !== 2) return false;
+      if (team === 0 || team === 2) g.score[0]++;
+      if (team === 1 || team === 2) g.score[1]++;
+      Object.assign(g, { phase: "react", react: reaction(g, team) });
+      this.quiet();
+      return true;
+    }
+    // Аркадий высказался об исходе, идём дальше
+    if (a !== "ok" && a !== "open" && a !== "right") return false;
+    this.quiet();
+    if (g.i + 1 < g.list.length) Object.assign(g, { i: g.i + 1, phase: opening(g, g.i + 1) });
+    else g.phase = "end";
+    return true;
+  }
+
+  /** Когда нажали стрелку, которая ждёт второго раза */
+  private pressed = 0;
+  /** Во время клипа пульт как у плеера. Листаем и уходим вторым нажатием, чтобы не вышло случайно. */
+  private player(a: "up" | "down" | "left" | "right"): boolean {
+    const s = this.s;
+    if (s.panel !== null) return this.inPanel(a);
+    if (a === "up") {
+      Object.assign(s, { panel: 0, again: null });
+      return true;
+    }
+    const twice = s.again?.a === a && Date.now() - this.pressed < TWICE;
+    this.pressed = Date.now();
+    if (!twice) {
+      s.again = { a, n: (s.again?.n ?? 0) + 1 };
+      if (a === "left") this.do({ a: "seek", x: 0 });
+      return true;
+    }
+    s.again = null;
+    return this.do({ a: { left: "prev", right: "next", down: "back" }[a] });
+  }
+  private inPanel(a: "up" | "down" | "left" | "right" | "ok"): boolean {
+    const s = this.s;
+    const at = s.panel!;
+    if (a === "up" && !at) return false;
+    if (a === "up" || a === "down") {
+      const to = at + (a === "up" ? -1 : 1);
+      s.panel = to < PANEL.length ? to : null;
+      return true;
+    }
+    const { key } = PANEL[at]!;
+    if (key === "kar" || key === "talks") return this.do({ a: key });
+    if (a === "ok") return false;
+    return this.do({ a: a === "right" ? "vp" : "vm" });
+  }
+
+  /** Что Аркадий должен прочитать в игре прямо сейчас. */
+  get script(): string | null {
+    const { game, mode } = this.s;
+    return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
+  }
+
+  /** Одна команда пульта. true, если что-то поменялось. */
+  do({ a, x }: Command): boolean {
+    const s = this.s;
+    const other = typeof x === "string" && this.songs.has(x) && x !== this.cur.id ? x : null;
+    switch (a) {
+      case "up":
+      case "down":
+      case "left":
+      case "right": {
+        if (s.mode === "game") return this.inGame(a);
+        if (s.mode === "story") return this.inStory(a);
+        if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
+        if (s.mode !== "menu") return this.do({ a: "menu" });
+        const last = this.tiles.length; // под плитками две кнопки: урок и «Переподключить пульт»
+        const flat = a === "left" || a === "right";
+        // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
+        const edge = (a === "down" && s.sel >= last - 3) || (a === "up" && s.sel < 3);
+        if (s.sel >= last || edge) {
+          const pair = s.sel < last ? s.sel % 3 === 2 : s.sel > last;
+          if (flat && pair === (a === "right")) return false;
+          const to =
+            flat || s.sel < last ? last + Number(flat ? !pair : pair) : (a === "up" ? last - 3 : 0) + (pair ? 2 : 0);
+          Object.assign(s, { sel: to, say: null });
+          return true;
+        }
+        const d = { up: -3, down: 3, left: -1, right: 1 }[a];
+        const k = s.sel + d;
+        const sameRow = Math.floor(k / 3) === Math.floor(s.sel / 3);
+        if (k < 0 || k >= this.tiles.length || (Math.abs(d) === 1 && !sameRow)) return false;
+        Object.assign(s, { sel: k, say: null });
+        return true;
+      }
+      case "menu":
+        if (s.mode === "menu") return this.do({ a: "back" });
+        s.prev = s.mode === "rest" ? "rest" : "clip";
+        this.go("menu");
+        return true;
+      case "ok": {
+        if (!s.on) {
+          this.go("clip");
+          this.say(HELLOS[Math.floor(this.random() * HELLOS.length)]!);
+          return true;
+        }
+        if (s.mode === "game") return this.inGame(a);
+        if (s.mode === "story") return this.inStory(a);
+        if (s.panel !== null) return this.inPanel(a);
+        if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play" });
+        if (s.mode !== "menu") return this.do({ a: "menu" });
+        const tile = this.tiles[s.sel];
+        if (!tile) return this.do({ a: s.sel === this.tiles.length ? "guide" : "qr" });
+        if (tile.story) return this.tell(tile.story, tile.name);
+        if (tile.game) return this.play(tile.game);
+        if (tile.action === "karaoke") {
+          s.kar = true;
+          this.go("clip");
+        } else {
+          this.go("studio");
+          s.card = s.sel;
+        }
+        this.say(tile.line);
+        return true;
+      }
+      case "guide":
+        return this.tell("guide", GUIDE);
+      case "own":
+        s.game = null;
+        return this.play("own");
+      case "open":
+      case "score":
+      case "stop":
+        return s.mode === "story" ? this.inStory(a) : this.inGame(a, x);
+      case "back":
+        if (!s.on) return false;
+        if (s.panel !== null) return this.do({ a: "panel" });
+        if (s.mode === "clip" || s.mode === "game" || s.mode === "story") return this.do({ a: "menu" });
+        this.go(s.mode === "menu" ? s.prev : s.card !== null ? "menu" : "clip");
+        return true;
+      case "go":
+        if (typeof x !== "string" || !MODES.includes(x)) return false;
+        if ((x === "game" && !s.game) || (x === "story" && !s.story)) return false;
+        if (x === "menu") return s.mode !== "menu" && this.do({ a: "menu" });
+        this.go(x as Mode);
+        return true;
+      case "panel":
+        if (s.panel === null) return false;
+        s.panel = null;
+        return true;
+      case "vp":
+      case "vm":
+        s.mute = false;
+        s.vol = clamp(s.vol + (a === "vp" ? 5 : -5), 0, 100);
+        return true;
+      case "vol":
+        if (typeof x !== "number" || !Number.isFinite(x)) return false;
+        Object.assign(s, { mute: false, vol: clamp(Math.round(x), 0, 100) });
+        return true;
+      case "mute":
+      case "kar":
+      case "talks":
+      case "qr":
+        s[a] = !s[a];
+        return true;
+      case "play":
+        s.paused = !s.paused;
+        return true;
+      case "next":
+        // Новая песня уже играет под голосом: пропускаем только разговор
+        if (s.intro && s.since >= 0) this.quiet();
+        else this.jump(1);
+        return true;
+      case "prev":
+        this.jump(-1);
+        return true;
+      case "seek":
+        if (typeof x !== "number" || !Number.isFinite(x) || !s.dur) return false;
+        s.pos = round(clamp(x, 0, s.dur - 1));
+        s.seek++;
+        return true;
+      case "shift": {
+        if (x !== 0.2 && x !== -0.2) return false;
+        const { clip } = this.cur;
+        s.shift[clip] = round((s.shift[clip] ?? 0) + x, 2);
+        return true;
+      }
+      case "add":
+        if (!other || this.queued(other)) return false;
+        s.q++;
+        this.move(other, s.q);
+        return true;
+      case "playNow":
+        if (!other) return false;
+        if (!this.queued(other)) s.q++;
+        this.move(other, 1);
+        this.jump(1);
+        return true;
+      case "drop":
+        if (!other || !this.queued(other)) return false;
+        s.q--;
+        this.move(other, s.q + 10);
+        return true;
+      case "shuffle": {
+        // Заказанное и уже сыгранное остаётся на местах
+        const k = s.i + 1 + s.q;
+        const rest = s.order.slice(k).map((id) => this.songs.get(id)!);
+        s.order = [...s.order.slice(0, k), ...makeOrder(rest, this.random)];
+        this.tune(true);
+        return true;
+      }
+      case "want": {
+        if (typeof x !== "string") return false;
+        const key = x.slice(1);
+        const want = { "+": 1, "-": -1, "0": 0 }[x[0]!];
+        if (x === "clear") s.taste = {};
+        else if (key === ADULT) {
+          s.taste = { ...s.taste, [key]: s.taste[key] ? 0 : 1 };
+          this.tune(true);
+          // Выключили, пока такая песня звучит: сразу переходим к следующей
+          if (!this.fits(this.cur.id)) this.jump(1);
+          return true;
+        } else if (want === undefined || !this.tuning.pills.some((p) => p.key === key)) return false;
+        else if (want) s.taste = { ...s.taste, [key]: want };
+        else delete s.taste[key];
+        this.tune(true);
+        return true;
+      }
+      case "hush":
+        this.quiet();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Телевизор сообщает, где сейчас клип и доиграл ли он. true, если песня сменилась. `line`: готовая перебивка. */
+  report(r: Report, line: string | null = null): boolean {
+    if (r.n !== this.s.n) return false;
+    if (r.ended) {
+      const talk = line && !r.broken && !r.alone && this.between;
+      this.jump(1, !r.broken);
+      if (talk) {
+        this.say(line, true);
+        this.s.since = 0;
+      }
+      return true;
+    }
+    this.s.pos = round(Number(r.pos) || 0);
+    this.s.dur = round(Number(r.dur) || 0);
+    if (!r.near || !line || this.s.intro || !this.between) return false;
+    this.say(line, true);
+    this.s.since = -1; // эта песня ещё не кончилась
+    return true;
+  }
+}

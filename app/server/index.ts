@@ -1,0 +1,239 @@
+/** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
+import { existsSync } from "node:fs";
+import { networkInterfaces } from "node:os";
+import { type Entry, type FromServer, type Line, MOSCOW } from "../shared.ts";
+import { TILES } from "../tiles.ts";
+import { Brain } from "./brain.ts";
+import { readJson } from "./files.ts";
+import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
+import { HELLOS } from "./hello.ts";
+import { Links } from "./links.ts";
+import { address, LIMITS, SOCKETS } from "./limits.ts";
+import { makeQuiz } from "./game.ts";
+import { type Client, Rooms } from "./rooms.ts";
+import { SEO } from "./seo.ts";
+import { loadSongs, loadTags } from "./songs.ts";
+import { tagsOf } from "./taste.ts";
+import { Trivia } from "./trivia.ts";
+import { Voice } from "./voice.ts";
+
+const DATA = process.env.SHOW_DATA ?? `${import.meta.dir}/../../data`;
+const DIST = process.env.SHOW_DIST ?? `${import.meta.dir}/../dist`;
+const PORT = Number(process.env.SHOW_PORT ?? 2028);
+
+const songs = await loadSongs(DATA);
+const list = songs.map(({ id, artist, title }) => ({ id, artist, title }));
+const secrets = Bun.file(`${DATA}/.env`);
+const env = Object.fromEntries(
+  ((await secrets.exists()) ? await secrets.text() : "")
+    .split("\n")
+    .filter((l) => l.includes("="))
+    .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
+);
+const voice = new Voice(`${DATA}/voice`);
+const links = new Links(`${DATA}/links`);
+const words = new Map<string, Line[]>();
+for (const { clip } of songs) {
+  const k = await readJson<{ status: string; lines?: Line[] }>(`${DATA}/karaoke/${clip}.json`);
+  if (k?.lines && k.status !== "none") words.set(clip, k.lines);
+}
+const tags = await loadTags();
+for (const s of songs) Object.assign(s, { tags: tagsOf(s, tags, words.get(s.clip)), adult: !!tags[s.id]?.adult });
+// Песни 18+ в игры не берём: играют и дети
+const rooms = new Rooms(
+  songs,
+  makeQuiz(
+    songs.filter((s) => !s.adult),
+    words,
+  ),
+  `${DATA}/rooms`,
+  new Brain(env),
+  voice,
+  links,
+  new Trivia(`${DATA}/show.db`),
+);
+const gate = new Gate(rooms.find);
+setInterval(() => gate.sweep(), 60_000).unref();
+/** Озвучиваем меню заранее, чтобы отвечал сразу. Голос просыпается дольше сайта, поэтому ждём его. */
+async function warmUp(tries = 40) {
+  if (await voice.say(TILES[0]!.line)) {
+    for (const t of TILES) await voice.say(t.line);
+    for (const line of HELLOS) await voice.say(line);
+    for (const line of Object.values(GRUMBLES).flat()) await voice.say(line);
+  } else if (tries) setTimeout(warmUp, 5000, tries - 1);
+}
+void warmUp();
+
+/** Адрес в домашней сети: только настоящие сетевые карты, без VPN и докера. */
+function homeIp() {
+  for (const [name, addresses] of Object.entries(networkInterfaces())) {
+    const ip = addresses?.find((x) => x.family === "IPv4" && !x.internal);
+    if (ip && existsSync(`/sys/class/net/${name}/device`)) return ip.address;
+  }
+  return "127.0.0.1";
+}
+
+const NO_STORE = { "Cache-Control": "no-store" };
+const fail = (status: number) => new Response(null, { status, headers: NO_STORE });
+/** Из страниц в поиске нужен только лендинг */
+const page = (name: string) =>
+  new Response(Bun.file(`${DIST}/${name}.html`), {
+    headers: { "Cache-Control": "no-cache", ...(name === "hello" ? {} : { "X-Robots-Tag": "noindex" }) },
+  });
+
+function video(path: string, range: string | null) {
+  const file = Bun.file(path);
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
+  const headers = { "Cache-Control": "private, max-age=86400", "Content-Type": "video/mp4", "Accept-Ranges": "bytes" };
+  if (!m || (!m[1] && !m[2])) return new Response(file, { headers });
+  const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1;
+  if (start > end) return fail(416);
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${file.size}` },
+  });
+}
+
+const sockets = new Map<string, number>();
+let connected = 0;
+
+/** Лендинг на главной, эфир для компьютера и для телевизора, пульт. Короткие старые адреса тоже живы */
+const PAGES: Record<string, string | undefined> = {
+  "/": "hello",
+  "/pc": "index",
+  "/tv": "index",
+  "/remote": "p",
+  "/p": "p",
+};
+
+/** Открыли по домашней сети */
+const near = (host: string) =>
+  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host);
+/** Пояс телевизора. Браузер скрыл его: дома верим этому компьютеру, на публичном сайте берём Москву */
+function clockAt(said: string | null, host: string) {
+  if (said && Math.abs(Number(said)) <= 14 * 60) return Number(said);
+  return near(host) ? -new Date().getTimezoneOffset() : MOSCOW;
+}
+
+/** Продолжить вечер по коду и паролю. На ошибки ворчит Аркадий */
+async function enter(req: Request, ip: string) {
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const part = (key: string, max: number) => String(body?.[key] ?? "").slice(0, max);
+  const got = gate.enter(ip, part("me", 32), part("code", 6), part("pin", 4));
+  if (got.room !== null) return Response.json({ room: got.room } satisfies Entry, { headers: NO_STORE });
+  const say = grumble(got.left, got.wait === REST);
+  const voiced = voice.ready(say);
+  if (!voiced) void voice.say(say); // к следующему разу успеет
+  const answer: Entry = { room: null, say, voice: voiced, left: got.left, minutes: Math.ceil(got.wait / 60_000) };
+  return Response.json(answer, { headers: NO_STORE });
+}
+
+function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
+  if (connected >= SOCKETS.total || (sockets.get(ip) ?? 0) >= SOCKETS.perAddress) return fail(429);
+  const host = req.headers.get("host") ?? "";
+  const origin = req.headers.get("origin");
+  const room = url.searchParams.get("room") ?? "";
+  // Чужой сайт не должен управлять эфиром из браузера гостя
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== host)) return fail(403);
+  if (!/^[\w-]{16}$/.test(room)) return fail(400);
+  const home = /^(localhost|127\.)/.test(host) ? `${homeIp()}:${PORT}` : undefined;
+  const id = crypto.randomUUID();
+  const me = url.searchParams.get("me") ?? "";
+  const tv = url.searchParams.get("as") === "tv";
+  const zone = tv ? clockAt(url.searchParams.get("zone"), host) : undefined;
+  return server.upgrade(req, {
+    data: { id, me: /^[\w-]{16}$/.test(me) ? me : id, ip, room, tv, zone, home, demo: url.searchParams.has("demo") },
+  })
+    ? undefined
+    : fail(400);
+}
+
+const server = Bun.serve<Client>({
+  hostname: "0.0.0.0",
+  port: PORT,
+  idleTimeout: 120, // клип на паузе или с полным буфером молчит подолгу
+  fetch(req, srv) {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    const ip = address(srv.requestIP(req)?.address ?? "", req.headers.get("x-forwarded-for"));
+    if (!LIMITS.http.ok(ip)) return fail(429);
+    if (path === "/evening" && req.method === "POST") return enter(req, ip);
+    if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
+    const name = PAGES[path];
+    if (name) return page(name);
+    if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
+    const seo = SEO[path];
+    if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });
+    if (path === "/og.jpg") return new Response(Bun.file(`${import.meta.dir}/../web/hello/og.jpg`));
+    // Продолжить вечер без кода: дома сразу, на сайте только подсказка, что эфир уже был
+    if (path === "/evening") {
+      const id = url.searchParams.get("room");
+      if (id) return Response.json({ room: rooms.has(id) ? id : null }, { headers: NO_STORE });
+      const home = near(req.headers.get("host") ?? "") && !req.headers.has("x-forwarded-for");
+      return Response.json({ room: home ? rooms.latest() : null, seen: rooms.seen(ip) }, { headers: NO_STORE });
+    }
+    if (path === "/live") return live(req, url, srv, ip);
+    if (path === "/songs") return Response.json(list, { headers: { ...NO_STORE, "X-Robots-Tag": "noindex" } });
+    if (/^\/assets\/[\w.-]+$/.test(path) && existsSync(DIST + path))
+      return new Response(Bun.file(DIST + path), {
+        headers: { "Cache-Control": "public, max-age=31536000, immutable" },
+      });
+    const art = /^\/art\/([\w-]+\.webp)$/.exec(path);
+    if (art) {
+      const file = `${import.meta.dir}/../web/art/${art[1]}`;
+      if (!existsSync(file)) return fail(404);
+      return new Response(Bun.file(file), { headers: { "Cache-Control": "public, max-age=86400" } });
+    }
+    const said = /^\/voice\/([0-9a-f]{16})$/.exec(path);
+    if (said) {
+      const file = `${DATA}/voice/${said[1]}.mp3`;
+      if (!existsSync(file)) return fail(404);
+      return new Response(Bun.file(file), {
+        headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
+      });
+    }
+    const toon = /^\/clip\/toon\.(\w+)$/.exec(path);
+    if (toon) {
+      const file = `${import.meta.dir}/../web/guide/${toon[1]}.mp4`;
+      return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
+    }
+    const m = /^\/(clip|words)\/([\w-]{11})$/.exec(path);
+    const ours = m && (m[1] === "clip" ? `${DATA}/clips/${m[2]}.mp4` : `${DATA}/karaoke/${m[2]}.json`);
+    const file = ours && !existsSync(ours) ? links.file(m[2]!, m[1] === "clip" ? "ready.mp4" : "words.json") : ours;
+    if (!m || !file || !existsSync(file)) return fail(404);
+    return m[1] === "clip"
+      ? video(file, req.headers.get("range"))
+      : new Response(Bun.file(file), { headers: NO_STORE });
+  },
+  websocket: {
+    maxPayloadLength: 10_000,
+    idleTimeout: 20,
+    open(ws) {
+      connected++;
+      sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
+      ws.subscribe("all");
+      void rooms.open(ws);
+    },
+    close(ws) {
+      connected--;
+      const left = (sockets.get(ws.data.ip) ?? 1) - 1;
+      if (left > 0) sockets.set(ws.data.ip, left);
+      else sockets.delete(ws.data.ip);
+      void rooms.close(ws);
+    },
+    message(ws, text) {
+      if (LIMITS.messages.ok(ws.data.id)) void rooms.message(ws, String(text));
+      else ws.close(1008, "слишком часто");
+    },
+  },
+});
+setInterval(() => server.publish("all", JSON.stringify({ type: "ping" } satisfies FromServer)), 4000);
+
+console.log(
+  `Песен в эфире: ${songs.length}\nНа этом компьютере: http://localhost:${PORT}/pc\nНа телевизоре:      http://${homeIp()}:${PORT}/tv\nОстановить: Ctrl+C`,
+);
+process.on("SIGINT", () => {
+  console.log("\nЭфир окончен");
+  process.exit();
+});

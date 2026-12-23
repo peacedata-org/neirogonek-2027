@@ -1,0 +1,641 @@
+/* Мультики в программе передач */
+.toon .frame {
+  aspect-ratio: 16/9;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #0b1c3a;
+}
+.toon svg {
+  width: 100%;
+  height: 100%;
+}
+.toon text {
+  font-family: "PT Sans", sans-serif;
+  font-weight: 700;
+}
+.toon .mid {
+  text-anchor: middle;
+}
+.toon .world,
+.toon .mv {
+  transition: transform 1.1s cubic-bezier(0.45, 0.05, 0.2, 1);
+}
+.toon .fly {
+  transition-duration: 1.7s;
+}
+.toon .slow {
+  transition-duration: 1.5s;
+}
+.toon.cut .world,
+.toon.cut .mv {
+  transition: none;
+}
+.toon [data-on] {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.toon[data-step="0"] [data-on*="0"],
+.toon[data-step="1"] [data-on*="1"],
+.toon[data-step="2"] [data-on*="2"],
+.toon[data-step="3"] [data-on*="3"] {
+  opacity: 1;
+}
+.toon .frame {
+  cursor: pointer;
+}
+/* Подпись со счётчиком и плеер, как в обучающем ролике */
+article .toon p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: none;
+  min-height: 2.8em;
+  margin: 12px 0 6px;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.35;
+}
+.toon p b {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 11px;
+  background: #ffffff24;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.deck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.deck button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.deck > button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.deck > button svg {
+  width: 26px;
+  height: 26px;
+}
+.deck .run {
+  width: 56px;
+  height: 56px;
+  margin-right: 4px;
+  background: var(--gold);
+  color: #241703;
+}
+.steps {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 10px;
+}
+.steps button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 20px 0 0;
+  text-align: left;
+}
+.steps i {
+  display: block;
+  height: 7px;
+  border-radius: 7px;
+  background: #ffffff33;
+  overflow: hidden;
+}
+.steps u {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.steps .past u,
+.steps .on u {
+  transform: none;
+}
+.steps b {
+  display: block;
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.2;
+  opacity: 0.75;
+}
+.steps .on b {
+  color: var(--gold);
+  opacity: 1;
+}
+.deck time {
+  flex: none;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+@media (max-width: 700px) {
+  .deck {
+    flex-wrap: wrap;
+  }
+  .steps {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .steps button {
+    padding-top: 10px;
+  }
+  .steps b {
+    font-size: 14px;
+  }
+  .deck time {
+    margin-left: auto;
+  }
+}
+/* Нажатие на настоящем экране пульта */
+.toon .tapped {
+  fill: #ffdd0055;
+  stroke: #e0a800;
+  stroke-width: 4;
+}
+.toon .ripple {
+  fill: none;
+  stroke: #e0a800;
+  stroke-width: 5;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+/* Герои */
+.toon .mouth-o,
+.toon .peek {
+  opacity: 0;
+}
+.toon .mouth-o,
+.toon .eyes,
+.toon .nod,
+.toon .belly,
+.toon .needle,
+.toon .flame,
+.toon .pulse,
+.toon .shine,
+.toon .boom,
+.toon .oven {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.toon .belly,
+.toon .flame,
+.toon .nod {
+  transform-origin: 50% 100%;
+}
+.toon[data-step="0"] [data-sing*="0"] .mouth-o,
+.toon[data-step="1"] [data-sing*="1"] .mouth-o,
+.toon[data-step="2"] [data-sing*="2"] .mouth-o,
+.toon[data-step="3"] [data-sing*="3"] .mouth-o,
+.toon[data-step="3"] .sonya[data-sing="3"] .peek {
+  opacity: 1;
+}
+.toon[data-step="0"] [data-sing*="0"] .smile,
+.toon[data-step="1"] [data-sing*="1"] .smile,
+.toon[data-step="2"] [data-sing*="2"] .smile,
+.toon[data-step="3"] [data-sing*="3"] .smile,
+.toon[data-step="3"] .sonya[data-sing="3"] .shut {
+  opacity: 0;
+}
+.toon .host .head {
+  animation: none;
+}
+/* Всё движение стоит, пока сценку не видно */
+.toon *,
+.toon {
+  animation-play-state: paused !important;
+}
+.toon.play,
+.toon.play * {
+  animation-play-state: running !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play .on u {
+    animation: t-fill var(--ms) linear both;
+  }
+  .toon .pop > g {
+    transform-box: fill-box;
+    transform-origin: 30% 100%;
+  }
+  .toon[data-step="0"] .pop[data-on*="0"] > g,
+  .toon[data-step="1"] .pop[data-on*="1"] > g,
+  .toon[data-step="2"] .pop[data-on*="2"] > g,
+  .toon[data-step="3"] .pop[data-on*="3"] > g {
+    animation: t-pop 0.55s 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .toon[data-step="0"] [data-sing*="0"] :is(.mouth-o, .mouth),
+  .toon[data-step="1"] [data-sing*="1"] :is(.mouth-o, .mouth),
+  .toon[data-step="2"] [data-sing*="2"] :is(.mouth-o, .mouth),
+  .toon[data-step="3"] [data-sing*="3"] :is(.mouth-o, .mouth) {
+    animation: t-talk 0.42s ease-in-out infinite alternate;
+  }
+  .toon[data-step="0"] [data-sing*="0"] :is(.nod, .head),
+  .toon[data-step="1"] [data-sing*="1"] :is(.nod, .head),
+  .toon[data-step="2"] [data-sing*="2"] :is(.nod, .head),
+  .toon[data-step="3"] [data-sing*="3"] :is(.nod, .head) {
+    animation: t-sway 0.84s ease-in-out infinite alternate;
+  }
+  .toon .eyes {
+    animation: t-blink 4.1s infinite;
+  }
+  .toon .late0,
+  .toon .late1,
+  .toon .late2 {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .toon[data-step="0"] [data-on*="0"] :is(.late0, .late1, .late2),
+  .toon[data-step="1"] [data-on*="1"] :is(.late0, .late1, .late2),
+  .toon[data-step="3"] [data-on*="3"] :is(.late0, .late1, .late2) {
+    animation: t-pop 0.5s 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .toon[data-step] [data-on] .late1 {
+    animation-delay: 0.95s !important;
+  }
+  .toon[data-step] [data-on] .late2 {
+    animation-delay: 1.5s !important;
+  }
+  .toon .tap {
+    animation: t-tap 1.2s ease-in-out infinite;
+  }
+  .toon .tapped {
+    animation: t-press 1.2s ease-in-out infinite;
+  }
+  .toon .ripple {
+    animation: t-ripple 1.2s ease-out infinite;
+  }
+  .toon .notes path {
+    animation: t-float 2.2s ease-out infinite;
+  }
+  .toon .notes path:nth-child(2) {
+    animation-delay: -0.8s;
+  }
+  .toon .notes path:nth-child(3) {
+    animation-delay: -1.5s;
+  }
+  .toon .pulse {
+    animation: t-pulse 0.5s ease-in-out infinite alternate;
+  }
+  .toon .sung {
+    animation: t-sing 3.4s linear infinite;
+  }
+  .toon .lamps > :nth-child(2n) {
+    animation: t-lamp 1.1s ease-in-out infinite alternate;
+  }
+  .toon .lamps > :nth-child(2n + 1) {
+    animation: t-lamp 1.1s -1.1s ease-in-out infinite alternate;
+  }
+  .toon .flakes circle {
+    animation: t-snow 5s linear infinite;
+  }
+  .toon .flakes circle:nth-child(2n) {
+    animation-delay: -2.3s;
+  }
+  .toon .steam path,
+  .toon .smoke circle {
+    animation: t-steam 1.8s ease-out infinite;
+  }
+  .toon .steam path:nth-child(2),
+  .toon .smoke circle:nth-child(2) {
+    animation-delay: -0.6s;
+  }
+  .toon .steam path:nth-child(3),
+  .toon .smoke circle:nth-child(3) {
+    animation-delay: -1.2s;
+  }
+  .toon .blast path {
+    animation: t-lamp 0.4s ease-in-out infinite alternate;
+  }
+  .toon .blast path:nth-child(2) {
+    animation-delay: -0.2s;
+  }
+  .toon .needle {
+    animation: t-needle 1.4s ease-in-out infinite alternate;
+  }
+  .toon .flame {
+    animation: t-flame 0.4s ease-in-out infinite alternate;
+  }
+  .toon .belly {
+    animation: t-breath 1.8s ease-in-out infinite alternate;
+  }
+  .toon .sway {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: t-sway2 0.7s ease-in-out infinite alternate;
+  }
+  .toon[data-step="1"] [data-bob] {
+    animation: t-bob 0.9s ease-in-out infinite alternate;
+  }
+  .toon:is([data-step="1"], [data-step="2"], [data-step="3"]) .jump,
+  .toon[data-step="3"] .hop3 {
+    animation: t-jump 0.55s ease-in-out infinite alternate;
+  }
+  .toon .jump.b {
+    animation-delay: -0.25s !important;
+  }
+  .toon .confetti {
+    animation: t-confetti 3.6s linear infinite;
+  }
+  .toon .grow {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .toon[data-step="2"] .grow {
+    animation: t-grow 1s 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .toon .oven {
+    animation: t-lamp 0.7s ease-in-out infinite alternate;
+  }
+  .toon .shine {
+    animation: t-pulse 0.6s ease-in-out infinite alternate;
+  }
+  .toon .boom {
+    animation: t-boom 1.3s ease-out infinite;
+  }
+  .toon .tear {
+    animation: t-tear 1.6s ease-in infinite;
+  }
+  .toon .hearts path {
+    animation: t-hearts 2.4s ease-out infinite;
+  }
+  .toon .hearts path:nth-child(2n) {
+    animation-delay: -1.1s;
+  }
+  .toon .strike {
+    transform-box: view-box;
+    transform-origin: 320px 180px;
+    animation: t-strike 4.4s steps(4) both;
+  }
+  .toon[data-step="3"] .peeking {
+    animation: t-peek 1.2s 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  }
+}
+@keyframes t-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes t-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes t-talk {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes t-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg) translateY(-3px);
+  }
+}
+@keyframes t-sway2 {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes t-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes t-tap {
+  0%,
+  100% {
+    transform: translateY(26px);
+  }
+  50%,
+  62% {
+    transform: none;
+  }
+}
+@keyframes t-press {
+  0%,
+  44%,
+  76%,
+  100% {
+    opacity: 0;
+  }
+  52%,
+  64% {
+    opacity: 1;
+  }
+}
+@keyframes t-ripple {
+  0%,
+  48% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  54% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes t-float {
+  0% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-90px) rotate(8deg);
+    opacity: 0;
+  }
+}
+@keyframes t-pulse {
+  from {
+    transform: scale(0.85);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+@keyframes t-sing {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  85%,
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes t-lamp {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+@keyframes t-snow {
+  from {
+    transform: translateY(-60px);
+  }
+  to {
+    transform: translateY(190px);
+    opacity: 0;
+  }
+}
+@keyframes t-steam {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-26px);
+    opacity: 0;
+  }
+}
+@keyframes t-needle {
+  from {
+    transform: rotate(-70deg);
+  }
+  to {
+    transform: rotate(60deg);
+  }
+}
+@keyframes t-flame {
+  from {
+    transform: scale(1, 0.88) skewX(-4deg);
+  }
+  to {
+    transform: scale(0.94, 1.06) skewX(4deg);
+  }
+}
+@keyframes t-breath {
+  from {
+    transform: scaleY(0.96);
+  }
+  to {
+    transform: scaleY(1.03);
+  }
+}
+@keyframes t-bob {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes t-jump {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-34px);
+  }
+}
+@keyframes t-confetti {
+  from {
+    transform: translateY(-120px);
+  }
+  to {
+    transform: translateY(1500px);
+  }
+}
+@keyframes t-grow {
+  from {
+    transform: scale(0.3, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes t-boom {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+@keyframes t-tear {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(70px);
+    opacity: 0;
+  }
+}
+@keyframes t-hearts {
+  from {
+    opacity: 0;
+    translate: 0 60px;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -220px;
+  }
+}
+@keyframes t-strike {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes t-peek {
+  from {
+    transform: translate(330px, 60px);
+  }
+  to {
+    transform: none;
+  }
+}

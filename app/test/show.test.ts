@@ -1,0 +1,551 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { parseAnswer } from "../server/brain.ts";
+import { makeQuiz } from "../server/game.ts";
+import { cleanLink, parseVtt } from "../server/links.ts";
+import { address, Limit } from "../server/limits.ts";
+import { makeOrder, Show } from "../server/show.ts";
+import { readable } from "../server/voice.ts";
+import type { Song } from "../shared.ts";
+import { LESSONS } from "../lessons.ts";
+import { TILES } from "../tiles.ts";
+import { LEGENDS } from "../web/legend.ts";
+
+const SONGS: Song[] = Array.from({ length: 60 }, (_, i) => ({
+  id: `s${i}`,
+  artist: `a${i % 9}`,
+  title: `t${i}`,
+  year: null,
+  group: i % 4 ? "ng" : "ru",
+  must: i % 6 === 0,
+  clip: `clip${i}`,
+  shift: 0,
+  words: true,
+  gain: 1,
+}));
+function seeded(seed: number) {
+  let x = seed + 1;
+  return () => (x = (x * 48271) % 2147483647) / 2147483647;
+}
+const start = (saved = {}) => new Show(SONGS, TILES, saved, seeded(1));
+const complete = (s: Show) => new Set(s.s.order).size === 60 && s.s.order.length === 60;
+
+describe("порядок", () => {
+  it("берёт все песни и разводит одного исполнителя", () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const order = makeOrder(SONGS, seeded(seed));
+      expect(order.toSorted()).toEqual(SONGS.map((s) => s.id).toSorted());
+      const artists = order.map((id) => SONGS.find((s) => s.id === id)!.artist);
+      expect(artists.filter((a, i) => a === artists[i + 1]).length).toBeLessThan(3);
+    }
+  });
+});
+
+describe("музыка", () => {
+  it("играет заказы по очереди, даже уже сыгранные", () => {
+    const s = start();
+    for (let i = 0; i < 5; i++) s.do({ a: "next" });
+    const cur = s.cur.id;
+    const played = s.s.order[1]!;
+    const later = s.s.order[40]!;
+    expect(s.do({ a: "add", x: played })).toBe(true);
+    expect(s.do({ a: "add", x: later })).toBe(true);
+    expect(s.do({ a: "add", x: later })).toBe(false);
+    expect(s.do({ a: "add", x: cur })).toBe(false);
+    expect(s.cur.id).toBe(cur);
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(played);
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(later);
+    expect(s.s.q).toBe(0);
+    expect(complete(s)).toBe(true);
+  });
+
+  it("включает сразу, перемешивает и убирает, не теряя заказы", () => {
+    const s = start();
+    const first = s.cur.id;
+    const [a, b, c] = [s.s.order[30]!, s.s.order[40]!, s.s.order[50]!];
+    s.report({ n: 1, pos: 50, dur: 200 });
+    s.do({ a: "add", x: a });
+    s.do({ a: "add", x: b });
+    s.do({ a: "playNow", x: c });
+    expect([s.cur.id, ...s.view().up.slice(0, 2), s.s.q]).toEqual([c, a, b, 2]);
+    expect(s.s.hist.map((h) => h[0])).toEqual([first]);
+    s.do({ a: "playNow", x: b });
+    expect([s.cur.id, s.view().up[0], s.s.q]).toEqual([b, a, 1]);
+    s.do({ a: "shuffle" });
+    expect([s.cur.id, s.view().up[0]]).toEqual([b, a]);
+    expect(s.do({ a: "drop", x: a })).toBe(true);
+    expect(s.do({ a: "drop", x: a })).toBe(false);
+    expect(s.view().up[0]).not.toBe(a);
+    s.do({ a: "playNow", x: first });
+    expect(s.cur.id).toBe(first);
+    expect(complete(s)).toBe(true);
+  });
+
+  it("перематывает в пределах песни", () => {
+    const s = start();
+    expect(s.do({ a: "seek", x: 10 })).toBe(false);
+    s.report({ n: 1, pos: 5, dur: 200 });
+    expect(s.do({ a: "seek", x: 500 })).toBe(true);
+    expect(s.s.pos).toBe(199);
+    expect(s.do({ a: "seek", x: NaN })).toBe(false);
+    expect(s.do({ a: "seek", x: "10" })).toBe(false);
+  });
+
+  it("не переключает дважды из-за опоздавшего сообщения", () => {
+    const s = start();
+    s.do({ a: "next" });
+    expect(s.report({ n: 1, ended: true })).toBe(false);
+    expect(s.s.i).toBe(1);
+    expect(s.report({ n: 2, ended: true })).toBe(true);
+    expect(s.s.i).toBe(2);
+  });
+
+  it("после перезапуска продолжает с того же места", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.do({ a: "next" });
+    s.report({ n: 2, pos: 71.26, dur: 200 });
+    s.do({ a: "shift", x: 0.2 });
+    const saved = JSON.parse(JSON.stringify(s.s));
+    const again = start(saved);
+    expect([again.cur.id, again.s.pos, again.s.mode, again.s.order]).toEqual([s.cur.id, 71.3, "clip", s.s.order]);
+    expect(again.view().song.shift).toBe(0.2);
+    const fewer = new Show(
+      SONGS.filter((x) => x.id !== s.s.order[0]),
+      TILES,
+      saved,
+    );
+    expect(fewer.cur.id).toBe(s.cur.id);
+  });
+});
+
+describe("перебивки", () => {
+  const end = (s: Show, line: string | null = "Дальше песня") => s.report({ n: s.s.n, ended: true }, line);
+  it("идут после первой песни, потом через две", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    const heard = Array.from({ length: 6 }, () => {
+      end(s);
+      const { intro } = s.s;
+      s.do({ a: "hush" });
+      return intro;
+    });
+    expect(heard).toEqual([true, false, true, false, true, false]);
+  });
+
+  it("Аркадий вступает под конец песни и договаривает поверх новой", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    const near = (line: string | null) => s.report({ n: s.s.n, pos: 192, dur: 200, near: true }, line);
+    expect(near(null)).toBe(false); // ещё не сочинил
+    expect(near("Дальше песня")).toBe(true);
+    const { n } = s.s;
+    expect(near("Дальше песня")).toBe(false); // второй раз не вступает
+    end(s);
+    expect([s.s.n, s.s.intro, s.s.say]).toEqual([n + 1, true, "Дальше песня"]);
+    s.do({ a: "next" }); // песня уже идёт, пропускаем только разговор
+    expect([s.s.n, s.s.intro, s.s.say]).toEqual([n + 1, false, null]);
+    expect(near("Рано")).toBe(false); // теперь две песни подряд без него
+    end(s);
+    expect(near("Пора")).toBe(true);
+    s.do({ a: "next" }); // а под конец старой «Дальше» переключает песню
+    expect([s.s.n, s.s.intro]).toEqual([n + 3, false]);
+  });
+  it("выключаются, пропускаются и не звучат за столом", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    end(s, null); // не успел придумать: песня идёт сразу, попробует после следующей
+    expect(s.s.intro).toBe(false);
+    end(s);
+    expect(s.s.intro).toBe(true);
+    const { n } = s.s;
+    s.do({ a: "next" });
+    expect([s.s.n, s.s.intro, s.s.say]).toEqual([n, false, null]);
+    s.do({ a: "talks" });
+    for (let i = 0; i < 3; i++) end(s);
+    expect(s.between).toBe(null);
+    s.do({ a: "talks" });
+    s.do({ a: "go", x: "rest" });
+    end(s);
+    expect(s.s.intro).toBe(false);
+  });
+});
+
+describe("игра", () => {
+  const lines = (i: number) =>
+    [
+      `куплет номер ${i} начало`,
+      `припев раз два ${i}`,
+      `ответ три четыре ${i}`,
+      `припев раз два ${i}`,
+      `ответ три четыре ${i}`,
+    ].map((text, k) => ({ start: k * 5 + 10, end: k * 5 + 14, text }));
+  const words = new Map(SONGS.map((s, i) => [s.clip, lines(i)]));
+  const play = (tile: number) => {
+    const s = new Show(SONGS, TILES, {}, seeded(3), makeQuiz(SONGS, words));
+    s.do({ a: "ok" });
+    s.do({ a: "menu" });
+    s.s.sel = tile;
+    s.do({ a: "ok" });
+    return s;
+  };
+  const ready = (s: Show) => s.do({ a: "ok" });
+
+  it("сначала правила, повторяет нехотя, вопросы только после готовности", () => {
+    const s = play(0);
+    const said = [s.script!];
+    expect([s.view().game!.phase, s.view().game!.media, s.view().game!.picture]).toEqual(["rules", null, null]);
+    expect(said[0]).toContain("Аркадий Мандаринов");
+    const shown = JSON.stringify(s.view().game);
+    for (const q of s.s.game!.list) expect(shown).not.toContain(q.text);
+    for (let k = 0; k < 4; k++) {
+      s.do({ a: "left" });
+      said.push(s.script!);
+      expect(said[k + 1]).not.toBe(said[k]);
+    }
+    expect(s.do({ a: "score", x: 0 })).toBe(false);
+    ready(s);
+    expect([s.s.game!.phase, s.s.game!.i, s.s.game!.score]).toEqual(["title", 0, [0, 0]]);
+    expect(JSON.stringify(s.view().game)).not.toContain(s.s.game!.list[0]!.text);
+    s.do({ a: "ok" });
+    expect(s.s.game!.phase).toBe("ask");
+    s.do({ a: "stop" });
+    expect(s.s.mode).toBe("menu");
+  });
+
+  it("объявляет каждый вопрос битвы и говорит об исходе", () => {
+    const s = play(0);
+    ready(s);
+    const titles: string[] = [];
+    for (let i = 0; i < s.s.game!.list.length; i++) {
+      const q = s.s.game!.list[i]!;
+      if (s.s.game!.phase === "title") {
+        titles.push(q.kind);
+        expect(s.script).toContain(q.kind);
+        s.do({ a: "ok" });
+      }
+      expect(s.script!.length).toBeGreaterThan(10);
+      expect(s.script).not.toContain(q.answer);
+      s.do({ a: "open" });
+      s.do({ a: "score", x: i % 2 ? 1 : -1 });
+      expect(s.s.game!.phase).toBe("react");
+      expect(s.script!.includes("Шуба")).toBe(i % 2 === 1);
+      expect(s.view().game!.answer).toBe(q.answer);
+      expect(s.do({ a: "score", x: 0 })).toBe(false); // второе нажатие очка не добавит
+      s.do({ a: "ok" });
+    }
+    expect(s.s.game!.phase).toBe("end");
+    // Каждая рубрика идёт подряд и открывается заставкой один раз
+    expect(titles).toEqual([...new Set(s.s.game!.list.map((q) => q.kind))]);
+  });
+
+  it("угадали все: очко обеим командам", () => {
+    const s = play(4);
+    ready(s);
+    s.do({ a: "open" });
+    s.do({ a: "score", x: 2 });
+    expect([s.s.game!.phase, s.s.game!.score]).toEqual(["react", [1, 1]]);
+    expect(s.view().game!.note).toContain("обеим командам");
+    expect(s.do({ a: "score", x: 2 })).toBe(false);
+  });
+  it("прячет ответ, считает очки и доходит до итога", () => {
+    const s = play(4);
+    ready(s);
+    const total = s.s.game!.list.length;
+    expect(total).toBe(8);
+    expect(s.do({ a: "score", x: 0 })).toBe(false); // сначала ответ
+    for (let i = 0; i < total; i++) {
+      const { answer } = s.s.game!.list[i]!;
+      expect(s.view().game!.answer).toBe(null);
+      expect(JSON.stringify(s.view().game)).not.toContain(answer);
+      s.do({ a: "open" });
+      expect(s.view().game!.answer).toBe(answer);
+      s.do({ a: "score", x: i < 5 ? 0 : -1 });
+      s.do({ a: "ok" });
+    }
+    expect([s.s.game!.phase, s.s.game!.score]).toEqual(["end", [5, 0]]);
+    expect(s.script).toContain("Оливье");
+    s.do({ a: "ok" });
+    expect([s.s.mode, s.s.game]).toEqual(["clip", null]);
+  });
+
+  it("берёт припев, не повторяет вопросы и помнит недоигранное", () => {
+    const s = play(0);
+    const next = s.s.game!.list.find((q) => q.kind === "Продолжи песню")!;
+    expect([next.text.slice(0, 6), next.answer.slice(0, 5)]).toEqual(["припев", "ответ"]);
+    const first = s.s.game!.list.map((q) => q.id);
+    ready(s);
+    if (s.s.game!.phase === "title") s.do({ a: "ok" });
+    s.do({ a: "open" });
+    s.do({ a: "menu" });
+    s.do({ a: "ok" });
+    expect(s.s.game!.phase).toBe("answer");
+    s.do({ a: "stop" });
+    s.do({ a: "ok" });
+    expect(s.s.game!.list.some((q) => first.includes(q.id))).toBe(false);
+  });
+});
+
+describe("свои песни и вопросы", () => {
+  it("берёт ссылки только с наших площадок и приводит к одному виду", () => {
+    const yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    for (const x of [
+      "https://youtu.be/dQw4w9WgXcQ?si=1",
+      "m.youtube.com/watch?v=dQw4w9WgXcQ&t=5",
+      "youtube.com/shorts/dQw4w9WgXcQ",
+    ])
+      expect(cleanLink(x)).toBe(yt);
+    expect(cleanLink("https://vk.com/feed?z=video-12_34%2Fabc")).toBe("https://vkvideo.ru/video-12_34");
+    const rutube = "https://rutube.ru/video/9a7881df5ce273173b49fdeedbf16e1f/";
+    expect(cleanLink(`${rutube}?r=a`)).toBe(rutube);
+    for (const x of [
+      "",
+      "http://127.0.0.1:2031",
+      "file:///etc/passwd",
+      "https://youtube.com.evil.ru/watch?v=dQw4w9WgXcQ",
+      "https://evil@youtube.com/",
+      "--exec x",
+      "https://youtube.com/playlist?list=1",
+    ])
+      expect(cleanLink(x)).toBe(null);
+  });
+
+  it("читает субтитры площадки", () => {
+    const vtt =
+      "WEBVTT\n\n1\n00:00:01.500 --> 00:00:03.000 align:start\n♪ <c>Раз</c>\nдва ♪\n\n01:02.000 --> 01:03.000\n[музыка]\n";
+    expect(parseVtt(vtt)).toEqual([{ start: 1.5, end: 3, text: "Раз два" }]);
+  });
+
+  it("клип гостя встаёт в очередь и переживает перезапуск, свои вопросы играются", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.addSong({ ...SONGS[0]!, id: "link:x", title: "Наша", clip: "x" });
+    expect(s.view().up[0]).toBe("link:x");
+    const again = start(JSON.parse(JSON.stringify(s.s)));
+    expect(again.view().up[0]).toBe("link:x");
+    expect(s.do({ a: "own" })).toBe(false);
+    s.s.own = [{ id: "1", text: "Кто печёт пирог?", answer: "Оля" }];
+    s.do({ a: "own" });
+    s.do({ a: "ok" }); // правила
+    expect([s.s.mode, s.view().game!.text, s.view().game!.answer]).toEqual(["game", "Кто печёт пирог?", null]);
+    expect(JSON.stringify(s.view())).not.toContain("Оля");
+  });
+});
+
+describe("защита", () => {
+  it("пускает всплеск, потом капает, соседей не трогает", () => {
+    let now = 0;
+    const l = new Limit(3, 1, () => now);
+    expect([1, 2, 3, 4].map(() => l.ok("a"))).toEqual([true, true, true, false]);
+    expect(l.ok("b")).toBe(true);
+    now = 1000;
+    expect([l.ok("a"), l.ok("a")]).toEqual([true, false]);
+  });
+
+  it("не верит чужому заголовку с адресом", () => {
+    expect(address("8.8.8.8", "1.1.1.1")).toBe("8.8.8.8");
+    expect(address("100.128.0.1", "1.1.1.1")).toBe("100.128.0.1");
+    for (const proxy of ["127.0.0.1", "::ffff:100.101.2.3", "192.168.1.5"])
+      expect(address(proxy, "6.6.6.6, 1.1.1.1")).toBe("1.1.1.1");
+    expect(address("2001:db8:1:2:3:4:5:6", null)).toBe("2001:db8:1:2");
+  });
+});
+
+describe("пульт во время клипа", () => {
+  const playing = () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.do({ a: "right" }); // подсказка
+    s.do({ a: "right" });
+    s.report({ n: s.s.n, pos: 60, dur: 200 });
+    return s;
+  };
+  it("листает только вторым нажатием, а влево сперва возвращает к началу", () => {
+    const s = playing();
+    const { n } = s.s;
+    s.do({ a: "right" });
+    expect([s.s.n, s.s.pos, s.s.again!.a]).toEqual([n, 60, "right"]);
+    s.do({ a: "left" });
+    expect([s.s.n, s.s.pos, s.s.again!.a]).toEqual([n, 0, "left"]);
+    const { id } = s.cur;
+    s.do({ a: "left" });
+    expect([s.s.n, s.s.again]).toEqual([n + 1, null]);
+    s.do({ a: "right" });
+    s.do({ a: "right" });
+    expect(s.cur.id).toBe(id);
+  });
+  it("второе нажатие через долгую паузу считается первым", () => {
+    const s = playing();
+    const { n } = s.s;
+    vi.useFakeTimers();
+    s.do({ a: "right" });
+    vi.advanceTimersByTime(3000);
+    s.do({ a: "right" });
+    vi.useRealTimers();
+    expect(s.s.n).toBe(n);
+  });
+  it("ОК ставит на паузу, вниз дважды открывает меню, а за столом возвращает клип", () => {
+    const s = playing();
+    s.do({ a: "ok" });
+    expect(s.s.paused).toBe(true);
+    s.do({ a: "ok" });
+    s.do({ a: "down" });
+    expect([s.s.paused, s.s.mode]).toEqual([false, "clip"]);
+    s.do({ a: "down" });
+    expect(s.s.mode).toBe("menu");
+    s.do({ a: "go", x: "rest" });
+    s.do({ a: "down" });
+    s.do({ a: "down" });
+    expect(s.s.mode).toBe("clip");
+  });
+  it("вверх открывает настройки плеера, вниз с последней строки закрывает", () => {
+    const s = playing();
+    const { vol, kar } = s.s;
+    s.do({ a: "up" });
+    s.do({ a: "ok" });
+    expect(s.s.kar).toBe(!kar);
+    s.do({ a: "down" });
+    s.do({ a: "down" });
+    s.do({ a: "right" });
+    expect([s.s.vol, s.s.panel]).toEqual([vol + 5, 2]);
+    s.do({ a: "down" });
+    expect(s.s.panel).toBe(null);
+    s.do({ a: "up" });
+    s.do({ a: "back" });
+    expect([s.s.panel, s.s.mode]).toEqual([null, "clip"]);
+  });
+});
+
+describe("урок", () => {
+  it("открывается до начала эфира, листается и отдаёт эфир музыке", () => {
+    const s = start();
+    s.do({ a: "guide" });
+    expect([s.s.on, s.s.mode, s.s.story?.name]).toEqual([true, "story", "guide"]);
+    s.ready([
+      { kind: "toon", toon: "start", tag: "", title: "Раз" },
+      { kind: "toon", toon: "music", tag: "", title: "Два" },
+    ]);
+    s.do({ a: "right" });
+    expect(s.slide?.toon).toBe("music");
+    s.do({ a: "ok" });
+    expect([s.s.mode, s.s.story]).toEqual(["clip", null]);
+  });
+  it("каждому уроку есть ролик и подсказка на пульте", async () => {
+    for (const { toon } of LESSONS) {
+      expect(LEGENDS[toon]).toBeDefined();
+      expect(existsSync(`web/guide/${toon}.mp4`)).toBe(true);
+    }
+  });
+});
+
+describe("меню", () => {
+  it("ходит по плиткам и возвращается туда, откуда пришли", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.do({ a: "go", x: "rest" });
+    s.do({ a: "menu" });
+    expect(s.s.mode).toBe("menu");
+    // Вверх с верхнего ряда и вниз с нижнего: «Как это работает» и «Переподключить пульт»
+    s.do({ a: "up" });
+    expect(s.s.sel).toBe(TILES.length);
+    expect(s.do({ a: "left" })).toBe(false);
+    s.do({ a: "right" });
+    expect(s.s.sel).toBe(TILES.length + 1);
+    s.do({ a: "ok" });
+    expect(s.s.qr).toBe(true);
+    s.do({ a: "up" });
+    expect(s.s.sel).toBe(TILES.length - 1);
+    s.do({ a: "down" });
+    s.do({ a: "left" });
+    s.do({ a: "down" });
+    s.do({ a: "right" });
+    s.do({ a: "ok" });
+    expect([s.s.mode, s.s.card]).toEqual(["studio", 1]);
+    s.do({ a: "back" });
+    expect(s.s.mode).toBe("menu");
+    expect(s.do({ a: "go", x: "nope" })).toBe(false);
+    expect(s.do({ a: "zzz" })).toBe(false);
+  });
+});
+
+describe("ответ Аркадия", () => {
+  it("вздохи на экран не попадают", () => {
+    expect(readable("<sigh> Я готовился. <short pause> Вчера <chuckle>.")).toBe("Я готовился. Вчера.");
+  });
+
+  it("достаёт реплику и факты, а мусор вслух не читает", () => {
+    expect(parseAnswer('```json\n{"say":"Добрый *вечер*!","remember":["Оля любит танцы", 5, ""]}\n```')).toEqual({
+      say: "Добрый вечер!",
+      remember: ["Оля любит танцы"],
+    });
+    expect(parseAnswer("Просто реплика")).toEqual({ say: "Просто реплика", remember: [] });
+    expect(parseAnswer('{"say": "обрыв}').say).toBe("");
+  });
+});
+
+describe("настройка плейлиста", () => {
+  const tagged = SONGS.map((s, i) => ({
+    ...s,
+    tags: [i % 3 ? "язык:ru" : "язык:other", i % 2 ? "жанр:Рок" : "жанр:Поп"],
+  }));
+  const make = (saved = {}) => new Show(tagged, TILES, { on: true, mode: "clip", ...saved }, seeded(2));
+  const ru = (s: Show) => !!s.cur.tags?.includes("язык:ru");
+
+  it("ненужное не играет, даже когда подходящие пошли по второму кругу", () => {
+    const s = make();
+    s.do({ a: "want", x: "-язык:other" });
+    s.do({ a: "want", x: "-жанр:Поп" });
+    const fit = s.tuning.fit;
+    const heard = new Set<string>();
+    for (let i = 0; i < 70; i++) {
+      s.do({ a: "next" });
+      expect(ru(s) && s.cur.tags!.includes("жанр:Рок")).toBe(true);
+      expect(s.view().next.length).toBeGreaterThan(0);
+      if (i < fit - 1) heard.add(s.cur.id);
+    }
+    expect(heard.size).toBeGreaterThanOrEqual(fit - 1);
+    expect(complete(s)).toBe(true);
+  });
+  it("заказ важнее настройки, а сброс возвращает всё", () => {
+    const s = make();
+    s.do({ a: "want", x: "-язык:other" });
+    const other = tagged.find((x) => x.tags[0] === "язык:other" && x.id !== s.cur.id)!;
+    s.do({ a: "add", x: other.id });
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(other.id);
+    s.do({ a: "next" });
+    expect(ru(s)).toBe(true);
+    s.do({ a: "want", x: "clear" });
+    expect(s.tuning.fit).toBe(60);
+    expect(s.do({ a: "want", x: "+жанр:Нет такого" })).toBe(false);
+  });
+  it("песни 18+ молчат, пока их не включат, а заказать можно всегда", () => {
+    const songs = tagged.map((s, i) => ({ ...s, adult: i % 4 === 0 }));
+    const s = new Show(songs, TILES, { on: true, mode: "clip" }, seeded(3));
+    expect(s.tuning.adult).toEqual({ count: 15, on: false });
+    expect(s.tuning.fit).toBe(45);
+    for (let i = 0; i < 100; i++) {
+      expect(s.cur.adult).toBe(false);
+      s.do({ a: "next" });
+    }
+    const loud = songs.find((x) => x.adult)!;
+    s.do({ a: "add", x: loud.id });
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(loud.id);
+    s.do({ a: "want", x: "+возраст:18" });
+    expect(s.tuning.fit).toBe(60);
+    expect(s.cur.id).toBe(loud.id);
+    s.do({ a: "want", x: "+возраст:18" }); // выключили посреди песни
+    expect(s.cur.adult).toBe(false);
+    expect(complete(s)).toBe(true);
+  });
+  it("если выкинуть всё, музыка всё равно играет", () => {
+    const s = make();
+    for (const x of ["-язык:ru", "-язык:other"]) s.do({ a: "want", x });
+    expect(s.tuning.fit).toBe(0);
+    s.do({ a: "next" });
+    expect(s.view().next.length).toBeGreaterThan(0);
+  });
+});

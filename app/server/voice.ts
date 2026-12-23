@@ -1,0 +1,87 @@
+/** Голос: сервис tools/voice на этом же компьютере, готовые фразы лежат в data/voice. Нет голоса: остаются субтитры. */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+
+const URL = process.env.VOICE_URL ?? "http://127.0.0.1:2031";
+const NAME = process.env.ARKADY_VOICE ?? "znatok";
+/** Во сколько раз речь быстрее исходной. Входит в имя записи: старые, медленные, не подхватятся */
+const TEMPO = process.env.ARKADY_TEMPO ?? "1.2";
+const KEEP = 3 * 24 * 3600_000;
+
+/** Метки вздохов и пауз нужны только голосу, на экран они не попадают. */
+export const readable = (text: string) =>
+  text
+    .replace(/\u0301/g, "") // ударения нужны голосу, а не зрителю
+    .replace(/<[^<>]{0,30}>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/ ([.,!?…])/g, "$1")
+    .trim();
+
+export class Voice {
+  /** Одну фразу одновременно просят разные комнаты: озвучиваем один раз */
+  private busy = new Map<string, Promise<boolean>>();
+
+  constructor(private dir: string) {
+    mkdirSync(dir, { recursive: true });
+    this.sweep();
+    setInterval(() => this.sweep(), 3600_000).unref();
+  }
+
+  /** Комнаты живут трое суток, реплики для них тоже. */
+  private sweep() {
+    for (const f of readdirSync(this.dir))
+      if (Date.now() - statSync(`${this.dir}/${f}`).mtimeMs > KEEP) rmSync(`${this.dir}/${f}`);
+  }
+
+  private file(name: string) {
+    return `${this.dir}/${name}.mp3`;
+  }
+
+  private name(text: string) {
+    return createHash("sha256")
+      .update(`${NAME} ${TEMPO}\n${readable(text)}`)
+      .digest("hex")
+      .slice(0, 16);
+  }
+
+  /** Имя готовой записи или null, если её ещё нет. */
+  ready(text: string) {
+    const name = this.name(text);
+    return existsSync(this.file(name)) ? name : null;
+  }
+
+  /** Сколько секунд звучит готовая запись: сервис отдаёт ровно 64 кбит/с. */
+  seconds(text: string) {
+    const name = this.ready(text);
+    return name ? statSync(this.file(name)).size / 8000 : null;
+  }
+
+  async say(text: string): Promise<string | null> {
+    const name = this.name(text);
+    if (existsSync(this.file(name))) return name;
+    let job = this.busy.get(name);
+    if (!job) {
+      job = this.make(text, this.file(name)).finally(() => this.busy.delete(name));
+      this.busy.set(name, job);
+    }
+    return (await job) ? name : null;
+  }
+
+  private async make(text: string, file: string) {
+    try {
+      const r = await fetch(`${URL}/speak`, {
+        method: "POST",
+        // Эту метку голос читает вслух по-английски
+        body: JSON.stringify({ text: text.replace(/<throat-clearing>/gi, " "), voice: NAME }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!r.ok) throw new Error(`ответ ${r.status}`);
+      await Bun.write(`${file}.tmp`, await r.arrayBuffer());
+      renameSync(`${file}.tmp`, file);
+      return true;
+    } catch (e) {
+      console.log("Голос не ответил:", e instanceof Error ? e.message : e);
+      return false;
+    }
+  }
+}

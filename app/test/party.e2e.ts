@@ -1,0 +1,242 @@
+/** Гости, тайные миссии и премия: телевизор и два телефона в настоящем браузере. Снимки показывают задания! */
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium, type Page } from "playwright-core";
+import { MISSIONS } from "../server/parts/missions.ts";
+
+// Миссии и премия друг от друга не зависят: без PARTY_PART запускаем обе части сразу
+const PART = process.env.PARTY_PART;
+const PORT = Number(process.env.PARTY_PORT ?? 2120);
+if (!PART) {
+  const codes = await Promise.all(
+    ["missions", "awards"].map((part, k) => {
+      const env = { ...process.env, PARTY_PART: part, PARTY_PORT: String(PORT + k) };
+      const cmd = ["bun", import.meta.path, ...process.argv.slice(2)];
+      return Bun.spawn(cmd, { env, stdout: "inherit", stderr: "inherit" }).exited;
+    }),
+  );
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
+const near = `${import.meta.dir}/../../data`;
+const REAL = process.env.SHOW_REAL ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
+const data = mkdtempSync(`${tmpdir()}/party-`);
+const shots = process.argv[2] ?? "/tmp/shots-party";
+mkdirSync(shots, { recursive: true });
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT) };
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 80 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
+
+let failed = 0;
+function check(what: string, ok: boolean) {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what);
+}
+const errors: string[] = [];
+const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
+try {
+  /** Всё, что сервер прислал странице */
+  const listen = (page: Page) => {
+    const got: string[] = [];
+    page.on("websocket", (ws) => ws.on("framereceived", (f) => got.push(String(f.payload))));
+    return got;
+  };
+  const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  tv.on("pageerror", (e) => errors.push(e.message));
+  const tvGot = listen(tv);
+  await tv.goto(`${base}/tv?new`);
+  await tv.waitForTimeout(600);
+  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  const phone = async () => {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await page.addInitScript(() => localStorage.setItem("taught", "1"));
+    page.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
+    page.on("dialog", (d) => void d.accept());
+    const got = listen(page);
+    await page.goto(`${base}/remote#${room}`);
+    await page.locator('[data-t="guests"]').click();
+    await page.waitForTimeout(400);
+    return { page, got };
+  };
+  const shot = async (name: string) => {
+    await tv.waitForTimeout(900);
+    for (const [width, height] of [
+      [1920, 1080],
+      [1280, 720],
+    ] as const) {
+      await tv.setViewportSize({ width, height });
+      await tv.waitForTimeout(150);
+      await tv.screenshot({ path: `${shots}/${name}-${height}.png` });
+    }
+    await tv.setViewportSize({ width: 1920, height: 1080 });
+  };
+  /** Ничего не вылезает из окна передачи */
+  const fits = () =>
+    tv.evaluate(() => {
+      const box = document.getElementById("story")!;
+      const { bottom, right } = box.getBoundingClientRect();
+      return (
+        box.scrollHeight <= box.clientHeight + 1 &&
+        [...box.children].every((e) => {
+          const r = e.getBoundingClientRect();
+          return r.bottom <= bottom + 1 && r.right <= right + 1 && e.scrollWidth <= e.clientWidth + 1;
+        })
+      );
+    });
+  const title = () => tv.locator("#story h1").textContent();
+  const onScreen = async () => {
+    const now = await title();
+    return MISSIONS.some((m) => m.text === now) && (await fits());
+  };
+  const until = async (text: string) => {
+    for (let i = 0; i < 100; i++) {
+      if ((await title())?.includes(text)) return true;
+      await tv.waitForTimeout(200);
+    }
+    return false;
+  };
+  const step = async (key = "Enter") => {
+    await tv.keyboard.press(key);
+    await tv.waitForTimeout(250);
+  };
+
+  const a = await phone();
+  const b = await phone();
+  await a.page.screenshot({ path: `${shots}/phone-empty.png`, fullPage: true });
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(4600);
+  await step("Escape");
+  for (const k of ["ArrowDown", "ArrowDown", "ArrowRight"]) await step(k);
+
+  const NAMES = ["Вега", "Орион", "Константинопольский", "Мистер Кассиопеев"];
+  const add = async (page: Page, name: string) => {
+    await page.locator("#party form input").fill(name);
+    await page.locator("#party form button").click();
+    await page.waitForTimeout(250);
+  };
+  const addAll = async () => {
+    for (const [k, name] of NAMES.entries()) await add(k % 2 ? b.page : a.page, name);
+  };
+  const missions = async () => {
+    await step();
+    check("без агентов телевизор зовёт к телефону", await until("Агентов пока нет"));
+    await shot("missions-empty");
+    const stale = await tv.locator("#sub").textContent();
+    await addAll();
+    check("имена видны на обоих телефонах", (await b.page.locator("#party .list .fact").count()) === 4);
+    await add(b.page, "вега");
+    check("повтор объясняем", /уже в списке/.test((await b.page.locator("#party p").first().textContent()) ?? ""));
+
+    const free = (page: Page, name: string) => page.locator("#party .free button", { hasText: name });
+    await free(a.page, "Вега").click();
+    await free(b.page, "Орион").click();
+    await a.page.waitForTimeout(400);
+    const has = (got: string[], text: string) => got.some((x) => x.includes(text));
+    const text = async (page: Page) => (await page.locator("#party .card p").first().textContent())!;
+    const first = await text(a.page);
+    const second = await text(b.page);
+    check("телевизор сам увидел новых агентов", (await title()) === "В деле 2 агента");
+    await tv.waitForTimeout(400);
+    // Новые слова могли уже зазвучать, а вот прежних на экране быть не должно
+    const caption = await tv.locator("#sub").evaluate((e) => (getComputedStyle(e).opacity === "0" ? "" : e.textContent!));
+    check(`старые субтитры новый кадр не закрывают: ${caption}`, caption !== stale);
+    await a.page.screenshot({ path: `${shots}/phone-mission.png`, fullPage: true });
+    await a.page.locator("#party .both").click();
+    await a.page.waitForTimeout(300);
+    const swapped = await text(a.page);
+    check("задание меняется один раз", swapped !== first && !(await a.page.locator("#party .both").count()));
+    await free(a.page, "Константинопольский").click();
+    await a.page.locator("#party .main").last().click();
+    await a.page.waitForTimeout(300);
+    await a.page.locator("#party .main").first().click();
+    await a.page.waitForTimeout(400);
+    check("задания прячутся", !(await a.page.locator("#party .card p").count()));
+    await a.page.screenshot({ path: `${shots}/phone-hidden.png`, fullPage: true });
+    await a.page.reload();
+    await a.page.locator('[data-t="guests"]').click();
+    await a.page.waitForTimeout(500);
+    const cards = a.page.locator("#party .card");
+    check("после перезагрузки телефон помнит своих агентов", (await cards.count()) === 2);
+    await cards.first().locator("[aria-pressed]").click();
+    await a.page.waitForTimeout(300);
+    check("чужие миссии на другой телефон не уходили", ![first, swapped].some((t) => has(b.got, t)));
+    check("и на первый тоже", !has(a.got, second));
+    check("на телевизор до разоблачения не ушло ничего", !MISSIONS.some((m) => has(tvGot, m.text)));
+
+    await shot("missions-start");
+    let done = 0;
+    for (let k = 1; k <= 3; k++) {
+      await step();
+      check(`агент ${k}: задание на экране`, await onScreen());
+      if (k === 1) await shot("missions-task");
+      await step();
+      check(`агент ${k}: имя влезает`, NAMES.includes((await title())!) && (await fits()));
+      if (/✓/.test((await tv.locator("#story .note").textContent())!)) done++;
+      await shot(`missions-agent${k}`);
+    }
+    check("отметка «Выполнено» дошла", done === 1);
+    await step();
+    check("итог", (await title()) === "Выполнено 1 из 3");
+    await shot("missions-total");
+    await step();
+    check("после итога меню", await tv.locator("#menu").isVisible());
+  };
+  const awards = async () => {
+    await step("ArrowRight");
+    await step();
+    check("без гостей телевизор просит имена", await until("Кого награждаем"));
+    await shot("awards-empty");
+    await addAll();
+    await b.page.locator("#party [data-do=peek]").click();
+    const select = b.page.locator("#party select");
+    const values = () => select.evaluateAll((all) => all.map((e) => (e as HTMLSelectElement).value));
+    const was = await values();
+    await select.first().selectOption(was[1]!);
+    await b.page.waitForTimeout(300);
+    const now = await values();
+    check("награды меняются местами", now[0] === was[1] && now[1] === was[0] && new Set(now).size === 4);
+    await b.page.screenshot({ path: `${shots}/phone-awards.png`, fullPage: true });
+    check(
+      "на телефоне ничего не вылезает вбок",
+      await b.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    );
+
+    check("появились гости, и кадр сменился", await until("Награды нашли"));
+    await shot("awards-start");
+    const winners: string[] = [];
+    for (let k = 0; k < 5; k++) {
+      await step();
+      check(`номинация ${k + 1} влезает`, (await title())!.startsWith("«") && (await fits()));
+      if (!k) await shot("awards-prize");
+      if (k === 4) break;
+      if (!k) await add(a.page, "Лира"); // опоздавший гость
+      if (!k) check("номинация сама сменилась именем", await until(NAMES[0]!));
+      else await step();
+      winners.push((await title())!);
+      check(`победитель ${k + 1} влезает`, await fits());
+      if (k < 3) await shot(`awards-winner${k + 1}`);
+    }
+    await step();
+    winners.push((await title())!);
+    check(
+      "награду получил каждый, и опоздавший тоже",
+      [...NAMES, "Лира"].every((n) => winners.includes(n)),
+    );
+    await step();
+    await shot("awards-sonya");
+    await step();
+    check("в финале кошка Соня", /Соня/.test((await tv.locator("#live").textContent())!));
+    await shot("awards-live");
+  };
+  await (PART === "awards" ? awards() : missions());
+  check("ошибок на страницах нет", !errors.length);
+  if (errors.length) console.log(errors);
+} finally {
+  await browser.close();
+  server.kill();
+  await server.exited;
+  rmSync(data, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,14 @@
+# Личное, клипы, тексты песен, ключи: всё в одной папке, переносится целиком
+data/
+# Промежуточные файлы, на Steam Deck не нужны
+cache/
+# Отдельные копии для агентов
+.worktrees/
+
+.env*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+.ruff_cache/
+*.tmp

@@ -1,0 +1,264 @@
+/* Кадр «Особого момента»: телевизор и репетиция на телефоне. Меняются только opacity и transform */
+@font-face {
+  font-family: "Vow";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/vow.woff2") format("woff2");
+}
+.vow {
+  --u: 1rem;
+  position: relative;
+  overflow: hidden;
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 56.25);
+  background: linear-gradient(#050817, #101638 62%, #2b1c40);
+  color: #fff3d9;
+  font-family: Vow, Georgia, "PT Serif", "Noto Serif", serif;
+  font-style: italic;
+  font-weight: 600;
+  text-align: center;
+}
+.vow .sky,
+.vow .glow,
+.vow .shots,
+.vow .say {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.vow .sky svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Шесть шагов в секунду: мерцанию хватает, а телевизор отдыхает */
+.vow .two {
+  animation: twinkle 4s steps(24) infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+.vow[data-k="yes"] .two {
+  animation-play-state: paused;
+}
+.vow .glow {
+  background: radial-gradient(ellipse 62% 58% at 50% 52%, #c2587a5c, #c2587a00);
+  opacity: 0;
+  transition: opacity 2.5s;
+}
+.vow[data-k="name"] .glow,
+.vow[data-k="ask"] .glow,
+.vow[data-k="yes"] .glow {
+  opacity: 1;
+}
+.vow .say {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(var(--u) * 7);
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 0.6s;
+}
+.vow.in .say {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 1.6s,
+    transform 2.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.vow .say > * {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.vow .say > :empty,
+.vow .say > [hidden] {
+  display: none;
+}
+.vow h1 {
+  margin: 0;
+  font-size: calc(var(--u) * 15);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.vow[data-s="m"] h1 {
+  font-size: calc(var(--u) * 10.5);
+}
+.vow[data-s="l"] h1 {
+  font-size: calc(var(--u) * 7);
+}
+.vow[data-k="ask"] h1 {
+  font-size: calc(var(--u) * 11);
+}
+.vow[data-k="ask"][data-s="m"] h1 {
+  font-size: calc(var(--u) * 8.4);
+}
+.vow[data-k="ask"][data-s="l"] h1 {
+  font-size: calc(var(--u) * 6);
+}
+.vow[data-k="yes"] h1 {
+  font-size: calc(var(--u) * 10);
+  line-height: 1;
+}
+.vow[data-k="yes"][data-s="m"] h1 {
+  font-size: calc(var(--u) * 8);
+}
+.vow[data-k="yes"][data-s="l"] h1 {
+  font-size: calc(var(--u) * 6);
+}
+.vow .say i {
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1.25;
+  color: #ffd98a;
+}
+.vow .say span {
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1.2;
+  margin-bottom: calc(var(--u) * 2.2);
+  color: #ffd98a;
+}
+.vow p {
+  margin: 0;
+  font-size: calc(var(--u) * 5.4);
+  line-height: 1.3;
+  white-space: pre-line;
+  text-wrap: balance;
+}
+.vow[data-k="host"] p {
+  max-width: calc(var(--u) * 70);
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1.4;
+}
+.vow[data-k="words"][data-s="m"] p {
+  font-size: calc(var(--u) * 4.6);
+}
+.vow[data-k="words"][data-s="l"] p {
+  font-size: calc(var(--u) * 3.9);
+}
+.vow[data-k="yes"] p {
+  max-width: calc(var(--u) * 66);
+  margin-top: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 2.9);
+  line-height: 1.35;
+}
+/* Салют: пять слоёв по очереди, потом тишина */
+.vow .shots {
+  display: none;
+}
+.vow[data-k="yes"] .shots {
+  display: block;
+}
+.vow .burst {
+  position: absolute;
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 30);
+  left: calc(var(--u) * -4);
+  top: calc(var(--u) * -5);
+  opacity: 0;
+  animation: burst 3s 0.2s 5 both;
+}
+.vow .burst:nth-child(2) {
+  left: calc(var(--u) * 75);
+  top: calc(var(--u) * -7);
+  animation-delay: 0.8667s;
+}
+.vow .burst:nth-child(3) {
+  left: calc(var(--u) * 58);
+  top: calc(var(--u) * -19);
+  animation-delay: 1.5333s;
+}
+.vow .burst:nth-child(4) {
+  left: calc(var(--u) * -9);
+  top: calc(var(--u) * 29);
+  animation-delay: 2.1333s;
+}
+.vow .burst:nth-child(5) {
+  left: calc(var(--u) * 79);
+  top: calc(var(--u) * 27);
+  animation-delay: 2.6s;
+}
+/* 15 шагов в секунду, как у снега. Задержки кратны шагу, поэтому все залпы попадают в одни и те же кадры */
+@keyframes burst {
+  from {
+    opacity: 0;
+    transform: scale(0.05);
+    animation-timing-function: steps(6);
+  }
+  13.333% {
+    opacity: 1;
+    transform: scale(0.55);
+    animation-timing-function: steps(12);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(0.88);
+    animation-timing-function: steps(27);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6%) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vow .two {
+    animation: none;
+  }
+  .vow .say,
+  .vow.in .say {
+    transform: none;
+  }
+  /* Огни просто загораются и остаются */
+  .vow .burst {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
+/* Телевизор */
+#moment-tv {
+  top: 0;
+  left: 0;
+  z-index: 12;
+  opacity: 0;
+  transition: opacity 1.8s;
+}
+#moment-tv.on {
+  opacity: 1;
+  transition-duration: 3s;
+}
+#moment-tv .keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.6rem;
+  margin: 0;
+  font:
+    1.6rem "PT Sans",
+    "Noto Sans",
+    system-ui,
+    sans-serif;
+  text-align: center;
+  white-space: pre;
+  color: #b9b3c9;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+/* Телефон автора мог просто моргнуть: подсказку показываем не сразу */
+#moment-tv .keys.on {
+  opacity: 1;
+  transition-delay: 8s;
+}
+/* Под непрозрачным кадром рисовать нечего */
+.vowed > *:not(#moment-tv) {
+  visibility: hidden !important;
+}

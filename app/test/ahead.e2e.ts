@@ -1,0 +1,156 @@
+/** Запас клипов: телевизор теряет связь, доигрывает две песни сам и потом догоняет сервер. Запуск: bun test/ahead.e2e.ts [папка для снимков] */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium } from "playwright-core";
+import type { View } from "../shared.ts";
+
+const PORT = Number(process.env.AHEAD_PORT ?? 2150);
+const REAL = `${import.meta.dir}/../../data`;
+const data = mkdtempSync(`${tmpdir()}/ahead-`);
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 50 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
+
+let failed = 0;
+function check(what: string, ok: boolean, more: unknown = "") {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what, ok ? "" : more);
+}
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--no-proxy-server", "--autoplay-policy=no-user-gesture-required"],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const clips: string[] = [];
+  page.on("request", (r) => r.url().includes("/clip/") && clips.push(r.url().split("/clip/")[1]!));
+  // Обрываем связь сами: живой сокет Playwright в offline не рвёт
+  let cut = false;
+  const views: View[] = [];
+  const drop: (() => Promise<void>)[] = [];
+  await page.routeWebSocket(/\/live/, (ws) => {
+    if (cut) return void ws.close();
+    const up = ws.connectToServer();
+    drop.push(() => ws.close());
+    up.onMessage((m) => {
+      const v = JSON.parse(String(m)) as View;
+      if (v.type === "state") views.push(v);
+      ws.send(m);
+    });
+  });
+  const net = async (on: boolean) => {
+    cut = !on;
+    await page.context().setOffline(!on);
+    if (!on) for (const close of drop.splice(0)) void close().catch(() => {});
+  };
+  const video = () =>
+    page.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { src: v.src, at: v.currentTime, left: v.duration - v.currentTime, volume: v.volume, paused: v.paused };
+    });
+  const until = async (ok: () => Promise<boolean> | boolean, ms = 12_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(50)) if (await ok()) return true;
+    return false;
+  };
+  const seek = (left: number) =>
+    page.evaluate((x) => {
+      const v = document.querySelector("video")!;
+      v.currentTime = v.duration - x;
+    }, left);
+  const title = () => page.evaluate(() => document.querySelector("#now")!.textContent);
+
+  await page.goto(`${base}/tv?new`);
+  await page.waitForTimeout(500);
+  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  const phone = new WebSocket(`ws://127.0.0.1:${PORT}/live?room=${room}&me=0123456789abcdef`);
+  await new Promise((r) => (phone.onopen = r));
+  const act = (a: string, x?: string | number) => phone.send(JSON.stringify({ do: { a, x } }));
+  act("go", "clip");
+  act("talks");
+  check("клип пошёл", await until(async () => (await video()).at > 1), await video());
+  await page.evaluate(() => (document.querySelector("video")!.currentTime = 10));
+  const first = views[views.length - 1]!;
+  const [second, third] = first.next;
+  check(
+    "два следующих клипа скачаны заранее",
+    await until(() => clips.includes(second!.clip) && clips.includes(third!.clip)),
+    clips,
+  );
+  await page.waitForTimeout(1500);
+
+  // Переключили на ходу: старая песня стихает, новая вступает мягко
+  const loud = (await video()).volume;
+  act("next");
+  const heard: number[] = [];
+  let dark = false;
+  for (let i = 0; i < 24; i++) {
+    const v = await video();
+    heard.push(v.volume);
+    dark ||= await page.evaluate(() => document.getElementById("tv")!.classList.contains("swap"));
+    await page.waitForTimeout(60);
+  }
+  check(
+    "при переключении звук плавно ушёл",
+    Math.min(...heard) < 0.05 && heard.some((x) => x > 0.05 && x < loud * 0.8),
+    heard,
+  );
+  check("картинка погасла", dark);
+  check("следующий клип взят из запаса", (await video()).src.startsWith("blob:"), await video());
+  check(
+    "и громкость вернулась",
+    await until(async () => (await video()).volume > 0.15 && !(await video()).paused),
+    await video(),
+  );
+  const now = views[views.length - 1]!;
+  await until(() => clips.includes(now.next[1]!.clip));
+  await page.waitForTimeout(1500);
+
+  // Интернет пропал
+  await net(false);
+  for (const song of now.next.slice(0, 2)) {
+    const { src } = await video();
+    await page.waitForTimeout(1800);
+    const full = (await video()).volume;
+    await seek(2.5);
+    await page.waitForTimeout(1500);
+    const v = await video();
+    check("конец песни стихает", v.volume < full * 0.6, [full, v]);
+    check(
+      `без связи пошла «${song.title}»`,
+      await until(
+        async () => (await video()).src !== src && (await title()) === `Сейчас играет${song.title}${song.artist}`,
+      ),
+      await title(),
+    );
+    check("и она играет", await until(async () => (await video()).at > 0.5 && !(await video()).paused), await video());
+    if (shots) await page.screenshot({ path: `${shots}/alone.png` });
+  }
+  const before = await video();
+  await net(true);
+  check(
+    "сервер догнал телевизор",
+    await until(() => views[views.length - 1]!.n === now.n + 2),
+    views[views.length - 1]!.n,
+  );
+  await page.waitForTimeout(400);
+  const after = await video();
+  check("песню после связи не перезапустили", after.src === before.src && after.at > before.at, { before, after });
+  check("сервер знает ту же песню", views[views.length - 1]!.song.clip === now.next[1]!.clip, [
+    now.next.map((s) => s.title),
+    views.slice(-4).map((v) => [v.n, v.song.title]),
+  ]);
+  check("ошибок на странице нет", !errors.length, errors);
+  phone.close();
+} finally {
+  await browser.close();
+  server.kill();
+  rmSync(data, { recursive: true });
+}
+process.exit(failed ? 1 : 0);

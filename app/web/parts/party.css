@@ -1,0 +1,76 @@
+/* Только пульт: гости, миссии и премия */
+#party .list,
+#party .prizes,
+#party .mine {
+  display: grid;
+  gap: 8px;
+}
+#party .list {
+  margin-top: 8px;
+  gap: 6px;
+}
+#party .wide {
+  width: 100%;
+  margin-top: 8px;
+}
+#party .add button,
+#party .main {
+  background: var(--gold);
+  color: #21201f;
+}
+#party .add button {
+  padding: 6px 16px;
+}
+#party .mine {
+  margin-top: 8px;
+}
+#party .card {
+  background: var(--soft);
+  border-radius: 20px;
+  padding: 14px;
+}
+#party .card b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+#party .card p {
+  font-size: 21px;
+  line-height: 1.3;
+  margin: 8px 0 0;
+}
+#party .card .g {
+  margin-top: 14px;
+}
+#party .both {
+  grid-column: 1 / -1;
+}
+#party .free button {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+#party .prizes {
+  margin-top: 8px;
+}
+#party label {
+  display: grid;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+#party select {
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--soft);
+  border: 0;
+  border-radius: 20px;
+}
+#party select:focus-visible {
+  outline: 3px solid var(--blue);
+}
+#party .card .g button:not(.main):not([aria-pressed="true"]) {
+  background: var(--lift);
+}

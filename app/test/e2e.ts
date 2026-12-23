@@ -1,0 +1,246 @@
+/** Проверка эфира в настоящем браузере: свой порт и своё состояние, песни и клипы берём из data/ только для чтения.
+ *  Запуск: bun run build && bun run test:e2e [папка для снимков] */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { networkInterfaces, tmpdir } from "node:os";
+import { chromium } from "playwright-core";
+import { loadSongs } from "../server/songs.ts";
+import type { Line, State } from "../shared.ts";
+
+// Без PART запускаем обе половины одновременно, каждую на своём порту и со своим состоянием
+const PART = Number(process.env.PART ?? 0);
+if (!PART) {
+  const run = (part: number) =>
+    Bun.spawn(["bun", import.meta.path, ...process.argv.slice(2)], {
+      env: { ...process.env, PART: String(part) },
+      stdio: ["ignore", "inherit", "inherit"],
+    }).exited;
+  const codes = await Promise.all([run(1), run(2)]);
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
+const PORT = 2096 + PART;
+const REAL = `${import.meta.dir}/../../data`;
+const data = mkdtempSync(`${tmpdir()}/show-`);
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT) };
+const start = async () => {
+  const p = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`http://127.0.0.1:${PORT}/`).catch(() => null)) return p;
+    await Bun.sleep(100);
+  }
+  throw new Error("Сервер не запустился");
+};
+type Saved = State & { i: number; order: string[] };
+let room = "";
+const state = () => Bun.file(`${data}/rooms/${room}.json`).json() as Promise<Saved>;
+const errors: string[] = [];
+let failed = 0;
+function check(what: string, ok: boolean) {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what);
+}
+
+let server = await start();
+// Звук без нажатия запрещён, как в обычном браузере
+const args = ["--no-proxy-server", "--autoplay-policy=document-user-activation-required"];
+const browser = await chromium.launch({ channel: "chrome", args });
+try {
+  const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  tv.on("pageerror", (e) => errors.push(`tv: ${e.message}`));
+  // evaluate и screenshot у Playwright считаются нажатием и разрешают звук, поэтому до первого ОК идём через CDP
+  const cdp = await tv.context().newCDPSession(tv);
+  const peek = async (expression: string) =>
+    (await cdp.send("Runtime.evaluate", { expression })).result.value as unknown;
+  const shot = async (name: string) => {
+    if (!shots) return;
+    const { data: png } = await cdp.send("Page.captureScreenshot");
+    await Bun.write(`${shots}/${name}.png`, Buffer.from(png, "base64"));
+  };
+  const time = () => tv.evaluate(() => document.querySelector("video")!.currentTime);
+  const playing = () => tv.evaluate(() => !document.querySelector("video")!.paused);
+  const setTime = (t: number) => tv.evaluate((x) => void (document.querySelector("video")!.currentTime = x), t);
+  const ip = Object.values(networkInterfaces())
+    .flat()
+    .find((x) => x?.family === "IPv4" && x.address.startsWith("192.168."))?.address;
+  const base = `http://${ip}:${PORT}`;
+  await tv.goto(`${base}/tv?new`); // как с настоящего телевизора, по сети
+  await tv.waitForTimeout(1200);
+  await shot("start");
+  room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  const live = async (query: string, headers = {}) => (await fetch(`${base}/live?${query}`, { headers })).status;
+  check(
+    "чужой сайт и кривой код отбиты",
+    (await live(`room=${room}`, { Origin: "http://evil.com" })) === 403 && (await live("room=../../x")) === 400,
+  );
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  await phone.addInitScript(() => localStorage.setItem("taught", "1"));
+  const stranger = await phone.newPage();
+  await stranger.goto(`${base}/remote#AAAAAAAAAAAAAAAA`);
+  await stranger.waitForTimeout(600);
+  check("с чужим кодом пульт не пускает", (await stranger.locator("#off b").innerText()).startsWith("Наведите"));
+  await stranger.close();
+  const r = await phone.newPage();
+  r.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
+  await r.goto(`${base}/remote#${room}`);
+  await r.waitForTimeout(700);
+  check("пульт подключился, кода в адресе нет", (await r.locator("#off").isHidden()) && !r.url().includes("#"));
+  check("до старта тихо", (await peek("v.paused")) === true);
+  await r.click("[data-t=screen]");
+  await r.click(".ok");
+  await tv.waitForTimeout(2000);
+  await shot("ident");
+  check("на заставке музыка ждёт", (await peek("v.paused")) === true);
+  await tv.waitForTimeout(2300);
+  check("без нажатия на телевизоре просит нажать ОК", (await peek("warn.className + v.paused")) === "ontrue");
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(1500);
+  check("ОК включает звук и весь экран", await tv.evaluate(() => !!document.fullscreenElement));
+  await shot("clip");
+  check("после заставки клип играет", (await playing()) && (await time()) > 1);
+  check("пульт влезает без прокрутки", await r.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+  if (shots) await r.screenshot({ path: `${shots}/remote-screen.png` });
+
+  if (PART === 1) {
+    await r.click("#hold");
+    await tv.waitForTimeout(400);
+    check("пауза останавливает клип", !(await playing()));
+    await r.click("#hold");
+    await tv.waitForTimeout(400);
+    check("и продолжает", await playing());
+    await r.click("[data-a=menu]");
+    await r.click("[data-a=right]");
+    await tv.waitForTimeout(900);
+    await shot("menu");
+    check(
+      "в меню клип идёт в телевизоре",
+      (await playing()) && (await tv.locator("#clip").evaluate((e) => getComputedStyle(e).opacity)) === "1",
+    );
+    await r.click("[data-t=screen]");
+    await r.click(".ok");
+    await tv.waitForTimeout(900);
+    await shot("card");
+    await r.click("#screen [data-go=rest]");
+    await tv.waitForTimeout(900);
+    await shot("rest");
+    await r.click("[data-go=tv]");
+    await tv.waitForTimeout(400);
+    check("ушли на ТВ: музыка ещё стихает", await playing());
+    await tv.waitForTimeout(4200);
+    await shot("tv");
+    check("стихла и встала на паузу", !(await playing()) && (await tv.locator("#standby").isVisible()));
+    await r.click("[data-go=clip]");
+
+    await r.click("[data-t=music]");
+    await r.click("[data-l=all]");
+    await r.fill("#find", "елка прованс");
+    await r.locator(".row button").first().click();
+    await r.fill("#find", "гималаи");
+    await r.locator(".row button").first().click();
+    await tv.waitForTimeout(300);
+    const s = await state();
+    check(
+      "два заказа встали по порядку",
+      s.q === 2 && s.order[s.i + 1]!.includes("Прованс") && s.order[s.i + 2]!.includes("Гималаи"),
+    );
+    await r.click("[data-l=up]");
+    await r.waitForTimeout(150);
+    if (shots) await r.screenshot({ path: `${shots}/remote-music.png` });
+    await r.click("#music [data-a=next]");
+    await tv.waitForTimeout(1500);
+
+    const now = await state();
+    const { clip } = (await loadSongs(REAL)).find((x) => x.id === now.order[now.i])!;
+    const words = ((await Bun.file(`${REAL}/karaoke/${clip}.json`).json()) as { lines: Line[] }).lines;
+    await setTime(words[8]!.start + 0.1);
+    await tv.waitForTimeout(900);
+    const line = await tv.locator("#kar .cur").textContent();
+    const t0 = await time();
+    check("слова идут по времени", line === words.findLast((w) => w.start <= t0 + 0.1)?.text);
+    await shot("words");
+    await r.click("#music [data-a=kar]");
+    await tv.waitForTimeout(900);
+    check("субтитры выключаются", (await tv.locator("#kar div").count()) === 0);
+    await r.click("#music [data-a=kar]");
+
+    await r.locator("#bar").evaluate((b: HTMLInputElement) => {
+      b.value = "60";
+      b.oninput!(new InputEvent("input"));
+      b.onchange!(new Event("change"));
+    });
+    await tv.waitForTimeout(600);
+    const t1 = await time();
+    await r.click('[data-s="15"]');
+    await tv.waitForTimeout(500);
+    const t2 = await time();
+    check("перемотка на 1:00 и ещё +15", t1 > 59.5 && t1 < 62 && t2 - t1 > 14.5 && t2 - t1 < 17);
+    if (!(t1 > 59.5 && t1 < 62 && t2 - t1 > 14.5 && t2 - t1 < 17)) console.log({ t1, t2, now: await state() });
+    await r.click("#music [data-a=next]");
+    await tv.waitForTimeout(800);
+    await r.click("[data-l=hist]");
+    await r.waitForTimeout(150);
+    check("в истории есть Прованс", (await r.locator(".row").first().innerText()).includes("Прованс"));
+  } else {
+    await r.click("[data-t=music]");
+    const n = (await state()).n;
+    const duration = await tv.evaluate(() => document.querySelector("video")!.duration);
+    const quiet = () => !document.querySelector("#tv")!.classList.contains("talk");
+    await tv.waitForFunction(quiet, null, { timeout: 20_000 }); // сначала здоровается
+    await setTime(duration - 24);
+    const talks = () => tv.evaluate(() => document.querySelector("#tv")!.classList.contains("talk"));
+    await tv.waitForFunction(() => document.querySelector("#tv")!.classList.contains("talk"), null, {
+      timeout: 25_000,
+    });
+    await shot("next");
+    let s = await state();
+    check(
+      "Аркадий вступает за несколько секунд до конца, песня ещё идёт",
+      s.n === n && s.intro && (await playing()) && duration - (await time()) > 3,
+    );
+    for (let i = 0; i < 60 && (await state()).n === n; i++) await tv.waitForTimeout(200);
+    await tv.waitForTimeout(800);
+    await shot("between");
+    s = await state();
+    check("новая песня пошла прямо под его голос", s.n === n + 1 && s.intro && (await playing()) && (await talks()));
+    for (let i = 0; i < 100 && (await state()).intro; i++) await tv.waitForTimeout(200);
+    await tv.waitForTimeout(400);
+    s = await state();
+    check("договорил, песня идёт дальше", s.n === n + 1 && !s.intro && (await playing()) && (await time()) > 1);
+    await r.click("#talks");
+    await tv.waitForTimeout(300);
+    check("перебивки выключаются на пульте", !(await state()).talks);
+
+    await setTime(80);
+    await tv.waitForTimeout(700);
+    s = await state();
+    server.kill("SIGINT");
+    await server.exited;
+    await tv.waitForTimeout(800);
+    check("сервер упал: клип играет, пульт это видит", (await playing()) && (await r.locator("#off").isVisible()));
+    server = await start();
+    await tv.waitForTimeout(3500);
+    check(
+      "пульт вернулся сам, клип не сбился",
+      (await r.locator("#off").isHidden()) && (await time()) > 83 && (await state()).n === s.n,
+    );
+    await tv.reload();
+    await tv.waitForTimeout(1000);
+    await tv.keyboard.press("Enter");
+    await tv.waitForTimeout(800);
+    check("после перезагрузки с того же места", (await time()) > 79);
+    const other = await (await browser.newContext()).newPage();
+    await other.goto(`${base}/tv`);
+    await other.waitForTimeout(800);
+    check("у другого телевизора свой эфир", (await other.locator("#hello b").innerText()) === "Это пульт");
+  }
+} finally {
+  await browser.close();
+  server.kill();
+  rmSync(data, { recursive: true });
+}
+check(`ошибок на страницах нет ${errors.join("; ")}`, !errors.length);
+process.exit(failed ? 1 : 0);

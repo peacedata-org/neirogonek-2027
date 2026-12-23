@@ -1,0 +1,2440 @@
+{
+  "savedAt": "2026-12-22T22:08:13.310Z",
+  "songs": [
+    {
+      "id": "Людмила Гурченко — Пять минут",
+      "year": 1956,
+      "artist": "Людмила Гурченко",
+      "title": "Пять минут",
+      "category": "ng",
+      "vote": "must",
+      "video": "jH8HCdDcRjI"
+    },
+    {
+      "id": "Аида Ведищева — Песенка о медведях",
+      "year": 1967,
+      "artist": "Аида Ведищева",
+      "title": "Песенка о медведях",
+      "category": "ng",
+      "vote": "must",
+      "video": "GBiNshRZoCk"
+    },
+    {
+      "id": "Поющие гитары — Синий иней",
+      "year": 1970,
+      "artist": "Поющие гитары",
+      "title": "Синий иней",
+      "category": "ng",
+      "vote": "no",
+      "video": "DIZAYk1tGBY"
+    },
+    {
+      "id": "Эдуард Хиль — Потолок ледяной",
+      "year": 1970,
+      "artist": "Эдуард Хиль",
+      "title": "Потолок ледяной",
+      "category": "ng",
+      "vote": "no",
+      "video": "Z88zSas6J5M"
+    },
+    {
+      "id": "Нина Бродская — Звенит январская вьюга",
+      "year": 1973,
+      "artist": "Нина Бродская",
+      "title": "Звенит январская вьюга",
+      "category": "ng",
+      "vote": "must",
+      "video": "zJoMvHzMj8g"
+    },
+    {
+      "id": "Клара Румянова и Анатолий Папанов — Расскажи, Снегурочка",
+      "year": 1974,
+      "artist": "Клара Румянова и Анатолий Папанов",
+      "title": "Расскажи, Снегурочка",
+      "category": "ng",
+      "vote": "must",
+      "video": "Pnb5k7wGMNE"
+    },
+    {
+      "id": "ВИА «Пламя» — Снег кружится",
+      "year": 1981,
+      "artist": "ВИА «Пламя»",
+      "title": "Снег кружится",
+      "category": "ng",
+      "vote": "no",
+      "video": "mxKqFYVmNq8"
+    },
+    {
+      "id": "Лариса Долина — Три белых коня",
+      "year": 1982,
+      "artist": "Лариса Долина",
+      "title": "Три белых коня",
+      "category": "ng",
+      "vote": "yes",
+      "video": "jWiKX6wE9fY"
+    },
+    {
+      "id": "Из фильма «Чародеи» — Снежинка",
+      "year": 1982,
+      "artist": "Из фильма «Чародеи»",
+      "title": "Снежинка",
+      "category": "ng",
+      "vote": "no",
+      "video": "eRB45a3gCb4"
+    },
+    {
+      "id": "Валентина Толкунова — Кабы не было зимы",
+      "year": 1984,
+      "artist": "Валентина Толкунова",
+      "title": "Кабы не было зимы",
+      "category": "ng",
+      "vote": "yes",
+      "video": "3o5MpxBCW08"
+    },
+    {
+      "id": "Алексей Глызин — Зимний сад",
+      "year": 1989,
+      "artist": "Алексей Глызин",
+      "title": "Зимний сад",
+      "category": "ng",
+      "vote": "no",
+      "video": "2Lm2vMv6lMY"
+    },
+    {
+      "id": "Аркадий Хоралов — Новогодние игрушки",
+      "year": 1990,
+      "artist": "Аркадий Хоралов",
+      "title": "Новогодние игрушки",
+      "category": "ng",
+      "vote": "must",
+      "video": "D_C1lCvLJC4"
+    },
+    {
+      "id": "Мумий Тролль — С Новым годом, крошка!",
+      "year": 1998,
+      "artist": "Мумий Тролль",
+      "title": "С Новым годом, крошка!",
+      "category": "ng",
+      "vote": "yes",
+      "video": "ebFE7zssauc"
+    },
+    {
+      "id": "Дискотека Авария — Новогодняя",
+      "year": 1999,
+      "artist": "Дискотека Авария",
+      "title": "Новогодняя",
+      "category": "ng",
+      "vote": "yes",
+      "video": "xviBEvbxgZ0"
+    },
+    {
+      "id": "Иванушки International — Снегири",
+      "year": 1999,
+      "artist": "Иванушки International",
+      "title": "Снегири",
+      "category": "ng",
+      "vote": "yes",
+      "video": "CYCMGSgkq_U"
+    },
+    {
+      "id": "Блестящие — Новогодняя песня",
+      "year": 2000,
+      "artist": "Блестящие",
+      "title": "Новогодняя песня",
+      "category": "ng",
+      "vote": "no",
+      "video": "wK-mblgRKsM"
+    },
+    {
+      "id": "Глюк'oZa — Снег идёт",
+      "year": 2004,
+      "artist": "Глюк'oZa",
+      "title": "Снег идёт",
+      "category": "ng",
+      "vote": "yes",
+      "video": "fkOtn_o4XNU"
+    },
+    {
+      "id": "Bobby Helms — Jingle Bell Rock",
+      "year": 1957,
+      "artist": "Bobby Helms",
+      "title": "Jingle Bell Rock",
+      "category": "ng",
+      "vote": "must",
+      "video": "ZnDmmiiFSUU"
+    },
+    {
+      "id": "Brenda Lee — Rockin' Around the Christmas Tree",
+      "year": 1958,
+      "artist": "Brenda Lee",
+      "title": "Rockin' Around the Christmas Tree",
+      "category": "ng",
+      "vote": "must",
+      "video": "DSHGd4lmLd4"
+    },
+    {
+      "id": "Dean Martin — Let It Snow! Let It Snow! Let It Snow!",
+      "year": 1959,
+      "artist": "Dean Martin",
+      "title": "Let It Snow! Let It Snow! Let It Snow!",
+      "category": "ng",
+      "vote": "must",
+      "video": "Rnil5LyK_B0"
+    },
+    {
+      "id": "Andy Williams — It's the Most Wonderful Time of the Year",
+      "year": 1963,
+      "artist": "Andy Williams",
+      "title": "It's the Most Wonderful Time of the Year",
+      "category": "ng",
+      "vote": "must",
+      "video": "cbZTfrhcamA"
+    },
+    {
+      "id": "José Feliciano — Feliz Navidad",
+      "year": 1970,
+      "artist": "José Feliciano",
+      "title": "Feliz Navidad",
+      "category": "ng",
+      "vote": "must",
+      "video": "N8NcQzMQN_U"
+    },
+    {
+      "id": "Slade — Merry Xmas Everybody",
+      "year": 1973,
+      "artist": "Slade",
+      "title": "Merry Xmas Everybody",
+      "category": "ng",
+      "vote": "no",
+      "video": "PTslBTBl1X8"
+    },
+    {
+      "id": "Elton John — Step into Christmas",
+      "year": 1973,
+      "artist": "Elton John",
+      "title": "Step into Christmas",
+      "category": "ng",
+      "vote": "no",
+      "video": "IbRtGMm96F8"
+    },
+    {
+      "id": "Paul McCartney — Wonderful Christmastime",
+      "year": 1979,
+      "artist": "Paul McCartney",
+      "title": "Wonderful Christmastime",
+      "category": "ng",
+      "vote": "yes",
+      "video": "94Ye-3C1FC8"
+    },
+    {
+      "id": "ABBA — Happy New Year",
+      "year": 1980,
+      "artist": "ABBA",
+      "title": "Happy New Year",
+      "category": "ng",
+      "vote": "must",
+      "video": "3Uo0JAUWijM"
+    },
+    {
+      "id": "Wham! — Last Christmas",
+      "year": 1984,
+      "artist": "Wham!",
+      "title": "Last Christmas",
+      "category": "ng",
+      "vote": "must",
+      "video": "E8gmARGvPlI"
+    },
+    {
+      "id": "Shakin' Stevens — Merry Christmas Everyone",
+      "year": 1985,
+      "artist": "Shakin' Stevens",
+      "title": "Merry Christmas Everyone",
+      "category": "ng",
+      "vote": "no",
+      "video": "N-PyWfVkjZc"
+    },
+    {
+      "id": "Chris Rea — Driving Home for Christmas",
+      "year": 1986,
+      "artist": "Chris Rea",
+      "title": "Driving Home for Christmas",
+      "category": "ng",
+      "vote": "yes",
+      "video": "a7q_r2mYlig"
+    },
+    {
+      "id": "Mariah Carey — All I Want for Christmas Is You",
+      "year": 1994,
+      "artist": "Mariah Carey",
+      "title": "All I Want for Christmas Is You",
+      "category": "ng",
+      "vote": "no",
+      "video": "yXQViqx6GMY"
+    },
+    {
+      "id": "Coldplay — Christmas Lights",
+      "year": 2010,
+      "artist": "Coldplay",
+      "title": "Christmas Lights",
+      "category": "ng",
+      "vote": "no",
+      "video": "z1rYmzQ8C9Q"
+    },
+    {
+      "id": "Michael Bublé — It's Beginning to Look a Lot Like Christmas",
+      "year": 2011,
+      "artist": "Michael Bublé",
+      "title": "It's Beginning to Look a Lot Like Christmas",
+      "category": "ng",
+      "vote": "yes",
+      "video": "0bhsXykXxfg"
+    },
+    {
+      "id": "Justin Bieber — Mistletoe",
+      "year": 2011,
+      "artist": "Justin Bieber",
+      "title": "Mistletoe",
+      "category": "ng",
+      "vote": "no",
+      "video": "LUjn3RpkcKY"
+    },
+    {
+      "id": "Kelly Clarkson — Underneath the Tree",
+      "year": 2013,
+      "artist": "Kelly Clarkson",
+      "title": "Underneath the Tree",
+      "category": "ng",
+      "vote": "no",
+      "video": "EM2Fnp_qnE8"
+    },
+    {
+      "id": "Ariana Grande — Santa Tell Me",
+      "year": 2014,
+      "artist": "Ariana Grande",
+      "title": "Santa Tell Me",
+      "category": "ng",
+      "vote": "no",
+      "video": "nlR0MkrRklg"
+    },
+    {
+      "id": "Sia — Snowman",
+      "year": 2017,
+      "artist": "Sia",
+      "title": "Snowman",
+      "category": "ng",
+      "vote": "no",
+      "video": "gset79KMmt0"
+    },
+    {
+      "id": "Ed Sheeran & Elton John — Merry Christmas",
+      "year": 2021,
+      "artist": "Ed Sheeran & Elton John",
+      "title": "Merry Christmas",
+      "category": "ng",
+      "vote": "yes",
+      "video": "Q_yuO8UNGmY"
+    },
+    {
+      "id": "Алла Пугачёва — Всё могут короли",
+      "year": 1978,
+      "artist": "Алла Пугачёва",
+      "title": "Всё могут короли",
+      "category": "ru",
+      "vote": "yes",
+      "video": "fqvaQqyd3-Y"
+    },
+    {
+      "id": "Алла Пугачёва — Миллион алых роз",
+      "year": 1982,
+      "artist": "Алла Пугачёва",
+      "title": "Миллион алых роз",
+      "category": "ru",
+      "vote": "yes",
+      "video": "BQV0TrlB0gA"
+    },
+    {
+      "id": "Алла Пугачёва — Айсберг",
+      "year": 1984,
+      "artist": "Алла Пугачёва",
+      "title": "Айсберг",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5YyMA8CH8Zo"
+    },
+    {
+      "id": "Алла Пугачёва — Паромщик",
+      "year": 1985,
+      "artist": "Алла Пугачёва",
+      "title": "Паромщик",
+      "category": "ru",
+      "vote": "no",
+      "video": "TwD4yoOr0zY"
+    },
+    {
+      "id": "Алла Пугачёва и Владимир Кузьмин — Две звезды",
+      "year": 1986,
+      "artist": "Алла Пугачёва и Владимир Кузьмин",
+      "title": "Две звезды",
+      "category": "ru",
+      "vote": "yes",
+      "video": "vM11QpYzhwk"
+    },
+    {
+      "id": "Кино — Видели ночь",
+      "year": 1986,
+      "artist": "Кино",
+      "title": "Видели ночь",
+      "category": "ru",
+      "vote": "must",
+      "video": "AwT4fa_2M5g"
+    },
+    {
+      "id": "Браво — Чудесная страна",
+      "year": 1987,
+      "artist": "Браво",
+      "title": "Чудесная страна",
+      "category": "ru",
+      "vote": "no",
+      "video": "shmPXqeLizM"
+    },
+    {
+      "id": "Мираж — Звёзды нас ждут",
+      "year": 1987,
+      "artist": "Мираж",
+      "title": "Звёзды нас ждут",
+      "category": "ru",
+      "vote": "yes",
+      "video": "6rIA7lN5uMs"
+    },
+    {
+      "id": "Ласковый май — Белые розы",
+      "year": 1988,
+      "artist": "Ласковый май",
+      "title": "Белые розы",
+      "category": "ru",
+      "vote": "must",
+      "video": "WuiCOPve18I"
+    },
+    {
+      "id": "Ласковый май — Седая ночь",
+      "year": 1988,
+      "artist": "Ласковый май",
+      "title": "Седая ночь",
+      "category": "ru",
+      "vote": "must",
+      "video": "dFlDm3QMbSc"
+    },
+    {
+      "id": "Мираж — Музыка нас связала",
+      "year": 1989,
+      "artist": "Мираж",
+      "title": "Музыка нас связала",
+      "category": "ru",
+      "vote": "must",
+      "video": "YgGra2QvoU8"
+    },
+    {
+      "id": "Кино — Пачка сигарет",
+      "year": 1989,
+      "artist": "Кино",
+      "title": "Пачка сигарет",
+      "category": "ru",
+      "vote": "no",
+      "video": "ldLSPG7FmL8"
+    },
+    {
+      "id": "Комбинация — American Boy",
+      "year": 1990,
+      "artist": "Комбинация",
+      "title": "American Boy",
+      "category": "ru",
+      "vote": "must",
+      "video": "W7hAo28NCXc"
+    },
+    {
+      "id": "Наташа Королёва — Жёлтые тюльпаны",
+      "year": 1990,
+      "artist": "Наташа Королёва",
+      "title": "Жёлтые тюльпаны",
+      "category": "ru",
+      "vote": "yes",
+      "video": "h9nhOEdXRfI"
+    },
+    {
+      "id": "Кар-Мэн — Лондон, гудбай",
+      "year": 1991,
+      "artist": "Кар-Мэн",
+      "title": "Лондон, гудбай",
+      "category": "ru",
+      "vote": "yes",
+      "video": "sBks4qzFpRM"
+    },
+    {
+      "id": "Технология — Нажми на кнопку",
+      "year": 1991,
+      "artist": "Технология",
+      "title": "Нажми на кнопку",
+      "category": "ru",
+      "vote": "no",
+      "video": "0bshk2Ithlk"
+    },
+    {
+      "id": "Комбинация — Бухгалтер",
+      "year": 1991,
+      "artist": "Комбинация",
+      "title": "Бухгалтер",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Ewvue4Y9vaM"
+    },
+    {
+      "id": "Владимир Кузьмин — Сибирские морозы",
+      "year": 1991,
+      "artist": "Владимир Кузьмин",
+      "title": "Сибирские морозы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "v2GrVfLgT38"
+    },
+    {
+      "id": "Маша Распутина — Отпустите меня в Гималаи",
+      "year": 1991,
+      "artist": "Маша Распутина",
+      "title": "Отпустите меня в Гималаи",
+      "category": "ru",
+      "vote": "yes",
+      "video": "bybQXjuAo2E"
+    },
+    {
+      "id": "ДДТ — Что такое осень",
+      "year": 1991,
+      "artist": "ДДТ",
+      "title": "Что такое осень",
+      "category": "ru",
+      "vote": "yes",
+      "video": "LvaYk-phy14"
+    },
+    {
+      "id": "Сектор Газа — Колхозный панк",
+      "year": 1991,
+      "artist": "Сектор Газа",
+      "title": "Колхозный панк",
+      "category": "ru",
+      "vote": "yes",
+      "video": "IUOJy7BSS5E"
+    },
+    {
+      "id": "Сектор Газа — Ява",
+      "year": 1991,
+      "artist": "Сектор Газа",
+      "title": "Ява",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5FhJ3dpyWZQ"
+    },
+    {
+      "id": "На-На — Фаина",
+      "year": 1992,
+      "artist": "На-На",
+      "title": "Фаина",
+      "category": "ru",
+      "vote": "yes",
+      "video": "2GILEtFQd4M"
+    },
+    {
+      "id": "Игорь Николаев и Наташа Королёва — Дельфин и русалка",
+      "year": 1992,
+      "artist": "Игорь Николаев и Наташа Королёва",
+      "title": "Дельфин и русалка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "aJBEyg9ZKkc"
+    },
+    {
+      "id": "Анжелика Варум — Городок",
+      "year": 1993,
+      "artist": "Анжелика Варум",
+      "title": "Городок",
+      "category": "ru",
+      "vote": "no",
+      "video": "MDa3MvXs-iw"
+    },
+    {
+      "id": "Татьяна Овсиенко — Дальнобойщик",
+      "year": 1993,
+      "artist": "Татьяна Овсиенко",
+      "title": "Дальнобойщик",
+      "category": "ru",
+      "vote": "yes",
+      "video": "LIAvf2k37uQ"
+    },
+    {
+      "id": "Леонид Агутин — Хоп-хэй, лала-лэй",
+      "year": 1993,
+      "artist": "Леонид Агутин",
+      "title": "Хоп-хэй, лала-лэй",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mlhfnvTmaek"
+    },
+    {
+      "id": "Алёна Свиридова — Розовый фламинго",
+      "year": 1994,
+      "artist": "Алёна Свиридова",
+      "title": "Розовый фламинго",
+      "category": "ru",
+      "vote": "no",
+      "video": "V8aQ8Tnz8Q4"
+    },
+    {
+      "id": "Любэ — Конь",
+      "year": 1994,
+      "artist": "Любэ",
+      "title": "Конь",
+      "category": "ru",
+      "vote": "no",
+      "video": "m8ZFZsz8mFE"
+    },
+    {
+      "id": "Агата Кристи — Сказочная тайга",
+      "year": 1994,
+      "artist": "Агата Кристи",
+      "title": "Сказочная тайга",
+      "category": "ru",
+      "vote": "no",
+      "video": "GELtmwSvSDk"
+    },
+    {
+      "id": "Ирина Аллегрова — Угонщица",
+      "year": 1994,
+      "artist": "Ирина Аллегрова",
+      "title": "Угонщица",
+      "category": "ru",
+      "vote": "must",
+      "video": "qN1JUvS2kqo"
+    },
+    {
+      "id": "Сектор Газа — Пора домой",
+      "year": 1994,
+      "artist": "Сектор Газа",
+      "title": "Пора домой",
+      "category": "ru",
+      "vote": "no",
+      "video": "6FwUJPUuP-c"
+    },
+    {
+      "id": "Валерий Меладзе — Не тревожь мне душу, скрипка",
+      "year": 1994,
+      "artist": "Валерий Меладзе",
+      "title": "Не тревожь мне душу, скрипка",
+      "category": "ru",
+      "vote": "no",
+      "video": "uhxnAHf0UzI"
+    },
+    {
+      "id": "Филипп Киркоров — Зайка моя",
+      "year": 1995,
+      "artist": "Филипп Киркоров",
+      "title": "Зайка моя",
+      "category": "ru",
+      "vote": "yes",
+      "video": "dGPRnzQY11U"
+    },
+    {
+      "id": "Алла Пугачёва — Настоящий полковник",
+      "year": 1995,
+      "artist": "Алла Пугачёва",
+      "title": "Настоящий полковник",
+      "category": "ru",
+      "vote": "no",
+      "video": "pPHVCuFe3xk"
+    },
+    {
+      "id": "Игорь Николаев — Выпьем за любовь",
+      "year": 1995,
+      "artist": "Игорь Николаев",
+      "title": "Выпьем за любовь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ozYjakb_py4"
+    },
+    {
+      "id": "Наутилус Помпилиус — Крылья",
+      "year": 1995,
+      "artist": "Наутилус Помпилиус",
+      "title": "Крылья",
+      "category": "ru",
+      "vote": "no",
+      "video": "ouKj-7bc-ZQ"
+    },
+    {
+      "id": "Браво — Этот город",
+      "year": 1995,
+      "artist": "Браво",
+      "title": "Этот город",
+      "category": "ru",
+      "vote": "no",
+      "video": "iMTc7JqOsp8"
+    },
+    {
+      "id": "Валерий Меладзе — Сэра",
+      "year": 1995,
+      "artist": "Валерий Меладзе",
+      "title": "Сэра",
+      "category": "ru",
+      "vote": "no",
+      "video": "d5bhQUEA5d4"
+    },
+    {
+      "id": "Иванушки International — Тучи",
+      "year": 1996,
+      "artist": "Иванушки International",
+      "title": "Тучи",
+      "category": "ru",
+      "vote": "no",
+      "video": "V8q7_9e7PR0"
+    },
+    {
+      "id": "Татьяна Буланова — Ясный мой свет",
+      "year": 1996,
+      "artist": "Татьяна Буланова",
+      "title": "Ясный мой свет",
+      "category": "ru",
+      "vote": "must",
+      "video": "ah8cIW6KWPM"
+    },
+    {
+      "id": "Сектор Газа — Лирика",
+      "year": 1996,
+      "artist": "Сектор Газа",
+      "title": "Лирика",
+      "category": "ru",
+      "vote": "no",
+      "video": "PaVeLLZePD0"
+    },
+    {
+      "id": "Сектор Газа — 30 лет",
+      "year": 1996,
+      "artist": "Сектор Газа",
+      "title": "30 лет",
+      "category": "ru",
+      "vote": "no",
+      "video": "qBeYXcyDzP4"
+    },
+    {
+      "id": "Сектор Газа — Твой звонок",
+      "year": 1996,
+      "artist": "Сектор Газа",
+      "title": "Твой звонок",
+      "category": "ru",
+      "vote": "no",
+      "video": "Lp3bnDAKkv4"
+    },
+    {
+      "id": "Мумий Тролль — Владивосток 2000",
+      "year": 1997,
+      "artist": "Мумий Тролль",
+      "title": "Владивосток 2000",
+      "category": "ru",
+      "vote": "yes",
+      "video": "nj5nuYYrZvg"
+    },
+    {
+      "id": "Леонид Агутин и Анжелика Варум — Королева",
+      "year": 1997,
+      "artist": "Леонид Агутин и Анжелика Варум",
+      "title": "Королева",
+      "category": "ru",
+      "vote": "no",
+      "video": "ga64htnyzoI"
+    },
+    {
+      "id": "Алла Пугачёва — Позови меня с собой",
+      "year": 1997,
+      "artist": "Алла Пугачёва",
+      "title": "Позови меня с собой",
+      "category": "ru",
+      "vote": "no",
+      "video": "lzqHF2pUKBA"
+    },
+    {
+      "id": "Сектор Газа — Демобилизация",
+      "year": 1997,
+      "artist": "Сектор Газа",
+      "title": "Демобилизация",
+      "category": "ru",
+      "vote": "no",
+      "video": "pQVl8IAJpiY"
+    },
+    {
+      "id": "Шура — Холодная луна",
+      "year": 1997,
+      "artist": "Шура",
+      "title": "Холодная луна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5dawUEkedgU"
+    },
+    {
+      "id": "Шура — Отшумели летние дожди",
+      "year": 1997,
+      "artist": "Шура",
+      "title": "Отшумели летние дожди",
+      "category": "ru",
+      "vote": "yes",
+      "video": "joO1qpl-ysQ"
+    },
+    {
+      "id": "Иванушки International — Тополиный пух",
+      "year": 1998,
+      "artist": "Иванушки International",
+      "title": "Тополиный пух",
+      "category": "ru",
+      "vote": "yes",
+      "video": "VjaH12-2DHE"
+    },
+    {
+      "id": "Валерий Меладзе — Самба белого мотылька",
+      "year": 1998,
+      "artist": "Валерий Меладзе",
+      "title": "Самба белого мотылька",
+      "category": "ru",
+      "vote": "no",
+      "video": "SAUbHAwTJ-Y"
+    },
+    {
+      "id": "Руки Вверх! — Крошка моя",
+      "year": 1998,
+      "artist": "Руки Вверх!",
+      "title": "Крошка моя",
+      "category": "ru",
+      "vote": "yes",
+      "video": "tO91c8vbT7A"
+    },
+    {
+      "id": "Шура — Ты не верь слезам",
+      "year": 1998,
+      "artist": "Шура",
+      "title": "Ты не верь слезам",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ywfi6lPhgts"
+    },
+    {
+      "id": "Сплин — Выхода нет",
+      "year": 1998,
+      "artist": "Сплин",
+      "title": "Выхода нет",
+      "category": "ru",
+      "vote": "no",
+      "video": "SDTD4pL0mLc"
+    },
+    {
+      "id": "Сплин — Орбит без сахара",
+      "year": 1998,
+      "artist": "Сплин",
+      "title": "Орбит без сахара",
+      "category": "ru",
+      "vote": "no",
+      "video": "t-OvHZbID5s"
+    },
+    {
+      "id": "Король и Шут — Кукла колдуна",
+      "year": 1998,
+      "artist": "Король и Шут",
+      "title": "Кукла колдуна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Nj6aM9ljdQU"
+    },
+    {
+      "id": "Алсу — Зимний сон",
+      "year": 1999,
+      "artist": "Алсу",
+      "title": "Зимний сон",
+      "category": "ru",
+      "vote": "no",
+      "video": "eP4ElRfquDA"
+    },
+    {
+      "id": "Гости из будущего — Беги от меня",
+      "year": 1999,
+      "artist": "Гости из будущего",
+      "title": "Беги от меня",
+      "category": "ru",
+      "vote": "no",
+      "video": "j_0dq27gG7k"
+    },
+    {
+      "id": "Валерий Меладзе — Салют, Вера",
+      "year": 1999,
+      "artist": "Валерий Меладзе",
+      "title": "Салют, Вера",
+      "category": "ru",
+      "vote": "yes",
+      "video": "y0o4j1qnO6Y"
+    },
+    {
+      "id": "Валерий Меладзе — Красиво",
+      "year": 1999,
+      "artist": "Валерий Меладзе",
+      "title": "Красиво",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Eb9dt5gTquw"
+    },
+    {
+      "id": "Король и Шут — Ели мясо мужики",
+      "year": 1999,
+      "artist": "Король и Шут",
+      "title": "Ели мясо мужики",
+      "category": "ru",
+      "vote": "yes",
+      "video": "w9XCutRR9Wc"
+    },
+    {
+      "id": "Отпетые мошенники — Люби меня, люби",
+      "year": 1999,
+      "artist": "Отпетые мошенники",
+      "title": "Люби меня, люби",
+      "category": "ru",
+      "vote": "yes",
+      "video": "XOoNJPLlKjY"
+    },
+    {
+      "id": "Земфира — Искала",
+      "year": 2000,
+      "artist": "Земфира",
+      "title": "Искала",
+      "category": "ru",
+      "vote": "no",
+      "video": "eN_YiZ4uBe8"
+    },
+    {
+      "id": "Чичерина — Ту-лу-ла",
+      "year": 2000,
+      "artist": "Чичерина",
+      "title": "Ту-лу-ла",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Jv13SGNJCwA"
+    },
+    {
+      "id": "Би-2 — Полковнику никто не пишет",
+      "year": 2000,
+      "artist": "Би-2",
+      "title": "Полковнику никто не пишет",
+      "category": "ru",
+      "vote": "no",
+      "video": "KljWB05qY5M"
+    },
+    {
+      "id": "ВИА Гра — Попытка № 5",
+      "year": 2000,
+      "artist": "ВИА Гра",
+      "title": "Попытка № 5",
+      "category": "ru",
+      "vote": "yes",
+      "video": "0fmOMnjHGuA"
+    },
+    {
+      "id": "Николай Басков — Шарманка",
+      "year": 2000,
+      "artist": "Николай Басков",
+      "title": "Шарманка",
+      "category": "ru",
+      "vote": "no",
+      "video": "p5D3LhNCizk"
+    },
+    {
+      "id": "Алла Пугачёва — Мадам Брошкина",
+      "year": 2000,
+      "artist": "Алла Пугачёва",
+      "title": "Мадам Брошкина",
+      "category": "ru",
+      "vote": "no",
+      "video": "UeZjHXK_a5A"
+    },
+    {
+      "id": "Шура — Твори добро",
+      "year": 2000,
+      "artist": "Шура",
+      "title": "Твори добро",
+      "category": "ru",
+      "vote": "no",
+      "video": "-P6vYjl-GDs"
+    },
+    {
+      "id": "t.A.T.u. — Нас не догонят",
+      "year": 2001,
+      "artist": "t.A.T.u.",
+      "title": "Нас не догонят",
+      "category": "ru",
+      "vote": "yes",
+      "video": "_djms7Knbos"
+    },
+    {
+      "id": "Руки Вверх! — 18 мне уже",
+      "year": 2001,
+      "artist": "Руки Вверх!",
+      "title": "18 мне уже",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Hxab_Sr132o"
+    },
+    {
+      "id": "Сплин — Моё сердце",
+      "year": 2001,
+      "artist": "Сплин",
+      "title": "Моё сердце",
+      "category": "ru",
+      "vote": "no",
+      "video": "-UzDZMNZQ7Q"
+    },
+    {
+      "id": "Би-2 и Сплин — Феллини",
+      "year": 2001,
+      "artist": "Би-2 и Сплин",
+      "title": "Феллини",
+      "category": "ru",
+      "vote": "no",
+      "video": "QbT38c8VRKY"
+    },
+    {
+      "id": "Дискотека Авария — Если хочешь остаться",
+      "year": 2001,
+      "artist": "Дискотека Авария",
+      "title": "Если хочешь остаться",
+      "category": "ru",
+      "vote": "yes",
+      "video": "AsMTTh5Z1j8"
+    },
+    {
+      "id": "Любэ — Ты неси меня, река",
+      "year": 2002,
+      "artist": "Любэ",
+      "title": "Ты неси меня, река",
+      "category": "ru",
+      "vote": "no",
+      "video": "qSYouIbLthM"
+    },
+    {
+      "id": "Верка Сердючка — Всё будет хорошо",
+      "year": 2003,
+      "artist": "Верка Сердючка",
+      "title": "Всё будет хорошо",
+      "category": "ru",
+      "vote": "yes",
+      "video": "JRJj-11X2yQ"
+    },
+    {
+      "id": "Блестящие — Апельсиновая песня",
+      "year": 2003,
+      "artist": "Блестящие",
+      "title": "Апельсиновая песня",
+      "category": "ru",
+      "vote": "no",
+      "video": "OUdqr7YvTGg"
+    },
+    {
+      "id": "Корни — Плакала берёза",
+      "year": 2003,
+      "artist": "Корни",
+      "title": "Плакала берёза",
+      "category": "ru",
+      "vote": "no",
+      "video": "ky19HtX-1PQ"
+    },
+    {
+      "id": "Любовь Успенская — Кабриолет",
+      "year": 2003,
+      "artist": "Любовь Успенская",
+      "title": "Кабриолет",
+      "category": "ru",
+      "vote": "no",
+      "video": "tk-pojQwgG0"
+    },
+    {
+      "id": "Звери — Районы-кварталы",
+      "year": 2004,
+      "artist": "Звери",
+      "title": "Районы-кварталы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Ezfv3J0jsnY"
+    },
+    {
+      "id": "Серёга — Чёрный бумер",
+      "year": 2004,
+      "artist": "Серёга",
+      "title": "Чёрный бумер",
+      "category": "ru",
+      "vote": "yes",
+      "video": "g1D0cDS1xFM"
+    },
+    {
+      "id": "Валерий Меладзе и ВИА Гра — Притяженья больше нет",
+      "year": 2004,
+      "artist": "Валерий Меладзе и ВИА Гра",
+      "title": "Притяженья больше нет",
+      "category": "ru",
+      "vote": "yes",
+      "video": "F9n1m2ejGHg"
+    },
+    {
+      "id": "Сплин — Романс",
+      "year": 2004,
+      "artist": "Сплин",
+      "title": "Романс",
+      "category": "ru",
+      "vote": "no",
+      "video": "29lSd5ucOOI"
+    },
+    {
+      "id": "Король и Шут — Танец злобного гения",
+      "year": 2004,
+      "artist": "Король и Шут",
+      "title": "Танец злобного гения",
+      "category": "ru",
+      "vote": "yes",
+      "video": "TVW2KZlxvWI"
+    },
+    {
+      "id": "Фабрика — Девушки фабричные",
+      "year": 2004,
+      "artist": "Фабрика",
+      "title": "Девушки фабричные",
+      "category": "ru",
+      "vote": "no",
+      "video": "Pf8uUYxSwXM"
+    },
+    {
+      "id": "Жанна Фриске — Ла-ла-ла",
+      "year": 2004,
+      "artist": "Жанна Фриске",
+      "title": "Ла-ла-ла",
+      "category": "ru",
+      "vote": "no",
+      "video": "VLfrHcZeHPc"
+    },
+    {
+      "id": "Uma2rman — Прасковья",
+      "year": 2005,
+      "artist": "Uma2rman",
+      "title": "Прасковья",
+      "category": "ru",
+      "vote": "no",
+      "video": "8Zz9jioWmOI"
+    },
+    {
+      "id": "МакSим — Знаешь ли ты",
+      "year": 2006,
+      "artist": "МакSим",
+      "title": "Знаешь ли ты",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Q8WJz-DmPVg"
+    },
+    {
+      "id": "Дима Билан — Невозможное возможно",
+      "year": 2006,
+      "artist": "Дима Билан",
+      "title": "Невозможное возможно",
+      "category": "ru",
+      "vote": "yes",
+      "video": "zcoGTd6I1PM"
+    },
+    {
+      "id": "Банд'Эрос — Коламбия Пикчерз не представляет",
+      "year": 2006,
+      "artist": "Банд'Эрос",
+      "title": "Коламбия Пикчерз не представляет",
+      "category": "ru",
+      "vote": "yes",
+      "video": "z2AmjZbEWgE"
+    },
+    {
+      "id": "Quest Pistols — Я устал",
+      "year": 2007,
+      "artist": "Quest Pistols",
+      "title": "Я устал",
+      "category": "ru",
+      "vote": "no",
+      "video": "2j53EKNDv8c"
+    },
+    {
+      "id": "Банд'Эрос — Про красивую жизнь",
+      "year": 2007,
+      "artist": "Банд'Эрос",
+      "title": "Про красивую жизнь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "a2ENRguEy-g"
+    },
+    {
+      "id": "Потап и Настя — Не пара",
+      "year": 2008,
+      "artist": "Потап и Настя",
+      "title": "Не пара",
+      "category": "ru",
+      "vote": "yes",
+      "video": "N2i0xvcFUZ0"
+    },
+    {
+      "id": "Валерий Меладзе — Вопреки",
+      "year": 2008,
+      "artist": "Валерий Меладзе",
+      "title": "Вопреки",
+      "category": "ru",
+      "vote": "no",
+      "video": "l0md-YScA_M"
+    },
+    {
+      "id": "Ёлка — Прованс",
+      "year": 2011,
+      "artist": "Ёлка",
+      "title": "Прованс",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Z_lvmsAzsx4"
+    },
+    {
+      "id": "IOWA — Улыбайся",
+      "year": 2013,
+      "artist": "IOWA",
+      "title": "Улыбайся",
+      "category": "ru",
+      "vote": "yes",
+      "video": "p6BH7lIoEY0"
+    },
+    {
+      "id": "Время и Стекло — Имя 505",
+      "year": 2015,
+      "artist": "Время и Стекло",
+      "title": "Имя 505",
+      "category": "ru",
+      "vote": "yes",
+      "video": "6jI2xrRmWUk"
+    },
+    {
+      "id": "Грибы — Тает лёд",
+      "year": 2017,
+      "artist": "Грибы",
+      "title": "Тает лёд",
+      "category": "ru",
+      "vote": "yes",
+      "video": "UURSeja9yF8"
+    },
+    {
+      "id": "Филипп Киркоров — Цвет настроения синий",
+      "year": 2018,
+      "artist": "Филипп Киркоров",
+      "title": "Цвет настроения синий",
+      "category": "ru",
+      "vote": "no",
+      "video": "IAuzNXGmkL4"
+    },
+    {
+      "id": "Little Big — Skibidi",
+      "year": 2018,
+      "artist": "Little Big",
+      "title": "Skibidi",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mDFBTdToRmw"
+    },
+    {
+      "id": "Dabro — Юность",
+      "year": 2020,
+      "artist": "Dabro",
+      "title": "Юность",
+      "category": "ru",
+      "vote": "no",
+      "video": "aqsgyOhrRMY"
+    },
+    {
+      "id": "Клава Кока — Покинула чат",
+      "year": 2020,
+      "artist": "Клава Кока",
+      "title": "Покинула чат",
+      "category": "ru",
+      "vote": "no",
+      "video": "xfT645b6l0s"
+    },
+    {
+      "id": "ANNA ASTI — По барам",
+      "year": 2022,
+      "artist": "ANNA ASTI",
+      "title": "По барам",
+      "category": "ru",
+      "vote": "no",
+      "video": "Cf2ASJCa_Iw"
+    },
+    {
+      "id": "уточнить, кто поёт — Комар парижанин",
+      "year": null,
+      "artist": "уточнить, кто поёт",
+      "title": "Комар парижанин",
+      "category": "ru",
+      "vote": "no",
+      "video": "EiTY2hTrg1E"
+    },
+    {
+      "id": "Modern Talking — Brother Louie",
+      "year": 1986,
+      "artist": "Modern Talking",
+      "title": "Brother Louie",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Lp2qcCrdBLA"
+    },
+    {
+      "id": "Europe — The Final Countdown",
+      "year": 1986,
+      "artist": "Europe",
+      "title": "The Final Countdown",
+      "category": "eu",
+      "vote": "yes",
+      "video": "9jK-NcRmVcw"
+    },
+    {
+      "id": "Queen — A Kind of Magic",
+      "year": 1986,
+      "artist": "Queen",
+      "title": "A Kind of Magic",
+      "category": "eu",
+      "vote": "yes",
+      "video": "y4apb9RdVFk"
+    },
+    {
+      "id": "Desireless — Voyage, voyage",
+      "year": 1986,
+      "artist": "Desireless",
+      "title": "Voyage, voyage",
+      "category": "eu",
+      "vote": "yes",
+      "video": "NlgmH5q9uNk"
+    },
+    {
+      "id": "C.C. Catch — Strangers by Night",
+      "year": 1986,
+      "artist": "C.C. Catch",
+      "title": "Strangers by Night",
+      "category": "eu",
+      "vote": "no",
+      "video": "tx2lCCDl6R4"
+    },
+    {
+      "id": "Samantha Fox — Touch Me (I Want Your Body)",
+      "year": 1986,
+      "artist": "Samantha Fox",
+      "title": "Touch Me (I Want Your Body)",
+      "category": "eu",
+      "vote": "no",
+      "video": "W1btg3mpEOc"
+    },
+    {
+      "id": "Rick Astley — Never Gonna Give You Up",
+      "year": 1987,
+      "artist": "Rick Astley",
+      "title": "Never Gonna Give You Up",
+      "category": "eu",
+      "vote": "no",
+      "video": "dQw4w9WgXcQ"
+    },
+    {
+      "id": "Sabrina — Boys (Summertime Love)",
+      "year": 1987,
+      "artist": "Sabrina",
+      "title": "Boys (Summertime Love)",
+      "category": "eu",
+      "vote": "no",
+      "video": "_OIPDU8kCNo"
+    },
+    {
+      "id": "Pet Shop Boys — It's a Sin",
+      "year": 1987,
+      "artist": "Pet Shop Boys",
+      "title": "It's a Sin",
+      "category": "eu",
+      "vote": "yes",
+      "video": "dRHetRTOD1Q"
+    },
+    {
+      "id": "Al Bano & Romina Power — Libertà!",
+      "year": 1987,
+      "artist": "Al Bano & Romina Power",
+      "title": "Libertà!",
+      "category": "eu",
+      "vote": "no",
+      "video": "BDwsbQYqyKY"
+    },
+    {
+      "id": "Roxette — The Look",
+      "year": 1989,
+      "artist": "Roxette",
+      "title": "The Look",
+      "category": "eu",
+      "vote": "no",
+      "video": "LlVI7ZNiFlI"
+    },
+    {
+      "id": "Kaoma — Lambada",
+      "year": 1989,
+      "artist": "Kaoma",
+      "title": "Lambada",
+      "category": "eu",
+      "vote": "yes",
+      "video": "cKG26qF1Zmg"
+    },
+    {
+      "id": "Depeche Mode — Enjoy the Silence",
+      "year": 1990,
+      "artist": "Depeche Mode",
+      "title": "Enjoy the Silence",
+      "category": "eu",
+      "vote": "yes",
+      "video": "aGSKrC7dGcY"
+    },
+    {
+      "id": "Scorpions — Wind of Change",
+      "year": 1990,
+      "artist": "Scorpions",
+      "title": "Wind of Change",
+      "category": "eu",
+      "vote": "yes",
+      "video": "n4RjJKxsamQ"
+    },
+    {
+      "id": "Toto Cutugno — Insieme: 1992",
+      "year": 1990,
+      "artist": "Toto Cutugno",
+      "title": "Insieme: 1992",
+      "category": "eu",
+      "vote": "no",
+      "video": "JiRppGSF-tI"
+    },
+    {
+      "id": "Dr. Alban — It's My Life",
+      "year": 1992,
+      "artist": "Dr. Alban",
+      "title": "It's My Life",
+      "category": "eu",
+      "vote": "yes",
+      "video": "oW0VovnyjPY"
+    },
+    {
+      "id": "Snap! — Rhythm Is a Dancer",
+      "year": 1992,
+      "artist": "Snap!",
+      "title": "Rhythm Is a Dancer",
+      "category": "eu",
+      "vote": "no",
+      "video": "9p9ArpRcvjg"
+    },
+    {
+      "id": "Ace of Base — All That She Wants",
+      "year": 1992,
+      "artist": "Ace of Base",
+      "title": "All That She Wants",
+      "category": "eu",
+      "vote": "no",
+      "video": "d73tiBBzvFM"
+    },
+    {
+      "id": "Haddaway — What Is Love",
+      "year": 1993,
+      "artist": "Haddaway",
+      "title": "What Is Love",
+      "category": "eu",
+      "vote": "yes",
+      "video": "HEXWRTEbj1I"
+    },
+    {
+      "id": "2 Unlimited — No Limit",
+      "year": 1993,
+      "artist": "2 Unlimited",
+      "title": "No Limit",
+      "category": "eu",
+      "vote": "no",
+      "video": "r6FVk2k4qsM"
+    },
+    {
+      "id": "Corona — The Rhythm of the Night",
+      "year": 1993,
+      "artist": "Corona",
+      "title": "The Rhythm of the Night",
+      "category": "eu",
+      "vote": "yes",
+      "video": "SVRDsx0GgW8"
+    },
+    {
+      "id": "East 17 — It's Alright",
+      "year": 1993,
+      "artist": "East 17",
+      "title": "It's Alright",
+      "category": "eu",
+      "vote": "no",
+      "video": "tP_WRk-xV7I"
+    },
+    {
+      "id": "Pet Shop Boys — Go West",
+      "year": 1993,
+      "artist": "Pet Shop Boys",
+      "title": "Go West",
+      "category": "eu",
+      "vote": "yes",
+      "video": "LNBjMRvOB5M"
+    },
+    {
+      "id": "Rednex — Cotton Eye Joe",
+      "year": 1994,
+      "artist": "Rednex",
+      "title": "Cotton Eye Joe",
+      "category": "eu",
+      "vote": "yes",
+      "video": "mOYZaiDZ7BM"
+    },
+    {
+      "id": "Scatman John — Scatman",
+      "year": 1994,
+      "artist": "Scatman John",
+      "title": "Scatman",
+      "category": "eu",
+      "vote": "no",
+      "video": "Hy8kmNEo1i8"
+    },
+    {
+      "id": "La Bouche — Be My Lover",
+      "year": 1995,
+      "artist": "La Bouche",
+      "title": "Be My Lover",
+      "category": "eu",
+      "vote": "no",
+      "video": "ViP87WipSm0"
+    },
+    {
+      "id": "Los del Río — Macarena",
+      "year": 1995,
+      "artist": "Los del Río",
+      "title": "Macarena",
+      "category": "eu",
+      "vote": "yes",
+      "video": "8BMnz4i2dM8"
+    },
+    {
+      "id": "Spice Girls — Wannabe",
+      "year": 1996,
+      "artist": "Spice Girls",
+      "title": "Wannabe",
+      "category": "eu",
+      "vote": "yes",
+      "video": "gJLIiF15wjQ"
+    },
+    {
+      "id": "Eros Ramazzotti — Più bella cosa",
+      "year": 1996,
+      "artist": "Eros Ramazzotti",
+      "title": "Più bella cosa",
+      "category": "eu",
+      "vote": "no",
+      "video": "eTOKcxIujgE"
+    },
+    {
+      "id": "Aqua — Barbie Girl",
+      "year": 1997,
+      "artist": "Aqua",
+      "title": "Barbie Girl",
+      "category": "eu",
+      "vote": "no",
+      "video": "ZyhrYis509A"
+    },
+    {
+      "id": "Eiffel 65 — Blue (Da Ba Dee)",
+      "year": 1998,
+      "artist": "Eiffel 65",
+      "title": "Blue (Da Ba Dee)",
+      "category": "eu",
+      "vote": "yes",
+      "video": "4iwHb189X84"
+    },
+    {
+      "id": "Lou Bega — Mambo No. 5",
+      "year": 1999,
+      "artist": "Lou Bega",
+      "title": "Mambo No. 5",
+      "category": "eu",
+      "vote": "yes",
+      "video": "EK_LN3XEcnw"
+    },
+    {
+      "id": "Bomfunk MC's — Freestyler",
+      "year": 1999,
+      "artist": "Bomfunk MC's",
+      "title": "Freestyler",
+      "category": "eu",
+      "vote": "no",
+      "video": "ymNFyxvIdaM"
+    },
+    {
+      "id": "Alizée — Moi... Lolita",
+      "year": 2000,
+      "artist": "Alizée",
+      "title": "Moi... Lolita",
+      "category": "eu",
+      "vote": "yes",
+      "video": "tE3re95MISA"
+    },
+    {
+      "id": "Daft Punk — One More Time",
+      "year": 2000,
+      "artist": "Daft Punk",
+      "title": "One More Time",
+      "category": "eu",
+      "vote": "yes",
+      "video": "FGBhQbmPwH8"
+    },
+    {
+      "id": "Modjo — Lady (Hear Me Tonight)",
+      "year": 2000,
+      "artist": "Modjo",
+      "title": "Lady (Hear Me Tonight)",
+      "category": "eu",
+      "vote": "no",
+      "video": "mMfxI3r_LyA"
+    },
+    {
+      "id": "Las Ketchup — Aserejé (The Ketchup Song)",
+      "year": 2002,
+      "artist": "Las Ketchup",
+      "title": "Aserejé (The Ketchup Song)",
+      "category": "eu",
+      "vote": "no",
+      "video": "AMT698ArSfQ"
+    },
+    {
+      "id": "In-Grid — Tu es foutu",
+      "year": 2002,
+      "artist": "In-Grid",
+      "title": "Tu es foutu",
+      "category": "eu",
+      "vote": "yes",
+      "video": "oXMV2RBQwiY"
+    },
+    {
+      "id": "O-Zone — Dragostea din tei",
+      "year": 2003,
+      "artist": "O-Zone",
+      "title": "Dragostea din tei",
+      "category": "eu",
+      "vote": "yes",
+      "video": "YnopHCL1Jk8"
+    },
+    {
+      "id": "The Rasmus — In the Shadows",
+      "year": 2003,
+      "artist": "The Rasmus",
+      "title": "In the Shadows",
+      "category": "eu",
+      "vote": "no",
+      "video": "7gwO8-oqwFw"
+    },
+    {
+      "id": "Mark Ronson feat. Amy Winehouse — Valerie",
+      "year": 2007,
+      "artist": "Mark Ronson feat. Amy Winehouse",
+      "title": "Valerie",
+      "category": "eu",
+      "vote": "no",
+      "video": "bixuI_GV5I0"
+    },
+    {
+      "id": "Stromae — Alors on danse",
+      "year": 2009,
+      "artist": "Stromae",
+      "title": "Alors on danse",
+      "category": "eu",
+      "vote": "no",
+      "video": "VHoT4N43jK8"
+    },
+    {
+      "id": "Adele — Rolling in the Deep",
+      "year": 2010,
+      "artist": "Adele",
+      "title": "Rolling in the Deep",
+      "category": "eu",
+      "vote": "yes",
+      "video": "rYEDA3JcQqw"
+    },
+    {
+      "id": "Alexandra Stan — Mr. Saxobeat",
+      "year": 2010,
+      "artist": "Alexandra Stan",
+      "title": "Mr. Saxobeat",
+      "category": "eu",
+      "vote": "no",
+      "video": "nwsewSMWIas"
+    },
+    {
+      "id": "Loreen — Euphoria",
+      "year": 2012,
+      "artist": "Loreen",
+      "title": "Euphoria",
+      "category": "eu",
+      "vote": "no",
+      "video": "bcnWysA9gxo"
+    },
+    {
+      "id": "Avicii — Wake Me Up",
+      "year": 2013,
+      "artist": "Avicii",
+      "title": "Wake Me Up",
+      "category": "eu",
+      "vote": "no",
+      "video": "IcrbM1l_BoI"
+    },
+    {
+      "id": "Ed Sheeran — Shape of You",
+      "year": 2017,
+      "artist": "Ed Sheeran",
+      "title": "Shape of You",
+      "category": "eu",
+      "vote": "no",
+      "video": "JGwWNGJdvx8"
+    },
+    {
+      "id": "Måneskin — Beggin'",
+      "year": 2017,
+      "artist": "Måneskin",
+      "title": "Beggin'",
+      "category": "eu",
+      "vote": "yes",
+      "video": "W2MpGCL8-9o"
+    },
+    {
+      "id": "Dua Lipa — Don't Start Now",
+      "year": 2019,
+      "artist": "Dua Lipa",
+      "title": "Don't Start Now",
+      "category": "eu",
+      "vote": "no",
+      "video": "oygrmJFKYZY"
+    },
+    {
+      "id": "Bon Jovi — Livin' on a Prayer",
+      "year": 1986,
+      "artist": "Bon Jovi",
+      "title": "Livin' on a Prayer",
+      "category": "us",
+      "vote": "no",
+      "video": "lDK9QqIzhwk"
+    },
+    {
+      "id": "Madonna — La Isla Bonita",
+      "year": 1986,
+      "artist": "Madonna",
+      "title": "La Isla Bonita",
+      "category": "us",
+      "vote": "yes",
+      "video": "zpzdgmqIHOQ"
+    },
+    {
+      "id": "Whitney Houston — I Wanna Dance with Somebody",
+      "year": 1987,
+      "artist": "Whitney Houston",
+      "title": "I Wanna Dance with Somebody",
+      "category": "us",
+      "vote": "no",
+      "video": "eH3giaIzONA"
+    },
+    {
+      "id": "Bill Medley & Jennifer Warnes — (I've Had) The Time of My Life",
+      "year": 1987,
+      "artist": "Bill Medley & Jennifer Warnes",
+      "title": "(I've Had) The Time of My Life",
+      "category": "us",
+      "vote": "no",
+      "video": "4BQLE_RrTSU"
+    },
+    {
+      "id": "Guns N' Roses — Sweet Child o' Mine",
+      "year": 1987,
+      "artist": "Guns N' Roses",
+      "title": "Sweet Child o' Mine",
+      "category": "us",
+      "vote": "no",
+      "video": "1w7OgIMMRc4"
+    },
+    {
+      "id": "Michael Jackson — Bad",
+      "year": 1987,
+      "artist": "Michael Jackson",
+      "title": "Bad",
+      "category": "us",
+      "vote": "yes",
+      "video": "dsUXAEzaC3Q"
+    },
+    {
+      "id": "Bobby McFerrin — Don't Worry, Be Happy",
+      "year": 1988,
+      "artist": "Bobby McFerrin",
+      "title": "Don't Worry, Be Happy",
+      "category": "us",
+      "vote": "no",
+      "video": "d-diB65scQU"
+    },
+    {
+      "id": "Tina Turner — The Best",
+      "year": 1989,
+      "artist": "Tina Turner",
+      "title": "The Best",
+      "category": "us",
+      "vote": "must",
+      "video": "GC5E8ie2pdM"
+    },
+    {
+      "id": "MC Hammer — U Can't Touch This",
+      "year": 1990,
+      "artist": "MC Hammer",
+      "title": "U Can't Touch This",
+      "category": "us",
+      "vote": "no",
+      "video": "otCpCn0l4Wo"
+    },
+    {
+      "id": "Michael Jackson — Black or White",
+      "year": 1991,
+      "artist": "Michael Jackson",
+      "title": "Black or White",
+      "category": "us",
+      "vote": "yes",
+      "video": "F2AitTPI5U0"
+    },
+    {
+      "id": "R.E.M. — Losing My Religion",
+      "year": 1991,
+      "artist": "R.E.M.",
+      "title": "Losing My Religion",
+      "category": "us",
+      "vote": "yes",
+      "video": "xwtdhWltSIg"
+    },
+    {
+      "id": "Metallica — Nothing Else Matters",
+      "year": 1991,
+      "artist": "Metallica",
+      "title": "Nothing Else Matters",
+      "category": "us",
+      "vote": "no",
+      "video": "tAGnKpE4NCI"
+    },
+    {
+      "id": "Nirvana — Smells Like Teen Spirit",
+      "year": 1991,
+      "artist": "Nirvana",
+      "title": "Smells Like Teen Spirit",
+      "category": "us",
+      "vote": "no",
+      "video": "hTWKbfoikeg"
+    },
+    {
+      "id": "4 Non Blondes — What's Up?",
+      "year": 1992,
+      "artist": "4 Non Blondes",
+      "title": "What's Up?",
+      "category": "us",
+      "vote": "no",
+      "video": "B6GdsRIbTSk"
+    },
+    {
+      "id": "Aerosmith — Crazy",
+      "year": 1993,
+      "artist": "Aerosmith",
+      "title": "Crazy",
+      "category": "us",
+      "vote": "yes",
+      "video": "NMNgbISmF4I"
+    },
+    {
+      "id": "No Doubt — Don't Speak",
+      "year": 1995,
+      "artist": "No Doubt",
+      "title": "Don't Speak",
+      "category": "us",
+      "vote": "no",
+      "video": "TR3Vdo5etCQ"
+    },
+    {
+      "id": "Shania Twain — Man! I Feel Like a Woman!",
+      "year": 1997,
+      "artist": "Shania Twain",
+      "title": "Man! I Feel Like a Woman!",
+      "category": "us",
+      "vote": "no",
+      "video": "ZJL4UGSbeFg"
+    },
+    {
+      "id": "Backstreet Boys — Everybody (Backstreet's Back)",
+      "year": 1997,
+      "artist": "Backstreet Boys",
+      "title": "Everybody (Backstreet's Back)",
+      "category": "us",
+      "vote": "no",
+      "video": "6M6samPEMpM"
+    },
+    {
+      "id": "Britney Spears — ...Baby One More Time",
+      "year": 1998,
+      "artist": "Britney Spears",
+      "title": "...Baby One More Time",
+      "category": "us",
+      "vote": "yes",
+      "video": "C-u5WLJ9Yk4"
+    },
+    {
+      "id": "Cher — Believe",
+      "year": 1998,
+      "artist": "Cher",
+      "title": "Believe",
+      "category": "us",
+      "vote": "no",
+      "video": "nZXRV4MezEw"
+    },
+    {
+      "id": "Ricky Martin — Livin' la Vida Loca",
+      "year": 1999,
+      "artist": "Ricky Martin",
+      "title": "Livin' la Vida Loca",
+      "category": "us",
+      "vote": "yes",
+      "video": "p47fEXGabaY"
+    },
+    {
+      "id": "Santana feat. Rob Thomas — Smooth",
+      "year": 1999,
+      "artist": "Santana feat. Rob Thomas",
+      "title": "Smooth",
+      "category": "us",
+      "vote": "no",
+      "video": "6Whgn_iE5uc"
+    },
+    {
+      "id": "Bon Jovi — It's My Life",
+      "year": 2000,
+      "artist": "Bon Jovi",
+      "title": "It's My Life",
+      "category": "us",
+      "vote": "yes",
+      "video": "vx2u5uUu3DE"
+    },
+    {
+      "id": "Shakira — Whenever, Wherever",
+      "year": 2001,
+      "artist": "Shakira",
+      "title": "Whenever, Wherever",
+      "category": "us",
+      "vote": "no",
+      "video": "weRHyjj34ZE"
+    },
+    {
+      "id": "Kylie Minogue — Can't Get You Out of My Head",
+      "year": 2001,
+      "artist": "Kylie Minogue",
+      "title": "Can't Get You Out of My Head",
+      "category": "us",
+      "vote": "yes",
+      "video": "pKB9JqLAHNY"
+    },
+    {
+      "id": "Beyoncé — Crazy in Love",
+      "year": 2003,
+      "artist": "Beyoncé",
+      "title": "Crazy in Love",
+      "category": "us",
+      "vote": "no",
+      "video": "ViwtNLUqkMY"
+    },
+    {
+      "id": "OutKast — Hey Ya!",
+      "year": 2003,
+      "artist": "OutKast",
+      "title": "Hey Ya!",
+      "category": "us",
+      "vote": "no",
+      "video": "PWgvGjAhvIw"
+    },
+    {
+      "id": "Britney Spears — Toxic",
+      "year": 2003,
+      "artist": "Britney Spears",
+      "title": "Toxic",
+      "category": "us",
+      "vote": "yes",
+      "video": "LOZuxwVk7TU"
+    },
+    {
+      "id": "Gnarls Barkley — Crazy",
+      "year": 2006,
+      "artist": "Gnarls Barkley",
+      "title": "Crazy",
+      "category": "us",
+      "vote": "no",
+      "video": "-N4jf6rtyuw"
+    },
+    {
+      "id": "Rihanna — Umbrella",
+      "year": 2007,
+      "artist": "Rihanna",
+      "title": "Umbrella",
+      "category": "us",
+      "vote": "yes",
+      "video": "CvBfHwUxHIk"
+    },
+    {
+      "id": "Lady Gaga — Just Dance",
+      "year": 2008,
+      "artist": "Lady Gaga",
+      "title": "Just Dance",
+      "category": "us",
+      "vote": "yes",
+      "video": "2Abk1jAONjw"
+    },
+    {
+      "id": "Katy Perry — Hot n Cold",
+      "year": 2008,
+      "artist": "Katy Perry",
+      "title": "Hot n Cold",
+      "category": "us",
+      "vote": "yes",
+      "video": "kTHNpusq654"
+    },
+    {
+      "id": "The Black Eyed Peas — I Gotta Feeling",
+      "year": 2009,
+      "artist": "The Black Eyed Peas",
+      "title": "I Gotta Feeling",
+      "category": "us",
+      "vote": "no",
+      "video": "uSD4vsh1zDA"
+    },
+    {
+      "id": "LMFAO — Party Rock Anthem",
+      "year": 2011,
+      "artist": "LMFAO",
+      "title": "Party Rock Anthem",
+      "category": "us",
+      "vote": "no",
+      "video": "YiAMw2BWmMA"
+    },
+    {
+      "id": "Maroon 5 — Moves Like Jagger",
+      "year": 2011,
+      "artist": "Maroon 5",
+      "title": "Moves Like Jagger",
+      "category": "us",
+      "vote": "no",
+      "video": "iEPTlhBmwRg"
+    },
+    {
+      "id": "PSY — Gangnam Style",
+      "year": 2012,
+      "artist": "PSY",
+      "title": "Gangnam Style",
+      "category": "us",
+      "vote": "no",
+      "video": "9bZkp7q19f0"
+    },
+    {
+      "id": "Carly Rae Jepsen — Call Me Maybe",
+      "year": 2012,
+      "artist": "Carly Rae Jepsen",
+      "title": "Call Me Maybe",
+      "category": "us",
+      "vote": "no",
+      "video": "fWNaR-rxAic"
+    },
+    {
+      "id": "Pharrell Williams — Happy",
+      "year": 2013,
+      "artist": "Pharrell Williams",
+      "title": "Happy",
+      "category": "us",
+      "vote": "no",
+      "video": "ZbZSe6N_BXs"
+    },
+    {
+      "id": "Mark Ronson & Bruno Mars — Uptown Funk",
+      "year": 2014,
+      "artist": "Mark Ronson & Bruno Mars",
+      "title": "Uptown Funk",
+      "category": "us",
+      "vote": "no",
+      "video": "OPf0YbXqDm0"
+    },
+    {
+      "id": "Taylor Swift — Shake It Off",
+      "year": 2014,
+      "artist": "Taylor Swift",
+      "title": "Shake It Off",
+      "category": "us",
+      "vote": "no",
+      "video": "nfWlot6h_JM"
+    },
+    {
+      "id": "Justin Timberlake — Can't Stop the Feeling!",
+      "year": 2016,
+      "artist": "Justin Timberlake",
+      "title": "Can't Stop the Feeling!",
+      "category": "us",
+      "vote": "no",
+      "video": "ru0K8uYEZWw"
+    },
+    {
+      "id": "Luis Fonsi feat. Daddy Yankee — Despacito",
+      "year": 2017,
+      "artist": "Luis Fonsi feat. Daddy Yankee",
+      "title": "Despacito",
+      "category": "us",
+      "vote": "no",
+      "video": "kJQP7kiw5Fk"
+    },
+    {
+      "id": "The Weeknd — Blinding Lights",
+      "year": 2019,
+      "artist": "The Weeknd",
+      "title": "Blinding Lights",
+      "category": "us",
+      "vote": "yes",
+      "video": "4NRXx6U8ABQ"
+    },
+    {
+      "id": "Billie Eilish — bad guy",
+      "year": 2019,
+      "artist": "Billie Eilish",
+      "title": "bad guy",
+      "category": "us",
+      "vote": "no",
+      "video": "DyDfgMOUjCI"
+    },
+    {
+      "id": "Miley Cyrus — Flowers",
+      "year": 2023,
+      "artist": "Miley Cyrus",
+      "title": "Flowers",
+      "category": "us",
+      "vote": "no",
+      "video": "V0QRD8z1m9s"
+    },
+    {
+      "id": "Sabrina Carpenter — Espresso",
+      "year": 2024,
+      "artist": "Sabrina Carpenter",
+      "title": "Espresso",
+      "category": "us",
+      "vote": "no",
+      "video": "0LPFT7Eraz4"
+    },
+    {
+      "id": "ROSÉ & Bruno Mars — APT.",
+      "year": 2024,
+      "artist": "ROSÉ & Bruno Mars",
+      "title": "APT.",
+      "category": "us",
+      "vote": "no",
+      "video": "CtVGtT7KCbs"
+    },
+    {
+      "id": "Alex Warren — Ordinary",
+      "year": 2025,
+      "artist": "Alex Warren",
+      "title": "Ordinary",
+      "category": "us",
+      "vote": "no",
+      "video": "u2ah9tWTkmk"
+    }
+  ],
+  "state": {
+    "votes": {
+      "Людмила Гурченко — Пять минут": "must",
+      "Аида Ведищева — Песенка о медведях": "must",
+      "Поющие гитары — Синий иней": "no",
+      "Эдуард Хиль — Потолок ледяной": "no",
+      "Нина Бродская — Звенит январская вьюга": "must",
+      "Клара Румянова и Анатолий Папанов — Расскажи, Снегурочка": "must",
+      "ВИА «Пламя» — Снег кружится": "no",
+      "Лариса Долина — Три белых коня": "yes",
+      "Из фильма «Чародеи» — Снежинка": "no",
+      "Валентина Толкунова — Кабы не было зимы": "yes",
+      "Алексей Глызин — Зимний сад": "no",
+      "Аркадий Хоралов — Новогодние игрушки": "must",
+      "Мумий Тролль — С Новым годом, крошка!": "yes",
+      "Дискотека Авария — Новогодняя": "yes",
+      "Иванушки International — Снегири": "yes",
+      "Блестящие — Новогодняя песня": "no",
+      "Глюк'oZa — Снег идёт": "yes",
+      "Bobby Helms — Jingle Bell Rock": "must",
+      "Brenda Lee — Rockin' Around the Christmas Tree": "must",
+      "Dean Martin — Let It Snow! Let It Snow! Let It Snow!": "must",
+      "Andy Williams — It's the Most Wonderful Time of the Year": "must",
+      "José Feliciano — Feliz Navidad": "must",
+      "Slade — Merry Xmas Everybody": "no",
+      "Elton John — Step into Christmas": "no",
+      "Paul McCartney — Wonderful Christmastime": "yes",
+      "ABBA — Happy New Year": "must",
+      "Wham! — Last Christmas": "must",
+      "Shakin' Stevens — Merry Christmas Everyone": "no",
+      "Chris Rea — Driving Home for Christmas": "yes",
+      "Mariah Carey — All I Want for Christmas Is You": "no",
+      "Coldplay — Christmas Lights": "no",
+      "Michael Bublé — It's Beginning to Look a Lot Like Christmas": "yes",
+      "Justin Bieber — Mistletoe": "no",
+      "Kelly Clarkson — Underneath the Tree": "no",
+      "Ariana Grande — Santa Tell Me": "no",
+      "Sia — Snowman": "no",
+      "Ed Sheeran & Elton John — Merry Christmas": "yes",
+      "Алла Пугачёва и Владимир Кузьмин — Две звезды": "yes",
+      "Кино — Видели ночь": "must",
+      "Браво — Чудесная страна": "no",
+      "Мираж — Звёзды нас ждут": "yes",
+      "Ласковый май — Белые розы": "must",
+      "Ласковый май — Седая ночь": "must",
+      "Мираж — Музыка нас связала": "must",
+      "Кино — Пачка сигарет": "no",
+      "Комбинация — American Boy": "must",
+      "Наташа Королёва — Жёлтые тюльпаны": "yes",
+      "Кар-Мэн — Лондон, гудбай": "yes",
+      "Технология — Нажми на кнопку": "no",
+      "Комбинация — Бухгалтер": "yes",
+      "Владимир Кузьмин — Сибирские морозы": "yes",
+      "Маша Распутина — Отпустите меня в Гималаи": "yes",
+      "ДДТ — Что такое осень": "yes",
+      "На-На — Фаина": "yes",
+      "Игорь Николаев и Наташа Королёва — Дельфин и русалка": "yes",
+      "Анжелика Варум — Городок": "no",
+      "Татьяна Овсиенко — Дальнобойщик": "yes",
+      "Леонид Агутин — Хоп-хэй, лала-лэй": "yes",
+      "Алёна Свиридова — Розовый фламинго": "no",
+      "Любэ — Конь": "no",
+      "Агата Кристи — Сказочная тайга": "no",
+      "Ирина Аллегрова — Угонщица": "must",
+      "Филипп Киркоров — Зайка моя": "yes",
+      "Алла Пугачёва — Настоящий полковник": "no",
+      "Игорь Николаев — Выпьем за любовь": "yes",
+      "Наутилус Помпилиус — Крылья": "no",
+      "Браво — Этот город": "no",
+      "Иванушки International — Тучи": "no",
+      "Татьяна Буланова — Ясный мой свет": "must",
+      "Сектор Газа — Лирика": "no",
+      "Мумий Тролль — Владивосток 2000": "yes",
+      "Леонид Агутин и Анжелика Варум — Королева": "no",
+      "Иванушки International — Тополиный пух": "yes",
+      "Валерий Меладзе — Самба белого мотылька": "no",
+      "Руки Вверх! — Крошка моя": "yes",
+      "Алсу — Зимний сон": "no",
+      "Гости из будущего — Беги от меня": "no",
+      "Земфира — Искала": "no",
+      "Чичерина — Ту-лу-ла": "yes",
+      "Би-2 — Полковнику никто не пишет": "no",
+      "ВИА Гра — Попытка № 5": "yes",
+      "Николай Басков — Шарманка": "no",
+      "t.A.T.u. — Нас не догонят": "yes",
+      "Руки Вверх! — 18 мне уже": "yes",
+      "Любэ — Ты неси меня, река": "no",
+      "Верка Сердючка — Всё будет хорошо": "yes",
+      "Блестящие — Апельсиновая песня": "no",
+      "Корни — Плакала берёза": "no",
+      "Звери — Районы-кварталы": "yes",
+      "Серёга — Чёрный бумер": "yes",
+      "Uma2rman — Прасковья": "no",
+      "МакSим — Знаешь ли ты": "yes",
+      "Дима Билан — Невозможное возможно": "yes",
+      "Quest Pistols — Я устал": "no",
+      "Потап и Настя — Не пара": "yes",
+      "Ёлка — Прованс": "yes",
+      "IOWA — Улыбайся": "yes",
+      "Время и Стекло — Имя 505": "yes",
+      "Грибы — Тает лёд": "yes",
+      "Филипп Киркоров — Цвет настроения синий": "no",
+      "Little Big — Skibidi": "yes",
+      "Dabro — Юность": "no",
+      "Клава Кока — Покинула чат": "no",
+      "ANNA ASTI — По барам": "no",
+      "уточнить, кто поёт — Комар парижанин": "no",
+      "Modern Talking — Brother Louie": "yes",
+      "Europe — The Final Countdown": "yes",
+      "Queen — A Kind of Magic": "yes",
+      "Desireless — Voyage, voyage": "yes",
+      "C.C. Catch — Strangers by Night": "no",
+      "Samantha Fox — Touch Me (I Want Your Body)": "no",
+      "Rick Astley — Never Gonna Give You Up": "no",
+      "Sabrina — Boys (Summertime Love)": "no",
+      "Pet Shop Boys — It's a Sin": "yes",
+      "Al Bano & Romina Power — Libertà!": "no",
+      "Roxette — The Look": "no",
+      "Kaoma — Lambada": "yes",
+      "Depeche Mode — Enjoy the Silence": "yes",
+      "Scorpions — Wind of Change": "yes",
+      "Toto Cutugno — Insieme: 1992": "no",
+      "Dr. Alban — It's My Life": "yes",
+      "Snap! — Rhythm Is a Dancer": "no",
+      "Ace of Base — All That She Wants": "no",
+      "Haddaway — What Is Love": "yes",
+      "2 Unlimited — No Limit": "no",
+      "Corona — The Rhythm of the Night": "yes",
+      "East 17 — It's Alright": "no",
+      "Pet Shop Boys — Go West": "yes",
+      "Rednex — Cotton Eye Joe": "yes",
+      "Scatman John — Scatman": "no",
+      "La Bouche — Be My Lover": "no",
+      "Los del Río — Macarena": "yes",
+      "Spice Girls — Wannabe": "yes",
+      "Eros Ramazzotti — Più bella cosa": "no",
+      "Aqua — Barbie Girl": "no",
+      "Eiffel 65 — Blue (Da Ba Dee)": "yes",
+      "Lou Bega — Mambo No. 5": "yes",
+      "Bomfunk MC's — Freestyler": "no",
+      "Alizée — Moi... Lolita": "yes",
+      "Daft Punk — One More Time": "yes",
+      "Modjo — Lady (Hear Me Tonight)": "no",
+      "Las Ketchup — Aserejé (The Ketchup Song)": "no",
+      "In-Grid — Tu es foutu": "yes",
+      "O-Zone — Dragostea din tei": "yes",
+      "The Rasmus — In the Shadows": "no",
+      "Stromae — Alors on danse": "no",
+      "Adele — Rolling in the Deep": "yes",
+      "Alexandra Stan — Mr. Saxobeat": "no",
+      "Loreen — Euphoria": "no",
+      "Avicii — Wake Me Up": "no",
+      "Ed Sheeran — Shape of You": "no",
+      "Måneskin — Beggin'": "yes",
+      "Dua Lipa — Don't Start Now": "no",
+      "Bon Jovi — Livin' on a Prayer": "no",
+      "Madonna — La Isla Bonita": "yes",
+      "Whitney Houston — I Wanna Dance with Somebody": "no",
+      "Bill Medley & Jennifer Warnes — (I've Had) The Time of My Life": "no",
+      "Guns N' Roses — Sweet Child o' Mine": "no",
+      "Michael Jackson — Bad": "yes",
+      "Bobby McFerrin — Don't Worry, Be Happy": "no",
+      "Tina Turner — The Best": "must",
+      "MC Hammer — U Can't Touch This": "no",
+      "Michael Jackson — Black or White": "yes",
+      "R.E.M. — Losing My Religion": "yes",
+      "Metallica — Nothing Else Matters": "no",
+      "Nirvana — Smells Like Teen Spirit": "no",
+      "Aerosmith — Crazy": "yes",
+      "No Doubt — Don't Speak": "no",
+      "Shania Twain — Man! I Feel Like a Woman!": "no",
+      "Backstreet Boys — Everybody (Backstreet's Back)": "no",
+      "Britney Spears — ...Baby One More Time": "yes",
+      "Cher — Believe": "no",
+      "Ricky Martin — Livin' la Vida Loca": "yes",
+      "Santana feat. Rob Thomas — Smooth": "no",
+      "Bon Jovi — It's My Life": "yes",
+      "Shakira — Whenever, Wherever": "no",
+      "Kylie Minogue — Can't Get You Out of My Head": "yes",
+      "Beyoncé — Crazy in Love": "no",
+      "OutKast — Hey Ya!": "no",
+      "Britney Spears — Toxic": "yes",
+      "Gnarls Barkley — Crazy": "no",
+      "Rihanna — Umbrella": "yes",
+      "Lady Gaga — Just Dance": "yes",
+      "Katy Perry — Hot n Cold": "yes",
+      "The Black Eyed Peas — I Gotta Feeling": "no",
+      "LMFAO — Party Rock Anthem": "no",
+      "Maroon 5 — Moves Like Jagger": "no",
+      "PSY — Gangnam Style": "no",
+      "Carly Rae Jepsen — Call Me Maybe": "no",
+      "Pharrell Williams — Happy": "no",
+      "Mark Ronson & Bruno Mars — Uptown Funk": "no",
+      "Taylor Swift — Shake It Off": "no",
+      "Justin Timberlake — Can't Stop the Feeling!": "no",
+      "Luis Fonsi feat. Daddy Yankee — Despacito": "no",
+      "The Weeknd — Blinding Lights": "yes",
+      "Billie Eilish — bad guy": "no",
+      "Miley Cyrus — Flowers": "no",
+      "Sabrina Carpenter — Espresso": "no",
+      "ROSÉ & Bruno Mars — APT.": "no",
+      "Alex Warren — Ordinary": "no",
+      "Алла Пугачёва — Всё могут короли": "yes",
+      "Алла Пугачёва — Миллион алых роз": "yes",
+      "Алла Пугачёва — Айсберг": "yes",
+      "Алла Пугачёва — Паромщик": "no",
+      "Сектор Газа — Колхозный панк": "yes",
+      "Сектор Газа — Ява": "yes",
+      "Сектор Газа — Пора домой": "no",
+      "Валерий Меладзе — Не тревожь мне душу, скрипка": "no",
+      "Валерий Меладзе — Сэра": "no",
+      "Сектор Газа — 30 лет": "no",
+      "Сектор Газа — Твой звонок": "no",
+      "Алла Пугачёва — Позови меня с собой": "no",
+      "Сектор Газа — Демобилизация": "no",
+      "Шура — Холодная луна": "yes",
+      "Шура — Отшумели летние дожди": "yes",
+      "Шура — Ты не верь слезам": "yes",
+      "Сплин — Выхода нет": "no",
+      "Сплин — Орбит без сахара": "no",
+      "Король и Шут — Кукла колдуна": "yes",
+      "Валерий Меладзе — Салют, Вера": "yes",
+      "Валерий Меладзе — Красиво": "yes",
+      "Король и Шут — Ели мясо мужики": "yes",
+      "Отпетые мошенники — Люби меня, люби": "yes",
+      "Алла Пугачёва — Мадам Брошкина": "no",
+      "Шура — Твори добро": "no",
+      "Сплин — Моё сердце": "no",
+      "Би-2 и Сплин — Феллини": "no",
+      "Дискотека Авария — Если хочешь остаться": "yes",
+      "Любовь Успенская — Кабриолет": "no",
+      "Валерий Меладзе и ВИА Гра — Притяженья больше нет": "yes",
+      "Сплин — Романс": "no",
+      "Король и Шут — Танец злобного гения": "yes",
+      "Фабрика — Девушки фабричные": "no",
+      "Жанна Фриске — Ла-ла-ла": "no",
+      "Банд'Эрос — Коламбия Пикчерз не представляет": "yes",
+      "Банд'Эрос — Про красивую жизнь": "yes",
+      "Валерий Меладзе — Вопреки": "no",
+      "Mark Ronson feat. Amy Winehouse — Valerie": "no",
+      "4 Non Blondes — What's Up?": "no"
+    },
+    "alt": {
+      "Нина Бродская — Звенит январская вьюга": 0,
+      "Клара Румянова и Анатолий Папанов — Расскажи, Снегурочка": 1,
+      "ВИА «Пламя» — Снег кружится": 2,
+      "Из фильма «Чародеи» — Снежинка": 2,
+      "Алексей Глызин — Зимний сад": 2,
+      "Аркадий Хоралов — Новогодние игрушки": 2,
+      "Мумий Тролль — С Новым годом, крошка!": 0,
+      "Иванушки International — Снегири": 2,
+      "Chris Rea — Driving Home for Christmas": 1,
+      "Браво — Чудесная страна": 1,
+      "Мираж — Звёзды нас ждут": 1,
+      "Кар-Мэн — Лондон, гудбай": 1,
+      "Леонид Агутин — Хоп-хэй, лала-лэй": 0,
+      "Филипп Киркоров — Зайка моя": 0,
+      "Игорь Николаев — Выпьем за любовь": 0,
+      "Иванушки International — Тучи": 2,
+      "Леонид Агутин и Анжелика Варум — Королева": 2,
+      "Иванушки International — Тополиный пух": 2,
+      "Би-2 — Полковнику никто не пишет": 1,
+      "Звери — Районы-кварталы": 1,
+      "Queen — A Kind of Magic": 1,
+      "C.C. Catch — Strangers by Night": 1,
+      "Sabrina — Boys (Summertime Love)": 0,
+      "Kaoma — Lambada": 2,
+      "Snap! — Rhythm Is a Dancer": 1,
+      "Los del Río — Macarena": 1,
+      "Alizée — Moi... Lolita": 2,
+      "Måneskin — Beggin'": 0,
+      "Nirvana — Smells Like Teen Spirit": 0,
+      "Britney Spears — Toxic": 0,
+      "Miley Cyrus — Flowers": 1,
+      "Алла Пугачёва — Айсберг": 1,
+      "Сектор Газа — Колхозный панк": 1,
+      "Сектор Газа — Ява": 1,
+      "Шура — Холодная луна": 1,
+      "Сплин — Орбит без сахара": 1,
+      "Сплин — Моё сердце": 1,
+      "Жанна Фриске — Ла-ла-ла": 1
+    },
+    "own": []
+  }
+}

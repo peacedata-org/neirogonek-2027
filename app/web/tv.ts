@@ -1,0 +1,969 @@
+import qrcode from "qrcode-generator";
+import { CHANNELS } from "./channels.ts";
+import { EMBLEMS } from "./rubrics.ts";
+import type { Entry, Game, Media, View } from "../shared.ts";
+import { forget, lyrics, ready, stock } from "./ahead.ts";
+import { PANEL, TILES } from "../tiles.ts";
+import { countdown, drawClock } from "./clock.ts";
+import { drawDial } from "./dial.ts";
+import { $, all, icon } from "./dom.ts";
+import { drawKaraoke, setLines } from "./karaoke.ts";
+import { live } from "./live.ts";
+import { makeMoment } from "./parts/moment-tv.ts";
+import { makeFlakes } from "./snow.ts";
+import { effect, sound } from "./sound.ts";
+import { setZone, zone } from "./zone.ts";
+
+const tv = $("tv");
+const video = $<HTMLVideoElement>("v");
+let S: View | null = null;
+/** Номер запуска песни, которая сейчас загружена */
+let loaded = 0;
+/** Что стоит в видео: песня эфира или отрывок из игры */
+let cue = "";
+/** Идёт заставка, музыка ждёт */
+let ident = false;
+const IDENT = 3800;
+/** За сколько секунд до конца песни вступает Аркадий */
+const EARLY = 8;
+/** Номер песни, под конец которой он заговорил: пока она идёт, показываем, что дальше */
+let teaser = 0;
+/** Когда в последний раз сообщали серверу, что песня кончается */
+let warned = 0;
+/** Браузер не даёт включить звук без нажатия */
+let blocked = false;
+let failures = 0;
+let tillUntil = 0;
+
+/** Комната этого телевизора. Кто знает её код, тот и держит пульт. */
+/** Проба на лендинге получает готовый код и настоящую комнату гостя не трогает */
+const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
+/** Адрес с «?new» начинает вечер с чистого листа */
+const anew = location.search === "?new";
+if (anew) history.replaceState(null, "", location.pathname);
+let room = demo ?? (anew ? "" : (localStorage.getItem("room") ?? ""));
+/** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
+let seen = false;
+if (!/^[\w-]{16}$/.test(room)) {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  room = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+  localStorage.setItem("room", room);
+  if (!anew)
+    fetch("/evening")
+      .then((r) => r.json())
+      .then((x: { room: string | null; seen: boolean }) => {
+        if (x.room) return moveTo(x.room);
+        seen = x.seen;
+        if (S) show(S);
+      })
+      .catch(() => {});
+}
+/** Продолжаем другой вечер */
+function moveTo(id: string) {
+  localStorage.setItem("room", id);
+  location.reload();
+}
+/** Код вечера и пароль набирают цифрами на пульте телевизора или клавиатуре: шесть и четыре */
+let typed = "";
+/** Ответ Аркадия стоит на доске, пока не начнут набирать снова */
+let refusal = "";
+function type(digit: string) {
+  typed += digit;
+  refusal = "";
+  drawTyped();
+  if (typed.length < 10) return;
+  const [code, pin] = [typed.slice(0, 6), typed.slice(6)];
+  fetch("/evening", { method: "POST", body: JSON.stringify({ code, pin, me: room }) })
+    .then((r) => r.json())
+    .then((x: Entry) => {
+      if (x.room) return moveTo(x.room);
+      typed = "";
+      refusal = x.say || "Не подошло";
+      drawTyped();
+      if (!x.voice) return;
+      voice.src = `/voice/${x.voice}`;
+      voice.volume = voiceVolume();
+      voice.play().catch(() => {});
+    })
+    .catch(() => {
+      typed = "";
+      if (S) show(S);
+    });
+}
+function drawTyped() {
+  const dots = (from: number, n: number) => `${typed.slice(from, from + n)}${"·".repeat(from + n)}`.slice(0, n);
+  const pin = typed.length < 6 ? "" : `   пароль: ${dots(6, 4)}`;
+  child("hello", 1).children[1]!.textContent = refusal || `Код вечера: ${dots(0, 6)}${pin}`;
+}
+
+const post = live(
+  () =>
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}`,
+  (m) => {
+    if (m.type === "move") moveTo(m.room);
+    else if (m.type === "state" && !behind(m)) show(m);
+  },
+);
+const act = (a: string, x?: string | number) => post({ do: { a, x } });
+/** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
+const pc = location.pathname === "/pc";
+if (!pc) for (const b of all("#big, #again, #again2, #full")) b.textContent = b.textContent!.replace(/ \(.\)$/, "");
+const child = (id: string, k: number) => $(id).children[k] as HTMLElement;
+/** Меняет текст, только если он другой: лишняя запись заставляет браузер перерисовывать. */
+function write(e: Element, text: string) {
+  if (e.textContent !== text) e.textContent = text;
+}
+
+function warn(text = "") {
+  $("warn").textContent = text;
+  $("warn").classList.toggle("on", !!text);
+}
+
+// Плеер
+
+/** Громкость пробы на лендинге: 0 звук выключен, 1 полный */
+let far = 1;
+if (demo)
+  onmessage = (e) => {
+    if (e.origin !== location.origin || typeof e.data !== "number") return;
+    far = e.data;
+    voice.volume = voiceVolume();
+  };
+const master = () =>
+  far * (!S || S.mute || S.mode === "tv" ? 0 : (S.vol / 100) ** 1.6 * (S.mode === "rest" ? 0.45 : 1));
+/** Урок «Как это работает»: вместо песни идёт немой мультик */
+const lesson = () => !!S && S.mode === "story" && !!S.story && S.story.name === "guide";
+const piece = (): Media | null => {
+  if (!S) return null;
+  const toon = lesson() && S.story!.slide && S.story!.slide.toon;
+  if (toon) return { clip: `toon.${toon}`, at: 0, gain: 1, mute: true };
+  return S.mode === "game" && S.game ? S.game.media : null;
+};
+/** В играх эфир молчит, чтобы думалось. Звучат только отрывки, которые нужны самому вопросу */
+const silence = () => !!S && !piece() && (lesson() || (S.mode === "game" && !!S.game));
+const target = () => {
+  if (leaving) return Math.min(0.01, master());
+  if (moment.on) return Math.min(0.01, master());
+  const p = piece();
+  if (p) return master() * p.gain * (ducked ? 0.2 : 1);
+  // Конец песни уводим за три секунды
+  const left = loaded > 0 ? video.duration - video.currentTime : 9;
+  const tail = left < 3 ? Math.max(0.03, left / 3) : 1;
+  return tail * master() * (S?.song.gain ?? 1) * (S?.mode === "story" ? 0.3 : 1) * (ducked ? 0.2 : 1);
+};
+const voiceVolume = () => far * (!S || S.mute ? 0 : Math.min(1, (S.vol / 100) ** 1.6 * 1.6));
+
+const moment = makeMoment(tv, { music: master, voice: voiceVolume });
+
+function finish() {
+  if (loaded < 0) return;
+  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
+  if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
+  const n = loaded;
+  if (!post({ tv: { n, ended: true, broken: !!video.error } }) && alone(n)) return;
+  // Сервер мог быть недоступен: берём песню из запаса или повторяем, пока песня не сменится
+  setTimeout(() => loaded === n && (video.ended || video.error) && !alone(n) && finish(), 2000);
+}
+/** Что звучало под каждым номером, пока не было связи */
+const solo = new Map<number, string>();
+/** Связи нет: ставит следующую песню из запаса. */
+function alone(n: number) {
+  if (!S || S.n !== n || moment.on || !S.next[0] || !ready(S.next[0].clip)) return false;
+  const [song, ...next] = S.next as [View["song"], ...View["song"][]];
+  solo.set(n, S.song.clip).set(n + 1, song.clip);
+  show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, say: null, intro: false });
+  return true;
+}
+/** Связь вернулась, а сервер ещё на песне, которая уже отзвучала: подтягиваем его, эфир не трогаем. */
+function behind(p: View) {
+  if (S && p.n < S.n && solo.get(p.n) === p.song.clip) {
+    post({ tv: { n: p.n, ended: true, alone: true } });
+    return true;
+  }
+  solo.clear();
+  return false;
+}
+function report() {
+  if (S && loaded > 0 && video.duration) post({ tv: { n: loaded, pos: video.currentTime, dur: video.duration } });
+}
+video.onended = finish;
+video.onseeked = video.onloadedmetadata = report;
+video.onplaying = () => {
+  failures = 0;
+  blocked = false;
+  const m = piece();
+  if (demo && !(m && m.mute)) video.muted = false;
+  warn();
+};
+/** Какой отрывок уже перезапускали после сбоя */
+let retried = "";
+video.onerror = () => {
+  // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
+  if (retried !== cue) {
+    const was = (retried = cue);
+    const at = video.currentTime;
+    setTimeout(() => {
+      if (cue !== was) return;
+      if (S && video.src.startsWith("blob:")) {
+        forget(playing);
+        video.src = `/clip/${playing}`;
+      } else video.load();
+      video.currentTime = at;
+      run();
+    }, 400);
+    return;
+  }
+  if (++failures > 4) warn("Клипы не открываются. Проверьте интернет");
+  else setTimeout(finish, 1500);
+};
+setInterval(() => video.paused || report(), 5000);
+/** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
+function nearEnd() {
+  if (!S || S.mode !== "clip" || aside || leaving || video.paused || S.intro || loaded !== S.n) return;
+  const left = video.duration - video.currentTime;
+  if (!(video.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
+  warned = Date.now();
+  post({ tv: { n: loaded, pos: video.currentTime, dur: video.duration, near: true } });
+}
+
+function run() {
+  if (moment.on) return; // песня стихает и замирает сама, в step()
+  if (S?.on && S.mode === "tv" && !S.paused && !video.paused) return; // тоже стихает сама
+  if (!S?.on || ident || S.paused || S.mode === "tv" || silence()) return video.pause();
+  if (!video.paused || video.ended) return;
+  video.play().catch((e: Error) => {
+    if (e.name !== "NotAllowedError") return;
+    blocked = true;
+    if (demo && !video.muted) {
+      // На лендинге картинка важнее: идём без звука, пока гость не нажмёт на телевизор
+      video.muted = true;
+      run();
+      return warn("Нажмите на телевизор, чтобы включить звук");
+    }
+    warn("Нажмите ОК на пульте телевизора, чтобы включить звук");
+  });
+}
+
+/** Песня уходит: звук и картинка гаснут, новая ещё не поставлена */
+let leaving = false;
+/** Новая песня поставлена, но первого кадра ещё нет */
+let fresh = false;
+/** Клип, который сейчас стоит в видео */
+let playing = "";
+function open(clip: string) {
+  const kept = ready(clip);
+  playing = clip;
+  video.src = kept ? kept.url : `/clip/${clip}`;
+}
+/** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть. */
+function change() {
+  const now = cue;
+  leaving = loaded > 0 && !piece() && !video.paused && !video.ended && video.volume > 0.03;
+  if (!leaving) return void load(S!);
+  setTimeout(() => {
+    if (cue !== now) return;
+    leaving = false;
+    void load(S!);
+    run();
+  }, 700);
+}
+
+async function load(p: View) {
+  const m = piece();
+  setLines([]);
+  video.loop = lesson();
+  video.muted = !!m && m.mute; // не нулевая громкость: после неё браузер молча ставит на паузу
+  if (m) {
+    loaded = -1;
+    open(m.clip);
+    video.currentTime = m.at;
+    return;
+  }
+  const first = loaded <= 0;
+  loaded = p.n;
+  fresh = true;
+  open(p.song.clip);
+  if (first && p.pos > 3) video.currentTime = p.pos;
+  video.volume = Math.min(video.volume, 0.02);
+  gentleUntil = Date.now() + 1500;
+  const kept = ready(p.song.clip);
+  const lines = kept ? kept.lines : await lyrics(p.song);
+  if (loaded === p.n) setLines(lines);
+}
+
+// Экран
+
+/** Сколько клип едет между кадром и полным экраном, столько же в tv.css */
+const MOVE = 900;
+const voice = new Audio();
+let talking: ReturnType<typeof setTimeout> | undefined;
+let covering: ReturnType<typeof setTimeout> | undefined;
+/** Ради ответа прерываем клип студией, а потом возвращаемся */
+let aside = false;
+/** Музыка приглушена под голос */
+let ducked = false;
+/** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
+let frozen = false;
+/** До этого момента громкость едет плавно, а не прыгает */
+let gentleUntil = 0;
+const cat = () => !!S && S.mode === "story" && !!S.story && !!S.story.slide && S.story.slide.kind === "live";
+const stage = () =>
+  moment.on ? tv.dataset.m! : aside && S?.mode === "clip" ? "studio" : cat() ? "rest" : (S?.mode ?? "studio");
+
+function setStage() {
+  const m = stage();
+  if (tv.dataset.m === m) return;
+  tv.dataset.m = m;
+  clearTimeout(covering);
+  tv.classList.remove("covered");
+  // Студию убираем, только когда клип её полностью закрыл
+  if (m === "clip") covering = setTimeout(() => tv.classList.add("covered"), MOVE + 100);
+  drawPlate();
+}
+function duck(on: boolean) {
+  if (ducked === on) return;
+  ducked = on;
+  gentleUntil = Date.now() + 3000;
+}
+/** Замолчать и вернуть клип с музыкой. */
+function hush() {
+  clearTimeout(talking);
+  frozen = false;
+  voice.pause();
+  tv.classList.remove("talk", "open");
+  aside = false;
+  duck(false);
+  setStage();
+  if (!ident) showHint();
+}
+/** Пауза: замолкает на полуслове и продолжает с него же. */
+function freeze(on: boolean) {
+  if (on && !voice.paused) {
+    clearTimeout(talking);
+    voice.pause();
+    tv.classList.remove("open");
+    frozen = true;
+  } else if (!on && frozen) speak();
+}
+function speak() {
+  frozen = false;
+  voice.volume = voiceVolume();
+  voice.onended = finishTalk;
+  talking = setTimeout(finishTalk, 40_000);
+  voice.play().catch((e: Error) => {
+    if (e.name === "AbortError") return;
+    clearTimeout(talking);
+    talking = setTimeout(finishTalk, 1800 + ((S && S.say) || "").length * 60);
+  });
+}
+/** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
+function finishTalk() {
+  clearTimeout(talking);
+  tv.classList.remove("talk", "open");
+  talking = setTimeout(() => {
+    if (S && S.intro) act("hush"); // пульт должен знать, что он договорил
+    hush();
+  }, 600);
+}
+function say(p: View) {
+  clearTimeout(talking);
+  frozen = false;
+  voice.pause();
+  tv.classList.remove("talk", "open");
+  aside = true;
+  duck(true);
+  const text = p.say!;
+  const file = p.voice;
+  const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
+  setStage();
+  if (file) voice.src = `/voice/${file}`;
+  // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
+  talking = setTimeout(
+    () => {
+      write(child("sub", 0), text);
+      tv.classList.add("talk");
+      if (!file) talking = setTimeout(finishTalk, 1800 + text.length * 60);
+      else if (S && S.paused) frozen = true;
+      else speak();
+    },
+    ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
+  );
+}
+
+// Плеер: подсказки и настройки. Что делает второе нажатие стрелки
+const SECOND = { left: "Ещё раз ◀  прошлая песня", right: "Ещё раз ▶  следующая песня", down: "Ещё раз ▼  меню" };
+let hideHud: ReturnType<typeof setTimeout> | undefined;
+function hud(text: string, ms = 2400) {
+  if (text) write($("hud"), text);
+  $("hud").classList.toggle("on", !!text);
+  clearTimeout(hideHud);
+  if (text) hideHud = setTimeout(() => $("hud").classList.remove("on"), ms);
+}
+const minutes = (t: number) => `${Math.floor(t / 60)}:${`0${Math.floor(t % 60)}`.slice(-2)}`;
+for (const { name } of PANEL) {
+  const row = document.createElement("div");
+  row.innerHTML = "<span></span><b></b>";
+  row.firstElementChild!.textContent = name;
+  $("panel").append(row);
+}
+let idlePanel: ReturnType<typeof setTimeout> | undefined;
+function drawPlayer(p: View, old: View | null) {
+  if (!p.again) peek = 0;
+  else if (!old || !old.again || old.again.n !== p.again.n) peek = p.again.a === "right" ? Date.now() + 5000 : 0;
+  if (old && old.mode !== p.mode) hud("");
+  if (p.again && (!old || !old.again || old.again.n !== p.again.n))
+    hud(p.again.a === "down" && p.mode === "rest" ? "Ещё раз ▼  вернуться к клипу" : SECOND[p.again.a]);
+  else if (old && old.again && !p.again) hud("");
+  else if (old && old.seek !== p.seek && p.dur && !p.again) hud(`${minutes(p.pos)} из ${minutes(p.dur)}`, 1500);
+  const rows = $("panel").children;
+  $("panel").classList.toggle("on", p.panel !== null);
+  if (p.panel === null) return clearTimeout(idlePanel);
+  const yes = (x: boolean) => (x ? "Да" : "Нет");
+  const value = { kar: yes(p.kar), talks: yes(p.talks), vol: `◀ ${p.vol} ▶` };
+  PANEL.forEach(({ key }, i) => {
+    rows[i + 1]!.classList.toggle("on", p.panel === i);
+    write(rows[i + 1]!.lastElementChild!, value[key]);
+  });
+  // Настроили и забыли: закрываются сами
+  clearTimeout(idlePanel);
+  idlePanel = setTimeout(() => act("panel"), 12_000);
+}
+
+let hint = false;
+function showHint() {
+  if (hint && S && S.mode === "clip") hud("▶▶ дальше   ▲ настройки   ▼▼ меню", 7000);
+  hint = false;
+}
+function playIdent() {
+  ident = true;
+  $("ident").classList.add("on");
+  $("ident").lastElementChild!.textContent = document.title;
+  sound("ident", master());
+  setTimeout(() => {
+    ident = false;
+    $("ident").classList.remove("on");
+    tillUntil = Date.now() + 13_000;
+    run();
+    // Телефона нет, пульт от телевизора: рассказываем, что умеют стрелки
+    hint = !!S && !S.remotes;
+    if (!aside) showHint();
+  }, IDENT);
+}
+
+let hideVolume: ReturnType<typeof setTimeout> | undefined;
+function showVolume(p: View) {
+  const v = $("vol");
+  v.style.setProperty("--v", `${p.mute ? 0 : p.vol}%`);
+  v.firstElementChild!.textContent = p.mute ? "Без звука" : `Громкость ${p.vol}`;
+  v.classList.add("on");
+  clearTimeout(hideVolume);
+  hideVolume = setTimeout(() => v.classList.remove("on"), p.mute ? 4000 : 1500);
+}
+
+let link = "";
+function drawLink(next: string) {
+  if (next === link) return;
+  link = next;
+  const q = qrcode(0, "M");
+  q.addData(link);
+  q.make();
+  const svg = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  for (const e of all(".qr")) e.innerHTML = svg;
+}
+
+for (const t of TILES) {
+  const e = document.createElement("div");
+  e.className = "tile";
+  const n = $("tiles").children.length;
+  const { art } = CHANNELS[n]!;
+  e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><span>${t.about}</span><u></u>`;
+  $("tiles").append(e);
+}
+
+function show(p: View) {
+  const old = S;
+  S = p;
+  setZone(p.zone);
+  const was = moment.on;
+  if (moment.show(p)) {
+    if (!was) {
+      gentleUntil = Date.now() + 4000;
+      hush();
+    }
+    return;
+  }
+  if (was) gentleUntil = Date.now() + 4000;
+  const g = p.mode === "game" ? p.game : null;
+  const studio = p.mode === "studio";
+  setStage();
+  tv.classList.toggle("think", p.thinking);
+  write($("pause"), p.remotes > 0 ? "Пауза" : "Пауза. ОК: продолжить");
+  tv.classList.toggle("off", p.on && p.paused && p.mode !== "tv");
+  tv.classList.toggle("idle", !p.on);
+  tv.classList.toggle(
+    "bg",
+    p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
+  );
+  if (old && !old.on && p.on) playIdent();
+  // На «На ТВ» музыка уходит за три секунды и так же мягко возвращается
+  if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
+  const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn : p.intro);
+  if (speak) teaser = p.intro && old && old.n === p.n ? p.n : 0;
+  const tease = p.intro && teaser === p.n && p.next.length > 0;
+  const m = piece();
+  const nextCue = m ? `${g ? g.step + g.phase : ""}${m.clip}` : `song${p.n}`;
+  // Возвращать песню эфира незачем, пока в игре тишина
+  if (nextCue !== cue && !silence()) {
+    cue = nextCue;
+    change();
+  } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) video.currentTime = p.pos;
+  run();
+  drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${room}`);
+
+  $("board").classList.toggle("on", tease || (studio && (!p.on || p.card !== null)));
+  $("hello").classList.toggle("on", !p.on);
+  const ready = p.remotes > 0 && !p.qr;
+  $("hello").classList.toggle("ready", ready);
+  if (!ready) focusAgain(false);
+  const [title, text] = child("hello", 1).children as unknown as HTMLElement[];
+  title!.textContent = ready ? "Пульт на связи" : "Это пульт";
+  if (typed || refusal) drawTyped();
+  else
+    text!.textContent = ready
+      ? demo
+        ? "Нажмите на нём «Окей»"
+        : "Нажмите «Окей», и начнём"
+      : seen
+        ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или наберите код и пароль вечера цифрами"
+        : p.home
+          ? "Наведите камеру телефона. Телефон должен быть в том же Wi-Fi"
+          : pc
+            ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
+            : "Наведите камеру телефона";
+  $("code").classList.toggle("on", p.on && p.qr);
+  $("learn").classList.toggle("on", p.sel === TILES.length);
+  $("pair").classList.toggle("on", p.sel === TILES.length + 1);
+
+  const tile = p.card === null ? null : TILES[p.card];
+  $("card").classList.toggle("on", !!tile || tease);
+  if (tile) {
+    const note = tile.action === "orders" ? "Откройте на пульте «Музыка» и выберите песню" : "Ещё репетируем";
+    $("card").innerHTML = `${icon(tile.icon)}<span>${tile.name}</span><small>${note}</small>`;
+  } else if (tease) {
+    $("card").innerHTML = "<small>Дальше в эфире</small><span></span><small></small>";
+    child("card", 1).textContent = p.next[0]!.title;
+    child("card", 2).textContent = p.next[0]!.artist;
+  }
+  [...$("tiles").children].forEach((e, i) => e.classList.toggle("on", i === p.sel));
+
+  // Аркадий смотрит на выбранную плитку
+  const menu = p.mode === "menu";
+  tv.style.setProperty("--px", menu ? `${(p.sel % 3) - 7}px` : "0px");
+  tv.style.setProperty("--py", menu ? `${(Math.floor(p.sel / 3) - 1) * 4}px` : "0px");
+  if (menu && old && old.sel !== p.sel) {
+    tv.classList.add("hey");
+    setTimeout(() => tv.classList.remove("hey"), 350);
+  }
+  if (old && old.mode === "game" && old.game && g) cheer(old.game, g);
+  if (p.mode === "tv") drawDial();
+  drawPlayer(p, old);
+  drawGame(g);
+  drawStory(p);
+  drawPlate();
+  if (!p.say || !p.on || p.mode === "tv") hush();
+  else if (speak) say(p);
+  freeze(p.paused);
+  if (old && (old.vol !== p.vol || old.mute !== p.mute)) {
+    showVolume(p);
+    voice.volume = voiceVolume();
+    gentleUntil = 0;
+  }
+}
+
+// Игра
+
+/** Звук на каждый поворот игры. Поверх отрывка из клипа молчим: его надо угадать. */
+function cheer(was: Game, g: Game) {
+  if (was.phase === g.phase && was.step === g.step) return;
+  const scored = g.score[0] + g.score[1] > was.score[0] + was.score[1];
+  const kind =
+    g.phase === "react"
+      ? scored
+        ? "win"
+        : "miss"
+      : g.phase === "ask" && g.media
+        ? null
+        : g.phase === "rules"
+          ? null
+          : g.phase;
+  // Последний вопрос сразу ведёт к итогам: победный марш важнее
+  if (kind) effect(kind, voiceVolume() * 2);
+}
+
+function drawGame(g: Game | null) {
+  tv.classList.toggle("film", !!piece());
+  tv.classList.toggle("empty", silence());
+  drawPicture(g && g.picture, g && g.soon);
+  if (!g) return tv.classList.remove("shown");
+  const end = g.phase === "end";
+  const [a, b] = g.score;
+  const box = $("game");
+  box.className = `${g.phase}${g.big ? " big" : ""}`;
+  write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
+  write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
+  // Правила строчками, заставка с эмблемой
+  const top = $("emblem");
+  const emblem = g.phase === "title" ? EMBLEMS[g.kind] || "" : "";
+  if (top.dataset.kind !== (emblem && g.kind)) {
+    top.dataset.kind = emblem && g.kind;
+    top.innerHTML = emblem && `<svg viewBox="-4 -8 208 150">${emblem}</svg><b></b>`;
+    if (emblem) top.lastElementChild!.textContent = g.kind;
+  }
+  write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : g.text);
+  write($("ans"), g.answer ?? "");
+  write($("note"), g.note ?? "");
+  // Подсказываем те кнопки, что сейчас в руках: на телефоне они называются по-своему
+  const phone = !!S && S.remotes > 0;
+  const place = `Вопрос ${g.step + 1} из ${g.total}`;
+  const hint = {
+    rules: phone
+      ? "На телефоне: «Мы готовы» или «Повторить правила»"
+      : "ОК: мы готовы   ◀ повторить правила   Назад: меню",
+    ask: `${place}. ${phone ? "На телефоне: «Показать ответ»" : "ОК: показать ответ"}`,
+    answer: phone
+      ? "Какая команда угадала? Отметьте на телефоне"
+      : `Какая команда угадала?  ◀ ${g.teams[0]}   ▶ ${g.teams[1]}   ▲ все   ОК: никто`,
+    title: phone ? "" : "ОК: сразу к вопросу",
+    react: phone ? "На телефоне: «Дальше»" : "ОК: дальше",
+    end: phone ? "" : "ОК: дальше, к песне",
+  };
+  write(box.querySelector("footer")!, hint[g.phase]);
+  // Вопрос уже на экране, субтитры его не повторяют
+  const say = (S && S.say) || "";
+  tv.classList.toggle(
+    "shown",
+    (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
+      (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
+  );
+}
+
+let picture = "";
+// Одна запасная картина: вместе с той, что на экране, в памяти их не больше двух
+const spare = new Image();
+function drawPicture(name: string | null, soon: string | null) {
+  tv.classList.toggle("art", !!name);
+  if (!name || name === picture) return;
+  picture = name;
+  const pic = $<HTMLImageElement>("pic");
+  // Следующую грузим, когда эта уже на экране
+  pic.onload = pic.onerror = () => {
+    if (soon) spare.src = `/art/${soon}`;
+  };
+  pic.src = `/art/${name}`;
+}
+
+// Передача
+
+const SONYA = "Соня, наш корреспондент. Пока без изменений";
+function drawStory(p: View) {
+  const s = p.mode === "story" ? p.story : null;
+  const live = $("live").lastChild!;
+  const news = s && s.slide && s.slide.kind === "live" ? s.slide.text || s.slide.title : SONYA;
+  if (live.textContent !== news) live.textContent = news;
+  if (!s) return;
+  const box = $("story");
+  const c = s.slide;
+  box.className = `${(c && c.kind) || "plain"}${c && c.text ? "" : " bare"}`;
+  const [head, title, text, note, foot] = box.children as unknown as HTMLElement[];
+  write(head!.children[0]!, c ? c.tag : s.title);
+  write(head!.children[1]!, s.total ? `${s.step + 1} из ${s.total}` : "");
+  write(title!, c ? c.title : "Минуту, поправляю галстук");
+  write(text!, (c && c.text) || "");
+  write(note!, (c && c.note) || "");
+  note!.classList.toggle("on", !!c && !!c.note);
+  write(foot!, !c ? "" : p.remotes > 0 ? "На телефоне: «Дальше»" : "◀ ▶ листать   ОК: дальше   Назад: меню");
+  // Речь и так на экране, субтитры её не повторяют
+  if (c && c.toon) tv.classList.add("shown");
+  else if (c && c.text && p.say) tv.classList.toggle("shown", p.say.endsWith(c.text));
+}
+
+// Плашка с названием песни
+
+let ending = false;
+/** Нажали ▶ один раз: до этого времени показываем, какая песня следующая */
+let peek = 0;
+function drawPlate() {
+  if (!S) return;
+  // Без связи запас песен может кончиться, тогда объявлять нечего
+  const next = ending && stage() === "clip" && S.next[0];
+  const song = next || S.song;
+  const [label, title, artist] = child("now", 0).children as unknown as HTMLElement[];
+  write(label!, next ? "Дальше в эфире" : "Сейчас играет");
+  write(title!, song.title);
+  write(artist!, song.artist);
+}
+function spinLogo() {
+  const logo = $("logo");
+  logo.classList.remove("spin");
+  logo.getBoundingClientRect(); // перезапуск анимации
+  logo.classList.add("spin");
+  setTimeout(() => logo.classList.remove("spin"), 1200);
+}
+/** Нулевой канал здоровается: подмигнул и повернулся */
+function hello() {
+  $("logo").classList.add("hi");
+  setTimeout(() => {
+    $("logo").classList.remove("hi");
+    spinLogo();
+  }, 700);
+}
+function announce() {
+  const t = video.currentTime;
+  const last = video.duration - t < 9 || Date.now() < peek;
+  const on = stage() === "clip" && !ident && ((t > 0.8 && t < 9.5) || last);
+  if (last !== ending) {
+    ending = last;
+    drawPlate();
+  }
+  if (on === $("now").classList.contains("show")) return;
+  $("now").classList.toggle("show", on);
+  if (!on) return;
+  spinLogo();
+  sound("plate", master());
+}
+
+// Отсчёт
+
+let chimed = "";
+function tick() {
+  const c = countdown();
+  const [title, text] = child("till", 0).parentElement!.children as unknown as HTMLElement[];
+  write(title!, c.title);
+  write(text!, c.text);
+  if (S?.on && c.due && chimed !== c.text) {
+    chimed = c.text;
+    tillUntil = Date.now() + 13_000;
+    sound("clock", master());
+  }
+  $("till").classList.toggle("on", !S?.on || Date.now() < tillUntil);
+}
+// Ход эфира. Таймеры вместо кадров: слабому телевизору 12 раз в секунду хватает с запасом
+
+function step() {
+  if (!S) return;
+  if (video.readyState > 1) fresh = false;
+  tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || video.duration - video.currentTime < 0.7)));
+  const m = piece();
+  if (m && m.mute && !video.muted) video.muted = true;
+  const want = target();
+  if (Math.abs(video.volume - want) > 0.004)
+    video.volume = Math.min(1, video.volume + (want - video.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
+  moment.step();
+  // «Особый момент» и «На ТВ»: песня плавно стихает и только потом замирает
+  if ((moment.on || S.mode === "tv") && !video.paused && video.volume < 0.02) {
+    report();
+    video.pause();
+  }
+  if (moment.on) return;
+  nearEnd();
+  drawKaraoke(S.kar && stage() === "clip" ? video.currentTime - S.song.shift + 0.1 : null);
+  announce();
+  if (tv.classList.contains("talk")) tv.classList.toggle("open", Math.random() < 0.55);
+}
+/** Соня спит: иногда поведёт ухом, махнёт хвостом или проверит одним глазом, на месте ли все. */
+let nextIdle = 0;
+function idle() {
+  if (seconds < nextIdle) return;
+  nextIdle = seconds + 5 + Math.floor(Math.random() * 6);
+  const dice = Math.random();
+  const [move, ms] = dice < 0.4 ? ["twitch", 700] : dice < 0.8 ? ["flick", 1600] : ["peek", 2600];
+  tv.classList.add(move as string);
+  setTimeout(() => tv.classList.remove(move as string), ms as number);
+}
+let seconds = 0;
+function second() {
+  if (moment.on) return;
+  seconds++;
+  tick();
+  drawClock();
+  if (S && S.mode === "tv") drawDial();
+  if (seconds % 60 === 20) hello();
+  if (!S || stage() === "clip" || S.mode === "tv") return;
+  if (stage() === "rest") return idle();
+  tv.classList.toggle("tw", seconds % 2 === 0);
+  if (seconds % 5) return;
+  tv.classList.add("blink");
+  setTimeout(() => tv.classList.remove("blink"), 140);
+}
+makeFlakes();
+// Не ноль: немой клип браузер запускает без спроса, а при первом же звуке молча ставит на паузу
+video.volume = 0.02;
+setInterval(step, 80);
+setInterval(second, 1000);
+// Запас качаем, когда текущему клипу уже хватает данных. На лендинге не нужен
+if (!demo)
+  setInterval(() => {
+    if (S && S.on && !leaving && playing)
+      stock([playing, S.song.clip], S.next, video.readyState > 3 && (video.currentTime > 4 || video.paused));
+  }, 1000);
+second();
+
+// Весь экран. Браузер разрешает его только по нажатию на самом телевизоре
+
+type Full = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+async function fullscreen() {
+  const e = document.documentElement as Full;
+  try {
+    await (e.requestFullscreen ?? e.webkitRequestFullscreen)?.call(e);
+  } catch {
+    // Некоторые телевизоры и так показывают сайт на весь экран
+  }
+}
+function sizeChanged() {
+  const wide = !!document.fullscreenElement || !(document.documentElement as Full).requestFullscreen;
+  document.body.classList.toggle("wide", wide);
+}
+document.onfullscreenchange = sizeChanged;
+sizeChanged();
+for (const id of ["big", "full"])
+  $(id).onclick = (e) => {
+    e.stopPropagation();
+    unblock();
+    // На лендинге эта же кнопка включает эфир
+    if (demo && id === "big") act("ok");
+    else void fullscreen();
+  };
+if (demo) {
+  $("big").textContent = "Включить эфир";
+  $("again").style.display = $("first").style.display = "none";
+}
+
+// Пульт потерялся: показываем код заново. На стартовом экране кнопка выбирается стрелками телевизора
+let again = false;
+function focusAgain(on: boolean) {
+  again = on;
+  $("again").classList.toggle("on", on);
+}
+for (const id of ["again", "again2", "pair"])
+  $(id).onclick = (e) => {
+    e.stopPropagation();
+    unblock();
+    act("qr");
+  };
+
+for (const id of ["first", "learn"])
+  $(id).onclick = (e) => {
+    e.stopPropagation();
+    unblock();
+    act("guide");
+  };
+
+/** Указатель и кнопка видны, только пока двигают мышь или курсор пульта. */
+let still: ReturnType<typeof setTimeout> | undefined;
+onpointermove = () => {
+  document.body.classList.remove("still");
+  clearTimeout(still);
+  still = setTimeout(() => document.body.classList.add("still"), 3000);
+};
+document.body.classList.add("still");
+
+// Клавиатура
+
+// key, а не code: пульты телевизоров code не присылают
+const KEYS: Record<string, string> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "ok",
+  Escape: "back",
+  Backspace: "back",
+  " ": "play",
+  MediaPlayPause: "play",
+  MediaTrackNext: "next",
+  MediaTrackPrevious: "prev",
+  "+": "vp",
+  "=": "vp",
+  "-": "vm",
+};
+const LETTERS: Record<string, string> = { KeyM: "mute", KeyN: "next", KeyQ: "qr", KeyR: "qr", KeyK: "kar" };
+function unblock() {
+  if (!blocked) return false;
+  blocked = false;
+  warn();
+  run();
+  return true;
+}
+onclick = () => {
+  moment.poke();
+  unblock();
+};
+/** Стрелка плеера, которую ещё держат: коротко это кнопка, долго это перемотка */
+let held = "";
+let heldTimer: ReturnType<typeof setTimeout> | undefined;
+let wound = 0;
+let woundAt = 0;
+let windTo = 0;
+function wind(a: string) {
+  clearTimeout(heldTimer);
+  if (Date.now() - woundAt < 450) return;
+  if (!wound) windTo = video.currentTime;
+  woundAt = Date.now();
+  windTo += (a === "left" ? -1 : 1) * (wound++ < 5 ? 10 : 25);
+  windTo = Math.max(0, Math.min(video.duration - 12, windTo));
+  if (loaded > 0 && video.duration) act("seek", windTo);
+}
+const isPlayer = () =>
+  !!S && S.on && !S.paused && !moment.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
+/** Отпустили. Сюда же приходим по таймеру: не все пульты сообщают об этом */
+function release() {
+  clearTimeout(heldTimer);
+  if (held && !wound) act(held);
+  held = "";
+}
+onkeyup = (e) => {
+  if (held && KEYS[e.key] === held) release();
+};
+onkeydown = (e) => {
+  moment.poke();
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "KeyF") return void fullscreen();
+  if (S && !S.on) {
+    const ready = $("hello").classList.contains("ready");
+    if (e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      if (e.key === "ArrowUp") {
+        void fullscreen();
+        return void act("guide");
+      }
+      return focusAgain(ready && !again);
+    }
+    if (/^\d$/.test(e.key) && !demo) return type(e.key);
+    if (e.key === "Enter" && again) {
+      e.preventDefault();
+      return void act("qr");
+    }
+  }
+  const wasBlocked = unblock();
+  if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
+  if (wasBlocked) return;
+  const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
+  if (jump && loaded > 0 && video.duration) act("seek", video.currentTime + jump);
+  const a = KEYS[e.key] ?? LETTERS[e.code];
+  if (!a) return;
+  e.preventDefault();
+  // На паузе кнопки не листают вслепую: ОК продолжает, стрелки ждут
+  const waits = S && S.on && S.paused && S.mode !== "tv" && !moment.on && /^(up|down|left|right|ok|back)$/.test(a);
+  if (waits && a !== "ok") return;
+  if ((a === "left" || a === "right") && isPlayer()) {
+    if (held === a) return wind(a);
+    held = a;
+    wound = woundAt = 0;
+    clearTimeout(heldTimer);
+    heldTimer = setTimeout(release, 900);
+    return;
+  }
+  act(waits ? "play" : a);
+};

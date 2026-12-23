@@ -1,0 +1,217 @@
+/** Игры в настоящем браузере: битва от первого вопроса до итогов и быстрый проход по викторине. */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium } from "playwright-core";
+
+const PORT = Number(process.env.GAME_PORT ?? 2099);
+const REAL = `${import.meta.dir}/../../data`;
+const data = mkdtempSync(`${tmpdir()}/game-`);
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT) };
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 80 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
+
+let failed = 0;
+function check(what: string, ok: boolean) {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what);
+}
+const errors: string[] = [];
+const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
+try {
+  const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  tv.on("pageerror", (e) => errors.push(e.message));
+  const sent: string[] = [];
+  tv.on("websocket", (ws) => ws.on("framereceived", (f) => sent.push(String(f.payload))));
+  await tv.goto(`${base}/tv?new`);
+  await tv.waitForTimeout(600);
+  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  const r = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage();
+  await r.addInitScript(() => localStorage.setItem("taught", "1"));
+  r.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
+  await r.goto(`${base}/remote#${room}`);
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(4600);
+  type Q = { text: string; answer: string; kind: string; ask?: object; open?: object };
+  const game = async () =>
+    (
+      (await Bun.file(`${data}/rooms/${room}.json`).json()) as {
+        game: { list: Q[]; i: number; phase: string; score: number[] };
+      }
+    ).game;
+  const video = () =>
+    tv.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { paused: v.paused, volume: v.muted ? 0 : v.volume, src: v.src.slice(-11), t: v.currentTime };
+    });
+  const song = (await video()).src;
+  await tv.keyboard.press("Escape");
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(900);
+  let g = await game();
+  check("в битве десять вопросов пяти видов", g.list.length === 10 && new Set(g.list.map((q) => q.kind)).size === 5);
+  check("в тишине эфир на паузе", (await video()).paused);
+  check("сначала правила", g.phase === "rules" && (await tv.locator("#ask").innerText()).includes("Оливье"));
+  if (shots) await tv.screenshot({ path: `${shots}/game-rules.png` });
+  if (shots) await r.screenshot({ path: `${shots}/game-remote-rules.png` });
+  await r.click("#repeat");
+  await tv.waitForTimeout(400);
+  check("повторяет с неохотой", (await tv.locator("#note").innerText()).startsWith("Повторяю"));
+  await r.click("#open");
+  await tv.waitForTimeout(900);
+  check("заставка рубрики", (await game()).phase === "title" && (await tv.locator("#emblem svg").isVisible()));
+  if (shots) await tv.screenshot({ path: `${shots}/game-title.png` });
+  // Первую заставку не трогаем: вопрос должен открыться сам, когда Аркадий договорит
+  const auto = () => document.querySelector("#game")!.className.startsWith("ask");
+  check("вопрос открылся сам", await tv.waitForFunction(auto, null, { timeout: 35_000 }).then(() => true));
+  if (shots) await r.screenshot({ path: `${shots}/game-remote.png` });
+  for (let i = 0; i < 10; i++) {
+    const q = g.list[i]!;
+    if ((await game()).phase === "title") {
+      if (shots) await tv.waitForTimeout(700).then(() => tv.screenshot({ path: `${shots}/game-title-${i}.png` }));
+      await tv.keyboard.press("Enter");
+      await tv.waitForTimeout(300);
+    }
+    const footer = (text: string) =>
+      tv.waitForFunction((x) => document.querySelector("#game footer")!.textContent!.startsWith(x), text, {
+        timeout: 5000,
+      });
+    // Отрывок грузится не мгновенно, ждём настоящего воспроизведения
+    const rolling = async () => {
+      const go = () => {
+        const v = document.querySelector("video")!;
+        return !v.paused && v.readyState > 2 && !v.seeking;
+      };
+      await tv.waitForFunction(go, null, { timeout: 5000 }).catch(async () => {
+        const state = await tv.evaluate(() => {
+          const { paused, ended, readyState, seeking, currentTime, duration, muted, volume, error, src } =
+            document.querySelector("video")!;
+          const mode = document.querySelector("#tv")!.className;
+          return {
+            paused,
+            ended,
+            readyState,
+            seeking,
+            currentTime,
+            duration,
+            muted,
+            volume,
+            error: error?.message,
+            src,
+            mode,
+          };
+        });
+        console.log("Отрывок не пошёл:", q.answer, state);
+      });
+    };
+    await footer(`Вопрос ${i + 1} `);
+    /** Кнопка под сменяемыми стоит на одной высоте на всех шагах */
+    const place = async () => Math.round((await r.locator("#stop").boundingBox())!.y);
+    const before = await place();
+    if (q.ask) await rolling();
+    // Ответ открываем не раньше, чем попросят: ищем его в игровой части всех сообщений
+    const leak = sent.some((x) => {
+      const { game: g } = JSON.parse(x) as { game?: { step: number; phase: string } };
+      return g?.step === i && g.phase === "ask" && JSON.stringify(g).includes(JSON.stringify(q.answer).slice(1, -1));
+    });
+    const v = await video();
+    if (q.ask) check(`${i + 1} немой клип идёт без звука`, !v.paused && v.volume < 0.01);
+    check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
+    if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}a.png` });
+    if (i % 2) await r.click("#open");
+    else await tv.keyboard.press("Enter");
+    await footer("Какая команда угадала");
+    await rolling();
+    await tv.waitForTimeout(300);
+    const after = await video();
+    if (after.paused || after.src === song) console.log(q.answer, after);
+    check(
+      `${i + 1} ответ на экране, играет отрывок`,
+      (await tv.locator("#ans").innerText()) === q.answer && !after.paused && after.t > 0.5 && after.src !== song,
+    );
+    if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}b.png` });
+    const middle = await place();
+    if (i === 1) {
+      await r.click("#hold");
+      await r.waitForTimeout(300);
+      const off = (s: string) => r.locator(s).isDisabled();
+      check(
+        "на паузе пульт заперт",
+        (await off("#stop")) && (await off(".pad .ok")) && (await off('#who [data-x="1"]')),
+      );
+      check("а продолжить можно", !(await off("#hold")));
+      if (shots) await r.screenshot({ path: `${shots}/remote-paused.png` });
+      await tv.keyboard.press("ArrowLeft");
+      await tv.waitForTimeout(200);
+      check("стрелки телевизора тоже ждут", (await game()).phase === "answer");
+      await tv.keyboard.press("Enter");
+      await r.waitForTimeout(300);
+      check("ОК снимает паузу, вопрос на месте", !(await off("#stop")) && (await game()).phase === "answer");
+    }
+    if (i === 2) {
+      await r.click('#who [data-x="0"]');
+      check("случайное касание очка не даёт", (await game()).phase === "answer");
+    }
+    if (i === 2) await r.click('#who [data-x="-1"]', { delay: 650 });
+    else if (i === 3) await tv.keyboard.press("Enter");
+    else if (i % 2) await r.click('#who [data-x="1"]', { delay: 650 });
+    else await tv.keyboard.press("ArrowLeft");
+    await tv.waitForTimeout(400);
+    const word = await tv.locator("#note").innerText();
+    check(`${i + 1} Аркадий высказался об исходе`, (await game()).phase === "react" && word.length > 20);
+    const same = before === middle && middle === (await place());
+    if (!i || !same) check(`${i + 1} кнопки не прыгают`, same);
+    if (shots && i === 2) await tv.screenshot({ path: `${shots}/game-react.png` });
+    if (i % 2) await r.click("#open");
+    else await tv.keyboard.press("Enter");
+    await tv.waitForTimeout(350);
+  }
+  await tv.waitForTimeout(700);
+  g = await game();
+  check("счёт сошёлся, ничья", g.phase === "end" && g.score.join() === "4,4");
+  const verdict = () => {
+    const t = document.querySelector("#tv")!;
+    return t.classList.contains("talk") && document.querySelector("#sub")!.textContent!.startsWith("Ничья");
+  };
+  check("Аркадий объявляет итог", await tv.waitForFunction(verdict, null, { timeout: 15_000 }).then(() => true));
+  if (shots) await tv.screenshot({ path: `${shots}/game-end.png` });
+  await r.click("#stop");
+  await tv.waitForTimeout(900);
+  check("после игры сразу клип, без меню", (await tv.locator("#tv").getAttribute("data-m")) === "clip");
+  const back = await video();
+  check("после игры песня эфира вернулась", back.src === song && !back.paused);
+
+  // «Пять звёзд, но…»: пятая плитка, под ней ещё одна викторина
+  await tv.keyboard.press("Escape");
+  await tv.waitForTimeout(300);
+  await tv.keyboard.press("ArrowDown");
+  await tv.keyboard.press("ArrowRight");
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(500);
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(500);
+  await tv.waitForFunction(() => document.querySelector("#tv")!.classList.contains("talk"), null, { timeout: 15_000 });
+  g = await game();
+  check("Аркадий читает отзыв, эфир молчит", g.list.length === 8 && (await video()).paused);
+  if (shots) await tv.screenshot({ path: `${shots}/review-a.png` });
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(700);
+  if (shots) await tv.screenshot({ path: `${shots}/review-b.png` });
+  check("ответ с шуткой", (await tv.locator("#note").innerText()).length > 5);
+  await tv.keyboard.press("Escape");
+  await tv.waitForTimeout(300);
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(300);
+  check("из меню возвращаемся в ту же игру", (await game()).phase === "answer");
+  if (shots) await r.screenshot({ path: `${shots}/game-remote-answer.png` });
+} finally {
+  await browser.close();
+  server.kill();
+  rmSync(data, { recursive: true });
+}
+check(`ошибок на страницах нет ${errors.join("; ")}`, !errors.length);
+process.exit(failed ? 1 : 0);

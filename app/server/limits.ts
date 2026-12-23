@@ -1,0 +1,55 @@
+/** Защита от умников: сколько можно с одного адреса. Большой поток отбивает уже сеть перед сервером. */
+
+/** Ведро с каплями: `burst` сразу, потом `perSecond` в секунду. */
+export class Limit {
+  private seen = new Map<string, { left: number; at: number }>();
+
+  constructor(
+    private burst: number,
+    private perSecond: number,
+    private now: () => number = Date.now,
+  ) {}
+
+  ok(who: string): boolean {
+    const now = this.now();
+    const was = this.seen.get(who) ?? { left: this.burst, at: now };
+    const left = Math.min(this.burst, was.left + ((now - was.at) / 1000) * this.perSecond);
+    const pass = left >= 1;
+    this.seen.set(who, { left: pass ? left - 1 : left, at: now });
+    return pass;
+  }
+
+  /** Забываем тех, у кого ведро снова полное. */
+  sweep() {
+    const now = this.now();
+    for (const [who, { left, at }] of this.seen)
+      if (left + ((now - at) / 1000) * this.perSecond >= this.burst) this.seen.delete(who);
+  }
+}
+
+// За одним адресом мобильного оператора сидит много людей, поэтому пределы с запасом
+export const LIMITS = {
+  /** Любые запросы страниц, клипов и слов */
+  http: new Limit(300, 20),
+  /** Новые комнаты. Лендинг заводит комнату каждому гостю сразу */
+  rooms: new Limit(60, 60 / 3600),
+  /** Вопросы Аркадию: они стоят денег */
+  asks: new Limit(20, 20 / 600),
+  /** Клипы по ссылкам: качаем на домашний компьютер */
+  links: new Limit(12, 12 / 1800),
+  /** Команды одного подключения */
+  messages: new Limit(60, 15),
+};
+export const SOCKETS = { perAddress: 100, total: 5000 };
+setInterval(() => Object.values(LIMITS).forEach((l) => l.sweep()), 60_000).unref();
+
+/** Свои: этот компьютер, домашняя сеть и Tailscale. Реверс-прокси приходит оттуда, из интернета напрямую так не попасть. */
+const OURS = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|fd)/;
+
+/** Настоящий адрес гостя. Заголовку верим, только если его поставил наш прокси. */
+export function address(peer: string, forwarded: string | null) {
+  const last = OURS.test(peer.replace("::ffff:", "")) && forwarded ? forwarded.split(",").pop()!.trim() : "";
+  const ip = last || peer;
+  // IPv6 выдают целыми подсетями, считаем подсеть одним гостем
+  return ip.includes(":") && !ip.startsWith("::ffff:") ? ip.split(":").slice(0, 4).join(":") : ip;
+}

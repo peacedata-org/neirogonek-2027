@@ -1,0 +1,33 @@
+neirogonek.dorblustudio.ru {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security max-age=31536000
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-Via
+	}
+
+	# Клипы эфира отдаёт сам Caddy, клипы гостей по ссылке знает только приложение
+	@clip {
+		path_regexp id ^/clip/([\w-]{11})$
+		file {
+			root /clips
+			try_files /{re.id.1}.mp4
+		}
+	}
+	handle @clip {
+		root * /clips
+		rewrite * /{re.id.1}.mp4
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:2028
+	}
+	handle_errors {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Аркадий вышел за мандаринами. Сейчас вернётся." {err.status_code}
+	}
+}

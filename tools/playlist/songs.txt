@@ -1,0 +1,243 @@
+#ng
+1956|Людмила Гурченко|Пять минут
+1967|Аида Ведищева|Песенка о медведях
+1970|Поющие гитары|Синий иней
+1970|Эдуард Хиль|Потолок ледяной
+1973|Нина Бродская|Звенит январская вьюга
+1974|Клара Румянова и Анатолий Папанов|Расскажи, Снегурочка
+1981|ВИА «Пламя»|Снег кружится
+1982|Лариса Долина|Три белых коня
+1982|Из фильма «Чародеи»|Снежинка
+1984|Валентина Толкунова|Кабы не было зимы
+1989|Алексей Глызин|Зимний сад
+1990|Аркадий Хоралов|Новогодние игрушки
+1998|Мумий Тролль|С Новым годом, крошка!
+1999|Дискотека Авария|Новогодняя
+1999|Иванушки International|Снегири
+2000|Блестящие|Новогодняя песня
+2004|Глюк'oZa|Снег идёт
+1957|Bobby Helms|Jingle Bell Rock
+1958|Brenda Lee|Rockin' Around the Christmas Tree
+1959|Dean Martin|Let It Snow! Let It Snow! Let It Snow!
+1963|Andy Williams|It's the Most Wonderful Time of the Year
+1970|José Feliciano|Feliz Navidad
+1973|Slade|Merry Xmas Everybody
+1973|Elton John|Step into Christmas
+1979|Paul McCartney|Wonderful Christmastime
+1980|ABBA|Happy New Year
+1984|Wham!|Last Christmas
+1985|Shakin' Stevens|Merry Christmas Everyone
+1986|Chris Rea|Driving Home for Christmas
+1994|Mariah Carey|All I Want for Christmas Is You
+2010|Coldplay|Christmas Lights
+2011|Michael Bublé|It's Beginning to Look a Lot Like Christmas
+2011|Justin Bieber|Mistletoe
+2013|Kelly Clarkson|Underneath the Tree
+2014|Ariana Grande|Santa Tell Me
+2017|Sia|Snowman
+2021|Ed Sheeran & Elton John|Merry Christmas
+#ru
+1978|Алла Пугачёва|Всё могут короли
+1982|Алла Пугачёва|Миллион алых роз
+1984|Алла Пугачёва|Айсберг
+1985|Алла Пугачёва|Паромщик
+1986|Алла Пугачёва и Владимир Кузьмин|Две звезды
+1986|Кино|Видели ночь
+1987|Браво|Чудесная страна
+1987|Мираж|Звёзды нас ждут
+1988|Ласковый май|Белые розы
+1988|Ласковый май|Седая ночь
+1989|Мираж|Музыка нас связала
+1989|Кино|Пачка сигарет
+1990|Комбинация|American Boy
+1990|Наташа Королёва|Жёлтые тюльпаны
+1991|Кар-Мэн|Лондон, гудбай
+1991|Технология|Нажми на кнопку
+1991|Комбинация|Бухгалтер
+1991|Владимир Кузьмин|Сибирские морозы
+1991|Маша Распутина|Отпустите меня в Гималаи
+1991|ДДТ|Что такое осень
+1991|Сектор Газа|Колхозный панк
+1991|Сектор Газа|Ява
+1992|На-На|Фаина
+1992|Игорь Николаев и Наташа Королёва|Дельфин и русалка
+1993|Анжелика Варум|Городок
+1993|Татьяна Овсиенко|Дальнобойщик
+1993|Леонид Агутин|Хоп-хэй, лала-лэй
+1994|Алёна Свиридова|Розовый фламинго
+1994|Любэ|Конь
+1994|Агата Кристи|Сказочная тайга
+1994|Ирина Аллегрова|Угонщица
+1994|Сектор Газа|Пора домой
+1994|Валерий Меладзе|Не тревожь мне душу, скрипка
+1995|Филипп Киркоров|Зайка моя
+1995|Алла Пугачёва|Настоящий полковник
+1995|Игорь Николаев|Выпьем за любовь
+1995|Наутилус Помпилиус|Крылья
+1995|Браво|Этот город
+1995|Валерий Меладзе|Сэра
+1996|Иванушки International|Тучи
+1996|Татьяна Буланова|Ясный мой свет
+1996|Сектор Газа|Лирика
+1996|Сектор Газа|30 лет
+1996|Сектор Газа|Твой звонок
+1997|Мумий Тролль|Владивосток 2000
+1997|Леонид Агутин и Анжелика Варум|Королева
+1997|Алла Пугачёва|Позови меня с собой
+1997|Сектор Газа|Демобилизация
+1997|Шура|Холодная луна
+1997|Шура|Отшумели летние дожди
+1998|Иванушки International|Тополиный пух
+1998|Валерий Меладзе|Самба белого мотылька
+1998|Руки Вверх!|Крошка моя
+1998|Шура|Ты не верь слезам
+1998|Сплин|Выхода нет
+1998|Сплин|Орбит без сахара
+1998|Король и Шут|Кукла колдуна
+1999|Алсу|Зимний сон
+1999|Гости из будущего|Беги от меня
+1999|Валерий Меладзе|Салют, Вера
+1999|Валерий Меладзе|Красиво
+1999|Король и Шут|Ели мясо мужики
+1999|Отпетые мошенники|Люби меня, люби
+2000|Земфира|Искала
+2000|Чичерина|Ту-лу-ла
+2000|Би-2|Полковнику никто не пишет
+2000|ВИА Гра|Попытка № 5
+2000|Николай Басков|Шарманка
+2000|Алла Пугачёва|Мадам Брошкина
+2000|Шура|Твори добро
+2001|t.A.T.u.|Нас не догонят
+2001|Руки Вверх!|18 мне уже
+2001|Сплин|Моё сердце
+2001|Би-2 и Сплин|Феллини
+2001|Дискотека Авария|Если хочешь остаться
+2002|Любэ|Ты неси меня, река
+2003|Верка Сердючка|Всё будет хорошо
+2003|Блестящие|Апельсиновая песня
+2003|Корни|Плакала берёза
+2003|Любовь Успенская|Кабриолет
+2004|Звери|Районы-кварталы
+2004|Серёга|Чёрный бумер
+2004|Валерий Меладзе и ВИА Гра|Притяженья больше нет
+2004|Сплин|Романс
+2004|Король и Шут|Танец злобного гения
+2004|Фабрика|Девушки фабричные
+2004|Жанна Фриске|Ла-ла-ла
+2005|Uma2rman|Прасковья
+2006|МакSим|Знаешь ли ты
+2006|Дима Билан|Невозможное возможно
+2006|Банд'Эрос|Коламбия Пикчерз не представляет
+2007|Quest Pistols|Я устал
+2007|Банд'Эрос|Про красивую жизнь
+2008|Потап и Настя|Не пара
+2008|Валерий Меладзе|Вопреки
+2011|Ёлка|Прованс
+2013|IOWA|Улыбайся
+2015|Время и Стекло|Имя 505
+2017|Грибы|Тает лёд
+2018|Филипп Киркоров|Цвет настроения синий
+2018|Little Big|Skibidi
+2020|Dabro|Юность
+2020|Клава Кока|Покинула чат
+2022|ANNA ASTI|По барам
+|уточнить, кто поёт|Комар парижанин
+#eu
+1986|Modern Talking|Brother Louie
+1986|Europe|The Final Countdown
+1986|Queen|A Kind of Magic
+1986|Desireless|Voyage, voyage
+1986|C.C. Catch|Strangers by Night
+1986|Samantha Fox|Touch Me (I Want Your Body)
+1987|Rick Astley|Never Gonna Give You Up
+1987|Sabrina|Boys (Summertime Love)
+1987|Pet Shop Boys|It's a Sin
+1987|Al Bano & Romina Power|Libertà!
+1989|Roxette|The Look
+1989|Kaoma|Lambada
+1990|Depeche Mode|Enjoy the Silence
+1990|Scorpions|Wind of Change
+1990|Toto Cutugno|Insieme: 1992
+1992|Dr. Alban|It's My Life
+1992|Snap!|Rhythm Is a Dancer
+1992|Ace of Base|All That She Wants
+1993|Haddaway|What Is Love
+1993|2 Unlimited|No Limit
+1993|Corona|The Rhythm of the Night
+1993|East 17|It's Alright
+1993|Pet Shop Boys|Go West
+1994|Rednex|Cotton Eye Joe
+1994|Scatman John|Scatman
+1995|La Bouche|Be My Lover
+1995|Los del Río|Macarena
+1996|Spice Girls|Wannabe
+1996|Eros Ramazzotti|Più bella cosa
+1997|Aqua|Barbie Girl
+1998|Eiffel 65|Blue (Da Ba Dee)
+1999|Lou Bega|Mambo No. 5
+1999|Bomfunk MC's|Freestyler
+2000|Alizée|Moi... Lolita
+2000|Daft Punk|One More Time
+2000|Modjo|Lady (Hear Me Tonight)
+2002|Las Ketchup|Aserejé (The Ketchup Song)
+2002|In-Grid|Tu es foutu
+2003|O-Zone|Dragostea din tei
+2003|The Rasmus|In the Shadows
+2007|Mark Ronson feat. Amy Winehouse|Valerie
+2009|Stromae|Alors on danse
+2010|Adele|Rolling in the Deep
+2010|Alexandra Stan|Mr. Saxobeat
+2012|Loreen|Euphoria
+2013|Avicii|Wake Me Up
+2017|Ed Sheeran|Shape of You
+2017|Måneskin|Beggin'
+2019|Dua Lipa|Don't Start Now
+#us
+1986|Bon Jovi|Livin' on a Prayer
+1986|Madonna|La Isla Bonita
+1987|Whitney Houston|I Wanna Dance with Somebody
+1987|Bill Medley & Jennifer Warnes|(I've Had) The Time of My Life
+1987|Guns N' Roses|Sweet Child o' Mine
+1987|Michael Jackson|Bad
+1988|Bobby McFerrin|Don't Worry, Be Happy
+1989|Tina Turner|The Best
+1990|MC Hammer|U Can't Touch This
+1991|Michael Jackson|Black or White
+1991|R.E.M.|Losing My Religion
+1991|Metallica|Nothing Else Matters
+1991|Nirvana|Smells Like Teen Spirit
+1992|4 Non Blondes|What's Up?
+1993|Aerosmith|Crazy
+1995|No Doubt|Don't Speak
+1997|Shania Twain|Man! I Feel Like a Woman!
+1997|Backstreet Boys|Everybody (Backstreet's Back)
+1998|Britney Spears|...Baby One More Time
+1998|Cher|Believe
+1999|Ricky Martin|Livin' la Vida Loca
+1999|Santana feat. Rob Thomas|Smooth
+2000|Bon Jovi|It's My Life
+2001|Shakira|Whenever, Wherever
+2001|Kylie Minogue|Can't Get You Out of My Head
+2003|Beyoncé|Crazy in Love
+2003|OutKast|Hey Ya!
+2003|Britney Spears|Toxic
+2006|Gnarls Barkley|Crazy
+2007|Rihanna|Umbrella
+2008|Lady Gaga|Just Dance
+2008|Katy Perry|Hot n Cold
+2009|The Black Eyed Peas|I Gotta Feeling
+2011|LMFAO|Party Rock Anthem
+2011|Maroon 5|Moves Like Jagger
+2012|PSY|Gangnam Style
+2012|Carly Rae Jepsen|Call Me Maybe
+2013|Pharrell Williams|Happy
+2014|Mark Ronson & Bruno Mars|Uptown Funk
+2014|Taylor Swift|Shake It Off
+2016|Justin Timberlake|Can't Stop the Feeling!
+2017|Luis Fonsi feat. Daddy Yankee|Despacito
+2019|The Weeknd|Blinding Lights
+2019|Billie Eilish|bad guy
+2023|Miley Cyrus|Flowers
+2024|Sabrina Carpenter|Espresso
+2024|ROSÉ & Bruno Mars|APT.
+2025|Alex Warren|Ordinary

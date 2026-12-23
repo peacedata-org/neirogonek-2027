@@ -1,0 +1,193 @@
+/** Общее для сервера, телевизора и пульта. */
+export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
+export type GameName = "battle" | "reviews" | "movies" | "own" | "art";
+/** Передачи: Аркадий ведёт, кадры сменяются сами */
+export type StoryName = "news" | "missions" | "awards" | "moment" | "guide";
+export type PartName = "news" | "party" | "moment" | "guide";
+/** Кадры «Особого момента», рисует их web/parts/moment-frame.ts */
+export type MomentKind = "dark" | "host" | "name" | "words" | "ask" | "yes";
+export type Brief = { id: string; artist: string; title: string };
+export type Song = Brief & {
+  year: number | null;
+  group: string | null;
+  must: boolean;
+  clip: string;
+  shift: number;
+  words: boolean;
+  gain: number;
+  /** Вместо клипа неподвижная картинка */
+  still?: boolean;
+  /** Таблетки, под которые песня подходит: язык, жанры, годы */
+  tags?: string[];
+  /** Не для детских ушей */
+  adult?: boolean;
+};
+/** Таблетка настройки: 1 хочу, -1 не надо, 0 всё равно */
+export type Pill = { key: string; name: string; count: number; want: number };
+/** Сколько песен осталось после настройки */
+export type Tuning = {
+  pills: Pill[];
+  fit: number;
+  total: number;
+  /** Сколько песен 18+ и можно ли им звучать */
+  adult: { count: number; on: boolean };
+};
+/** Отрывок клипа для вопроса */
+export type Media = { clip: string; at: number; gain: number; mute: boolean };
+export type Game = {
+  name: GameName;
+  kind: string;
+  text: string;
+  big: boolean;
+  answer: string | null;
+  note: string | null;
+  step: number;
+  total: number;
+  /** rules: Аркадий объясняет правила и ждёт, пока все будут готовы. title: заставка рубрики, вопрос откроется сам. react: говорит об исходе вопроса */
+  phase: "rules" | "title" | "ask" | "answer" | "react" | "end";
+  score: [number, number];
+  teams: [string, string];
+  media: Media | null;
+  /** Картина для вопроса, файл из web/art */
+  picture: string | null;
+  /** Следующая картина: телевизор загружает её заранее */
+  soon: string | null;
+};
+/** Кадр передачи */
+export type Slide = {
+  /** plain: заголовок и текст, big: крупное имя или титр, live: прямое включение кошки Сони, toon: урок с мультиком */
+  kind?: "plain" | "big" | "live" | "toon" | MomentKind;
+  /** Мультик урока: имя ролика из web/guide */
+  toon?: string;
+  /** Рубрика мелким золотом над заголовком */
+  tag: string;
+  title: string;
+  text?: string;
+  /** Плашка внизу */
+  note?: string;
+  /** Что Аркадий говорит вслух, до 400 знаков. Смысл должен быть понятен и без звука */
+  say?: string;
+  /** Сколько секунд держать кадр. Без него считаем по длине текста; 0: ждём «Окей» */
+  stay?: number;
+};
+/** slide = null: Аркадий ещё готовится. help: телефон автора пропал, «Особый момент» ведёт пульт телевизора */
+export type Story = {
+  name: StoryName;
+  title: string;
+  step: number;
+  total: number;
+  slide: Omit<Slide, "say"> | null;
+  help?: boolean;
+};
+export type Line = { start: number; end: number; text: string };
+
+export type State = {
+  on: boolean;
+  mode: Mode;
+  paused: boolean;
+  vol: number;
+  mute: boolean;
+  /** Слова песни на экране */
+  kar: boolean;
+  /** Выбранная плитка меню и открытая карточка */
+  sel: number;
+  card: number | null;
+  qr: boolean;
+  /** Сколько заказанных песен стоит сразу за текущей */
+  q: number;
+  /** Номер запуска песни: растёт при каждой смене, по нему отличаем опоздавшие сообщения */
+  n: number;
+  pos: number;
+  dur: number;
+  seek: number;
+  /** Аркадий говорит между песнями */
+  talks: boolean;
+  /** Идёт перебивка: песня ждёт, пока он договорит */
+  intro: boolean;
+  say: string | null;
+  sayn: number;
+  /** Стрелка, которая ждёт второго нажатия. n растёт, чтобы подсказка показалась снова */
+  again: { a: "left" | "right" | "down"; n: number } | null;
+  /** Строка в настройках плеера, null: закрыты */
+  panel: number | null;
+};
+
+/** Что Аркадий запомнил о компании в этой комнате */
+export type Fact = { id: string; text: string };
+
+/** Клип, который гость попросил по ссылке */
+export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string };
+/** Свой вопрос. Ответ на пульты не отправляем: с них смотрят и игроки */
+export type Own = { id: string; text: string };
+
+export type View = State & {
+  type: "state";
+  song: Brief & Pick<Song, "clip" | "gain" | "words" | "shift">;
+  next: View["song"][];
+  up: string[];
+  hist: [id: string, time: string][];
+  game: Game | null;
+  story: Story | null;
+  remotes: number;
+  /** Запись голоса для say, если готова */
+  voice: string | null;
+  /** Аркадий придумывает ответ */
+  thinking: boolean;
+  /** Приходит только пультам */
+  facts?: Fact[];
+  own?: Own[];
+  asked?: Asked[];
+  tuning?: Tuning;
+  parts?: Partial<Record<PartName, unknown>>;
+  /** Адрес в домашней сети, если телевизор открыл localhost */
+  home?: string;
+  /** Шесть цифр и пароль из четырёх, чтобы продолжить этот вечер на другом экране. Пароль видят только пульты */
+  code?: string;
+  pin?: string;
+  /** На сколько минут часы у телевизора впереди Гринвича */
+  zone?: number;
+};
+export type Progress = { type: "progress"; n: number; pos: number; dur: number };
+/** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
+export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
+export type FromServer = View | Progress | { type: "ping" } | { type: "gone" } | { type: "move"; room: string };
+
+export type Command = { a: string; x?: string | number };
+/** near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
+export type Report = {
+  n: number;
+  pos?: number;
+  dur?: number;
+  ended?: boolean;
+  broken?: boolean;
+  alone?: boolean;
+  near?: boolean;
+};
+export type ToServer =
+  | { do: Command }
+  | { ask: string }
+  /** Рассказать Аркадию на ухо: запомнит, но промолчит */
+  | { whisper: string }
+  | { forget: string }
+  | { link: string }
+  | { own: { text: string; answer: string } }
+  | { drop: string }
+  /** Позвать телевизор в прошлый вечер: код комнаты телефон помнит сам */
+  | { move: string }
+  | { part: PartName; data: unknown }
+  | { tv: Report };
+
+export type Tile = {
+  name: string;
+  about: string;
+  icon: string;
+  line: string;
+  action?: "orders" | "karaoke";
+  game?: GameName;
+  story?: StoryName;
+};
+
+/** Московское время: на сколько минут впереди Гринвича */
+export const MOSCOW = 180;
+/** Часы и минуты там, где стоит телевизор */
+export const hhmm = (zone: number) => new Date(Date.now() + zone * 60_000).toISOString().slice(11, 16);

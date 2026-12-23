@@ -1,0 +1,27 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { Trivia } from "../server/trivia.ts";
+
+const FACTS = { песня: ["а", "б", "в", "г"] };
+
+test("факты в комнате не повторяются, пока не кончатся, и помнятся после перезапуска", async () => {
+  const dir = mkdtempSync(`${tmpdir()}/trivia-`);
+  try {
+    const heard: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const t = new Trivia(`${dir}/show.db`, FACTS); // каждый раз как после перезапуска
+      const fact = t.pick("дом", "песня")!;
+      t.told("дом", "песня", fact);
+      heard.push(fact);
+      await Bun.sleep(3);
+    }
+    expect([...heard].sort()).toEqual(["а", "б", "в", "г"]);
+    const t = new Trivia(`${dir}/show.db`, FACTS);
+    expect(t.pick("дом", "песня")).toBe(heard[0]!); // всё рассказано: самый давний
+    expect(t.pick("дача", "песня", () => 0)).toBe("а"); // у другой комнаты своя память
+    expect(t.pick("дом", "без фактов")).toBeNull();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});

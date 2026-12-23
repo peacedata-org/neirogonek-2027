@@ -1,0 +1,21 @@
+#news form {
+  display: grid;
+  gap: 8px;
+}
+#news form[hidden] {
+  display: none;
+}
+#news .list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+#news .aired {
+  grid-template-columns: minmax(0, 1fr) 54px 54px;
+}
+#news .aired span {
+  color: var(--dim);
+}
+#news .aired button:not(:last-child) {
+  border-radius: 4px;
+}

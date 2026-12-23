@@ -1,0 +1,988 @@
+import type { Asked, Brief, Entry, Fact, Own, PartName, Pill, Tuning, View } from "../shared.ts";
+import { $, all, icon } from "./dom.ts";
+import { BEGIN, LEGENDS } from "./legend.ts";
+import { follow, mountLearn } from "./learn.ts";
+import { live } from "./live.ts";
+import { mount as mountMoment } from "./parts/moment.ts";
+import { mount as mountNews } from "./parts/news.ts";
+import { mount as mountParty } from "./parts/party.ts";
+import { aimAt, type Stop, TOUR } from "./tour.ts";
+import { local, setZone } from "./zone.ts";
+
+type Tab = "up" | "all" | "hist";
+let S: View | null = null;
+let songs = new Map<string, Brief>();
+let tab: Tab = "up";
+
+// Код комнаты из QR запоминаем, чтобы пульт открывался и без него
+const demo = location.hash.startsWith("#demo-");
+const given = location.hash.slice(demo ? 6 : 1);
+/** Вечер, который этот телефон вёл до сих пор */
+const before = demo ? null : localStorage.getItem("remote");
+if (given && !demo) localStorage.setItem("remote", given);
+history.replaceState(null, "", "/remote");
+const room = given || (localStorage.getItem("remote") ?? "");
+
+const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
+const put = (id: string, k: number, text: string) => ($(id).children[k]!.textContent = text);
+
+function off(title = "", text = "", code = false) {
+  $("off").querySelector("form")!.hidden = !code;
+  $("off").hidden = !title;
+  put("off", 1, title);
+  put("off", 2, text);
+}
+const lost = () => off("Нет связи", "Пульт подключится сам");
+
+let post: ReturnType<typeof live> = () => false;
+function act(a: string, x?: string | number) {
+  navigator.vibrate?.(12);
+  if (!post({ do: { a, x } })) lost();
+}
+
+for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);
+/** Идёт клип: пульт работает как у плеера */
+const player = () => !!S && S.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
+// Влево и вправо: коротко это песня, подержать это перемотка
+for (const b of all(".pad [data-a=left], .pad [data-a=right]")) {
+  const way = b.dataset.a === "left" ? -1 : 1;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let wound = 0;
+  let to = 0;
+  const wind = () => {
+    if (!player() || !S!.dur) return;
+    if (!wound) to = position();
+    to = Math.max(0, Math.min(S!.dur - 12, to + way * (wound++ < 5 ? 10 : 25)));
+    seek(to);
+    timer = setTimeout(wind, 450);
+  };
+  b.onpointerdown = (e) => {
+    if (e.button) return;
+    wound = 0;
+    clearTimeout(timer);
+    timer = setTimeout(wind, HOLD);
+  };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(timer);
+  b.oncontextmenu = (e) => e.preventDefault();
+  b.onclick = (e) => {
+    clearTimeout(timer);
+    if (!wound || !e.detail) act(b.dataset.a!);
+    wound = 0;
+  };
+}
+/** Рисунки и подписи кнопок: в меню это стрелки, во время клипа плеер */
+const PAD = {
+  up: [
+    "M6 15l6-6 6 6",
+    "Вверх",
+    "M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 16a2 2 0 1 0 4 0 2 2 0 0 0-4 0",
+    "Настройки",
+  ],
+  left: ["M15 6l-6 6 6 6", "Влево", "M6 6v12M19 6l-9 6 9 6z", "Сначала"],
+  right: ["M9 6l6 6-6 6", "Вправо", "M18 6v12M5 6l9 6-9 6z", "Дальше"],
+  down: ["M6 9l6 6 6-6", "Вниз", "M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3", "Вернуться"],
+} as const;
+const SECOND = { left: "прошлая песня", right: "следующая песня", down: "вернуться" };
+let waiting: ReturnType<typeof setTimeout> | undefined;
+function drawPad(p: View, old: View | null) {
+  const on = player();
+  for (const a of ["up", "left", "right", "down"] as const) {
+    const b = document.querySelector<HTMLElement>(`.pad [data-a=${a}]`)!;
+    const [arrow, name, sign, does] = PAD[a];
+    b.querySelector("path")!.setAttribute("d", on ? sign : arrow);
+    b.ariaLabel = on ? does : name;
+    b.querySelector("small")!.textContent = on ? does : "";
+  }
+  const ok = document.querySelector<HTMLElement>(".pad .ok")!;
+  ok.textContent = on ? (p.paused ? "Играть" : "Пауза") : "Окей";
+  if (p.again?.n === old?.again?.n && !!p.again === !!old?.again) return;
+  clearTimeout(waiting);
+  const mark = (a?: string) => {
+    for (const b of all(".pad button")) b.classList.toggle("again", b.dataset.a === a);
+  };
+  mark(p.again?.a);
+  if (!p.again) return;
+  put("now", 0, `Ещё раз: ${SECOND[p.again.a]}`);
+  waiting = setTimeout(() => {
+    mark();
+    if (S) put("now", 0, status(S));
+  }, 2500);
+}
+/** Очко засчитываем только после удержания: случайное касание не считается. Столько же в remote.css */
+const HOLD = 500;
+for (const b of all("#who button")) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const give = () => {
+    b.classList.remove("held");
+    if ((b as HTMLButtonElement).disabled) return;
+    act("score", Number(b.dataset.x));
+    navigator.vibrate?.([30, 40, 60]);
+  };
+  b.onpointerdown = (e) => {
+    if (e.button) return;
+    navigator.vibrate?.(12);
+    b.classList.add("held");
+    clearTimeout(timer);
+    timer = setTimeout(give, HOLD);
+  };
+  b.onpointerup =
+    b.onpointerleave =
+    b.onpointercancel =
+      () => {
+        clearTimeout(timer);
+        b.classList.remove("held");
+      };
+  b.oncontextmenu = (e) => e.preventDefault();
+  // С клавиатуры и из программ для незрячих случайно не нажмёшь
+  b.onclick = (e) => e.detail || give();
+}
+for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
+const PAGES = ["home", "music", "screen", "guests", "host", "learn"];
+function open(page: string) {
+  for (const p of PAGES) $(p).hidden = p !== page;
+  for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
+  scrollTo(0, 0);
+}
+for (const b of all("[data-t]")) b.onclick = () => open(b.dataset.t!);
+/** Часть вкладки «Гости». Пока гостей не вписали, миссий и премии нет: показываем начало. */
+function section(selector: string) {
+  open("guests");
+  const e = document.querySelector<HTMLElement>(selector)!;
+  if (!e.hidden) e.scrollIntoView();
+}
+const OPEN: Record<string, () => void> = {
+  games() {
+    if (S?.mode !== "menu" && S?.mode !== "game") act("go", S?.game ? "game" : "menu");
+    open("screen");
+  },
+  rest() {
+    act("go", "rest");
+  },
+  find() {
+    open("music");
+    document.querySelector<HTMLElement>("[data-l=all]")!.click();
+    $("find").scrollIntoView({ block: "center" });
+    $("find").focus();
+  },
+  link() {
+    open("music");
+    $("link").scrollIntoView({ block: "center" });
+    $("link").querySelector("input")!.focus();
+  },
+  karaoke() {
+    if (!S?.kar) act("kar");
+    act("go", "clip");
+  },
+  news: () => section("#news"),
+  missions: () => section("#party .spy"),
+  gala: () => section("#party .gala"),
+  toast() {
+    open("host");
+    ask("Скажи тост для нашей компании.");
+  },
+};
+for (const b of all("[data-open]")) b.onclick = () => (OPEN[b.dataset.open!] ?? (() => open(b.dataset.open!)))();
+$("start").onclick = () => {
+  if (!S?.on) act("ok");
+  open("screen");
+};
+for (const b of all("[data-l]"))
+  b.onclick = () => {
+    tab = b.dataset.l as Tab;
+    for (const x of all("[data-l]")) x.ariaSelected = String(x === b);
+    $("find").hidden = tab !== "all";
+    $("mix").hidden = tab !== "up";
+    drawList();
+  };
+
+// Разговор с Аркадием
+
+function ask(text: string) {
+  if (!text.trim() || S?.thinking) return;
+  navigator.vibrate?.(12);
+  if (!post({ ask: text })) lost();
+}
+$<HTMLFormElement>("ask").onsubmit = (e) => {
+  e.preventDefault();
+  const field = $<HTMLInputElement>("text");
+  ask(field.value);
+  field.value = "";
+  field.blur();
+};
+let told: ReturnType<typeof setTimeout> | undefined;
+let hush = "";
+$("whisper").onclick = () => {
+  const field = $<HTMLInputElement>("text");
+  const text = field.value.trim();
+  if (!text) {
+    field.focus();
+    return;
+  }
+  if (!post({ whisper: text })) return lost();
+  field.value = "";
+  hush = "Запомнил. Вслух ни слова, вспомню при случае";
+  $("reply").textContent = hush;
+  clearTimeout(told);
+  told = setTimeout(() => {
+    hush = "";
+    if (S) $("reply").textContent = S.say ?? "Ответит с экрана";
+  }, 6000);
+};
+for (const b of all("[data-q]")) b.onclick = () => ask(b.dataset.q!);
+
+function forget(id: string) {
+  if (!post({ forget: id })) lost();
+}
+function drawFacts(facts: Fact[]) {
+  $("memo").textContent = facts.length
+    ? "Только в этой комнате, до трёх дней. Лишнее можно стереть."
+    : "Пока ничего. Расскажите ему о себе. «Прошептать»: запомнит молча";
+  $("facts").replaceChildren(
+    ...facts.map((f) => {
+      const row = document.createElement("div");
+      const text = document.createElement("span");
+      row.className = "fact";
+      text.textContent = f.text;
+      const b = button(`Забыть: ${f.text}`, () => forget(f.id));
+      b.innerHTML = icon("M6 6l12 12M18 6L6 18");
+      row.append(text, b);
+      return row;
+    }),
+  );
+  $("forget").hidden = facts.length < 2;
+}
+$("forget").onclick = () => confirm("Аркадий забудет всё об этой компании?") && forget("all");
+
+// Настрой плейлист
+
+type Row = { row: HTMLElement; pill: HTMLElement; sides: HTMLButtonElement[]; want: number };
+const pills = new Map<string, Row>();
+const GROUPS: Record<string, string> = { язык: "Язык", жанр: "Жанры", годы: "Годы" };
+
+function want(key: string, to: number) {
+  const r = pills.get(key)!;
+  if (r.want === to) return place(r);
+  place(r, to);
+  act("want", `${to > 0 ? "+" : to < 0 ? "-" : "0"}${key}`);
+}
+function place(r: Row, to = r.want) {
+  r.want = to;
+  r.row.dataset.want = String(to);
+  r.pill.style.transform = "";
+  r.sides[0]!.ariaPressed = String(to < 0);
+  r.sides[1]!.ariaPressed = String(to > 0);
+}
+function makePill(p: Pill): Row {
+  const row = document.createElement("div");
+  row.className = "pill";
+  const side = (k: number, label: string, path: string) => {
+    const b = button(`${label}: ${p.name}`, () => want(p.key, r.want === k ? 0 : k));
+    b.innerHTML = icon(path);
+    return b;
+  };
+  const no = side(-1, "Не надо", "M6 6l12 12M18 6L6 18");
+  const yes = side(1, "Хочу", "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z");
+  const pill = document.createElement("div");
+  pill.textContent = p.name;
+  const r: Row = { row, pill, sides: [no, yes], want: 0 };
+  let from: number | null = null;
+  let dx = 0;
+  pill.onpointerdown = (e) => {
+    from = e.clientX;
+    dx = 0;
+    pill.setPointerCapture(e.pointerId);
+    pill.classList.add("drag");
+  };
+  pill.onpointermove = (e) => {
+    if (from === null) return;
+    dx = e.clientX - from;
+    pill.style.transform = `translateX(calc(${r.want} * var(--far) + ${dx}px))`;
+  };
+  pill.onpointerup = () => {
+    if (from === null) return;
+    from = null;
+    pill.classList.remove("drag");
+    // Короткого взмаха хватает; нажатие без движения возвращает в середину
+    const step = Math.abs(dx) < 8 ? -r.want : Math.abs(dx) < 28 ? 0 : Math.sign(dx);
+    want(p.key, Math.max(-1, Math.min(1, r.want + step)));
+  };
+  pill.onpointercancel = () => {
+    from = null;
+    pill.classList.remove("drag");
+    place(r);
+  };
+  row.append(no, pill, yes);
+  return r;
+}
+function drawTuning(t?: Tuning) {
+  $("tune").hidden = !t?.pills.length || !$("taste").hidden;
+  if (!t) return;
+  // Спрятанные 18+ считаем отдельно, иначе непонятно, куда делись песни, когда ничего не выбрано
+  const hidden = t.adult.on ? 0 : t.adult.count;
+  const open = t.total - hidden;
+  const songs = t.fit === open ? `Песен: ${open}` : `Подходит ${t.fit} из ${open}`;
+  const note = hidden ? `${songs}. Ещё ${hidden} скрыто: 18+` : songs;
+  $("adult").hidden = !t.adult.count;
+  press("#adult", t.adult.on);
+  $("tune").querySelector("small")!.textContent = note;
+  $("tuned").lastElementChild!.textContent = note;
+  if (t.pills.some((p) => !pills.has(p.key))) {
+    pills.clear();
+    const all: HTMLElement[] = [];
+    let group = "";
+    for (const p of t.pills) {
+      const g = GROUPS[p.key.split(":")[0]!]!;
+      if (g !== group) {
+        const h = document.createElement("h2");
+        h.className = "mem";
+        h.textContent = group = g;
+        all.push(h);
+      }
+      const r = makePill(p);
+      pills.set(p.key, r);
+      all.push(r.row);
+    }
+    $("pills").replaceChildren(...all);
+  }
+  for (const p of t.pills) {
+    const r = pills.get(p.key)!;
+    if (!r.pill.classList.contains("drag")) place(r, p.want);
+  }
+}
+function tuneOpen(on: boolean) {
+  $("taste").hidden = !on;
+  $("tune").hidden = on;
+  for (const e of [...$("music").children] as HTMLElement[]) e.classList.toggle("away", on && e.id !== "taste");
+}
+$("tune").onclick = () => tuneOpen(true);
+$("tuned").onclick = () => {
+  tuneOpen(false);
+  scrollTo(0, 0);
+};
+$("adult").onclick = () => act("want", "+возраст:18");
+$("wipe").onclick = () => act("want", "clear");
+
+// Свои песни и вопросы
+
+$<HTMLFormElement>("link").onsubmit = (e) => {
+  e.preventDefault();
+  const field = $("link").querySelector("input")!;
+  if (!field.value.trim()) return;
+  if (!post({ link: field.value })) return lost();
+  field.value = "";
+  field.blur();
+};
+$<HTMLFormElement>("own").onsubmit = (e) => {
+  e.preventDefault();
+  const [text, answer] = [...$("own").querySelectorAll("input")] as [HTMLInputElement, HTMLInputElement];
+  if (!text.value.trim()) return text.focus();
+  if (!answer.value.trim()) return answer.focus();
+  if (!post({ own: { text: text.value, answer: answer.value } })) return lost();
+  text.value = answer.value = "";
+  text.focus();
+};
+function line(title: string, note: string, onDrop?: () => void) {
+  const row = document.createElement("div");
+  row.className = "fact";
+  const text = document.createElement("span");
+  text.textContent = title;
+  if (note) {
+    const small = document.createElement("small");
+    small.textContent = note;
+    text.append(small);
+  }
+  row.append(text);
+  if (onDrop) {
+    const b = button(`Убрать: ${title}`, onDrop);
+    b.innerHTML = icon("M6 6l12 12M18 6L6 18");
+    row.append(b);
+  }
+  return row;
+}
+const drop = (id: string) => () => {
+  if (!post({ drop: id })) lost();
+};
+function drawOwn(own: Own[], asked: Asked[]) {
+  $("ownTip").textContent = own.length
+    ? "Аркадий зачитает их вперемешку. Ответы на пультах не видны"
+    : "Придумайте вопросы о своей компании, Аркадий проведёт по ним игру";
+  $("owns").replaceChildren(...own.map((q) => line(q.text, "", drop(q.id))));
+  $("ownGo").hidden = !own.length;
+  $("asked").replaceChildren(
+    ...asked
+      .filter((x) => x.state !== "ready")
+      .map((x) => (x.state === "wait" ? line(x.title, x.note ?? "") : line(x.title, x.note ?? "", drop(x.id)))),
+  );
+  for (const x of asked) if (x.state === "ready") songs.set(x.id, x);
+}
+
+// Передачи: каждая часть рисует себя сама
+
+/** По этому коду сервер узнаёт телефон, чтобы не показать чужую тайную миссию */
+let me = demo ? "" : (localStorage.getItem("me") ?? "");
+if (!me) {
+  me = crypto.getRandomValues(new Uint8Array(8)).reduce((t, x) => t + x.toString(16).padStart(2, "0"), "");
+  if (!demo) localStorage.setItem("me", me);
+}
+const part = (name: PartName, mount: typeof mountNews) => {
+  const draw = mount($(name), (data) => {
+    navigator.vibrate?.(12);
+    if (!post({ part: name, data })) lost();
+  });
+  let was = "";
+  return (view: unknown) => {
+    const now = JSON.stringify(view ?? null);
+    if (now === was) return;
+    was = now;
+    draw(view);
+  };
+};
+const parts: Record<Exclude<PartName, "guide">, (view: unknown) => void> = {
+  news: part("news", mountNews),
+  party: part("party", mountParty),
+  moment: part("moment", (root, send) => mountMoment(root, send, { songs: () => songs, act })),
+};
+
+// Перемотка
+
+const bar = $<HTMLInputElement>("bar");
+let heard = 0;
+let dragging = false;
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function position() {
+  if (!S) return 0;
+  const moving = S.on && !S.paused && S.mode !== "tv";
+  return Math.min(S.dur, S.pos + (moving ? (performance.now() - heard) / 1000 : 0));
+}
+/** Песня как поездка: сани едут по карте от начала клипа к концу. */
+const way = $<SVGPathElement>("way");
+const far = way.getTotalLength();
+way.style.strokeDasharray = `${far} ${far}`;
+function drawTrip(t: number) {
+  if (!S) return;
+  const left = S.dur - t;
+  const gone = S.dur ? (t / S.dur) * far : 0;
+  const at = way.getPointAtLength(gone);
+  $("sled").style.transform = `translate(${at.x}px,${at.y}px)`;
+  way.style.strokeDashoffset = String(far - gone);
+  const [where, eta] = !S.on
+    ? ["Сани поданы", "Ждём вас"]
+    : S.mode === "tv"
+      ? ["Вышли посмотреть ТВ", "Двигатель греется"]
+      : S.intro
+        ? ["Водитель рассказывает", "Слушаем"]
+        : S.paused
+          ? ["Стоим у ёлки", "Пауза"]
+          : left < 25
+            ? ["Почти приехали", `${Math.ceil(left)} с`]
+            : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
+  // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
+  $("where").textContent = S.song.title;
+  $("song").textContent = S.song.artist ? `${S.song.artist}. ${where}` : where!;
+  $("eta").textContent = eta!;
+}
+function drawTime() {
+  if (!S) return;
+  const t = dragging ? Number(bar.value) : position();
+  bar.max = String(S.dur || 1);
+  if (!dragging) bar.value = String(t);
+  bar.style.setProperty("--p", `${S.dur ? (t / S.dur) * 100 : 0}%`);
+  put("seek", 2, clock(t));
+  put("seek", 3, clock(S.dur));
+  drawTrip(t);
+}
+function seek(t: number) {
+  if (!S?.dur) return;
+  S.pos = Math.max(0, Math.min(S.dur - 1, t));
+  heard = performance.now();
+  act("seek", S.pos);
+  drawTime();
+}
+bar.oninput = () => {
+  dragging = true;
+  drawTime();
+};
+bar.onchange = () => {
+  dragging = false;
+  seek(Number(bar.value));
+};
+for (const b of all("[data-s]")) b.onclick = () => seek(position() + Number(b.dataset.s));
+setInterval(drawTime, 500);
+
+// Громкость
+
+const vol = $<HTMLInputElement>("vol");
+let volAt = 0;
+function drawVol(v: number) {
+  vol.style.setProperty("--p", `${v}%`);
+  $("screen").querySelector("output")!.textContent = v ? String(v) : "Без звука";
+}
+vol.oninput = () => {
+  drawVol(Number(vol.value));
+  // Пока палец едет, шлём не чаще семи раз в секунду
+  if (Date.now() - volAt < 150) return;
+  volAt = Date.now();
+  post({ do: { a: "vol", x: Number(vol.value) } });
+};
+vol.onchange = () => act("vol", Number(vol.value));
+
+// Списки песен
+
+const plain = (t: string) => t.toLowerCase().replaceAll("ё", "е");
+function listed(p: View): { song: Brief; time?: string }[] {
+  const get = (id: string, time?: string) => {
+    const song = songs.get(id);
+    return song ? [{ song, time }] : [];
+  };
+  if (tab === "up") return p.up.flatMap((id) => get(id));
+  if (tab === "hist") return p.hist.flatMap(([id, time]) => get(id, time));
+  const words = plain($<HTMLInputElement>("find").value).split(/\s+/);
+  return [...songs.values()]
+    .filter((s) => words.every((w) => plain(name(s)).includes(w)))
+    .sort((a, b) => name(a).localeCompare(name(b), "ru"))
+    .map((song) => ({ song }));
+}
+function button(label: string, onclick: () => void) {
+  const b = document.createElement("button");
+  b.ariaLabel = label;
+  b.onclick = onclick;
+  return b;
+}
+function drawList() {
+  if (!S) return;
+  const p = S;
+  const queue = p.up.slice(0, p.q);
+  const list = listed(p);
+  const empty = tab === "hist" ? "Здесь появятся сыгранные песни" : "Ничего не нашлось";
+  $("tip").textContent = list.length ? "Песня: в очередь. Стрелка: включить сейчас" : empty;
+  $("list").replaceChildren(
+    ...list.map(({ song, time }) => {
+      const k = queue.indexOf(song.id);
+      const on = p.song.id === song.id && tab !== "hist";
+      const row = document.createElement("div");
+      row.className = `row${on ? " on" : k >= 0 ? " q" : ""}`;
+      const main = button(`Поставить в очередь: ${song.title}`, () => on || k >= 0 || act("add", song.id));
+      const title = document.createElement("b");
+      const note = document.createElement("small");
+      title.textContent = song.title;
+      const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
+      note.textContent = on ? "Сейчас играет" : prefix + song.artist;
+      main.append(title, note);
+      row.append(main);
+      if (on) return row;
+      const drop = k >= 0 && tab === "up";
+      const side = drop
+        ? button(`Убрать из очереди: ${song.title}`, () => act("drop", song.id))
+        : button(`Включить сейчас: ${song.title}`, () => act("playNow", song.id));
+      side.innerHTML = icon(drop ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z");
+      row.append(side);
+      return row;
+    }),
+  );
+}
+$("find").oninput = drawList;
+
+// Состояние эфира
+
+const press = (selector: string, on: boolean) => all(selector).forEach((b) => (b.ariaPressed = String(on)));
+/** На паузе пульт заперт: случайное касание ничего не перелистнёт. Остаются «Продолжить» и громкость */
+const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
+function status(p: View) {
+  if (!p.on) return "Нажмите «Окей», чтобы начать";
+  if (p.mode === "tv") return "Эфир ждёт";
+  if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
+  if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
+  if (p.mode === "game") return "Идёт игра, эфир ждёт";
+  if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
+  if (p.intro) return "Аркадий объявляет";
+  return p.paused ? "Пауза" : "Сейчас играет";
+}
+const word = (n: number, one: string, few: string, many: string) => {
+  const t = n % 100;
+  if (t > 10 && t < 15) return many;
+  return n % 10 === 1 ? one : n % 10 > 1 && n % 10 < 5 ? few : many;
+};
+const HEART = "M12 20.500S3 15 3 8.800A4.800 4.800 0 0 1 12 6.500a4.800 4.800 0 0 1 9 2.300C21 15 12 20.500 12 20.500z";
+let fresh: ReturnType<typeof setTimeout> | undefined;
+function drawHome(p: View) {
+  const state = $("home").querySelector(".state p")!;
+  state.children[0]!.textContent = p.on ? p.song.title : "Нажмите «Поехали»";
+  state.children[1]!.textContent = p.on ? p.song.artist || "Сейчас в эфире" : "И на телевизоре начнётся эфир";
+  $("calm").hidden = !p.on;
+  $("start").textContent = p.on ? "Пульт" : "Поехали";
+  $("start").classList.toggle("first", !p.on);
+  $("start").parentElement!.classList.toggle("one", !p.on);
+  document.querySelector(".ok")!.classList.toggle("first", !p.on);
+  $("count").textContent = `${songs.size} ${word(songs.size, "песня", "песни", "песен")}`;
+  const g = p.game;
+  $("score").textContent = g ? `${g.score[0]} : ${g.score[1]}` : "";
+  $("soon").replaceChildren(
+    ...p.next.slice(0, 2).map((s, k) => {
+      const b = button(`Включить сейчас: ${name(s)}`, () => act("playNow", s.id));
+      b.innerHTML = `<span class="sq"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></span><p><b></b><small></small></p><small>${k ? "потом" : "следующая"}</small>`;
+      b.querySelector("b")!.textContent = s.title;
+      b.querySelector("p small")!.textContent = s.artist;
+      return b;
+    }),
+  );
+}
+$("home")
+  .querySelector(".more")!
+  .addEventListener("scroll", (e) => {
+    const row = e.target as HTMLElement;
+    const end = row.scrollLeft > (row.scrollWidth - row.clientWidth) / 2;
+    $("home").querySelector(".dots .on")?.classList.remove("on");
+    $("home").querySelectorAll(".dots i")[end ? 1 : 0]!.classList.add("on");
+  });
+/** Карточка с обратным отсчётом: этапы вечера закрашиваются 31 декабря по часам. */
+const steps = [...$("home").querySelectorAll(".deal li")];
+for (const li of steps) {
+  const b = document.createElement("b");
+  b.append(li.firstChild!);
+  li.prepend(b);
+}
+function drawDeal() {
+  const now = local();
+  const left = Math.max(0, Math.floor((new Date(now.getFullYear() + 1, 0, 1).getTime() - now.getTime()) / 1000));
+  const days = Math.floor(left / 86_400);
+  const two = (x: number) => String(Math.floor(x)).padStart(2, "0");
+  $("deal").textContent = days ? `Салат через ${days} ${word(days, "день", "дня", "дней")}` : "Салат уже сегодня";
+  $("timer").textContent = `${two((left % 86_400) / 3600)}:${two((left % 3600) / 60)}:${two(left % 60)}`;
+  const start = [0, 20, 22, 24];
+  steps.forEach((li, k) => li.classList.toggle("on", !k || (!days && now.getHours() >= start[k]!)));
+}
+for (const b of all(".like")) b.onclick = () => (b.ariaPressed = String(b.ariaPressed !== "true"));
+for (const b of all(".ad"))
+  b.onclick = () => {
+    b.querySelector("small")!.textContent = b.dataset.after!;
+  };
+setInterval(drawDeal, 1000);
+drawDeal();
+function show(p: View) {
+  const old = S;
+  S = p;
+  setZone(p.zone);
+  $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
+  $("pin").textContent = p.pin ?? "";
+  if (p.on) $("resume").hidden = true;
+  heard = performance.now();
+  off();
+  drawTime();
+  put("now", 0, status(p));
+  put("now", 1, name(p.song));
+  put("now", 2, `Дальше: ${name(p.next[0]!)}`);
+  if (!vol.matches(":active")) {
+    vol.value = String(p.mute ? 0 : p.vol);
+    drawVol(p.mute ? 0 : p.vol);
+  }
+  drawHome(p);
+  drawPad(p, old);
+  teach(p, old);
+  if (demo && p.on && !old?.on) parent.postMessage("on", location.origin);
+  press("[data-a=mute]", p.mute);
+  press("[data-a=kar]", p.kar);
+  press("[data-a=qr]", p.qr);
+  press("[data-a=talks]", p.talks);
+  for (const b of all("[data-go]")) b.ariaPressed = String(p.on && b.dataset.go === p.mode);
+  for (const b of all("[data-a=play]")) {
+    const path = b.querySelector("path");
+    b.ariaLabel = p.paused ? "Продолжить" : "Пауза";
+    if (path) path.setAttribute("d", p.paused ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
+    const label = b.querySelector("span");
+    if (label) label.textContent = b.ariaLabel;
+  }
+  const stop = locked(p);
+  $("hold").classList.toggle("first", stop);
+  for (const b of all(
+    "#play button, .pad button, #screen .side [data-a=back], #screen .side [data-a=menu], #screen [data-go]",
+  ))
+    (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
+  const g = p.mode === "game" ? p.game : null;
+  $("repeat").hidden = g?.phase !== "rules";
+  const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
+  $("play").hidden = !g && !story;
+  // Началась игра: с главной сразу переходим к её кнопкам, остальных не дёргаем
+  if ((g || story) && old?.mode !== p.mode && !($("home").hidden && $("learn").hidden)) open("screen");
+  $("screen").classList.toggle("gaming", !!g || !!story);
+  follow($("toon"), story?.slide?.toon);
+  if (story) {
+    const place = `${story.title}. Кадр ${story.step + 1} из ${story.total}`;
+    $("ptext").textContent = story.slide ? place : `${story.title}. Аркадий готовится`;
+    $("open").hidden = !story.slide;
+    $("open").textContent = "Дальше";
+    $("who").hidden = true;
+    $("stop").textContent = story.name === "guide" ? "Всё понятно, к музыке" : "Закончить передачу";
+  }
+  // Кнопки сменились на том же месте: второе касание подряд не должно попасть в новую
+  if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) {
+    $("play").classList.add("fresh");
+    clearTimeout(fresh);
+    fresh = setTimeout(() => $("play").classList.remove("fresh"), 450);
+  }
+  if (g) {
+    $("ptext").textContent =
+      g.phase === "rules"
+        ? `${g.kind}. Аркадий объясняет правила`
+        : g.phase === "title"
+          ? `Рубрика «${g.kind}». Вопрос откроется сам`
+          : g.phase === "end"
+            ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
+            : `${g.kind}. Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+    const rules = g.phase === "rules";
+    const react = g.phase === "react" || g.phase === "title";
+    $("open").hidden = g.phase !== "ask" && !rules && !react;
+    $("open").textContent = rules ? "Мы готовы" : react ? "Дальше" : "Показать ответ";
+    $("who").hidden = g.phase !== "answer";
+    for (const k of [0, 1] as const) {
+      const small = document.createElement("small");
+      small.textContent = "Команда";
+      $("who").children[k]!.lastElementChild!.replaceChildren(small, g.teams[k]);
+    }
+    $("stop").textContent = g.phase === "end" ? "Дальше, к песне" : rules ? "Вернуться назад" : "Закончить игру";
+  }
+  $("reply").textContent = p.thinking ? "Аркадий думает…" : hush || (p.say ?? "Ответит с экрана");
+  drawFacts(p.facts ?? []);
+  drawTuning(p.tuning);
+  drawOwn(p.own ?? [], p.asked ?? []);
+  for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k](p.parts?.[k]);
+  for (const b of all("#ask button:not(#whisper), [data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
+  const key = (v: View) => [v.song.id, v.q, v.up, v.hist.length, v.asked?.length].join();
+  if (!old || key(old) !== key(p)) drawList();
+}
+
+// Туториал и подсказки: рука показывает, что нажать. На лендинге здесь же включается звук страницы
+
+/** Кнопки, которые осталось показать. Пусто: туториала нет */
+let tour: Stop[] = [];
+const learned = new Set<Stop>();
+let bye = 0;
+function startTour(whole = true) {
+  learned.clear();
+  tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real));
+  legend = "";
+  open(demo || S?.on ? "screen" : "home");
+  if (!whole) open("home");
+  lesson();
+}
+/** Дома туториал предлагаем один раз. На лендинге память гостя не трогаем */
+function endTour(text = "") {
+  tour = [];
+  bye = text ? Date.now() + 5000 : 0;
+  if (!demo) localStorage.setItem("taught", "1");
+  if (text) hint("Туториал пройден", [], -1, text);
+  lesson();
+}
+/** Раздел лендинга, который сейчас читают: подсказываем, что нажать именно для него */
+let legend = "";
+let aim: Element | null = null;
+let aimed = "";
+/** Обводит нужную кнопку. Списки перерисовываются, поэтому ищем её каждый раз заново */
+function point(at: string) {
+  const e = at ? [...all(at)].find((x) => x.offsetParent) : undefined;
+  if (aim !== (e ?? null)) {
+    aim?.classList.remove("aim");
+    aim = e ?? null;
+    aim?.classList.add("aim");
+  }
+  touch();
+  if (aimed === at) return;
+  aimed = at;
+  if (!e || e.closest(".dock")) return;
+  // Кнопка ниже края: подкручиваем только сам пульт, страницу не трогаем
+  const { top, bottom } = e.getBoundingClientRect();
+  if (top < 90 || bottom > innerHeight - 90) scrollTo({ top: scrollY + top - innerHeight * 0.4, behavior: "smooth" });
+}
+/** Рука стоит на нужной кнопке и показывает нажатие. Под карточкой и меню вкладок её прячем */
+const hand = document.createElement("div");
+function touch() {
+  const box = aim?.getBoundingClientRect();
+  const dock = !!aim?.closest(".dock");
+  const seen = !!box && box.bottom > 90 && (dock || box.top + box.height / 2 < innerHeight - 84);
+  hand.hidden = !seen;
+  if (box)
+    hand.style.transform = `translate(${box.left + Math.min(box.width / 2, 150)}px,${box.top + box.height / 2}px)`;
+}
+function hint(how: string, path: string[], at: number, text: string) {
+  const box = $("lesson");
+  if (box.dataset.how !== how) {
+    box.dataset.how = how;
+    box.classList.toggle("now", !!how);
+    box.children[0]!.textContent = how;
+    // Раздел сменился: карточка подпрыгивает, чтобы её заметили
+    box.animate([{ transform: "scale(0.9)" }, { transform: "scale(1.05)", offset: 0.5 }, { transform: "none" }], 420);
+  }
+  const row = box.children[1]!;
+  const key = path.join() + at;
+  if (row.getAttribute("data-key") !== key) {
+    row.setAttribute("data-key", key);
+    row.replaceChildren(
+      ...path.map((name, k) => {
+        const i = document.createElement("i");
+        i.textContent = name;
+        i.classList.toggle("on", k === at);
+        return i;
+      }),
+    );
+  }
+  const line = box.children[2]!;
+  if (line.textContent !== text) line.textContent = text;
+}
+function lesson() {
+  if (!S) return;
+  const p = S;
+  const about = LEGENDS[legend];
+  const box = $("lesson");
+  box.hidden = !about && !tour.length && Date.now() > bye;
+  box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
+  (box.lastElementChild as HTMLElement).hidden = about ? demo : !tour.length;
+  if (about) {
+    box.style.setProperty("--done", "0");
+    const steps = p.on ? about.steps : BEGIN;
+    // Дальний шаг, до которого гость уже дошёл
+    let k = 0;
+    steps.forEach((x, i) => {
+      if ((!x.when || x.when(p)) && [...all(x.at)].some((e) => e.offsetParent)) k = i;
+    });
+    last = p.on && k === steps.length - 1;
+    hint(
+      about.how,
+      steps.map((x) => x.name),
+      k,
+      steps[k]!.text,
+    );
+    return point(steps[k]!.at);
+  }
+  // На телевизоре идёт урок: показываем его и не перебиваем своим
+  if (p.mode === "story" && p.story?.name === "guide") box.hidden = true;
+  if (!tour.length || box.hidden) return point("");
+  let stop = tour.find((x) => !learned.has(x));
+  if (stop?.here?.()) {
+    learned.add(stop);
+    stop = tour.find((x) => !learned.has(x));
+  }
+  if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат на главной: «Как это работает»");
+  const { at, text } = aimAt(stop, p);
+  hint(`Кнопка ${tour.indexOf(stop) + 1} из ${tour.length}`, [], -1, text);
+  box.style.setProperty("--done", String(learned.size / tour.length));
+  point(at);
+}
+function teach(p: View, old: View | null) {
+  // Первый телефон вечера проходит всё, гость посреди эфира только то, что не мешает остальным
+  if (!old && (demo || !localStorage.getItem("taught"))) return startTour(demo || !p.on);
+  for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
+  lesson();
+}
+
+/** Рука на последнем шаге */
+let last = false;
+const box = document.createElement("div");
+box.id = "lesson";
+box.hidden = true;
+box.append(...["strong", "small", "b", "button"].map((x) => document.createElement(x)));
+(box.lastElementChild as HTMLElement).onclick = () => (legend ? learn("") : endTour());
+// Подсказка видна на всех вкладках
+document.querySelector("main")!.prepend(box);
+hand.id = "hand";
+hand.hidden = true;
+hand.innerHTML = `<svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 5a5 5 0 0 1 10 0v20l12 3q6 2 5 8l-3 14q-2 8-10 8H20q-5 0-8-5L3 38q-2-4 2-6t7 1l5 5z" fill="#fff" stroke="#21201f" stroke-width="3" stroke-linejoin="round"/></svg>`;
+document.body.append(hand);
+addEventListener("scroll", touch, { passive: true });
+const learn = (key: string) => {
+  legend = key;
+  lesson();
+};
+mountLearn($("learn"), (key) => {
+  open(S?.on ? "home" : "screen");
+  learn(key);
+});
+$("tour").onclick = () => startTour();
+setInterval(() => (demo || legend || tour.length || bye) && lesson(), 300);
+// Дома нажали то, на что показывала рука, и это был последний шаг: подсказка больше не нужна
+addEventListener("click", (e) => {
+  if (!demo && legend && last && aim?.contains(e.target as Node)) setTimeout(learn, 1500, "");
+});
+if (demo) {
+  document.body.classList.add("demo");
+  open("screen");
+  const loud = document.createElement("button");
+  loud.id = "loud";
+  loud.innerHTML = `${icon("M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8M20 5c4 4 4 10 0 14")}<span><b></b><small>Песни и голос Аркадия</small></span><i class="sw"></i>`;
+  const draw = (on: boolean) => {
+    loud.ariaPressed = String(on);
+    loud.querySelector("b")!.textContent = on ? "Звук включён" : "Включить звук";
+  };
+  draw(true);
+  // До первого нажатия браузер звук не пускает: честно предупреждаем
+  const note = loud.querySelector("small")!;
+  loud.onclick = () => parent.postMessage("sound", location.origin);
+  onmessage = (e: MessageEvent<unknown>) => {
+    if (e.origin !== location.origin) return;
+    if (typeof e.data === "boolean") return draw(e.data);
+    if (typeof e.data !== "string") return;
+    legend = e.data;
+    lesson();
+  };
+  $("screen").prepend(loud);
+  setInterval(() => {
+    const quiet = loud.ariaPressed === "true" && navigator.userActivation?.hasBeenActive === false;
+    note.textContent = quiet ? "Зазвучит с первого нажатия" : "Песни и голос Аркадия";
+  }, 300);
+}
+
+/** Телефон переходит в другой вечер */
+function enter(id: string) {
+  localStorage.setItem("remote", id);
+  location.reload();
+}
+for (const form of all("form.code")) {
+  const [code, pin] = form.querySelectorAll("input");
+  const note = form.nextElementSibling as HTMLElement;
+  code!.oninput = () => code!.value.replace(/\D/g, "").length === 6 && pin!.focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const clean = (x: HTMLInputElement) => x.value.replace(/\D/g, "");
+    const body = JSON.stringify({ code: clean(code!), pin: clean(pin!), me });
+    const x = await fetch("/evening", { method: "POST", body })
+      .then((r) => r.json() as Promise<Entry>)
+      .catch((): Entry => ({ room: null, say: "Нет связи" }));
+    if (x.room) return !S || S.on || !post({ move: x.room }) ? enter(x.room) : undefined;
+    pin!.value = "";
+    note.textContent = `${x.say ?? ""}${x.minutes ? ` Осталось ждать: ${x.minutes} мин` : ""}`;
+    if (x.voice) void new Audio(`/voice/${x.voice}`).play().catch(() => {});
+  };
+}
+// Новый экран, а телефон помнит прошлый вечер: предлагаем продолжить его здесь
+if (before && given && before !== given)
+  void fetch(`/evening?room=${before}`)
+    .then((r) => r.json() as Promise<Entry>)
+    .then((x) => {
+      if (!x.room) return;
+      $("resume").hidden = false;
+      $("again").onclick = () => post({ move: before });
+      $("anew").onclick = () => ($("resume").hidden = true);
+    });
+const noRoom = () => off("Наведите камеру на телевизор", "Или введите код вечера, его видно на любом пульте", true);
+async function start() {
+  if (!room) return noRoom();
+  const r = await fetch("/songs").catch(() => null);
+  if (!r?.ok) {
+    lost();
+    return setTimeout(start, 2000);
+  }
+  songs = new Map(((await r.json()) as Brief[]).map((s) => [s.id, s]));
+  post = live(
+    () =>
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}`,
+    (m) => {
+      if (m.type === "gone") return noRoom();
+      if (m.type === "move") return enter(m.room);
+      if (m.type === "state") return show(m);
+      if (S?.n !== m.n) return;
+      Object.assign(S, { pos: m.pos, dur: m.dur });
+      heard = performance.now();
+      drawTime();
+    },
+    () => S && lost(),
+  );
+}
+void start();

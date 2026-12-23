@@ -1,0 +1,44 @@
+# Домашний компьютер с видеокартой: голос Аркадия и распознавание речи. Поднимаются сами после перезагрузки.
+# Нужны Docker и nvidia-container-toolkit. Запуск: docker compose -f deploy/home.yaml up -d --build
+name: neirogonek-home
+services:
+  voice:
+    build: ../tools/voice
+    restart: unless-stopped
+    init: true
+    # Только этот компьютер, серверу порт открывает tailscale serve. 2031 оставлен голосу, который запускает app/start.sh
+    ports: ["127.0.0.1:2033:2031"]
+    # Та же папка с моделью, что и у запуска без Docker
+    volumes: ["../cache/tts/hf:/models"]
+    devices: ["nvidia.com/gpu=all"]
+    read_only: true
+    tmpfs: ["/tmp:exec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 8g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request as u; assert json.load(u.urlopen('http://127.0.0.1:2031/health'))['ready']"]
+      interval: 30s
+      start_period: 90s
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+  # OpenAI-совместимое распознавание: POST /v1/audio/transcriptions. Сайт к нему пока не подключён
+  stt:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3
+    restart: unless-stopped
+    environment:
+      WHISPER__COMPUTE_TYPE: int8_float16
+      # Десять минут никто не говорит: видеопамять освобождается
+      STT_MODEL_TTL: 600
+      ENABLE_UI: "false"
+      LOG_LEVEL: info
+    ports: ["127.0.0.1:2032:8000"]
+    volumes: ["stt:/home/ubuntu/.cache/huggingface/hub"]
+    devices: ["nvidia.com/gpu=all"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 6g
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+volumes:
+  stt:

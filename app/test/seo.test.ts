@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vite-plus/test";
+import { SEO } from "../server/seo.ts";
+
+const html = readFileSync(new URL("../web/hello.html", import.meta.url), "utf8");
+
+test("в карте сайта только лендинг, robots на неё ссылается", () => {
+  expect([...SEO["/sitemap.xml"]!.body.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual([
+    "https://neirogonek.dorblustudio.ru/",
+  ]);
+  expect(SEO["/robots.txt"]!.body).toContain("Sitemap: https://neirogonek.dorblustudio.ru/sitemap.xml");
+});
+
+test("страницы с noindex роботам открыты, иначе они не увидят запрет", () => {
+  for (const path of ["/pc", "/tv", "/remote", "/p"])
+    expect(SEO["/robots.txt"]!.body).not.toMatch(new RegExp(`Disallow: ${path}$`, "m"));
+});
+
+test("разметка читается, шуточный отзыв в неё не попал", () => {
+  const ld = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1]!;
+  const types = (JSON.parse(ld) as { "@graph": { "@type": string }[] })["@graph"].map((x) => x["@type"]);
+  expect(types).toEqual(["Organization", "WebSite", "WebApplication"]);
+  expect(ld).not.toMatch(/"(review|aggregateRating)"/);
+});
+
+test("кнопки эфира не ведут обратно на лендинг", () => {
+  expect(html).not.toContain('href="/"');
+});

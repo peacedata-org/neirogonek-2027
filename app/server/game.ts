@@ -1,0 +1,271 @@
+/** Игры-викторины: вопрос на экране, команды совещаются, ведущий открывает ответ и отдаёт очко. */
+import type { Game, GameName, Line, Media, Song } from "../shared.ts";
+import { ART } from "./art.ts";
+import { readable } from "./voice.ts";
+import { REACTIONS } from "./reactions.ts";
+import { RUBRICS, RULES, rulesNote, rulesSpeech } from "./rules.ts";
+import { BROKEN, MOVIES, NO_CONTINUE, OFFICIAL, REBUS, REVIEWS } from "./questions.ts";
+
+export type Question = {
+  id: string;
+  kind: string;
+  text: string;
+  /** Крупный текст, который Аркадий не читает вслух */
+  big?: boolean;
+  answer: string;
+  note?: string;
+  picture?: string;
+  /** Что играет, пока думают, и что после ответа */
+  ask?: Media;
+  open?: Media;
+  /** Реплики об исходе именно этого вопроса */
+  react?: Reaction;
+};
+export type Reaction = { none: string; hit: string };
+export type Saved = {
+  name: GameName;
+  list: Question[];
+  i: number;
+  phase: Game["phase"];
+  score: [number, number];
+  /** Сколько раз просили повторить правила */
+  again?: number;
+  /** Что Аркадий говорит об исходе вопроса */
+  react?: string;
+};
+type Random = () => number;
+/** Собирает вопросы. `used`: то, что эта компания уже видела. */
+export type Quiz = (name: GameName, used: string[], random: Random) => Question[];
+
+export const TEAMS: [string, string] = ["Оливье", "Шуба"];
+
+function shuffled<T>(list: T[], random: Random) {
+  return list
+    .map((x) => ({ x, at: random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ x }) => x);
+}
+
+const plain = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Самая повторяющаяся строка песни вместе со следующей: почти всегда это припев. */
+export function chorus(lines: Line[]): [Line, Line] | null {
+  const count = new Map<string, number>();
+  const key = (a: Line, b: Line) => `${plain(a.text)}|${plain(b.text)}`;
+  const pairs = lines.slice(1).map((b, i) => [lines[i]!, b] as [Line, Line]);
+  const good = pairs.filter(
+    ([a, b]) =>
+      plain(a.text) !== plain(b.text) &&
+      b.start - a.start < 12 &&
+      [a, b].every((l) => /[а-яё]/i.test(l.text) && l.text.split(" ").length >= 3 && l.text.length < 70),
+  );
+  for (const [a, b] of good) count.set(key(a, b), (count.get(key(a, b)) ?? 0) + 1);
+  let best: [Line, Line] | null = null;
+  for (const p of good) if (!best || count.get(key(...p))! > count.get(key(...best))!) best = p;
+  return best;
+}
+
+export function makeQuiz(songs: Song[], words: Map<string, Line[]>): Quiz {
+  const named = (s: Song) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
+  const media = (s: Song, at: number, mute = false): Media => ({
+    clip: s.clip,
+    at: Math.max(0, at),
+    gain: s.gain,
+    mute,
+  });
+  /** Узнаваемое место песни */
+  const best = (s: Song) => {
+    const lines = words.get(s.clip) ?? [];
+    return (chorus(lines)?.[0].start ?? lines[Math.floor(lines.length / 3)]?.start ?? 41) - 1;
+  };
+  const about = (kind: string, list: [string, string][], big = false) =>
+    list.flatMap(([title, text]): Question[] => {
+      const s = songs.find((x) => x.title === title);
+      return s
+        ? [
+            {
+              id: `${kind}:${s.id}`,
+              kind,
+              text,
+              big,
+              answer: named(s),
+              open: media(s, best(s)),
+              react: REACTIONS[`${kind}:${title}`],
+            },
+          ]
+        : [];
+    });
+  const next = songs.flatMap((s): Question[] => {
+    const pair = s.words && !NO_CONTINUE.includes(s.title) && chorus(words.get(s.clip) ?? []);
+    if (!pair) return [];
+    const kind = "Продолжи песню";
+    const text = `${pair[0].text.replace(/[\s,.]+$/, "")}…`;
+    const at = pair[0].start + s.shift - 0.7;
+    return [{ id: `${kind}:${s.id}`, kind, text, big: true, answer: pair[1].text, note: named(s), open: media(s, at) }];
+  });
+  const silent = songs.flatMap((s): Question[] => {
+    if (s.still) return [];
+    const kind = "Немой клип";
+    const lines = words.get(s.clip) ?? [];
+    const at = lines[Math.floor(lines.length * 0.4)]?.start ?? 60;
+    return [
+      {
+        id: `${kind}:${s.id}`,
+        kind,
+        text: "Что это за песня?",
+        big: true,
+        answer: named(s),
+        ask: media(s, at, true),
+        open: media(s, best(s)),
+      },
+    ];
+  });
+  const riddles = (kind: string, list: [string, string, string][]) =>
+    list.map(([answer, text, note]): Question => ({
+      id: `${kind}:${answer}`,
+      kind,
+      text,
+      answer,
+      note,
+      react: REACTIONS[`${kind}:${answer}`],
+    }));
+
+  const battle = [
+    about("Песня языком чиновника", OFFICIAL),
+    next,
+    about("Ребус", REBUS, true),
+    silent,
+    about("Переводчик сломался", BROKEN),
+  ];
+  const reviews = riddles("Угадайте покупку", REVIEWS);
+  const movies = riddles("Угадайте фильм", MOVIES);
+  const art = ART.map(({ file, text, answer, note }): Question => {
+    return {
+      id: `art:${file}`,
+      kind: "Странная живопись",
+      text,
+      answer,
+      note,
+      picture: file,
+      react: REACTIONS[`art:${file}`],
+    };
+  });
+
+  return (name, used, random) => {
+    const seen = new Set(used);
+    const take = (list: Question[], n: number, skip = new Set<string>()) => {
+      const mixed = shuffled(
+        list.filter((q) => !skip.has(q.answer) && !skip.has(q.note ?? "")),
+        random,
+      );
+      return [...mixed.filter((q) => !seen.has(q.id)), ...mixed.filter((q) => seen.has(q.id))].slice(0, n);
+    };
+    if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
+    // Из каждого вида по два вопроса, одна песня не встречается дважды
+    const out: Question[] = [];
+    for (let round = 0; round < 2; round++)
+      for (const kind of battle) {
+        const [q] = take(kind, 1, new Set(out.flatMap((x) => [x.answer, x.note ?? "-"])));
+        if (q && !out.includes(q)) out.push(q);
+      }
+    // Рубрики идут подряд: у каждой своя заставка
+    const kinds = [...new Set(out.map((q) => q.kind))];
+    return kinds.flatMap((k) => out.filter((q) => q.kind === k));
+  };
+}
+
+/** То, что можно показать. Ответ до раскрытия никуда не отправляем. */
+export function viewGame(g: Saved): Game {
+  const q = g.list[g.i]!;
+  const open = g.phase === "answer" || g.phase === "react";
+  const rules =
+    g.phase === "rules" ? RULES[g.name] : g.phase === "title" ? { ...RUBRICS[q.kind]!, title: q.kind } : null;
+  return {
+    name: g.name,
+    kind: rules?.title ?? q.kind,
+    text: rules?.text ?? q.text,
+    big: !rules && !!q.big,
+    answer: open ? q.answer : null,
+    note:
+      g.phase === "title"
+        ? null
+        : rules
+          ? rulesNote(g.again ?? 0)
+          : g.phase === "react"
+            ? readable(g.react ?? "")
+            : open
+              ? (q.note ?? null)
+              : null,
+    step: g.i,
+    total: g.list.length,
+    phase: g.phase,
+    score: g.score,
+    teams: TEAMS,
+    media: (g.phase === "end" || rules ? null : open ? q.open : q.ask) ?? null,
+    picture: g.phase === "end" || rules ? null : (q.picture ?? null),
+    soon: (g.phase !== "end" && g.list[g.phase === "rules" ? 0 : g.i + 1]?.picture) || null,
+  };
+}
+
+/** Правила вида уже прозвучали на заставке, здесь только сам вопрос. */
+function announce(q: Question, first: boolean): string {
+  if (q.kind === "Ребус") return first ? "Что это за песня?" : "И ещё один. Какая песня спряталась здесь?";
+  if (q.kind === "Немой клип") return first ? "Смотрим внимательно. Узнали?" : "А этот клип узнаёте?";
+  return q.text;
+}
+
+/** Новая рубрика открывается заставкой с правилами, остальные вопросы идут сразу. */
+export const opening = (g: Pick<Saved, "list">, i: number): "title" | "ask" =>
+  RUBRICS[g.list[i]!.kind] && g.list[i - 1]?.kind !== g.list[i]!.kind ? "title" : "ask";
+
+/** Запас на случай, если реплики к вопросу нет: песни эфира и вопросы от своих. */
+const NONE = [
+  (a: string) => `Не узнал никто. А это ${a}. Ничего, сделаем вид, что вопрос был трудный.`,
+  (a: string) => `${a}. Вот и весь секрет. Судя по лицам, он бы так секретом и остался.`,
+  (a: string) => `Правильно было: ${a}. Очко никому, но переглядывались вы красиво.`,
+  (a: string) => `Мимо все. ${a}, запомните. В следующем году спрошу ещё раз.`,
+  (a: string) => `Тишина. Я уж хотел подсказать, что это ${a}, но держался.`,
+];
+const HIT = [
+  (a: string) => `${a}, всё верно. Быстро вы, я даже позу сменить не успел.`,
+  (a: string) => `Да, ${a}. Чувствуется подготовка. Или подслушивание.`,
+  (a: string) => `Точно, ${a}. Приятно, когда в студии есть кому знать ответы.`,
+  (a: string) => `${a}. Засчитано. Соперники делают вид, что тоже знали.`,
+  (a: string) => `Верно, это ${a}. Я бы поаплодировал, но держу карточки.`,
+];
+/** Реплика об исходе: team = -1, если не угадал никто, 2, если угадали обе команды. */
+export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
+  const q = g.list[g.i]!;
+  const answer = (q.kind === "Продолжи песню" ? q.note! : q.answer).replace(/[.!?]+$/, "");
+  const text = q.react?.[team < 0 ? "none" : "hit"] ?? (team < 0 ? NONE : HIT)[g.i % NONE.length]!(answer);
+  if (team === 2) return `Угадали все, по очку обеим командам. ${text}`;
+  return team === -1 ? text : `Очко команде «${TEAMS[team]}». ${text}`;
+}
+
+/** Что Аркадий читает вслух на этом шаге. Музыкальные ответы не читает: за него звучит песня. */
+export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
+  const q = g.list[i];
+  if (!q) return null;
+  if (phase === "end") return verdict(g);
+  if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
+  if (phase === "answer") return q.open ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  if (phase === "react") return g.react ?? null;
+  if (phase === "title") return RUBRICS[q.kind]?.say ?? null;
+  return announce(q, g.list[i - 1]?.kind !== q.kind);
+}
+
+const PRAISE = [
+  "Судейство было безупречным. Я проверял.",
+  "Я бы ответил на все вопросы. Но я на работе.",
+  "Поздравлю позже, сейчас мне немного завидно.",
+];
+export function verdict(g: Saved): string {
+  const [a, b] = g.score;
+  const end = PRAISE[(a + b) % PRAISE.length]!;
+  if (a === b) return `Ничья. Победил, как обычно, ведущий. ${end}`;
+  return `Победила команда «${TEAMS[a > b ? 0 : 1]}». ${end}`;
+}

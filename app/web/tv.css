@@ -1,0 +1,1528 @@
+:root {
+  --night: #0b1c3a;
+  --gold: #f3c465;
+  --cream: #fff3d9;
+}
+* {
+  box-sizing: border-box;
+}
+/* Весь экран меряем в rem: 100rem это ширина кадра 16:9 */
+html {
+  font-size: 1vw;
+  font-size: min(1vw, 1.7778vh);
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+body.still {
+  cursor: none;
+}
+button {
+  font: inherit;
+  font-weight: 700;
+  color: #241703;
+  background: var(--gold);
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.7rem 1.6rem;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 0.3rem solid #fff;
+}
+#big,
+#first,
+#again {
+  margin-top: 1.4rem;
+  font-size: 1.8rem;
+}
+#again {
+  display: none;
+}
+#first,
+#again {
+  margin-left: 1rem;
+  background: #1d3866;
+  color: var(--cream);
+}
+#hello:not(.ready) #first {
+  display: block;
+  margin-left: 0;
+  white-space: nowrap;
+}
+.ready #again {
+  display: inline-block;
+}
+#again.on {
+  background: var(--gold);
+  color: #241703;
+}
+#tv #again2,
+#tv #full {
+  right: 2rem;
+  bottom: 2rem;
+  z-index: 12;
+  font-size: 1.6rem;
+}
+#tv #again2 {
+  right: 25rem;
+}
+.wide #tv #again2 {
+  right: 2rem;
+}
+.still #full,
+.still #again2,
+.idle #again2,
+[data-m="menu"] #again2,
+.wide #full,
+.wide #big,
+.idle #full {
+  display: none;
+}
+body {
+  color: var(--cream);
+  font-family: "PT Sans", "Noto Sans", system-ui, sans-serif;
+  display: grid;
+  place-items: center;
+}
+#tv {
+  width: 100rem;
+  height: 56.25rem;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+}
+#tv > * {
+  position: absolute;
+}
+.full {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.host {
+  left: 68.125rem;
+  top: 14.125rem;
+  width: 23.8rem;
+  height: 30.1rem;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.desk {
+  left: 62.5rem;
+  top: 35rem;
+  width: 37.5rem;
+  height: 21.25rem;
+}
+.lights {
+  left: 2.5rem;
+  top: 19.375rem;
+  width: 12.5rem;
+  height: 25rem;
+}
+.lights.a,
+.tw .lights.b {
+  opacity: 0.35;
+}
+.tw .lights.a {
+  opacity: 1;
+}
+/* Снег: готовая картинка с хлопьями едет вниз. 15 шагов в секунду: чаще глаз не видит, а телевизор греется */
+#snow {
+  left: 65.6rem;
+  top: 9.9rem;
+  width: 28.8rem;
+  height: 25.5rem;
+  overflow: hidden;
+}
+#snow::after {
+  content: "";
+  position: absolute;
+  left: 14.05rem;
+  top: 0;
+  width: 0.72rem;
+  height: 100%;
+  background: #e8d6b0;
+}
+#snow i {
+  position: absolute;
+  top: -28rem;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--flakes) 0 0/28rem 28rem;
+  animation: fall 16s steps(240) infinite;
+}
+#snow i + i {
+  background-position: 11rem 0;
+  background-size: 14rem 14rem;
+  opacity: 0.6;
+  animation-duration: 32s;
+  animation-timing-function: steps(480);
+}
+@keyframes fall {
+  to {
+    transform: translate3d(0, 28rem, 0);
+  }
+}
+#clock {
+  right: 1.6rem;
+  top: 0.9rem;
+  width: 18rem;
+  z-index: 9;
+  text-align: right;
+}
+#clock canvas {
+  display: block;
+  width: 100%;
+  height: 8rem;
+}
+#till {
+  margin-top: -1.2rem;
+  padding-right: 0.7rem;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  color: var(--cream);
+  text-shadow:
+    0 0 0.3rem #000,
+    0 0.2rem 0.9rem #000;
+  opacity: 0;
+  transform: translateY(-1.4rem);
+  transition: 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+#till b {
+  display: block;
+  font-size: 1.95rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#till.on {
+  opacity: 1;
+  transform: none;
+}
+#logo {
+  left: 2rem;
+  top: 1.8rem;
+  width: 6.6rem;
+  z-index: 9;
+  perspective: 40rem;
+  transition: opacity 0.4s;
+}
+#logo svg {
+  display: block;
+  width: 100%;
+}
+/* Нолик дышит, раз в минуту подмигивает и поворачивается */
+#logo svg {
+  animation: breathe 1.9s steps(14) infinite alternate;
+}
+#zero .hole,
+#zero .wink {
+  transition: 0.12s;
+}
+#logo.hi .hole {
+  transform: scaleY(0.1);
+  opacity: 0;
+}
+#logo.hi .wink {
+  opacity: 1;
+}
+@keyframes breathe {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+#logo.spin svg {
+  animation: spin 1.1s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+@keyframes spin {
+  from {
+    transform: rotateY(-360deg);
+  }
+  to {
+    transform: none;
+  }
+}
+[data-m="menu"] #logo {
+  opacity: 0;
+}
+#ident {
+  inset: 0;
+  z-index: 11;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  background: radial-gradient(circle at 50% 42%, #2f66b5, #12305f 45%, #061127);
+  perspective: 120rem;
+  text-align: center;
+  overflow: hidden;
+}
+#ident.on {
+  display: grid;
+  animation: out 0.5s 3.3s forwards;
+}
+@keyframes out {
+  to {
+    opacity: 0;
+  }
+}
+#ident svg {
+  width: 21rem;
+  animation: big 1.9s cubic-bezier(0.15, 0.8, 0.25, 1) both;
+}
+@keyframes big {
+  from {
+    transform: translateZ(60rem) rotateY(-540deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+  }
+}
+#ident b {
+  font-size: 4.6rem;
+  line-height: 1.1;
+  margin-top: 2rem;
+  animation: rise 0.8s 1.2s both;
+}
+#ident span {
+  font-size: 2rem;
+  color: var(--gold);
+  margin-top: 0.6rem;
+  animation: rise 0.8s 1.5s both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+#ident:after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% -30%;
+  width: 16%;
+  background: linear-gradient(90deg, transparent, #fff5, transparent);
+  transform: rotate(14deg);
+  animation: ray 1.3s 1.7s both;
+}
+@keyframes ray {
+  to {
+    left: 120%;
+  }
+}
+/* Клип всегда одного размера, места меняет только transform: это умеет видеочип */
+#clip {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  transform-origin: 0 0;
+  transform: translate(18.62rem, 6.55rem) scale(0.4476);
+  /* Уезжает поверх студии и только потом встаёт на своё место в ней */
+  transition:
+    transform 0.9s cubic-bezier(0.45, 0, 0.25, 1),
+    z-index 0s 0.9s;
+}
+#set {
+  display: none;
+  left: 65rem;
+  top: 11.4rem;
+  width: 30.4rem;
+  height: 18rem;
+  border-radius: 1.6rem;
+  background: #2b1a12;
+  border: 0.25rem solid #8a5530;
+}
+.host,
+.desk {
+  z-index: 2;
+}
+.bg #set {
+  display: block;
+}
+.bg .wnd,
+.bg #snow,
+.covered .scene,
+.covered #snow,
+.covered .lights,
+[data-m="rest"] .scene,
+[data-m="rest"] .lights,
+.bg #clip {
+  z-index: 1;
+  transform: translate(66rem, 12.4rem) scale(0.284);
+}
+#board {
+  left: 18.62%;
+  top: 11.55%;
+  width: 44.76%;
+  height: 45.56%;
+  border-radius: 1rem;
+  overflow: hidden;
+  z-index: 2;
+  display: none;
+}
+#board.on {
+  display: block;
+}
+#clip video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+/* Между песнями картинка гаснет вместе со звуком */
+#clip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.empty #clip::after,
+.swap #clip::after {
+  opacity: 1;
+}
+[data-m="clip"] #clip {
+  transform: none;
+  z-index: 4;
+  transition-delay: 0s;
+}
+/* У Сони свой телевизор: клип стоит точно в его экране */
+[data-m="rest"] #clip {
+  z-index: 4;
+  transform: translate(68.5rem, 20.6rem) scale(0.28);
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  background: #7a1730;
+  font-size: 2.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  padding: 2rem;
+  gap: 1rem;
+}
+.cover.on {
+  display: grid;
+}
+.cover small {
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.ic {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#card .ic {
+  width: 7rem;
+  height: 7rem;
+}
+#hello {
+  grid-template-columns: auto 1fr;
+  gap: 2.4rem;
+  text-align: left;
+  justify-items: start;
+  align-items: center;
+  align-content: center;
+}
+#hello div b {
+  display: block;
+  font-size: 3rem;
+  margin-bottom: 0.8rem;
+}
+#hello small {
+  display: block;
+}
+#hello.ready .qr {
+  display: none;
+}
+#hello.ready {
+  grid-template-columns: 1fr;
+  text-align: center;
+  justify-items: center;
+}
+.qr {
+  background: #fff;
+  border-radius: 0.6rem;
+  padding: 0.9rem;
+  line-height: 0;
+}
+.qr svg {
+  width: 15rem;
+  height: 15rem;
+}
+#code {
+  left: 2.2rem;
+  bottom: 2.2rem;
+  z-index: 10;
+  background: #050a16f2;
+  border-radius: 1rem;
+  padding: 1.4rem;
+  display: none;
+  font-size: 1.8rem;
+  text-align: center;
+}
+#code.on {
+  display: block;
+}
+#code .qr {
+  margin-bottom: 1rem;
+}
+#now {
+  left: 2.2rem;
+  bottom: 2.2rem;
+  z-index: 5;
+  max-width: 62rem;
+  transition: opacity 0.5s;
+  text-shadow: 0 0.1rem 0.5rem #000;
+}
+#now span,
+#now b,
+#now i {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#now span {
+  font-size: 1.5rem;
+  color: var(--gold);
+}
+#now b {
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+#now i {
+  font-style: normal;
+  font-size: 1.8rem;
+}
+/* Название песни внизу слева, как на музыкальных каналах */
+[data-m="clip"] #now {
+  left: 4rem;
+  bottom: 4rem;
+  z-index: 8;
+  overflow: hidden;
+  border-left: 0.45rem solid transparent;
+  transition:
+    border-color 0.4s 0.4s,
+    transform 0.4s;
+}
+[data-m="clip"] #now.show {
+  border-color: var(--gold);
+  transition-delay: 0s;
+}
+/* Внизу пошли слова песни: приподнимаемся над ними */
+.sung #now {
+  transform: translateY(-9.5rem);
+}
+[data-m="clip"] #now > div {
+  /* Плотная плашка: на светлом клипе тень под буквами обрезалась квадратами */
+  padding: 0.8rem 2rem 1rem 1.4rem;
+  background: #0b1c3af0;
+  border-radius: 0 0.9rem 0.9rem 0;
+  transform: translateX(-104%);
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.25, 1);
+  text-shadow: none;
+}
+[data-m="clip"] #now b {
+  font-size: 3.6rem;
+}
+[data-m="clip"] #now i {
+  font-size: 2.2rem;
+}
+[data-m="clip"] #now.show > div {
+  transform: none;
+}
+[data-m="rest"] #now,
+[data-m="menu"] #now,
+.idle #now,
+#tv.talk #now {
+  opacity: 0;
+}
+#sub {
+  left: 12%;
+  right: 12%;
+  bottom: 4.5rem;
+  text-align: center;
+  z-index: 8;
+  font-size: 2.7rem;
+  line-height: 1.62;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#sub span {
+  background: #050a16e6;
+  padding: 0.35rem 1.1rem;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  border-radius: 0.4rem;
+}
+.talk #sub {
+  opacity: 1;
+}
+[data-m="menu"] #sub {
+  left: 3%;
+  right: 34.5%;
+  bottom: 2.5rem;
+}
+#kar {
+  left: 4%;
+  right: 4%;
+  bottom: 3.6rem;
+  z-index: 6;
+  display: none;
+  text-align: center;
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow:
+    0 0 0.35rem #000,
+    0 0.2rem 0.9rem #000,
+    0 0 0.15rem #000;
+  transition: opacity 0.3s;
+}
+[data-m="clip"] #kar {
+  display: block;
+}
+.talk #kar {
+  opacity: 0;
+}
+#kar div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform-origin: 50% 100%;
+  text-wrap: balance;
+  transform: translateY(calc(var(--y, 0px) + 2.2rem)) scale(0.62);
+  opacity: 0;
+  color: var(--cream);
+  transition:
+    transform 0.5s cubic-bezier(0.3, 0.75, 0.25, 1),
+    opacity 0.4s;
+}
+#count {
+  left: 50%;
+  bottom: 14.5rem;
+  width: 9rem;
+  margin-left: -4.5rem;
+  z-index: 6;
+  text-align: center;
+  font-size: 8rem;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow:
+    0 0 0.4rem #000,
+    0 0.3rem 1.2rem #000;
+}
+#count.pop {
+  animation: pop 0.95s both;
+}
+@keyframes pop {
+  from {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  25% {
+    transform: none;
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+.talk #count {
+  visibility: hidden;
+}
+#kar .next {
+  transform: translateY(var(--y, 0px)) scale(0.68);
+  opacity: 0.85;
+}
+#kar .cur {
+  transform: translateY(var(--y, 0px));
+  opacity: 1;
+  color: var(--gold);
+}
+#kar .soon {
+  transform: translateY(var(--y, 0px));
+  opacity: 0.8;
+}
+#kar .past {
+  transform: translateY(calc(var(--y, 0px) - 3.4rem)) scale(0.9);
+  opacity: 0;
+}
+#rest {
+  inset: 0;
+  z-index: 3;
+  display: none;
+}
+#rest > *,
+#cat > *,
+#fire > * {
+  position: absolute;
+}
+/* Огонь и кошка: двигаются только целые маленькие слои, редкими шагами */
+#glow {
+  left: 22rem;
+  top: 16rem;
+  width: 54rem;
+  height: 42rem;
+  background: radial-gradient(closest-side, #ff9a3c73, #ff9a3c00);
+  animation: glow 1.7s steps(10) infinite alternate;
+}
+#fire {
+  left: 42.3rem;
+  top: 27.6rem;
+  width: 12.9rem;
+  height: 12.6rem;
+}
+#fire svg {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  animation: flame 0.9s steps(7) infinite alternate;
+}
+#fire svg + svg {
+  left: 18%;
+  width: 64%;
+  height: 74%;
+  animation: flame2 0.7s steps(6) infinite alternate;
+}
+#fire svg + svg + svg {
+  left: 33%;
+  width: 34%;
+  height: 44%;
+  animation: flame 0.55s steps(5) infinite alternate-reverse;
+}
+#cat {
+  left: 32rem;
+  top: 35.4rem;
+  width: 35rem;
+  height: 15rem;
+}
+#cat .body {
+  left: 1rem;
+  top: 0;
+  width: 34rem;
+  transform-origin: 50% 100%;
+  animation: breath 2.4s steps(24) infinite alternate;
+}
+#cat .paws {
+  left: 0.6rem;
+  top: 11.9rem;
+  width: 14.5rem;
+}
+#cat .head {
+  left: 0.2rem;
+  top: 2.1rem;
+  width: 13.4rem;
+  transform-origin: 50% 90%;
+  animation: nap 2.4s steps(16) infinite alternate;
+}
+#cat .tail {
+  left: 14.5rem;
+  top: 10.4rem;
+  width: 20rem;
+  transform-origin: 92% 20%;
+}
+.flick #cat .tail {
+  animation: flick 1.5s steps(24);
+}
+#cat .ear {
+  transform-origin: 60px 90px;
+}
+.twitch #cat .ear {
+  animation: twitch 0.6s steps(10);
+}
+#cat .wide-eye,
+.peek #cat .shut {
+  opacity: 0;
+}
+.peek #cat .wide-eye {
+  opacity: 1;
+}
+#cat b {
+  left: 11rem;
+  top: 1rem;
+  font-size: 2.4rem;
+  opacity: 0;
+  animation: zzz 5.4s steps(80) infinite;
+}
+#cat b + b {
+  animation-delay: 1.8s;
+}
+#cat b + b + b {
+  animation-delay: 3.6s;
+}
+.peek #cat b {
+  visibility: hidden;
+}
+@keyframes glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes flame {
+  from {
+    transform: scale(1, 0.86) skewX(-3deg);
+  }
+  to {
+    transform: scale(0.94, 1.05) skewX(3deg);
+  }
+}
+@keyframes flame2 {
+  from {
+    transform: scale(1, 1.05) skewX(4deg);
+  }
+  to {
+    transform: scale(1.05, 0.84) skewX(-3deg);
+  }
+}
+@keyframes breath {
+  from {
+    transform: scale(1, 0.97);
+  }
+  to {
+    transform: scale(1.008, 1.03);
+  }
+}
+@keyframes nap {
+  from {
+    transform: translateY(0.12rem);
+  }
+  to {
+    transform: translateY(-0.2rem) rotate(-0.8deg);
+  }
+}
+@keyframes flick {
+  25% {
+    transform: rotate(5deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes twitch {
+  30%,
+  80% {
+    transform: rotate(-12deg);
+  }
+  55% {
+    transform: none;
+  }
+}
+@keyframes zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 1.5rem) scale(0.6);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0;
+    transform: translate(3.5rem, -6rem) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+[data-m="rest"] #rest {
+  display: block;
+}
+/* Снег идёт только за окном */
+[data-m="rest"] #snow {
+  left: 6.1rem;
+  top: 11.1rem;
+  width: 19rem;
+  height: 17.2rem;
+  z-index: 4;
+}
+[data-m="rest"] #snow::after {
+  left: 9.15rem;
+}
+#live {
+  background: #050a16b8;
+  padding: 0.5rem 1.2rem 0.5rem 0.5rem;
+  border-radius: 0.5rem;
+  left: 9rem;
+  top: 3.6rem;
+  position: absolute;
+  font-size: 1.8rem;
+}
+#live b {
+  background: #c3222f;
+  padding: 0.3rem 0.9rem;
+  border-radius: 0.3rem;
+  margin-right: 0.8rem;
+}
+#menu {
+  left: 2.2%;
+  top: 5%;
+  width: 62.5%;
+  height: 90%;
+  background: #0b1c3af5;
+  border-radius: 1rem;
+  padding: 1.8rem 2rem;
+  display: none;
+  z-index: 3;
+}
+[data-m="menu"] #menu {
+  display: block;
+  animation: appear 0.25s;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+#menu h2 {
+  font-size: 2.7rem;
+  margin: 0 0 0.6rem;
+  line-height: 1.1;
+}
+#game {
+  left: 2.2%;
+  top: 5%;
+  width: 62.5%;
+  height: 90%;
+  background: #0b1c3af5;
+  border-radius: 1rem;
+  padding: 1.6rem 2.2rem;
+  display: none;
+  z-index: 3;
+}
+[data-m="game"] #game {
+  display: block;
+}
+#game header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+#game header b {
+  color: var(--gold);
+}
+#game header span {
+  background: #1d3866;
+  border-radius: 0.8rem;
+  padding: 0.4rem 1.2rem;
+  font-weight: 700;
+}
+#game p {
+  position: absolute;
+  left: 2.2rem;
+  right: 2.2rem;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+#ask {
+  top: 9rem;
+  font-size: 3.3rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+#game.big #ask {
+  top: 15rem;
+  font-size: 4.6rem;
+}
+#ans {
+  bottom: 13rem;
+  font-size: 3.8rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--gold);
+}
+#note {
+  bottom: 6.5rem;
+  font-size: 2.2rem;
+  line-height: 1.3;
+}
+#game.end #ask {
+  top: 17rem;
+  font-size: 6rem;
+  color: var(--gold);
+}
+#game footer {
+  position: absolute;
+  left: 2.2rem;
+  right: 2.2rem;
+  bottom: 1.4rem;
+  text-align: center;
+  font-size: 1.7rem;
+  white-space: pre;
+  color: #cbd8f0;
+}
+/* В игре с клипом он занимает доску, вопрос сжимается над ним, ответ под ним */
+[data-m="game"].film #clip {
+  z-index: 4;
+  transform: translate(9.95rem, 13.9rem) scale(0.467);
+}
+[data-m="game"] #clip {
+  transition: none;
+}
+[data-m="game"] #logo,
+[data-m="story"] #logo,
+[data-m="game"] #now,
+[data-m="story"] #now {
+  opacity: 0;
+}
+.film #ask,
+.film #game.big #ask {
+  top: 5.2rem;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+.film #ans {
+  bottom: 5.9rem;
+  font-size: 2.6rem;
+}
+.film #note {
+  bottom: 3.6rem;
+  font-size: 1.7rem;
+}
+[data-m="game"] #sub,
+[data-m="story"] #sub {
+  left: 3%;
+  right: 34.5%;
+  bottom: 6rem;
+}
+/* Субтитры ниже и шире, чтобы Соне не закрывало морду */
+[data-m="rest"] #sub {
+  left: 4%;
+  right: 4%;
+  bottom: 1.5rem;
+}
+.shown #sub {
+  display: none;
+}
+#tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 1rem;
+  height: calc(100% - 7.6rem);
+}
+/* Плитка похожа на канал: своя картинка, номер зелёным, как на старом телевизоре */
+.tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  padding: 0.6rem 1.1rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  color: #fff;
+  opacity: 0.9;
+}
+.tile > * {
+  position: relative;
+}
+.tile svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Подложка под название */
+.tile::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(#060d1f00, #060d1fe6 45%, #060d1ff7);
+}
+.tile.on::before {
+  height: 72%;
+}
+.tile b {
+  z-index: 2;
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+.tile span {
+  display: none;
+  z-index: 2;
+  margin-top: 0.3rem;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  color: #e3ebfa;
+}
+.tile i {
+  position: absolute;
+  z-index: 2;
+  top: 0.4rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.tile i {
+  right: 0.5rem;
+  min-width: 2.3rem;
+  text-align: center;
+  font-size: 1.7rem;
+  line-height: 2.1rem;
+  border-radius: 0.4rem;
+  background: #04120a;
+  color: #4dff7c;
+}
+.tile.on span {
+  display: block;
+}
+.tile.on {
+  opacity: 1;
+  transform: scale(1.05);
+  z-index: 2;
+  box-shadow: 0 0 0 0.42rem var(--gold);
+}
+/* Помехи, пока канал переключается */
+.tile u {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: -100%;
+  height: 300%;
+  opacity: 0;
+  background: repeating-linear-gradient(#fff 0 0.2rem, #111 0.2rem 0.5rem, #999 0.5rem 0.6rem, #333 0.6rem 1rem);
+}
+.tile.on u {
+  animation: tune 0.32s steps(5) both;
+}
+@keyframes tune {
+  from {
+    opacity: 0.85;
+    transform: translateY(-14%);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(20%);
+  }
+}
+#vol {
+  left: 50%;
+  top: 3rem;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: #050a16e6;
+  border-radius: 0.8rem;
+  padding: 0.9rem 1.4rem;
+  font-size: 1.8rem;
+  opacity: 0;
+  transition: opacity 0.25s;
+  display: flex;
+  align-items: center;
+}
+#vol.on {
+  opacity: 1;
+}
+#vol i {
+  display: block;
+  margin-left: 1rem;
+  width: 16rem;
+  height: 0.9rem;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--gold) var(--v), #3a4a6b var(--v));
+}
+#pause {
+  inset: 0;
+  display: none;
+  place-items: center;
+  font-size: 5rem;
+  font-weight: 700;
+  z-index: 7;
+  background: #050a1699;
+}
+.off #pause {
+  display: grid;
+}
+/* Подсказка плеера: что будет от второго нажатия, куда перемотали */
+#hud {
+  left: 50%;
+  top: 41%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: #050a16e6;
+  border-radius: 1rem;
+  padding: 1.1rem 2.2rem;
+  font-size: 2.8rem;
+  font-weight: 700;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#hud.on {
+  opacity: 1;
+}
+#panel {
+  left: 50%;
+  bottom: 4rem;
+  width: 52rem;
+  margin-left: -26rem;
+  z-index: 10;
+  background: #0b1c3a;
+  border-radius: 1.2rem;
+  padding: 1.6rem 2rem 1.8rem;
+  display: none;
+}
+#panel.on {
+  display: block;
+}
+#panel h2 {
+  margin: 0 0 1rem;
+  font-size: 2.2rem;
+}
+#panel div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 5rem;
+  padding: 0 1.6rem;
+  border-radius: 0.8rem;
+  font-size: 2.3rem;
+}
+#panel div.on {
+  background: var(--gold);
+  color: #241703;
+}
+#panel b {
+  font-variant-numeric: tabular-nums;
+}
+#warn {
+  left: 50%;
+  bottom: 2rem;
+  transform: translateX(-50%);
+  z-index: 12;
+  background: #fff3d9;
+  color: #241703;
+  border-radius: 0.6rem;
+  padding: 0.8rem 1.6rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  display: none;
+}
+#warn.on {
+  display: block;
+}
+#tv[data-m="tv"] {
+  background: #000;
+}
+/* Настроечная таблица ложится поверх, под ней всё замирает */
+#standby,
+#dial {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 40;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.7s,
+    visibility 0s 0.7s;
+}
+#tv[data-m="tv"] > #standby,
+#tv[data-m="tv"] > #dial {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.7s;
+}
+#tv[data-m="tv"] > :not(#standby):not(#dial) {
+  visibility: hidden !important;
+  transition: visibility 0s 0.7s !important;
+}
+/* Лицо: ничего не движется само, классы переключает tv.ts. Рот двигаем рывками, чтобы перерисовка была редкой */
+.eye,
+.mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.blink .eye {
+  transform: scaleY(0.08);
+}
+.pup {
+  transform: translate(var(--px, 0), var(--py, 0));
+}
+/* Думает: поднял брови и смотрит вверх */
+.think .pup {
+  transform: translate(5px, -6px);
+}
+.think .brows,
+.talk .brows,
+.hey .brows {
+  transform: translateY(-6px);
+}
+.mouth {
+  transform-origin: 50% 0;
+  transform: scaleY(0.12);
+}
+.open .mouth {
+  transform: scaleY(0.95);
+}
+.talk .host {
+  animation: nod 1.3s infinite alternate ease-in-out;
+}
+@keyframes nod {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+
+/* Под плитками меню */
+#extra {
+  position: absolute;
+  left: 2rem;
+  right: 2rem;
+  bottom: 1rem;
+  display: flex;
+}
+#extra button {
+  flex: 1;
+  border: 0;
+  border-radius: 0.8rem;
+  padding: 0.55rem 1rem;
+  background: #1d3866;
+  color: var(--cream);
+  font: inherit;
+  font-size: 1.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#extra button + button {
+  margin-left: 1rem;
+}
+#extra .on {
+  background: var(--gold);
+  color: #241703;
+}
+/* Картина в игре */
+#pic {
+  display: none;
+  position: absolute;
+  left: 4.5rem;
+  top: 5.6rem;
+  width: 53.5rem;
+  height: 30.1rem;
+  object-fit: cover;
+  border-radius: 0.6rem;
+}
+.art #pic {
+  display: block;
+}
+.art #game #ask {
+  top: 37.4rem;
+  font-size: 2.6rem;
+  line-height: 1.2;
+}
+.art #game.answer #ask {
+  display: none;
+}
+.art #game #ans {
+  top: 36.6rem;
+  bottom: auto;
+  font-size: 2.9rem;
+}
+.art #game #note {
+  bottom: 4.4rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+/* Передача */
+#story {
+  left: 2.2%;
+  top: 5%;
+  width: 62.5%;
+  height: 90%;
+  background: #0b1c3af5;
+  border-radius: 1rem;
+  padding: 1.6rem 2.6rem;
+  display: none;
+  z-index: 3;
+}
+[data-m="story"] #story {
+  display: flex;
+  flex-direction: column;
+}
+#story header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 2rem;
+}
+#story header b {
+  color: var(--gold);
+}
+#story h1 {
+  margin: auto 0 1.4rem;
+  font-size: 4rem;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+#story p {
+  margin: 0 0 auto;
+  font-size: 2.7rem;
+  line-height: 1.35;
+}
+#story.bare h1 {
+  margin-bottom: auto;
+}
+#story.big {
+  text-align: center;
+}
+#story.big h1 {
+  font-size: 6rem;
+  color: var(--gold);
+}
+#story.bare p {
+  display: none;
+}
+#story .note {
+  display: none;
+  background: #1d3866;
+  border-radius: 0.8rem;
+  padding: 0.7rem 1.4rem;
+  font-size: 2.1rem;
+  margin-bottom: 1rem;
+}
+#story .note.on {
+  display: block;
+}
+#story footer {
+  font-size: 1.7rem;
+  text-align: center;
+  white-space: pre;
+  color: #cbd8f0;
+}
+/* Урок: мультик в рамке, слова под ним */
+[data-m="story"].film #clip {
+  z-index: 4;
+  transform: translate(7.7rem, 7.6rem) scale(0.515);
+  transition: none;
+}
+#story.toon h1 {
+  margin: 30.6rem 0 0.4rem;
+  font-size: 2.9rem;
+}
+#story.toon p {
+  margin: 0;
+  font-size: 2.05rem;
+  line-height: 1.3;
+}
+#story.toon footer {
+  margin-top: auto;
+}
+/* Правила перед игрой: каждая строчка отдельно, внизу ворчит Аркадий */
+#game.rules #ask {
+  white-space: pre-line;
+  font-size: 2.7rem;
+  line-height: 1.75;
+  text-wrap: wrap;
+}
+/* Заставка рубрики */
+#emblem {
+  display: none;
+}
+#game.title {
+  background: radial-gradient(circle at 50% 42%, #2a78e8, #0b3f98 58%, #061d47);
+}
+#game.title header b {
+  visibility: hidden;
+}
+#game.title #emblem {
+  display: block;
+  position: absolute;
+  left: 2rem;
+  right: 2rem;
+  top: 6.5rem;
+  text-align: center;
+  animation: rubric 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+#emblem svg {
+  height: 18rem;
+}
+#emblem b {
+  display: block;
+  font-size: 5rem;
+  line-height: 1.1;
+  color: var(--gold);
+  margin-top: 1.4rem;
+}
+#game.title #ask {
+  top: auto;
+  bottom: 6.5rem;
+  font-size: 2.7rem;
+  line-height: 1.25;
+}
+@keyframes rubric {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* Исход вопроса: слово ведущему, ответ уже все прочитали */
+#game.react #ans,
+.art #game.react #ask {
+  display: none;
+}
+#game.react #note,
+.art #game.react #note {
+  top: auto;
+  bottom: 4.6rem;
+  font-size: 2.35rem;
+  line-height: 1.25;
+}
+.film #game.react #note {
+  bottom: 4.2rem;
+  font-size: 2.1rem;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "neurogonek",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build --logLevel warn",
+    "start": "bun server/index.ts",
+    "check": "vp check",
+    "test": "vp test run",
+    "test:e2e": "bun test/e2e.ts"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.11.1"
+  }
+}
