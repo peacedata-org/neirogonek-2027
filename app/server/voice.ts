@@ -21,7 +21,11 @@ export class Voice {
   /** Одну фразу одновременно просят разные комнаты: озвучиваем один раз */
   private busy = new Map<string, Promise<boolean>>();
 
-  constructor(private dir: string) {
+  /** kept: постоянные реплики, их озвучил заранее record.ts. Лежат бессрочно */
+  constructor(
+    private dir: string,
+    private kept = `${dir}/../phrases`,
+  ) {
     mkdirSync(dir, { recursive: true });
     this.sweep();
     setInterval(() => this.sweep(), 3600_000).unref();
@@ -33,11 +37,13 @@ export class Voice {
       if (Date.now() - statSync(`${this.dir}/${f}`).mtimeMs > KEEP) rmSync(`${this.dir}/${f}`);
   }
 
-  private file(name: string) {
-    return `${this.dir}/${name}.mp3`;
+  /** Где лежит запись. Ещё нет: сюда её и положим */
+  file(name: string) {
+    const ours = `${this.kept}/${name}.mp3`;
+    return existsSync(ours) ? ours : `${this.dir}/${name}.mp3`;
   }
 
-  private name(text: string) {
+  name(text: string) {
     return createHash("sha256")
       .update(`${NAME} ${TEMPO}\n${readable(text)}`)
       .digest("hex")

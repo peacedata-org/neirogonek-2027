@@ -1,19 +1,16 @@
 /** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
-import { type Entry, type FromServer, type Line, MOSCOW } from "../shared.ts";
+import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { Brain } from "./brain.ts";
-import { readJson } from "./files.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS } from "./hello.ts";
+import { library } from "./library.ts";
 import { Links } from "./links.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
-import { makeQuiz } from "./game.ts";
 import { type Client, Rooms } from "./rooms.ts";
 import { SEO } from "./seo.ts";
-import { loadSongs, loadTags } from "./songs.ts";
-import { tagsOf } from "./taste.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
@@ -21,7 +18,7 @@ const DATA = process.env.SHOW_DATA ?? `${import.meta.dir}/../../data`;
 const DIST = process.env.SHOW_DIST ?? `${import.meta.dir}/../dist`;
 const PORT = Number(process.env.SHOW_PORT ?? 2028);
 
-const songs = await loadSongs(DATA);
+const { songs, quiz } = await library(DATA);
 const list = songs.map(({ id, artist, title }) => ({ id, artist, title }));
 const secrets = Bun.file(`${DATA}/.env`);
 const env = Object.fromEntries(
@@ -32,26 +29,7 @@ const env = Object.fromEntries(
 );
 const voice = new Voice(`${DATA}/voice`);
 const links = new Links(`${DATA}/links`);
-const words = new Map<string, Line[]>();
-for (const { clip } of songs) {
-  const k = await readJson<{ status: string; lines?: Line[] }>(`${DATA}/karaoke/${clip}.json`);
-  if (k?.lines && k.status !== "none") words.set(clip, k.lines);
-}
-const tags = await loadTags();
-for (const s of songs) Object.assign(s, { tags: tagsOf(s, tags, words.get(s.clip)), adult: !!tags[s.id]?.adult });
-// Песни 18+ в игры не берём: играют и дети
-const rooms = new Rooms(
-  songs,
-  makeQuiz(
-    songs.filter((s) => !s.adult),
-    words,
-  ),
-  `${DATA}/rooms`,
-  new Brain(env),
-  voice,
-  links,
-  new Trivia(`${DATA}/show.db`),
-);
+const rooms = new Rooms(songs, quiz, `${DATA}/rooms`, new Brain(env), voice, links, new Trivia(`${DATA}/show.db`));
 const gate = new Gate(rooms.find);
 setInterval(() => gate.sweep(), 60_000).unref();
 /** Озвучиваем меню заранее, чтобы отвечал сразу. Голос просыпается дольше сайта, поэтому ждём его. */
@@ -187,7 +165,7 @@ const server = Bun.serve<Client>({
     }
     const said = /^\/voice\/([0-9a-f]{16})$/.exec(path);
     if (said) {
-      const file = `${DATA}/voice/${said[1]}.mp3`;
+      const file = voice.file(said[1]!);
       if (!existsSync(file)) return fail(404);
       return new Response(Bun.file(file), {
         headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
