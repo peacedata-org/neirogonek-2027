@@ -14,7 +14,7 @@ import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
-import { effect, sound } from "./sound.ts";
+import { effect, openSources, sound, source } from "./sound.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -211,6 +211,7 @@ function write(e: Element, text: string) {
   if (e.textContent !== text) e.textContent = text;
 }
 
+const ASK_SOUND = "Нажмите ОК на пульте телевизора, чтобы включить звук";
 function warn(text = "") {
   $("warn").textContent = text;
   $("warn").classList.toggle("on", !!text);
@@ -372,7 +373,7 @@ function run() {
       run();
       return warn("Нажмите на телевизор, чтобы включить звук");
     }
-    if (!inPhone) warn("Нажмите ОК на пульте телевизора, чтобы включить звук");
+    if (!inPhone) warn(ASK_SOUND);
   });
 }
 
@@ -427,7 +428,7 @@ async function load(p: View) {
 
 /** Сколько клип едет между кадром и полным экраном, столько же в tv.css */
 const MOVE = 900;
-const voice = new Audio();
+const voice = source();
 let talking: ReturnType<typeof setTimeout> | undefined;
 let covering: ReturnType<typeof setTimeout> | undefined;
 /** Ради ответа прерываем клип студией, а потом возвращаемся */
@@ -494,6 +495,10 @@ function speak() {
   talking = setTimeout(finishTalk, 40_000);
   voice.play().catch((e: Error) => {
     if (e.name === "AbortError") return;
+    if (e.name === "NotAllowedError" && !demo && !inPhone) {
+      blocked = true;
+      warn(ASK_SOUND);
+    }
     clearTimeout(talking);
     talking = setTimeout(finishTalk, 1800 + ((S && S.say) || "").length * 60);
   });
@@ -654,6 +659,7 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
   const was = moment.on;
   if (moment.show(p)) {
@@ -1106,6 +1112,11 @@ function unblock() {
   warn();
   if (eve.scene) video.muted = false;
   run();
+  // Аркадий начал без звука: повторяет ту же фразу
+  if (S?.voice && aside && tv.classList.contains("talk") && voice.paused && !frozen) {
+    clearTimeout(talking);
+    speak();
+  }
   return true;
 }
 /** «Назад» на многих телевизорах не клавиша, а «прошлая страница»: ушли бы с эфира посреди песни.
@@ -1119,6 +1130,7 @@ onpopstate = () => {
   dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
 };
 onclick = () => {
+  openSources(true);
   stay();
   moment.poke();
   eve.poke();
@@ -1151,6 +1163,7 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
+  openSources(true);
   stay();
   moment.poke();
   eve.poke();
