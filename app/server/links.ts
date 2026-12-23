@@ -1,4 +1,4 @@
-/** Клипы гостей по ссылке: качаем по одному, храним сутки, раздаём как свои. */
+/** Клипы гостей по ссылке: с каждой площадки качаем по одному, храним сутки, раздаём как свои. */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Line, Song } from "../shared.ts";
@@ -10,7 +10,10 @@ import { run } from "./spawn.ts";
 
 const DAY = 24 * 3600_000;
 const WAITING = 30;
-const DISK = 20e9;
+/** Больше не храним: на том же диске песни эфира и сама система */
+const DISK = 12e9;
+/** Места мало: клипы старше этого уступают новым */
+const STALE = 3 * 3600_000;
 const MINUTES = 20;
 const HEAVY = 250e6;
 const SECOND = 1000;
@@ -262,12 +265,38 @@ export async function block(dir: string, link: string) {
   return id;
 }
 
+/** Помощник: домашний компьютер. Площадки отказывают серверам чаще, чем домашнему интернету, а часть роликов открыта только в своей стране */
+export type Borrow = (link: string, folder: string, signal: AbortSignal) => Promise<Song>;
+/** Когда есть смысл попросить помощника. Удалённый или длинный ролик и дома такой же */
+const HOPE = new Set<Kind>(["bot", "geo", "other", "slow"]);
+
+/** Берёт у помощника готовый клип. Компьютер выключен: быстро узнаём об этом и не ждём. */
+export function borrowFrom(url: string): Borrow {
+  return async (link, folder, signal) => {
+    const get = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { signal, ...init });
+    await get("/robots.txt", { signal: AbortSignal.timeout(4 * SECOND) });
+    const asked = await get("/lend", { method: "POST", body: link, headers: { "X-Lend": "1" } });
+    if (!asked.ok) throw new Fail("other", `помощник ответил ${asked.status}`);
+    const got = (await asked.json()) as { song: Song } | { why: Kind; detail: string };
+    if ("why" in got) throw new Fail(got.why, `у помощника: ${got.detail}`);
+    const { song } = got;
+    const clip = await get(`/clip/${song.clip}`);
+    if (!clip.ok || !(await Bun.write(`${folder}/ready.mp4`, clip))) throw new Fail("other", "помощник не отдал файл");
+    if (song.words) writeJson(`${folder}/words.json`, await (await get(`/words/${song.clip}`)).json());
+    signal.throwIfAborted();
+    writeJson(`${folder}/song.json`, song);
+    return song;
+  };
+}
+
 type Job = { done: Promise<Song>; stage: Stage; listeners: Set<(stage: Stage) => void> };
+/** Площадка по ссылке: у каждой своя очередь */
+const place = (link: string) => (URL.canParse(link) ? new URL(link).hostname : "");
 const youtube = (link: string) => link.startsWith("https://www.youtube.com/");
 
 export class Links {
   private jobs = new Map<string, Job>();
-  private line: Promise<unknown> = Promise.resolve();
+  private lines = new Map<string, Promise<unknown>>();
   private waiting = 0;
   /** До какого времени не трогаем YouTube */
   private robot = 0;
@@ -278,6 +307,8 @@ export class Links {
     private get: Download = download,
     private pause = 5000,
     times: Partial<typeof TIMES> = {},
+    private borrow?: Borrow,
+    private disk = DISK,
   ) {
     this.times = { ...TIMES, ...times };
     mkdirSync(dir, { recursive: true });
@@ -297,13 +328,19 @@ export class Links {
     }
   }
 
+  /** Места нет совсем. Сначала прощаемся со старыми клипами: они уже отыграли */
   private get full() {
-    let size = 0;
-    for (const id of readdirSync(this.dir)) {
-      const file = `${this.dir}/${id}/ready.mp4`;
-      if (existsSync(file)) size += statSync(file).size;
+    const files = readdirSync(this.dir).flatMap((id) => {
+      const file = statSync(`${this.dir}/${id}/ready.mp4`, { throwIfNoEntry: false });
+      return file && !this.jobs.has(id) ? [{ id, size: file.size, at: file.mtimeMs }] : [];
+    });
+    let size = files.reduce((sum, f) => sum + f.size, 0);
+    for (const f of files.sort((a, b) => a.at - b.at)) {
+      if (size <= this.disk || Date.now() - f.at < STALE) break;
+      rmSync(`${this.dir}/${f.id}`, { recursive: true, force: true });
+      size -= f.size;
     }
-    return size > DISK;
+    return size > this.disk;
   }
 
   /** Файл клипа или слов, если он ещё живой. */
@@ -332,7 +369,7 @@ export class Links {
   }
 
   private notRobot(link: string) {
-    if (youtube(link) && Date.now() < this.robot) throw new Fail("bot", "недавно уже отказал");
+    if (!this.borrow && youtube(link) && Date.now() < this.robot) throw new Fail("bot", "недавно уже отказал");
   }
 
   private enqueue(link: string, id: string) {
@@ -350,13 +387,14 @@ export class Links {
         late = true;
         reject(new Fail("queue", "не дождался очереди"));
       }, this.times.queue);
-      // Площадки не любят, когда качают подряд: по одному и с передышкой
-      this.line = this.line.then(async () => {
+      // Площадки не любят, когда качают подряд: с каждой по одному и с передышкой
+      const line = (this.lines.get(place(link)) ?? Promise.resolve()).then(async () => {
         if (late) return;
         clearTimeout(timer);
         await this.fetch(link, id, report).then(resolve, reject);
         await Bun.sleep(this.pause);
       });
+      this.lines.set(place(link), line);
     });
     const over = () => {
       this.waiting--;
@@ -364,6 +402,33 @@ export class Links {
     };
     job.done.then(over, over);
     return job;
+  }
+
+  /** Качаем сами, а если площадка отказала серверу, просим помощника */
+  private async make(link: string, id: string, temp: string, signal: AbortSignal, report: (stage: Stage) => void) {
+    let why: unknown = new Fail("bot", "недавно уже отказал");
+    if (!this.borrow || !youtube(link) || Date.now() >= this.robot)
+      try {
+        const info = await this.get(link, temp, signal, report);
+        signal.throwIfAborted();
+        report("prep");
+        return await finish(temp, info, id, signal);
+      } catch (e) {
+        why = e;
+        if (!this.borrow || signal.aborted || (e instanceof Fail && !HOPE.has(e.kind))) throw e;
+        if (e instanceof Fail && e.kind === "bot" && youtube(link)) this.robot = Date.now() + this.times.robot;
+      }
+    try {
+      for (const f of readdirSync(temp)) rmSync(`${temp}/${f}`);
+      report("load");
+      const song = await this.borrow(link, temp, signal);
+      console.log("Выручил домашний компьютер:", link);
+      return song;
+    } catch (e) {
+      console.log("Помощник не выручил:", link, e instanceof Error ? e.message : e);
+      // Гостю важнее первая причина: про помощника он не знает
+      throw why;
+    }
   }
 
   private async fetch(link: string, id: string, report: (stage: Stage) => void): Promise<Song> {
@@ -384,11 +449,10 @@ export class Links {
     const work = async () => {
       rmSync(temp, { recursive: true, force: true });
       mkdirSync(temp, { recursive: true });
-      const info = await this.get(link, temp, stop.signal, (stage) => slow || report(stage));
-      stop.signal.throwIfAborted();
-      clearTimeout(patience);
-      report("prep");
-      const song = await finish(temp, info, id, stop.signal);
+      const song = await this.make(link, id, temp, stop.signal, (stage) => {
+        if (stage === "prep") clearTimeout(patience);
+        if (!slow || stage === "prep") report(stage);
+      });
       for (const f of readdirSync(temp)) if (f.startsWith("clip.") || f === "info.json") rmSync(`${temp}/${f}`);
       rmSync(folder, { recursive: true, force: true });
       renameSync(temp, folder);
