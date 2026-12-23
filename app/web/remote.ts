@@ -1,10 +1,11 @@
-import type { Asked, Brief, Entry, Fact, Own, PartName, Pill, Tuning, View } from "../shared.ts";
+import type { Asked, Brief, Entry, Fact, Own, PartName, Tuning, View } from "../shared.ts";
 import { $, all, icon } from "./dom.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
 import { midnightOn, mount as mountMidnight } from "./parts/midnight.ts";
+import { moodArt, MOODS } from "./moods.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
@@ -246,102 +247,55 @@ function drawFacts(facts: Fact[]) {
 }
 $("forget").onclick = () => confirm("Аркадий забудет всё об этой компании?") && forget("all");
 
-// Настрой плейлист
+// Настроение
 
-type Row = { row: HTMLElement; pill: HTMLElement; sides: HTMLButtonElement[]; want: number };
-const pills = new Map<string, Row>();
-const GROUPS: Record<string, string> = { язык: "Язык", жанр: "Жанры", годы: "Годы" };
-
-function want(key: string, to: number) {
-  const r = pills.get(key)!;
-  if (r.want === to) return place(r);
-  place(r, to);
-  act("want", `${to > 0 ? "+" : to < 0 ? "-" : "0"}${key}`);
-}
-function place(r: Row, to = r.want) {
-  r.want = to;
-  r.row.dataset.want = String(to);
-  r.pill.style.transform = "";
-  r.sides[0]!.ariaPressed = String(to < 0);
-  r.sides[1]!.ariaPressed = String(to > 0);
-}
-function makePill(p: Pill): Row {
-  const row = document.createElement("div");
-  row.className = "pill";
-  const side = (k: number, label: string, path: string) => {
-    const b = button(`${label}: ${p.name}`, () => want(p.key, r.want === k ? 0 : k));
-    b.innerHTML = icon(path);
-    return b;
-  };
-  const no = side(-1, "Не надо", "M6 6l12 12M18 6L6 18");
-  const yes = side(1, "Хочу", "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z");
-  const pill = document.createElement("div");
-  pill.textContent = p.name;
-  const r: Row = { row, pill, sides: [no, yes], want: 0 };
-  let from: number | null = null;
-  let dx = 0;
-  pill.onpointerdown = (e) => {
-    from = e.clientX;
-    dx = 0;
-    pill.setPointerCapture(e.pointerId);
-    pill.classList.add("drag");
-  };
-  pill.onpointermove = (e) => {
-    if (from === null) return;
-    dx = e.clientX - from;
-    pill.style.transform = `translateX(calc(${r.want} * var(--far) + ${dx}px))`;
-  };
-  pill.onpointerup = () => {
-    if (from === null) return;
-    from = null;
-    pill.classList.remove("drag");
-    // Короткого взмаха хватает; нажатие без движения возвращает в середину
-    const step = Math.abs(dx) < 8 ? -r.want : Math.abs(dx) < 28 ? 0 : Math.sign(dx);
-    want(p.key, Math.max(-1, Math.min(1, r.want + step)));
-  };
-  pill.onpointercancel = () => {
-    from = null;
-    pill.classList.remove("drag");
-    place(r);
-  };
-  row.append(no, pill, yes);
-  return r;
-}
+const want = (key: string, to: number) => act("want", `${to > 0 ? "+" : to < 0 ? "-" : "0"}${key}`);
+const moods = new Map<string, HTMLButtonElement>();
+/** Их любят не все: можно и выбрать, и запретить */
+const LOUD = ["настр:рок", "настр:рэп"];
 function drawTuning(t?: Tuning) {
   $("tune").hidden = !t?.pills.length || !$("taste").hidden;
   if (!t) return;
-  // Спрятанные 18+ считаем отдельно, иначе непонятно, куда делись песни, когда ничего не выбрано
-  const hidden = t.adult.on ? 0 : t.adult.count;
-  const open = t.total - hidden;
-  const songs = t.fit === open ? `Песен: ${open}` : `Подходит ${t.fit} из ${open}`;
-  const note = hidden ? `${songs}. Ещё ${hidden} скрыто: 18+` : songs;
-  $("adult").hidden = !t.adult.count;
-  press("#adult", t.adult.on);
-  $("tune").querySelector("small")!.textContent = note;
-  $("tuned").lastElementChild!.textContent = note;
-  if (t.pills.some((p) => !pills.has(p.key))) {
-    pills.clear();
-    const all: HTMLElement[] = [];
-    let group = "";
-    for (const p of t.pills) {
-      const g = GROUPS[p.key.split(":")[0]!]!;
-      if (g !== group) {
-        const h = document.createElement("h2");
-        h.className = "mem";
-        h.textContent = group = g;
-        all.push(h);
-      }
-      const r = makePill(p);
-      pills.set(p.key, r);
-      all.push(r.row);
+  const at = Object.fromEntries(t.pills.map((p) => [p.key, p]));
+  const list = t.pills.filter((p) => p.key.startsWith("настр:"));
+  if (moods.size !== list.length) {
+    moods.clear();
+    for (const p of list) {
+      const b = button(p.name, () => want(p.key, b.ariaPressed === "true" ? 0 : 1));
+      const [title = p.name, note = ""] = MOODS[p.key] ?? [];
+      b.innerHTML = `${moodArt(p.key)}<b></b><small></small><i></i>`;
+      b.children[1]!.textContent = title;
+      b.children[2]!.textContent = note;
+      b.removeAttribute("aria-label");
+      moods.set(p.key, b);
     }
-    $("pills").replaceChildren(...all);
+    $("moods").replaceChildren(...moods.values());
   }
-  for (const p of t.pills) {
-    const r = pills.get(p.key)!;
-    if (!r.pill.classList.contains("drag")) place(r, p.want);
+  for (const p of list) {
+    const b = moods.get(p.key)!;
+    b.ariaPressed = String(p.want > 0);
+    b.classList.toggle("no", p.want < 0 || !p.count);
+    b.lastElementChild!.textContent =
+      p.want < 0 ? "не ставим" : p.late > p.count ? `${p.count} и ещё ${p.late} в 18+` : String(p.count);
   }
+  const ru = (at["язык:ru"]?.want ?? 0) - (at["язык:other"]?.want ?? 0);
+  for (const b of all("#lang button")) b.ariaPressed = String(Number(b.dataset.x) === Math.sign(ru));
+  for (const key of LOUD) press(`[data-no="${key}"]`, (at[key]?.want ?? 0) < 0);
+  press("#adult", t.adult.on);
+  $("adult").hidden = !t.adult.count;
+  const chosen = list.filter((p) => p.want > 0).map((p) => p.name);
+  const songs = t.fit ? `Песен: ${t.fit}` : "Таких песен нет, играем всё подряд";
+  const few = t.fit > 0 && t.fit < 15 ? ", будут повторяться" : "";
+  $("tune").querySelector("small")!.textContent = `${chosen.join(", ") || "Всего понемногу"}. ${songs}`;
+  $("tuned").lastElementChild!.textContent = songs + few;
 }
+for (const b of all("#lang button"))
+  b.onclick = () => {
+    const x = Number(b.dataset.x);
+    want("язык:ru", x > 0 ? 1 : 0);
+    want("язык:other", x < 0 ? 1 : 0);
+  };
+for (const b of all("[data-no]")) b.onclick = () => want(b.dataset.no!, b.ariaPressed === "true" ? 0 : -1);
 function tuneOpen(on: boolean) {
   $("taste").hidden = !on;
   $("tune").hidden = on;

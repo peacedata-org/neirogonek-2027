@@ -19,13 +19,13 @@ export type Song = Brief & {
   gain: number;
   /** Вместо клипа неподвижная картинка */
   still?: boolean;
-  /** Таблетки, под которые песня подходит: язык, жанры, годы */
+  /** Под что песня подходит: язык и настроения */
   tags?: string[];
   /** Не для детских ушей */
   adult?: boolean;
 };
-/** Таблетка настройки: 1 хочу, -1 не надо, 0 всё равно */
-export type Pill = { key: string; name: string; count: number; want: number };
+/** Карточка настройки. late: сколько ещё прибавят песни 18+. want: 1 хочу, -1 не надо, 0 всё равно */
+export type Pill = { key: string; name: string; count: number; late: number; want: number };
 /** Сколько песен осталось после настройки */
 export type Tuning = {
   pills: Pill[];

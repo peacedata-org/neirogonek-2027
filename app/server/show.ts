@@ -1,7 +1,7 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { HELLOS } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
-import { ADULT, fits, loved, type Taste, tuning } from "./taste.ts";
+import { ADULT, fits, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type { Command, Mode, MomentKind, Report, Slide, Song, State, StoryName, Tile, View } from "../shared.ts";
@@ -148,7 +148,7 @@ export class Show {
       head = head.filter((id) => !this.fits(id));
     }
     if (!good.length) return;
-    const songs = good.map((id) => this.songs.get(id)!).map((x) => ({ ...x, must: x.must || loved(x, s.taste) }));
+    const songs = good.map((id) => this.songs.get(id)!);
     const rest = tail.filter((id) => !this.fits(id));
     s.order = [...head, ...now, ...makeOrder(songs, this.random), ...rest];
     s.i = head.length;

@@ -77,20 +77,19 @@ try {
   await r.screenshot({ path: `${shots}/guests.png` });
   await r.locator('[data-t="music"]').click();
   await r.locator("#tune").click();
-  const pill = r.locator(".pill > div", { hasText: "Русские" });
-  const box = (await pill.boundingBox())!;
-  await r.mouse.move(box.x + 80, box.y + 20);
-  await r.mouse.down();
-  await r.mouse.move(box.x + 150, box.y + 20, { steps: 4 });
-  await r.mouse.up();
-  await r.getByLabel("Не надо: Иностранные").click();
-  await r.getByLabel("Хочу: Рок").click();
+  await r.locator("#moods button", { hasText: "Танцы" }).click();
+  await r.locator("#moods button", { hasText: "Поём хором" }).click();
+  await r.locator("#lang button", { hasText: "Русские" }).click();
+  await r.locator("[data-no='настр:рок']").click();
   await r.waitForTimeout(400);
   await r.screenshot({ path: `${shots}/tune.png` });
   const taste = async () =>
     ((await Bun.file(`${data}/rooms/${room}.json`).json()) as { taste: Record<string, number> }).taste;
   const now = await taste();
-  check("таблетка бросается пальцем и ставится кнопкой", now["язык:ru"] === 1 && now["язык:other"] === -1);
+  check(
+    "настроения, язык и запрет выбираются",
+    now["настр:танцы"] === 1 && now["настр:хором"] === 1 && now["язык:ru"] === 1 && now["настр:рок"] === -1,
+  );
   await r.locator("#tuned").click();
   await r.screenshot({ path: `${shots}/tuned.png` });
   await r.locator("#tune").click();
