@@ -11,6 +11,8 @@ export type Stop = {
   player?: boolean;
   /** Меняет эфир у всех. Гостю, пришедшему посреди вечера, такое не предлагаем */
   loud?: boolean;
+  /** Нажимать не обязательно: показали, рассказали, «Понятно» */
+  look?: boolean;
   /** На лендинге этой кнопки нет */
   real?: boolean;
   /** Получилось. Засчитываем, даже если гость забежал вперёд */
@@ -56,7 +58,7 @@ export const TOUR: Stop[] = [
   screen(go("clip"), "«Клип»: и снова песни", (p, old) => old.mode === "tv" && p.mode === "clip"),
   screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, real),
   screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, real),
-  { at: ".dock [data-t=music]", text: "Вкладка «Эфир»: здесь все песни", here: shown("music") },
+  { at: ".dock [data-t=music]", text: "«Музыка»: все песни и очередь", here: shown("music") },
   {
     at: "#lists [data-l=all]",
     text: "Откройте «Все песни»",
@@ -69,17 +71,27 @@ export const TOUR: Stop[] = [
     page: "music",
     done: (p, old) => p.q > old.q,
   },
-  { at: ".dock [data-t=guests]", text: "«Гости»: имена, миссии, свои вопросы", here: shown("guests") },
-  { at: ".dock [data-t=home]", text: "«Главная»: всё сразу под рукой", here: shown("home") },
+  { at: ".dock [data-t=guests]", text: "«Гости»: всё про вашу компанию", here: shown("guests") },
+  {
+    at: "#party .add",
+    text: "Впишите всех за столом: по именам раздаются миссии и награды",
+    page: "guests",
+    look: true,
+  },
+  { at: "#news form", text: "Ваша новость: Аркадий объявит её в эфире", page: "guests", look: true },
+  { at: "#own", text: "Вопросы о своих: из них выйдет игра про вас", page: "guests", look: true },
+  { at: ".dock [data-t=home]", text: "«Игры»: здесь игры и передачи", here: shown("home") },
+  { at: "#plays", text: "Нажали на плитку, и она уже на телевизоре", page: "home", look: true },
   {
     at: "#home .w[data-open=host]",
     text: "«Аркадий»: спросите его о чём угодно",
     page: "home",
     here: shown("host"),
   },
+  { at: ".dock [data-t=more]", text: "«Ещё»: ролики, код вечера, связь с нами", here: shown("more") },
 ];
 
-const TABS: Record<string, string> = { screen: "Пульт", music: "Эфир", home: "Главная" };
+const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", guests: "Гости" };
 /** Куда показать прямо сейчас: гость мог уйти на другую вкладку, в игру или поставить паузу */
 export function aimAt(stop: Stop, p: View): { at: string; text: string } {
   if (stop.page && $(stop.page).hidden) {

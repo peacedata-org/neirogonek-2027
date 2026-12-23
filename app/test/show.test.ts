@@ -441,13 +441,20 @@ describe("урок", () => {
 });
 
 describe("меню", () => {
+  it("телефон запускает плитку сразу, даже до начала эфира", () => {
+    const s = start();
+    s.do({ a: "tile", x: 8 });
+    expect([s.s.on, s.s.mode, s.s.story?.name]).toEqual([true, "story", "awards"]);
+    expect(s.do({ a: "tile", x: 99 })).toBe(false);
+    expect(s.do({ a: "tile" })).toBe(false);
+  });
   it("ходит по плиткам и возвращается туда, откуда пришли", () => {
     const s = start();
     s.do({ a: "ok" });
     s.do({ a: "go", x: "rest" });
     s.do({ a: "menu" });
     expect(s.s.mode).toBe("menu");
-    // Вверх с верхнего ряда и вниз с нижнего: «Как это работает» и «Переподключить пульт»
+    // Вверх с верхнего ряда и вниз с нижнего: «Как это работает», «Переподключить пульт», «На весь экран»
     s.do({ a: "up" });
     expect(s.s.sel).toBe(TILES.length);
     expect(s.do({ a: "left" })).toBe(false);
@@ -455,12 +462,19 @@ describe("меню", () => {
     expect(s.s.sel).toBe(TILES.length + 1);
     s.do({ a: "ok" });
     expect(s.s.qr).toBe(true);
+    s.do({ a: "back" });
+    expect([s.s.qr, s.s.mode]).toEqual([false, "menu"]);
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(TILES.length - 1);
-    s.do({ a: "down" });
-    s.do({ a: "left" });
+    expect(s.s.sel).toBe(TILES.length - 2);
     s.do({ a: "down" });
     s.do({ a: "right" });
+    expect(s.s.sel).toBe(TILES.length + 2);
+    expect(s.do({ a: "right" })).toBe(false);
+    s.do({ a: "ok" });
+    expect(s.s.wide).toBe(1);
+    s.do({ a: "left" });
+    s.do({ a: "down" });
+    expect(s.s.sel).toBe(1);
     s.do({ a: "ok" });
     expect([s.s.mode, s.s.card]).toEqual(["studio", 1]);
     s.do({ a: "back" });

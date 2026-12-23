@@ -15,13 +15,19 @@ const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** Идёт за рукой. Возвращает тексты шагов */
 async function walk(page: Page, at: Page | Frame, snap: string) {
   const path: string[] = [];
-  const end = Date.now() + 50_000;
+  const end = Date.now() + 60_000;
   while (Date.now() < end) {
     const text = (await at.locator("#lesson b").innerText()).trim();
     if (text.startsWith("Теперь вечер")) return path;
     if (path.at(-1) !== text) {
       path.push(text);
       if ([1, 7, 21].includes(path.length)) await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
+    }
+    const got = at.locator("#got");
+    if (await got.isVisible()) {
+      await got.click();
+      await wait(300);
+      continue;
     }
     const aim = at.locator(".aim");
     if (!(await aim.count())) {
@@ -65,17 +71,18 @@ async function home() {
   };
   const first = await phone();
   const path = await walk(first, first, "phone");
-  check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 24);
+  check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 29);
   await first.reload();
   await wait(1200);
   check("второй раз сам не начинается", await first.locator("#lesson").isHidden());
   // Гость посреди вечера: ему не предлагаем то, что мешает остальным
   const guest = await phone();
-  check("гостю короткий туториал", (await guest.locator("#lesson strong").innerText()) === "Кнопка 1 из 6");
+  check("гостю короткий туториал", (await guest.locator("#lesson strong").innerText()) === "Кнопка 1 из 11");
   await guest.screenshot({ path: `${shots}/tour-guest.png` });
-  await guest.locator("#lesson button").click();
+  await guest.locator("#lesson button:last-child").click();
   check("«Пропустить туториал» убирает его", await guest.locator("#lesson").isHidden());
   check("и руку", await guest.locator("#hand").isHidden());
+  await guest.locator(".dock [data-t=more]").click();
   await guest.locator("#teach").click();
   await guest.locator("#tour").click();
   check("можно пройти заново", (await guest.locator("#lesson strong").innerText()).startsWith("Кнопка"));
@@ -89,7 +96,7 @@ async function site() {
   const frame = page.frames().find((f) => f.url().endsWith("/remote"))!;
   await frame.locator("#lesson.now").waitFor();
   const path = await walk(page, frame, "site");
-  check(`сайт: пройдены все кнопки (${path.length})`, path.length >= 20);
+  check(`сайт: пройдены все кнопки (${path.length})`, path.length >= 25);
   check("память гостя не тронута", (await page.evaluate(() => localStorage.getItem("taught"))) === null);
 }
 await Promise.all([home(), site()].map((x) => x.catch((e: Error) => check(e.message.split("\n")[0]!, false))));

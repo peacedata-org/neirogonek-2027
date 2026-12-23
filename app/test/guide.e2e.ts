@@ -27,8 +27,9 @@ try {
   await tv.screenshot({ path: `${shots}/guide-hello.png` });
   check("на стартовом экране предлагают урок", await tv.locator("#first").isVisible());
 
-  await phone.locator("#lesson button").click(); // туториал проверяет tour.e2e.ts
+  await phone.locator("#lesson button:last-child").click(); // туториал проверяет tour.e2e.ts
   // Телефон: ролики и текст
+  await phone.locator(".dock [data-t=more]").click();
   await phone.locator("#teach").click();
   await wait(900);
   await phone.screenshot({ path: `${shots}/guide-phone.png` });
@@ -78,10 +79,24 @@ try {
   await wait(500);
   check("урок есть в меню", await tv.locator("#learn.on").isVisible());
   await tv.screenshot({ path: `${shots}/guide-menu.png` });
+  // Весь экран: третья кнопка, работает туда и обратно
+  const full = () => tv.evaluate(() => [!!document.fullscreenElement, document.querySelector("#wide")!.textContent]);
+  if ((await full())[0]) await tv.evaluate(() => document.exitFullscreen());
+  await tv.keyboard.press("ArrowRight");
+  await tv.keyboard.press("ArrowRight");
+  await wait(300);
+  await tv.keyboard.press("Enter");
+  await wait(700);
+  const inside = await full();
+  check(`на весь экран (${inside[1]})`, inside[0] === true && String(inside[1]).startsWith("Выйти"));
+  await tv.screenshot({ path: `${shots}/guide-wide.png` });
+  await tv.keyboard.press("Enter");
+  await wait(700);
+  check("и обратно", (await full())[0] === false);
   await tv.keyboard.press("Escape");
 
   // «Попробовать»: рука ведёт по кнопкам
-  await phone.locator(".dock [data-t=home]").click();
+  await phone.locator(".dock [data-t=more]").click();
   await phone.locator("#teach").click();
   await phone.locator("#learn article button").nth(4).click();
   await wait(700);

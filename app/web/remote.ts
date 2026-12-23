@@ -1,5 +1,6 @@
 import type { Asked, Brief, Entry, Fact, Own, PartName, Pill, Tuning, View } from "../shared.ts";
 import { $, all, icon } from "./dom.ts";
+import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
@@ -7,6 +8,7 @@ import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
 import { aimAt, type Stop, TOUR } from "./tour.ts";
+import { TILES } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
 
 type Tab = "up" | "all" | "hist";
@@ -137,27 +139,14 @@ for (const b of all("#who button")) {
   b.onclick = (e) => e.detail || give();
 }
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
-const PAGES = ["home", "music", "screen", "guests", "host", "learn"];
+const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn"];
 function open(page: string) {
   for (const p of PAGES) $(p).hidden = p !== page;
   for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
   scrollTo(0, 0);
 }
 for (const b of all("[data-t]")) b.onclick = () => open(b.dataset.t!);
-/** Часть вкладки «Гости». Пока гостей не вписали, миссий и премии нет: показываем начало. */
-function section(selector: string) {
-  open("guests");
-  const e = document.querySelector<HTMLElement>(selector)!;
-  if (!e.hidden) e.scrollIntoView();
-}
 const OPEN: Record<string, () => void> = {
-  games() {
-    if (S?.mode !== "menu" && S?.mode !== "game") act("go", S?.game ? "game" : "menu");
-    open("screen");
-  },
-  rest() {
-    act("go", "rest");
-  },
   find() {
     open("music");
     document.querySelector<HTMLElement>("[data-l=all]")!.click();
@@ -169,13 +158,6 @@ const OPEN: Record<string, () => void> = {
     $("link").scrollIntoView({ block: "center" });
     $("link").querySelector("input")!.focus();
   },
-  karaoke() {
-    if (!S?.kar) act("kar");
-    act("go", "clip");
-  },
-  news: () => section("#news"),
-  missions: () => section("#party .spy"),
-  gala: () => section("#party .gala"),
   toast() {
     open("host");
     ask("Скажи тост для нашей компании.");
@@ -592,7 +574,8 @@ function status(p: View) {
   if (p.mode === "tv") return "Эфир ждёт";
   if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
   if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
-  if (p.mode === "game") return "Идёт игра, эфир ждёт";
+  if (p.mode === "game") return "Идёт игра, песня на паузе";
+  if (p.mode === "story" && p.story?.name === "guide") return "Идёт урок, песня на паузе";
   if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
   if (p.intro) return "Аркадий объявляет";
   return p.paused ? "Пауза" : "Сейчас играет";
@@ -602,40 +585,33 @@ const word = (n: number, one: string, few: string, many: string) => {
   if (t > 10 && t < 15) return many;
   return n % 10 === 1 ? one : n % 10 > 1 && n % 10 < 5 ? few : many;
 };
-const HEART = "M12 20.500S3 15 3 8.800A4.800 4.800 0 0 1 12 6.500a4.800 4.800 0 0 1 9 2.300C21 15 12 20.500 12 20.500z";
 let fresh: ReturnType<typeof setTimeout> | undefined;
-function drawHome(p: View) {
-  const state = $("home").querySelector(".state p")!;
-  state.children[0]!.textContent = p.on ? p.song.title : "Нажмите «Поехали»";
-  state.children[1]!.textContent = p.on ? p.song.artist || "Сейчас в эфире" : "И на телевизоре начнётся эфир";
-  $("calm").hidden = !p.on;
-  $("start").textContent = p.on ? "Пульт" : "Поехали";
-  $("start").classList.toggle("first", !p.on);
-  $("start").parentElement!.classList.toggle("one", !p.on);
-  document.querySelector(".ok")!.classList.toggle("first", !p.on);
-  $("count").textContent = `${songs.size} ${word(songs.size, "песня", "песни", "песен")}`;
-  const g = p.game;
-  $("score").textContent = g ? `${g.score[0]} : ${g.score[1]}` : "";
-  $("soon").replaceChildren(
-    ...p.next.slice(0, 2).map((s, k) => {
-      const b = button(`Включить сейчас: ${name(s)}`, () => act("playNow", s.id));
-      b.innerHTML = `<span class="sq"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></span><p><b></b><small></small></p><small>${k ? "потом" : "следующая"}</small>`;
-      b.querySelector("b")!.textContent = s.title;
-      b.querySelector("p small")!.textContent = s.artist;
-      return b;
-    }),
-  );
-}
-$("home")
-  .querySelector(".more")!
-  .addEventListener("scroll", (e) => {
-    const row = e.target as HTMLElement;
-    const end = row.scrollLeft > (row.scrollWidth - row.clientWidth) / 2;
-    $("home").querySelector(".dots .on")?.classList.remove("on");
-    $("home").querySelectorAll(".dots i")[end ? 1 : 0]!.classList.add("on");
+/** Плитки те же, что в меню телевизора. Нажали, и передача пошла: стрелки не нужны */
+function channel(root: string, k: number) {
+  const tile = TILES[k]!;
+  const b = button(`${tile.name}: ${tile.about}`, () => {
+    const g = S?.mode === "game" && S.game?.phase !== "end" ? S.game : null;
+    if (g && !confirm(`Закончить «${g.kind}» и включить «${tile.name}»?`)) return;
+    act("tile", k);
+    if (tile.action === "karaoke") open("screen");
   });
+  b.innerHTML = `<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${CHANNELS[k]!.art}</svg><b></b><small></small>`;
+  b.querySelector("b")!.textContent = tile.name;
+  b.querySelector("small")!.textContent = tile.about;
+  $(root).append(b);
+}
+// Стола заказов тут нет: песни живут во вкладке «Музыка»
+TILES.forEach((x, k) => x.action !== "orders" && channel(x.game ? "plays" : "shows", k));
+function drawHome(p: View) {
+  $("start").hidden = p.on;
+  $("start").classList.toggle("first", !p.on);
+  document.querySelector(".ok")!.classList.toggle("first", !p.on);
+  const g = p.game;
+  $("score").textContent = g ? `${g.teams[0]} ${g.score[0]} : ${g.score[1]} ${g.teams[1]}` : "";
+  $("mine").hidden = !p.own?.length;
+}
 /** Карточка с обратным отсчётом: этапы вечера закрашиваются 31 декабря по часам. */
-const steps = [...$("home").querySelectorAll(".deal li")];
+const steps = [...$("more").querySelectorAll(".deal li")];
 for (const li of steps) {
   const b = document.createElement("b");
   b.append(li.firstChild!);
@@ -669,6 +645,9 @@ function show(p: View) {
   off();
   drawTime();
   put("now", 0, status(p));
+  // В игре и в уроке музыка молчит: видно, что песня стоит и никуда не делась
+  const quiet = p.mode === "tv" || p.mode === "game" || (p.mode === "story" && p.story?.name === "guide");
+  $("now").classList.toggle("waits", p.on && (p.paused || quiet));
   put("now", 1, name(p.song));
   put("now", 2, `Дальше: ${name(p.next[0]!)}`);
   if (!vol.matches(":active")) {
@@ -677,6 +656,8 @@ function show(p: View) {
   }
   drawHome(p);
   drawPad(p, old);
+  // Эфир уже идёт: нужен пульт, а не список игр
+  if (!old && p.on) open("screen");
   teach(p, old);
   if (demo && p.on && !old?.on) parent.postMessage("on", location.origin);
   press("[data-a=mute]", p.mute);
@@ -701,7 +682,7 @@ function show(p: View) {
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
-  // Началась игра: с главной сразу переходим к её кнопкам, остальных не дёргаем
+  // Началась игра: с вкладки «Игры» сразу переходим к её кнопкам, остальных не дёргаем
   if ((g || story) && old?.mode !== p.mode && !($("home").hidden && $("learn").hidden)) open("screen");
   $("screen").classList.toggle("gaming", !!g || !!story);
   follow($("toon"), story?.slide?.toon);
@@ -761,7 +742,6 @@ function startTour(whole = true) {
   tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real));
   legend = "";
   open(demo || S?.on ? "screen" : "home");
-  if (!whole) open("home");
   lesson();
 }
 /** Дома туториал предлагаем один раз. На лендинге память гостя не трогаем */
@@ -835,6 +815,7 @@ function lesson() {
   box.hidden = !about && !tour.length && Date.now() > bye;
   box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
   (box.lastElementChild as HTMLElement).hidden = about ? demo : !tour.length;
+  $("got").hidden = true;
   if (about) {
     box.style.setProperty("--done", "0");
     const steps = p.on ? about.steps : BEGIN;
@@ -860,8 +841,9 @@ function lesson() {
     learned.add(stop);
     stop = tour.find((x) => !learned.has(x));
   }
-  if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат на главной: «Как это работает»");
+  if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат в «Ещё»: «Как это работает»");
   const { at, text } = aimAt(stop, p);
+  $("got").hidden = !stop.look || at !== stop.at;
   hint(`Кнопка ${tour.indexOf(stop) + 1} из ${tour.length}`, [], -1, text);
   box.style.setProperty("--done", String(learned.size / tour.length));
   point(at);
@@ -878,7 +860,15 @@ let last = false;
 const box = document.createElement("div");
 box.id = "lesson";
 box.hidden = true;
-box.append(...["strong", "small", "b", "button"].map((x) => document.createElement(x)));
+box.append(...["strong", "small", "b", "button", "button"].map((x) => document.createElement(x)));
+const got = box.children[3] as HTMLElement;
+got.id = "got";
+got.textContent = "Понятно";
+got.onclick = () => {
+  const stop = tour.find((x) => !learned.has(x));
+  if (stop) learned.add(stop);
+  lesson();
+};
 (box.lastElementChild as HTMLElement).onclick = () => (legend ? learn("") : endTour());
 // Подсказка видна на всех вкладках
 document.querySelector("main")!.prepend(box);

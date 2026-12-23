@@ -14,6 +14,7 @@ try {
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
   const room = await tv.evaluate(() => localStorage.getItem("room"));
   const phone = await browser.newPage({ viewport: { width: 390, height: 750 }, deviceScaleFactor: 1.5 });
+  await phone.addInitScript(() => localStorage.setItem("taught", "1"));
   await phone.goto(`${base}/remote#${room}`);
   await phone.waitForTimeout(1200);
   const tab = (name: string) => phone.locator(`.dock [data-t=${name}]`).click();
@@ -62,7 +63,11 @@ try {
   await phone.evaluate(() => scrollTo(0, 0));
   await phone.locator("[data-open=host]").last().click();
   await phone.locator("#text").fill("Вера печёт пирог. Напомни!");
-  await phone.evaluate(() => (document.activeElement as HTMLElement).blur());
+  // Реплика в одну строку: пальцы в мультике стоят по местам кнопок
+  await phone.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    document.querySelector("#reply")!.textContent = "Ответит с экрана";
+  });
   await shoot("host");
 
   await tab("guests");

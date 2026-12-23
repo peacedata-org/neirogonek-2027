@@ -452,16 +452,15 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        const last = this.tiles.length; // под плитками две кнопки: урок и «Переподключить пульт»
+        const last = this.tiles.length; // под плитками ещё ряд из трёх кнопок: урок, «Переподключить пульт», «На весь экран»
         const flat = a === "left" || a === "right";
         // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
         const edge = (a === "down" && s.sel >= last - 3) || (a === "up" && s.sel < 3);
         if (s.sel >= last || edge) {
-          const pair = s.sel < last ? s.sel % 3 === 2 : s.sel > last;
-          if (flat && pair === (a === "right")) return false;
-          const to =
-            flat || s.sel < last ? last + Number(flat ? !pair : pair) : (a === "up" ? last - 3 : 0) + (pair ? 2 : 0);
-          Object.assign(s, { sel: to, say: null });
+          const col = s.sel < last ? s.sel % 3 : s.sel - last;
+          const next = flat ? col + (a === "right" ? 1 : -1) : col;
+          if (next < 0 || next > 2) return false;
+          Object.assign(s, { sel: flat || s.sel < last ? last + next : (a === "up" ? last - 3 : 0) + col, say: null });
           return true;
         }
         const d = { up: -3, down: 3, left: -1, right: 1 }[a];
@@ -488,7 +487,7 @@ export class Show {
         if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play" });
         if (s.mode !== "menu") return this.do({ a: "menu" });
         const tile = this.tiles[s.sel];
-        if (!tile) return this.do({ a: s.sel === this.tiles.length ? "guide" : "qr" });
+        if (!tile) return this.do({ a: ["guide", "qr", "wide"][s.sel - this.tiles.length]! });
         if (tile.story) return this.tell(tile.story, tile.name);
         if (tile.game) return this.play(tile.game);
         if (tile.action === "karaoke") {
@@ -501,6 +500,15 @@ export class Show {
         this.say(tile.line);
         return true;
       }
+      case "tile":
+        // Телефон запускает плитку сразу, без стрелок
+        if (typeof x !== "number" || !this.tiles[x]) return false;
+        if (s.mode !== "menu") this.go("menu");
+        s.sel = x;
+        return this.do({ a: "ok" });
+      case "wide":
+        s.wide = (s.wide ?? 0) + 1;
+        return true;
       case "guide":
         return this.tell("guide", GUIDE);
       case "own":
@@ -511,6 +519,7 @@ export class Show {
       case "stop":
         return s.mode === "story" ? this.inStory(a) : this.inGame(a, x);
       case "back":
+        if (s.qr) return this.do({ a: "qr" });
         if (!s.on) return false;
         if (s.panel !== null) return this.do({ a: "panel" });
         if (s.mode === "clip" || s.mode === "game" || s.mode === "story") return this.do({ a: "menu" });

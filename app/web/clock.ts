@@ -120,7 +120,7 @@ export function drawClock() {
   cx.fillStyle = ice;
   cx.fill(digits);
 
-  cx.shadowColor = "#0b1c3a99";
+  cx.shadowColor = "rgba(11,28,58,0.6)";
   cx.shadowBlur = H * 0.025;
   cx.shadowOffsetY = H * 0.012;
   cx.fillStyle = "#fff";

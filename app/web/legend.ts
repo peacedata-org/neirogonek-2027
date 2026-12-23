@@ -9,12 +9,10 @@ const tab = (page: string, name: string): Step => ({
   name,
   text: `Откройте внизу «${name}»`,
 });
-const inMenu = (p: View) => p.mode === "menu";
 const inGame = (p: View) => p.mode === "game";
-const game = (choose: string): Step[] => [
-  tab("screen", "Пульт"),
-  { at: "#screen .side [data-a=menu]", name: "Меню", text: "Нажмите «Меню»", when: (p) => !inGame(p) },
-  { at: ".pad .ok", name: "Окей", text: choose, when: inMenu },
+const game = (k: number, choose: string): Step[] => [
+  { ...tab("home", "Игры"), when: (p) => !inGame(p) },
+  { at: `#plays button:nth-child(${k})`, name: "Плитка", text: choose, when: (p) => !inGame(p) },
   { at: "#open", name: "Игра", text: "Кнопки игры появляются сами", when: inGame },
 ];
 
@@ -30,7 +28,7 @@ export const LEGENDS: Record<string, Legend> = {
   music: {
     how: "Как заказать песню",
     steps: [
-      tab("music", "Эфир"),
+      tab("music", "Музыка"),
       { at: "#lists [data-l=all]", name: "Все песни", text: "Откройте «Все песни»" },
       {
         at: "#lists:has([data-l=all][aria-selected=true]) ~ #list .row button",
@@ -39,7 +37,7 @@ export const LEGENDS: Record<string, Legend> = {
       },
     ],
   },
-  battle: { how: "Как начать битву", steps: game("Битва первая в меню: жмите «Окей»") },
+  battle: { how: "Как начать битву", steps: game(1, "Нажмите «Музыкальная битва»") },
   rest: {
     how: "Как позвать Соню",
     steps: [
@@ -53,11 +51,11 @@ export const LEGENDS: Record<string, Legend> = {
       },
     ],
   },
-  guess: { how: "Как начать угадайку", steps: game("Стрелками выберите игру, потом «Окей»") },
+  guess: { how: "Как начать угадайку", steps: game(2, "Нажмите «Пять звёзд, но…»") },
   ask: {
     how: "Как спросить Аркадия",
     steps: [
-      tab("home", "Главная"),
+      tab("home", "Игры"),
       { at: "#home .w[data-open=host]", name: "Аркадий", text: "Нажмите «Аркадий»" },
       { at: "#ask #text", name: "Вопрос", text: "Напишите и нажмите «Сказать»" },
     ],

@@ -27,6 +27,7 @@ try {
   await phone.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("taught", "1")));
   await phone.goto(`${base}/remote#${evening}`);
   await wait(900);
+  await phone.locator(".dock [data-t=more]").click();
   await phone.locator("#evening summary").click();
   const code = (await phone.locator("#code").innerText()).replace(/\D/g, "");
   const pin = await phone.locator("#pin").innerText();

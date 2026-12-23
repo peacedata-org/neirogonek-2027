@@ -487,22 +487,51 @@ body {
   width: 15rem;
   height: 15rem;
 }
+/* Код поверх всего и по центру: его ищут глазами с дивана */
 #code {
-  left: 2.2rem;
-  bottom: 2.2rem;
-  z-index: 10;
-  background: #050a16f2;
-  border-radius: 1rem;
-  padding: 1.4rem;
+  left: 14rem;
+  top: 10.5rem;
+  width: 72rem;
+  height: 35rem;
+  z-index: 11;
+  background: #fff3d9;
+  color: #241703;
+  border-radius: 1.6rem;
+  padding: 2.5rem;
   display: none;
-  font-size: 1.8rem;
-  text-align: center;
+  align-items: center;
+  font-size: 2.4rem;
+  box-shadow: 0 0 0 0.6rem var(--gold);
 }
 #code.on {
-  display: block;
+  display: flex;
 }
-#code .qr {
-  margin-bottom: 1rem;
+#code .qr svg {
+  width: 27rem;
+  height: 27rem;
+}
+#code > div + div {
+  flex: 1;
+  margin-left: 3rem;
+}
+#code b {
+  display: block;
+  font-size: 3.4rem;
+  line-height: 1.1;
+  margin-bottom: 1.4rem;
+}
+#code p {
+  margin: 0 0 0.7rem;
+}
+#code .codes {
+  max-width: none;
+  margin: 1.6rem 0 1.2rem;
+  font-size: 2.2rem;
+  font-weight: 700;
+  text-align: left;
+}
+#code small {
+  font-size: 1.7rem;
 }
 #now {
   left: 2.2rem;
@@ -554,7 +583,7 @@ body {
 [data-m="clip"] #now > div {
   /* Плотная плашка: на светлом клипе тень под буквами обрезалась квадратами */
   padding: 0.8rem 2rem 1rem 1.4rem;
-  background: #0b1c3af0;
+  background: #0b1c3a;
   border-radius: 0 0.9rem 0.9rem 0;
   transform: translateX(-104%);
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.25, 1);
@@ -588,7 +617,7 @@ body {
   transition: opacity 0.25s;
 }
 #sub span {
-  background: #050a16e6;
+  background: #050a16;
   padding: 0.35rem 1.1rem;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -911,7 +940,7 @@ body {
   top: 5%;
   width: 62.5%;
   height: 90%;
-  background: #0b1c3af5;
+  background: #0b1c3a;
   border-radius: 1rem;
   padding: 1.8rem 2rem;
   display: none;
@@ -926,6 +955,12 @@ body {
     opacity: 0;
   }
 }
+#about {
+  margin-left: 1.6rem;
+  font-size: 1.8rem;
+  font-weight: 400;
+  color: var(--gold);
+}
 #menu h2 {
   font-size: 2.7rem;
   margin: 0 0 0.6rem;
@@ -936,7 +971,7 @@ body {
   top: 5%;
   width: 62.5%;
   height: 90%;
-  background: #0b1c3af5;
+  background: #0b1c3a;
   border-radius: 1rem;
   padding: 1.6rem 2.2rem;
   display: none;
@@ -1061,13 +1096,11 @@ body {
   position: relative;
   overflow: hidden;
   border-radius: 0.9rem;
-  padding: 0.6rem 1.1rem 0.8rem;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   min-width: 0;
   color: #fff;
-  opacity: 0.9;
 }
 .tile > * {
   position: relative;
@@ -1079,32 +1112,19 @@ body {
   width: 100%;
   height: 100%;
 }
-/* Подложка под название */
-.tile::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 46%;
-  background: linear-gradient(#060d1f00, #060d1fe6 45%, #060d1ff7);
-}
-.tile.on::before {
-  height: 72%;
-}
+/* Название на сплошной полосе: на белом канале его тоже видно с дивана */
 .tile b {
   z-index: 2;
-  font-size: 1.85rem;
+  padding: 0.5rem 0.9rem 0.6rem;
+  background: #060d1f;
+}
+.tile b {
+  font-size: 1.95rem;
   line-height: 1.05;
 }
-.tile span {
-  display: none;
-  z-index: 2;
-  margin-top: 0.3rem;
-  font-size: 1.4rem;
-  line-height: 1.15;
-  color: #e3ebfa;
+.tile.on b {
+  background: var(--gold);
+  color: #241703;
 }
 .tile i {
   position: absolute;
@@ -1123,11 +1143,7 @@ body {
   background: #04120a;
   color: #4dff7c;
 }
-.tile.on span {
-  display: block;
-}
 .tile.on {
-  opacity: 1;
   transform: scale(1.05);
   z-index: 2;
   box-shadow: 0 0 0 0.42rem var(--gold);
@@ -1161,7 +1177,7 @@ body {
   top: 3rem;
   transform: translateX(-50%);
   z-index: 10;
-  background: #050a16e6;
+  background: #050a16;
   border-radius: 0.8rem;
   padding: 0.9rem 1.4rem;
   font-size: 1.8rem;
@@ -1199,7 +1215,7 @@ body {
   top: 41%;
   transform: translateX(-50%);
   z-index: 10;
-  background: #050a16e6;
+  background: #050a16;
   border-radius: 1rem;
   padding: 1.1rem 2.2rem;
   font-size: 2.8rem;
@@ -1340,18 +1356,23 @@ body {
 }
 #extra button {
   flex: 1;
+  height: 3.8rem;
   border: 0;
   border-radius: 0.8rem;
-  padding: 0.55rem 1rem;
+  padding: 0 0.4rem;
+  line-height: 1;
   background: #1d3866;
   color: var(--cream);
   font: inherit;
-  font-size: 1.8rem;
+  font-size: 1.45rem;
   font-weight: 700;
   cursor: pointer;
 }
 #extra button + button {
-  margin-left: 1rem;
+  margin-left: 0.8rem;
+}
+#extra #wide {
+  flex: 1.5;
 }
 #extra .on {
   background: var(--gold);
@@ -1395,7 +1416,7 @@ body {
   top: 5%;
   width: 62.5%;
   height: 90%;
-  background: #0b1c3af5;
+  background: #0b1c3a;
   border-radius: 1rem;
   padding: 1.6rem 2.6rem;
   display: none;

@@ -98,6 +98,9 @@ function drawTyped() {
   child("hello", 1).children[1]!.textContent = refusal || `Код вечера: ${dots(0, 6)}${pin}`;
 }
 
+/** Место кнопки «На весь экран» в меню, она третья под плитками */
+const WIDE = TILES.length + 2;
+
 const post = live(
   () =>
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}`,
@@ -490,7 +493,7 @@ for (const t of TILES) {
   e.className = "tile";
   const n = $("tiles").children.length;
   const { art } = CHANNELS[n]!;
-  e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><span>${t.about}</span><u></u>`;
+  e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
   $("tiles").append(e);
 }
 
@@ -562,6 +565,10 @@ function show(p: View) {
   $("code").classList.toggle("on", p.on && p.qr);
   $("learn").classList.toggle("on", p.sel === TILES.length);
   $("pair").classList.toggle("on", p.sel === TILES.length + 1);
+  $("wide").classList.toggle("on", p.sel === WIDE);
+  const chosen = TILES[p.sel];
+  write($("about"), chosen ? chosen.about : "");
+  if (old && old.wide !== p.wide) void toggleFull(false);
 
   const tile = p.card === null ? null : TILES[p.card];
   $("card").classList.toggle("on", !!tile || tease);
@@ -838,9 +845,18 @@ async function fullscreen() {
     // Некоторые телевизоры и так показывают сайт на весь экран
   }
 }
+const canFull = () => document.fullscreenEnabled !== false && !!(document.documentElement as Full).requestFullscreen;
 function sizeChanged() {
-  const wide = !!document.fullscreenElement || !(document.documentElement as Full).requestFullscreen;
-  document.body.classList.toggle("wide", wide);
+  const on = !!document.fullscreenElement;
+  document.body.classList.toggle("wide", on || !canFull());
+  write($("wide"), on ? "Выйти из полноэкранного режима" : "На весь экран");
+}
+/** Кнопка в меню. С телефона браузер телевизора войти в полный экран не даёт, только выйти: честно говорим об этом */
+async function toggleFull(here: boolean) {
+  if (document.fullscreenElement) return void document.exitFullscreen();
+  if (!canFull()) return hud("Этот браузер не умеет на весь экран", 5000);
+  await fullscreen();
+  if (!document.fullscreenElement && !here) hud("Нажмите ОК на пульте телевизора", 5000);
 }
 document.onfullscreenchange = sizeChanged;
 sizeChanged();
@@ -870,6 +886,11 @@ for (const id of ["again", "again2", "pair"])
     act("qr");
   };
 
+$("wide").onclick = (e) => {
+  e.stopPropagation();
+  unblock();
+  void toggleFull(true);
+};
 for (const id of ["first", "learn"])
   $(id).onclick = (e) => {
     e.stopPropagation();
@@ -971,6 +992,7 @@ onkeydown = (e) => {
   const a = KEYS[e.key] ?? LETTERS[e.code];
   if (!a) return;
   e.preventDefault();
+  if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !S.paused && !moment.on) return void toggleFull(true);
   // На паузе кнопки не листают вслепую: ОК продолжает, стрелки ждут
   const waits = S && S.on && S.paused && S.mode !== "tv" && !moment.on && /^(up|down|left|right|ok|back)$/.test(a);
   if (waits && a !== "ok") return;
