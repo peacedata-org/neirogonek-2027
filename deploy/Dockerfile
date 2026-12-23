@@ -23,4 +23,8 @@ COPY tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.
 COPY --from=build /src/app/dist ./dist
 RUN mkdir -p /cache /data && chown bun:bun /cache /data
 USER bun
+# Проба: сервер обязан подняться и отдать страницу. Нет: образ не соберётся, и в эфире останется прежняя версия
+RUN export SHOW_DATA=/tmp/try && mkdir $SHOW_DATA && timeout 30 sh -c 'bun server/index.ts & \
+  until bun -e "process.exit((await fetch(\"http://127.0.0.1:2028/tv\").catch(() => ({}))).ok ? 0 : 1)"; do kill -0 $! || exit 1; sleep 0.3; done' \
+  && rm -r $SHOW_DATA
 CMD ["bun", "server/index.ts"]
