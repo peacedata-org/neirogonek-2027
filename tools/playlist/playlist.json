@@ -1,5 +1,5 @@
 {
-  "savedAt": "2026-12-22T22:08:13.310Z",
+  "savedAt": "2026-12-23T03:08:22.936Z",
   "songs": [
     {
       "id": "Людмила Гурченко — Пять минут",
@@ -333,6 +333,114 @@
       "category": "ng",
       "vote": "yes",
       "video": "Q_yuO8UNGmY"
+    },
+    {
+      "id": "Андрей Губин — Зима-холода",
+      "year": 1996,
+      "artist": "Андрей Губин",
+      "title": "Зима-холода",
+      "category": "ng",
+      "vote": "yes",
+      "video": "jwUVEId2_So"
+    },
+    {
+      "id": "Филипп Киркоров — Снег",
+      "year": 2000,
+      "artist": "Филипп Киркоров",
+      "title": "Снег",
+      "category": "ng",
+      "vote": "yes",
+      "video": "6sPy0xnk8J4"
+    },
+    {
+      "id": "Верка Сердючка — Новогодняя",
+      "year": 2003,
+      "artist": "Верка Сердючка",
+      "title": "Новогодняя",
+      "category": "ng",
+      "vote": "yes",
+      "video": "pESX7mQwTNU"
+    },
+    {
+      "id": "Потап и Настя — Новый год",
+      "year": 2012,
+      "artist": "Потап и Настя",
+      "title": "Новый год",
+      "category": "ng",
+      "vote": "must",
+      "video": "sCjMVnDD4S4"
+    },
+    {
+      "id": "GAYAZOV$ BROTHER$ — Новогодняя",
+      "year": 2021,
+      "artist": "GAYAZOV$ BROTHER$",
+      "title": "Новогодняя",
+      "category": "ng",
+      "vote": "no",
+      "video": "dNRzNXLCiPk"
+    },
+    {
+      "id": "Нюша — Это Новый год",
+      "year": 2012,
+      "artist": "Нюша",
+      "title": "Это Новый год",
+      "category": "ng",
+      "vote": "no",
+      "video": "VWGBOGcrj4s"
+    },
+    {
+      "id": "Сергей Лазарев и Влад Топалов — Новый год",
+      "year": null,
+      "artist": "Сергей Лазарев и Влад Топалов",
+      "title": "Новый год",
+      "category": "ng",
+      "vote": "no",
+      "video": "nimJlrO8L3E"
+    },
+    {
+      "id": "Eartha Kitt — Santa Baby",
+      "year": 1953,
+      "artist": "Eartha Kitt",
+      "title": "Santa Baby",
+      "category": "ng",
+      "vote": "no",
+      "video": "HTCFi4l3nkY"
+    },
+    {
+      "id": "John Lennon & Yoko Ono — Happy Xmas (War Is Over)",
+      "year": 1971,
+      "artist": "John Lennon & Yoko Ono",
+      "title": "Happy Xmas (War Is Over)",
+      "category": "ng",
+      "vote": "yes",
+      "video": "g_kj60DIq2M"
+    },
+    {
+      "id": "Queen — Thank God It's Christmas",
+      "year": 1984,
+      "artist": "Queen",
+      "title": "Thank God It's Christmas",
+      "category": "ng",
+      "vote": "yes",
+      "video": "CdrhhM3_RVU"
+    },
+    {
+      "id": "Britney Spears — My Only Wish (This Year)",
+      "year": 2000,
+      "artist": "Britney Spears",
+      "title": "My Only Wish (This Year)",
+      "category": "ng",
+      "vote": "yes",
+      "video": "mbGjV4fGAtk"
+    },
+    {
+      "id": "Sia — Santa's Coming for Us",
+      "year": 2017,
+      "artist": "Sia",
+      "title": "Santa's Coming for Us",
+      "category": "ng",
+      "vote": "yes",
+      "video": "V3EYjVPRClU"
     },
     {
       "id": "Алла Пугачёва — Всё могут короли",
@@ -1280,6 +1388,1185 @@
       "video": "EiTY2hTrg1E"
     },
     {
+      "id": "Земляне — Трава у дома",
+      "year": 1983,
+      "artist": "Земляне",
+      "title": "Трава у дома",
+      "category": "ru",
+      "vote": "yes",
+      "video": "BA4WLpevM2U"
+    },
+    {
+      "id": "Игорь Скляр — Комарово",
+      "year": 1985,
+      "artist": "Игорь Скляр",
+      "title": "Комарово",
+      "category": "ru",
+      "vote": "yes",
+      "video": "YPw9sZbFEeo"
+    },
+    {
+      "id": "Михаил Боярский — Зеленоглазое такси",
+      "year": 1987,
+      "artist": "Михаил Боярский",
+      "title": "Зеленоглазое такси",
+      "category": "ru",
+      "vote": "no",
+      "video": "luRMm3aUPw0"
+    },
+    {
+      "id": "Браво — Чёрный кот",
+      "year": 1987,
+      "artist": "Браво",
+      "title": "Чёрный кот",
+      "category": "ru",
+      "vote": "no",
+      "video": "WJ4q0VpYx4g"
+    },
+    {
+      "id": "Кино — Группа крови",
+      "year": 1988,
+      "artist": "Кино",
+      "title": "Группа крови",
+      "category": "ru",
+      "vote": "yes",
+      "video": "MAn_WoXZ-hk"
+    },
+    {
+      "id": "Кино — Звезда по имени Солнце",
+      "year": 1989,
+      "artist": "Кино",
+      "title": "Звезда по имени Солнце",
+      "category": "ru",
+      "vote": "no",
+      "video": "6MagMrsw3O4"
+    },
+    {
+      "id": "Любэ — Атас",
+      "year": 1989,
+      "artist": "Любэ",
+      "title": "Атас",
+      "category": "ru",
+      "vote": "no",
+      "video": "Lq0I-A5_h38"
+    },
+    {
+      "id": "Олег Газманов — Эскадрон",
+      "year": 1991,
+      "artist": "Олег Газманов",
+      "title": "Эскадрон",
+      "category": "ru",
+      "vote": "yes",
+      "video": "GNprxqGCuZg"
+    },
+    {
+      "id": "Комбинация — Два кусочека колбаски",
+      "year": 1991,
+      "artist": "Комбинация",
+      "title": "Два кусочека колбаски",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Zbgr6Hpqcpg"
+    },
+    {
+      "id": "Валерий Леонтьев — Казанова",
+      "year": 1993,
+      "artist": "Валерий Леонтьев",
+      "title": "Казанова",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ia0GIBtZYAg"
+    },
+    {
+      "id": "Браво — Московский бит",
+      "year": 1993,
+      "artist": "Браво",
+      "title": "Московский бит",
+      "category": "ru",
+      "vote": "yes",
+      "video": "8jVLw-ov-Y8"
+    },
+    {
+      "id": "Михаил Шуфутинский — 3 сентября",
+      "year": 1993,
+      "artist": "Михаил Шуфутинский",
+      "title": "3 сентября",
+      "category": "ru",
+      "vote": "no",
+      "video": "Kv-tbdVOuOA"
+    },
+    {
+      "id": "Леонид Агутин — Босоногий мальчик",
+      "year": 1994,
+      "artist": "Леонид Агутин",
+      "title": "Босоногий мальчик",
+      "category": "ru",
+      "vote": "no",
+      "video": "IETmlaOGm2M"
+    },
+    {
+      "id": "Ирина Аллегрова — С днём рождения",
+      "year": 1994,
+      "artist": "Ирина Аллегрова",
+      "title": "С днём рождения",
+      "category": "ru",
+      "vote": "yes",
+      "video": "qHtrjuw0hqY"
+    },
+    {
+      "id": "Андрей Губин — Мальчик-бродяга",
+      "year": 1995,
+      "artist": "Андрей Губин",
+      "title": "Мальчик-бродяга",
+      "category": "ru",
+      "vote": "yes",
+      "video": "mjh7TJjgurM"
+    },
+    {
+      "id": "Наташа Королёва — Маленькая страна",
+      "year": 1995,
+      "artist": "Наташа Королёва",
+      "title": "Маленькая страна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "7G-4stvjEwQ"
+    },
+    {
+      "id": "Отпетые мошенники — Обратите внимание",
+      "year": null,
+      "artist": "Отпетые мошенники",
+      "title": "Обратите внимание",
+      "category": "ru",
+      "vote": "yes",
+      "video": "xLHZgr2aO24"
+    },
+    {
+      "id": "Мурат Насыров — Мальчик хочет в Тамбов",
+      "year": 1996,
+      "artist": "Мурат Насыров",
+      "title": "Мальчик хочет в Тамбов",
+      "category": "ru",
+      "vote": "yes",
+      "video": "NOaKPbkJg-I"
+    },
+    {
+      "id": "Иванушки International — Кукла",
+      "year": 1997,
+      "artist": "Иванушки International",
+      "title": "Кукла",
+      "category": "ru",
+      "vote": "yes",
+      "video": "h5CMVhVPV4g"
+    },
+    {
+      "id": "Мумий Тролль — Утекай",
+      "year": 1997,
+      "artist": "Мумий Тролль",
+      "title": "Утекай",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Ok1-XYV3k60"
+    },
+    {
+      "id": "Ирина Аллегрова — Императрица",
+      "year": 1997,
+      "artist": "Ирина Аллегрова",
+      "title": "Императрица",
+      "category": "ru",
+      "vote": "yes",
+      "video": "MSz5BpCcErg"
+    },
+    {
+      "id": "Ляпис Трубецкой — Ау",
+      "year": 1997,
+      "artist": "Ляпис Трубецкой",
+      "title": "Ау",
+      "category": "ru",
+      "vote": "no",
+      "video": "tCtt1F1TlI0"
+    },
+    {
+      "id": "Филипп Киркоров — Единственная моя",
+      "year": 1998,
+      "artist": "Филипп Киркоров",
+      "title": "Единственная моя",
+      "category": "ru",
+      "vote": "yes",
+      "video": "B7GdFplH32M"
+    },
+    {
+      "id": "Филипп Киркоров — Ой, мама, шика дам!",
+      "year": 1998,
+      "artist": "Филипп Киркоров",
+      "title": "Ой, мама, шика дам!",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ZXeWT3UDm7k"
+    },
+    {
+      "id": "Отпетые мошенники — Девушки бывают разные",
+      "year": 1998,
+      "artist": "Отпетые мошенники",
+      "title": "Девушки бывают разные",
+      "category": "ru",
+      "vote": "yes",
+      "video": "fW68oWV9uE4"
+    },
+    {
+      "id": "Андрей Губин — Ночь",
+      "year": 1998,
+      "artist": "Андрей Губин",
+      "title": "Ночь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "cVS3EAJpNPY"
+    },
+    {
+      "id": "Руки Вверх! — Студент",
+      "year": 1998,
+      "artist": "Руки Вверх!",
+      "title": "Студент",
+      "category": "ru",
+      "vote": "no",
+      "video": "tIC2YV7SPXk"
+    },
+    {
+      "id": "Hi-Fi — Не дано",
+      "year": 1998,
+      "artist": "Hi-Fi",
+      "title": "Не дано",
+      "category": "ru",
+      "vote": "no",
+      "video": "8MCOUXGK88c"
+    },
+    {
+      "id": "Жуки — Батарейка",
+      "year": 1999,
+      "artist": "Жуки",
+      "title": "Батарейка",
+      "category": "ru",
+      "vote": "no",
+      "video": "QIf27aH7e8c"
+    },
+    {
+      "id": "Демо — Солнышко",
+      "year": 1999,
+      "artist": "Демо",
+      "title": "Солнышко",
+      "category": "ru",
+      "vote": "yes",
+      "video": "NHvCzSA5IHw"
+    },
+    {
+      "id": "Вирус — Ручки",
+      "year": 1999,
+      "artist": "Вирус",
+      "title": "Ручки",
+      "category": "ru",
+      "vote": "yes",
+      "video": "1EJHjWbI5zw"
+    },
+    {
+      "id": "Танцы Минус — Город-сказка",
+      "year": 1999,
+      "artist": "Танцы Минус",
+      "title": "Город-сказка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "UHHR0a07GyI"
+    },
+    {
+      "id": "Руки Вверх! — Алёшка",
+      "year": 1999,
+      "artist": "Руки Вверх!",
+      "title": "Алёшка",
+      "category": "ru",
+      "vote": "no",
+      "video": "oU_8tl-o1NI"
+    },
+    {
+      "id": "Леприконсы — Хали-гали, паратрупер",
+      "year": 1999,
+      "artist": "Леприконсы",
+      "title": "Хали-гали, паратрупер",
+      "category": "ru",
+      "vote": "yes",
+      "video": "rUd2diUWDyI"
+    },
+    {
+      "id": "Земфира — Хочешь",
+      "year": 2000,
+      "artist": "Земфира",
+      "title": "Хочешь",
+      "category": "ru",
+      "vote": "no",
+      "video": "xpJ_fYyAeYk"
+    },
+    {
+      "id": "Hi-Fi — Седьмой лепесток",
+      "year": 2000,
+      "artist": "Hi-Fi",
+      "title": "Седьмой лепесток",
+      "category": "ru",
+      "vote": "no",
+      "video": "fZhz4TeszYM"
+    },
+    {
+      "id": "Смысловые галлюцинации — Вечно молодой",
+      "year": 2000,
+      "artist": "Смысловые галлюцинации",
+      "title": "Вечно молодой",
+      "category": "ru",
+      "vote": "no",
+      "video": "go7_y20BE_M"
+    },
+    {
+      "id": "Блестящие — А я всё летала",
+      "year": 2000,
+      "artist": "Блестящие",
+      "title": "А я всё летала",
+      "category": "ru",
+      "vote": "yes",
+      "video": "fQqhRHucLHE"
+    },
+    {
+      "id": "Танцы Минус — Половинка",
+      "year": 2001,
+      "artist": "Танцы Минус",
+      "title": "Половинка",
+      "category": "ru",
+      "vote": "no",
+      "video": "rSlFiugBtzo"
+    },
+    {
+      "id": "Сосо Павлиашвили — Ждёт тебя грузин",
+      "year": 2001,
+      "artist": "Сосо Павлиашвили",
+      "title": "Ждёт тебя грузин",
+      "category": "ru",
+      "vote": "yes",
+      "video": "nw9BFo3WSFE"
+    },
+    {
+      "id": "Руки Вверх! — Он тебя целует",
+      "year": 2002,
+      "artist": "Руки Вверх!",
+      "title": "Он тебя целует",
+      "category": "ru",
+      "vote": "yes",
+      "video": "snta79lX9eo"
+    },
+    {
+      "id": "Блестящие — За четыре моря",
+      "year": 2002,
+      "artist": "Блестящие",
+      "title": "За четыре моря",
+      "category": "ru",
+      "vote": "yes",
+      "video": "-1bm7pzBi1w"
+    },
+    {
+      "id": "Верка Сердючка — Чита-дрита",
+      "year": 2002,
+      "artist": "Верка Сердючка",
+      "title": "Чита-дрита",
+      "category": "ru",
+      "vote": "yes",
+      "video": "TnsduB03OTA"
+    },
+    {
+      "id": "Дискотека Авария — Небо",
+      "year": 2002,
+      "artist": "Дискотека Авария",
+      "title": "Небо",
+      "category": "ru",
+      "vote": "yes",
+      "video": "-qYRSQdJaz0"
+    },
+    {
+      "id": "Глюк'oZa — Невеста",
+      "year": 2003,
+      "artist": "Глюк'oZa",
+      "title": "Невеста",
+      "category": "ru",
+      "vote": "yes",
+      "video": "u1ekWih_7V8"
+    },
+    {
+      "id": "Фабрика — Про любовь",
+      "year": 2003,
+      "artist": "Фабрика",
+      "title": "Про любовь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "SYVDWRzk4aM"
+    },
+    {
+      "id": "Звери — Дожди-пистолеты",
+      "year": 2003,
+      "artist": "Звери",
+      "title": "Дожди-пистолеты",
+      "category": "ru",
+      "vote": "yes",
+      "video": "CTQxNgCejVg"
+    },
+    {
+      "id": "Звери — Всё, что тебя касается",
+      "year": 2003,
+      "artist": "Звери",
+      "title": "Всё, что тебя касается",
+      "category": "ru",
+      "vote": "yes",
+      "video": "8hHxEciMM_w"
+    },
+    {
+      "id": "Валерия — Часики",
+      "year": 2003,
+      "artist": "Валерия",
+      "title": "Часики",
+      "category": "ru",
+      "vote": "yes",
+      "video": "qgOhnrPgL2Y"
+    },
+    {
+      "id": "Ленинград — Мне бы в небо",
+      "year": 2004,
+      "artist": "Ленинград",
+      "title": "Мне бы в небо",
+      "category": "ru",
+      "vote": "yes",
+      "video": "R2_zN2QRbiA"
+    },
+    {
+      "id": "Верка Сердючка — Гоп-гоп",
+      "year": 2004,
+      "artist": "Верка Сердючка",
+      "title": "Гоп-гоп",
+      "category": "ru",
+      "vote": "yes",
+      "video": "lXI_T_9uU6s"
+    },
+    {
+      "id": "Братья Грим — Ресницы",
+      "year": 2005,
+      "artist": "Братья Грим",
+      "title": "Ресницы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ZENCTedP0Ec"
+    },
+    {
+      "id": "Город 312 — Останусь",
+      "year": 2005,
+      "artist": "Город 312",
+      "title": "Останусь",
+      "category": "ru",
+      "vote": "no",
+      "video": "4tVriTuoll8"
+    },
+    {
+      "id": "Блестящие — Восточные сказки",
+      "year": 2005,
+      "artist": "Блестящие",
+      "title": "Восточные сказки",
+      "category": "ru",
+      "vote": "yes",
+      "video": "6X3ZJh762-I"
+    },
+    {
+      "id": "Верка Сердючка — Дольче Габбана",
+      "year": 2005,
+      "artist": "Верка Сердючка",
+      "title": "Дольче Габбана",
+      "category": "ru",
+      "vote": "no",
+      "video": "W8Dfi4qte3E"
+    },
+    {
+      "id": "A'Studio — Улетаю",
+      "year": 2005,
+      "artist": "A'Studio",
+      "title": "Улетаю",
+      "category": "ru",
+      "vote": "yes",
+      "video": "g-4GLQHH7zo"
+    },
+    {
+      "id": "Дискотека Авария и Жанна Фриске — Малинки",
+      "year": 2006,
+      "artist": "Дискотека Авария и Жанна Фриске",
+      "title": "Малинки",
+      "category": "ru",
+      "vote": "yes",
+      "video": "dylbA7M3B5Y"
+    },
+    {
+      "id": "Город 312 — Вне зоны доступа",
+      "year": 2006,
+      "artist": "Город 312",
+      "title": "Вне зоны доступа",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Z_KHU-BFM60"
+    },
+    {
+      "id": "Верка Сердючка — Dancing Lasha Tumbai",
+      "year": 2007,
+      "artist": "Верка Сердючка",
+      "title": "Dancing Lasha Tumbai",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ELVD_2_eCWE"
+    },
+    {
+      "id": "SEREBRO — Song #1",
+      "year": 2007,
+      "artist": "SEREBRO",
+      "title": "Song #1",
+      "category": "ru",
+      "vote": "no",
+      "video": "o_hZqbl-RIk"
+    },
+    {
+      "id": "Глюк'oZa — Танцуй, Россия!",
+      "year": 2008,
+      "artist": "Глюк'oZa",
+      "title": "Танцуй, Россия!",
+      "category": "ru",
+      "vote": "yes",
+      "video": "ZQv-RT0dPxU"
+    },
+    {
+      "id": "Дима Билан — Believe",
+      "year": 2008,
+      "artist": "Дима Билан",
+      "title": "Believe",
+      "category": "ru",
+      "vote": "yes",
+      "video": "-72s4WzUcKI"
+    },
+    {
+      "id": "Винтаж — Ева",
+      "year": 2009,
+      "artist": "Винтаж",
+      "title": "Ева",
+      "category": "ru",
+      "vote": "yes",
+      "video": "MjLmxN7XdSA"
+    },
+    {
+      "id": "Градусы — Режиссёр",
+      "year": 2010,
+      "artist": "Градусы",
+      "title": "Режиссёр",
+      "category": "ru",
+      "vote": "yes",
+      "video": "V1MK9244sE8"
+    },
+    {
+      "id": "Нюша — Выбирать чудо",
+      "year": 2010,
+      "artist": "Нюша",
+      "title": "Выбирать чудо",
+      "category": "ru",
+      "vote": "yes",
+      "video": "RjObnc58fAM"
+    },
+    {
+      "id": "Митя Фомин — Всё будет хорошо",
+      "year": 2010,
+      "artist": "Митя Фомин",
+      "title": "Всё будет хорошо",
+      "category": "ru",
+      "vote": "yes",
+      "video": "cbD2cbZAPhY"
+    },
+    {
+      "id": "Потап и Настя — Чумачечая весна",
+      "year": 2011,
+      "artist": "Потап и Настя",
+      "title": "Чумачечая весна",
+      "category": "ru",
+      "vote": "yes",
+      "video": "JC7sE-lhVLg"
+    },
+    {
+      "id": "SEREBRO — Мама Люба",
+      "year": 2011,
+      "artist": "SEREBRO",
+      "title": "Мама Люба",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Ouf151l7mSs"
+    },
+    {
+      "id": "Ёлка — Около тебя",
+      "year": 2012,
+      "artist": "Ёлка",
+      "title": "Около тебя",
+      "category": "ru",
+      "vote": "yes",
+      "video": "wmk92eIV0bk"
+    },
+    {
+      "id": "Нюша — Воспоминание",
+      "year": 2012,
+      "artist": "Нюша",
+      "title": "Воспоминание",
+      "category": "ru",
+      "vote": "yes",
+      "video": "FOjSvcFjmlo"
+    },
+    {
+      "id": "Бурановские бабушки — Party for Everybody",
+      "year": 2012,
+      "artist": "Бурановские бабушки",
+      "title": "Party for Everybody",
+      "category": "ru",
+      "vote": "yes",
+      "video": "BgUstrmJzyc"
+    },
+    {
+      "id": "IOWA — Маршрутка",
+      "year": 2014,
+      "artist": "IOWA",
+      "title": "Маршрутка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "_TazBWWgOeQ"
+    },
+    {
+      "id": "Егор Крид — Самая самая",
+      "year": 2014,
+      "artist": "Егор Крид",
+      "title": "Самая самая",
+      "category": "ru",
+      "vote": "yes",
+      "video": "bFHak21e230"
+    },
+    {
+      "id": "Сергей Лазарев — You Are the Only One",
+      "year": 2016,
+      "artist": "Сергей Лазарев",
+      "title": "You Are the Only One",
+      "category": "ru",
+      "vote": "yes",
+      "video": "w7hRZS-nLhY"
+    },
+    {
+      "id": "MONATIK — Кружит",
+      "year": 2016,
+      "artist": "MONATIK",
+      "title": "Кружит",
+      "category": "ru",
+      "vote": "no",
+      "video": "BfFK1oQaO80"
+    },
+    {
+      "id": "Макс Барских — Туманы",
+      "year": 2016,
+      "artist": "Макс Барских",
+      "title": "Туманы",
+      "category": "ru",
+      "vote": "no",
+      "video": "HdH3F4kICLw"
+    },
+    {
+      "id": "LOBODA — Твои глаза",
+      "year": 2017,
+      "artist": "LOBODA",
+      "title": "Твои глаза",
+      "category": "ru",
+      "vote": "no",
+      "video": "6gCbAkqMKYg"
+    },
+    {
+      "id": "Элджей и Feduk — Розовое вино",
+      "year": 2017,
+      "artist": "Элджей и Feduk",
+      "title": "Розовое вино",
+      "category": "ru",
+      "vote": "yes",
+      "video": "wOBnq0Ewz5k"
+    },
+    {
+      "id": "Тима Белорусских — Мокрые кроссы",
+      "year": 2018,
+      "artist": "Тима Белорусских",
+      "title": "Мокрые кроссы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "QUrnlrQEgKQ"
+    },
+    {
+      "id": "LOBODA — SuperSTAR",
+      "year": 2018,
+      "artist": "LOBODA",
+      "title": "SuperSTAR",
+      "category": "ru",
+      "vote": "no",
+      "video": "gs1JrhjUpnc"
+    },
+    {
+      "id": "Artik & Asti — Неделимы",
+      "year": 2018,
+      "artist": "Artik & Asti",
+      "title": "Неделимы",
+      "category": "ru",
+      "vote": "no",
+      "video": "St9BslKyfgE"
+    },
+    {
+      "id": "Zivert — Life",
+      "year": 2019,
+      "artist": "Zivert",
+      "title": "Life",
+      "category": "ru",
+      "vote": "yes",
+      "video": "9LtaOKsbhBk"
+    },
+    {
+      "id": "NILETTO — Любимка",
+      "year": 2019,
+      "artist": "NILETTO",
+      "title": "Любимка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "xSgT4ZtT5M0"
+    },
+    {
+      "id": "Тима Белорусских — Незабудка",
+      "year": 2019,
+      "artist": "Тима Белорусских",
+      "title": "Незабудка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5lS_sEY5eiI"
+    },
+    {
+      "id": "JONY — Комета",
+      "year": 2019,
+      "artist": "JONY",
+      "title": "Комета",
+      "category": "ru",
+      "vote": "no",
+      "video": "FXdpkDlAF0M"
+    },
+    {
+      "id": "Cream Soda и Хлеб — Плачу на техно",
+      "year": 2019,
+      "artist": "Cream Soda и Хлеб",
+      "title": "Плачу на техно",
+      "category": "ru",
+      "vote": "yes",
+      "video": "L1Snj1Pt-Hs"
+    },
+    {
+      "id": "Little Big — UNO",
+      "year": 2020,
+      "artist": "Little Big",
+      "title": "UNO",
+      "category": "ru",
+      "vote": "yes",
+      "video": "L_dWvTCdDQ4"
+    },
+    {
+      "id": "Ваня Дмитриенко — Венера-Юпитер",
+      "year": 2020,
+      "artist": "Ваня Дмитриенко",
+      "title": "Венера-Юпитер",
+      "category": "ru",
+      "vote": "yes",
+      "video": "u2XDNUHL_JM"
+    },
+    {
+      "id": "Клава Кока и Руки Вверх! — Нокаут",
+      "year": 2020,
+      "artist": "Клава Кока и Руки Вверх!",
+      "title": "Нокаут",
+      "category": "ru",
+      "vote": "yes",
+      "video": "wNguf1g-dvU"
+    },
+    {
+      "id": "Люся Чеботина — Солнце Монако",
+      "year": 2021,
+      "artist": "Люся Чеботина",
+      "title": "Солнце Монако",
+      "category": "ru",
+      "vote": "yes",
+      "video": "sfd2xj9xtN0"
+    },
+    {
+      "id": "Galibri & Mavik — Федерико Феллини",
+      "year": 2021,
+      "artist": "Galibri & Mavik",
+      "title": "Федерико Феллини",
+      "category": "ru",
+      "vote": "yes",
+      "video": "3-STCxyZhGE"
+    },
+    {
+      "id": "Татьяна Куртукова — Матушка",
+      "year": 2022,
+      "artist": "Татьяна Куртукова",
+      "title": "Матушка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "AFcIXxkFxK4"
+    },
+    {
+      "id": "ANNA ASTI — Царица",
+      "year": 2023,
+      "artist": "ANNA ASTI",
+      "title": "Царица",
+      "category": "ru",
+      "vote": "yes",
+      "video": "d8-3ffuTTZ8"
+    },
+    {
+      "id": "Ваня Дмитриенко — Шёлк",
+      "year": 2025,
+      "artist": "Ваня Дмитриенко",
+      "title": "Шёлк",
+      "category": "ru",
+      "vote": "no",
+      "video": "3W9oasdtC1k"
+    },
+    {
+      "id": "Слава КПСС — Кайфоград",
+      "year": 2024,
+      "artist": "Слава КПСС",
+      "title": "Кайфоград",
+      "category": "ru",
+      "vote": "yes",
+      "video": "tY-r09eLqcM"
+    },
+    {
+      "id": "Слава КПСС — Пацанский флекс",
+      "year": null,
+      "artist": "Слава КПСС",
+      "title": "Пацанский флекс",
+      "category": "ru",
+      "vote": "yes",
+      "video": "r4yu0TLGia4"
+    },
+    {
+      "id": "The Hatters — Танцы",
+      "year": 2019,
+      "artist": "The Hatters",
+      "title": "Танцы",
+      "category": "ru",
+      "vote": "yes",
+      "video": "7h723mkKX7Y"
+    },
+    {
+      "id": "The Hatters — Да, со мной не просто",
+      "year": null,
+      "artist": "The Hatters",
+      "title": "Да, со мной не просто",
+      "category": "ru",
+      "vote": "yes",
+      "video": "RpOxfLlyXFo"
+    },
+    {
+      "id": "Альянс, Братство Атома, BassnPanda, Atomic Heart — На заре",
+      "year": 2024,
+      "artist": "Альянс, Братство Атома, BassnPanda, Atomic Heart",
+      "title": "На заре",
+      "category": "ru",
+      "vote": "yes",
+      "video": "M5fsQz-PsAc"
+    },
+    {
+      "id": "Basky — Кислотный DJ",
+      "year": null,
+      "artist": "Basky",
+      "title": "Кислотный DJ",
+      "category": "ru",
+      "vote": "yes",
+      "video": "LjV-jyzUTo4"
+    },
+    {
+      "id": "Светлана Владимирская — Мальчик мой",
+      "year": 1993,
+      "artist": "Светлана Владимирская",
+      "title": "Мальчик мой",
+      "category": "ru",
+      "vote": "yes",
+      "video": "7bOXKb7686Q"
+    },
+    {
+      "id": "Александр Барыкин — Аэропорт",
+      "year": 1986,
+      "artist": "Александр Барыкин",
+      "title": "Аэропорт",
+      "category": "ru",
+      "vote": "yes",
+      "video": "_DhWRS1GTdw"
+    },
+    {
+      "id": "Рок-Ателье — Ночное рандеву",
+      "year": 1988,
+      "artist": "Рок-Ателье",
+      "title": "Ночное рандеву",
+      "category": "ru",
+      "vote": "yes",
+      "video": "W26UtP0lCaY"
+    },
+    {
+      "id": "Алла Пугачёва — Надо же!",
+      "year": 1986,
+      "artist": "Алла Пугачёва",
+      "title": "Надо же!",
+      "category": "ru",
+      "vote": "yes",
+      "video": "nlAfpoaNWQs"
+    },
+    {
+      "id": "Би-2 и Lena Kaufman — Шамбала",
+      "year": null,
+      "artist": "Би-2 и Lena Kaufman",
+      "title": "Шамбала",
+      "category": "ru",
+      "vote": "yes",
+      "video": "HtfJg9awzog"
+    },
+    {
+      "id": "Король и Шут — Камнем по голове",
+      "year": 1996,
+      "artist": "Король и Шут",
+      "title": "Камнем по голове",
+      "category": "ru",
+      "vote": "yes",
+      "video": "TvG6nakCInI"
+    },
+    {
+      "id": "Сплин — Тебе это снится",
+      "year": null,
+      "artist": "Сплин",
+      "title": "Тебе это снится",
+      "category": "ru",
+      "vote": "yes",
+      "video": "oA0MKnWFhT8"
+    },
+    {
+      "id": "Браво — Старый отель",
+      "year": 1987,
+      "artist": "Браво",
+      "title": "Старый отель",
+      "category": "ru",
+      "vote": "yes",
+      "video": "N_SQSl_eEx4"
+    },
+    {
+      "id": "Монеточка — Нет монет",
+      "year": 2018,
+      "artist": "Монеточка",
+      "title": "Нет монет",
+      "category": "ru",
+      "vote": "yes",
+      "video": "wzJNIagTnIE"
+    },
+    {
+      "id": "Илья Словесник — Дельфины",
+      "year": null,
+      "artist": "Илья Словесник",
+      "title": "Дельфины",
+      "category": "ru",
+      "vote": "yes",
+      "video": "aKjxwlz9grY"
+    },
+    {
+      "id": "Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart — В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)",
+      "year": 2025,
+      "artist": "Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart",
+      "title": "В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)",
+      "category": "ru",
+      "vote": "yes",
+      "video": "vtAuHsmjnw8"
+    },
+    {
+      "id": "GSPD и DEAD BLONDE — Попытка номер 5",
+      "year": null,
+      "artist": "GSPD и DEAD BLONDE",
+      "title": "Попытка номер 5",
+      "category": "ru",
+      "vote": "yes",
+      "video": "lM0BB0kmaAw"
+    },
+    {
+      "id": "АукцЫон — Дорога",
+      "year": 1993,
+      "artist": "АукцЫон",
+      "title": "Дорога",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Qa4cUuktSZw"
+    },
+    {
+      "id": "SEREBRO — Мало тебя",
+      "year": 2013,
+      "artist": "SEREBRO",
+      "title": "Мало тебя",
+      "category": "ru",
+      "vote": "yes",
+      "video": "nnoyFnaa_BI"
+    },
+    {
+      "id": "Лариса Долина — Страна Лимония",
+      "year": 1989,
+      "artist": "Лариса Долина",
+      "title": "Страна Лимония",
+      "category": "ru",
+      "vote": "yes",
+      "video": "UYrYG_5jZ64"
+    },
+    {
+      "id": "Мэйби Бэйби — Аскорбинка",
+      "year": 2018,
+      "artist": "Мэйби Бэйби",
+      "title": "Аскорбинка",
+      "category": "ru",
+      "vote": "yes",
+      "video": "Lfo29TGB8DQ"
+    },
+    {
+      "id": "DJ Eban — EBAN",
+      "year": null,
+      "artist": "DJ Eban",
+      "title": "EBAN",
+      "category": "ru",
+      "vote": "yes",
+      "video": "FVzuwHurXIs"
+    },
+    {
+      "id": "Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart — Звёздное лето (Geoffrey Day Remix)",
+      "year": 2023,
+      "artist": "Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart",
+      "title": "Звёздное лето (Geoffrey Day Remix)",
+      "category": "ru",
+      "vote": "yes",
+      "video": "5otKEvycSN4"
+    },
+    {
+      "id": "GUF — Под балконом",
+      "year": 2009,
+      "artist": "GUF",
+      "title": "Под балконом",
+      "category": "ru",
+      "vote": "yes",
+      "video": "LURhG-SwPrM"
+    },
+    {
+      "id": "Баста и GUF — Китай",
+      "year": 2010,
+      "artist": "Баста и GUF",
+      "title": "Китай",
+      "category": "ru",
+      "vote": "yes",
+      "video": "dbPvnSRfhsk"
+    },
+    {
+      "id": "CENTR — Соседи",
+      "year": 2008,
+      "artist": "CENTR",
+      "title": "Соседи",
+      "category": "ru",
+      "vote": "yes",
+      "video": "QMk9ZkUxS5k"
+    },
+    {
+      "id": "Машина времени — Однажды мир прогнётся под нас",
+      "year": 1997,
+      "artist": "Машина времени",
+      "title": "Однажды мир прогнётся под нас",
+      "category": "ru",
+      "vote": "yes",
+      "video": "THwPZNo4dy0"
+    },
+    {
+      "id": "Земфира — П.М.М.Л.",
+      "year": 2000,
+      "artist": "Земфира",
+      "title": "П.М.М.Л.",
+      "category": "ru",
+      "vote": "yes",
+      "video": "6iGpdkgr57g"
+    },
+    {
+      "id": "АК-47, Триагрутрика, Витя АК, VibeTGK, Jahmal TGK — Александр",
+      "year": 2022,
+      "artist": "АК-47, Триагрутрика, Витя АК, VibeTGK, Jahmal TGK",
+      "title": "Александр",
+      "category": "ru",
+      "vote": "yes",
+      "video": "DKog51UG1RY"
+    },
+    {
+      "id": "GUF — Больше стаффа",
+      "year": 2009,
+      "artist": "GUF",
+      "title": "Больше стаффа",
+      "category": "ru",
+      "vote": "yes",
+      "video": "CrvIklR99U8"
+    },
+    {
+      "id": "CENTR — Легко ли быть молодым",
+      "year": 2008,
+      "artist": "CENTR",
+      "title": "Легко ли быть молодым",
+      "category": "ru",
+      "vote": "yes",
+      "video": "82GiYzOsRV0"
+    },
+    {
+      "id": "Форум и Виктор Салтыков — Белая ночь",
+      "year": 1984,
+      "artist": "Форум и Виктор Салтыков",
+      "title": "Белая ночь",
+      "category": "ru",
+      "vote": "yes",
+      "video": "F9ToCCpALKM"
+    },
+    {
+      "id": "Электроклуб и Виктор Салтыков — Кони в яблоках",
+      "year": 1988,
+      "artist": "Электроклуб и Виктор Салтыков",
+      "title": "Кони в яблоках",
+      "category": "ru",
+      "vote": "yes",
+      "video": "B2h6jAHe3Dk"
+    },
+    {
+      "id": "Форум и Виктор Салтыков — Островок",
+      "year": 1985,
+      "artist": "Форум и Виктор Салтыков",
+      "title": "Островок",
+      "category": "ru",
+      "vote": "yes",
+      "video": "h8fdukvke00"
+    },
+    {
+      "id": "Форум и Виктор Салтыков — Улетели листья",
+      "year": 1986,
+      "artist": "Форум и Виктор Салтыков",
+      "title": "Улетели листья",
+      "category": "ru",
+      "vote": "no",
+      "video": "JwnHgzipc08"
+    },
+    {
+      "id": "Электроклуб и Виктор Салтыков — Ты замуж за него не выходи",
+      "year": 1987,
+      "artist": "Электроклуб и Виктор Салтыков",
+      "title": "Ты замуж за него не выходи",
+      "category": "ru",
+      "vote": "no",
+      "video": "atj5m6E_Cjs"
+    },
+    {
       "id": "Modern Talking — Brother Louie",
       "year": 1986,
       "artist": "Modern Talking",
@@ -1721,6 +3008,1113 @@
       "video": "oygrmJFKYZY"
     },
     {
+      "id": "ABBA — Dancing Queen",
+      "year": 1976,
+      "artist": "ABBA",
+      "title": "Dancing Queen",
+      "category": "eu",
+      "vote": "yes",
+      "video": "xFrGuyw1V8s"
+    },
+    {
+      "id": "Boney M. — Rasputin",
+      "year": 1978,
+      "artist": "Boney M.",
+      "title": "Rasputin",
+      "category": "eu",
+      "vote": "must",
+      "video": "16y1AkoZkmQ"
+    },
+    {
+      "id": "Queen — Don't Stop Me Now",
+      "year": 1978,
+      "artist": "Queen",
+      "title": "Don't Stop Me Now",
+      "category": "eu",
+      "vote": "yes",
+      "video": "HgzGwKwLmgM"
+    },
+    {
+      "id": "ABBA — Gimme! Gimme! Gimme!",
+      "year": 1979,
+      "artist": "ABBA",
+      "title": "Gimme! Gimme! Gimme!",
+      "category": "eu",
+      "vote": "must",
+      "video": "XEjLoHdbVeE"
+    },
+    {
+      "id": "Dschinghis Khan — Moskau",
+      "year": 1979,
+      "artist": "Dschinghis Khan",
+      "title": "Moskau",
+      "category": "eu",
+      "vote": "must",
+      "video": "lyuFLU2Zqz0"
+    },
+    {
+      "id": "Ottawan — Hands Up",
+      "year": 1981,
+      "artist": "Ottawan",
+      "title": "Hands Up",
+      "category": "eu",
+      "vote": "yes",
+      "video": "-gziBMCvLGs"
+    },
+    {
+      "id": "Ricchi e Poveri — Sarà perché ti amo",
+      "year": 1981,
+      "artist": "Ricchi e Poveri",
+      "title": "Sarà perché ti amo",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Nn1IeHL5DHY"
+    },
+    {
+      "id": "Al Bano & Romina Power — Felicità",
+      "year": 1982,
+      "artist": "Al Bano & Romina Power",
+      "title": "Felicità",
+      "category": "eu",
+      "vote": "no",
+      "video": "xUj-lfx6vbo"
+    },
+    {
+      "id": "Toto Cutugno — L'italiano",
+      "year": 1983,
+      "artist": "Toto Cutugno",
+      "title": "L'italiano",
+      "category": "eu",
+      "vote": "yes",
+      "video": "TYtdYslLY9I"
+    },
+    {
+      "id": "Eurythmics — Sweet Dreams (Are Made of This)",
+      "year": 1983,
+      "artist": "Eurythmics",
+      "title": "Sweet Dreams (Are Made of This)",
+      "category": "eu",
+      "vote": "yes",
+      "video": "qeMFqkcPYcg"
+    },
+    {
+      "id": "Modern Talking — You're My Heart, You're My Soul",
+      "year": 1984,
+      "artist": "Modern Talking",
+      "title": "You're My Heart, You're My Soul",
+      "category": "eu",
+      "vote": "must",
+      "video": "4kHl4FoK1Ys"
+    },
+    {
+      "id": "Wham! — Wake Me Up Before You Go-Go",
+      "year": 1984,
+      "artist": "Wham!",
+      "title": "Wake Me Up Before You Go-Go",
+      "category": "eu",
+      "vote": "no",
+      "video": "pIgZ7gMze7A"
+    },
+    {
+      "id": "Modern Talking — Cheri, Cheri Lady",
+      "year": 1985,
+      "artist": "Modern Talking",
+      "title": "Cheri, Cheri Lady",
+      "category": "eu",
+      "vote": "yes",
+      "video": "dCfYh10G1BA"
+    },
+    {
+      "id": "a-ha — Take On Me",
+      "year": 1985,
+      "artist": "a-ha",
+      "title": "Take On Me",
+      "category": "eu",
+      "vote": "yes",
+      "video": "djV11Xbc914"
+    },
+    {
+      "id": "Opus — Live Is Life",
+      "year": 1985,
+      "artist": "Opus",
+      "title": "Live Is Life",
+      "category": "eu",
+      "vote": "no",
+      "video": "pATX-lV0VFk"
+    },
+    {
+      "id": "Baltimora — Tarzan Boy",
+      "year": 1985,
+      "artist": "Baltimora",
+      "title": "Tarzan Boy",
+      "category": "eu",
+      "vote": "no",
+      "video": "--6CdAypJsQ"
+    },
+    {
+      "id": "Technotronic — Pump Up the Jam",
+      "year": 1989,
+      "artist": "Technotronic",
+      "title": "Pump Up the Jam",
+      "category": "eu",
+      "vote": "no",
+      "video": "9EcjWd-O4jI"
+    },
+    {
+      "id": "Enigma — Sadeness",
+      "year": 1990,
+      "artist": "Enigma",
+      "title": "Sadeness",
+      "category": "eu",
+      "vote": "no",
+      "video": "4F9DxYhqmKw"
+    },
+    {
+      "id": "Ace of Base — Happy Nation",
+      "year": 1992,
+      "artist": "Ace of Base",
+      "title": "Happy Nation",
+      "category": "eu",
+      "vote": "no",
+      "video": "HWjCStB6k4o"
+    },
+    {
+      "id": "Culture Beat — Mr. Vain",
+      "year": 1993,
+      "artist": "Culture Beat",
+      "title": "Mr. Vain",
+      "category": "eu",
+      "vote": "no",
+      "video": "ZMtf_ouMTHw"
+    },
+    {
+      "id": "Ice MC — Think About the Way",
+      "year": 1994,
+      "artist": "Ice MC",
+      "title": "Think About the Way",
+      "category": "eu",
+      "vote": "no",
+      "video": "rqs6pverp5U"
+    },
+    {
+      "id": "Whigfield — Saturday Night",
+      "year": 1994,
+      "artist": "Whigfield",
+      "title": "Saturday Night",
+      "category": "eu",
+      "vote": "no",
+      "video": "8DNQRtmIMxk"
+    },
+    {
+      "id": "Corona — Baby Baby",
+      "year": 1994,
+      "artist": "Corona",
+      "title": "Baby Baby",
+      "category": "eu",
+      "vote": "no",
+      "video": "NHPMWAoAQVI"
+    },
+    {
+      "id": "Oasis — Wonderwall",
+      "year": 1995,
+      "artist": "Oasis",
+      "title": "Wonderwall",
+      "category": "eu",
+      "vote": "no",
+      "video": "6hzrDeceEKc"
+    },
+    {
+      "id": "Mr. President — Coco Jamboo",
+      "year": 1996,
+      "artist": "Mr. President",
+      "title": "Coco Jamboo",
+      "category": "eu",
+      "vote": "yes",
+      "video": "EScLmWJs82I"
+    },
+    {
+      "id": "Robert Miles — Children",
+      "year": 1996,
+      "artist": "Robert Miles",
+      "title": "Children",
+      "category": "eu",
+      "vote": "no",
+      "video": "DvyCbevQbtI"
+    },
+    {
+      "id": "The Prodigy — Breathe",
+      "year": 1996,
+      "artist": "The Prodigy",
+      "title": "Breathe",
+      "category": "eu",
+      "vote": "no",
+      "video": "rmHDhAohJlQ"
+    },
+    {
+      "id": "Spice Girls — Say You'll Be There",
+      "year": 1996,
+      "artist": "Spice Girls",
+      "title": "Say You'll Be There",
+      "category": "eu",
+      "vote": "no",
+      "video": "9ro0FW9Qt-4"
+    },
+    {
+      "id": "Spice Girls — Spice Up Your Life",
+      "year": 1997,
+      "artist": "Spice Girls",
+      "title": "Spice Up Your Life",
+      "category": "eu",
+      "vote": "no",
+      "video": "9wfpXI5PKlw"
+    },
+    {
+      "id": "Chumbawamba — Tubthumping",
+      "year": 1997,
+      "artist": "Chumbawamba",
+      "title": "Tubthumping",
+      "category": "eu",
+      "vote": "no",
+      "video": "2H5uWRjFsGc"
+    },
+    {
+      "id": "Aqua — Doctor Jones",
+      "year": 1997,
+      "artist": "Aqua",
+      "title": "Doctor Jones",
+      "category": "eu",
+      "vote": "no",
+      "video": "-1jPUB7gRyg"
+    },
+    {
+      "id": "The Verve — Bitter Sweet Symphony",
+      "year": 1997,
+      "artist": "The Verve",
+      "title": "Bitter Sweet Symphony",
+      "category": "eu",
+      "vote": "no",
+      "video": "1lyu1KKwC74"
+    },
+    {
+      "id": "Natalie Imbruglia — Torn",
+      "year": 1997,
+      "artist": "Natalie Imbruglia",
+      "title": "Torn",
+      "category": "eu",
+      "vote": "no",
+      "video": "VV1XWJN3nJo"
+    },
+    {
+      "id": "Vengaboys — Boom, Boom, Boom, Boom!!",
+      "year": 1998,
+      "artist": "Vengaboys",
+      "title": "Boom, Boom, Boom, Boom!!",
+      "category": "eu",
+      "vote": "no",
+      "video": "llyiQ4I-mcQ"
+    },
+    {
+      "id": "Stardust — Music Sounds Better with You",
+      "year": 1998,
+      "artist": "Stardust",
+      "title": "Music Sounds Better with You",
+      "category": "eu",
+      "vote": "yes",
+      "video": "FQlAEiCb8m0"
+    },
+    {
+      "id": "Fatboy Slim — The Rockafeller Skank",
+      "year": 1998,
+      "artist": "Fatboy Slim",
+      "title": "The Rockafeller Skank",
+      "category": "eu",
+      "vote": "yes",
+      "video": "FMrIy9zm7QY"
+    },
+    {
+      "id": "The Cardigans — My Favourite Game",
+      "year": 1998,
+      "artist": "The Cardigans",
+      "title": "My Favourite Game",
+      "category": "eu",
+      "vote": "yes",
+      "video": "u9WgtlgGAgs"
+    },
+    {
+      "id": "ATC — Around the World (La La La La La)",
+      "year": 1999,
+      "artist": "ATC",
+      "title": "Around the World (La La La La La)",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Se237UXFKlQ"
+    },
+    {
+      "id": "Vengaboys — We're Going to Ibiza",
+      "year": 1999,
+      "artist": "Vengaboys",
+      "title": "We're Going to Ibiza",
+      "category": "eu",
+      "vote": "no",
+      "video": "MXXRHpVed3M"
+    },
+    {
+      "id": "Eiffel 65 — Move Your Body",
+      "year": 1999,
+      "artist": "Eiffel 65",
+      "title": "Move Your Body",
+      "category": "eu",
+      "vote": "no",
+      "video": "zQ6HBbyJR34"
+    },
+    {
+      "id": "Garou, Daniel Lavoie & Patrick Fiori — Belle",
+      "year": 1999,
+      "artist": "Garou, Daniel Lavoie & Patrick Fiori",
+      "title": "Belle",
+      "category": "eu",
+      "vote": "no",
+      "video": "KUXGVfmrEN4"
+    },
+    {
+      "id": "Robbie Williams — Rock DJ",
+      "year": 2000,
+      "artist": "Robbie Williams",
+      "title": "Rock DJ",
+      "category": "eu",
+      "vote": "no",
+      "video": "BnO3nijfYmU"
+    },
+    {
+      "id": "Coldplay — Yellow",
+      "year": 2000,
+      "artist": "Coldplay",
+      "title": "Yellow",
+      "category": "eu",
+      "vote": "no",
+      "video": "yKNxeF4KMsY"
+    },
+    {
+      "id": "Darude — Sandstorm",
+      "year": 2000,
+      "artist": "Darude",
+      "title": "Sandstorm",
+      "category": "eu",
+      "vote": "yes",
+      "video": "y6120QOlsfU"
+    },
+    {
+      "id": "Sonique — It Feels So Good",
+      "year": 2000,
+      "artist": "Sonique",
+      "title": "It Feels So Good",
+      "category": "eu",
+      "vote": "no",
+      "video": "G28dz7JOjQM"
+    },
+    {
+      "id": "Craig David — 7 Days",
+      "year": 2000,
+      "artist": "Craig David",
+      "title": "7 Days",
+      "category": "eu",
+      "vote": "no",
+      "video": "P5lmb5-tnM0"
+    },
+    {
+      "id": "Gorillaz — Clint Eastwood",
+      "year": 2001,
+      "artist": "Gorillaz",
+      "title": "Clint Eastwood",
+      "category": "eu",
+      "vote": "yes",
+      "video": "1V_xRb0x9aw"
+    },
+    {
+      "id": "Daft Punk — Harder, Better, Faster, Stronger",
+      "year": 2001,
+      "artist": "Daft Punk",
+      "title": "Harder, Better, Faster, Stronger",
+      "category": "eu",
+      "vote": "no",
+      "video": "gAjR4_CbPpQ"
+    },
+    {
+      "id": "Sophie Ellis-Bextor — Murder on the Dancefloor",
+      "year": 2001,
+      "artist": "Sophie Ellis-Bextor",
+      "title": "Murder on the Dancefloor",
+      "category": "eu",
+      "vote": "no",
+      "video": "hAx6mYeC6pY"
+    },
+    {
+      "id": "Kate Ryan — Désenchantée",
+      "year": 2002,
+      "artist": "Kate Ryan",
+      "title": "Désenchantée",
+      "category": "eu",
+      "vote": "no",
+      "video": "tmPws7eXcVk"
+    },
+    {
+      "id": "Panjabi MC — Mundian To Bach Ke",
+      "year": 2002,
+      "artist": "Panjabi MC",
+      "title": "Mundian To Bach Ke",
+      "category": "eu",
+      "vote": "no",
+      "video": "x9WO2ieJMYk"
+    },
+    {
+      "id": "Benny Benassi — Satisfaction",
+      "year": 2003,
+      "artist": "Benny Benassi",
+      "title": "Satisfaction",
+      "category": "eu",
+      "vote": "no",
+      "video": "V5bYDhZBFLA"
+    },
+    {
+      "id": "Muse — Time Is Running Out",
+      "year": 2003,
+      "artist": "Muse",
+      "title": "Time Is Running Out",
+      "category": "eu",
+      "vote": "no",
+      "video": "O2IuJPh6h_A"
+    },
+    {
+      "id": "Eric Prydz — Call on Me",
+      "year": 2004,
+      "artist": "Eric Prydz",
+      "title": "Call on Me",
+      "category": "eu",
+      "vote": "no",
+      "video": "qetW6R9Jxs4"
+    },
+    {
+      "id": "Franz Ferdinand — Take Me Out",
+      "year": 2004,
+      "artist": "Franz Ferdinand",
+      "title": "Take Me Out",
+      "category": "eu",
+      "vote": "no",
+      "video": "X9jhwR07yk4"
+    },
+    {
+      "id": "Gorillaz — Feel Good Inc.",
+      "year": 2005,
+      "artist": "Gorillaz",
+      "title": "Feel Good Inc.",
+      "category": "eu",
+      "vote": "yes",
+      "video": "HyHNuVaZJ-k"
+    },
+    {
+      "id": "Crazy Frog — Axel F",
+      "year": 2005,
+      "artist": "Crazy Frog",
+      "title": "Axel F",
+      "category": "eu",
+      "vote": "yes",
+      "video": "k85mRPqvMbE"
+    },
+    {
+      "id": "Bob Sinclar — Love Generation",
+      "year": 2005,
+      "artist": "Bob Sinclar",
+      "title": "Love Generation",
+      "category": "eu",
+      "vote": "no",
+      "video": "v0NSeysrDYw"
+    },
+    {
+      "id": "Bob Sinclar — World, Hold On",
+      "year": 2006,
+      "artist": "Bob Sinclar",
+      "title": "World, Hold On",
+      "category": "eu",
+      "vote": "yes",
+      "video": "XpdpW0z9xnQ"
+    },
+    {
+      "id": "Lordi — Hard Rock Hallelujah",
+      "year": 2006,
+      "artist": "Lordi",
+      "title": "Hard Rock Hallelujah",
+      "category": "eu",
+      "vote": "no",
+      "video": "-6Xl9tBWt54"
+    },
+    {
+      "id": "Fedde Le Grand — Put Your Hands Up for Detroit",
+      "year": 2006,
+      "artist": "Fedde Le Grand",
+      "title": "Put Your Hands Up for Detroit",
+      "category": "eu",
+      "vote": "no",
+      "video": "cxhab3IMYm0"
+    },
+    {
+      "id": "MIKA — Relax, Take It Easy",
+      "year": 2007,
+      "artist": "MIKA",
+      "title": "Relax, Take It Easy",
+      "category": "eu",
+      "vote": "yes",
+      "video": "RVmG_d3HKBA"
+    },
+    {
+      "id": "Tokio Hotel — Monsoon",
+      "year": 2007,
+      "artist": "Tokio Hotel",
+      "title": "Monsoon",
+      "category": "eu",
+      "vote": "no",
+      "video": "Le_IyYLrUtQ"
+    },
+    {
+      "id": "Alex Gaudino feat. Crystal Waters — Destination Calabria",
+      "year": 2007,
+      "artist": "Alex Gaudino feat. Crystal Waters",
+      "title": "Destination Calabria",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Kq4OtRsdXls"
+    },
+    {
+      "id": "Coldplay — Viva la Vida",
+      "year": 2008,
+      "artist": "Coldplay",
+      "title": "Viva la Vida",
+      "category": "eu",
+      "vote": "no",
+      "video": "dvgZkm1xWPE"
+    },
+    {
+      "id": "Basshunter — Now You're Gone",
+      "year": 2008,
+      "artist": "Basshunter",
+      "title": "Now You're Gone",
+      "category": "eu",
+      "vote": "yes",
+      "video": "vnuhOxHUHfE"
+    },
+    {
+      "id": "Alexander Rybak — Fairytale",
+      "year": 2009,
+      "artist": "Alexander Rybak",
+      "title": "Fairytale",
+      "category": "eu",
+      "vote": "yes",
+      "video": "mNcJEebwOuE"
+    },
+    {
+      "id": "Inna — Hot",
+      "year": 2009,
+      "artist": "Inna",
+      "title": "Hot",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Vh_3zdmaHbk"
+    },
+    {
+      "id": "David Guetta feat. Akon — Sexy Bitch",
+      "year": 2009,
+      "artist": "David Guetta feat. Akon",
+      "title": "Sexy Bitch",
+      "category": "eu",
+      "vote": "yes",
+      "video": "N9hazmsUxrM"
+    },
+    {
+      "id": "David Guetta feat. Kelly Rowland — When Love Takes Over",
+      "year": 2009,
+      "artist": "David Guetta feat. Kelly Rowland",
+      "title": "When Love Takes Over",
+      "category": "eu",
+      "vote": "no",
+      "video": "zudbz4hOcbc"
+    },
+    {
+      "id": "La Roux — Bulletproof",
+      "year": 2009,
+      "artist": "La Roux",
+      "title": "Bulletproof",
+      "category": "eu",
+      "vote": "no",
+      "video": "Kk8eJh4i8Lo"
+    },
+    {
+      "id": "Edward Maya & Vika Jigulina — Stereo Love",
+      "year": 2010,
+      "artist": "Edward Maya & Vika Jigulina",
+      "title": "Stereo Love",
+      "category": "eu",
+      "vote": "yes",
+      "video": "dy2nBvtkgyE"
+    },
+    {
+      "id": "Yolanda Be Cool & DCUP — We No Speak Americano",
+      "year": 2010,
+      "artist": "Yolanda Be Cool & DCUP",
+      "title": "We No Speak Americano",
+      "category": "eu",
+      "vote": "no",
+      "video": "7E9Ed9DUQoQ"
+    },
+    {
+      "id": "Lena — Satellite",
+      "year": 2010,
+      "artist": "Lena",
+      "title": "Satellite",
+      "category": "eu",
+      "vote": "no",
+      "video": "8QSgNM9yNjo"
+    },
+    {
+      "id": "Swedish House Mafia — One",
+      "year": 2010,
+      "artist": "Swedish House Mafia",
+      "title": "One",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Q1EOGzzLy8U"
+    },
+    {
+      "id": "Duck Sauce — Barbra Streisand",
+      "year": 2010,
+      "artist": "Duck Sauce",
+      "title": "Barbra Streisand",
+      "category": "eu",
+      "vote": "yes",
+      "video": "wWhtcU4-xAM"
+    },
+    {
+      "id": "David Guetta feat. Sia — Titanium",
+      "year": 2011,
+      "artist": "David Guetta feat. Sia",
+      "title": "Titanium",
+      "category": "eu",
+      "vote": "yes",
+      "video": "JRfuAukYTKg"
+    },
+    {
+      "id": "Avicii — Levels",
+      "year": 2011,
+      "artist": "Avicii",
+      "title": "Levels",
+      "category": "eu",
+      "vote": "yes",
+      "video": "_ovdm2yX4MA"
+    },
+    {
+      "id": "Adele — Someone Like You",
+      "year": 2011,
+      "artist": "Adele",
+      "title": "Someone Like You",
+      "category": "eu",
+      "vote": "no",
+      "video": "hLQl3WQQoQ0"
+    },
+    {
+      "id": "Lykke Li — I Follow Rivers",
+      "year": 2011,
+      "artist": "Lykke Li",
+      "title": "I Follow Rivers",
+      "category": "eu",
+      "vote": "no",
+      "video": "vZYbEL06lEU"
+    },
+    {
+      "id": "Icona Pop feat. Charli XCX — I Love It",
+      "year": 2012,
+      "artist": "Icona Pop feat. Charli XCX",
+      "title": "I Love It",
+      "category": "eu",
+      "vote": "yes",
+      "video": "UxxajLWwzqY"
+    },
+    {
+      "id": "Swedish House Mafia — Don't You Worry Child",
+      "year": 2012,
+      "artist": "Swedish House Mafia",
+      "title": "Don't You Worry Child",
+      "category": "eu",
+      "vote": "yes",
+      "video": "1y6smkh6c-0"
+    },
+    {
+      "id": "Asaf Avidan — One Day / Reckoning Song",
+      "year": 2012,
+      "artist": "Asaf Avidan",
+      "title": "One Day / Reckoning Song",
+      "category": "eu",
+      "vote": "no",
+      "video": "A16VcQdTL80"
+    },
+    {
+      "id": "Avicii — Hey Brother",
+      "year": 2013,
+      "artist": "Avicii",
+      "title": "Hey Brother",
+      "category": "eu",
+      "vote": "no",
+      "video": "6Cp6mKbRTQY"
+    },
+    {
+      "id": "Ylvis — The Fox (What Does the Fox Say?)",
+      "year": 2013,
+      "artist": "Ylvis",
+      "title": "The Fox (What Does the Fox Say?)",
+      "category": "eu",
+      "vote": "no",
+      "video": "jofNR_WkoCE"
+    },
+    {
+      "id": "Stromae — Papaoutai",
+      "year": 2013,
+      "artist": "Stromae",
+      "title": "Papaoutai",
+      "category": "eu",
+      "vote": "yes",
+      "video": "oiKj0Z_Xnjc"
+    },
+    {
+      "id": "Klingande — Jubel",
+      "year": 2013,
+      "artist": "Klingande",
+      "title": "Jubel",
+      "category": "eu",
+      "vote": "no",
+      "video": "b6vSf0cA9qY"
+    },
+    {
+      "id": "Martin Garrix — Animals",
+      "year": 2013,
+      "artist": "Martin Garrix",
+      "title": "Animals",
+      "category": "eu",
+      "vote": "yes",
+      "video": "gCYcHz2k5x0"
+    },
+    {
+      "id": "Arctic Monkeys — Do I Wanna Know?",
+      "year": 2013,
+      "artist": "Arctic Monkeys",
+      "title": "Do I Wanna Know?",
+      "category": "eu",
+      "vote": "yes",
+      "video": "h7dEw-yaM9c"
+    },
+    {
+      "id": "Lilly Wood & Robin Schulz — Prayer in C",
+      "year": 2014,
+      "artist": "Lilly Wood & Robin Schulz",
+      "title": "Prayer in C",
+      "category": "eu",
+      "vote": "no",
+      "video": "fiore9Z5iUg"
+    },
+    {
+      "id": "Indila — Dernière danse",
+      "year": 2014,
+      "artist": "Indila",
+      "title": "Dernière danse",
+      "category": "eu",
+      "vote": "no",
+      "video": "K5KAc5CoCuk"
+    },
+    {
+      "id": "Hozier — Take Me to Church",
+      "year": 2014,
+      "artist": "Hozier",
+      "title": "Take Me to Church",
+      "category": "eu",
+      "vote": "no",
+      "video": "PVjiKRfKpPI"
+    },
+    {
+      "id": "Mr. Probz — Waves",
+      "year": 2014,
+      "artist": "Mr. Probz",
+      "title": "Waves",
+      "category": "eu",
+      "vote": "no",
+      "video": "0a5WyAjL1MM"
+    },
+    {
+      "id": "Lost Frequencies — Are You with Me",
+      "year": 2015,
+      "artist": "Lost Frequencies",
+      "title": "Are You with Me",
+      "category": "eu",
+      "vote": "no",
+      "video": "VjHMDlAPMUw"
+    },
+    {
+      "id": "Kygo feat. Conrad Sewell — Firestone",
+      "year": 2015,
+      "artist": "Kygo feat. Conrad Sewell",
+      "title": "Firestone",
+      "category": "eu",
+      "vote": "no",
+      "video": "9Sc-ir2UwGU"
+    },
+    {
+      "id": "Måns Zelmerlöw — Heroes",
+      "year": 2015,
+      "artist": "Måns Zelmerlöw",
+      "title": "Heroes",
+      "category": "eu",
+      "vote": "no",
+      "video": "-nbq6Ur103Q"
+    },
+    {
+      "id": "Imany — Don't Be So Shy",
+      "year": 2016,
+      "artist": "Imany",
+      "title": "Don't Be So Shy",
+      "category": "eu",
+      "vote": "yes",
+      "video": "b1_B-IKEufg"
+    },
+    {
+      "id": "Alan Walker — Faded",
+      "year": 2016,
+      "artist": "Alan Walker",
+      "title": "Faded",
+      "category": "eu",
+      "vote": "yes",
+      "video": "60ItHLz5WEA"
+    },
+    {
+      "id": "Clean Bandit feat. Sean Paul & Anne-Marie — Rockabye",
+      "year": 2017,
+      "artist": "Clean Bandit feat. Sean Paul & Anne-Marie",
+      "title": "Rockabye",
+      "category": "eu",
+      "vote": "no",
+      "video": "papuvlVeZg8"
+    },
+    {
+      "id": "Dua Lipa — New Rules",
+      "year": 2017,
+      "artist": "Dua Lipa",
+      "title": "New Rules",
+      "category": "eu",
+      "vote": "no",
+      "video": "k2qgadSvNyU"
+    },
+    {
+      "id": "Netta — Toy",
+      "year": 2018,
+      "artist": "Netta",
+      "title": "Toy",
+      "category": "eu",
+      "vote": "no",
+      "video": "CziHrYYSyPc"
+    },
+    {
+      "id": "Dua Lipa — Levitating",
+      "year": 2020,
+      "artist": "Dua Lipa",
+      "title": "Levitating",
+      "category": "eu",
+      "vote": "no",
+      "video": "N000qglmmY0"
+    },
+    {
+      "id": "Måneskin — I Wanna Be Your Slave",
+      "year": 2021,
+      "artist": "Måneskin",
+      "title": "I Wanna Be Your Slave",
+      "category": "eu",
+      "vote": "no",
+      "video": "yOb9Xaug35M"
+    },
+    {
+      "id": "Sam Smith & Kim Petras — Unholy",
+      "year": 2022,
+      "artist": "Sam Smith & Kim Petras",
+      "title": "Unholy",
+      "category": "eu",
+      "vote": "no",
+      "video": "Uq9gPaIzbe8"
+    },
+    {
+      "id": "Alphaville — Big in Japan",
+      "year": 1984,
+      "artist": "Alphaville",
+      "title": "Big in Japan",
+      "category": "eu",
+      "vote": "yes",
+      "video": "tl6u2NASUzU"
+    },
+    {
+      "id": "Dire Straits — Money for Nothing",
+      "year": 1985,
+      "artist": "Dire Straits",
+      "title": "Money for Nothing",
+      "category": "eu",
+      "vote": "yes",
+      "video": "wTP2RUD_cL0"
+    },
+    {
+      "id": "Billy Idol — White Wedding Pt. 1",
+      "year": 1982,
+      "artist": "Billy Idol",
+      "title": "White Wedding Pt. 1",
+      "category": "eu",
+      "vote": "yes",
+      "video": "AAZQaYKZMTI"
+    },
+    {
+      "id": "Dire Straits — Walk of Life",
+      "year": 1985,
+      "artist": "Dire Straits",
+      "title": "Walk of Life",
+      "category": "eu",
+      "vote": "yes",
+      "video": "kd9TlGDZGkI"
+    },
+    {
+      "id": "Smokie — Living Next Door to Alice",
+      "year": 1976,
+      "artist": "Smokie",
+      "title": "Living Next Door to Alice",
+      "category": "eu",
+      "vote": "yes",
+      "video": "Z6qnRS36EgE"
+    },
+    {
+      "id": "Depeche Mode — Policy of Truth",
+      "year": 1990,
+      "artist": "Depeche Mode",
+      "title": "Policy of Truth",
+      "category": "eu",
+      "vote": "yes",
+      "video": "k75AIHRaSos"
+    },
+    {
+      "id": "Johnny Hates Jazz — Shattered Dreams",
+      "year": 1987,
+      "artist": "Johnny Hates Jazz",
+      "title": "Shattered Dreams",
+      "category": "eu",
+      "vote": "yes",
+      "video": "ctwqa3QCwMw"
+    },
+    {
+      "id": "Queen — Radio Ga Ga",
+      "year": 1984,
+      "artist": "Queen",
+      "title": "Radio Ga Ga",
+      "category": "eu",
+      "vote": "yes",
+      "video": "azdwsXLmrHE"
+    },
+    {
+      "id": "Placebo — Shout",
+      "year": 2022,
+      "artist": "Placebo",
+      "title": "Shout",
+      "category": "eu",
+      "vote": "yes",
+      "video": "MyM0ti2MTbk"
+    },
+    {
+      "id": "Rammstein — Du Hast",
+      "year": 1997,
+      "artist": "Rammstein",
+      "title": "Du Hast",
+      "category": "eu",
+      "vote": "yes",
+      "video": "W3q8Od5qJio"
+    },
+    {
+      "id": "Rammstein — Deutschland",
+      "year": 2019,
+      "artist": "Rammstein",
+      "title": "Deutschland",
+      "category": "eu",
+      "vote": "yes",
+      "video": "NeQM1c-XCDc"
+    },
+    {
+      "id": "Dead or Alive — You Spin Me Round (Like a Record)",
+      "year": 1984,
+      "artist": "Dead or Alive",
+      "title": "You Spin Me Round (Like a Record)",
+      "category": "eu",
+      "vote": "yes",
+      "video": "PGNiXGX2nLU"
+    },
+    {
+      "id": "Placebo — Every You Every Me",
+      "year": 1998,
+      "artist": "Placebo",
+      "title": "Every You Every Me",
+      "category": "eu",
+      "vote": "yes",
+      "video": "OMaycNcPsHI"
+    },
+    {
+      "id": "Depeche Mode — Never Let Me Down Again",
+      "year": 1987,
+      "artist": "Depeche Mode",
+      "title": "Never Let Me Down Again",
+      "category": "eu",
+      "vote": "yes",
+      "video": "snILjFUkk_A"
+    },
+    {
+      "id": "The Kinks — You Really Got Me",
+      "year": 1964,
+      "artist": "The Kinks",
+      "title": "You Really Got Me",
+      "category": "eu",
+      "vote": "yes",
+      "video": "_dHK6hLNTAI"
+    },
+    {
+      "id": "Adele — Skyfall",
+      "year": 2012,
+      "artist": "Adele",
+      "title": "Skyfall",
+      "category": "eu",
+      "vote": "yes",
+      "video": "q-gLRp5bSpw"
+    },
+    {
+      "id": "Gorillaz feat. Mick Jones and Paul Simonon — Plastic Beach",
+      "year": 2010,
+      "artist": "Gorillaz feat. Mick Jones and Paul Simonon",
+      "title": "Plastic Beach",
+      "category": "eu",
+      "vote": "yes",
+      "video": "FBoAm97BDf8"
+    },
+    {
+      "id": "Gorillaz — Tomorrow Comes Today",
+      "year": 2000,
+      "artist": "Gorillaz",
+      "title": "Tomorrow Comes Today",
+      "category": "eu",
+      "vote": "yes",
+      "video": "PiNdcBg3xC8"
+    },
+    {
+      "id": "Daft Punk — Something About Us",
+      "year": 2001,
+      "artist": "Daft Punk",
+      "title": "Something About Us",
+      "category": "eu",
+      "vote": "yes",
+      "video": "sOS9aOIXPEk"
+    },
+    {
       "id": "Bon Jovi — Livin' on a Prayer",
       "year": 1986,
       "artist": "Bon Jovi",
@@ -2151,6 +4545,951 @@
       "category": "us",
       "vote": "no",
       "video": "u2ah9tWTkmk"
+    },
+    {
+      "id": "Bee Gees — Stayin' Alive",
+      "year": 1977,
+      "artist": "Bee Gees",
+      "title": "Stayin' Alive",
+      "category": "us",
+      "vote": "yes",
+      "video": "I_izvAbhExY"
+    },
+    {
+      "id": "Gloria Gaynor — I Will Survive",
+      "year": 1978,
+      "artist": "Gloria Gaynor",
+      "title": "I Will Survive",
+      "category": "us",
+      "vote": "yes",
+      "video": "6dYWe1c3OyU"
+    },
+    {
+      "id": "Village People — Y.M.C.A.",
+      "year": 1978,
+      "artist": "Village People",
+      "title": "Y.M.C.A.",
+      "category": "us",
+      "vote": "yes",
+      "video": "fvzs2ozG-mc"
+    },
+    {
+      "id": "Michael Jackson — Billie Jean",
+      "year": 1982,
+      "artist": "Michael Jackson",
+      "title": "Billie Jean",
+      "category": "us",
+      "vote": "yes",
+      "video": "Zi_XLOBDo_Y"
+    },
+    {
+      "id": "Survivor — Eye of the Tiger",
+      "year": 1982,
+      "artist": "Survivor",
+      "title": "Eye of the Tiger",
+      "category": "us",
+      "vote": "yes",
+      "video": "btPJPFnesV4"
+    },
+    {
+      "id": "Irene Cara — Flashdance... What a Feeling",
+      "year": 1983,
+      "artist": "Irene Cara",
+      "title": "Flashdance... What a Feeling",
+      "category": "us",
+      "vote": "no",
+      "video": "ILWSp0m9G2U"
+    },
+    {
+      "id": "Cyndi Lauper — Girls Just Want to Have Fun",
+      "year": 1983,
+      "artist": "Cyndi Lauper",
+      "title": "Girls Just Want to Have Fun",
+      "category": "us",
+      "vote": "yes",
+      "video": "PIb6AZdTr-A"
+    },
+    {
+      "id": "Ray Parker Jr. — Ghostbusters",
+      "year": 1984,
+      "artist": "Ray Parker Jr.",
+      "title": "Ghostbusters",
+      "category": "us",
+      "vote": "no",
+      "video": "-bGxmzqpUfU"
+    },
+    {
+      "id": "Michael Jackson — Smooth Criminal",
+      "year": 1988,
+      "artist": "Michael Jackson",
+      "title": "Smooth Criminal",
+      "category": "us",
+      "vote": "yes",
+      "video": "5w5K3UVOKVU"
+    },
+    {
+      "id": "Coolio feat. L.V. — Gangsta's Paradise",
+      "year": 1995,
+      "artist": "Coolio feat. L.V.",
+      "title": "Gangsta's Paradise",
+      "category": "us",
+      "vote": "yes",
+      "video": "fPO76Jlnz6c"
+    },
+    {
+      "id": "Celine Dion — My Heart Will Go On",
+      "year": 1997,
+      "artist": "Celine Dion",
+      "title": "My Heart Will Go On",
+      "category": "us",
+      "vote": "yes",
+      "video": "9bFHsd3o1w0"
+    },
+    {
+      "id": "Hanson — MMMBop",
+      "year": 1997,
+      "artist": "Hanson",
+      "title": "MMMBop",
+      "category": "us",
+      "vote": "no",
+      "video": "NHozn0YXAeE"
+    },
+    {
+      "id": "Will Smith — Men in Black",
+      "year": 1997,
+      "artist": "Will Smith",
+      "title": "Men in Black",
+      "category": "us",
+      "vote": "no",
+      "video": "fiBLgEx6svA"
+    },
+    {
+      "id": "The Offspring — Pretty Fly (for a White Guy)",
+      "year": 1998,
+      "artist": "The Offspring",
+      "title": "Pretty Fly (for a White Guy)",
+      "category": "us",
+      "vote": "yes",
+      "video": "QtTR-_Klcq8"
+    },
+    {
+      "id": "Backstreet Boys — I Want It That Way",
+      "year": 1999,
+      "artist": "Backstreet Boys",
+      "title": "I Want It That Way",
+      "category": "us",
+      "vote": "yes",
+      "video": "4fndeDfaWCg"
+    },
+    {
+      "id": "Smash Mouth — All Star",
+      "year": 1999,
+      "artist": "Smash Mouth",
+      "title": "All Star",
+      "category": "us",
+      "vote": "yes",
+      "video": "L_jWHffIx5E"
+    },
+    {
+      "id": "Christina Aguilera — Genie in a Bottle",
+      "year": 1999,
+      "artist": "Christina Aguilera",
+      "title": "Genie in a Bottle",
+      "category": "us",
+      "vote": "yes",
+      "video": "kIDWgqDBNXA"
+    },
+    {
+      "id": "Red Hot Chili Peppers — Californication",
+      "year": 1999,
+      "artist": "Red Hot Chili Peppers",
+      "title": "Californication",
+      "category": "us",
+      "vote": "yes",
+      "video": "YlUKcNNmywk"
+    },
+    {
+      "id": "TLC — No Scrubs",
+      "year": 1999,
+      "artist": "TLC",
+      "title": "No Scrubs",
+      "category": "us",
+      "vote": "no",
+      "video": "FrLequ6dUdM"
+    },
+    {
+      "id": "blink-182 — All the Small Things",
+      "year": 1999,
+      "artist": "blink-182",
+      "title": "All the Small Things",
+      "category": "us",
+      "vote": "yes",
+      "video": "9Ht5RZpzPqw"
+    },
+    {
+      "id": "*NSYNC — Bye Bye Bye",
+      "year": 2000,
+      "artist": "*NSYNC",
+      "title": "Bye Bye Bye",
+      "category": "us",
+      "vote": "no",
+      "video": "Eo-KmOd3i7s"
+    },
+    {
+      "id": "Baha Men — Who Let the Dogs Out",
+      "year": 2000,
+      "artist": "Baha Men",
+      "title": "Who Let the Dogs Out",
+      "category": "us",
+      "vote": "yes",
+      "video": "ojULkWEUsPs"
+    },
+    {
+      "id": "Britney Spears — Oops!... I Did It Again",
+      "year": 2000,
+      "artist": "Britney Spears",
+      "title": "Oops!... I Did It Again",
+      "category": "us",
+      "vote": "must",
+      "video": "CduA0TULnow"
+    },
+    {
+      "id": "Linkin Park — In the End",
+      "year": 2000,
+      "artist": "Linkin Park",
+      "title": "In the End",
+      "category": "us",
+      "vote": "no",
+      "video": "eVTXPUF4Oz4"
+    },
+    {
+      "id": "Destiny's Child — Say My Name",
+      "year": 2000,
+      "artist": "Destiny's Child",
+      "title": "Say My Name",
+      "category": "us",
+      "vote": "no",
+      "video": "sQgd6MccwZc"
+    },
+    {
+      "id": "Christina Aguilera, Lil' Kim, Mya & P!nk — Lady Marmalade",
+      "year": 2001,
+      "artist": "Christina Aguilera, Lil' Kim, Mya & P!nk",
+      "title": "Lady Marmalade",
+      "category": "us",
+      "vote": "no",
+      "video": "RQa7SvVCdZk"
+    },
+    {
+      "id": "P!nk — Get the Party Started",
+      "year": 2001,
+      "artist": "P!nk",
+      "title": "Get the Party Started",
+      "category": "us",
+      "vote": "no",
+      "video": "mW1dbiD_zDk"
+    },
+    {
+      "id": "Eminem — Without Me",
+      "year": 2002,
+      "artist": "Eminem",
+      "title": "Without Me",
+      "category": "us",
+      "vote": "yes",
+      "video": "YVkUvmDQ3HY"
+    },
+    {
+      "id": "Shakira — Objection (Tango)",
+      "year": 2002,
+      "artist": "Shakira",
+      "title": "Objection (Tango)",
+      "category": "us",
+      "vote": "no",
+      "video": "JWn74SXsPy0"
+    },
+    {
+      "id": "Avril Lavigne — Sk8er Boi",
+      "year": 2002,
+      "artist": "Avril Lavigne",
+      "title": "Sk8er Boi",
+      "category": "us",
+      "vote": "yes",
+      "video": "TIy3n2b7V9k"
+    },
+    {
+      "id": "Avril Lavigne — Complicated",
+      "year": 2002,
+      "artist": "Avril Lavigne",
+      "title": "Complicated",
+      "category": "us",
+      "vote": "yes",
+      "video": "5NPBIwQyPWE"
+    },
+    {
+      "id": "Elvis Presley & JXL — A Little Less Conversation",
+      "year": 2002,
+      "artist": "Elvis Presley & JXL",
+      "title": "A Little Less Conversation",
+      "category": "us",
+      "vote": "yes",
+      "video": "rZLQpUxYkas"
+    },
+    {
+      "id": "50 Cent — In da Club",
+      "year": 2003,
+      "artist": "50 Cent",
+      "title": "In da Club",
+      "category": "us",
+      "vote": "yes",
+      "video": "5qm8PH4xAss"
+    },
+    {
+      "id": "The White Stripes — Seven Nation Army",
+      "year": 2003,
+      "artist": "The White Stripes",
+      "title": "Seven Nation Army",
+      "category": "us",
+      "vote": "yes",
+      "video": "0J2QdDbelmY"
+    },
+    {
+      "id": "The Black Eyed Peas — Where Is the Love?",
+      "year": 2003,
+      "artist": "The Black Eyed Peas",
+      "title": "Where Is the Love?",
+      "category": "us",
+      "vote": "no",
+      "video": "WpYeekQkAdc"
+    },
+    {
+      "id": "Evanescence — Bring Me to Life",
+      "year": 2003,
+      "artist": "Evanescence",
+      "title": "Bring Me to Life",
+      "category": "us",
+      "vote": "yes",
+      "video": "3YxaaGgTQYM"
+    },
+    {
+      "id": "Green Day — American Idiot",
+      "year": 2004,
+      "artist": "Green Day",
+      "title": "American Idiot",
+      "category": "us",
+      "vote": "yes",
+      "video": "Ee_uujKuJMI"
+    },
+    {
+      "id": "Usher feat. Lil Jon & Ludacris — Yeah!",
+      "year": 2004,
+      "artist": "Usher feat. Lil Jon & Ludacris",
+      "title": "Yeah!",
+      "category": "us",
+      "vote": "yes",
+      "video": "GxBSyx85Kp8"
+    },
+    {
+      "id": "Maroon 5 — This Love",
+      "year": 2004,
+      "artist": "Maroon 5",
+      "title": "This Love",
+      "category": "us",
+      "vote": "yes",
+      "video": "l_CqMFKak1c"
+    },
+    {
+      "id": "The Killers — Mr. Brightside",
+      "year": 2004,
+      "artist": "The Killers",
+      "title": "Mr. Brightside",
+      "category": "us",
+      "vote": "yes",
+      "video": "gGdGFtwCNBE"
+    },
+    {
+      "id": "The Pussycat Dolls — Don't Cha",
+      "year": 2005,
+      "artist": "The Pussycat Dolls",
+      "title": "Don't Cha",
+      "category": "us",
+      "vote": "no",
+      "video": "YNSxNsr4wmA"
+    },
+    {
+      "id": "The Black Eyed Peas — Pump It",
+      "year": 2005,
+      "artist": "The Black Eyed Peas",
+      "title": "Pump It",
+      "category": "us",
+      "vote": "yes",
+      "video": "ZaI2IlHwmgQ"
+    },
+    {
+      "id": "Madonna — Hung Up",
+      "year": 2005,
+      "artist": "Madonna",
+      "title": "Hung Up",
+      "category": "us",
+      "vote": "yes",
+      "video": "EDwb9jOVRtU"
+    },
+    {
+      "id": "Gwen Stefani — Hollaback Girl",
+      "year": 2005,
+      "artist": "Gwen Stefani",
+      "title": "Hollaback Girl",
+      "category": "us",
+      "vote": "no",
+      "video": "Kgjkth6BRRY"
+    },
+    {
+      "id": "Shakira feat. Wyclef Jean — Hips Don't Lie",
+      "year": 2006,
+      "artist": "Shakira feat. Wyclef Jean",
+      "title": "Hips Don't Lie",
+      "category": "us",
+      "vote": "no",
+      "video": "DUT5rEU6pqM"
+    },
+    {
+      "id": "Justin Timberlake — SexyBack",
+      "year": 2006,
+      "artist": "Justin Timberlake",
+      "title": "SexyBack",
+      "category": "us",
+      "vote": "yes",
+      "video": "3gOHvDP_vCs"
+    },
+    {
+      "id": "Nelly Furtado feat. Timbaland — Promiscuous",
+      "year": 2006,
+      "artist": "Nelly Furtado feat. Timbaland",
+      "title": "Promiscuous",
+      "category": "us",
+      "vote": "no",
+      "video": "0J3vgcE5i2o"
+    },
+    {
+      "id": "Nelly Furtado — Maneater",
+      "year": 2006,
+      "artist": "Nelly Furtado",
+      "title": "Maneater",
+      "category": "us",
+      "vote": "no",
+      "video": "PLolag3YSYU"
+    },
+    {
+      "id": "Fergie — Fergalicious",
+      "year": 2006,
+      "artist": "Fergie",
+      "title": "Fergalicious",
+      "category": "us",
+      "vote": "no",
+      "video": "5T0utQ-XWGY"
+    },
+    {
+      "id": "Timbaland feat. OneRepublic — Apologize",
+      "year": 2007,
+      "artist": "Timbaland feat. OneRepublic",
+      "title": "Apologize",
+      "category": "us",
+      "vote": "yes",
+      "video": "ZSM3w1v-A_Y"
+    },
+    {
+      "id": "Timbaland feat. Keri Hilson — The Way I Are",
+      "year": 2007,
+      "artist": "Timbaland feat. Keri Hilson",
+      "title": "The Way I Are",
+      "category": "us",
+      "vote": "no",
+      "video": "U5rLz5AZBIA"
+    },
+    {
+      "id": "Avril Lavigne — Girlfriend",
+      "year": 2007,
+      "artist": "Avril Lavigne",
+      "title": "Girlfriend",
+      "category": "us",
+      "vote": "yes",
+      "video": "Bg59q4puhmg"
+    },
+    {
+      "id": "Rihanna — Don't Stop the Music",
+      "year": 2007,
+      "artist": "Rihanna",
+      "title": "Don't Stop the Music",
+      "category": "us",
+      "vote": "yes",
+      "video": "yd8jh9QYfEs"
+    },
+    {
+      "id": "Beyoncé — Single Ladies (Put a Ring on It)",
+      "year": 2008,
+      "artist": "Beyoncé",
+      "title": "Single Ladies (Put a Ring on It)",
+      "category": "us",
+      "vote": "yes",
+      "video": "4m1EFMoRFvY"
+    },
+    {
+      "id": "Lady Gaga — Poker Face",
+      "year": 2008,
+      "artist": "Lady Gaga",
+      "title": "Poker Face",
+      "category": "us",
+      "vote": "yes",
+      "video": "5JHMvtiWnRo"
+    },
+    {
+      "id": "Katy Perry — I Kissed a Girl",
+      "year": 2008,
+      "artist": "Katy Perry",
+      "title": "I Kissed a Girl",
+      "category": "us",
+      "vote": "yes",
+      "video": "tAp9BKosZXs"
+    },
+    {
+      "id": "Britney Spears — Womanizer",
+      "year": 2008,
+      "artist": "Britney Spears",
+      "title": "Womanizer",
+      "category": "us",
+      "vote": "no",
+      "video": "rMqayQ-U74s"
+    },
+    {
+      "id": "Kings of Leon — Use Somebody",
+      "year": 2008,
+      "artist": "Kings of Leon",
+      "title": "Use Somebody",
+      "category": "us",
+      "vote": "no",
+      "video": "gnhXHvRoUd0"
+    },
+    {
+      "id": "Lady Gaga — Bad Romance",
+      "year": 2009,
+      "artist": "Lady Gaga",
+      "title": "Bad Romance",
+      "category": "us",
+      "vote": "yes",
+      "video": "qrO4YZeyl0I"
+    },
+    {
+      "id": "Kesha — TiK ToK",
+      "year": 2009,
+      "artist": "Kesha",
+      "title": "TiK ToK",
+      "category": "us",
+      "vote": "yes",
+      "video": "iP6XpLQM2Cs"
+    },
+    {
+      "id": "Owl City — Fireflies",
+      "year": 2009,
+      "artist": "Owl City",
+      "title": "Fireflies",
+      "category": "us",
+      "vote": "no",
+      "video": "psuRGfAaju4"
+    },
+    {
+      "id": "Jay-Z feat. Alicia Keys — Empire State of Mind",
+      "year": 2009,
+      "artist": "Jay-Z feat. Alicia Keys",
+      "title": "Empire State of Mind",
+      "category": "us",
+      "vote": "yes",
+      "video": "hSLY0XSum1E"
+    },
+    {
+      "id": "Shakira — She Wolf",
+      "year": 2009,
+      "artist": "Shakira",
+      "title": "She Wolf",
+      "category": "us",
+      "vote": "no",
+      "video": "booKP974B0k"
+    },
+    {
+      "id": "Shakira — Waka Waka (This Time for Africa)",
+      "year": 2010,
+      "artist": "Shakira",
+      "title": "Waka Waka (This Time for Africa)",
+      "category": "us",
+      "vote": "no",
+      "video": "Ntn1-SocNiY"
+    },
+    {
+      "id": "Katy Perry feat. Snoop Dogg — California Gurls",
+      "year": 2010,
+      "artist": "Katy Perry feat. Snoop Dogg",
+      "title": "California Gurls",
+      "category": "us",
+      "vote": "no",
+      "video": "F57P9C4SAW4"
+    },
+    {
+      "id": "Katy Perry — Firework",
+      "year": 2010,
+      "artist": "Katy Perry",
+      "title": "Firework",
+      "category": "us",
+      "vote": "yes",
+      "video": "QGJuMBdaqIw"
+    },
+    {
+      "id": "Rihanna — Only Girl (In the World)",
+      "year": 2010,
+      "artist": "Rihanna",
+      "title": "Only Girl (In the World)",
+      "category": "us",
+      "vote": "yes",
+      "video": "pa14VNsdSYM"
+    },
+    {
+      "id": "Eminem feat. Rihanna — Love the Way You Lie",
+      "year": 2010,
+      "artist": "Eminem feat. Rihanna",
+      "title": "Love the Way You Lie",
+      "category": "us",
+      "vote": "yes",
+      "video": "uelHwf8o7_U"
+    },
+    {
+      "id": "Bruno Mars — Just the Way You Are",
+      "year": 2010,
+      "artist": "Bruno Mars",
+      "title": "Just the Way You Are",
+      "category": "us",
+      "vote": "no",
+      "video": "LjhCEhWiKXk"
+    },
+    {
+      "id": "Don Omar & Lucenzo — Danza Kuduro",
+      "year": 2010,
+      "artist": "Don Omar & Lucenzo",
+      "title": "Danza Kuduro",
+      "category": "us",
+      "vote": "yes",
+      "video": "YPlZ-nJewRE"
+    },
+    {
+      "id": "Michel Teló — Ai Se Eu Te Pego",
+      "year": 2011,
+      "artist": "Michel Teló",
+      "title": "Ai Se Eu Te Pego",
+      "category": "us",
+      "vote": "yes",
+      "video": "hcm55lU9knw"
+    },
+    {
+      "id": "Jennifer Lopez feat. Pitbull — On the Floor",
+      "year": 2011,
+      "artist": "Jennifer Lopez feat. Pitbull",
+      "title": "On the Floor",
+      "category": "us",
+      "vote": "yes",
+      "video": "uN9ELCIexJQ"
+    },
+    {
+      "id": "Pitbull feat. Ne-Yo — Give Me Everything",
+      "year": 2011,
+      "artist": "Pitbull feat. Ne-Yo",
+      "title": "Give Me Everything",
+      "category": "us",
+      "vote": "yes",
+      "video": "EPo5wWmKEaI"
+    },
+    {
+      "id": "Rihanna feat. Calvin Harris — We Found Love",
+      "year": 2011,
+      "artist": "Rihanna feat. Calvin Harris",
+      "title": "We Found Love",
+      "category": "us",
+      "vote": "no",
+      "video": "tg00YEETFzg"
+    },
+    {
+      "id": "Foster the People — Pumped Up Kicks",
+      "year": 2011,
+      "artist": "Foster the People",
+      "title": "Pumped Up Kicks",
+      "category": "us",
+      "vote": "yes",
+      "video": "siIep9LHtNM"
+    },
+    {
+      "id": "Gotye feat. Kimbra — Somebody That I Used to Know",
+      "year": 2011,
+      "artist": "Gotye feat. Kimbra",
+      "title": "Somebody That I Used to Know",
+      "category": "us",
+      "vote": "yes",
+      "video": "8UVNT4wvIGY"
+    },
+    {
+      "id": "Lana Del Rey — Video Games",
+      "year": 2011,
+      "artist": "Lana Del Rey",
+      "title": "Video Games",
+      "category": "us",
+      "vote": "no",
+      "video": "cE6wxDqdOV0"
+    },
+    {
+      "id": "will.i.am feat. Britney Spears — Scream & Shout",
+      "year": 2012,
+      "artist": "will.i.am feat. Britney Spears",
+      "title": "Scream & Shout",
+      "category": "us",
+      "vote": "no",
+      "video": "kYtGl1dX5qI"
+    },
+    {
+      "id": "Rihanna — Diamonds",
+      "year": 2012,
+      "artist": "Rihanna",
+      "title": "Diamonds",
+      "category": "us",
+      "vote": "yes",
+      "video": "lWA2pjMjpBs"
+    },
+    {
+      "id": "Imagine Dragons — Radioactive",
+      "year": 2012,
+      "artist": "Imagine Dragons",
+      "title": "Radioactive",
+      "category": "us",
+      "vote": "yes",
+      "video": "lpl6GPuIJ8s"
+    },
+    {
+      "id": "Macklemore & Ryan Lewis — Thrift Shop",
+      "year": 2012,
+      "artist": "Macklemore & Ryan Lewis",
+      "title": "Thrift Shop",
+      "category": "us",
+      "vote": "yes",
+      "video": "QK8mJJJvaes"
+    },
+    {
+      "id": "Daft Punk feat. Pharrell Williams — Get Lucky",
+      "year": 2013,
+      "artist": "Daft Punk feat. Pharrell Williams",
+      "title": "Get Lucky",
+      "category": "us",
+      "vote": "yes",
+      "video": "1WBgZFlFcuc"
+    },
+    {
+      "id": "Katy Perry — Roar",
+      "year": 2013,
+      "artist": "Katy Perry",
+      "title": "Roar",
+      "category": "us",
+      "vote": "yes",
+      "video": "CevxZvSJLk8"
+    },
+    {
+      "id": "Miley Cyrus — Wrecking Ball",
+      "year": 2013,
+      "artist": "Miley Cyrus",
+      "title": "Wrecking Ball",
+      "category": "us",
+      "vote": "yes",
+      "video": "My2FRPA3Gf8"
+    },
+    {
+      "id": "Lorde — Royals",
+      "year": 2013,
+      "artist": "Lorde",
+      "title": "Royals",
+      "category": "us",
+      "vote": "yes",
+      "video": "LFasFq4GJYM"
+    },
+    {
+      "id": "OneRepublic — Counting Stars",
+      "year": 2013,
+      "artist": "OneRepublic",
+      "title": "Counting Stars",
+      "category": "us",
+      "vote": "yes",
+      "video": "hT_nvWreIhg"
+    },
+    {
+      "id": "Sia — Chandelier",
+      "year": 2014,
+      "artist": "Sia",
+      "title": "Chandelier",
+      "category": "us",
+      "vote": "no",
+      "video": "2vjPBrBU-TM"
+    },
+    {
+      "id": "Meghan Trainor — All About That Bass",
+      "year": 2014,
+      "artist": "Meghan Trainor",
+      "title": "All About That Bass",
+      "category": "us",
+      "vote": "yes",
+      "video": "7PCkvCPvDXk"
+    },
+    {
+      "id": "Taylor Swift — Blank Space",
+      "year": 2014,
+      "artist": "Taylor Swift",
+      "title": "Blank Space",
+      "category": "us",
+      "vote": "yes",
+      "video": "e-ORhEE9VVg"
+    },
+    {
+      "id": "OMI — Cheerleader",
+      "year": 2015,
+      "artist": "OMI",
+      "title": "Cheerleader",
+      "category": "us",
+      "vote": "no",
+      "video": "jGflUbPQfW8"
+    },
+    {
+      "id": "Major Lazer & DJ Snake — Lean On",
+      "year": 2015,
+      "artist": "Major Lazer & DJ Snake",
+      "title": "Lean On",
+      "category": "us",
+      "vote": "yes",
+      "video": "YqeW9_5kURI"
+    },
+    {
+      "id": "Justin Bieber — Sorry",
+      "year": 2015,
+      "artist": "Justin Bieber",
+      "title": "Sorry",
+      "category": "us",
+      "vote": "no",
+      "video": "fRh_vgS2dFE"
+    },
+    {
+      "id": "Imagine Dragons — Believer",
+      "year": 2017,
+      "artist": "Imagine Dragons",
+      "title": "Believer",
+      "category": "us",
+      "vote": "yes",
+      "video": "7wtfhZwyrcc"
+    },
+    {
+      "id": "Tones and I — Dance Monkey",
+      "year": 2019,
+      "artist": "Tones and I",
+      "title": "Dance Monkey",
+      "category": "us",
+      "vote": "no",
+      "video": "q0hyYWKXF0Q"
+    },
+    {
+      "id": "Lil Nas X feat. Billy Ray Cyrus — Old Town Road",
+      "year": 2019,
+      "artist": "Lil Nas X feat. Billy Ray Cyrus",
+      "title": "Old Town Road",
+      "category": "us",
+      "vote": "no",
+      "video": "r7qovpFAGrQ"
+    },
+    {
+      "id": "Shawn Mendes & Camila Cabello — Señorita",
+      "year": 2019,
+      "artist": "Shawn Mendes & Camila Cabello",
+      "title": "Señorita",
+      "category": "us",
+      "vote": "no",
+      "video": "Pkh8UtuejGw"
+    },
+    {
+      "id": "Rob Zombie — Dragula",
+      "year": 1998,
+      "artist": "Rob Zombie",
+      "title": "Dragula",
+      "category": "us",
+      "vote": "yes",
+      "video": "EqQuihD0hoI"
+    },
+    {
+      "id": "Limp Bizkit — Break Stuff",
+      "year": 1999,
+      "artist": "Limp Bizkit",
+      "title": "Break Stuff",
+      "category": "us",
+      "vote": "yes",
+      "video": "ZpUYjpKg9KY"
+    },
+    {
+      "id": "twenty one pilots — Stressed Out",
+      "year": 2015,
+      "artist": "twenty one pilots",
+      "title": "Stressed Out",
+      "category": "us",
+      "vote": "yes",
+      "video": "pXRviuL6vMY"
+    },
+    {
+      "id": "Amy Holland — She's On Fire",
+      "year": 1983,
+      "artist": "Amy Holland",
+      "title": "She's On Fire",
+      "category": "us",
+      "vote": "yes",
+      "video": "nI7Z8sRQiwU"
+    },
+    {
+      "id": "Limp Bizkit — Take a Look Around",
+      "year": 2000,
+      "artist": "Limp Bizkit",
+      "title": "Take a Look Around",
+      "category": "us",
+      "vote": "yes",
+      "video": "_4b3XGMdpD0"
+    },
+    {
+      "id": "Yeah Yeah Yeahs и A-Trak — Heads Will Roll (A-Trak Remix Radio Edit)",
+      "year": 2009,
+      "artist": "Yeah Yeah Yeahs и A-Trak",
+      "title": "Heads Will Roll (A-Trak Remix Radio Edit)",
+      "category": "us",
+      "vote": "no",
+      "video": "wTrztS8nMmI"
+    },
+    {
+      "id": "Johnny Cash — God's Gonna Cut You Down",
+      "year": 2006,
+      "artist": "Johnny Cash",
+      "title": "God's Gonna Cut You Down",
+      "category": "us",
+      "vote": "yes",
+      "video": "eJlN9jdQFSc"
+    },
+    {
+      "id": "The Neighbourhood — Daddy Issues",
+      "year": 2015,
+      "artist": "The Neighbourhood",
+      "title": "Daddy Issues",
+      "category": "us",
+      "vote": "yes",
+      "video": "_lMlsPQJs6U"
+    },
+    {
+      "id": "The Neighbourhood — Afraid",
+      "year": 2013,
+      "artist": "The Neighbourhood",
+      "title": "Afraid",
+      "category": "us",
+      "vote": "yes",
+      "video": "LILL0AV0938"
     }
   ],
   "state": {
@@ -2393,7 +5732,378 @@
       "Банд'Эрос — Про красивую жизнь": "yes",
       "Валерий Меладзе — Вопреки": "no",
       "Mark Ronson feat. Amy Winehouse — Valerie": "no",
-      "4 Non Blondes — What's Up?": "no"
+      "4 Non Blondes — What's Up?": "no",
+      "Андрей Губин — Зима-холода": "yes",
+      "Филипп Киркоров — Снег": "yes",
+      "Верка Сердючка — Новогодняя": "yes",
+      "Потап и Настя — Новый год": "must",
+      "GAYAZOV$ BROTHER$ — Новогодняя": "no",
+      "Нюша — Это Новый год": "no",
+      "Сергей Лазарев и Влад Топалов — Новый год": "no",
+      "Eartha Kitt — Santa Baby": "no",
+      "John Lennon & Yoko Ono — Happy Xmas (War Is Over)": "yes",
+      "Queen — Thank God It's Christmas": "yes",
+      "Britney Spears — My Only Wish (This Year)": "yes",
+      "Sia — Santa's Coming for Us": "yes",
+      "Земляне — Трава у дома": "yes",
+      "Игорь Скляр — Комарово": "yes",
+      "Михаил Боярский — Зеленоглазое такси": "no",
+      "Браво — Чёрный кот": "no",
+      "Кино — Группа крови": "yes",
+      "Кино — Звезда по имени Солнце": "no",
+      "Любэ — Атас": "no",
+      "Олег Газманов — Эскадрон": "yes",
+      "Комбинация — Два кусочека колбаски": "yes",
+      "Валерий Леонтьев — Казанова": "yes",
+      "Браво — Московский бит": "yes",
+      "Михаил Шуфутинский — 3 сентября": "no",
+      "Леонид Агутин — Босоногий мальчик": "no",
+      "Ирина Аллегрова — С днём рождения": "yes",
+      "Андрей Губин — Мальчик-бродяга": "yes",
+      "Наташа Королёва — Маленькая страна": "yes",
+      "Отпетые мошенники — Обратите внимание": "yes",
+      "Мурат Насыров — Мальчик хочет в Тамбов": "yes",
+      "Иванушки International — Кукла": "yes",
+      "Мумий Тролль — Утекай": "yes",
+      "Ирина Аллегрова — Императрица": "yes",
+      "Ляпис Трубецкой — Ау": "no",
+      "Филипп Киркоров — Единственная моя": "yes",
+      "Филипп Киркоров — Ой, мама, шика дам!": "yes",
+      "Отпетые мошенники — Девушки бывают разные": "yes",
+      "Андрей Губин — Ночь": "yes",
+      "Руки Вверх! — Студент": "no",
+      "Hi-Fi — Не дано": "no",
+      "Жуки — Батарейка": "no",
+      "Демо — Солнышко": "yes",
+      "Вирус — Ручки": "yes",
+      "Танцы Минус — Город-сказка": "yes",
+      "Руки Вверх! — Алёшка": "no",
+      "Леприконсы — Хали-гали, паратрупер": "yes",
+      "Земфира — Хочешь": "no",
+      "Hi-Fi — Седьмой лепесток": "no",
+      "Смысловые галлюцинации — Вечно молодой": "no",
+      "Блестящие — А я всё летала": "yes",
+      "Танцы Минус — Половинка": "no",
+      "Сосо Павлиашвили — Ждёт тебя грузин": "yes",
+      "Руки Вверх! — Он тебя целует": "yes",
+      "Блестящие — За четыре моря": "yes",
+      "Верка Сердючка — Чита-дрита": "yes",
+      "Дискотека Авария — Небо": "yes",
+      "Глюк'oZa — Невеста": "yes",
+      "Фабрика — Про любовь": "yes",
+      "Звери — Дожди-пистолеты": "yes",
+      "Звери — Всё, что тебя касается": "yes",
+      "Валерия — Часики": "yes",
+      "Ленинград — Мне бы в небо": "yes",
+      "Верка Сердючка — Гоп-гоп": "yes",
+      "Братья Грим — Ресницы": "yes",
+      "Город 312 — Останусь": "no",
+      "Блестящие — Восточные сказки": "yes",
+      "Верка Сердючка — Дольче Габбана": "no",
+      "A'Studio — Улетаю": "yes",
+      "Дискотека Авария и Жанна Фриске — Малинки": "yes",
+      "Город 312 — Вне зоны доступа": "yes",
+      "Верка Сердючка — Dancing Lasha Tumbai": "yes",
+      "SEREBRO — Song #1": "no",
+      "Глюк'oZa — Танцуй, Россия!": "yes",
+      "Дима Билан — Believe": "yes",
+      "Винтаж — Ева": "yes",
+      "Градусы — Режиссёр": "yes",
+      "Нюша — Выбирать чудо": "yes",
+      "Митя Фомин — Всё будет хорошо": "yes",
+      "Потап и Настя — Чумачечая весна": "yes",
+      "SEREBRO — Мама Люба": "yes",
+      "Ёлка — Около тебя": "yes",
+      "Нюша — Воспоминание": "yes",
+      "Бурановские бабушки — Party for Everybody": "yes",
+      "IOWA — Маршрутка": "yes",
+      "Егор Крид — Самая самая": "yes",
+      "Сергей Лазарев — You Are the Only One": "yes",
+      "MONATIK — Кружит": "no",
+      "Макс Барских — Туманы": "no",
+      "LOBODA — Твои глаза": "no",
+      "Элджей и Feduk — Розовое вино": "yes",
+      "Тима Белорусских — Мокрые кроссы": "yes",
+      "LOBODA — SuperSTAR": "no",
+      "Artik & Asti — Неделимы": "no",
+      "Zivert — Life": "yes",
+      "NILETTO — Любимка": "yes",
+      "Тима Белорусских — Незабудка": "yes",
+      "JONY — Комета": "no",
+      "Cream Soda и Хлеб — Плачу на техно": "yes",
+      "Little Big — UNO": "yes",
+      "Ваня Дмитриенко — Венера-Юпитер": "yes",
+      "Клава Кока и Руки Вверх! — Нокаут": "yes",
+      "Люся Чеботина — Солнце Монако": "yes",
+      "Galibri & Mavik — Федерико Феллини": "yes",
+      "Татьяна Куртукова — Матушка": "yes",
+      "ANNA ASTI — Царица": "yes",
+      "Ваня Дмитриенко — Шёлк": "no",
+      "ABBA — Dancing Queen": "yes",
+      "Boney M. — Rasputin": "must",
+      "Queen — Don't Stop Me Now": "yes",
+      "ABBA — Gimme! Gimme! Gimme!": "must",
+      "Dschinghis Khan — Moskau": "must",
+      "Ottawan — Hands Up": "yes",
+      "Ricchi e Poveri — Sarà perché ti amo": "yes",
+      "Al Bano & Romina Power — Felicità": "no",
+      "Toto Cutugno — L'italiano": "yes",
+      "Eurythmics — Sweet Dreams (Are Made of This)": "yes",
+      "Modern Talking — You're My Heart, You're My Soul": "must",
+      "Wham! — Wake Me Up Before You Go-Go": "no",
+      "Modern Talking — Cheri, Cheri Lady": "yes",
+      "a-ha — Take On Me": "yes",
+      "Opus — Live Is Life": "no",
+      "Baltimora — Tarzan Boy": "no",
+      "Technotronic — Pump Up the Jam": "no",
+      "Enigma — Sadeness": "no",
+      "Ace of Base — Happy Nation": "no",
+      "Culture Beat — Mr. Vain": "no",
+      "Ice MC — Think About the Way": "no",
+      "Whigfield — Saturday Night": "no",
+      "Corona — Baby Baby": "no",
+      "Oasis — Wonderwall": "no",
+      "Mr. President — Coco Jamboo": "yes",
+      "Robert Miles — Children": "no",
+      "The Prodigy — Breathe": "no",
+      "Spice Girls — Say You'll Be There": "no",
+      "Spice Girls — Spice Up Your Life": "no",
+      "Chumbawamba — Tubthumping": "no",
+      "Aqua — Doctor Jones": "no",
+      "The Verve — Bitter Sweet Symphony": "no",
+      "Natalie Imbruglia — Torn": "no",
+      "Vengaboys — Boom, Boom, Boom, Boom!!": "no",
+      "Stardust — Music Sounds Better with You": "yes",
+      "Fatboy Slim — The Rockafeller Skank": "yes",
+      "The Cardigans — My Favourite Game": "yes",
+      "ATC — Around the World (La La La La La)": "yes",
+      "Vengaboys — We're Going to Ibiza": "no",
+      "Eiffel 65 — Move Your Body": "no",
+      "Garou, Daniel Lavoie & Patrick Fiori — Belle": "no",
+      "Robbie Williams — Rock DJ": "no",
+      "Coldplay — Yellow": "no",
+      "Darude — Sandstorm": "yes",
+      "Sonique — It Feels So Good": "no",
+      "Craig David — 7 Days": "no",
+      "Gorillaz — Clint Eastwood": "yes",
+      "Daft Punk — Harder, Better, Faster, Stronger": "no",
+      "Sophie Ellis-Bextor — Murder on the Dancefloor": "no",
+      "Kate Ryan — Désenchantée": "no",
+      "Panjabi MC — Mundian To Bach Ke": "no",
+      "Benny Benassi — Satisfaction": "no",
+      "Muse — Time Is Running Out": "no",
+      "Eric Prydz — Call on Me": "no",
+      "Franz Ferdinand — Take Me Out": "no",
+      "Gorillaz — Feel Good Inc.": "yes",
+      "Crazy Frog — Axel F": "yes",
+      "Bob Sinclar — Love Generation": "no",
+      "Bob Sinclar — World, Hold On": "yes",
+      "Lordi — Hard Rock Hallelujah": "no",
+      "Fedde Le Grand — Put Your Hands Up for Detroit": "no",
+      "MIKA — Relax, Take It Easy": "yes",
+      "Tokio Hotel — Monsoon": "no",
+      "Alex Gaudino feat. Crystal Waters — Destination Calabria": "yes",
+      "Coldplay — Viva la Vida": "no",
+      "Basshunter — Now You're Gone": "yes",
+      "Alexander Rybak — Fairytale": "yes",
+      "Inna — Hot": "yes",
+      "David Guetta feat. Akon — Sexy Bitch": "yes",
+      "David Guetta feat. Kelly Rowland — When Love Takes Over": "no",
+      "La Roux — Bulletproof": "no",
+      "Edward Maya & Vika Jigulina — Stereo Love": "yes",
+      "Yolanda Be Cool & DCUP — We No Speak Americano": "no",
+      "Lena — Satellite": "no",
+      "Swedish House Mafia — One": "yes",
+      "Duck Sauce — Barbra Streisand": "yes",
+      "David Guetta feat. Sia — Titanium": "yes",
+      "Avicii — Levels": "yes",
+      "Adele — Someone Like You": "no",
+      "Lykke Li — I Follow Rivers": "no",
+      "Icona Pop feat. Charli XCX — I Love It": "yes",
+      "Swedish House Mafia — Don't You Worry Child": "yes",
+      "Asaf Avidan — One Day / Reckoning Song": "no",
+      "Avicii — Hey Brother": "no",
+      "Ylvis — The Fox (What Does the Fox Say?)": "no",
+      "Stromae — Papaoutai": "yes",
+      "Klingande — Jubel": "no",
+      "Martin Garrix — Animals": "yes",
+      "Arctic Monkeys — Do I Wanna Know?": "yes",
+      "Lilly Wood & Robin Schulz — Prayer in C": "no",
+      "Indila — Dernière danse": "no",
+      "Hozier — Take Me to Church": "no",
+      "Mr. Probz — Waves": "no",
+      "Lost Frequencies — Are You with Me": "no",
+      "Kygo feat. Conrad Sewell — Firestone": "no",
+      "Måns Zelmerlöw — Heroes": "no",
+      "Imany — Don't Be So Shy": "yes",
+      "Alan Walker — Faded": "yes",
+      "Clean Bandit feat. Sean Paul & Anne-Marie — Rockabye": "no",
+      "Dua Lipa — New Rules": "no",
+      "Netta — Toy": "no",
+      "Dua Lipa — Levitating": "no",
+      "Måneskin — I Wanna Be Your Slave": "no",
+      "Sam Smith & Kim Petras — Unholy": "no",
+      "Bee Gees — Stayin' Alive": "yes",
+      "Gloria Gaynor — I Will Survive": "yes",
+      "Village People — Y.M.C.A.": "yes",
+      "Michael Jackson — Billie Jean": "yes",
+      "Survivor — Eye of the Tiger": "yes",
+      "Irene Cara — Flashdance... What a Feeling": "no",
+      "Cyndi Lauper — Girls Just Want to Have Fun": "yes",
+      "Ray Parker Jr. — Ghostbusters": "no",
+      "Michael Jackson — Smooth Criminal": "yes",
+      "Coolio feat. L.V. — Gangsta's Paradise": "yes",
+      "Celine Dion — My Heart Will Go On": "yes",
+      "Hanson — MMMBop": "no",
+      "Will Smith — Men in Black": "no",
+      "The Offspring — Pretty Fly (for a White Guy)": "yes",
+      "Backstreet Boys — I Want It That Way": "yes",
+      "Smash Mouth — All Star": "yes",
+      "Christina Aguilera — Genie in a Bottle": "yes",
+      "Red Hot Chili Peppers — Californication": "yes",
+      "TLC — No Scrubs": "no",
+      "blink-182 — All the Small Things": "yes",
+      "*NSYNC — Bye Bye Bye": "no",
+      "Baha Men — Who Let the Dogs Out": "yes",
+      "Britney Spears — Oops!... I Did It Again": "must",
+      "Linkin Park — In the End": "no",
+      "Destiny's Child — Say My Name": "no",
+      "Christina Aguilera, Lil' Kim, Mya & P!nk — Lady Marmalade": "no",
+      "P!nk — Get the Party Started": "no",
+      "Eminem — Without Me": "yes",
+      "Shakira — Objection (Tango)": "no",
+      "Avril Lavigne — Sk8er Boi": "yes",
+      "Avril Lavigne — Complicated": "yes",
+      "Elvis Presley & JXL — A Little Less Conversation": "yes",
+      "50 Cent — In da Club": "yes",
+      "The White Stripes — Seven Nation Army": "yes",
+      "The Black Eyed Peas — Where Is the Love?": "no",
+      "Evanescence — Bring Me to Life": "yes",
+      "Green Day — American Idiot": "yes",
+      "Usher feat. Lil Jon & Ludacris — Yeah!": "yes",
+      "Maroon 5 — This Love": "yes",
+      "The Killers — Mr. Brightside": "yes",
+      "The Pussycat Dolls — Don't Cha": "no",
+      "The Black Eyed Peas — Pump It": "yes",
+      "Madonna — Hung Up": "yes",
+      "Gwen Stefani — Hollaback Girl": "no",
+      "Shakira feat. Wyclef Jean — Hips Don't Lie": "no",
+      "Justin Timberlake — SexyBack": "yes",
+      "Nelly Furtado feat. Timbaland — Promiscuous": "no",
+      "Nelly Furtado — Maneater": "no",
+      "Fergie — Fergalicious": "no",
+      "Timbaland feat. OneRepublic — Apologize": "yes",
+      "Timbaland feat. Keri Hilson — The Way I Are": "no",
+      "Avril Lavigne — Girlfriend": "yes",
+      "Rihanna — Don't Stop the Music": "yes",
+      "Beyoncé — Single Ladies (Put a Ring on It)": "yes",
+      "Lady Gaga — Poker Face": "yes",
+      "Katy Perry — I Kissed a Girl": "yes",
+      "Britney Spears — Womanizer": "no",
+      "Kings of Leon — Use Somebody": "no",
+      "Lady Gaga — Bad Romance": "yes",
+      "Kesha — TiK ToK": "yes",
+      "Owl City — Fireflies": "no",
+      "Jay-Z feat. Alicia Keys — Empire State of Mind": "yes",
+      "Shakira — She Wolf": "no",
+      "Shakira — Waka Waka (This Time for Africa)": "no",
+      "Katy Perry feat. Snoop Dogg — California Gurls": "no",
+      "Katy Perry — Firework": "yes",
+      "Rihanna — Only Girl (In the World)": "yes",
+      "Eminem feat. Rihanna — Love the Way You Lie": "yes",
+      "Bruno Mars — Just the Way You Are": "no",
+      "Don Omar & Lucenzo — Danza Kuduro": "yes",
+      "Michel Teló — Ai Se Eu Te Pego": "yes",
+      "Jennifer Lopez feat. Pitbull — On the Floor": "yes",
+      "Pitbull feat. Ne-Yo — Give Me Everything": "yes",
+      "Rihanna feat. Calvin Harris — We Found Love": "no",
+      "Foster the People — Pumped Up Kicks": "yes",
+      "Gotye feat. Kimbra — Somebody That I Used to Know": "yes",
+      "Lana Del Rey — Video Games": "no",
+      "will.i.am feat. Britney Spears — Scream & Shout": "no",
+      "Rihanna — Diamonds": "yes",
+      "Imagine Dragons — Radioactive": "yes",
+      "Macklemore & Ryan Lewis — Thrift Shop": "yes",
+      "Daft Punk feat. Pharrell Williams — Get Lucky": "yes",
+      "Katy Perry — Roar": "yes",
+      "Miley Cyrus — Wrecking Ball": "yes",
+      "Lorde — Royals": "yes",
+      "OneRepublic — Counting Stars": "yes",
+      "Sia — Chandelier": "no",
+      "Meghan Trainor — All About That Bass": "yes",
+      "Taylor Swift — Blank Space": "yes",
+      "OMI — Cheerleader": "no",
+      "Major Lazer & DJ Snake — Lean On": "yes",
+      "Justin Bieber — Sorry": "no",
+      "Imagine Dragons — Believer": "yes",
+      "Tones and I — Dance Monkey": "no",
+      "Lil Nas X feat. Billy Ray Cyrus — Old Town Road": "no",
+      "Shawn Mendes & Camila Cabello — Señorita": "no",
+      "Слава КПСС — Кайфоград": "yes",
+      "Слава КПСС — Пацанский флекс": "yes",
+      "The Hatters — Танцы": "yes",
+      "The Hatters — Да, со мной не просто": "yes",
+      "Альянс, Братство Атома, BassnPanda, Atomic Heart — На заре": "yes",
+      "Basky — Кислотный DJ": "yes",
+      "Светлана Владимирская — Мальчик мой": "yes",
+      "Александр Барыкин — Аэропорт": "yes",
+      "Рок-Ателье — Ночное рандеву": "yes",
+      "Алла Пугачёва — Надо же!": "yes",
+      "Би-2 и Lena Kaufman — Шамбала": "yes",
+      "Король и Шут — Камнем по голове": "yes",
+      "Сплин — Тебе это снится": "yes",
+      "Браво — Старый отель": "yes",
+      "Монеточка — Нет монет": "yes",
+      "Илья Словесник — Дельфины": "yes",
+      "Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart — В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)": "yes",
+      "GSPD и DEAD BLONDE — Попытка номер 5": "yes",
+      "АукцЫон — Дорога": "yes",
+      "SEREBRO — Мало тебя": "yes",
+      "Лариса Долина — Страна Лимония": "yes",
+      "Мэйби Бэйби — Аскорбинка": "yes",
+      "DJ Eban — EBAN": "yes",
+      "Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart — Звёздное лето (Geoffrey Day Remix)": "yes",
+      "GUF — Под балконом": "yes",
+      "Баста и GUF — Китай": "yes",
+      "CENTR — Соседи": "yes",
+      "Машина времени — Однажды мир прогнётся под нас": "yes",
+      "Земфира — П.М.М.Л.": "yes",
+      "АК-47, Триагрутрика, Витя АК, VibeTGK, Jahmal TGK — Александр": "yes",
+      "GUF — Больше стаффа": "yes",
+      "CENTR — Легко ли быть молодым": "yes",
+      "Форум и Виктор Салтыков — Белая ночь": "yes",
+      "Электроклуб и Виктор Салтыков — Кони в яблоках": "yes",
+      "Форум и Виктор Салтыков — Островок": "yes",
+      "Форум и Виктор Салтыков — Улетели листья": "no",
+      "Электроклуб и Виктор Салтыков — Ты замуж за него не выходи": "no",
+      "Alphaville — Big in Japan": "yes",
+      "Dire Straits — Money for Nothing": "yes",
+      "Billy Idol — White Wedding Pt. 1": "yes",
+      "Dire Straits — Walk of Life": "yes",
+      "Smokie — Living Next Door to Alice": "yes",
+      "Depeche Mode — Policy of Truth": "yes",
+      "Johnny Hates Jazz — Shattered Dreams": "yes",
+      "Queen — Radio Ga Ga": "yes",
+      "Placebo — Shout": "yes",
+      "Rammstein — Du Hast": "yes",
+      "Rammstein — Deutschland": "yes",
+      "Dead or Alive — You Spin Me Round (Like a Record)": "yes",
+      "Placebo — Every You Every Me": "yes",
+      "Depeche Mode — Never Let Me Down Again": "yes",
+      "The Kinks — You Really Got Me": "yes",
+      "Adele — Skyfall": "yes",
+      "Gorillaz feat. Mick Jones and Paul Simonon — Plastic Beach": "yes",
+      "Gorillaz — Tomorrow Comes Today": "yes",
+      "Daft Punk — Something About Us": "yes",
+      "Rob Zombie — Dragula": "yes",
+      "Limp Bizkit — Break Stuff": "yes",
+      "twenty one pilots — Stressed Out": "yes",
+      "Amy Holland — She's On Fire": "yes",
+      "Limp Bizkit — Take a Look Around": "yes",
+      "Yeah Yeah Yeahs и A-Trak — Heads Will Roll (A-Trak Remix Radio Edit)": "no",
+      "Johnny Cash — God's Gonna Cut You Down": "yes",
+      "The Neighbourhood — Daddy Issues": "yes",
+      "The Neighbourhood — Afraid": "yes"
     },
     "alt": {
       "Нина Бродская — Звенит январская вьюга": 0,
@@ -2433,8 +6143,73 @@
       "Шура — Холодная луна": 1,
       "Сплин — Орбит без сахара": 1,
       "Сплин — Моё сердце": 1,
-      "Жанна Фриске — Ла-ла-ла": 1
+      "Жанна Фриске — Ла-ла-ла": 1,
+      "Филипп Киркоров — Снег": 1,
+      "John Lennon & Yoko Ono — Happy Xmas (War Is Over)": 1,
+      "Queen — Thank God It's Christmas": 1,
+      "Britney Spears — My Only Wish (This Year)": 0,
+      "Земляне — Трава у дома": 1,
+      "Браво — Чёрный кот": 1,
+      "Олег Газманов — Эскадрон": 1,
+      "Валерий Леонтьев — Казанова": 1,
+      "Мурат Насыров — Мальчик хочет в Тамбов": 1,
+      "Ляпис Трубецкой — Ау": 1,
+      "Жуки — Батарейка": 0,
+      "Демо — Солнышко": 2,
+      "Вирус — Ручки": 1,
+      "Танцы Минус — Город-сказка": 1,
+      "Сосо Павлиашвили — Ждёт тебя грузин": 1,
+      "Верка Сердючка — Чита-дрита": 0,
+      "Глюк'oZa — Невеста": 1,
+      "Звери — Всё, что тебя касается": 1,
+      "Ленинград — Мне бы в небо": 1,
+      "Город 312 — Вне зоны доступа": 2,
+      "Тима Белорусских — Мокрые кроссы": 1,
+      "Ваня Дмитриенко — Шёлк": 2,
+      "Modern Talking — Cheri, Cheri Lady": 1,
+      "The Prodigy — Breathe": 1,
+      "Gorillaz — Clint Eastwood": 0,
+      "Basshunter — Now You're Gone": 1,
+      "Edward Maya & Vika Jigulina — Stereo Love": 1,
+      "Duck Sauce — Barbra Streisand": 0,
+      "Ylvis — The Fox (What Does the Fox Say?)": 0,
+      "Arctic Monkeys — Do I Wanna Know?": 1,
+      "Village People — Y.M.C.A.": 1,
+      "Ray Parker Jr. — Ghostbusters": 1,
+      "Michael Jackson — Smooth Criminal": 1,
+      "Baha Men — Who Let the Dogs Out": 0,
+      "Usher feat. Lil Jon & Ludacris — Yeah!": 0,
+      "Madonna — Hung Up": 0,
+      "Lady Gaga — Poker Face": 1,
+      "Jay-Z feat. Alicia Keys — Empire State of Mind": 1,
+      "Don Omar & Lucenzo — Danza Kuduro": 1,
+      "Jennifer Lopez feat. Pitbull — On the Floor": 2,
+      "Pitbull feat. Ne-Yo — Give Me Everything": 0,
+      "Foster the People — Pumped Up Kicks": 2,
+      "Gotye feat. Kimbra — Somebody That I Used to Know": 0,
+      "Imagine Dragons — Radioactive": 2,
+      "Daft Punk feat. Pharrell Williams — Get Lucky": 2,
+      "Lorde — Royals": 1,
+      "The Hatters — Да, со мной не просто": 0,
+      "Альянс, Братство Атома, BassnPanda, Atomic Heart — На заре": 2,
+      "Basky — Кислотный DJ": 1,
+      "Александр Барыкин — Аэропорт": 1,
+      "Рок-Ателье — Ночное рандеву": 0,
+      "GSPD и DEAD BLONDE — Попытка номер 5": 1,
+      "АукцЫон — Дорога": 1,
+      "Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart — Звёздное лето (Geoffrey Day Remix)": 0,
+      "GUF — Под балконом": 1,
+      "CENTR — Соседи": 1,
+      "Форум и Виктор Салтыков — Островок": 1,
+      "Dire Straits — Money for Nothing": 0,
+      "Depeche Mode — Policy of Truth": 1,
+      "Queen — Radio Ga Ga": 0,
+      "Placebo — Shout": 1,
+      "Rammstein — Deutschland": 0,
+      "Yeah Yeah Yeahs и A-Trak — Heads Will Roll (A-Trak Remix Radio Edit)": 0,
+      "Johnny Cash — God's Gonna Cut You Down": 0
     },
-    "own": []
+    "own": [],
+    "kar": {}
   }
 }

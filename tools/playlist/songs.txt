@@ -36,6 +36,18 @@
 2014|Ariana Grande|Santa Tell Me
 2017|Sia|Snowman
 2021|Ed Sheeran & Elton John|Merry Christmas
+1996|Андрей Губин|Зима-холода
+2000|Филипп Киркоров|Снег
+2003|Верка Сердючка|Новогодняя
+2012|Потап и Настя|Новый год
+2021|GAYAZOV$ BROTHER$|Новогодняя
+2012|Нюша|Это Новый год
+|Сергей Лазарев и Влад Топалов|Новый год
+1953|Eartha Kitt|Santa Baby
+1971|John Lennon & Yoko Ono|Happy Xmas (War Is Over)
+1984|Queen|Thank God It's Christmas
+2000|Britney Spears|My Only Wish (This Year)
+2017|Sia|Santa's Coming for Us
 #ru
 1978|Алла Пугачёва|Всё могут короли
 1982|Алла Пугачёва|Миллион алых роз
@@ -142,6 +154,137 @@
 2020|Клава Кока|Покинула чат
 2022|ANNA ASTI|По барам
 |уточнить, кто поёт|Комар парижанин
+1983|Земляне|Трава у дома
+1985|Игорь Скляр|Комарово
+1987|Михаил Боярский|Зеленоглазое такси
+1987|Браво|Чёрный кот
+1988|Кино|Группа крови
+1989|Кино|Звезда по имени Солнце
+1989|Любэ|Атас
+1991|Олег Газманов|Эскадрон
+1991|Комбинация|Два кусочека колбаски
+1993|Валерий Леонтьев|Казанова
+1993|Браво|Московский бит
+1993|Михаил Шуфутинский|3 сентября
+1994|Леонид Агутин|Босоногий мальчик
+1994|Ирина Аллегрова|С днём рождения
+1995|Андрей Губин|Мальчик-бродяга
+1995|Наташа Королёва|Маленькая страна
+|Отпетые мошенники|Обратите внимание
+1996|Мурат Насыров|Мальчик хочет в Тамбов
+1997|Иванушки International|Кукла
+1997|Мумий Тролль|Утекай
+1997|Ирина Аллегрова|Императрица
+1997|Ляпис Трубецкой|Ау
+1998|Филипп Киркоров|Единственная моя
+1998|Филипп Киркоров|Ой, мама, шика дам!
+1998|Отпетые мошенники|Девушки бывают разные
+1998|Андрей Губин|Ночь
+1998|Руки Вверх!|Студент
+1998|Hi-Fi|Не дано
+1999|Жуки|Батарейка
+1999|Демо|Солнышко
+1999|Вирус|Ручки
+1999|Танцы Минус|Город-сказка
+1999|Руки Вверх!|Алёшка
+1999|Леприконсы|Хали-гали, паратрупер
+2000|Земфира|Хочешь
+2000|Hi-Fi|Седьмой лепесток
+2000|Смысловые галлюцинации|Вечно молодой
+2000|Блестящие|А я всё летала
+2001|Танцы Минус|Половинка
+2001|Сосо Павлиашвили|Ждёт тебя грузин
+2002|Руки Вверх!|Он тебя целует
+2002|Блестящие|За четыре моря
+2002|Верка Сердючка|Чита-дрита
+2002|Дискотека Авария|Небо
+2003|Глюк'oZa|Невеста
+2003|Фабрика|Про любовь
+2003|Звери|Дожди-пистолеты
+2003|Звери|Всё, что тебя касается
+2003|Валерия|Часики
+2004|Ленинград|Мне бы в небо
+2004|Верка Сердючка|Гоп-гоп
+2005|Братья Грим|Ресницы
+2005|Город 312|Останусь
+2005|Блестящие|Восточные сказки
+2005|Верка Сердючка|Дольче Габбана
+2005|A'Studio|Улетаю
+2006|Дискотека Авария и Жанна Фриске|Малинки
+2006|Город 312|Вне зоны доступа
+2007|Верка Сердючка|Dancing Lasha Tumbai
+2007|SEREBRO|Song #1
+2008|Глюк'oZa|Танцуй, Россия!
+2008|Дима Билан|Believe
+2009|Винтаж|Ева
+2010|Градусы|Режиссёр
+2010|Нюша|Выбирать чудо
+2010|Митя Фомин|Всё будет хорошо
+2011|Потап и Настя|Чумачечая весна
+2011|SEREBRO|Мама Люба
+2012|Ёлка|Около тебя
+2012|Нюша|Воспоминание
+2012|Бурановские бабушки|Party for Everybody
+2014|IOWA|Маршрутка
+2014|Егор Крид|Самая самая
+2016|Сергей Лазарев|You Are the Only One
+2016|MONATIK|Кружит
+2016|Макс Барских|Туманы
+2017|LOBODA|Твои глаза
+2017|Элджей и Feduk|Розовое вино
+2018|Тима Белорусских|Мокрые кроссы
+2018|LOBODA|SuperSTAR
+2018|Artik & Asti|Неделимы
+2019|Zivert|Life
+2019|NILETTO|Любимка
+2019|Тима Белорусских|Незабудка
+2019|JONY|Комета
+2019|Cream Soda и Хлеб|Плачу на техно
+2020|Little Big|UNO
+2020|Ваня Дмитриенко|Венера-Юпитер
+2020|Клава Кока и Руки Вверх!|Нокаут
+2021|Люся Чеботина|Солнце Монако
+2021|Galibri & Mavik|Федерико Феллини
+2022|Татьяна Куртукова|Матушка
+2023|ANNA ASTI|Царица
+2025|Ваня Дмитриенко|Шёлк
+2024|Слава КПСС|Кайфоград
+|Слава КПСС|Пацанский флекс
+2019|The Hatters|Танцы
+|The Hatters|Да, со мной не просто
+2024|Альянс, Братство Атома, BassnPanda, Atomic Heart|На заре
+|Basky|Кислотный DJ
+1993|Светлана Владимирская|Мальчик мой
+1986|Александр Барыкин|Аэропорт
+1988|Рок-Ателье|Ночное рандеву
+1986|Алла Пугачёва|Надо же!
+|Би-2 и Lena Kaufman|Шамбала
+1996|Король и Шут|Камнем по голове
+|Сплин|Тебе это снится
+1987|Браво|Старый отель
+2018|Монеточка|Нет монет
+|Илья Словесник|Дельфины
+2025|Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart|В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)
+|GSPD и DEAD BLONDE|Попытка номер 5
+1993|АукцЫон|Дорога
+2013|SEREBRO|Мало тебя
+1989|Лариса Долина|Страна Лимония
+2018|Мэйби Бэйби|Аскорбинка
+|DJ Eban|EBAN
+2023|Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart|Звёздное лето (Geoffrey Day Remix)
+2009|GUF|Под балконом
+2010|Баста и GUF|Китай
+2008|CENTR|Соседи
+1997|Машина времени|Однажды мир прогнётся под нас
+2000|Земфира|П.М.М.Л.
+2022|АК-47, Триагрутрика, Витя АК, VibeTGK, Jahmal TGK|Александр
+2009|GUF|Больше стаффа
+2008|CENTR|Легко ли быть молодым
+1984|Форум и Виктор Салтыков|Белая ночь
+1988|Электроклуб и Виктор Салтыков|Кони в яблоках
+1985|Форум и Виктор Салтыков|Островок
+1986|Форум и Виктор Салтыков|Улетели листья
+1987|Электроклуб и Виктор Салтыков|Ты замуж за него не выходи
 #eu
 1986|Modern Talking|Brother Louie
 1986|Europe|The Final Countdown
@@ -192,6 +335,129 @@
 2017|Ed Sheeran|Shape of You
 2017|Måneskin|Beggin'
 2019|Dua Lipa|Don't Start Now
+1976|ABBA|Dancing Queen
+1978|Boney M.|Rasputin
+1978|Queen|Don't Stop Me Now
+1979|ABBA|Gimme! Gimme! Gimme!
+1979|Dschinghis Khan|Moskau
+1981|Ottawan|Hands Up
+1981|Ricchi e Poveri|Sarà perché ti amo
+1982|Al Bano & Romina Power|Felicità
+1983|Toto Cutugno|L'italiano
+1983|Eurythmics|Sweet Dreams (Are Made of This)
+1984|Modern Talking|You're My Heart, You're My Soul
+1984|Wham!|Wake Me Up Before You Go-Go
+1985|Modern Talking|Cheri, Cheri Lady
+1985|a-ha|Take On Me
+1985|Opus|Live Is Life
+1985|Baltimora|Tarzan Boy
+1989|Technotronic|Pump Up the Jam
+1990|Enigma|Sadeness
+1992|Ace of Base|Happy Nation
+1993|Culture Beat|Mr. Vain
+1994|Ice MC|Think About the Way
+1994|Whigfield|Saturday Night
+1994|Corona|Baby Baby
+1995|Oasis|Wonderwall
+1996|Mr. President|Coco Jamboo
+1996|Robert Miles|Children
+1996|The Prodigy|Breathe
+1996|Spice Girls|Say You'll Be There
+1997|Spice Girls|Spice Up Your Life
+1997|Chumbawamba|Tubthumping
+1997|Aqua|Doctor Jones
+1997|The Verve|Bitter Sweet Symphony
+1997|Natalie Imbruglia|Torn
+1998|Vengaboys|Boom, Boom, Boom, Boom!!
+1998|Stardust|Music Sounds Better with You
+1998|Fatboy Slim|The Rockafeller Skank
+1998|The Cardigans|My Favourite Game
+1999|ATC|Around the World (La La La La La)
+1999|Vengaboys|We're Going to Ibiza
+1999|Eiffel 65|Move Your Body
+1999|Garou, Daniel Lavoie & Patrick Fiori|Belle
+2000|Robbie Williams|Rock DJ
+2000|Coldplay|Yellow
+2000|Darude|Sandstorm
+2000|Sonique|It Feels So Good
+2000|Craig David|7 Days
+2001|Gorillaz|Clint Eastwood
+2001|Daft Punk|Harder, Better, Faster, Stronger
+2001|Sophie Ellis-Bextor|Murder on the Dancefloor
+2002|Kate Ryan|Désenchantée
+2002|Panjabi MC|Mundian To Bach Ke
+2003|Benny Benassi|Satisfaction
+2003|Muse|Time Is Running Out
+2004|Eric Prydz|Call on Me
+2004|Franz Ferdinand|Take Me Out
+2005|Gorillaz|Feel Good Inc.
+2005|Crazy Frog|Axel F
+2005|Bob Sinclar|Love Generation
+2006|Bob Sinclar|World, Hold On
+2006|Lordi|Hard Rock Hallelujah
+2006|Fedde Le Grand|Put Your Hands Up for Detroit
+2007|MIKA|Relax, Take It Easy
+2007|Tokio Hotel|Monsoon
+2007|Alex Gaudino feat. Crystal Waters|Destination Calabria
+2008|Coldplay|Viva la Vida
+2008|Basshunter|Now You're Gone
+2009|Alexander Rybak|Fairytale
+2009|Inna|Hot
+2009|David Guetta feat. Akon|Sexy Bitch
+2009|David Guetta feat. Kelly Rowland|When Love Takes Over
+2009|La Roux|Bulletproof
+2010|Edward Maya & Vika Jigulina|Stereo Love
+2010|Yolanda Be Cool & DCUP|We No Speak Americano
+2010|Lena|Satellite
+2010|Swedish House Mafia|One
+2010|Duck Sauce|Barbra Streisand
+2011|David Guetta feat. Sia|Titanium
+2011|Avicii|Levels
+2011|Adele|Someone Like You
+2011|Lykke Li|I Follow Rivers
+2012|Icona Pop feat. Charli XCX|I Love It
+2012|Swedish House Mafia|Don't You Worry Child
+2012|Asaf Avidan|One Day / Reckoning Song
+2013|Avicii|Hey Brother
+2013|Ylvis|The Fox (What Does the Fox Say?)
+2013|Stromae|Papaoutai
+2013|Klingande|Jubel
+2013|Martin Garrix|Animals
+2013|Arctic Monkeys|Do I Wanna Know?
+2014|Lilly Wood & Robin Schulz|Prayer in C
+2014|Indila|Dernière danse
+2014|Hozier|Take Me to Church
+2014|Mr. Probz|Waves
+2015|Lost Frequencies|Are You with Me
+2015|Kygo feat. Conrad Sewell|Firestone
+2015|Måns Zelmerlöw|Heroes
+2016|Imany|Don't Be So Shy
+2016|Alan Walker|Faded
+2017|Clean Bandit feat. Sean Paul & Anne-Marie|Rockabye
+2017|Dua Lipa|New Rules
+2018|Netta|Toy
+2020|Dua Lipa|Levitating
+2021|Måneskin|I Wanna Be Your Slave
+2022|Sam Smith & Kim Petras|Unholy
+1984|Alphaville|Big in Japan
+1985|Dire Straits|Money for Nothing
+1982|Billy Idol|White Wedding Pt. 1
+1985|Dire Straits|Walk of Life
+1976|Smokie|Living Next Door to Alice
+1990|Depeche Mode|Policy of Truth
+1987|Johnny Hates Jazz|Shattered Dreams
+1984|Queen|Radio Ga Ga
+2022|Placebo|Shout
+1997|Rammstein|Du Hast
+2019|Rammstein|Deutschland
+1984|Dead or Alive|You Spin Me Round (Like a Record)
+1998|Placebo|Every You Every Me
+1987|Depeche Mode|Never Let Me Down Again
+1964|The Kinks|You Really Got Me
+2012|Adele|Skyfall
+2010|Gorillaz feat. Mick Jones and Paul Simonon|Plastic Beach
+2000|Gorillaz|Tomorrow Comes Today
+2001|Daft Punk|Something About Us
 #us
 1986|Bon Jovi|Livin' on a Prayer
 1986|Madonna|La Isla Bonita
@@ -241,3 +507,108 @@
 2024|Sabrina Carpenter|Espresso
 2024|ROSÉ & Bruno Mars|APT.
 2025|Alex Warren|Ordinary
+1977|Bee Gees|Stayin' Alive
+1978|Gloria Gaynor|I Will Survive
+1978|Village People|Y.M.C.A.
+1982|Michael Jackson|Billie Jean
+1982|Survivor|Eye of the Tiger
+1983|Irene Cara|Flashdance... What a Feeling
+1983|Cyndi Lauper|Girls Just Want to Have Fun
+1984|Ray Parker Jr.|Ghostbusters
+1988|Michael Jackson|Smooth Criminal
+1995|Coolio feat. L.V.|Gangsta's Paradise
+1997|Celine Dion|My Heart Will Go On
+1997|Hanson|MMMBop
+1997|Will Smith|Men in Black
+1998|The Offspring|Pretty Fly (for a White Guy)
+1999|Backstreet Boys|I Want It That Way
+1999|Smash Mouth|All Star
+1999|Christina Aguilera|Genie in a Bottle
+1999|Red Hot Chili Peppers|Californication
+1999|TLC|No Scrubs
+1999|blink-182|All the Small Things
+2000|*NSYNC|Bye Bye Bye
+2000|Baha Men|Who Let the Dogs Out
+2000|Britney Spears|Oops!... I Did It Again
+2000|Linkin Park|In the End
+2000|Destiny's Child|Say My Name
+2001|Christina Aguilera, Lil' Kim, Mya & P!nk|Lady Marmalade
+2001|P!nk|Get the Party Started
+2002|Eminem|Without Me
+2002|Shakira|Objection (Tango)
+2002|Avril Lavigne|Sk8er Boi
+2002|Avril Lavigne|Complicated
+2002|Elvis Presley & JXL|A Little Less Conversation
+2003|50 Cent|In da Club
+2003|The White Stripes|Seven Nation Army
+2003|The Black Eyed Peas|Where Is the Love?
+2003|Evanescence|Bring Me to Life
+2004|Green Day|American Idiot
+2004|Usher feat. Lil Jon & Ludacris|Yeah!
+2004|Maroon 5|This Love
+2004|The Killers|Mr. Brightside
+2005|The Pussycat Dolls|Don't Cha
+2005|The Black Eyed Peas|Pump It
+2005|Madonna|Hung Up
+2005|Gwen Stefani|Hollaback Girl
+2006|Shakira feat. Wyclef Jean|Hips Don't Lie
+2006|Justin Timberlake|SexyBack
+2006|Nelly Furtado feat. Timbaland|Promiscuous
+2006|Nelly Furtado|Maneater
+2006|Fergie|Fergalicious
+2007|Timbaland feat. OneRepublic|Apologize
+2007|Timbaland feat. Keri Hilson|The Way I Are
+2007|Avril Lavigne|Girlfriend
+2007|Rihanna|Don't Stop the Music
+2008|Beyoncé|Single Ladies (Put a Ring on It)
+2008|Lady Gaga|Poker Face
+2008|Katy Perry|I Kissed a Girl
+2008|Britney Spears|Womanizer
+2008|Kings of Leon|Use Somebody
+2009|Lady Gaga|Bad Romance
+2009|Kesha|TiK ToK
+2009|Owl City|Fireflies
+2009|Jay-Z feat. Alicia Keys|Empire State of Mind
+2009|Shakira|She Wolf
+2010|Shakira|Waka Waka (This Time for Africa)
+2010|Katy Perry feat. Snoop Dogg|California Gurls
+2010|Katy Perry|Firework
+2010|Rihanna|Only Girl (In the World)
+2010|Eminem feat. Rihanna|Love the Way You Lie
+2010|Bruno Mars|Just the Way You Are
+2010|Don Omar & Lucenzo|Danza Kuduro
+2011|Michel Teló|Ai Se Eu Te Pego
+2011|Jennifer Lopez feat. Pitbull|On the Floor
+2011|Pitbull feat. Ne-Yo|Give Me Everything
+2011|Rihanna feat. Calvin Harris|We Found Love
+2011|Foster the People|Pumped Up Kicks
+2011|Gotye feat. Kimbra|Somebody That I Used to Know
+2011|Lana Del Rey|Video Games
+2012|will.i.am feat. Britney Spears|Scream & Shout
+2012|Rihanna|Diamonds
+2012|Imagine Dragons|Radioactive
+2012|Macklemore & Ryan Lewis|Thrift Shop
+2013|Daft Punk feat. Pharrell Williams|Get Lucky
+2013|Katy Perry|Roar
+2013|Miley Cyrus|Wrecking Ball
+2013|Lorde|Royals
+2013|OneRepublic|Counting Stars
+2014|Sia|Chandelier
+2014|Meghan Trainor|All About That Bass
+2014|Taylor Swift|Blank Space
+2015|OMI|Cheerleader
+2015|Major Lazer & DJ Snake|Lean On
+2015|Justin Bieber|Sorry
+2017|Imagine Dragons|Believer
+2019|Tones and I|Dance Monkey
+2019|Lil Nas X feat. Billy Ray Cyrus|Old Town Road
+2019|Shawn Mendes & Camila Cabello|Señorita
+1998|Rob Zombie|Dragula
+1999|Limp Bizkit|Break Stuff
+2015|twenty one pilots|Stressed Out
+1983|Amy Holland|She's On Fire
+2000|Limp Bizkit|Take a Look Around
+2009|Yeah Yeah Yeahs и A-Trak|Heads Will Roll (A-Trak Remix Radio Edit)
+2006|Johnny Cash|God's Gonna Cut You Down
+2015|The Neighbourhood|Daddy Issues
+2013|The Neighbourhood|Afraid
