@@ -136,7 +136,11 @@ async function evening() {
   check("сюжет модели на экране без меток", (await tv.locator("#story p").innerText()) === TEXT);
   check("плашка на месте", (await tv.locator("#story .note").innerText()) === "Рецепт изучает редакция");
   await tv.screenshot({ path: `${shots}/2-story.png` });
-  check("новость помечена на пульте", (await rows.innerText()).includes("Уже была в выпуске"));
+  check(
+    "новость помечена на пульте",
+    (await r.locator("#news .told summary").innerText()) === "Аркадий уже рассказал: 1",
+  );
+  await r.locator("#news .told summary").click();
   await r.screenshot({ path: `${shots}/phone-aired.png` });
   await r.locator('[data-t="screen"]').click();
   await r.screenshot({ path: `${shots}/phone-story.png` });
@@ -188,7 +192,8 @@ async function spare() {
   await r.locator('[data-t="guests"]').click();
   await send("Мария Петровна испекла пирог с вишней");
   await open();
-  await r.locator("#news .aired").waitFor();
+  await r.locator("#news .told:not([hidden])").waitFor();
+  await r.locator("#news .told summary").click();
   await tv.keyboard.press("Escape");
   await r.locator('[data-t="screen"]').click();
   await tv.keyboard.press("Enter");
@@ -196,7 +201,7 @@ async function spare() {
   await r.locator('[data-t="guests"]').click();
   await r.locator('#news [aria-label^="Повторить"]').click();
   await r.waitForTimeout(200);
-  check("новость можно вернуть в эфир", !(await rows.innerText()).includes("Уже была"));
+  check("новость можно вернуть в эфир", (await r.locator("#news .list .fact").count()) === 1);
   const long =
     "Электрификация загородной беседки завершилась торжественным включением двенадцати разноцветных фонариков и одного чайника на всех соседей";
   for (let i = 1; i < 5; i++) await send(`${long} ${i}`);

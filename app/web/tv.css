@@ -459,8 +459,18 @@ body {
 #hello small {
   display: block;
 }
-#hello.ready .qr {
+#hello.ready .qr,
+#hello.ready .codes {
   display: none;
+}
+.codes {
+  margin: 0.8rem 0 0;
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+.codes {
+  max-width: 17rem;
+  text-align: center;
 }
 #hello.ready {
   grid-template-columns: 1fr;

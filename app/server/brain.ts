@@ -14,7 +14,7 @@ const LOST = [
 ];
 
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
-const called = (s: Song) => (s.artist ? `${s.artist}, «${s.title}»` : `«${s.title}»`);
+export const called = (s: Song) => (s.artist ? `${s.artist}, «${s.title}»` : `«${s.title}»`);
 /** Запас на случай, если модель молчит */
 export const plain = ({ prev, next }: Between) =>
   pick([

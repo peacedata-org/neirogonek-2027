@@ -237,7 +237,9 @@ try {
     await tv.keyboard.press("Enter");
     await tv.waitForTimeout(5000);
     // Сначала здоровается, музыка под ним приглушена
-    await tv.waitForFunction(() => !document.querySelector("#tv")!.classList.contains("talk"), null, { timeout: 20_000 });
+    await tv.waitForFunction(() => !document.querySelector("#tv")!.classList.contains("talk"), null, {
+      timeout: 20_000,
+    });
     await tv.waitForTimeout(3000);
     await b.page.evaluate(() => scrollTo(0, 0));
     await holdFor(a.page, 700);

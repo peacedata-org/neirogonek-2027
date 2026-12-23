@@ -140,7 +140,9 @@ try {
     check("телевизор сам увидел новых агентов", (await title()) === "В деле 2 агента");
     await tv.waitForTimeout(400);
     // Новые слова могли уже зазвучать, а вот прежних на экране быть не должно
-    const caption = await tv.locator("#sub").evaluate((e) => (getComputedStyle(e).opacity === "0" ? "" : e.textContent!));
+    const caption = await tv
+      .locator("#sub")
+      .evaluate((e) => (getComputedStyle(e).opacity === "0" ? "" : e.textContent!));
     check(`старые субтитры новый кадр не закрывают: ${caption}`, caption !== stale);
     await a.page.screenshot({ path: `${shots}/phone-mission.png`, fullPage: true });
     await a.page.locator("#party .both").click();

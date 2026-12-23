@@ -184,16 +184,14 @@ section {
 .key::before {
   content: "";
   position: absolute;
-  left: 9px;
-  right: 9px;
-  top: -8px;
-  height: 16px;
-  border-radius: 12px 14px 9px 9px;
-  background:
-    radial-gradient(circle at 18% 78%, #fff 6px, #fff0 6.5px),
-    radial-gradient(circle at 46% 88%, #fff 5px, #fff0 5.5px),
-    radial-gradient(circle at 79% 76%, #fff 7px, #fff0 7.5px), linear-gradient(#fff 62%, #fff0 63%);
-  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+  left: 3px;
+  right: 3px;
+  top: -10px;
+  height: 25px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 32' preserveAspectRatio='none'%3E%3Cpath d='M5 17C-1 12 4 6 12 7 18 1 32 2 40 4 54-1 70 1 82 4 98-1 116 0 128 4 142 0 158 1 166 4 176 1 188 2 190 7 198 6 201 13 195 17 193 23 187 22 184 17 178 14 172 15 168 18 166 27 158 27 156 19 148 14 138 15 132 17 128 22 121 22 118 17 108 13 98 14 92 17 90 24 83 24 80 18 70 14 60 15 54 17 51 30 42 30 40 19 34 14 26 15 20 17 16 22 8 22 5 17Z' transform='translate(0 2)' fill='%23a9c9ee'/%3E%3Cpath d='M5 17C-1 12 4 6 12 7 18 1 32 2 40 4 54-1 70 1 82 4 98-1 116 0 128 4 142 0 158 1 166 4 176 1 188 2 190 7 198 6 201 13 195 17 193 23 187 22 184 17 178 14 172 15 168 18 166 27 158 27 156 19 148 14 138 15 132 17 128 22 121 22 118 17 108 13 98 14 92 17 90 24 83 24 80 18 70 14 60 15 54 17 51 30 42 30 40 19 34 14 26 15 20 17 16 22 8 22 5 17Z' fill='%23fff'/%3E%3C/svg%3E")
+    50% 0 / 100% 100% no-repeat;
+  transition: transform 0.2s;
+  pointer-events: none;
 }
 .key svg {
   width: 22px;
@@ -353,14 +351,14 @@ body::before {
 .lead {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px clamp(24px, 3vw, 56px);
   align-items: center;
 }
 /* Логотип во всю ширину: он здесь главный */
 .logo {
   grid-column: 1 / -1;
-  width: 100%;
+  width: min(100%, max(125vh, 640px));
 }
 h1 {
   font-size: clamp(28px, 3vw, 52px);
@@ -368,7 +366,69 @@ h1 {
 .lead p {
   max-width: 42ch;
 }
+/* Ведущий выглядывает из-за телевизора */
+.lead .with {
+  grid-area: 2 / 1;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+  color: #ffd86b;
+  white-space: nowrap;
+  font:
+    400 clamp(26px, 4.4vw, 78px) / 1.05 "Dela",
+    sans-serif;
+  text-shadow: 0 0.06em 0 #a94f0c;
+}
+.pitch {
+  grid-area: 3 / 1;
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  padding-bottom: 40px;
+}
+.pitch p {
+  margin: 0;
+}
+.cheer {
+  grid-area: 2 / 2 / span 2;
+  align-self: end;
+  justify-self: end;
+  width: 100%;
+  max-width: 560px;
+  margin-bottom: -78px;
+}
+#go {
+  margin-top: 14px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 21px;
+}
+.cheer .like {
+  transform-box: fill-box;
+  transform-origin: 30% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cheer .like {
+    animation: like 6s ease-in-out infinite;
+  }
+}
+@keyframes like {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  82%,
+  90% {
+    transform: translateY(-10px) rotate(-5deg);
+  }
+  86% {
+    transform: translateY(0) rotate(3deg);
+  }
+}
 .stage {
+  position: relative;
   width: 100%;
   padding-bottom: 34px;
 }
@@ -1217,7 +1277,7 @@ footer img {
 }
 @media (max-width: 760px) {
   body::before {
-    height: 640px;
+    height: 1120px;
   }
   body {
     font-size: 17px;
@@ -1228,6 +1288,24 @@ footer img {
   .lead {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+  .lead .with {
+    grid-area: auto;
+    font-size: clamp(26px, 9.1vw, 60px);
+  }
+  /* На телефоне Аркадий сразу под именем, за своим столом */
+  .cheer {
+    grid-area: auto;
+    order: 1;
+    justify-self: center;
+    width: 86%;
+    margin: 0;
+    border-bottom: 12px solid #7b4526;
+  }
+  .pitch {
+    grid-area: auto;
+    order: 2;
+    padding-bottom: 20px;
   }
   .set {
     margin: 0 calc(var(--pad) * -1);

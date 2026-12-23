@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import type { ServerWebSocket } from "bun";
 import { hhmm, type Asked, type Fact, type FromServer, type PartName, type Song, type ToServer } from "../shared.ts";
 import { TILES } from "../tiles.ts";
-import { type Brain, plain, type Trivium, type Turn } from "./brain.ts";
+import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, SAY } from "./errors.ts";
@@ -163,7 +163,11 @@ class Room {
   private asks = 0;
   private thinking = false;
   /** Перебивка для конкретной пары песен, сочиняем заранее */
-  private line: { pair: string; text: string; facts: Trivium } = { pair: "", text: "", facts: {} };
+  private line: { pair: string; text: string; facts: Trivium; news?: string } = { pair: "", text: "", facts: {} };
+  /** Сколько перебивок уже прозвучало: по счёту решаем, где вставить новость */
+  private breaks = 0;
+  /** Телевизор, по которому идут часы эфира. Остальные экраны подстраиваются под него */
+  private lead: { ws: Socket; at: number } | null = null;
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые ещё качаются или не вышли */
@@ -229,6 +233,14 @@ class Room {
     this.turn = { key: "" };
   }
 
+  /** Ведёт тот экран, что сообщал о себе недавно. Замолчал: его место займёт другой */
+  private leads(ws: Socket) {
+    const { lead } = this;
+    if (lead && lead.ws !== ws && this.clients.has(lead.ws) && Date.now() - lead.at < 12_000) return false;
+    this.lead = { ws, at: Date.now() };
+    return true;
+  }
+
   private count() {
     if (this.known) this.known.tvs = [...this.clients].filter((c) => c.data.tv).length;
   }
@@ -251,12 +263,18 @@ class Room {
       this.rehearse();
       if (this.show.script !== before) void this.read();
     } else if ("tv" in m && m.tv && ws.data.tv) {
-      const { pair, text, facts } = this.line;
+      const { pair, text, facts, news } = this.line;
       const before = this.show.s.intro;
-      if (this.show.report(m.tv, pair === this.pair ? text : null)) {
-        // Перебивка пошла в эфир: эти факты комната услышала
-        if (this.show.s.intro && !before)
+      // Второй экран сам ничего не решает, только сообщает, что песня кончилась
+      if (!this.leads(ws) && (!m.tv.ended || m.tv.broken)) return;
+      const usable = pair === this.pair && (!news || this.parts.news.holds(news));
+      if (this.show.report(m.tv, usable ? text : null)) {
+        // Перебивка пошла в эфир: эти факты и новости комната услышала
+        if (this.show.s.intro && !before) {
+          this.breaks++;
+          if (news) this.parts.news.aired(news, hhmm(this.show.zone));
           for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
+        }
         this.publish();
       } else {
         this.progress();
@@ -398,6 +416,7 @@ class Room {
     if (!text) return;
     await this.voice.say(text);
     if (this.show.script !== text) return;
+    if (story?.name === "news") this.parts.news.aired(text, hhmm(this.show.zone));
     this.show.say(readable(text));
     this.publish();
     this.save();
@@ -441,8 +460,12 @@ class Room {
     const facts: Trivium = {};
     for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.id, s.id);
     this.line = { pair, text: "", facts };
-    const own = await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
-    const spoken = own ?? plain(between);
+    const news = await this.parts.news.between(this.breaks);
+    const own = news ? null : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
+    const spoken = news
+      ? `Новости между песнями. ${news} А дальше в эфире ${called(between.next)}.`
+      : (own ?? plain(between));
+    if (news && this.line.pair === pair) this.line.news = news;
     if (!own && this.line.pair === pair) this.line.facts = {}; // в запасной фразе фактов нет
     await this.voice.say(spoken);
     const text = readable(spoken);
@@ -465,7 +488,7 @@ class Room {
       text,
       this.talk,
       this.show.cur,
-      this.facts,
+      [...this.facts, ...this.parts.news.memory().map((x) => ({ id: "", text: x }))],
       hhmm(this.show.zone),
     );
     await this.voice.say(said);
@@ -498,7 +521,7 @@ class Room {
   private progress() {
     const { n, pos, dur } = this.show.s;
     for (const ws of this.clients)
-      if (!ws.data.tv) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
+      if (ws !== this.lead?.ws) ws.send(JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer));
   }
 
   /** only: код телефона, если новость касается только его */
@@ -517,7 +540,7 @@ class Room {
       ws.send(
         JSON.stringify(
           (ws.data.tv
-            ? { ...view, zone, home: ws.data.home }
+            ? { ...view, zone, home: ws.data.home, code: this.known?.code, pin: this.known?.pin }
             : {
                 ...view,
                 zone,

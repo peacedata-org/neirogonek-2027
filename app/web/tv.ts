@@ -1,7 +1,7 @@
 import qrcode from "qrcode-generator";
 import { CHANNELS } from "./channels.ts";
 import { EMBLEMS } from "./rubrics.ts";
-import type { Entry, Game, Media, View } from "../shared.ts";
+import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { forget, lyrics, ready, stock } from "./ahead.ts";
 import { PANEL, TILES } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -103,6 +103,7 @@ const post = live(
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}${demo ? "&demo" : ""}`,
   (m) => {
     if (m.type === "move") moveTo(m.room);
+    else if (m.type === "progress") follow(m);
     else if (m.type === "state" && !behind(m)) show(m);
   },
 );
@@ -184,6 +185,15 @@ function behind(p: View) {
   }
   solo.clear();
   return false;
+}
+/** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
+function follow({ n, pos }: Progress) {
+  if (!S || n !== S.n || loaded !== n || video.paused || leaving || fresh || moment.on || piece()) return;
+  const late = pos + 0.05 - video.currentTime;
+  if (Math.abs(late) > 1.5) video.currentTime = pos + 0.3;
+  // Следующая сверка через пять секунд, к ней и подойдём вровень
+  video.playbackRate =
+    Math.abs(late) > 1.5 || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
 function report() {
   if (S && loaded > 0 && video.duration) post({ tv: { n: loaded, pos: video.currentTime, dur: video.duration } });
@@ -529,6 +539,11 @@ function show(p: View) {
   if (!ready) focusAgain(false);
   const [title, text] = child("hello", 1).children as unknown as HTMLElement[];
   title!.textContent = ready ? "Пульт на связи" : "Это пульт";
+  // Камеры нет или она не читает QR: то же самое цифрами
+  const codes = p.code ? `Код ${p.code.slice(0, 3)}\u00a0${p.code.slice(3)}, пароль\u00a0${p.pin}` : "";
+  // Невидимые пробелы: длинный адрес переносится по точкам
+  const address = `${p.home ?? location.host}/remote`.replace(".dorblu", ".\u200bdorblu").replace("/", "\u200b/");
+  for (const e of all(".codes")) write(e, codes);
   if (typed || refusal) drawTyped();
   else
     text!.textContent = ready
@@ -538,10 +553,10 @@ function show(p: View) {
       : seen
         ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или наберите код и пароль вечера цифрами"
         : p.home
-          ? "Наведите камеру телефона. Телефон должен быть в том же Wi-Fi"
+          ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
           : pc
             ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
-            : "Наведите камеру телефона";
+            : `Наведите камеру или откройте на телефоне ${address}`;
   $("code").classList.toggle("on", p.on && p.qr);
   $("learn").classList.toggle("on", p.sel === TILES.length);
   $("pair").classList.toggle("on", p.sel === TILES.length + 1);

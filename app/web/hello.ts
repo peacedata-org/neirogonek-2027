@@ -134,7 +134,7 @@ const flip = () => setSound(!on || !(allowed || live));
 $("sound").onclick = flip;
 // Первое нажатие где угодно на странице разрешает звук
 const unlock = (e: Event) => {
-  if (allowed || (e.target as Element).closest("#sound, #read, #off, #start")) return;
+  if (allowed || (e.target as Element).closest("#sound, #read, #off, #start, #go")) return;
   if (near) greet();
   else catchUp();
 };
@@ -211,6 +211,11 @@ new IntersectionObserver(
 $("shut").onclick = () => {
   dismissed = true;
   pull(false);
+};
+/** Большая кнопка рядом с Аркадием: показываем телевизор и включаем его */
+$("go").onclick = () => {
+  $("stage").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("start").click();
 };
 $("start").onclick = () => {
   wake();

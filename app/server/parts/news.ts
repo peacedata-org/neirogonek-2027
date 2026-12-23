@@ -3,9 +3,13 @@ import { readable } from "../voice.ts";
 import { CLOSINGS, COMMENTS, OPENINGS, SONYA, STORIES } from "./news-texts.ts";
 import type { Ctx, Part } from "./part.ts";
 
-/** aired: уже звучала, в следующий выпуск сама не попадёт */
+/** aired: уже звучала, сама больше не выйдет */
 export type Item = { id: string; text: string; aired: boolean };
-export type NewsView = { list: Item[]; full: boolean };
+/** Что Аркадий уже рассказал. item: новость гостя, её можно повторить */
+export type Told = { time: string; title: string; text: string; item?: string };
+export type NewsView = { list: Item[]; full: boolean; said: Told[] };
+/** Сочинили, но в эфире ещё не звучало. say: по этим словам узнаём, что дошло до зрителей */
+type Draft = Omit<Told, "time"> & { say: string };
 type Saved = {
   list: Item[];
   issue: number;
@@ -13,12 +17,18 @@ type Saved = {
   used: Record<string, number[]>;
   /** Последние сюжеты модели, чтобы не повторялась */
   told: string[];
+  said: Told[];
+  /** Сюжеты собранного выпуска */
+  issued: Draft[];
+  /** Новость, приготовленная между песнями */
+  brief: Draft | null;
 };
 type Script = { title: string; text: string; note?: string };
 
 const LIST = 40; // новостей на комнату
 const LENGTH = 140; // дольше не помещается на экран вместе с шуткой
-const OWN = 5; // новостей гостей в одном выпуске
+const BATCH = 5; // новостей в одном задании модели
+const SAID = 60; // столько рассказанного помним и показываем на пульте
 const TOTAL = 5; // сюжетов не меньше, и хотя бы один из запаса: выходит две-три минуты
 const TOLD = 10;
 
@@ -26,6 +36,12 @@ const clean = (x: unknown) =>
   typeof x === "string" ? x.replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, LENGTH) : "";
 const ended = (text: string) => (/[.!?…]["»)]*$/.test(text) ? text : `${text}.`);
 /** Заголовок и текст стоят на экране целиком, поэтому выпуск понятен и без звука */
+const draft = (slide: Slide, item?: string): Draft => ({
+  title: slide.title,
+  text: slide.text ?? "",
+  say: slide.say!,
+  item,
+});
 const story = (tag: string, { title, text, note }: Script): Slide => ({
   tag,
   title,
@@ -65,7 +81,16 @@ export class News implements Part {
     private ctx: Ctx,
     saved: unknown,
   ) {
-    this.s = { list: [], issue: 0, used: {}, told: [], ...(saved as Partial<Saved> | null) };
+    this.s = {
+      list: [],
+      issue: 0,
+      used: {},
+      told: [],
+      said: [],
+      issued: [],
+      brief: null,
+      ...(saved as Partial<Saved> | null),
+    };
   }
 
   receive(data: unknown) {
@@ -74,8 +99,11 @@ export class News implements Part {
     const { list } = this.s;
     const text = clean(add);
     if (text) {
-      if (list.length >= LIST || list.some((x) => x.text === text && !x.aired)) return false;
-      this.s.list = [...list, { id: crypto.randomUUID(), text, aired: false }];
+      if (list.some((x) => x.text === text && !x.aired)) return false;
+      // Место кончилось: забываем самую давнюю из прозвучавших
+      const old = list.length < LIST ? null : list.find((x) => x.aired);
+      if (list.length >= LIST && !old) return false;
+      this.s.list = [...list.filter((x) => x !== old), { id: crypto.randomUUID(), text, aired: false }];
     } else if (list.some((x) => x.id === drop)) this.s.list = list.filter((x) => x.id !== drop);
     else if (list.some((x) => x.id === again && x.aired))
       this.s.list = list.map((x) => (x.id === again ? { ...x, aired: false } : x));
@@ -84,8 +112,8 @@ export class News implements Part {
   }
 
   view(): NewsView {
-    const { list } = this.s;
-    return { list, full: list.length >= LIST };
+    const { list, said } = this.s;
+    return { list, full: list.filter((x) => !x.aired).length >= LIST, said: [...said].reverse() };
   }
 
   /** Берёт из запаса то, чего ещё не было. Кончилось: самое давнее. */
@@ -100,8 +128,50 @@ export class News implements Part {
     return picked.map((i) => pool[i]!);
   }
 
-  private async own(items: Item[]): Promise<Slide[]> {
-    if (!items.length) return [];
+  /** Эти слова пошли в эфир. Запоминаем только то, что зрители и правда услышали. */
+  aired(say: string, time: string) {
+    const { brief, issued } = this.s;
+    const done = brief?.say === say ? brief : issued.find((x) => x.say === say);
+    if (!done) return false;
+    this.s.brief = brief === done ? null : brief;
+    this.s.issued = issued.filter((x) => x !== done);
+    const { title, text, item } = done;
+    this.s.list = this.s.list.map((x) => (x.id === item ? { ...x, aired: true } : x));
+    this.s.said = [...this.s.said, { time, title, text, item }].slice(-SAID);
+    return true;
+  }
+  /** Новость между песнями ещё нужна: её не успели рассказать в большом выпуске */
+  holds = (say: string) => this.s.brief?.say === say;
+
+  /** Короткая новость между песнями. Сначала присланное гостями, иначе изредка своё. null: сейчас обычная перебивка. */
+  async between(turn: number): Promise<string | null> {
+    this.s.brief = null;
+    const { issued } = this.s;
+    const item = this.s.list.find((x) => !x.aired && !issued.some((o) => o.item === x.id));
+    if (item ? turn % 2 !== 1 : turn % 5 !== 3) return null;
+    let slide: Slide | undefined;
+    if (item) [slide] = await this.own([item]);
+    else {
+      const [found] = this.draw("stories", STORIES, 1);
+      slide = story(found![0], { title: found![1], text: found![2] });
+    }
+    // Пока сочинял, новость могли убрать или рассказать в выпуске
+    if (!slide || (item && !this.s.list.some((x) => x.id === item.id && !x.aired))) return null;
+    this.s.brief = draft(slide, item?.id);
+    return this.s.brief.say;
+  }
+
+  /** О чём Аркадий уже рассказывал: пригодится, если гости спросят */
+  memory() {
+    return this.s.said.slice(-8).map((x) => `В новостях ты уже рассказал: ${x.title}. ${x.text}`);
+  }
+
+  private async own(all: Item[]): Promise<Slide[]> {
+    const batches: Item[][] = [];
+    for (let i = 0; i < all.length; i += BATCH) batches.push(all.slice(i, i + BATCH));
+    return (await Promise.all(batches.map((x) => this.batch(x)))).flat();
+  }
+  private async batch(items: Item[]): Promise<Slide[]> {
     const raw = await this.ctx.write(assignment(items, this.s.told), items.length * 420);
     const scripts = parseScripts(raw ?? "", items.length);
     const told = scripts.flatMap((x) => (x ? [`${x.title}: ${readable(x.text)}`] : []));
@@ -110,20 +180,21 @@ export class News implements Part {
     return items.map(({ text }, i) => {
       const script = scripts[i];
       if (script) return story("Новости о нас", script);
-      const [title, comment] = spare.shift()!;
+      const [title, comment] = spare.length ? spare.shift()! : COMMENTS[i % COMMENTS.length]!;
       return story("Новости о нас", { title, text: `${ended(text)} ${comment}`, note: "Прислали наши зрители" });
     });
   }
 
   async slides(): Promise<Slide[]> {
-    const items = this.s.list.filter((x) => !x.aired).slice(0, OWN);
+    // Большой выпуск рассказывает всё, что накопилось
+    const items = this.s.list.filter((x) => !x.aired);
+    this.s.brief = null;
     const stories = await this.own(items);
-    // Пока модель думала, список могли поменять: отмечаем по номерам
-    const ids = new Set(items.map((x) => x.id));
-    this.s.list = this.s.list.map((x) => (ids.has(x.id) ? { ...x, aired: true } : x));
+    this.s.issued = stories.map((x, i) => draft(x, items[i]!.id));
     this.s.issue++;
     for (const [tag, title, text, note] of this.draw("stories", STORIES, Math.max(1, TOTAL - stories.length)))
       stories.push(story(tag, { title, text, note }));
+    this.s.issued.push(...stories.slice(items.length).map((x) => draft(x)));
 
     const [opening] = this.draw("openings", OPENINGS, 1);
     const [closing] = this.draw("closings", CLOSINGS, 1);

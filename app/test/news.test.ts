@@ -68,14 +68,23 @@ describe("семейные новости", () => {
     expect(new Set(said).size).toBe(said.length);
   });
 
-  it("без модели читает новости как есть, каждую один раз", async () => {
+  /** Показать выпуск до конца, как это делает комната */
+  const air = (news: News, list: Slide[]) => list.forEach((x) => news.aired(x.say!, "21:00"));
+
+  it("большой выпуск читает всё, что накопилось, каждую новость один раз", async () => {
     const { news } = make();
     for (let i = 0; i < 12; i++) news.receive({ add: `Событие номер ${i} случилось` });
-    const issues = [await news.slides(), await news.slides(), await news.slides()];
-    expect(issues.map((x) => own(x).length)).toEqual([5, 5, 2]);
-    expect(issues.map((x) => x.length)).toEqual([9, 9, 8]);
-    for (const x of issues) expect(seconds(x)).toBeGreaterThan(115);
-    const texts = issues.flatMap(own).map((x) => x.text!);
+    const list = await news.slides();
+    expect([own(list).length, list.length]).toEqual([12, 16]);
+    const texts = own(list).map((x) => x.text!);
+    // Выпуск бросили после третьего сюжета: рассказано только то, что прозвучало
+    air(news, list.slice(0, 3));
+    expect(news.view().list.filter((x) => x.aired).length).toBe(2);
+    expect(news.view().said.map((x) => x.text)).toEqual([texts[1], texts[0]]);
+    const rest = await news.slides();
+    expect(own(rest).length).toBe(10);
+    air(news, rest);
+    expect(news.memory().length).toBe(8);
     texts.forEach((x, i) => expect(x.startsWith(`Событие номер ${i} случилось. `)).toBe(true));
     expect(new Set(texts.map((x) => x.split("случилось. ")[1])).size).toBe(12);
     expect(news.view().list.every((x) => x.aired)).toBe(true);
@@ -99,6 +108,7 @@ describe("семейные новости", () => {
       note: "Рецепт в редакции",
       say: `Пирог удался. <sigh> ${GOOD}`,
     });
+    air(news, list);
     news.receive({ add: "Пётр починил полку" });
     await news.slides();
     expect(tasks[1]).toContain(`- Пирог удался: ${GOOD}`);
@@ -111,8 +121,30 @@ describe("семейные новости", () => {
       return null;
     });
     news.receive({ add: "Первая" });
-    await news.slides();
+    air(news, await news.slides());
     expect(news.view().list.map((x) => x.aired)).toEqual([true, false]);
+  });
+
+  it("между песнями через раз рассказывает новость гостя, а своё изредка", async () => {
+    const { news } = make();
+    expect(await news.between(0)).toBe(null);
+    expect(await news.between(1)).toBe(null);
+    expect(await news.between(3)).toBeTruthy();
+    news.receive({ add: "Пётр починил полку" });
+    expect(await news.between(2)).toBe(null);
+    const say = (await news.between(3))!;
+    expect(say).toContain("Пётр починил полку");
+    expect(news.view().list[0]!.aired).toBe(false);
+    expect(news.holds(say)).toBe(true);
+    expect(news.aired(say, "21:30")).toBe(true);
+    expect(news.holds(say)).toBe(false);
+    expect(news.view().said[0]).toMatchObject({ time: "21:30", item: news.view().list[0]!.id });
+    expect(own(await news.slides()).length).toBe(0);
+    // Приготовил для перебивки, но гости сами открыли выпуск: второй раз не прозвучит
+    news.receive({ add: "Зина выучила танго" });
+    const spare = (await news.between(5))!;
+    expect(own(await news.slides()).length).toBe(1);
+    expect(news.holds(spare)).toBe(false);
   });
 
   it("не верит кривым ответам", () => {
