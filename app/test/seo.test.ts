@@ -5,9 +5,10 @@ import { COUNTER } from "../web/consent.ts";
 
 const html = readFileSync(new URL("../web/hello.html", import.meta.url), "utf8");
 
-test("в карте сайта только лендинг, robots на неё ссылается", () => {
+test("в карте сайта лендинг и справка, robots на неё ссылается", () => {
   expect([...SEO["/sitemap.xml"]!.body.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual([
     "https://neirogonek.dorblustudio.ru/",
+    "https://neirogonek.dorblustudio.ru/help",
   ]);
   expect(SEO["/robots.txt"]!.body).toContain("Sitemap: https://neirogonek.dorblustudio.ru/sitemap.xml");
 });

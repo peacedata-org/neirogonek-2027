@@ -168,7 +168,8 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
     const come = left <= 0;
     const [title, big] = box.querySelector(".say")!.children;
     put(title!, come ? "С Новым" : "До Нового года");
-    const year = new Date(S.midnight.at + (S.zone || 0) * 60_000 + 60_000).getUTCFullYear();
+    // Полгода вперёд: в саму полночь год тот же, а на репетиции в декабре уже следующий
+    const year = new Date(S.midnight.at + 180 * 24 * 3600_000).getUTCFullYear();
     put(
       big!,
       come ? `${year} годом!` : left > 10 ? `${Math.floor(left / 60)}:${`0${left % 60}`.slice(-2)}` : String(left),

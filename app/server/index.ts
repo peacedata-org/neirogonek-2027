@@ -77,13 +77,13 @@ function homeIp() {
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const fail = (status: number) => new Response(null, { status, headers: NO_STORE });
-/** Из страниц в поиске нужен только лендинг */
+/** Из страниц в поиске нужны только лендинг и справка */
 const page = (name: string) =>
   new Response(Bun.file(`${DIST}/${name}.html`), {
     headers: {
       "Cache-Control": "no-cache",
 
-      ...(name === "hello" || name === "privacy" ? {} : { "X-Robots-Tag": "noindex" }),
+      ...(name === "hello" || name === "help" || name === "privacy" ? {} : { "X-Robots-Tag": "noindex" }),
     },
   });
 
@@ -125,6 +125,7 @@ const PAGES: Record<string, string | undefined> = {
   "/remote": "p",
   "/m": "p",
   "/p": "p",
+  "/help": "help",
   "/privacy": "privacy",
 };
 
@@ -213,6 +214,9 @@ const server = Bun.serve<Client>({
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
+    // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
+    if (path === "/help.html" || path === "/help/")
+      return new Response(null, { status: 301, headers: { Location: "/help" } });
     if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
     const seo = SEO[path];
     if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });

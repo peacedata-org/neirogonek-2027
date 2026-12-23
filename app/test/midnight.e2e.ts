@@ -311,6 +311,12 @@ async function rehearsal() {
   await remote.getByText("Только куранты").click();
   check("короткая репетиция: наши часы", await until(async () => (await look(a.page)).eve === "clock"));
   check("предупреждают, что это репетиция", await until(async () => (await look(a.page)).notice === "Репетиция", 3000));
+  const next = new Date(Date.now() + 180 * 24 * 3600_000).getUTCFullYear();
+  check(
+    "и поздравляют со следующим годом, а не с этим",
+    await until(async () => (await look(a.page)).say.includes(`${next} годом`), 60_000),
+    (await look(a.page)).say,
+  );
 }
 
 try {

@@ -1,8 +1,10 @@
-import type { Asked, Brief, Entry, Fact, Own, PartName, Tuning, View } from "../shared.ts";
+import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
+import { mountAid } from "./aid.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, icon } from "./dom.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
+import { paths } from "./paths.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
 import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
@@ -195,8 +197,22 @@ for (const b of all("[data-l]"))
 function ask(text: string) {
   if (!text.trim() || S?.thinking) return;
   navigator.vibrate?.(12);
-  if (!post({ ask: text })) lost();
+  if (!post({ ask: text, solo })) return lost();
+  aid.hide();
 }
+/** Спросили, где что нажать: точный ответ и дорога к кнопке */
+const WAYS = demo ? LEGENDS : paths(solo);
+const aid = mountAid(
+  $("reply"),
+  (x) => !!WAYS[x],
+  (x) => {
+    // Открытый выбор настроения прячет остальную «Музыку»
+    tuneOpen(false);
+    learn(x);
+  },
+);
+// Проверка в браузере показывает карточку без разговора
+addEventListener("aid", (e) => aid.show((e as CustomEvent<Help>).detail));
 $<HTMLFormElement>("ask").onsubmit = (e) => {
   e.preventDefault();
   const field = $<HTMLInputElement>("text");
@@ -204,6 +220,8 @@ $<HTMLFormElement>("ask").onsubmit = (e) => {
   field.value = "";
   field.blur();
 };
+/** До начала эфира он отвечает только здесь, буквами */
+const quietly = (p: View) => (p.on ? "Ответит с экрана" : "Эфир ещё не начат. Спросите, что нажать, отвечу здесь");
 let told: ReturnType<typeof setTimeout> | undefined;
 let hush = "";
 $("whisper").onclick = () => {
@@ -220,7 +238,7 @@ $("whisper").onclick = () => {
   clearTimeout(told);
   told = setTimeout(() => {
     hush = "";
-    if (S) $("reply").textContent = S.say ?? "Ответит с экрана";
+    if (S) $("reply").textContent = S.say ?? quietly(S);
   }, 6000);
 };
 for (const b of all("[data-q]")) b.onclick = () => ask(b.dataset.q!);
@@ -696,12 +714,13 @@ function show(p: View) {
     }
     $("stop").textContent = g.phase === "end" ? "Дальше, к песне" : rules ? "Вернуться назад" : "Закончить игру";
   }
-  $("reply").textContent = p.thinking ? "Аркадий думает…" : hush || (p.say ?? "Ответит с экрана");
+  $("reply").textContent = p.thinking ? "Аркадий думает…" : hush || (p.say ?? quietly(p));
   drawFacts(p.facts ?? []);
   drawTuning(p.tuning);
   drawOwn(p.own ?? [], p.asked ?? []);
   for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k](p.parts?.[k]);
-  for (const b of all("#ask button:not(#whisper), [data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
+  for (const b of all("#ask button:not(#whisper)")) (b as HTMLButtonElement).disabled = p.thinking;
+  for (const b of all("[data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
   const key = (v: View) => [v.song.id, v.q, v.up, v.hist.length, v.asked?.length].join();
   if (!old || key(old) !== key(p)) drawList();
   phone?.show(p, old);
@@ -799,7 +818,7 @@ function hint(how: string, path: string[], at: number, text: string) {
 function lesson() {
   if (!S) return;
   const p = S;
-  const about = LEGENDS[legend];
+  const about = WAYS[legend];
   const box = $("lesson");
   box.hidden = !about && !tour.length && Date.now() > bye;
   box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
@@ -807,20 +826,39 @@ function lesson() {
   $("got").hidden = true;
   if (about) {
     box.style.setProperty("--done", "0");
-    const steps = p.on ? about.steps : BEGIN;
+    const go = p.on || !!about.early;
+    const steps = go ? about.steps : BEGIN;
     // Дальний шаг, до которого гость уже дошёл
     let k = 0;
     steps.forEach((x, i) => {
       if ((!x.when || x.when(p)) && [...all(x.at)].some((e) => e.offsetParent)) k = i;
     });
-    last = p.on && k === steps.length - 1;
+    last = go && k === steps.length - 1;
+    // Кнопка на месте, но сейчас не нажмётся: сначала снимаем паузу или выходим из игры
+    const step = steps[k]!;
+    const shut = [...all(step.at)].find((e) => e.offsetParent) as HTMLButtonElement | undefined;
+    const busy = p.mode === "game" || p.mode === "story";
+    let wait: { at: string; text: string } | null = null;
+    if (step.when && !step.when(p))
+      wait = {
+        at: $("stop").offsetParent ? "#stop" : ".dock [data-t=screen]",
+        text: "Игра уже идёт. Её кнопки на вкладке «Пульт»",
+      };
+    else if (about.song && busy && (k || $("stop").offsetParent))
+      wait = { at: "#stop", text: "Песня ждёт. Сначала закончите здесь" };
+    else if (k && locked(p) && shut?.disabled)
+      wait = {
+        at: ".pad .ok, #screen .acts [data-a=play], #hold",
+        text: "Стоит пауза. Сначала продолжите",
+      };
+    if (wait) last = false;
     hint(
       about.how,
       steps.map((x) => x.name),
       k,
-      steps[k]!.text,
+      wait?.text ?? step.text,
     );
-    return point(steps[k]!.at);
+    return point(wait?.at ?? step.at);
   }
   // На телевизоре идёт урок: показываем его и не перебиваем своим
   if (p.mode === "story" && p.story?.name === "guide") box.hidden = true;
@@ -971,6 +1009,7 @@ async function start() {
       if (m.type === "gone") return solo ? void setTimeout(() => location.reload(), 3000) : noRoom();
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") return show(m);
+      if (m.type === "help") return aid.show(m);
       if (m.type === "full" || S?.n !== m.n) return;
       Object.assign(S, { pos: m.pos, dur: m.dur });
       heard = performance.now();

@@ -1,12 +1,14 @@
 /** Живые ответы Аркадия через OpenAI-совместимый адрес из data/.env. */
 import { hhmm, MOSCOW, type Fact, type Song } from "../shared.ts";
+import { type Aid, assignment, spoken } from "./help.ts";
 import { journal } from "./journal.ts";
 import { pulse } from "./pulse.ts";
 import type { Between } from "./show.ts";
 
 /** По факту на песню, выбирает server/trivia.ts */
 export type Trivium = Record<string, string | null>;
-export type Answer = { say: string; remember: string[] };
+/** help: какую тему справки назвала модель, null: вопрос не о приложении */
+export type Answer = { say: string; remember: string[]; help?: string | null };
 export type Turn = { role: "user" | "assistant"; content: string };
 const LIMIT = 3000; // ответов в сутки на весь сервис
 const LOST = [
@@ -55,9 +57,10 @@ export function parseAnswer(raw: string, max = 400): Answer {
   const to = raw.lastIndexOf("}");
   if (from >= 0 && to > from)
     try {
-      const x = JSON.parse(raw.slice(from, to + 1)) as { say?: unknown; remember?: unknown };
+      const x = JSON.parse(raw.slice(from, to + 1)) as { say?: unknown; remember?: unknown; help?: unknown };
       const facts = Array.isArray(x.remember) ? x.remember.map((f) => clean(f, 120)).filter(Boolean) : [];
-      return { say: clean(x.say, max), remember: facts.slice(0, 3) };
+      const help = x.help === null ? null : typeof x.help === "string" ? x.help.trim() : undefined;
+      return { say: clean(x.say, max), remember: facts.slice(0, 3), ...(help === undefined ? {} : { help }) };
     } catch {
       return { say: "", remember: [] };
     }
@@ -74,15 +77,17 @@ export class Brain {
 
   constructor(private env: Record<string, string>) {}
 
-  async answer(text: string, past: Turn[], song: Song, facts: Fact[], time = hhmm(MOSCOW)): Promise<Answer> {
+  /** aid: гость, похоже, спрашивает о самом приложении */
+  async answer(text: string, past: Turn[], song: Song, facts: Fact[], time = hhmm(MOSCOW), aid?: Aid): Promise<Answer> {
     const answer = await this.think(
-      `Играет песня: ${called(song)}.`,
+      `Играет песня: ${called(song)}.${aid ? `\n${assignment(aid)}` : ""}`,
       facts,
       [...past, { role: "user", content: text }],
       400,
       time,
+      aid ? 9000 : undefined, // точный ответ уже есть в справке, долго ждать незачем
     );
-    return answer ?? { say: pick(LOST), remember: [] };
+    return answer ?? { say: aid ? spoken(aid) : pick(LOST), remember: [] };
   }
 
   /** Перебивка: пара слов о прошлой песне и подводка к следующей. null, если модель молчит. */
@@ -115,7 +120,14 @@ ${said.length ? `Прошлые перебивки, не повторяй их �
     return (await this.think("Готовится передача.", facts, [{ role: "user", content }], max, time))?.say ?? null;
   }
 
-  private async think(now: string, facts: Fact[], turns: Turn[], max: number, time: string): Promise<Answer | null> {
+  private async think(
+    now: string,
+    facts: Fact[],
+    turns: Turn[],
+    max: number,
+    time: string,
+    wait = 15_000,
+  ): Promise<Answer | null> {
     const today = new Date().toDateString();
     if (today !== this.day) Object.assign(this, { day: today, used: 0 });
     const { LLM_BASE_URL: url, LLM_API_KEY: key, LLM_MODEL: model } = this.env;
@@ -137,7 +149,7 @@ ${said.length ? `Прошлые перебивки, не повторяй их �
           reasoning_effort: "low",
           messages: [{ role: "system", content: `${RULES}\n\nСейчас ${time}. ${now}\n${memory}` }, ...turns],
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(wait),
       });
       if (!r.ok) throw new Error(`ответ ${r.status}`);
       const body = (await r.json()) as { choices?: { message?: { content?: string } }[] };

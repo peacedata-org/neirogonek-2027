@@ -1,16 +1,23 @@
 import type { View } from "../shared.ts";
 
 /** Шаг подсказки: где кнопка, как она называется, что сделать и когда этот шаг уместен */
-type Step = { at: string; name: string; text: string; when?: (p: View) => boolean };
-type Legend = { how: string; steps: Step[] };
+export type Step = { at: string; name: string; text: string; when?: (p: View) => boolean };
+export type Legend = {
+  how: string;
+  steps: Step[];
+  /** Путь есть и до начала эфира: сначала «Окей» не нужен */
+  early?: boolean;
+  /** Нужна играющая песня: из игры сначала выходим */
+  song?: boolean;
+};
 
-const tab = (page: string, name: string): Step => ({
+export const tab = (page: string, name: string): Step => ({
   at: `.dock [data-t=${page}]`,
   name,
   text: `Откройте внизу «${name}»`,
 });
 const inGame = (p: View) => p.mode === "game";
-const game = (k: number, choose: string): Step[] => [
+export const game = (k: number, choose: string): Step[] => [
   { ...tab("home", "Игры"), when: (p) => !inGame(p) },
   { at: `#plays button:nth-child(${k})`, name: "Плитка", text: choose, when: (p) => !inGame(p) },
   { at: "#open", name: "Игра", text: "Кнопки игры появляются сами", when: inGame },
@@ -85,5 +92,5 @@ export const LEGENDS: Record<string, Legend> = {
 /** Без эфира показывать нечего, поэтому сначала его включаем */
 export const BEGIN: Step[] = [
   tab("screen", "Пульт"),
-  { at: ".pad .ok", name: "Окей", text: "Сначала «Окей»: включить эфир" },
+  { at: ".pad .ok, #begin", name: "Начать", text: "Сначала включите эфир: нажмите сюда" },
 ];

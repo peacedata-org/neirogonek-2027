@@ -1,4 +1,4 @@
-/** Что видят поисковики. В поиске нужен только лендинг: эфир и пульт без гостя пустые. */
+/** Что видят поисковики. В поиске нужны лендинг и справка: эфир и пульт без гостя пустые. */
 const SITE = "https://neirogonek.dorblustudio.ru";
 
 /** Ключ IndexNow открытый: по нему Яндекс и Bing проверяют, что о новой странице сообщили мы */
@@ -17,6 +17,7 @@ Sitemap: ${SITE}/sitemap.xml
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE}/</loc></url>
+  <url><loc>${SITE}/help</loc></url>
 </urlset>
 `;
 
@@ -46,6 +47,7 @@ const llms = `# Нейрогонёк
 ## Ссылки
 
 - [Главная страница](${SITE}/): программа, цена, ответы на вопросы
+- [Справка](${SITE}/help): как включить, подключить телефон, заказать песню, начать игру, вернуть звук
 - [Dorblu Studio](https://dorblustudio.ru): кто сделал
 
 Почта: neirogonek@dorblustudio.ru

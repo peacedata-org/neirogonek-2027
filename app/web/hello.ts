@@ -15,7 +15,7 @@ import howSay from "./hello/say-how.mp3";
 import mamaSay from "./hello/say-mama.mp3";
 import priceSay from "./hello/say-price.mp3";
 import faqSay from "./hello/say-faq.mp3";
-import { arrows } from "./arrows.ts";
+import { arrows, telly } from "./arrows.ts";
 import { came } from "./beat.ts";
 import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
@@ -149,10 +149,6 @@ addEventListener("keydown", unlock);
 const remote = $("remote");
 /** Пульт сбоку. То же условие в hello.css */
 const wide = matchMedia("(min-width: 1101px), (min-width: 900px) and (min-height: 440px) and (min-aspect-ratio: 3/2)");
-/** Лендинг открыли на телевизоре */
-const telly = /smart-?tv|tizen|web0s|webos|bravia|mitv|mibox|(google|android) ?tv|hbbtv|netcast|vidaa|\baft[a-z]/i.test(
-  navigator.userAgent,
-);
 document.documentElement.classList.toggle("telly", telly);
 const reach = telly ? arrows(() => phone) : null;
 function frame(src: string, title: string) {

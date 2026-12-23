@@ -24,7 +24,7 @@
 
 ## Как устроено
 
-- В поиске только `/`. У `/pc`, `/tv`, `/remote`, `/p` и `/songs` заголовок `X-Robots-Tag: noindex`, `/hello` ведёт на `/`.
+- В поиске `/` и справка `/help`. У `/pc`, `/tv`, `/remote`, `/p` и `/songs` заголовок `X-Robots-Tag: noindex`, `/hello` ведёт на `/`.
 - `robots.txt`, `sitemap.xml`, `llms.txt` и ключ IndexNow лежат в `app/server/seo.ts`. Поменялись возможности эфира: поправить там `llms.txt`, а в `app/web/hello.html` описание и разметку.
 - Шуточный отзыв и оценку 5,0 в разметку не ставим.
 

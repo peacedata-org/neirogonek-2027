@@ -20,6 +20,7 @@ import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { LIMITS, STUDIO } from "./limits.ts";
+import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
 import type { Air } from "./parts/moment.ts";
@@ -399,7 +400,7 @@ class Room {
     } else if ("ask" in m && typeof m.ask === "string") {
       if (this.show.moment || this.eveOn || !LIMITS.asks.ok(ws.data.ip)) return;
       pulse.count("ask");
-      void this.ask(m.ask.trim().slice(0, 300));
+      void this.ask(m.ask.trim().slice(0, 300), ws.data.me, m.solo === true);
       return;
     } else if ("whisper" in m && typeof m.whisper === "string") {
       if (!this.remember([m.whisper.replace(/\s+/g, " ").trim().slice(0, WHISPER)])) return;
@@ -727,17 +728,46 @@ class Room {
     return fresh.length > 0;
   }
 
-  private async ask(text: string) {
+  /** О чём была прошлая подсказка: «не получилось» относится к ней */
+  private helped: { id: string; me: string; at: number } | null = null;
+  private aid(text: string, me: string, solo: boolean): Aid | undefined {
+    const { helped, show } = this;
+    const fresh = helped?.me === me && Date.now() - helped.at < 5 * 60_000 ? helped.id : undefined;
+    const topics = pickTopics(text, fresh);
+    if (!topics.length) return;
+    const { on, mode, paused, mute } = show.s;
+    const tvs = [...this.clients].filter((c) => c.data.tv).length;
+    return { topics, now: { on, mode, paused, mute, doing: doing(show.s), solo, tvs } };
+  }
+  /** Под ответом на телефоне спросившего появятся точные шаги и кнопка справки */
+  private guide(aid: Aid, chose: string | null | undefined, me: string) {
+    const t = chosen(aid, chose);
+    if (!t) return;
+    this.helped = { id: t.id, me, at: Date.now() };
+    const { id, q: title, show } = t;
+    const card: FromServer = { type: "help", id, title, text: brief(t, aid.now), show };
+    for (const c of this.clients) if (!c.data.tv && c.data.me === me) c.send(JSON.stringify(card));
+  }
+
+  private async ask(text: string, me: string, solo: boolean) {
     if (!text || this.thinking || this.asks++ >= ASKS) return;
     this.thinking = true;
     this.publish();
-    const { say: said, remember } = await this.brain.answer(
+    const aid = this.aid(text, me, solo);
+    const {
+      say: said,
+      remember,
+      help,
+    } = await this.brain.answer(
       text,
       this.talk,
       this.show.cur,
       [...this.facts, ...this.parts.news.memory().map((x) => ({ id: "", text: x }))],
       hhmm(this.show.zone),
+      aid,
     );
+    // Подсказка приходит сразу, пока голос ещё готовится
+    if (aid) this.guide(aid, help, me);
     await this.voice.say(said);
     this.talk = [...this.talk, { role: "user", content: text }, { role: "assistant", content: said } as Turn].slice(
       -12,

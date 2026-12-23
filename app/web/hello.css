@@ -1765,3 +1765,8 @@ footer img {
   outline: 6px solid #fff;
   outline-offset: 4px;
 }
+/* Из вопросов в справку */
+.faq .ask {
+  margin-top: clamp(40px, 5vw, 72px);
+  text-align: center;
+}

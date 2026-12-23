@@ -1,5 +1,10 @@
-/** Стрелки пульта телевизора на лендинге: переходим на ближайшую кнопку в эту сторону, а если её нет, листаем страницу.
+/** Стрелки пульта телевизора на лендинге и в справке: переходим на ближайшую кнопку в эту сторону, а если её нет, листаем страницу.
  *  Кнопки пульта справа лежат в отдельной рамке, стрелки заходят и туда. */
+/** Страницу открыли на телевизоре */
+export const telly =
+  /smart-?tv|tizen|web0s|webos|bravia|mitv|mibox|(google|android) ?tv|hbbtv|netcast|vidaa|\baft[a-z]/i.test(
+    navigator.userAgent,
+  );
 type Spot = { e: HTMLElement; x: number; y: number; w: number; h: number };
 const WHAT = "a[href], button, summary, input, textarea, select";
 const WAYS: Record<string, [number, number]> = {

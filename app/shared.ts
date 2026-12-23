@@ -160,8 +160,11 @@ export type View = State & {
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
+/** Подсказка к ответу Аркадия о самом приложении. Приходит только тому телефону, с которого спросили */
+export type Help = { type: "help"; id: string; title: string; text: string; show?: string };
 export type FromServer =
   | View
+  | Help
   | Progress
   /** now: время сервера, по нему телевизор поправляет свои часы */
   | { type: "ping"; now: number }
@@ -182,7 +185,8 @@ export type Report = {
 };
 export type ToServer =
   | { do: Command }
-  | { ask: string }
+  /** solo: эфир идёт на этом же телефоне, кнопки там стоят иначе */
+  | { ask: string; solo?: boolean }
   /** Рассказать Аркадию на ухо: запомнит, но промолчит */
   | { whisper: string }
   | { forget: string }
