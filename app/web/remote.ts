@@ -4,6 +4,7 @@ import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
+import { midnightOn, mount as mountMidnight } from "./parts/midnight.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
@@ -571,6 +572,7 @@ const press = (selector: string, on: boolean) => all(selector).forEach((b) => (b
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
 function status(p: View) {
   if (!p.on) return "Нажмите «Окей», чтобы начать";
+  if (midnightOn(p)) return "Полночь, пульт отдыхает";
   if (p.mode === "tv") return "Эфир ждёт";
   if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
   if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
@@ -634,6 +636,9 @@ for (const b of all(".ad"))
   };
 setInterval(drawDeal, 1000);
 drawDeal();
+const midnight = document.createElement("section");
+$("teach").after(midnight);
+const drawMidnight = mountMidnight(midnight, act);
 function show(p: View) {
   const old = S;
   S = p;
@@ -655,6 +660,7 @@ function show(p: View) {
     drawVol(p.mute ? 0 : p.vol);
   }
   drawHome(p);
+  drawMidnight(p);
   drawPad(p, old);
   // Эфир уже идёт: нужен пульт, а не список игр
   if (!old && p.on) open("screen");

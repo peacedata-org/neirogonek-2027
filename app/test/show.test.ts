@@ -411,6 +411,12 @@ describe("пульт во время клипа", () => {
     s.do({ a: "right" });
     expect([s.s.vol, s.s.panel]).toEqual([vol + 5, 2]);
     s.do({ a: "down" });
+    s.do({ a: "right" });
+    expect(s.s.eve).toBe("show");
+    s.do({ a: "left" });
+    s.do({ a: "left" });
+    expect(s.s.eve).toBe("tv");
+    s.do({ a: "down" });
     expect(s.s.panel).toBe(null);
     s.do({ a: "up" });
     s.do({ a: "back" });

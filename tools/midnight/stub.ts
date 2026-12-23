@@ -1,0 +1,33 @@
+/** Ролик-заглушка вместо обращения: `bun tools/midnight/stub.ts ФАЙЛ.mp4 [--short]`. Счётчик, перезвон и двенадцать ударов, полночь видна и слышна. */
+const [out, short] = process.argv.slice(2);
+if (!out) throw new Error("Куда положить файл?");
+/** Сколько секунд до перезвона */
+const speech = short ? 20 : 200;
+const PEAL = [0, 0.9, 1.8, 2.7, 4.6, 5.5, 6.4, 7.3];
+const FIRST = 11;
+const STEP = 3.2;
+const total = speech + FIRST + 11 * STEP + 25;
+const bell = (at: number, f: number, long: number, gain: number) =>
+  `if(gte(t,${at}),${gain}*exp(-(t-${at})*${long})*(sin(2*PI*${f}*(t-${at}))+0.6*sin(2*PI*${f * 2.76}*(t-${at}))),0)`;
+const strikes = [
+  ...PEAL.map((x, i) => bell(speech + x, [523, 440, 392, 294][i % 4]!, 2, 0.16)),
+  ...Array.from({ length: 12 }, (_, i) => bell(speech + FIRST + i * STEP, 131, 0.9, 0.35)),
+];
+// Вместо речи негромкий гудок с неровными паузами, чтобы поиску было где ошибиться
+const talk = `if(lt(t,${speech - 4}),0.08*sin(2*PI*180*t)*gt(sin(t*7.3)+sin(t*3.1)+sin(t*1.7),0.2),0)`;
+const label = (text: string, y: number, size: number, when = "1") =>
+  `drawtext=text='${text}':fontcolor=white:fontsize=${size}:x=(w-tw)/2:y=${y}:enable='${when}'`;
+const video = [
+  label("ТЕСТОВАЯ ЗАПИСЬ", 60, 44),
+  label(`%{eif\\:floor(abs(t-${speech}))\\:d}`, 170, 150),
+  label("секунд до полуночи", 350, 36, `lt(t,${speech})`),
+  label("ПОЛНОЧЬ НАСТУПИЛА", 350, 36, `gte(t,${speech})`),
+  `drawbox=color=white:t=fill:enable='between(t,${speech},${speech + 0.2})'`,
+].join(",");
+const args = ["-f", "lavfi", "-i", `color=0x123a6b:s=1280x720:r=25:d=${total},${video}`];
+args.push("-f", "lavfi", "-i", `aevalsrc='${[talk, ...strikes].join("+")}':s=48000:d=${total}`);
+args.push("-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-shortest", out);
+const code = await Bun.spawn(["ffmpeg", "-v", "error", "-y", ...args], { stderr: "inherit" }).exited;
+if (code) process.exit(code);
+console.log(`Готово: ${out}, полночь на ${speech}-й секунде, первый удар через ${FIRST} с, последний через ${FIRST + 11 * STEP} с`);
+export {};

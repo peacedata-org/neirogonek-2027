@@ -1,4 +1,5 @@
 import type { FromServer, ToServer } from "../shared.ts";
+import { sync } from "./time.ts";
 
 /** Связь с сервером: сама переподключается и замечает, что Wi-Fi пропал молча. */
 export function live(
@@ -27,6 +28,7 @@ export function live(
       heard = Date.now();
       const m = JSON.parse(String(e.data)) as FromServer;
       if (m.type !== "ping") onMessage(m);
+      else if (m.now) sync(m.now);
     };
     ws.onclose = drop;
   }

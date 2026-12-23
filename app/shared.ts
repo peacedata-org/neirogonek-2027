@@ -1,4 +1,6 @@
 /** Общее для сервера, телевизора и пульта. */
+import type { Choice, Eve } from "./server/parts/midnight-plan.ts";
+
 export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
 export type GameName = "battle" | "reviews" | "movies" | "own" | "art";
 /** Передачи: Аркадий ведёт, кадры сменяются сами */
@@ -112,6 +114,8 @@ export type State = {
   again: { a: "left" | "right" | "down"; n: number } | null;
   /** Строка в настройках плеера, null: закрыты */
   panel: number | null;
+  /** Что будет в полночь. null: не выбирали */
+  eve: Choice | null;
 };
 
 /** Что Аркадий запомнил о компании в этой комнате */
@@ -148,6 +152,8 @@ export type View = State & {
   pin?: string;
   /** На сколько минут часы у телевизора впереди Гринвича */
   zone?: number;
+  /** Полночь этого вечера. У пробы на лендинге её нет */
+  midnight?: Eve;
 };
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
@@ -155,7 +161,8 @@ export type Entry = { room: string | null; say?: string; voice?: string | null; 
 export type FromServer =
   | View
   | Progress
-  | { type: "ping" }
+  /** now: время сервера, по нему телевизор поправляет свои часы */
+  | { type: "ping"; now: number }
   | { type: "gone" }
   | { type: "full" }
   | { type: "move"; room: string };

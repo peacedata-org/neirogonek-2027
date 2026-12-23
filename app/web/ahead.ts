@@ -4,6 +4,9 @@ type Song = View["song"];
 type Ready = { url: string; lines: Line[] };
 /** Больше на слабом телевизоре не держим: обычный клип весит 17 МБ, самые длинные до 110 */
 const ROOM = 120e6;
+/** Место, которое заняла запись к полуночи */
+let taken = 0;
+export const reserve = (bytes: number) => (taken = bytes);
 
 /** Запас на случай обрыва интернета: два следующих клипа целиком, вместе со словами. */
 const kept = new Map<string, Ready & { size: number }>();
@@ -47,8 +50,9 @@ async function fetchClip(song: Song, playing: string[]) {
     if (!r.ok) throw new Error(String(r.status));
     let size = Number(r.headers.get("content-length"));
     kept.forEach((x, k) => playing.includes(k) || (size += x.size));
-    if (size > ROOM) {
-      huge.add(clip);
+    if (size > ROOM - taken) {
+      if (size > ROOM || !taken) huge.add(clip);
+      else rest = Date.now() + 60_000;
       return stop.abort();
     }
     const [blob, lines] = await Promise.all([r.blob(), lyrics(song)]);

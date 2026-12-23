@@ -1,0 +1,164 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  BEFORE,
+  CHEER,
+  type Eve,
+  EVE_LINES,
+  newYear,
+  plan,
+  type Rec,
+  sceneAt,
+  SPEECH,
+  trueZone,
+  warning,
+  yearOf,
+} from "../server/parts/midnight-plan.ts";
+import { readRec } from "../server/midnight.ts";
+import { Show } from "../server/show.ts";
+import type { Song } from "../shared.ts";
+import { TILES } from "../tiles.ts";
+import { pause } from "../web/parts/midnight-store.ts";
+
+const MIN = 60_000;
+const T = Date.UTC(2026, 11, 31, 21);
+const REC: Rec = { id: "mn123456789", year: 2027, size: 4e7, mark: 290, end: 345, gain: 1, source: "" };
+const said = (text: string) => ({ text, voice: null, seconds: 8 });
+const eve = (x: Partial<Eve> = {}): Eve => ({
+  choice: "show",
+  picked: true,
+  at: T,
+  rec: REC,
+  speech: [...SPEECH, BEFORE.show].map(said),
+  cheer: said(CHEER),
+  drill: false,
+  off: false,
+  ...x,
+});
+
+describe("когда полночь", () => {
+  it("у каждого пояса своя", () => {
+    const now = Date.UTC(2026, 11, 31, 10);
+    expect(newYear(now, 180)).toBe(T);
+    expect(newYear(now, 720)).toBe(Date.UTC(2026, 11, 31, 12));
+    expect(newYear(now, 345)).toBe(Date.UTC(2026, 11, 31, 18, 15));
+    expect(newYear(now, -300)).toBe(Date.UTC(2027, 0, 1, 5));
+    expect(yearOf(T, 180)).toBe(2027);
+  });
+  it("после наступления ещё час помним эту полночь, потом ждём следующую", () => {
+    expect(newYear(T + 5 * MIN, 180)).toBe(T);
+    expect(newYear(T + 61 * MIN, 180)).toBe(Date.UTC(2027, 11, 31, 21));
+  });
+  it("врущие часы не меняют пояс, а подведённые руками на час меняют", () => {
+    expect(trueZone(180, T, T)).toBe(180);
+    expect(trueZone(180, T + 12 * MIN, T)).toBe(180);
+    expect(trueZone(180, T + 122 * MIN, T)).toBe(300);
+    expect(trueZone(240, T - 59 * MIN, T)).toBe(180);
+    expect(trueZone(180, 0, T)).toBe(180);
+    expect(trueZone(720, T + 600 * MIN, T)).toBe(720);
+  });
+});
+
+describe("расписание", () => {
+  it("метка записи попадает ровно в полночь", () => {
+    const p = plan(eve())!;
+    expect(p.film! + REC.mark * 1000).toBe(T);
+    expect(sceneAt(p, p.film! - 1)).toBe("host");
+    expect(sceneAt(p, T)).toBe("film");
+    expect(sceneAt(p, p.party)).toBe("party");
+    expect(sceneAt(p, p.to)).toBe("");
+  });
+  it("речь кончается до записи, реплики не наезжают", () => {
+    const p = plan(eve())!;
+    const speech = p.lines.slice(0, -1);
+    speech.forEach((x, i) => expect(x.from + x.said.seconds * 1000).toBeLessThan(speech[i + 1]?.from ?? p.film!));
+    expect(p.from).toBeLessThan(speech[0]!.from);
+  });
+  it("нет записи или она сломалась: бьют наши часы, пустого экрана нет", () => {
+    const none = plan(eve({ rec: null }))!;
+    expect([none.film, none.clock]).toEqual([null, T - MIN]);
+    expect(sceneAt(none, T)).toBe("clock");
+    const bad = plan(eve(), true)!;
+    expect(sceneAt(bad, plan(eve())!.film! + 1)).toBe("clock");
+  });
+  it("обычный канал и выход убирают полночь совсем", () => {
+    expect(plan(eve({ choice: "tv" }))).toBe(null);
+    expect(plan(eve({ off: true }))).toBe(null);
+  });
+  it("предупреждает за 10 и за 3 минуты и обещает сохранить игру", () => {
+    const { from } = plan(eve())!;
+    expect(warning(eve(), from - 10 * MIN + 1000, true)).toMatch(/10 минут.*Игру сохраним/);
+    expect(warning(eve(), from - 3 * MIN + 1000, false)).toMatch(/^Через 3 минуты: [^.]*$/);
+    expect(warning(eve(), from - 6 * MIN, true)).toBe("");
+    expect(warning(eve({ rec: null }), T, true)).toBe("");
+  });
+});
+
+it("закачка расходится во времени и успевает до начала", () => {
+  const starts = (left: number) => [0, 0.5, 0.999].map((x) => pause(0, left * MIN, () => x)! / MIN);
+  expect(starts(300)).toEqual([0, 22.5, 44.955]);
+  expect(starts(30)[2]).toBeLessThan(20);
+  expect(starts(5)[2]).toBeLessThan(2);
+  expect(pause(0, 30_000)).toBe(null);
+});
+
+it("кривое описание записи в эфир не идёт", () => {
+  expect(readRec(JSON.stringify(REC))).toEqual(REC);
+  for (const bad of [{ mark: 400 }, { mark: "5" }, { id: "../../etc/x" }, { gain: 3 }, { size: 0 }])
+    expect(readRec(JSON.stringify({ ...REC, ...bad }))).toBe(null);
+  expect(readRec("{")).toBe(null);
+});
+
+it("Аркадий поздравляет без запретных тем, каждая реплика помещается в голос", () => {
+  const all = EVE_LINES.join(" ");
+  expect(all).not.toMatch(/смерт|умер|утрат|потер|ушедш|болез|болел|врач|суд[аеу]?\b/i);
+  for (const x of EVE_LINES) expect(x.length).toBeLessThan(400);
+});
+
+describe("эфир после полуночи", () => {
+  const songs = Array.from({ length: 12 }, (_, i): Song => ({
+    id: `s${i}`,
+    artist: `a${i}`,
+    title: `t${i}`,
+    year: null,
+    group: i % 3 ? "ru" : "ng",
+    must: false,
+    clip: `c${i}`,
+    shift: 0,
+    words: false,
+    gain: 1,
+  }));
+  it("ставит новогоднюю песню и снимает паузу", () => {
+    const s = new Show(songs, TILES);
+    s.do({ a: "go", x: "clip" });
+    s.do({ a: "play" });
+    s.giveWay();
+    s.celebrate();
+    expect([s.s.paused, s.s.mode, s.cur.group]).toEqual([false, "clip", "ng"]);
+  });
+  it("игру не трогает", () => {
+    const list = [{ id: "q", kind: "k", text: "t", answer: "a" }];
+    const s = new Show(songs, TILES, {}, Math.random, () => list);
+    s.do({ a: "go", x: "clip" });
+    s.do({ a: "tile", x: 4 });
+    const { n } = s.s;
+    s.giveWay();
+    s.celebrate();
+    expect([s.s.mode, s.s.n, s.s.game?.phase]).toEqual(["game", n, "rules"]);
+  });
+  it("пояс с телефона важнее и сохраняется", () => {
+    const s = new Show(songs, TILES);
+    expect(s.do({ a: "zone", x: 300 })).toBe(true);
+    expect(s.do({ a: "zone", x: 9999 })).toBe(false);
+    expect(new Show(songs, TILES, JSON.parse(JSON.stringify(s.s))).zone).toBe(300);
+  });
+});
+
+it("время телевизора идёт по серверу и верит самому быстрому сообщению", async () => {
+  vi.resetModules();
+  const { now, sync } = await import("../web/time.ts");
+  expect(Math.abs(now() - Date.now())).toBeLessThan(50);
+  sync(T - 900);
+  sync(T);
+  sync(T - 400);
+  expect(Math.abs(now() - T)).toBeLessThan(50);
+});

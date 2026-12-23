@@ -74,4 +74,5 @@ export const PANEL = [
   { key: "kar", name: "Слова на экране" },
   { key: "talks", name: "Аркадий между песнями" },
   { key: "vol", name: "Громкость" },
+  { key: "eve", name: "В полночь" },
 ] as const;

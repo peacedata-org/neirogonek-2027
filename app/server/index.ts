@@ -10,6 +10,8 @@ import { library } from "./library.ts";
 import { Links } from "./links.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { type Client, Rooms } from "./rooms.ts";
+import { Midnight } from "./midnight.ts";
+import { trueZone } from "./parts/midnight-plan.ts";
 import { SEO } from "./seo.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
@@ -29,7 +31,16 @@ const env = Object.fromEntries(
 );
 const voice = new Voice(`${DATA}/voice`);
 const links = new Links(`${DATA}/links`);
-const rooms = new Rooms(songs, quiz, `${DATA}/rooms`, new Brain(env), voice, links, new Trivia(`${DATA}/show.db`));
+const rooms = new Rooms(
+  songs,
+  quiz,
+  `${DATA}/rooms`,
+  new Brain(env),
+  voice,
+  links,
+  new Trivia(`${DATA}/show.db`),
+  new Midnight(DATA),
+);
 const gate = new Gate(rooms.find);
 setInterval(() => gate.sweep(), 60_000).unref();
 /** Озвучиваем меню заранее, чтобы отвечал сразу. Голос просыпается дольше сайта, поэтому ждём его. */
@@ -77,6 +88,7 @@ function video(path: string, range: string | null) {
   });
 }
 
+const ping = () => JSON.stringify({ type: "ping", now: Date.now() } satisfies FromServer);
 const sockets = new Map<string, number>();
 let connected = 0;
 
@@ -93,8 +105,8 @@ const PAGES: Record<string, string | undefined> = {
 const near = (host: string) =>
   /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host);
 /** Пояс телевизора. Браузер скрыл его: дома верим этому компьютеру, на публичном сайте берём Москву */
-function clockAt(said: string | null, host: string) {
-  if (said && Math.abs(Number(said)) <= 14 * 60) return Number(said);
+function clockAt(said: string | null, clock: number, host: string) {
+  if (said && Math.abs(Number(said)) <= 14 * 60) return trueZone(Number(said), clock || Date.now(), Date.now());
   return near(host) ? -new Date().getTimezoneOffset() : MOSCOW;
 }
 
@@ -123,7 +135,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const id = crypto.randomUUID();
   const me = url.searchParams.get("me") ?? "";
   const tv = url.searchParams.get("as") === "tv";
-  const zone = tv ? clockAt(url.searchParams.get("zone"), host) : undefined;
+  const zone = tv ? clockAt(url.searchParams.get("zone"), Number(url.searchParams.get("clock")), host) : undefined;
   return server.upgrade(req, {
     data: { id, me: /^[\w-]{16}$/.test(me) ? me : id, ip, room, tv, zone, home, demo: url.searchParams.has("demo") },
   })
@@ -195,6 +207,7 @@ const server = Bun.serve<Client>({
       connected++;
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
+      ws.send(ping()); // часы нужны телевизору сразу
       void rooms.open(ws);
     },
     close(ws) {
@@ -210,7 +223,7 @@ const server = Bun.serve<Client>({
     },
   },
 });
-setInterval(() => server.publish("all", JSON.stringify({ type: "ping" } satisfies FromServer)), 4000);
+setInterval(() => server.publish("all", ping()), 4000);
 
 console.log(
   `Песен в эфире: ${songs.length}\nНа этом компьютере: http://localhost:${PORT}/pc\nНа телевизоре:      http://${homeIp()}:${PORT}/tv\nОстановить: Ctrl+C`,

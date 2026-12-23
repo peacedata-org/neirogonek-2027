@@ -1,5 +1,6 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { HELLOS } from "./hello.ts";
+import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, fits, loved, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
@@ -23,6 +24,9 @@ type Saved = State & {
   own: { id: string; text: string; answer: string }[];
   /** Клипы гостей по ссылке, живут сутки */
   mine: Song[];
+  /** Полночь, из которой вышли, и пояс, поправленный с телефона */
+  eveOff: number;
+  zoneFix: number | null;
 };
 /** Куда вернуться после «Особого момента» и какую песню включить на «Да» */
 type Back = { mode: Mode; story: Saved["story"]; song: string | null };
@@ -96,6 +100,9 @@ export class Show {
       used: [],
       own: [],
       mine: [],
+      eve: null,
+      eveOff: 0,
+      zoneFix: null,
       since: 1, // первая перебивка уже после первой песни
       sayn: 0,
       ...saved,
@@ -118,6 +125,7 @@ export class Show {
     const cur = this.s.order.indexOf(old[this.s.i] ?? "");
     if (cur >= 0) this.s.i = cur;
     else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
+    this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
     // Новый эфир с песни 18+ не начинаем
     const first = this.s.order.findIndex(this.fits);
@@ -166,6 +174,8 @@ export class Show {
       own: _o,
       mine: _m,
       taste: _t,
+      eveOff: _e,
+      zoneFix: _z,
       game,
       story,
       i,
@@ -429,8 +439,29 @@ export class Show {
     }
     const { key } = PANEL[at]!;
     if (key === "kar" || key === "talks") return this.do({ a: key });
+    if (key === "eve") {
+      const at = CHOICES.indexOf(s.eve ?? DEFAULT) + (a === "left" ? -1 : 1);
+      return this.do({ a: "eve", x: CHOICES[(at + CHOICES.length) % CHOICES.length] });
+    }
     if (a === "ok") return false;
     return this.do({ a: a === "right" ? "vp" : "vm" });
+  }
+
+  /** Полночь занимает экран: Аркадий замолкает на своём месте, игра и передача ждут. */
+  giveWay() {
+    this.quiet();
+    Object.assign(this.s, { panel: null, again: null, qr: false });
+  }
+  /** Новый год наступил. Игру и передачу продолжаем с того же места, иначе ставим новогоднюю песню. */
+  celebrate() {
+    const s = this.s;
+    s.paused = false;
+    if (s.mode === "game" || s.mode === "story") return;
+    if (s.mode !== "rest") this.go("clip");
+    const ahead = s.order.map((_, k) => this.at(s.i + 1 + k));
+    const song = ahead.find((x) => x.group === "ng" && x.id !== this.cur.id && this.fits(x.id));
+    if (song) this.do({ a: "playNow", x: song.id });
+    s.since = 0;
   }
 
   /** Что Аркадий должен прочитать в игре прямо сейчас. */
@@ -613,6 +644,16 @@ export class Show {
         this.tune(true);
         return true;
       }
+      case "eve": {
+        const pick = CHOICES.find((c) => c === x);
+        if (!pick || pick === s.eve) return false;
+        s.eve = pick;
+        return true;
+      }
+      case "zone":
+        if (typeof x !== "number" || !Number.isInteger(x) || Math.abs(x) > 14 * 60) return false;
+        s.zoneFix = this.zone = x;
+        return true;
       case "hush":
         this.quiet();
         return true;
