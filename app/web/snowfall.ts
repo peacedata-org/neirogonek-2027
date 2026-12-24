@@ -1,6 +1,17 @@
-/** Снег на лендинге: мышка и палец разгоняют хлопья и сметают сугробы с телевизора и пульта.
+/** Снег на лендинге: мышка и палец разгоняют хлопья и сметают сугробы с телевизора, пульта и кнопок.
  *  Хлопья летят на неподвижном слое, а каждый сугроб лежит на своём холсте внутри полки и едет вместе с ней. */
 type Flake = { x: number; y: number; vx: number; vy: number; r: number; way: number; loose: boolean };
+/** Шапка на кнопке, которую задели: left это сколько снега осталось в каждом столбике, от 0 до 1 */
+type Cap = {
+  on: HTMLElement;
+  left: Float32Array;
+  cx: CanvasRenderingContext2D;
+  whole: HTMLCanvasElement;
+  w: number;
+  h: number;
+  /** Верх кнопки внутри шапки: к этой линии снег и оседает */
+  base: number;
+};
 type Heap = { on: HTMLElement; h: Float32Array; cx: CanvasRenderingContext2D; w: number; round: number };
 
 /** Ширина столбика сугроба и его предел, пиксели */
@@ -11,6 +22,38 @@ const REACH = 130;
 /** Холст сугроба: столько над краем полки и столько ниже, на скруглённые углы */
 const OVER = 40;
 const UNDER = 44;
+
+/** Кнопки с нарисованной снежной шапкой: .key::before в hello.css */
+const CAPPED = ".key, .btn";
+/** Во сколько раз холст плотнее точек страницы */
+const FINE = 2;
+let cover: HTMLImageElement | undefined;
+
+/** Пока шапку не тронули, её рисует CSS. Задели: подменяем такой же картинкой на холсте, её можно сметать */
+function cap(on: HTMLElement): Cap | null {
+  const look = getComputedStyle(on, "::before");
+  const url = /^url\("(.*)"\)$/.exec(look.backgroundImage)?.[1]?.replace(/\\"/g, '"');
+  if (!url) return null;
+  if (!cover) {
+    cover = new Image();
+    cover.src = url;
+  }
+  if (!cover.complete || !cover.naturalWidth) return null; // ещё не прочиталась: сметём со следующего движения
+  const [w, h] = [parseFloat(look.width), parseFloat(look.height)];
+  if (!w || !h) return null;
+  const own = document.createElement("canvas");
+  const whole = document.createElement("canvas");
+  own.width = whole.width = w * FINE;
+  own.height = whole.height = h * FINE;
+  whole.getContext("2d")!.drawImage(cover, 0, 0, whole.width, whole.height);
+  own.className = "heap";
+  own.style.cssText = `left:${look.left};top:${look.top};width:${w}px;height:${h}px`;
+  own.setAttribute("aria-hidden", "true");
+  on.append(own);
+  on.classList.add("swept");
+  const left = new Float32Array(Math.max(4, Math.round(w / 4))).fill(1);
+  return { on, left, cx: own.getContext("2d")!, whole, w, h, base: -parseFloat(look.top) };
+}
 
 export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole: HTMLElement) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -151,6 +194,63 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     }
   }
 
+  const caps = new Map<HTMLElement, Cap>();
+  /** Курсор пронёсся по снегу на кнопке: снег летит вслед за ним, а потом понемногу намерзает снова */
+  function brush(turn: number) {
+    const speed = Math.hypot(pointer.vx, pointer.vy);
+    if (speed > 1.5)
+      for (const on of document.querySelectorAll<HTMLElement>(CAPPED)) {
+        const box = on.getBoundingClientRect();
+        const k = box.width / on.offsetWidth || 1;
+        if (pointer.y < box.top - 20 * k || pointer.y > box.top + 18 * k) continue;
+        if (pointer.x < box.left - 8 || pointer.x > box.right + 8) continue;
+        const own = caps.get(on) ?? cap(on);
+        if (!own) continue;
+        caps.set(on, own);
+        const n = own.left.length;
+        const at = ((pointer.x - box.left) / box.width) * n;
+        for (let i = Math.max(0, Math.floor(at - 4)); i < Math.min(n, at + 4); i++) {
+          if (own.left[i]! < 0.05) continue;
+          own.left[i] = Math.max(0, own.left[i]! - 0.12 - speed * 0.02);
+          if (flakes.length < 420 && Math.random() < 0.6)
+            flakes.push({
+              x: box.left + ((i + 0.5) / n) * box.width,
+              y: box.top - 6 * k,
+              vx: pointer.vx * (0.3 + Math.random() * 0.5),
+              vy: Math.min(0, pointer.vy) * 0.4 - 1 - Math.random() * 3,
+              r: 1.2 + Math.random() * 2.2,
+              way: Math.random() * 7,
+              loose: true,
+            });
+        }
+      }
+    if (turn % 2 && speed < 1.5) return;
+    for (const [on, { left, cx, whole, w, h, base }] of caps) {
+      const n = left.length;
+      let full = cx.canvas.isConnected; // надпись на кнопке сменили, и холст пропал вместе с ней
+      if (full)
+        for (let i = 0; i < n; i++) {
+          const side = ((left[i - 1] ?? left[i]!) + (left[i + 1] ?? left[i]!)) / 2;
+          left[i] = Math.min(1, left[i]! + (side - left[i]!) * 0.12 + 0.0016);
+        }
+      if (!full || left.every((x) => x > 0.985)) {
+        cx.canvas.remove();
+        on.classList.remove("swept");
+        caps.delete(on);
+        continue;
+      }
+      cx.clearRect(0, 0, w * FINE, h * FINE);
+      const wide = (w * FINE) / n;
+      for (let i = 0; i < n; i++) {
+        const tall = left[i]!;
+        if (tall < 0.04) continue;
+        const from = Math.floor(i * wide);
+        const width = Math.floor((i + 1) * wide) - from;
+        cx.drawImage(whole, from, 0, width, h * FINE, from, base * FINE * (1 - tall), width, h * FINE * tall);
+      }
+    }
+  }
+
   let turn = 0;
   function draw() {
     requestAnimationFrame(draw);
@@ -203,6 +303,7 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     cx.fill();
     cx.globalAlpha = 1;
     turn++;
+    brush(turn);
     heaps.forEach((heap, k) => {
       const box = boxes[k]!;
       // Перед пультом снег не идёт: его надо видеть

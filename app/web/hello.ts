@@ -4,6 +4,7 @@ import off2 from "./hello/off2.mp3";
 import off3 from "./hello/off3.mp3";
 import off4 from "./hello/off4.mp3";
 import mamaSay from "./hello/say-mama.mp3";
+import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
 import { came } from "./beat.ts";
 import { consent, goal } from "./consent.ts";
@@ -110,6 +111,27 @@ const LEGS = 34;
 let dismissed = false;
 /** Куда утащили маленький телевизор от его угла. Где поставили, там и встанет в следующий раз */
 const spot = { x: 0, y: 0 };
+/** Нарисованный телевизор в разделе про включение: маленький настоящий садится на его место */
+const seat = $("tvset");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/** Насколько телевизор сел: 0 в углу, 1 на месте */
+let sat = 0;
+let landed = false;
+/** Место видно почти целиком: телевизор перелетает туда. Место уходит с экрана: возвращается в угол */
+function land(to: boolean) {
+  if (to === landed) return;
+  landed = to;
+  const from = sat;
+  const since = performance.now();
+  const step = () => {
+    if (landed !== to) return;
+    const part = still.matches ? 1 : Math.min(1, (performance.now() - since) / 550);
+    sat = from + (Number(to) - from) * part * part * (3 - 2 * part);
+    place();
+    if (part < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function place() {
   const pulled = remote.classList.contains("open") && !wide.matches;
   const box = stage.getBoundingClientRect();
@@ -125,11 +147,16 @@ function place() {
   const room = pulled ? clientHeight - remote.offsetHeight * zoom - GAP - LEGS : box.top + tall - GAP;
   const size = Math.max(pulled ? 0.2 : least, Math.min(1, room / tall));
   const small = !pulled && size <= least && least < 1;
+  const chair = seat.getBoundingClientRect();
+  // Телевизору тяжело двигать экран на каждый шаг прокрутки
+  const seen = (Math.min(clientHeight, chair.bottom) - Math.max(0, chair.top)) / chair.height;
+  land(small && !telly && !dismissed && seen > (landed ? 0.5 : 0.75));
+  seat.classList.toggle("taken", sat > 0.9);
   if (!pulled && size === 1) dismissed = false;
   // Телевизору тяжело двигать экран на каждый шаг прокрутки: там он сразу маленький
   const pinned = pulled || (!dismissed && (telly ? small : size < 1));
   set.classList.toggle("pinned", pinned);
-  set.classList.toggle("small", pinned && small);
+  set.classList.toggle("small", pinned && small && sat < 0.5);
   if (pinned) {
     set.style.width = `${stage.offsetWidth}px`;
     stage.style.height = `${set.offsetHeight + LEGS}px`;
@@ -143,9 +170,13 @@ function place() {
       spot.x = Math.max(8 - x, Math.min(corner + 12 - box.width * size - x, spot.x));
       spot.y = Math.max(0, Math.min(clientHeight - tall * size - 20 - GAP, spot.y));
     }
-    const at = [x + spot.x * part, GAP + spot.y * part].map((v) => `${v / zoom}px`);
-    set.style.transform = `translate(${at.join()}) scale(${size})`;
-    set.style.setProperty("--k", String(size));
+    const mix = (a: number, b: number) => a + (b - a) * sat;
+    const full = chair.width / box.width;
+    const scale = mix(size, full);
+    const edge = parseFloat(getComputedStyle(set).marginLeft) * zoom;
+    const at = [mix(x + spot.x * part, chair.left - edge), mix(GAP + spot.y * part, chair.bottom - tall * full)];
+    set.style.transform = `translate(${at.map((v) => `${v / zoom}px`).join()}) scale(${scale})`;
+    set.style.setProperty("--k", String(scale));
   } else set.style.width = set.style.transform = stage.style.height = "";
   // Телевизору тяжело рисовать эфир, которого не видно
   if (telly && tv) tv.style.visibility = !small || pinned ? "" : "hidden";
@@ -153,6 +184,7 @@ function place() {
 addEventListener("scroll", place, { passive: true });
 addEventListener("resize", place);
 new ResizeObserver(place).observe(stage);
+rope();
 /** Маленький телевизор таскают мышкой или пальцем за любое место, даже за кнопку */
 let hold: { x: number; y: number; moved: boolean } | null = null;
 let dragged = false;
@@ -187,7 +219,7 @@ screen.addEventListener(
   true,
 );
 function wake() {
-  if (tv || pocket) return;
+  if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const room = btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
@@ -217,12 +249,11 @@ function wake() {
   new ResizeObserver(fit).observe($("phone"));
 }
 // До эфира на экране немые куски настоящих клипов: сразу видно, что телевизор работает. Не загрузились: остаётся студия
-const still = matchMedia("(prefers-reduced-motion: reduce)");
 const teaser = $("teaser") as HTMLVideoElement;
 teaser.onplaying = () => document.body.classList.add("teased");
 teaser.onerror = () => document.body.classList.remove("teased");
 const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-if (!saver && !still.matches) void teaser.play().catch(() => {});
+if (!saver && !still.matches && !telly) void teaser.play().catch(() => {});
 /** Ролик своё отыграл: место и сеть нужны эфиру */
 function untease() {
   document.body.classList.remove("teased");
@@ -284,9 +315,9 @@ function raise() {
 }
 /** Большая кнопка на телевизоре: он растёт и включается, рядом выезжает пульт. На телефоне сразу настоящий вечер */
 $("start").onclick = () => {
-  if (pocket) {
+  if (pocket || telly) {
     goal("air");
-    return location.assign("/m#play");
+    return location.assign(telly ? "/tv" : "/m#play");
   }
   goal("start");
   wake();
@@ -374,27 +405,53 @@ function about(e: HTMLElement) {
     $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
 }
 
-// Программа: открыта одна передача. На компьютере она справа от списка, на телефоне раскрывается под строкой
+// Программа: открыта одна передача. Подарки сложены ёлкой, картинка рядом
 
 const program = $("program");
 let opened = program.querySelector<HTMLElement>("article.open")!;
 /** О чём сейчас раздел: в программе это открытая передача */
 const subject = (e: Element) => (e === program ? opened : (e as HTMLElement));
-for (const a of program.querySelectorAll<HTMLElement>("article"))
+const gifts = [...program.querySelectorAll<HTMLElement>("article")];
+const track = $("track");
+const pin = $("pin");
+function unwrap(a: HTMLElement) {
+  if (a === opened) return;
+  for (const x of [opened, a]) {
+    x.classList.toggle("open", x === a);
+    x.querySelector("button")!.ariaExpanded = String(x === a);
+  }
+  gifts.forEach((x, k) => x.classList.toggle("up", k < gifts.indexOf(a)));
+  opened = here = a;
+  about(a);
+  clearTimeout(later);
+  later = setTimeout(catchUp, 250);
+}
+/** Ёлка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране она едет как обычно */
+const travel = () => (getComputedStyle(pin).position === "sticky" ? track.offsetHeight - pin.offsetHeight : 0);
+/** Нажали на коробку: пока страница доезжает до неё, остальные не открываем */
+let going = 0;
+addEventListener(
+  "scroll",
+  () => {
+    const way = travel();
+    const gone = pin.getBoundingClientRect().top - track.getBoundingClientRect().top;
+    if (!way || performance.now() < going || gone <= 0) return;
+    // Размеры на экране: на телевизорной ширине страница уменьшена
+    const all = track.getBoundingClientRect().height - pin.getBoundingClientRect().height;
+    unwrap(gifts[Math.min(gifts.length - 1, Math.floor((gone / all) * gifts.length))]!);
+  },
+  { passive: true },
+);
+gifts.forEach((a, k) => {
   a.querySelector("button")!.onclick = () => {
-    if (a === opened) return;
-    const was = a.getBoundingClientRect().top;
-    for (const x of [opened, a]) {
-      x.classList.toggle("open", x === a);
-      x.querySelector("button")!.ariaExpanded = String(x === a);
-    }
-    opened = here = a;
-    // Выше закрылся ролик: нажатая строка остаётся под пальцем
-    const jump = a.querySelector("button")!.getBoundingClientRect().top - (was || 0);
-    if (was && jump) scrollBy({ top: jump, behavior: "instant" });
-    about(a);
-    catchUp();
+    unwrap(a);
+    if (!travel()) return;
+    going = performance.now() + 900;
+    const box = track.getBoundingClientRect();
+    const all = box.height - pin.getBoundingClientRect().height;
+    scrollBy({ top: box.top + (all * (k + 0.5)) / gifts.length, behavior: "smooth" });
   };
+});
 const topics = new IntersectionObserver(
   (list) => {
     const seen = list.find((x) => x.isIntersecting);
@@ -422,6 +479,18 @@ function catchUp() {
     ],
     260,
   );
+  // Нырнул в коробку и выскочил с новой репликой
+  if (!telly && !still.matches)
+    guide
+      .querySelector(".pop")!
+      .animate(
+        [
+          { transform: "translateY(0)" },
+          { transform: "translateY(250px)", offset: 0.3, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" },
+          { transform: "translateY(0)" },
+        ],
+        { duration: 700, easing: "ease-in" },
+      );
   talk(guide, line.length * 45);
 }
 const passing = new IntersectionObserver(
@@ -489,7 +558,7 @@ const seen = new IntersectionObserver(
   { rootMargin: "0px 0px -8% 0px" },
 );
 const parts =
-  "main h2, .top p, .list, .how p, .slip, .sum > *, .letter .card, .faq li, .off .acts, .off > svg, .write > :not(h2), footer > *";
+  "main h2, .quick, .room > :not(.tvset), .sum > *, .letter .card, .faq li, .off .acts, .off > svg, .write > :not(h2), footer > *";
 document.documentElement.classList.add("js");
 for (const e of all(parts)) {
   e.classList.add("in");

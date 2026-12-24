@@ -1,4 +1,18 @@
 @font-face {
+  font-family: "Caveat";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./hello/caveat-700-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Caveat";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./hello/caveat-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
   font-family: "Golos";
   font-weight: 400 900;
   font-display: swap;
@@ -119,36 +133,6 @@ img {
 section {
   padding: clamp(88px, 11vw, 170px) var(--pad);
 }
-.btn {
-  display: inline-block;
-  font:
-    700 18px/1.2 "PT Sans",
-    sans-serif;
-  padding: 16px 26px;
-  border: 0;
-  border-radius: 0;
-  background: var(--gold);
-  color: var(--ink);
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    transform 0.16s,
-    background 0.16s;
-}
-.btn:hover {
-  background: #ffd986;
-  transform: translateY(-2px);
-}
-.btn:active {
-  transform: scale(0.97);
-}
-.btn.red {
-  background: #d8283c;
-  color: #fff;
-}
-.btn.red:hover {
-  background: #e8394d;
-}
 .bar {
   display: flex;
   align-items: center;
@@ -162,7 +146,8 @@ section {
   justify-content: center;
   gap: 12px;
 }
-.key {
+.key,
+.btn {
   --c: #f58a2c;
   --d: #a94f0c;
   --t: #2b1503;
@@ -189,7 +174,8 @@ section {
     box-shadow 0.14s;
 }
 /* Снежная шапка */
-.key::before {
+.key::before,
+.btn::before {
   content: "";
   position: absolute;
   left: 3px;
@@ -206,7 +192,8 @@ section {
   height: 22px;
   flex: none;
 }
-.key:hover {
+.key:hover,
+.btn:hover {
   transform: translateY(3px);
   box-shadow:
     inset 0 2px 0 #fff8,
@@ -214,14 +201,39 @@ section {
     0 4px 0 var(--d),
     0 8px 10px #0005;
 }
-.key:hover::before {
+.key:hover::before,
+.btn:hover::before {
   transform: translateY(-5px) rotate(-1.5deg);
 }
-.key:active {
+.key:active,
+.btn:active {
   transform: translateY(7px);
   box-shadow:
     inset 0 2px 5px #0005,
     0 0 0 var(--d);
+}
+/* Кнопка внутри страницы: та же клавиша, крупнее */
+.btn {
+  --c: #ffd45c;
+  --d: #b9821a;
+  --t: #2b1503;
+  display: inline-flex;
+  justify-content: center;
+  padding: 17px 26px 15px;
+  border: 0;
+  font-family: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+.btn.red {
+  --c: #e0202f;
+  --d: #8d0f1b;
+  --t: #fff;
+}
+.btn.teal {
+  --c: #2fc9b4;
+  --d: #178a7a;
+  --t: #04211d;
 }
 /* Пульт справа забирает место: клавиши худеют */
 @media (min-width: 1101px) and (max-width: 1500px),
@@ -375,7 +387,12 @@ body::before {
   position: absolute;
   inset: 0 0 auto; /* и под пультом тоже: пока он въезжает, зал не должен дёргаться */
   height: max(100vh, 74vw);
-  background: var(--night) url("./hello/hall.svg") 50% 100% / cover no-repeat;
+  /* Тихая ночь: свет от телевизора и холмы, которые переходят в следующий раздел */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 300' preserveAspectRatio='none'%3E%3Cpath d='M0 150C260 40 520 60 800 140s560 70 800-30v190H0z' fill='%230d48a6'/%3E%3Cpath d='M0 220C300 130 620 150 900 210s480 40 700-20v110H0z' fill='%230b52bd'/%3E%3C/svg%3E")
+      0 100% / 100% 38% no-repeat,
+    radial-gradient(55% 50% at 72% 58%, rgba(58, 130, 240, 0.75), rgba(58, 130, 240, 0) 70%),
+    linear-gradient(#06245a, #0c4aa8);
 }
 .hero {
   padding-top: 14px;
@@ -394,8 +411,14 @@ body::before {
   z-index: 1; /* свет от телевизора ложится под логотип */
   width: min(100%, max(92vh, 560px));
 }
+/* Белым по синему, с толстой обводкой: читается поверх занавеса и снега */
 h1 {
-  font-size: clamp(26px, 2.5vw, 44px);
+  max-width: 17em;
+  color: #fff;
+  font-size: clamp(27px, 2.6vw, 50px);
+  -webkit-text-stroke: 0.2em var(--night);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
 }
 .lead .with {
   grid-area: with;
@@ -403,18 +426,42 @@ h1 {
   color: #ffd86b;
   white-space: nowrap;
   font:
-    400 clamp(26px, 3.3vw, 60px) / 1.05 "Dela",
-    sans-serif;
-  text-shadow: 0 0.06em 0 #a94f0c;
+    700 clamp(32px, 4.4vw, 80px) / 0.92 "Caveat",
+    cursive;
+  rotate: -3deg;
 }
 .pitch {
   grid-area: pitch;
   display: grid;
-  gap: 18px;
+  gap: 12px;
   justify-items: start;
 }
 .pitch p {
-  max-width: 42ch;
+  max-width: 44ch;
+  font-size: clamp(17px, 1.25vw, 23px);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+/* От руки, с росчерком под строкой */
+.pitch .free {
+  position: relative;
+  max-width: none;
+  padding-bottom: 0.18em;
+  color: #ffd86b;
+  font:
+    700 clamp(29px, 2.6vw, 50px) / 1.05 "Caveat",
+    cursive;
+  rotate: -2deg;
+}
+.pitch .free::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 4%;
+  bottom: -0.06em;
+  height: 0.24em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9C90 2 260 1 396 5 300 5 190 8 120 12' fill='none' stroke='%23ff8a1c' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
 }
 /* Площадка: логотип и имя не расходятся по строкам */
 .site {
@@ -433,13 +480,6 @@ h1 {
   gap: 18px;
   margin-top: 14px;
 }
-.more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 16px;
-  margin-top: 16px;
-}
-.more .key,
 #full {
   padding: 17px 22px 15px;
   font-size: 19px;
@@ -476,8 +516,7 @@ body:not(.on) .stage {
   gap: 24px 16px;
 }
 /* Четыре клавиши в ряд: одна высота, одни промежутки */
-.on .pitch .acts,
-.on .more {
+.on .pitch .acts {
   gap: 24px 16px;
   margin: 0;
 }
@@ -489,16 +528,13 @@ body:not(.on) .stage {
 .on .logo,
 .on .with,
 .on .pitch h1,
-.on .pitch > p {
+.on .pitch > p,
+.on .toys,
+.on .rope {
   display: none;
 }
 .on #full {
   display: flex;
-}
-/* Большой палец у раздела про телевизор */
-.cheer {
-  width: min(70%, 380px);
-  margin-top: 36px;
 }
 #go {
   border: 0;
@@ -788,7 +824,6 @@ body:not(.on) .stage {
   bottom: 0;
   width: var(--pult);
   padding: 34px 18px 16px;
-  background: var(--night) url("./hello/hall.svg") 50% 0 / auto 130% no-repeat;
 }
 body:not(.on) .remote {
   visibility: hidden;
@@ -884,11 +919,16 @@ body:not(.on) .remote {
 .live .phone iframe {
   opacity: 1;
 }
+/* Пульт тёмный или светлый, а по краю его кадра не должна светиться белая нитка */
+.live .phone > div {
+  background: #111318;
+}
 /* Программа: слева строки, как в газете, справа одна открытая передача */
 .program {
   position: relative; /* иначе зал из шапки ложится сверху */
   padding-top: clamp(28px, 3vw, 52px);
   background: var(--wine);
+  overflow-x: clip; /* подарок открывается с пружинкой: край экрана от неё не раздвигается */
 }
 /* Занавес и столики тают в цвет программы, а не обрываются по линейке */
 .program::before {
@@ -901,87 +941,224 @@ body:not(.on) .remote {
   background: linear-gradient(rgba(11, 82, 189, 0), rgba(11, 82, 189, 0.72) 55%, var(--wine));
   pointer-events: none;
 }
-.top {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px clamp(24px, 4vw, 72px);
-  border-bottom: 4px solid var(--gold);
-}
-.top > div:first-child {
-  padding-bottom: clamp(24px, 3vw, 44px);
-}
-.top p:not(.bubble) {
-  max-width: 42ch;
-  margin-top: 14px;
-}
-/* Под пунктами слева, стоит вровень с низом картинки */
-.side {
+.list h2 {
   grid-column: 1;
-  grid-row: 8;
-  align-self: end;
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  margin-top: clamp(20px, 2.4vw, 36px);
-  border-bottom: 4px solid var(--gold);
+  justify-self: center;
+  margin-bottom: clamp(4px, 1.8vh, 26px);
+  color: #ffd86b;
+  white-space: nowrap;
+  font:
+    400 clamp(28px, min(3.1vw, 5.4vh), 60px) / 1.04 "Dela",
+    sans-serif;
+  text-shadow: 0 0.05em 0 #a94f0c;
 }
-.side .host {
-  width: clamp(96px, 12vw, 170px);
-  flex: none;
-  max-height: 210px;
-}
-.bubble {
-  align-self: center;
-  background: var(--cream);
-  color: var(--ink);
-  font-size: clamp(16px, 1.3vw, 20px);
-  line-height: 1.35;
-  font-weight: 700;
-  padding: 14px 18px 14px 34px;
-  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 16px 66%, 0 54%, 16px 42%);
+/* Ёлка из подарков: коробки слева, открытый подарок справа. Правый верхний угол занят маленьким телевизором */
+.track {
+  --tv: clamp(180px, 17vw, 275px);
+  --h: clamp(44px, calc((100vh - 350px) / 7.6), 124px);
+  /* Бант и подпись растут от ширины коробки: на узком окне буквы не вылезают */
+  --bow: min(var(--h), calc((100vw - var(--side)) * 0.052));
+  height: 440vh;
 }
 .list {
+  position: sticky;
+  top: 0;
   display: grid;
-  grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr);
-  grid-template-rows: repeat(7, auto) 1fr;
-  gap: 0 clamp(28px, 4vw, 72px);
-  margin-top: clamp(20px, 2.4vw, 36px);
+  grid-template-columns: minmax(290px, 5fr) minmax(0, 8fr);
+  grid-template-rows: auto auto repeat(7, var(--h)) 1fr;
+  gap: 0 clamp(36px, 4.4vw, 84px);
+  height: 100vh;
+  padding: 26px 0 30px;
+}
+/* Сугроб: на нём стоят и ёлка, и коробка с Аркадием */
+.list::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: calc(var(--pad) * -1);
+  right: calc((var(--pad) + var(--side)) * -1);
+  bottom: 0;
+  height: clamp(60px, 11vh, 130px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 130' preserveAspectRatio='none'%3E%3Cpath d='M0 46C180-6 420-4 640 40s520 60 960 18v72H0z' fill='%23bcd9fb'/%3E%3Cpath d='M0 62C200 10 420 12 660 58s560 52 940 22v50H0z' fill='%23fff'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+}
+.star {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  justify-self: center;
+  width: calc(var(--h) * 1.05);
+  margin-bottom: -4px;
+}
+.trunk {
+  display: none;
 }
 article {
   display: contents;
 }
+/* У каждого подарка своя бумага: ноты, вопросы, мандарины, усы, снежинки, сердца */
+[data-say="music"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' opacity='.11'%3E%3Cg fill='%23fff'%3E%3Cpath d='M9 4l11-2v13h-2V6l-7 1v10H9z'/%3E%3Cellipse cx='8' cy='17' rx='3.500' ry='2.600'/%3E%3Cellipse cx='17' cy='15' rx='3.500' ry='2.600'/%3E%3C/g%3E%3Cg transform='translate%2824 24%29'%3E%3Cg fill='%23fff'%3E%3Cpath d='M9 4l11-2v13h-2V6l-7 1v10H9z'/%3E%3Cellipse cx='8' cy='17' rx='3.500' ry='2.600'/%3E%3Cellipse cx='17' cy='15' rx='3.500' ry='2.600'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="battle"] {
+  --p: repeating-linear-gradient(120deg, rgba(216, 40, 60, 0.09) 0 12px, rgba(216, 40, 60, 0) 12px 30px);
+}
+[data-say="guess"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' opacity='.11'%3E%3Cpath d='M6 8q0-5 5-5t5 5q0 3-5 5v2' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='11' cy='20' r='2' fill='%23fff'/%3E%3Cg transform='translate%2822 22%29'%3E%3Cpath d='M6 8q0-5 5-5t5 5q0 3-5 5v2' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='11' cy='20' r='2' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="rest"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' viewBox='0 0 50 50' opacity='.2'%3E%3Ccircle cx='12' cy='14' r='7.500' fill='%23fff'/%3E%3Cpath d='M12 7q2-6 9-5-2 6-9 5z' fill='%23fff'/%3E%3Cg transform='translate%2825 25%29'%3E%3Ccircle cx='12' cy='14' r='7.500' fill='%23fff'/%3E%3Cpath d='M12 7q2-6 9-5-2 6-9 5z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="ask"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='40' viewBox='0 0 68 40' opacity='.11'%3E%3Cpath d='M17 6C12 2 8 5 6 9 5 12 2 12 0 10c1 7 12 8 17 1 5 7 16 6 17-1-2 2-5 2-6-1-2-4-6-7-11-3z' fill='%23fff'/%3E%3Cg transform='translate%2834 20%29'%3E%3Cpath d='M17 6C12 2 8 5 6 9 5 12 2 12 0 10c1 7 12 8 17 1 5 7 16 6 17-1-2 2-5 2-6-1-2-4-6-7-11-3z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="quiet"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' opacity='.2'%3E%3Cpath d='M11 3v16M4 7l14 8M18 7L4 15M8 4l3 3 3-3M8 18l3-3 3 3' stroke='%234b8fe0' stroke-width='1.800' fill='none' stroke-linecap='round'/%3E%3Cg transform='translate%2824 24%29'%3E%3Cpath d='M11 3v16M4 7l14 8M18 7L4 15M8 4l3 3 3-3M8 18l3-3 3 3' stroke='%234b8fe0' stroke-width='1.800' fill='none' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="moment"] {
+  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' opacity='.11'%3E%3Cpath d='M11 19C1 12 3 4 7 4q3 0 4 3 1-3 4-3c4 0 6 8-4 15z' fill='%23fff'/%3E%3Cg transform='translate%2822 22%29'%3E%3Cpath d='M11 19C1 12 3 4 7 4q3 0 4 3 1-3 4-3c4 0 6 8-4 15z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-say="music"],
+[data-say="guess"],
+[data-say="ask"],
+[data-say="moment"] {
+  --ts: 0 2px 0 rgba(30, 5, 0, 0.3);
+}
 article h3 {
   grid-column: 1;
-  font-size: clamp(19px, 1.7vw, 27px);
+  font:
+    700 clamp(21px, min(calc((100vw - var(--side)) * 0.0245), 4.6vh), 50px) / 1 "Caveat",
+    cursive;
 }
 article h3 button {
-  display: grid;
-  grid-template-columns: 4.4em 1fr;
-  align-items: baseline;
-  width: 100%;
-  padding: 15px 16px;
+  position: relative;
+  display: block;
+  width: var(--w);
+  height: calc(100% - 4px);
+  margin: 4px auto 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid #ffffff3d;
   background: none;
-  color: inherit;
+  color: var(--t);
   font: inherit;
-  text-align: left;
   cursor: pointer;
 }
-article h3 button:hover {
-  background: #ffffff1f;
+article h3 i {
+  position: absolute;
+  display: block;
 }
-article h3 time {
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
+/* Еловые лапы с шарами выглядывают из-за коробок: вместе с ними стопка похожа на ёлку */
+article h3 button::before,
+article h3 button::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: calc(var(--h) * -0.22);
+  left: calc(var(--h) * -0.38);
+  width: calc(var(--h) * 0.8);
+  height: calc(var(--h) * 0.8);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M58 44L8 22M50 40l-4 -15M43 37l-5 -15M36 34l-7 -14M29 31l-8 -12M22 28l-9 -10M15 25l-10 -6M48 41l-12 9M41 38l-13 9M34 35l-13 8M27 32l-13 6M20 29l-13 4M13 26l-12 1' stroke='%230c6b43' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M58 44L8 22M50 40l-4 -15M43 37l-5 -15M36 34l-7 -14M29 31l-8 -12M22 28l-9 -10M15 25l-10 -6M48 41l-12 9M41 38l-13 9M34 35l-13 8M27 32l-13 6M20 29l-13 4M13 26l-12 1' stroke='%232fae6d' stroke-width='2.500' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+}
+article h3 button::after {
+  left: auto;
+  right: calc(var(--h) * -0.38);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M58 44L8 22M50 40l-4 -15M43 37l-5 -15M36 34l-7 -14M29 31l-8 -12M22 28l-9 -10M15 25l-10 -6M48 41l-12 9M41 38l-13 9M34 35l-13 8M27 32l-13 6M20 29l-13 4M13 26l-12 1' stroke='%230c6b43' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M58 44L8 22M50 40l-4 -15M43 37l-5 -15M36 34l-7 -14M29 31l-8 -12M22 28l-9 -10M15 25l-10 -6M48 41l-12 9M41 38l-13 9M34 35l-13 8M27 32l-13 6M20 29l-13 4M13 26l-12 1' stroke='%232fae6d' stroke-width='2.500' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  transform: scaleX(-1);
+}
+.lid {
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 3px;
+  height: 27%;
+  border-radius: 5px;
+  background: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 45%, rgba(20, 10, 0, 0.2)), var(--b);
+  transform-origin: 0 100%;
+}
+.box {
+  left: 2%;
+  right: 2%;
+  top: 26%;
+  bottom: 0;
+  border-radius: 0 0 7px 7px;
+  background:
+    linear-gradient(rgba(20, 10, 0, 0.38), rgba(20, 10, 0, 0) 16%),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.2),
+      rgba(255, 255, 255, 0) 8%,
+      rgba(20, 10, 0, 0) 86%,
+      rgba(20, 10, 0, 0.24)
+    ),
+    var(--p), var(--b);
+  overflow: hidden;
+}
+/* Лента и бант */
+.lid > i,
+.box > i {
+  --band: clamp(12px, calc(var(--bow) * 0.24), 20px);
+  top: 0;
+  bottom: 0;
+  left: calc(var(--bow) * 0.6 - var(--band) / 2);
+  width: var(--band);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%, rgba(20, 10, 0, 0.18)), var(--r);
+}
+.box > i {
+  margin-left: calc(var(--w) * -0.02);
+}
+.lid svg {
+  position: absolute;
+  left: calc(var(--bow) * 0.1);
+  top: calc(var(--bow) * -0.17);
+  width: var(--bow);
+  fill: var(--r);
+  transform-origin: 50% 55%;
+}
+.lid .dim {
+  fill: rgba(40, 10, 0, 0.26);
+}
+.lid .lit {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* Подписано от руки прямо по бумаге */
+article h3 span {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--bow) * 1.05);
+  right: 3%;
+  top: 27%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  text-shadow: var(--ts, none);
+}
+article h3 button:hover .lid {
+  transform: translateY(-4px);
+}
+/* Крышка приподнялась: коробки над ней и звезда подвинулись */
+article.up h3 button,
+.star {
+  transform: translateY(-15px);
+}
+article h3 button {
+  z-index: 0;
 }
 article.open h3 button {
-  background: var(--gold);
-  color: var(--ink);
+  z-index: 2;
+  transform: scale(1.05);
 }
-article.open h3 time {
-  color: inherit;
+article.open h3 .lid {
+  transform: translateY(-5px) rotate(-1.3deg);
+}
+article.open .lid svg {
+  transform: translateY(-14%) scale(1.25);
 }
 .show {
   display: none;
@@ -989,21 +1166,260 @@ article.open h3 time {
 .open .show {
   display: block;
   grid-column: 2;
-  grid-row: 1 / span 8;
+  grid-row: 1 / -1;
+  align-self: center;
 }
-.show > p {
-  max-width: 62ch;
-  min-height: 4.5em;
-  margin-bottom: 18px;
+.gift {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--tv);
+  padding: 0 calc(clamp(280px, 26vw, 400px) + 14px) 16px 0;
+}
+/* Название: лента с бантом из той же бумаги, что и открытый подарок. Высота ленты и текста у всех одна: при листании ничего не прыгает */
+.gift b {
+  --f: clamp(19px, 1.85vw, 42px);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  height: calc(var(--f) * 2.1);
+  margin-left: calc(var(--f) * 0.5);
+  padding: 0 calc(var(--f) * 1.3) 0 calc(var(--f) * 1.75);
+  color: var(--t);
+  font:
+    400 var(--f) / 1 "Dela",
+    sans-serif;
+  white-space: nowrap;
+  text-shadow: var(--ts, none);
+}
+/* Сама лента: хвост раздвоен, снизу кайма потемнее */
+.gift b::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(
+      rgba(255, 255, 255, 0.32),
+      rgba(255, 255, 255, 0) 40%,
+      rgba(20, 10, 0, 0) 86%,
+      rgba(20, 10, 0, 0.24) 86%
+    ),
+    var(--p), var(--b);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.65em) 50%, 100% 100%, 0 100%);
+}
+.gift b svg {
+  position: absolute;
+  left: calc(var(--f) * -0.6);
+  top: 50%;
+  width: calc(var(--f) * 2.1);
+  fill: var(--r);
+  transform: translateY(-46%);
+}
+.gift b .dim {
+  fill: rgba(40, 10, 0, 0.26);
+}
+.gift b .lit {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* Самое длинное название в две строки, но в ту же ленту */
+[data-say="moment"] .gift span {
+  font-size: 0.72em;
+  line-height: 1.12;
+}
+.gift p {
+  --s: clamp(18px, 1.4vw, 26px);
+  min-height: calc(var(--s) * 4.2);
+  margin-top: calc(var(--s) * 0.9);
+  color: #fff3d9;
+  font-size: var(--s);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.show [data-toon] {
+  max-width: calc((100vh - var(--tv) - 200px) * 1.77);
+}
+/* Аркадий под ёлкой */
+.side {
+  grid-column: 1;
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+.side .host {
+  width: clamp(104px, 17.5vh, 210px);
+  flex: none;
+}
+.bubble {
+  align-self: center;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: clamp(16px, 1.2vw, 20px);
+  line-height: 1.3;
+  font-weight: 700;
+  padding: 12px 18px 12px 34px;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 16px 66%, 0 54%, 16px 42%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .open .show {
-    animation: show 0.3s ease-out;
+  article h3 button,
+  .lid,
+  .lid svg {
+    transition:
+      transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
+      opacity 0.2s;
   }
-  @keyframes show {
+  .open .show [data-toon] {
+    animation: gift 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  @keyframes gift {
     from {
       opacity: 0;
+      transform: translateX(-60px) scale(0.7) rotate(-4deg);
     }
+  }
+}
+/* Низкий экран и телевизор: ничего не держим, подарки открывают нажатием */
+.telly .track {
+  height: auto;
+}
+.telly .list {
+  position: static;
+  height: auto;
+}
+@media (max-height: 599px) {
+  .track {
+    height: auto;
+  }
+  .list {
+    position: static;
+    height: auto;
+  }
+}
+/* Почти квадратное окно: картинка встаёт под маленьким телевизором, во всю ширину и в один рост с ёлкой */
+@media (min-width: 761px) and (max-aspect-ratio: 14/10) {
+  .list h2 {
+    justify-self: start;
+    font-size: clamp(34px, 4.6vw, 84px);
+  }
+  .track {
+    --h: clamp(44px, calc((100vh - 390px) / 7.4), 124px);
+  }
+  .open .show {
+    align-self: end;
+    padding: calc(clamp(280px, 26vw, 400px) * 0.6 + 30px) 0 clamp(20px, 7vh, 84px);
+  }
+  .gift {
+    min-height: 0;
+    padding: 0 0 26px;
+  }
+  .gift b {
+    --f: clamp(24px, 3vw, 58px);
+  }
+  .gift p {
+    --s: clamp(17px, 1.75vw, 28px);
+    min-height: calc(var(--s) * 2.8);
+  }
+  .show [data-toon] {
+    max-width: calc((100vh - 620px) * 1.77);
+  }
+}
+/* Телефон: подарок сверху, ёлка под ним */
+@media (max-width: 760px) {
+  .track {
+    --tv: 152px;
+    --h: 38px;
+    --bow: 38px;
+  }
+  .program {
+    padding-top: 84px;
+  }
+  article h3 {
+    font-size: clamp(22px, 6.6vw, 30px);
+  }
+  .list h2 {
+    position: absolute;
+    margin: 0;
+    left: 0;
+    bottom: calc(100% + 4px);
+    font-size: clamp(30px, 9vw, 60px);
+  }
+  .list::before {
+    display: none;
+  }
+  .list {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto repeat(7, var(--h)) auto;
+    align-content: start;
+    height: 100vh;
+    padding: 14px 0 0;
+  }
+  .open .show {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .star {
+    grid-row: 2;
+    width: 38px;
+    margin-top: 14px;
+  }
+  .gift {
+    justify-content: flex-start;
+    padding: 0 calc(max(196px, min(50vw, 300px)) + 26px) 10px 0;
+  }
+  .gift b {
+    --f: clamp(12.5px, calc(9.5vw - 21.6px), 17px);
+    display: block;
+    width: auto;
+    height: calc(var(--f) * 2.15);
+    margin: 0;
+    padding: 0;
+    color: #ffd86b;
+    line-height: 1.08;
+    text-shadow: 0 0.08em 0 #a94f0c;
+    white-space: normal;
+  }
+  .gift b::before,
+  .gift b svg {
+    display: none;
+  }
+  [data-say="moment"] .gift span {
+    font-size: 1em;
+  }
+  .gift p {
+    min-height: 108px;
+    margin-top: 5px;
+    font-size: clamp(12.5px, 3.6vw, 14px);
+    line-height: 1.25;
+    text-wrap: wrap;
+  }
+  .show [data-toon] {
+    max-width: none;
+  }
+  .show .toon .deck,
+  .show .toon p,
+  .side {
+    display: none;
+  }
+  /* Нижняя коробка во всю ширину: с ветками она не должна вылезти за край */
+  article.open h3 button {
+    transform: scale(1.02);
+  }
+}
+@media (max-width: 760px) and (max-height: 639px) {
+  .track,
+  .list {
+    height: auto;
+  }
+  .list {
+    position: static;
   }
 }
 /* Роликом управляет нажатие на картинку и полоски, остальные кнопки здесь лишние */
@@ -1048,75 +1464,234 @@ article.open h3 time {
   }
 }
 /* Как включить */
+/* Комната: шаги это сами вещи, телевизор, телефон и пульт */
 .how {
-  background: var(--ice);
+  position: relative;
+  padding-top: clamp(56px, 6vw, 110px);
+  padding-bottom: 0;
+  background: repeating-linear-gradient(90deg, #dcedff 0 70px, #cbe2fb 70px 140px);
   color: #0a2a63;
-  display: grid;
-  grid-template-columns: 6fr 5fr;
-  gap: clamp(36px, 7vw, 120px);
-  align-items: start;
+  overflow: hidden;
 }
-.how p {
-  max-width: 36ch;
-  margin-top: 24px;
-  font-size: clamp(18px, 1.6vw, 23px);
+.easy h2 {
+  max-width: 10.3em; /* две строки: справа голова Аркадия */
+  color: #d8283c;
+  font:
+    400 clamp(33px, calc((100vw - var(--side)) * 0.06), 120px) / 1.02 "Dela",
+    sans-serif;
+  text-shadow: 0 0.05em 0 #7d1220;
 }
-.slip {
-  background: #fff;
+.easy .quick {
+  margin: 14px 0 0;
+  font:
+    700 clamp(27px, 2.1vw, 40px) / 1.1 "Caveat",
+    cursive;
+}
+/* Записка на стене: всего два дела */
+.note {
+  position: relative;
+  align-self: start;
+  justify-self: center;
+  width: min(100%, 400px);
+  padding: 32px 18px 18px;
+  background: #fffdf4;
   color: var(--ink);
-  padding: clamp(26px, 3vw, 46px) clamp(22px, 3vw, 46px) 0;
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% calc(100% - 16px),
-    95% 100%,
-    90% calc(100% - 16px),
-    85% 100%,
-    80% calc(100% - 16px),
-    75% 100%,
-    70% calc(100% - 16px),
-    65% 100%,
-    60% calc(100% - 16px),
-    55% 100%,
-    50% calc(100% - 16px),
-    45% 100%,
-    40% calc(100% - 16px),
-    35% 100%,
-    30% calc(100% - 16px),
-    25% 100%,
-    20% calc(100% - 16px),
-    15% 100%,
-    10% calc(100% - 16px),
-    5% 100%,
-    0 calc(100% - 16px)
-  );
+  rotate: 2.5deg;
 }
-.slip h3 {
-  margin-top: 30px;
+.note::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  border-radius: 50%;
+  background: #ff8a1c;
 }
-.slip h3:first-child {
-  margin-top: 0;
+.note ol {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
-.slip p {
-  margin-top: 6px;
-  font-size: 18px;
-  max-width: none;
+.note li {
+  color: #0b52bd;
+  font:
+    700 clamp(27px, calc((100vw - var(--side)) * 0.025), 48px) / 1.05 "Caveat",
+    cursive;
 }
-.slip .url {
-  font-weight: 700;
-  font-size: clamp(21px, 2vw, 30px);
-  line-height: 1.2;
+.note li b,
+.note li span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font:
+    700 clamp(15px, calc((100vw - var(--side)) * 0.0135), 24px) / 1.3 "PT Sans",
+    sans-serif;
 }
-.slip .last {
-  background: var(--ink);
-  color: var(--cream);
-  margin: 36px calc(clamp(22px, 3vw, 46px) * -1) 0;
-  padding: 20px clamp(22px, 3vw, 46px) 38px;
-  font-weight: 700;
+.note li span {
+  font-weight: 400;
+}
+.note a {
+  display: inline-block;
+  padding: 6px 0;
+}
+.room {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3.4fr);
+  gap: clamp(18px, 2vw, 40px);
+  align-items: end;
+  margin: 40px calc((var(--pad) + var(--side)) * -1) 0 calc(var(--pad) * -1);
+  padding: 0 calc(var(--pad) + var(--side)) 40px var(--pad);
+}
+/* Пол и ковёр */
+.room::before,
+.room::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  background: #8a4d27;
+  border-top: 14px solid #fff;
+}
+.room::after {
+  left: 5%;
+  right: 5%;
+  bottom: 22px;
+  height: 84px;
+  border: 0;
+  background: #b51f33;
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+}
+.room p {
+  margin: 0;
+}
+.tvset {
+  position: relative;
+  margin-bottom: 34px;
+  padding: 14px 14px 30px;
+  border-radius: 14px;
+  background: #14161d;
+}
+.tvset > i {
+  position: absolute;
+  bottom: -34px;
+  left: 16%;
+  width: 14px;
+  height: 36px;
+  background: #14161d;
+  transform: skewX(18deg);
+}
+.tvset > i + i {
+  left: auto;
+  right: 16%;
+  transform: skewX(-18deg);
+}
+.glass {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  aspect-ratio: 16/9;
+  padding: 5%;
+  border-radius: 4px;
+  background: var(--wine);
+  color: #fff;
+  overflow: hidden;
+}
+.glass p {
+  font-size: clamp(18px, 1.7vw, 28px);
+}
+.glass .url {
+  margin-top: 8px;
+  color: #ffd86b;
+  font:
+    700 clamp(27px, 3.1vw, 54px) / 1.12 "PT Sans",
+    sans-serif;
+}
+/* На это место прилетел настоящий телевизор (place в web/hello.ts) */
+.tvset.taken {
+  opacity: 0;
+}
+/* Голова выше телевизора, рядом с заголовком */
+.whole {
+  margin-top: clamp(-190px, -11vw, -90px);
+}
+/* Аркадий в полный рост: в эфире видно только верх */
+.cheer {
+  width: min(100%, 40vh);
+  min-width: min(100%, 270px);
+  margin: 0 auto;
+}
+/* Рядом пульт: места меньше */
+@media (min-width: 1101px) {
+  .on .room {
+    grid-template-columns: minmax(0, 4.4fr) minmax(0, 3.4fr) minmax(0, 3.4fr);
+  }
+  .on .open .show {
+    align-self: end;
+    padding: calc(clamp(280px, 26vw, 400px) * 0.6 + 26px) 0 clamp(16px, 5vh, 60px);
+  }
+  .on .gift {
+    min-height: 0;
+    padding: 0 0 10px;
+  }
+  .on .show [data-toon] {
+    max-width: calc((100vh - 610px) * 1.77);
+  }
+  .on .gift p {
+    min-height: calc(var(--s) * 2.8);
+  }
+}
+@media (max-width: 1100px) {
+  .room {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  }
+  .note {
+    order: -1;
+    padding: 32px 24px 18px;
+  }
+  .note li {
+    font-size: 34px;
+  }
+  .note li b,
+  .note li span {
+    font-size: 18px;
+  }
+  .tvset {
+    grid-column: 1;
+  }
+  .whole {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  .how {
+    padding-bottom: 0;
+  }
+  .room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .whole {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .cheer {
+    width: min(78%, 300px);
+  }
 }
 /* Отзыв */
 .letter {
-  background: var(--night2);
+  background: linear-gradient(var(--night2) 45%, var(--night)); /* дальше тёмные вопросы: без шва */
   display: grid;
   grid-template-columns: 4fr 8fr;
   gap: clamp(28px, 4vw, 72px);
@@ -1283,7 +1858,7 @@ article.open h3 time {
   z-index: 1;
   top: 0;
   left: calc(var(--pad) * -1.2);
-  right: calc(var(--pad) * -1.2);
+  right: calc(var(--pad) * -1.2 - var(--side));
   aspect-ratio: 1400/150;
   background: url("./hello/branch.svg") 50% 0 / 100% 100% no-repeat;
 }
@@ -1389,7 +1964,7 @@ article.open h3 time {
 }
 /* Письма */
 .write {
-  background: var(--wine);
+  background: linear-gradient(var(--wine) 45%, var(--night));
   padding-top: clamp(56px, 7vw, 110px);
   padding-bottom: clamp(56px, 7vw, 110px);
 }
@@ -1478,11 +2053,8 @@ footer img {
     --bar: 76px;
     padding-bottom: var(--bar);
   }
-  /* Здесь только занавес: пол сцены ниже среза, под текст не попадает */
   body::before {
-    height: 1300px;
-    background-position: 50% 0;
-    background-size: auto 1700px;
+    height: max(1300px, 100vh);
   }
   body:not(.on) .remote {
     display: none;
@@ -1644,43 +2216,6 @@ footer img {
     padding-left: 10px;
     padding-right: 10px;
   }
-  .top {
-    display: block;
-  }
-  .top > div:first-child {
-    padding-bottom: 20px;
-  }
-  .side {
-    margin: 24px var(--pad) 0;
-  }
-  .side .host {
-    width: 74px;
-  }
-  .bubble {
-    padding: 10px 14px 10px 28px;
-  }
-  .list {
-    display: block;
-    margin: 0 calc(var(--pad) * -1);
-  }
-  article {
-    display: block;
-  }
-  article h3 {
-    font-size: 20px;
-  }
-  article h3 button {
-    grid-template-columns: 3.9em 1fr;
-    min-height: 56px;
-    padding: 15px var(--pad);
-  }
-  .show {
-    padding: 16px var(--pad) 26px;
-  }
-  .show > p {
-    min-height: 0;
-    margin-bottom: 14px;
-  }
   .bar {
     gap: 10px;
   }
@@ -1733,7 +2268,6 @@ footer img {
     border-image-width: 34px;
     margin-inline: -14px;
   }
-  .how,
   .letter,
   .off {
     grid-template-columns: 1fr;
@@ -1848,13 +2382,6 @@ footer img {
   }
 }
 /* Телефон: сначала выбор, где смотреть, потом рассказ */
-.how .btn {
-  margin-top: 18px;
-}
-.slip a {
-  display: inline-block;
-  padding: 8px 0;
-}
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .ways a {
     padding-top: 11px;
@@ -1920,15 +2447,15 @@ footer img {
     gap: 10px;
   }
 }
-/* Телевизор: слабый, управляется стрелками. Лишнее движение убираем, выбранное обводим крупно */
+/* Телевизор: слабый, управляется стрелками. Ничего не движется само, выбранное обводим крупно */
 .telly #snowfall {
   display: none;
 }
-.telly .garland i,
-.telly .cheer .like,
-.telly .host .head,
-.telly .dorblu .wave-hand {
-  animation: none;
+.telly *,
+.telly *::before,
+.telly *::after {
+  animation: none !important;
+  transition: none !important;
 }
 .telly .here {
   outline: 6px solid #fff;
@@ -1943,8 +2470,7 @@ footer img {
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .ways,
   .bar .k2,
-  .bar .k4,
-  .cheer {
+  .bar .k4 {
     display: none;
   }
   .bar nav {
@@ -2016,7 +2542,8 @@ footer img {
     gap: 12px;
   }
   .lead .with {
-    font-size: min(5.4vw, 34px);
+    margin-bottom: 8px;
+    font-size: min(7.3vw, 46px);
   }
   .lead .with br {
     display: none;
@@ -2027,21 +2554,6 @@ footer img {
   }
   .on .pitch {
     order: 2;
-  }
-  .more {
-    order: 2;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 16px;
-  }
-  .more .key {
-    justify-content: center;
-    padding: 18px 6px 16px;
-    font-size: 17px;
-  }
-  .more .key svg {
-    display: none;
   }
   .pitch h1 {
     order: 3;
@@ -2108,4 +2620,324 @@ footer img {
   visibility: visible !important;
   opacity: 0;
   transition: opacity 0.4s;
+}
+/* Фон разделов идёт и под пультом: своего фона у пульта нет */
+main > section:not(.hero),
+footer {
+  margin-right: calc(var(--side) * -1);
+  padding-right: calc(var(--pad) + var(--side));
+}
+/* На высоком окне телефон остаётся телефоном, а не вытягивается */
+@media (min-width: 1101px), (min-width: 900px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
+  .phone {
+    top: 50%;
+    max-height: calc(var(--pult) * 2.1);
+    transform: translateY(-50%);
+  }
+}
+/* Первый экран занимает всё окно, следующий начинается ниже. Стрелка от руки зовёт листать */
+.down {
+  display: none;
+}
+@media (min-width: 761px) and (min-height: 560px) {
+  body:not(.on) .hero {
+    position: relative;
+    min-height: calc(100vh - 127px);
+    padding-top: 0;
+    padding-bottom: 60px;
+  }
+  /* Лишняя высота уходит под логотип: он стоит у шапки и не ложится на телевизор */
+  body:not(.on) .logo {
+    margin-bottom: max(14px, calc((100vh - 75vw) * 0.3));
+  }
+  body:not(.on) .down {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    color: #ffd86b;
+    font:
+      700 28px/1 "Caveat",
+      cursive;
+    text-decoration: none;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .down svg {
+    width: 30px;
+    fill: none;
+    stroke: #ff8a1c;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .down:hover {
+    color: #fff;
+  }
+}
+.telly .down.down {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .down svg {
+    animation: nudge 1.6s ease-in-out infinite;
+  }
+  @keyframes nudge {
+    50% {
+      transform: translateY(7px);
+    }
+  }
+}
+/* Узкое квадратное окно: подписи переносятся, место под них держим сразу */
+@media (min-width: 761px) and (max-width: 960px) {
+  .gift p {
+    min-height: calc(var(--s) * 4.2);
+  }
+  .show .toon p {
+    min-height: 3em;
+  }
+}
+@media (max-width: 380px) {
+  .gift p {
+    min-height: 130px;
+  }
+}
+/* Первый экран ровно в окно: холмы стоят у его нижнего края, растворять нечего */
+@media (min-width: 761px) and (min-height: 560px) {
+  body:not(.on)::before {
+    height: 100vh;
+  }
+  body:not(.on) .program::before {
+    display: none;
+  }
+}
+/* Снег с кнопки сметают курсором: вместо нарисованной шапки холст (web/snowfall.ts) */
+.swept::before {
+  visibility: hidden;
+}
+/* Ёлочные шары: что есть в эфире. Висят на гирлянде, а она на букве «Р» логотипа (web/rope.ts) */
+.toys {
+  --d: 126px;
+  display: grid;
+  grid-template-columns: repeat(3, var(--d));
+  gap: calc(var(--d) * 0.09);
+  margin: 0;
+  padding: calc(var(--d) * 0.42) 0 0;
+  list-style: none;
+}
+.toys li {
+  height: var(--d);
+  transform: translateY(calc(var(--d) * var(--y)));
+}
+.ball {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font:
+    700 calc(var(--d) * 0.125) / 1.15 "PT Sans",
+    sans-serif;
+  text-align: center;
+  transform-origin: 50% -32%;
+}
+/* Ниточка, колпачок и блик */
+.ball::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -32%;
+  width: 2px;
+  height: 26%;
+  margin-left: -1px;
+  background: #ffd86b;
+}
+.ball::after {
+  content: "";
+  position: absolute;
+  left: 40%;
+  top: -9%;
+  width: 20%;
+  height: 12%;
+  border-radius: 4px;
+  background: #f3c465;
+}
+.ball i {
+  position: absolute;
+  left: 15%;
+  top: 13%;
+  width: 24%;
+  height: 14%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transform: rotate(-38deg);
+}
+.ball b {
+  margin-bottom: 0.16em;
+  font:
+    400 calc(var(--d) * var(--b, 0.235)) / 1 "Dela",
+    sans-serif;
+}
+.rope {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.rope path {
+  fill: none;
+  stroke: #1d8a5b;
+  stroke-width: 7;
+}
+.rope .fir {
+  stroke: #39b877;
+  stroke-dasharray: 3 7;
+}
+.on .toys.ghost.ghost {
+  display: grid;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ball {
+    animation: dangle 5s ease-in-out infinite alternate;
+  }
+  li:nth-child(2) > .ball {
+    animation-duration: 6.2s;
+    animation-delay: -3s;
+  }
+  li:nth-child(3) > .ball {
+    animation-duration: 5.6s;
+    animation-delay: -1.5s;
+  }
+  @keyframes dangle {
+    from {
+      transform: rotate(-2.2deg);
+    }
+    to {
+      transform: rotate(2.2deg);
+    }
+  }
+}
+.hero .src {
+  line-height: 1.65;
+}
+@media (max-width: 760px) {
+  .toys {
+    --d: min(28vw, 150px);
+    order: 4;
+    justify-content: center;
+    margin-bottom: calc(var(--d) * 0.34);
+  }
+  .pitch > .src {
+    order: 5;
+  }
+  .pitch > .free {
+    order: 6;
+    align-self: flex-start;
+    font-size: min(7.3vw, 46px);
+    white-space: nowrap;
+  }
+}
+/* Первый экран пошире телефона: слева рассказ, справа телевизор, ведущий представлен рядом с логотипом */
+@media (min-width: 761px) and (min-height: 501px), (min-width: 761px) and (pointer: fine) {
+  body:not(.on) .hero {
+    grid-template: "logo logo" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 6.6fr);
+    gap: clamp(6px, 2vh, 34px) clamp(28px, 4.5vw, 90px);
+  }
+  body:not(.on) .logo {
+    width: min(100% - 28vw, max(68vh, 470px));
+    margin-bottom: 0;
+  }
+  body:not(.on) .lead .with {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-self: end;
+    justify-self: end;
+    margin: 0;
+    font-size: clamp(28px, min(3.5vw, 6.4vh), 74px);
+  }
+  body:not(.on) .pitch {
+    align-self: center;
+    gap: clamp(6px, 1.5vh, 22px);
+  }
+  body:not(.on) .pitch h1 {
+    max-width: 10.4em;
+    font-size: clamp(22px, min(2.4vw, 3.9vh), 50px);
+    line-height: 1.16;
+  }
+  .toys {
+    --d: clamp(92px, min(10.6vw, 15.5vh), 210px);
+    margin-bottom: calc(var(--d) * 0.36);
+  }
+  body:not(.on) .pitch .src {
+    font-size: clamp(16px, min(1.35vw, 2.3vh), 25px);
+  }
+  body:not(.on) .pitch .free {
+    font-size: clamp(25px, min(2.6vw, 4.6vh), 50px);
+    white-space: nowrap;
+  }
+  body:not(.on) .stage {
+    align-self: center;
+  }
+}
+/* Почти квадратное окно: логотип во всю ширину, ведущий висит под ним справа, телевизор ещё ниже */
+@media (min-width: 761px) and (min-height: 940px) and (max-aspect-ratio: 4/3) {
+  body:not(.on) .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+    padding-bottom: 84px;
+  }
+  body:not(.on) .logo {
+    width: min(100%, 96vh);
+  }
+  body:not(.on) .lead .with {
+    margin-bottom: -2.3em;
+    font-size: clamp(34px, 4.5vw, 82px);
+  }
+  body:not(.on) .pitch {
+    gap: clamp(16px, 2.6vh, 40px);
+  }
+  body:not(.on) .pitch h1 {
+    max-width: 13.6em;
+    width: 13.6em;
+    font-size: clamp(25px, 3.1vw, 54px);
+  }
+  .toys {
+    --d: clamp(98px, 12.6vw, 230px);
+  }
+  body:not(.on) .stage {
+    max-width: calc((100vh - 590px) * 1.77);
+    margin-top: 11.5vw;
+  }
+}
+/* Низкий ноутбук: стрелка стоит в одном ряду с последней строкой */
+@media (min-width: 1101px) and (min-height: 560px) and (max-height: 800px) {
+  body:not(.on) .hero {
+    padding-bottom: 20px;
+  }
+}
+@media (max-width: 380px) {
+  .letter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letter h2 {
+    font-size: 9.2vw;
+  }
+  .bar .key {
+    padding-left: 9px;
+    padding-right: 9px;
+    font-size: 14.5px;
+  }
+}
+/* Экран телевизора: высоты мало, зато под логотипом есть место */
+@media (min-width: 900px) and (max-width: 1100px) and (max-height: 559px) and (min-aspect-ratio: 3/2) {
+  body:not(.on) .stage {
+    max-width: 610px;
+  }
 }

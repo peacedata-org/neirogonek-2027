@@ -13,13 +13,16 @@ function place(e: Element) {
 export function grow(change: () => void) {
   const hero = document.querySelector<HTMLElement>(".hero")!;
   const stage = document.querySelector<HTMLElement>(".stage")!;
-  const texts = [...all(".hero .with, .pitch h1, .pitch > p")].map((e) => ({ e: e as HTMLElement, at: place(e) }));
+  const texts = [...all(".hero .with, .pitch h1, .pitch > p, .toys, .rope")].map((e) => ({
+    e: e as HTMLElement,
+    at: place(e),
+  }));
   const logo = {
     e: document.querySelector<HTMLElement>(".hero .logo")!,
     at: place(document.querySelector(".hero .logo")!),
   };
   // Эти остаются на странице и просто переезжают
-  const stay = [...all(".bar > :not(.garland), .bar .key:not(.ways), .more")].map((e) => ({ e, at: place(e) }));
+  const stay = [...all(".bar > :not(.garland), .bar .key:not(.ways)")].map((e) => ({ e, at: place(e) }));
   const was = place(stage);
   // Надписи в новой раскладке скрыты, поэтому уезжают их копии
   const ghosts = [logo, ...texts].map(({ e, at }) => {
@@ -28,7 +31,8 @@ export function grow(change: () => void) {
     Object.assign(ghost.style, { font, color, textShadow, lineHeight, whiteSpace });
     ghost.classList.add("ghost");
     ghost.ariaHidden = "true";
-    return { ghost, at, logo: e === logo.e };
+    // Ведущий стоит рядом с логотипом и уезжает вместе с ним
+    return { ghost, at, logo: e === logo.e || e.classList.contains("with") };
   });
   change();
   const now = place(stage);

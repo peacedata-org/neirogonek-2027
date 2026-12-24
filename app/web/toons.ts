@@ -1,4 +1,5 @@
 /** Мультики в программе передач: сценка из нескольких кадров, камера ездит, шаги снизу можно нажимать. */
+import { telly } from "./arrows.ts";
 import "./toons.css";
 import host from "./hello/ph-host.webp";
 import moment from "./hello/ph-moment.webp";
@@ -51,7 +52,12 @@ const KID: Look = { cloth: "#ff9a3d", hair: "#7a3b1e", style: "cap", skin: "#f6c
 const arm = (x: number, y: number, cloth: string, skin = "#f2bb96", flip = 1) =>
   `<g transform="translate(${x} ${y}) scale(${flip} 1)"><path d="M0 0q50-20 54-110" fill="none" stroke="${cloth}" stroke-width="34" stroke-linecap="round"/><circle cx="55" cy="-132" r="21" fill="${skin}"/></g>`;
 
-const HOST = () => document.querySelector(".side .host")!.innerHTML;
+/** Аркадий с лендинга, но без коробки и крышки на голове */
+const HOST = () => {
+  const host = document.querySelector(".side .pop")!.cloneNode(true) as Element;
+  host.querySelector(".hat")!.remove();
+  return host.innerHTML;
+};
 /** Аркадий. sing: в каких кадрах говорит */
 const arkady = (sing = "") => `<g class="host" data-sing="${sing}">${HOST()}</g>`;
 
@@ -563,7 +569,7 @@ function mount(box: HTMLElement, toon: Toon) {
   }));
   let step = 0;
   let seen = false;
-  let paused = still;
+  let paused = still || telly; // телевизору движение тяжело: сценку включают нажатием
   /** Сколько кадра уже показали и когда пошли дальше */
   let done = 0;
   let from = 0;

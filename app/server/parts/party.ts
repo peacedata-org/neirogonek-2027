@@ -33,7 +33,7 @@ const agents = new Intl.PluralRules("ru");
 const FORMS: Record<string, string> = { one: "агент", few: "агента" };
 /** Крупным шрифтом длинное слово не влезает в строку */
 const kind = (name: string): Slide["kind"] => (/\S{14}/.test(name) ? "plain" : "big");
-const HELP = "Телефон не подключён? Код: меню, «Переподключить пульт»";
+const HELP = "Телефон не подключён? Код: меню, «Показать QR-код»";
 
 export class Party implements Part {
   private guests: Guest[] = [];

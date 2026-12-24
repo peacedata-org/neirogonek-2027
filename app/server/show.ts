@@ -581,7 +581,7 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        const last = this.tiles.length; // под плитками ещё ряд из трёх кнопок: урок, «Переподключить пульт», «На весь экран»
+        const last = this.tiles.length; // под плитками ещё ряд из трёх кнопок: урок, «Показать QR-код», «На весь экран»
         const flat = a === "left" || a === "right";
         // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
         const edge = (a === "down" && s.sel >= last - 3) || (a === "up" && s.sel < 3);

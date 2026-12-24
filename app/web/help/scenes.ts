@@ -177,7 +177,24 @@ const SCENES: Record<string, Step[]> = {
     { text: "Готово: пошли клипы", tv: "clip", make: (p) => (started(p, true), p.open("screen")) },
   ],
   phone: [
-    { text: "Один телефон уже пульт. Чтобы позвать второй, откройте «Пульт»", tv: "clip", at: tab("screen") },
+    {
+      text: "Откройте сайт на телевизоре: код появится сам. Наведите на него камеру",
+      tv: "hello",
+      at: "#q-ok",
+      make: (p) => (p.html("#off", CAMERA), off(p, true)),
+    },
+    {
+      text: "Телефон стал пультом. Нажмите «Поехали»",
+      tv: "ready",
+      at: "#start",
+      make: (p) => (off(p, false), started(p, false)),
+    },
+    {
+      text: "Нужен второй телефон, а кода уже нет? Откройте «Пульт»",
+      tv: "clip",
+      at: tab("screen"),
+      make: (p) => started(p, true),
+    },
     { text: "Нажмите «Код пульта»", tv: "clip", at: "#screen [data-a=qr]", make: (p) => p.open("screen") },
     {
       text: "Код на экране. Наведите на него камеру второго телефона",

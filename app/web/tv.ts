@@ -208,7 +208,9 @@ if (demo) {
 } else {
   for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
 }
-if (!pc) for (const b of all("#big, #again, #again2, #full")) b.textContent = b.textContent!.replace(/ \(.\)$/, "");
+if (!pc)
+  for (const b of all("#big, #again, #again2, #full"))
+    b.lastChild!.textContent = b.lastChild!.textContent!.replace(/ \(.\)$/, "");
 const child = (id: string, k: number) => $(id).children[k] as HTMLElement;
 /** Меняет текст, только если он другой: лишняя запись заставляет браузер перерисовывать. */
 function write(e: Element, text: string) {

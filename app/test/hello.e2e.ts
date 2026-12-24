@@ -68,7 +68,7 @@ await Promise.all(
       const set = (await page.locator(".set").boundingBox())!;
       check(`${name}: телевизор целиком на первом экране`, set.y >= 0 && set.y + set.height < 844);
       check(`${name}: телевизор не уходит с экрана`, !(await stays(page)).length);
-      await page.locator("#how").scrollIntoViewIfNeeded();
+      await page.locator("#reviews").scrollIntoViewIfNeeded();
       await page.locator(".set.small").waitFor();
       check(`${name}: листаем, телевизор едет следом`, true);
       await page.waitForTimeout(500);

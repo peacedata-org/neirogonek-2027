@@ -325,13 +325,9 @@ async function hasty() {
 async function landing() {
   const page = await phone(360, 664);
   await page.goto(`${base}/`);
-  const more = page.locator(".more a");
-  const choice = [page.locator("#start"), more.nth(0), more.nth(1)];
-  const bottom = async (k: number) => {
-    const x = (await choice[k]!.boundingBox())!;
-    return x.y + x.height;
-  };
-  check("лендинг: кнопка эфира на телевизоре и на первом экране", (await bottom(0)) < 540 && (await bottom(2)) < 664);
+  const start = page.locator("#start");
+  const at = (await start.boundingBox())!;
+  check("лендинг: кнопка эфира на телевизоре и на первом экране", at.y + at.height < 540);
   await page.screenshot({ path: `${shots}/mobile-landing.png` });
   const links = await page
     .locator("a:visible")
@@ -341,7 +337,7 @@ async function landing() {
     !links.includes("/pc") && !links.includes("/tv") && links.includes("/m#play"),
   );
   check("лендинг: справка в шапке", await page.locator('.bar a[href="/help"]').isVisible());
-  await choice[0]!.tap();
+  await start.tap();
   await page.waitForURL("**/m");
   await page.locator("#veil").waitFor({ state: "attached" });
   await page.locator("#veil").waitFor({ state: "hidden" });
