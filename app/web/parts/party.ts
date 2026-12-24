@@ -1,6 +1,8 @@
 import { AWARDS } from "../../server/parts/awards.ts";
 import type { PartyAct, PartyView } from "../../server/parts/party.ts";
 import { icon } from "../dom.ts";
+import { sure } from "../sure.ts";
+import { picker } from "./prizes.ts";
 import "./party.css";
 
 const HTML = `<h2 class="mem">Гости</h2>
@@ -54,7 +56,10 @@ export function mount(root: HTMLElement, post: (data: unknown) => void): (view: 
     field.value = "";
     field.focus();
   };
-  $("[data-do=reset]").onclick = () => confirm("Забрать все задания и начать новую операцию?") && send({ do: "reset" });
+  $("[data-do=reset]").onclick = async () => {
+    const text = "Нынешние задания пропадут, каждый получит новое";
+    if (await sure("Раздать всё заново?", "Раздать", text)) send({ do: "reset" });
+  };
   $("[data-do=shuffle]").onclick = () => send({ do: "shuffle" });
   $("[data-do=peek]").onclick = () => {
     const box = $(".prizes");
@@ -76,16 +81,18 @@ export function mount(root: HTMLElement, post: (data: unknown) => void): (view: 
     return box;
   };
   const remind = (id: string, name: string) =>
-    button("Напомнить", () => confirm(`Покажу задание. Телефон сейчас держит ${name}?`) && send({ do: "show", id }));
+    button("Напомнить", async () => {
+      const text = `Задание тайное, видеть его может только ${name}`;
+      if (await sure(`${name}, телефон у вас?`, "Да, показать", text)) send({ do: "show", id });
+    });
 
   const prize = (g: PartyView["guests"][number]) => {
-    const label = make("label", g.name);
-    const list = make("select");
-    for (const a of AWARDS) list.append(new Option(a.title, a.id, false, a.id === g.award));
-    list.onchange = () => send({ do: "award", id: g.id, award: list.value });
-    label.append(list);
-    return label;
+    const b = button("", () => pick.open(g.id), "prize");
+    b.ariaHasPopup = "dialog";
+    b.append(make("small", g.name), make("b", g.own ?? AWARDS.find((a) => a.id === g.award)?.title));
+    return b;
   };
+  const pick = picker(send, () => S.guests);
 
   return (view) => {
     S = (view as PartyView | null) ?? S;
@@ -95,7 +102,10 @@ export function mount(root: HTMLElement, post: (data: unknown) => void): (view: 
     $(".list").replaceChildren(
       ...guests.map((g) => {
         const row = make("div", "", "fact");
-        const drop = button("", () => confirm(`${g.name}: убрать из списка?`) && send({ do: "drop", id: g.id }));
+        const drop = button("", async () => {
+          const text = "Вместе с заданием и наградой";
+          if (await sure(`${g.name}: убрать из списка?`, "Убрать", text)) send({ do: "drop", id: g.id });
+        });
         drop.ariaLabel = `Убрать: ${g.name}`;
         drop.innerHTML = icon("M6 6l12 12M18 6L6 18");
         row.append(make("span", g.name), drop);
@@ -117,7 +127,8 @@ export function mount(root: HTMLElement, post: (data: unknown) => void): (view: 
     $(".free").replaceChildren(...free.map((g) => button(g.name, () => send({ do: "take", id: g.id }))));
     $("[data-do=reset]").hidden = free.length === guests.length;
 
-    for (const e of root.querySelectorAll(".prizes label")) e.remove();
+    for (const e of root.querySelectorAll(".prizes .prize")) e.remove();
     $(".prizes").prepend(...guests.map(prize));
+    pick.draw();
   };
 }

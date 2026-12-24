@@ -51,26 +51,148 @@
 #party .prizes {
   margin-top: 8px;
 }
-#party label {
+#party .prize {
   display: grid;
-  gap: 4px;
-  font-size: 16px;
-  font-weight: 600;
+  gap: 3px;
+  min-height: 64px;
+  padding: 10px 44px 10px 16px;
+  text-align: left;
+  position: relative;
 }
-#party select {
-  width: 100%;
-  min-height: 54px;
-  padding: 6px 12px;
-  font: inherit;
-  font-weight: 400;
-  color: var(--ink);
-  background: var(--soft);
-  border: 0;
-  border-radius: 20px;
+#party .prize b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
 }
-#party select:focus-visible {
-  outline: 3px solid var(--blue);
+#party .prize::after {
+  content: "";
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -6px;
+  border: solid var(--mute);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(-45deg);
 }
 #party .card .g button:not(.main):not([aria-pressed="true"]) {
   background: var(--lift);
+}
+/* Выбор награды: шторка снизу */
+.picker {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 100%;
+  max-width: 468px;
+  height: 86vh;
+  height: 86dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 30px 30px 0 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+}
+.picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.picker::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.picker header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px 10px 20px;
+}
+.picker h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.picker header button {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+.picker header .ic {
+  display: block;
+  margin: auto;
+}
+.picker form {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.picker input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 16px;
+}
+.picker input::placeholder {
+  color: var(--dim);
+  opacity: 1;
+}
+.picker form button {
+  padding: 6px 18px;
+  background: var(--gold);
+  color: #21201f;
+}
+.picker .own input {
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.picker .all {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  grid-auto-rows: max-content;
+  padding: 2px 14px calc(18px + env(safe-area-inset-bottom));
+}
+.picker .all button {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  text-align: left;
+}
+.picker .all b {
+  font-size: 17px;
+}
+.picker .all small {
+  line-height: 1.3;
+}
+.picker .all i {
+  font-size: 13px;
+  color: var(--blue);
+}
+.picker .all [aria-pressed="true"] {
+  background: var(--gold);
+  color: #21201f;
+}
+.picker .all [aria-pressed="true"] small {
+  color: #4d4500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picker[open] {
+    animation: picker 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @keyframes picker {
+    from {
+      transform: translateY(60%);
+      opacity: 0;
+    }
+  }
 }

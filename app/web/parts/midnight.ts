@@ -1,4 +1,5 @@
 /** «В полночь» на пульте: что будет, репетиция и выход. */
+import { sure } from "../sure.ts";
 import { type Choice, CHOICES, DEFAULT, NAMES, plan, sceneAt } from "../../server/parts/midnight-plan.ts";
 import type { View } from "../../shared.ts";
 import { now } from "../time.ts";
@@ -35,7 +36,9 @@ export function mount(root: HTMLElement, act: (a: string, x?: string | number) =
   });
   let phone: number | null = null;
   $("[data-k=zone]").onclick = () => phone !== null && act("zone", phone);
-  $("[data-k=off]").onclick = () => confirm("Выйти из полуночи на телевизоре?") && act("eve", "off");
+  $("[data-k=off]").onclick = async () => {
+    if (await sure("Выйти из полуночи?", "Выйти", "На телевизоре снова пойдёт музыка")) act("eve", "off");
+  };
   const [whole, short] = $("[data-k=try]").children as unknown as HTMLButtonElement[];
   whole!.onclick = () => act("drill", "full");
   short!.onclick = () => act("drill", "short");

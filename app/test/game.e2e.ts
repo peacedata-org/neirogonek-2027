@@ -54,7 +54,18 @@ try {
   await tv.waitForTimeout(900);
   let g = await game();
   check("в битве десять вопросов пяти видов", g.list.length === 10 && new Set(g.list.map((q) => q.kind)).size === 5);
-  check("в тишине эфир на паузе", (await video()).paused);
+  const back = async (what: string) => {
+    await tv.waitForTimeout(900);
+    const v = await video();
+    const small = (await tv.locator("#clip").boundingBox())!;
+    check(
+      `${what}: песня тихо идёт на мониторе сзади`,
+      !v.paused && v.src === song && small.x > 1200 && v.volume < 0.35,
+    );
+  };
+  await back("правила");
+  const dock = r.locator(".dock [data-t=screen]");
+  check("на пульте отмечено, что идёт игра", (await dock.getAttribute("class")) === "airing");
   check("сначала правила", g.phase === "rules" && (await tv.locator("#ask").innerText()).includes("Оливье"));
   if (shots) await tv.screenshot({ path: `${shots}/game-rules.png` });
   if (shots) await r.screenshot({ path: `${shots}/game-remote-rules.png` });
@@ -182,8 +193,9 @@ try {
   await r.click("#stop");
   await tv.waitForTimeout(900);
   check("после игры сразу клип, без меню", (await tv.locator("#tv").getAttribute("data-m")) === "clip");
-  const back = await video();
-  check("после игры песня эфира вернулась", back.src === song && !back.paused);
+  const after = await video();
+  check("после игры песня эфира вернулась", after.src === song && !after.paused);
+  check("отметка игры ушла", !(await dock.getAttribute("class")));
 
   // «Пять звёзд, но…»: пятая плитка, под ней ещё одна викторина
   await tv.keyboard.press("Escape");
@@ -196,7 +208,7 @@ try {
   await tv.waitForTimeout(500);
   await tv.waitForFunction(() => document.querySelector("#tv")!.classList.contains("talk"), null, { timeout: 15_000 });
   g = await game();
-  check("Аркадий читает отзыв, эфир молчит", g.list.length === 8 && (await video()).paused);
+  check("Аркадий читает отзыв, песня идёт фоном", g.list.length === 8 && !(await video()).paused);
   if (shots) await tv.screenshot({ path: `${shots}/review-a.png` });
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(700);

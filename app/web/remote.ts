@@ -1,3 +1,4 @@
+import { sure } from "./sure.ts";
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { tourAt, tourEnd } from "./beat.ts";
@@ -333,7 +334,9 @@ function drawFacts(facts: Fact[]) {
   );
   $("forget").hidden = facts.length < 2;
 }
-$("forget").onclick = () => confirm("Аркадий забудет всё об этой компании?") && forget("all");
+$("forget").onclick = async () => {
+  if (await sure("Забыть всё об этой компании?", "Забыть", "Аркадий начнёт знакомство заново")) forget("all");
+};
 
 // Настроение
 
@@ -486,7 +489,7 @@ let dragging = false;
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 function position() {
   if (!S) return 0;
-  const moving = S.on && !S.paused && S.mode !== "tv" && S.tvs > 0;
+  const moving = S.on && !S.paused && S.mode !== "tv" && !(S.mode === "game" && S.game?.media) && S.tvs > 0;
   return Math.min(S.dur, S.pos + (moving ? (performance.now() - heard) / 1000 : 0));
 }
 /** Песня как поездка: сани едут по карте от начала клипа к концу. */
@@ -739,7 +742,7 @@ function status(p: View) {
   if (p.mode === "tv") return "Эфир ждёт";
   if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
   if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
-  if (p.mode === "game") return "Идёт игра, песня на паузе";
+  if (p.mode === "game") return p.game?.media ? "Идёт игра, песня подождёт" : "Идёт игра, музыка фоном";
   if (p.mode === "story" && p.story?.name === "guide") return "Идёт урок, песня на паузе";
   if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
   if (p.intro) return "Аркадий объявляет";
@@ -754,15 +757,16 @@ let fresh: ReturnType<typeof setTimeout> | undefined;
 /** Плитки те же, что в меню телевизора. Нажали, и передача пошла: стрелки не нужны */
 function channel(root: string, k: number) {
   const tile = TILES[k]!;
-  const b = button(`${tile.name}: ${tile.about}`, () => {
+  const b = button(`${tile.name}: ${tile.about}`, async () => {
     const g = S?.mode === "game" && S.game?.phase !== "end" ? S.game : null;
-    if (g && !confirm(`Закончить «${g.kind}» и включить «${tile.name}»?`)) return;
+    if (g && !(await sure(`Включить «${tile.name}»?`, "Включить", `Сейчас идёт «${g.kind}», она закончится`))) return;
     act("tile", k);
     if (tile.action === "karaoke") open("screen");
   });
   b.innerHTML = `<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${CHANNELS[k]!.art}</svg><b></b><small></small>`;
   b.querySelector("b")!.textContent = tile.name;
   b.querySelector("small")!.textContent = tile.about;
+  b.dataset.air = tile.game ?? tile.story ?? "";
   $(root).append(b);
 }
 // Стола заказов тут нет: песни живут во вкладке «Музыка»
@@ -844,8 +848,8 @@ function show(p: View) {
   drawAway(p, old);
   drawTime();
   put("now", 0, status(p));
-  // В игре и в уроке музыка молчит: видно, что песня стоит и никуда не делась
-  const quiet = p.mode === "tv" || p.mode === "game" || (p.mode === "story" && p.story?.name === "guide");
+  // В уроке музыка молчит: видно, что песня стоит и никуда не делась
+  const quiet = p.mode === "tv" || (p.mode === "story" && p.story?.name === "guide");
   $("now").classList.toggle("waits", p.on && (p.paused || quiet || !$("away").hidden));
   put("now", 1, name(p.song));
   put("now", 2, `Дальше: ${name(p.next[0]!)}`);
@@ -904,6 +908,12 @@ function show(p: View) {
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
   toButtons(p, old);
+  // Что идёт прямо сейчас, видно с любой вкладки: огонёк на «Пульте» и рамка на плитке
+  const now = airing(p);
+  const dock = document.querySelector<HTMLElement>(".dock [data-t=screen]")!;
+  dock.classList.toggle("airing", !!now);
+  dock.ariaLabel = now ? `Пульт. ${g ? "Идёт игра" : "Идёт передача"}` : null;
+  for (const b of all("[data-air]")) b.classList.toggle("airing", !!now && b.dataset.air === now);
   $("screen").classList.toggle("gaming", !!g || !!story);
   if (!solo) follow($("toon"), story?.slide?.toon); // на телефоне этот же ролик уже идёт в кадре
   if (story) {

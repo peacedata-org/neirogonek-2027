@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
 import { EVE_LINES, type Rec } from "../server/parts/midnight-plan.ts";
 import { Voice } from "../server/voice.ts";
 import type { View } from "../shared.ts";
@@ -293,6 +294,7 @@ async function rehearsal() {
   const remote = await (await free.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   remote.on("pageerror", (e) => errors.push(e.message));
   await remote.addInitScript(() => localStorage.setItem("taught", "1"));
+  await agree(remote);
   await remote.goto(`${s.base}/remote#${a.room}`);
   await remote.locator("[data-t=more]").click();
   await remote.getByText("Репетиция целиком").scrollIntoViewIfNeeded();
@@ -304,7 +306,6 @@ async function rehearsal() {
   a.act("next");
   check("репетиция: запись", await until(async () => (await look(a.page)).eve === "film", 20_000));
   const { n } = a.last();
-  remote.on("dialog", (d) => void d.accept());
   await remote.getByText("Выйти из полуночи к музыке").click();
   check("вышли к той же песне", (await until(async () => !(await look(a.page)).eve)) && a.last().n === n);
   await remote.getByText("Аркадий и куранты", { exact: true }).click();

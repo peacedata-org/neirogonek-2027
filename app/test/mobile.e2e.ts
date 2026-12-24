@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
 
 const PORT = Number(process.env.MOBILE_PORT ?? 2097);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -44,7 +45,7 @@ async function phone(width: number, height: number, more: BrowserContextOptions 
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
-  page.on("dialog", (d) => void d.accept());
+  await agree(page);
   return page;
 }
 const away = (page: Page, gone: boolean) =>

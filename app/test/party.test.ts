@@ -115,6 +115,21 @@ describe("премия", () => {
     for (const n of ["Вега", "Орион", "Лира"]) expect(titles.filter((t) => t === n)).toHaveLength(1);
     expect(p.fresh("awards").at(-1)).toMatchObject({ kind: "live", title: "Соня" });
   });
+  it("своя номинация звучит со сцены, а выбор из списка её убирает", () => {
+    const p = fill("Вега", "Орион");
+    const id = idOf(p, "Вега");
+    expect(p.receive({ do: "own", id, title: " «Королева <b>  шубы» " }, A)).toBe(true);
+    expect(p.receive({ do: "own", id, title: " !!! " }, A)).toBe(false);
+    expect(p.receive({ do: "own", id, title: 5 }, A)).toBe(false);
+    p.receive({ do: "shuffle" }, A);
+    const again = new Party(ctx, JSON.parse(JSON.stringify(p.save())));
+    expect(again.fresh("awards").some((s) => s.title === "«Королева b шубы»")).toBe(true);
+    const mine = p.view(A).guests.find((g) => g.id === id)!;
+    expect(p.receive({ do: "award", id, award: mine.award }, A)).toBe(true);
+    expect(p.view(A).guests.find((g) => g.id === id)!.own).toBeUndefined();
+    p.receive({ do: "own", id, title: "ы".repeat(90) }, A);
+    expect(p.view(A).guests.find((g) => g.id === id)!.own).toHaveLength(40);
+  });
   it("без гостей просит добавить имена", () => {
     expect(new Party(ctx, null).fresh("awards")).toMatchObject([{ stay: 0, text: expect.stringContaining("Гости") }]);
   });

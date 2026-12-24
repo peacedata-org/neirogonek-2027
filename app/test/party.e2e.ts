@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
 
 // Миссии и премия друг от друга не зависят: без PARTY_PART запускаем обе части сразу
@@ -53,7 +54,7 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     await page.addInitScript(() => localStorage.setItem("taught", "1"));
     page.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
-    page.on("dialog", (d) => void d.accept());
+    await agree(page);
     const got = listen(page);
     await page.goto(`${base}/remote#${room}`);
     await page.locator('[data-t="guests"]').click();
@@ -197,13 +198,33 @@ try {
     await shot("awards-empty");
     await addAll();
     await b.page.locator("#party [data-do=peek]").click();
-    const select = b.page.locator("#party select");
-    const values = () => select.evaluateAll((all) => all.map((e) => (e as HTMLSelectElement).value));
+    const prizes = b.page.locator("#party .prize");
+    const values = () => prizes.locator("b").allTextContents();
+    const sheet = b.page.locator(".picker");
     const was = await values();
-    await select.first().selectOption(was[1]!);
+    await prizes.first().click();
+    await b.page.waitForTimeout(400);
+    check("шторка не зовёт клавиатуру", !(await sheet.locator("input").evaluate((e) => e === document.activeElement)));
+    await b.page.screenshot({ path: `${shots}/phone-picker.png` });
+    await b.page.emulateMedia({ colorScheme: "dark" });
+    await b.page.screenshot({ path: `${shots}/phone-picker-dark.png` });
+    await b.page.emulateMedia({ colorScheme: "light" });
+    await sheet
+      .locator(".all button")
+      .filter({ has: b.page.getByText(was[1]!, { exact: true }) })
+      .click();
     await b.page.waitForTimeout(300);
     const now = await values();
     check("награды меняются местами", now[0] === was[1] && now[1] === was[0] && new Set(now).size === 4);
+    await prizes.first().click();
+    await b.page.mouse.click(190, 30);
+    check("нажали мимо: шторка закрылась", !(await sheet.isVisible()));
+    const OWN = "Высокопревосходительство новогоднего сто";
+    await prizes.first().click();
+    await sheet.locator("input").fill(OWN);
+    await sheet.locator("input").press("Enter");
+    await b.page.waitForTimeout(300);
+    check("своя номинация вписалась", (await values())[0] === OWN && !(await sheet.isVisible()));
     await b.page.screenshot({ path: `${shots}/phone-awards.png`, fullPage: true });
     check(
       "на телефоне ничего не вылезает вбок",
@@ -213,10 +234,13 @@ try {
     check("появились гости, и кадр сменился", await until("Награды нашли"));
     await shot("awards-start");
     const winners: string[] = [];
+    const shown: string[] = [];
     for (let k = 0; k < 5; k++) {
       await step();
       check(`номинация ${k + 1} влезает`, (await title())!.startsWith("«") && (await fits()));
+      shown.push((await title())!);
       if (!k) await shot("awards-prize");
+      if (shown[k] === `«${OWN}»`) await shot("awards-own");
       if (k === 4) break;
       if (!k) await add(a.page, "Лира"); // опоздавший гость
       if (!k) check("номинация сама сменилась именем", await until(NAMES[0]!));
@@ -231,6 +255,7 @@ try {
       "награду получил каждый, и опоздавший тоже",
       [...NAMES, "Лира"].every((n) => winners.includes(n)),
     );
+    check("своя номинация прозвучала", shown.includes(`«${OWN}»`));
     await step();
     await shot("awards-sonya");
     await step();

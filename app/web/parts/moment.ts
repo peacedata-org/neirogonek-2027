@@ -1,4 +1,5 @@
 /** Часть пульта: подготовка «Особого момента», репетиция и экран автора. Всё введённое видно только этому телефону. */
+import { sure } from "../sure.ts";
 import type { Brief, MomentKind, Slide } from "../../shared.ts";
 import { ASK, complete, type Draft, EMPTY, SIZE, slidesOf } from "../../server/parts/moment-slides.ts";
 import type { Live, MomentAct, MomentView } from "../../server/parts/moment.ts";
@@ -149,8 +150,8 @@ export function mount(root: HTMLElement, post: (data: unknown) => void, tools: T
     hint = "";
     $(".quiet").click();
   };
-  $(".wipe").onclick = () => {
-    if (!confirm("Стереть всё, что здесь написано?")) return;
+  $(".wipe").onclick = async () => {
+    if (!(await sure("Стереть всё, что здесь написано?", "Стереть"))) return;
     clearTimeout(timer);
     timer = undefined;
     if (!S.kept) send({ do: "wipe" });
@@ -201,8 +202,8 @@ export function mount(root: HTMLElement, post: (data: unknown) => void, tools: T
   };
   hold.onkeyup = release;
   // Программы чтения с экрана долго не нажимают: им хватает вопроса
-  hold.onclick = (e) => {
-    if (!e.detail && ready() && confirm("Начать на телевизоре прямо сейчас?")) start();
+  hold.onclick = async (e) => {
+    if (!e.detail && ready() && (await sure("Начать на телевизоре прямо сейчас?", "Начать"))) start();
   };
 
   // Экран автора: и репетиция, и сам момент

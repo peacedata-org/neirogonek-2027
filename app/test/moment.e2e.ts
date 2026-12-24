@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
 import { ASK, HOST, JOY } from "../server/parts/moment-slides.ts";
 
 // Три вечера друг от друга не зависят, идут одновременно: «Да» с голосом; без голоса: «к музыке» с перезагрузками и короткое «Да»
@@ -103,7 +104,7 @@ try {
     await page.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("taught", "1")));
     page.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));
     page.setDefaultTimeout(6000);
-    page.on("dialog", (d) => void d.accept());
+    await agree(page);
     const got = listen(page);
     await page.goto(`${base}/remote#${room}`);
     await page.locator('[data-t="guests"]').click();

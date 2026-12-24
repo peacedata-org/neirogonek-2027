@@ -4,14 +4,15 @@ import { AWARDS, CHEERS, SONYA } from "./awards.ts";
 import { DONE, MISSED, MISSIONS, TOTAL } from "./missions.ts";
 import type { Ctx, Part } from "./part.ts";
 
-type Guest = { id: string; name: string; award: string };
+/** own: номинация, которую придумали гости. Своя из списка при этом остаётся за гостем про запас */
+type Guest = { id: string; name: string; award: string; own?: string };
 /** phone: телефон, на котором открыли задание. Только он видит текст, и только пока open */
 type Agent = { guest: string; mission: string; phone: string; open: boolean; swapped: boolean; done: boolean };
 type Saved = { guests: Guest[]; agents: Agent[]; seed: number };
 
 export type PartyView = {
   /** agent: задания нет, оно на другом телефоне или на этом */
-  guests: { id: string; name: string; award: string; agent: "free" | "busy" | "mine" }[];
+  guests: { id: string; name: string; award: string; own?: string; agent: "free" | "busy" | "mine" }[];
   /** Задания этого телефона. text = null: спрятано */
   mine: { id: string; name: string; text: string | null; swap: boolean; done: boolean }[];
   full: boolean;
@@ -21,14 +22,29 @@ export type PartyAct =
   | { do: "drop" | "take" | "swap" | "show" | "hide"; id: string }
   | { do: "done"; id: string; on: boolean }
   | { do: "award"; id: string; award: string }
+  | { do: "own"; id: string; title: string }
   | { do: "shuffle" }
   | { do: "reset" };
 
 const GUESTS = 24; // меньше, чем миссий и номинаций: всем хватит разных
 const NAME = 20;
+/** Своя номинация: длиннее не влезет в кадр крупно */
+export const TITLE = 40;
+const OWN = "За заслуги, которые видны только из-за этого стола";
 const RULES = new Map(MISSIONS.map((m) => [m.id, m.text]));
 const PRIZES = new Map(AWARDS.map((a) => [a.id, a]));
 const same = (a: string, b: string) => a.toLowerCase().replace(/ё/g, "е") === b.toLowerCase().replace(/ё/g, "е");
+/** Что вписали гости: без разметки и лишних пробелов. Ни буквы, ни цифры: пусто */
+function clean(raw: unknown, max: number) {
+  if (typeof raw !== "string") return "";
+  const text = raw
+    .replace(/[<>\p{C}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+    .trim();
+  return /[\p{L}\p{N}]/u.test(text) ? text : "";
+}
 const agents = new Intl.PluralRules("ru");
 const FORMS: Record<string, string> = { one: "агент", few: "агента" };
 /** Крупным шрифтом длинное слово не влезает в строку */
@@ -96,8 +112,15 @@ export class Party implements Part {
       this.agents = this.agents.filter((a) => a.guest !== guest.id);
       return true;
     }
+    if (m.do === "own") {
+      const title = clean(m.title, TITLE).replace(/^[«"]+|[»"]+$/g, ""); // кавычки поставит экран
+      if (!title || title === guest.own) return false;
+      guest.own = title;
+      return true;
+    }
     if (m.do === "award") {
-      if (!PRIZES.has(m.award) || m.award === guest.award) return false;
+      if (!PRIZES.has(m.award) || (m.award === guest.award && !guest.own)) return false;
+      delete guest.own;
       // Награда уже чья-то: меняемся, чтобы никто не остался без своей
       const other = this.guests.find((g) => g.award === m.award);
       if (other) other.award = guest.award;
@@ -129,14 +152,9 @@ export class Party implements Part {
   }
 
   private add(raw: unknown) {
-    if (typeof raw !== "string" || this.guests.length >= GUESTS) return false;
-    const name = raw
-      .replace(/[<>\p{C}]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, NAME)
-      .trim();
-    if (!/[\p{L}\p{N}]/u.test(name) || this.guests.some((g) => same(g.name, name))) return false;
+    if (this.guests.length >= GUESTS) return false;
+    const name = clean(raw, NAME);
+    if (!name || this.guests.some((g) => same(g.name, name))) return false;
     this.guests.push({ id: crypto.randomUUID(), name, award: this.freeAward() });
     return true;
   }
@@ -146,9 +164,9 @@ export class Party implements Part {
     // По алфавиту: порядок вручения с телефона не угадать
     const guests = this.guests.toSorted((a, b) => a.name.localeCompare(b.name, "ru"));
     return {
-      guests: guests.map(({ id, name, award }) => {
+      guests: guests.map(({ id, name, award, own }) => {
         const a = agent(id);
-        return { id, name, award, agent: a ? (a.phone === who ? "mine" : "busy") : "free" };
+        return { id, name, award, own, agent: a ? (a.phone === who ? "mine" : "busy") : "free" };
       }),
       mine: guests.flatMap(({ id, name }) => {
         const a = agent(id);
@@ -238,8 +256,8 @@ export class Party implements Part {
       const line = `${why}. Побеждает…`;
       return { tag: label, title: `«${title}»`, text: line, say: `В номинации «${title}». ${line}` };
     };
-    this.guests.forEach(({ name, award }, k) => {
-      const { title, why } = PRIZES.get(award)!;
+    this.guests.forEach(({ name, award, own }, k) => {
+      const { title, why } = own ? { title: own, why: OWN } : PRIZES.get(award)!;
       const line = CHEERS[(this.seed + k) % CHEERS.length]!;
       out.push(prize(title, why, "В номинации"), {
         kind: kind(name),

@@ -1153,6 +1153,31 @@ body {
   font-size: 2.2rem;
   line-height: 1.3;
 }
+#game.wordy:not(.long) #ask {
+  font-size: 2.9rem;
+}
+/* Вопрос, ответ и шутка вместе: идут друг за другом, поэтому наехать не могут. Вопрос стоит там же, где стоял */
+[data-m="game"]:not(.film):not(.art) #game.answer,
+[data-m="game"]:not(.film):not(.art) #game.react {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4.6rem;
+}
+[data-m="game"]:not(.film):not(.art) #game.answer p,
+[data-m="game"]:not(.film):not(.art) #game.react p {
+  position: static;
+}
+[data-m="game"]:not(.film):not(.art) #game.answer #ask,
+[data-m="game"]:not(.film):not(.art) #game.react #ask {
+  margin-top: 4.2rem;
+}
+[data-m="game"]:not(.film):not(.art) #game.answer #ans,
+[data-m="game"]:not(.film):not(.art) #game.react #note {
+  margin-top: auto;
+}
+[data-m="game"]:not(.film):not(.art) #game.answer #note {
+  margin-top: 0.7rem;
+}
 #game.end #ask {
   top: 17rem;
   font-size: 6rem;

@@ -262,8 +262,8 @@ const piece = (): Media | null => {
   if (toon) return { clip: `toon.${toon}`, at: 0, gain: 1, mute: true };
   return S.mode === "game" && S.game ? S.game.media : null;
 };
-/** В играх эфир молчит, чтобы думалось. Звучат только отрывки, которые нужны самому вопросу */
-const silence = () => !!S && !eve.scene && !piece() && (lesson() || (S.mode === "game" && !!S.game));
+/** В уроке без мультика эфир молчит. В играх и передачах песня тихо идёт на мониторе за спиной Аркадия */
+const silence = () => !!S && !eve.scene && !piece() && lesson();
 const target = () => {
   if (opening) return master();
   if (leaving) return Math.min(0.01, master());
@@ -274,7 +274,9 @@ const target = () => {
   // Конец песни уводим за три секунды
   const left = loaded > 0 ? video.duration - video.currentTime : 9;
   const tail = left < 3 ? Math.max(0.03, left / 3) : 1;
-  return tail * master() * (S?.song.gain ?? 1) * (S?.mode === "story" ? 0.3 : 1) * (ducked ? 0.2 : 1);
+  return (
+    tail * master() * (S?.song.gain ?? 1) * (S?.mode === "story" || S?.mode === "game" ? 0.3 : 1) * (ducked ? 0.2 : 1)
+  );
 };
 const voiceVolume = () => far * (!S || S.mute ? 0 : Math.min(1, (S.vol / 100) ** 1.6 * 1.6));
 
@@ -437,6 +439,7 @@ async function load(p: View) {
   video.loop = lesson();
   video.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
   if (m) {
+    report(); // после отрывка песня продолжится отсюда
     loaded = -1;
     open(m.clip);
     video.currentTime = m.at;
@@ -887,7 +890,7 @@ function show(p: View) {
   const tease = p.intro && teaser === p.n && p.next.length > 0;
   const m = piece();
   const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
-  // Возвращать песню эфира незачем, пока в игре тишина
+  // Возвращать песню эфира незачем, пока в уроке тишина
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
     change();
@@ -994,7 +997,7 @@ function drawGame(g: Game | null) {
   const box = $("game");
   // Свой вопрос бывает длинным: мельче, иначе он ляжет на ответ
   const long = g.name === "own" && g.text.length > 90;
-  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}`;
+  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Правила строчками, заставка с эмблемой

@@ -517,7 +517,7 @@ input::placeholder {
   color: #c5d9fb;
   font-size: 13px;
 }
-/* Песня стоит: в игре, на «На ТВ» или на паузе */
+/* Песня стоит: в уроке, на «На ТВ» или на паузе */
 #now.waits {
   background: #33415f;
 }
@@ -1402,6 +1402,53 @@ input::placeholder {
 .dock [aria-selected="true"] {
   color: var(--ink);
   font-weight: 700;
+}
+/* Идёт игра или передача: огонёк на «Пульте», рамка на плитке и вокруг кнопок */
+.dock .airing {
+  position: relative;
+}
+.dock .airing .fi {
+  width: 52px;
+  padding: 2px 0;
+  height: 30px;
+  margin: -2px auto 1px;
+  border-radius: 15px;
+  background: var(--gold);
+  color: #21201f;
+}
+.dock .airing::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: 17px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--red);
+}
+.ch .airing {
+  position: relative;
+  box-shadow: 0 0 0 4px var(--gold);
+}
+.ch .airing::after {
+  content: "Идёт сейчас";
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #21201f;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gaming #play {
+  margin: 16px 0;
+  padding: 0 8px 8px;
+  border-radius: 28px;
+  box-shadow: 0 0 0 3px var(--gold);
 }
 #off {
   position: fixed;

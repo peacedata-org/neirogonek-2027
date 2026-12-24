@@ -3,6 +3,7 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
 
 const PORT = Number(process.env.BUTTONS_PORT ?? 2170);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -25,7 +26,7 @@ const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-se
 const watch = (page: Page) => {
   page.setDefaultTimeout(5000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
-  page.on("dialog", (d) => void d.accept());
+  void agree(page);
 };
 async function phone(path: string, taught = true) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
