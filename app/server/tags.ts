@@ -69,7 +69,7 @@ export class Tags {
   /** Числа по меткам за срок и линия по суткам: за сутки линии нет, поэтому она не короче двух недель */
   report(from: number) {
     const today = dayOf(this.clock());
-    const start = Math.min(from, today - 13 * DAY);
+    const start = Math.min(dayOf(from), today - 13 * DAY);
     const starts = Array.from({ length: Math.round((today - start) / DAY) + 1 }, (_, i) => start + i * DAY);
     const found = new Map<string, Map<number, number[]>>();
     for (const r of this.pulse.read(SPAN.day, start, "tag:")) {

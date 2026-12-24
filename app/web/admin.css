@@ -401,6 +401,9 @@ header h1 {
   .way .shares li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  #ready .looks button {
+    font-size: 12px;
+  }
 }
 .part {
   border-top: 1px solid var(--line);
