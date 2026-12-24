@@ -17,7 +17,7 @@
       "title": "Песенка о медведях",
       "category": "ng",
       "vote": "must",
-      "video": "GBiNshRZoCk"
+      "video": "ng-medvedi1"
     },
     {
       "id": "Поющие гитары — Синий иней",
@@ -44,7 +44,7 @@
       "title": "Звенит январская вьюга",
       "category": "ng",
       "vote": "must",
-      "video": "zJoMvHzMj8g"
+      "video": "ng-vyuga-77"
     },
     {
       "id": "Клара Румянова и Анатолий Папанов — Расскажи, Снегурочка",
@@ -89,7 +89,7 @@
       "title": "Кабы не было зимы",
       "category": "ng",
       "vote": "yes",
-      "video": "3o5MpxBCW08"
+      "video": "ng-kabyzima"
     },
     {
       "id": "Алексей Глызин — Зимний сад",
@@ -116,7 +116,7 @@
       "title": "С Новым годом, крошка!",
       "category": "ng",
       "vote": "yes",
-      "video": "ebFE7zssauc"
+      "video": "ng-kroshka1"
     },
     {
       "id": "Дискотека Авария — Новогодняя",
@@ -197,7 +197,7 @@
       "title": "Feliz Navidad",
       "category": "ng",
       "vote": "must",
-      "video": "N8NcQzMQN_U"
+      "video": "ng-feliznav"
     },
     {
       "id": "Slade — Merry Xmas Everybody",
@@ -530,7 +530,7 @@
       "title": "Звёзды нас ждут",
       "category": "ru",
       "vote": "yes",
-      "video": "6rIA7lN5uMs"
+      "video": "ng-zvezdy89"
     },
     {
       "id": "Ласковый май — Белые розы",
@@ -1322,7 +1322,7 @@
       "title": "Прованс",
       "category": "ru",
       "vote": "yes",
-      "video": "Z_lvmsAzsx4"
+      "video": "ng-provans1"
     },
     {
       "id": "IOWA — Улыбайся",
@@ -2294,7 +2294,7 @@
       "title": "На заре",
       "category": "ru",
       "vote": "yes",
-      "video": "M5fsQz-PsAc"
+      "video": "ng-na-zare1"
     },
     {
       "id": "Basky — Кислотный DJ",
@@ -2402,7 +2402,7 @@
       "title": "В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)",
       "category": "ru",
       "vote": "yes",
-      "video": "vtAuHsmjnw8"
+      "video": "ng-sinemore"
     },
     {
       "id": "GSPD и DEAD BLONDE — Попытка номер 5",
@@ -2411,7 +2411,7 @@
       "title": "Попытка номер 5",
       "category": "ru",
       "vote": "yes",
-      "video": "lM0BB0kmaAw"
+      "video": "ng-popytka5"
     },
     {
       "id": "АукцЫон — Дорога",
@@ -2474,7 +2474,7 @@
       "title": "Под балконом",
       "category": "ru",
       "vote": "yes",
-      "video": "LURhG-SwPrM"
+      "video": "ng-podbalko"
     },
     {
       "id": "Баста и GUF — Китай",
@@ -2492,7 +2492,7 @@
       "title": "Соседи",
       "category": "ru",
       "vote": "yes",
-      "video": "QMk9ZkUxS5k"
+      "video": "ng-sosedi08"
     },
     {
       "id": "Машина времени — Однажды мир прогнётся под нас",
@@ -2528,7 +2528,7 @@
       "title": "Больше стаффа",
       "category": "ru",
       "vote": "yes",
-      "video": "CrvIklR99U8"
+      "video": "ng-bstaffa1"
     },
     {
       "id": "CENTR — Легко ли быть молодым",
@@ -4805,7 +4805,7 @@
       "title": "Beggin'",
       "category": "eu",
       "vote": "yes",
-      "video": "W2MpGCL8-9o"
+      "video": "ng-beggin21"
     },
     {
       "id": "Dua Lipa — Don't Start Now",
@@ -5894,7 +5894,7 @@
       "title": "Skyfall",
       "category": "eu",
       "vote": "yes",
-      "video": "q-gLRp5bSpw"
+      "video": "ng-skyfall1"
     },
     {
       "id": "Gorillaz feat. Mick Jones and Paul Simonon — Plastic Beach",
@@ -5903,7 +5903,7 @@
       "title": "Plastic Beach",
       "category": "eu",
       "vote": "yes",
-      "video": "FBoAm97BDf8"
+      "video": "ng-plasticb"
     },
     {
       "id": "Gorillaz — Tomorrow Comes Today",
@@ -10116,17 +10116,17 @@
       "Дора — Дорадура": "must"
     },
     "alt": {
-      "Нина Бродская — Звенит январская вьюга": 0,
+      "Нина Бродская — Звенит январская вьюга": 3,
       "Клара Румянова и Анатолий Папанов — Расскажи, Снегурочка": 1,
       "ВИА «Пламя» — Снег кружится": 2,
       "Из фильма «Чародеи» — Снежинка": 2,
       "Алексей Глызин — Зимний сад": 2,
       "Аркадий Хоралов — Новогодние игрушки": 2,
-      "Мумий Тролль — С Новым годом, крошка!": 0,
+      "Мумий Тролль — С Новым годом, крошка!": 3,
       "Иванушки International — Снегири": 2,
       "Chris Rea — Driving Home for Christmas": 1,
       "Браво — Чудесная страна": 1,
-      "Мираж — Звёзды нас ждут": 1,
+      "Мираж — Звёзды нас ждут": 3,
       "Кар-Мэн — Лондон, гудбай": 1,
       "Леонид Агутин — Хоп-хэй, лала-лэй": 0,
       "Филипп Киркоров — Зайка моя": 0,
@@ -10143,7 +10143,7 @@
       "Snap! — Rhythm Is a Dancer": 1,
       "Los del Río — Macarena": 1,
       "Alizée — Moi... Lolita": 2,
-      "Måneskin — Beggin'": 0,
+      "Måneskin — Beggin'": 3,
       "Nirvana — Smells Like Teen Spirit": 0,
       "Britney Spears — Toxic": 0,
       "Miley Cyrus — Flowers": 1,
@@ -10201,15 +10201,15 @@
       "Daft Punk feat. Pharrell Williams — Get Lucky": 2,
       "Lorde — Royals": 1,
       "The Hatters — Да, со мной не просто": 0,
-      "Альянс, Братство Атома, BassnPanda, Atomic Heart — На заре": 2,
+      "Альянс, Братство Атома, BassnPanda, Atomic Heart — На заре": 3,
       "Basky — Кислотный DJ": 1,
       "Александр Барыкин — Аэропорт": 1,
       "Рок-Ателье — Ночное рандеву": 0,
-      "GSPD и DEAD BLONDE — Попытка номер 5": 1,
+      "GSPD и DEAD BLONDE — Попытка номер 5": 2,
       "АукцЫон — Дорога": 1,
       "Geoffplaysguitar, Алла Пугачёва, Ритм, Atomic Heart — Звёздное лето (Geoffrey Day Remix)": 0,
-      "GUF — Под балконом": 1,
-      "CENTR — Соседи": 1,
+      "GUF — Под балконом": 2,
+      "CENTR — Соседи": 2,
       "Форум и Виктор Салтыков — Островок": 1,
       "Dire Straits — Money for Nothing": 0,
       "Depeche Mode — Policy of Truth": 1,
@@ -10386,7 +10386,15 @@
       "Michael Jackson — Thriller": 1,
       "Metallica — Enter Sandman": 1,
       "Michael Jackson — They Don't Care About Us": 1,
-      "Eminem — Lose Yourself": 0
+      "Eminem — Lose Yourself": 0,
+      "Adele — Skyfall": 3,
+      "Валентина Толкунова — Кабы не было зимы": 3,
+      "José Feliciano — Feliz Navidad": 3,
+      "Ёлка — Прованс": 3,
+      "GUF — Больше стаффа": 3,
+      "Аида Ведищева — Песенка о медведях": 3,
+      "Gorillaz feat. Mick Jones and Paul Simonon — Plastic Beach": 2,
+      "Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart — В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)": 2
     },
     "own": [],
     "kar": {}
