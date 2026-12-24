@@ -2,7 +2,6 @@
  *  Телевизор этот файл не скачивает: его берёт только страница с адресом «#solo-…» */
 import "./solo.css";
 import type { View } from "../shared.ts";
-import { pieces } from "./pieces.ts";
 import { keepSound } from "./sound.ts";
 
 type Tv = {
@@ -102,37 +101,17 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
     return volume < 0.35 * master() * gain || !master();
   });
 
-  // Подписи: реплика длинная, а кадр маленький, поэтому показываем её по кускам в такт голосу
+  // Подпись: те же части реплики, что на телевизоре, но крупнее и на своём месте
   const cap = document.createElement("div");
   cap.id = "cap";
   const line = document.createElement("span");
   cap.append(line);
   tv.append(cap);
   const sub = document.querySelector("#sub")!;
-  let said = "";
-  let parts: string[] = [];
-  let since = 0;
   function caption() {
-    const s = state();
-    // Полночью речь ведёт сам телевизор по часам, а не сервер
-    const night = tv.dataset.eve ? (sub.textContent ?? "") : "";
-    const text = tv.classList.contains("talk") ? night || (s?.say ?? "") : "";
-    if (text !== said) {
-      said = text;
-      parts = pieces(text);
-      since = 0;
-      cap.classList.toggle("on", !!text);
-    }
-    if (!text) return;
-    if (night || (s && !s.paused)) since += 0.2;
-    // Без записи голоса эфир держит реплику 1,8 с и ещё по 60 мс на знак
-    const heard = !night && !!s?.voice && voice.duration > 0;
-    const planned = s?.midnight && [...s.midnight.speech, s.midnight.cheer].find((x) => x.text === text)?.seconds;
-    const long = heard ? voice.duration : (night && planned) || 1.8 + text.length * 0.06;
-    const done = (heard ? voice.currentTime : since) / long;
-    let at = done * text.length;
-    const now = parts.find((x) => (at -= x.length + 1) < 0) ?? parts[parts.length - 1]!;
-    if (line.textContent !== now) line.textContent = now;
+    const text = tv.classList.contains("talk") ? (sub.textContent ?? "") : "";
+    cap.classList.toggle("on", !!text);
+    if (text && line.textContent !== text) line.textContent = text;
   }
   setInterval(caption, 200);
 

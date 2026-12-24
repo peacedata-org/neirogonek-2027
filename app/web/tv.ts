@@ -13,6 +13,7 @@ import { fails } from "./fail.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
+import { pieceAt, reading } from "./pieces.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
@@ -285,7 +286,7 @@ const eve = makeEve(tv, {
     gentleUntil = Date.now() + 4000;
     if (S) show(S);
   },
-  subtitle: (text) => write(child("sub", 0), text),
+  subtitle,
   leave: () => act("eve", "off"),
   hud: (text) => hud(text, 3000),
 });
@@ -459,6 +460,10 @@ let covering: ReturnType<typeof setTimeout> | undefined;
 let aside = false;
 /** Музыка приглушена под голос */
 let ducked = false;
+/** Реплика на экране, с какого момента она стоит и ведёт ли её запись голоса */
+let line = "";
+let lineAt = 0;
+let spoken = false;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
 /** До этого момента громкость едет плавно, а не прыгает */
@@ -515,6 +520,7 @@ function freeze(on: boolean) {
 }
 function speak() {
   frozen = false;
+  spoken = true;
   voice.volume = voiceVolume();
   voice.onended = finishTalk;
   talking = setTimeout(finishTalk, 40_000);
@@ -525,7 +531,9 @@ function speak() {
       warn(ASK_SOUND);
     }
     clearTimeout(talking);
-    talking = setTimeout(finishTalk, 1800 + ((S && S.say) || "").length * 60);
+    spoken = false;
+    lineAt = Date.now();
+    talking = setTimeout(finishTalk, reading(line) * 1000);
   });
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
@@ -551,9 +559,12 @@ function say(p: View) {
   if (file) voice.src = `/voice/${file}`;
   // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
   const start = () => {
-    write(child("sub", 0), text);
+    line = text;
+    lineAt = Date.now();
+    spoken = !!file;
+    follows();
     tv.classList.add("talk");
-    if (!file) talking = setTimeout(finishTalk, 1800 + text.length * 60);
+    if (!file) talking = setTimeout(finishTalk, reading(text) * 1000);
     else if (S && S.paused) frozen = true;
     else speak();
   };
@@ -562,6 +573,19 @@ function say(p: View) {
     start,
     ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
   );
+}
+
+/** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом.
+ *  Голоса нет, он запрещён или ещё грузится: части сменяются по времени чтения */
+function subtitle(text: string, done: number) {
+  // Соня лежит у самого низа: ей оставляем одну строчку
+  write(child("sub", 0), pieceAt(text, done, stage() === "rest" ? 56 : 78));
+}
+function follows() {
+  if (frozen) lineAt = Date.now();
+  const heard = spoken && voice.currentTime > 0 && voice.duration > 0;
+  const done = heard ? voice.currentTime / voice.duration : (Date.now() - lineAt) / 1000 / reading(line);
+  subtitle(line, done);
 }
 
 // Плеер: подсказки и настройки. Что делает второе нажатие стрелки
@@ -1089,7 +1113,10 @@ function step() {
     video.pause();
   }
   eve.step();
-  if (tv.classList.contains("talk")) tv.classList.toggle("open", Math.random() < 0.55);
+  if (tv.classList.contains("talk")) {
+    tv.classList.toggle("open", Math.random() < 0.55);
+    if (!eve.scene && !moment.on) follows();
+  }
   if (moment.on || eve.scene) return;
   nearEnd();
   drawKaraoke(S.kar && stage() === "clip" ? video.currentTime - S.song.shift + 0.1 : null);

@@ -123,7 +123,12 @@ try {
     await step();
     check("без агентов телевизор зовёт к телефону", await until("Агентов пока нет"));
     await shot("missions-empty");
-    const stale = await tv.locator("#sub").textContent();
+    // Реплики начинаются одинаково, а на экране только часть: сверяем с той, что сервер прислал последней
+    const said = () => {
+      const views = tvGot.map((x) => JSON.parse(x) as { type: string; say?: string | null });
+      return views.filter((x) => x.type === "state").pop()?.say ?? "";
+    };
+    const stale = said();
     await addAll();
     check("имена видны на обоих телефонах", (await b.page.locator("#party .list .fact").count()) === 4);
     await add(b.page, "вега");
@@ -143,7 +148,7 @@ try {
     const caption = await tv
       .locator("#sub")
       .evaluate((e) => (getComputedStyle(e).opacity === "0" ? "" : e.textContent!));
-    check(`старые субтитры новый кадр не закрывают: ${caption}`, caption !== stale);
+    check(`старые субтитры новый кадр не закрывают: ${caption}`, said() !== stale && said().includes(caption));
     await a.page.screenshot({ path: `${shots}/phone-mission.png`, fullPage: true });
     await a.page.locator("#party .both").click();
     await a.page.waitForTimeout(300);

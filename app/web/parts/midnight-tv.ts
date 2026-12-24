@@ -18,7 +18,8 @@ type Hooks = {
   taken: () => boolean;
   /** Сменилась картинка: пусть экран перерисуется */
   changed: () => void;
-  subtitle: (text: string) => void;
+  /** done: какая доля реплики уже прозвучала */
+  subtitle: (text: string, done: number) => void;
   leave: () => void;
   hud: (text: string) => void;
 };
@@ -104,17 +105,20 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
       else toll(at, 131, 6, 0.3);
     }
   }
+  const subtitle = ({ from, said }: Plan["lines"][number], t: number) =>
+    hooks.subtitle(said.text, (t - from) / 1000 / said.seconds);
   function speak(t: number) {
     const cur = p!.lines.find((x) => t >= x.from && t < x.from + x.said.seconds * 1000);
     if ((cur && cur.said.text) === (line && line.text)) {
       voice.volume = hooks.voice();
+      if (cur) subtitle(cur, t);
       return;
     }
     line = cur ? cur.said : null;
     voice.pause();
     tv.classList.toggle("talk", !!line);
     if (!line) return tv.classList.remove("open");
-    hooks.subtitle(line.text);
+    subtitle(cur!, t);
     if (!line.voice) return;
     voice.src = store.voice(line.voice);
     // Открыли посреди фразы: продолжаем с этого же места
