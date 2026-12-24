@@ -498,18 +498,29 @@ setInterval(drawTime, 500);
 
 const vol = $<HTMLInputElement>("vol");
 let volAt = 0;
+let volLate: ReturnType<typeof setTimeout> | undefined;
 function drawVol(v: number) {
   vol.style.setProperty("--p", `${v}%`);
   $("screen").querySelector("output")!.textContent = v ? String(v) : "Без звука";
 }
 vol.oninput = () => {
   drawVol(Number(vol.value));
-  // Пока палец едет, шлём не чаще семи раз в секунду
-  if (Date.now() - volAt < 150) return;
-  volAt = Date.now();
-  post({ do: { a: "vol", x: Number(vol.value) } });
+  // Пока палец едет, шлём не чаще семи раз в секунду. Последнее значение досылаем сами:
+  // вернулся ползунок туда, откуда его взяли, и change не приходит
+  volLate ??= setTimeout(
+    () => {
+      volLate = undefined;
+      volAt = Date.now();
+      post({ do: { a: "vol", x: Number(vol.value) } });
+    },
+    Math.max(0, volAt + 150 - Date.now()),
+  );
 };
-vol.onchange = () => act("vol", Number(vol.value));
+vol.onchange = () => {
+  clearTimeout(volLate);
+  volLate = undefined;
+  act("vol", Number(vol.value));
+};
 
 // Списки песен
 
@@ -1102,6 +1113,11 @@ if (demo) {
     lesson();
   };
   $("screen").prepend(loud);
+  // Пульт пробы нажимали последним: клавиши эфира всё равно работают
+  addEventListener("keydown", (e: KeyboardEvent) => {
+    if (!(e.target as Element).closest("input:not([type=range]), textarea"))
+      parent.postMessage({ key: e.key, code: e.code }, location.origin);
+  });
   setInterval(() => {
     const quiet = loud.ariaPressed === "true" && navigator.userActivation?.hasBeenActive === false;
     note.textContent = quiet ? "Зазвучит с первого нажатия" : "Песни и голос Аркадия";

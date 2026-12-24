@@ -4,6 +4,7 @@ import off2 from "./hello/off2.mp3";
 import off3 from "./hello/off3.mp3";
 import off4 from "./hello/off4.mp3";
 import mamaSay from "./hello/say-mama.mp3";
+import calmLogo from "./brand/logo-still.svg?url";
 import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
 import { came } from "./beat.ts";
@@ -266,6 +267,8 @@ const turn = drum($("go"));
 addEventListener("message", (e) => {
   if (e.origin !== location.origin) return;
   // Мест нет: на экране объявление, кнопка его не закрывает
+  const press = e.data as { key?: unknown; code?: unknown } | null;
+  if (press && typeof press === "object") return void hot(String(press.key), String(press.code));
   if (tv && e.source === tv.contentWindow) document.body.classList.toggle("full", e.data === "full");
   if (!phone || e.source !== phone.contentWindow) return;
   if (e.data === "sound") flip();
@@ -290,10 +293,26 @@ $("shut").onclick = (e) => {
 };
 /** Под телевизором, когда эфир уже идёт: пауза и обратно */
 $("go").onclick = () => phone?.contentWindow?.postMessage("play", location.origin);
-$("full").onclick = () =>
-  void $("screen")
-    .requestFullscreen?.()
-    .catch(() => {});
+const wideScreen = () =>
+  void (document.fullscreenElement ? document.exitFullscreen() : $("screen").requestFullscreen?.())?.catch(() => {});
+$("full").onclick = wideScreen;
+/** Клавиши эфира, пока он идёт на лендинге: F, M, N и пробел. Остальные листают страницу */
+function hot(key: string, code: string) {
+  if (!document.body.classList.contains("on") || !tv?.contentWindow) return false;
+  if (code === "KeyF") wideScreen();
+  else if (/^(KeyM|KeyN|Space)$/.test(code))
+    tv.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key, code, cancelable: true }));
+  else return false;
+  return true;
+}
+addEventListener("keydown", (e: KeyboardEvent) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  // На кнопке пробел её нажимает, а в поле это просто пробел
+  if ((e.target as Element).closest?.("input, textarea, button, a, summary")) {
+    if (e.code !== "KeyF" || (e.target as Element).closest("input, textarea")) return;
+  }
+  if (hot(e.key, e.code)) e.preventDefault();
+});
 /** Раскладка эфира: телевизор вырастает на всю ширину. Нажали на маленьком: сначала страница доезжает до верха */
 let rising = false;
 function raise() {
@@ -569,6 +588,8 @@ for (const e of all(parts)) {
 }
 
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
+// Мандарин в логотипе дышит, и ради него слабый процессор перерисовывает картинку без остановки
+if (telly) for (const e of document.querySelectorAll<HTMLImageElement>('img[src*="logo-dark"]')) e.src = calmLogo;
 if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
 if (pocket) {
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/m#play";

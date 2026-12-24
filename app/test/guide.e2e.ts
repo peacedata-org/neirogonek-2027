@@ -21,11 +21,11 @@ try {
   }
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
+  check("на стартовом экране предлагают урок", await tv.locator("#first").isVisible());
   await phone.goto(`${base}/remote#${await tv.evaluate(() => localStorage.getItem("room"))}`);
   await tv.locator("#hello.ready").waitFor();
   await wait(400);
   await tv.screenshot({ path: `${shots}/guide-hello.png` });
-  check("на стартовом экране предлагают урок", await tv.locator("#first").isVisible());
 
   await phone.locator("#lesson button:last-child").click(); // туториал проверяет tour.e2e.ts
   // Телефон: ролики и текст

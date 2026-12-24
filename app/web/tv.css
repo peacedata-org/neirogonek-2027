@@ -1314,9 +1314,10 @@ body {
 #panel b {
   font-variant-numeric: tabular-nums;
 }
+/* Сверху: внизу субтитры и слова песни */
 #warn {
   left: 50%;
-  bottom: 2rem;
+  top: 2.4rem;
   transform: translateX(-50%);
   z-index: 12;
   background: #fff3d9;

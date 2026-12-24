@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
@@ -217,7 +218,10 @@ function write(e: Element, text: string) {
   if (e.textContent !== text) e.textContent = text;
 }
 
-const ASK_SOUND = "Нажмите ОК на пульте телевизора, чтобы включить звук";
+/** Одного ОК мало: часть браузеров отдаёт его странице, только когда стрелкой позвали курсор */
+const ASK_SOUND = pc
+  ? "Нажмите на экран, чтобы включить звук"
+  : "Чтобы включить звук, нажмите на пульте телевизора стрелку, потом ОК";
 function warn(text = "") {
   $("warn").textContent = text;
   $("warn").classList.toggle("on", !!text);
@@ -321,7 +325,7 @@ video.onended = finish;
 video.onseeked = video.onloadedmetadata = report;
 video.onplaying = () => {
   failures = 0;
-  if (eve.scene && video.muted) return; // идёт без звука: просьба нажать ОК остаётся на экране
+  if (!demo && blocked && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
   const m = piece();
   if (demo && !(m && m.mute)) video.muted = false;
@@ -368,8 +372,8 @@ function run() {
   video.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError") return;
     blocked = true;
-    if (eve.scene && !video.muted) {
-      // После перезагрузки звук ждёт нажатия, а куранты ждать не станут
+    if (!demo && !inPhone && !video.muted) {
+      // Звук ждёт нажатия на телевизоре, а клип и куранты ждать не станут: идут пока без звука
       video.muted = true;
       run();
     }
@@ -411,7 +415,7 @@ async function load(p: View) {
   const m = piece();
   setLines([]);
   video.loop = lesson();
-  video.muted = !!m && m.mute; // не нулевая громкость: после неё браузер молча ставит на паузу
+  video.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
   if (m) {
     loaded = -1;
     open(m.clip);
@@ -630,6 +634,12 @@ for (const t of TILES) {
   const n = $("tiles").children.length;
   const { art } = CHANNELS[n]!;
   e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
+  // На телевизорах с курсором ОК это щелчок
+  e.onclick = (x) => {
+    x.stopPropagation();
+    unblock();
+    act("tile", n);
+  };
   $("tiles").append(e);
 }
 
@@ -700,7 +710,7 @@ function show(p: View) {
   if (speak) teaser = p.intro && old && old.n === p.n ? p.n : 0;
   const tease = p.intro && teaser === p.n && p.next.length > 0;
   const m = piece();
-  const nextCue = m ? `${g ? g.step + g.phase : ""}${m.clip}` : `song${p.n}`;
+  const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
   // Возвращать песню эфира незачем, пока в игре тишина
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
@@ -1022,6 +1032,7 @@ second();
 
 type Full = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
 async function fullscreen() {
+  if (!canFull()) return;
   const e = document.documentElement as Full;
   try {
     await (e.requestFullscreen ?? e.webkitRequestFullscreen)?.call(e);
@@ -1029,11 +1040,16 @@ async function fullscreen() {
     // Некоторые телевизоры и так показывают сайт на весь экран
   }
 }
-const canFull = () => document.fullscreenEnabled !== false && !!(document.documentElement as Full).requestFullscreen;
+/** TV Bro на просьбу о полном экране открывает в своём плеере один клип: ни кода, ни Аркадия, ни меню */
+const canFull = () =>
+  !("TVBro" in window) &&
+  document.fullscreenEnabled !== false &&
+  !!(document.documentElement as Full).requestFullscreen;
 function sizeChanged() {
   const on = !!document.fullscreenElement;
   document.body.classList.toggle("wide", on || !canFull());
-  write($("wide"), on ? "Выйти из полноэкранного режима" : "На весь экран");
+  write($("wide"), `${on ? "Выйти из полноэкранного режима" : "На весь экран"}${pc ? " (F)" : ""}`);
+  if (on && pc) hud("F: выйти из полноэкранного режима", 4000);
 }
 /** Кнопка в меню. С телефона браузер телевизора войти в полный экран не даёт, только выйти: честно говорим об этом */
 async function toggleFull(here: boolean) {
@@ -1115,8 +1131,10 @@ function unblock() {
   if (!blocked) return false;
   blocked = false;
   warn();
-  if (eve.scene) video.muted = false;
+  if (!demo) video.muted = !!piece()?.mute;
   run();
+  // Нажатие браузеру не подошло, и он остановил клип: снова пускаем без звука
+  setTimeout(run, 150);
   // Аркадий начал без звука: повторяет ту же фразу
   if (S?.voice && aside && tv.classList.contains("talk") && voice.paused && !frozen) {
     clearTimeout(talking);
@@ -1139,8 +1157,12 @@ onclick = () => {
   stay();
   moment.poke();
   eve.poke();
-  unblock();
+  // Телевизор с курсором вместо ОК присылает щелчок. Если прислал и то и другое, считаем один раз
+  if (unblock() || !telly || demo || inPhone || !S?.on || (S.mode === "menu" && !S.paused) || Date.now() - okAt < 800)
+    return;
+  dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
 };
+let okAt = 0;
 /** Стрелка плеера, которую ещё держат: коротко это кнопка, долго это перемотка */
 let held = "";
 let heldTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1168,6 +1190,7 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
+  if (e.key === "Enter" && e.isTrusted) okAt = Date.now();
   openSources(true);
   stay();
   moment.poke();
@@ -1177,7 +1200,11 @@ onkeydown = (e) => {
     e.preventDefault();
     return padKey(e.key);
   }
-  if (e.code === "KeyF") return void fullscreen();
+  if (e.code === "KeyF" && !e.repeat) {
+    // На лендинге весь экран занимает не рамка, а телевизор вокруг неё
+    if (demo) return parent.postMessage({ key: e.key, code: e.code }, location.origin);
+    return void (document.fullscreenElement ? document.exitFullscreen() : fullscreen());
+  }
   if (eve.scene) {
     const a = KEYS[e.key] ?? LETTERS[e.code];
     if (a) e.preventDefault();
