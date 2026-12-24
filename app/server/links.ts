@@ -1,6 +1,18 @@
 /** Клипы гостей по ссылке: с каждой площадки качаем по одному, храним сутки, раздаём как свои. */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import type { Line, Song } from "../shared.ts";
 import { explain, Fail, type Kind } from "./errors.ts";
 import { readJson, writeJson } from "./files.ts";
@@ -149,25 +161,41 @@ export function watcher(folder: string, stall = TIMES.stall, max = HEAVY) {
   };
 }
 
-/** Сам файл кладёт в folder/clip.mp4, субтитры рядом. Без прокси, аккаунтов и обходов. */
-const download: Download = async (link, folder, signal, report) => {
+/** Куки YouTube, путь к файлу в формате Netscape. Нужны, только если без входа площадка просит проверку на робота */
+const COOKIES = process.env.YOUTUBE_COOKIES;
+
+/** Сам файл кладёт в folder/clip.mp4, субтитры рядом. Сначала без входа, с куки только после отказа. */
+export const download: Download = async (link, folder, signal, report) => {
   // Загрузчику чужих роликов незачем знать наши ключи и адреса
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/_proxy$|KEY|PASS|TOKEN|_URL$/i.test(k)));
   const base = ["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings"];
-  base.push("--no-playlist", "--js-runtimes", "node", "--use-extractors", "default,-generic");
+  base.push("--no-playlist", "--js-runtimes", "node", "--js-runtimes", "bun", "--use-extractors", "default,-generic");
   base.push("--socket-timeout", "20", "--retries", "2", "--fragment-retries", "3", "--max-filesize", "200M");
   base.push("-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480][ext=mp4]/b[height<=480]");
-  // Серверам YouTube иногда отказывает в самом файле, а со свежими адресами отдаёт
-  for (let left = 4; ; left--)
-    try {
-      return await attempt(link, folder, signal, report, base, env);
-    } catch (e) {
-      if (!left || !(e instanceof Fail) || !/HTTP Error 403/.test(e.detail)) throw e;
-      console.log("Площадка отказала в файле, беру свежие адреса:", link);
-      for (const f of readdirSync(folder)) rmSync(`${folder}/${f}`);
-      await Bun.sleep(3 * SECOND);
-      signal.throwIfAborted();
-    }
+  let own = "";
+  try {
+    // Серверам YouTube иногда отказывает в самом файле, а со свежими адресами отдаёт
+    for (let left = 4; ; left--)
+      try {
+        return await attempt(link, folder, signal, report, base, env);
+      } catch (e) {
+        if (!own && e instanceof Fail && e.kind === "bot" && youtube(link) && COOKIES && existsSync(COOKIES)) {
+          console.log("YouTube просит проверку, пробую с куки:", link);
+          // yt-dlp переписывает файл за собой, поэтому даём ему копию, и не в папке клипа
+          own = mkdtempSync(`${tmpdir()}/yt-`);
+          copyFileSync(COOKIES, `${own}/cookies.txt`);
+          base.push("--cookies", `${own}/cookies.txt`);
+          continue;
+        }
+        if (!left || !(e instanceof Fail) || !/HTTP Error 403/.test(e.detail)) throw e;
+        console.log("Площадка отказала в файле, беру свежие адреса:", link);
+        for (const f of readdirSync(folder)) rmSync(`${folder}/${f}`);
+        await Bun.sleep(3 * SECOND);
+        signal.throwIfAborted();
+      }
+  } finally {
+    if (own) rmSync(own, { recursive: true, force: true });
+  }
 };
 
 async function attempt(

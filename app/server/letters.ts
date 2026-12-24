@@ -1,7 +1,8 @@
 /** Рубрика «Письма в редакцию»: у каждой песни своё письмо зрителя, и ответ Аркадия приводит к ней. */
+import { ROOT } from "./root.ts";
 import { existsSync, readFileSync } from "node:fs";
 
-const FILE = `${import.meta.dir}/../letters.json`;
+const FILE = `${ROOT}/letters.json`;
 const LETTERS = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf8")) as Record<string, string>) : {};
 
 const read = (text: string) => `Письма в редакцию. ${text}`;

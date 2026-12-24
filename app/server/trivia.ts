@@ -1,8 +1,9 @@
 /** Факты о песнях и память о том, что в какой комнате уже рассказано. База простая: один файл SQLite. */
+import { ROOT } from "./root.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 
-const FILE = `${import.meta.dir}/../facts.json`;
+const FILE = `${ROOT}/facts.json`;
 const FACTS = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf8")) as Record<string, string[]>) : {};
 const KEEP = 90; // дней
 

@@ -1,4 +1,5 @@
 /** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
+import { ROOT } from "./root.ts";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
@@ -24,8 +25,8 @@ import { keep } from "./sentry.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
-const DATA = process.env.SHOW_DATA ?? `${import.meta.dir}/../../data`;
-const DIST = process.env.SHOW_DIST ?? `${import.meta.dir}/../dist`;
+const DATA = process.env.SHOW_DATA ?? `${ROOT}/../data`;
+const DIST = process.env.SHOW_DIST ?? `${ROOT}/dist`;
 const PORT = Number(process.env.SHOW_PORT ?? 2028);
 
 const { songs, quiz } = await library(DATA);
@@ -228,7 +229,7 @@ const server = Bun.serve<Client>({
     if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
     const seo = SEO[path];
     if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });
-    if (path === "/og.jpg") return new Response(Bun.file(`${import.meta.dir}/../web/hello/og.jpg`));
+    if (path === "/og.jpg") return new Response(Bun.file(`${ROOT}/web/hello/og.jpg`));
     // Продолжить вечер без кода: дома сразу, на сайте только подсказка, что эфир уже был
     if (path === "/evening") {
       const id = url.searchParams.get("room");
@@ -244,7 +245,7 @@ const server = Bun.serve<Client>({
       });
     const art = /^\/art\/([\w-]+\.webp)$/.exec(path);
     if (art) {
-      const file = `${import.meta.dir}/../web/art/${art[1]}`;
+      const file = `${ROOT}/web/art/${art[1]}`;
       if (!existsSync(file)) return fail(404);
       return new Response(Bun.file(file), { headers: { "Cache-Control": "public, max-age=86400" } });
     }
@@ -258,7 +259,7 @@ const server = Bun.serve<Client>({
     }
     const toon = /^\/clip\/toon\.(\w+)$/.exec(path);
     if (toon) {
-      const file = `${import.meta.dir}/../web/guide/${toon[1]}.mp4`;
+      const file = `${ROOT}/web/guide/${toon[1]}.mp4`;
       return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
     }
     const m = /^\/(clip|words)\/([\w-]{11})$/.exec(path);

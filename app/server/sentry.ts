@@ -1,4 +1,5 @@
 /** Часовой: открывает базу счётчиков, раз в минуту сохраняет, замечает падения. Без базы сервер работает как обычно. */
+import { ROOT } from "./root.ts";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { journal, placeOf } from "./journal.ts";
 import { watchMachine } from "./machine.ts";
@@ -8,7 +9,7 @@ import { Shelves } from "./store.ts";
 
 /** Какой код работает: последний коммит, который менял app. Файл кладёт deploy/stage.sh */
 function versionOf() {
-  const file = `${import.meta.dir}/../version`;
+  const file = `${ROOT}/version`;
   return existsSync(file) ? readFileSync(file, "utf8").trim() : "из рабочей папки";
 }
 

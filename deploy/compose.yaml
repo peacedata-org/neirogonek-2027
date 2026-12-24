@@ -9,10 +9,13 @@ services:
     init: true
     # Здесь VOICE_URL: голос живёт на домашнем компьютере, ходим к нему по Tailscale. Нет ответа: Аркадий с субтитрами
     env_file: ../../data/deploy.env
+    # Файла может и не быть. Лежит не в data, чтобы не попадать в копии
+    environment: { YOUTUBE_COOKIES: /secrets/youtube.txt }
     # Наружу не смотрит: гости приходят только через Caddy
     ports: ["127.0.0.1:2028:2028"]
     volumes:
       - ../../data:/data
+      - ../../secrets:/secrets:ro
       - ../../data/clips:/data/clips:ro
       - ../../data/karaoke:/data/karaoke:ro
       # Страница хозяина считает трафик всей машины: клипы раздаёт Caddy, в сети приложения их не видно

@@ -379,7 +379,7 @@ body::before {
 }
 .hero {
   padding-top: 14px;
-  padding-bottom: clamp(56px, 6vw, 96px);
+  padding-bottom: clamp(36px, 3.4vw, 60px);
   display: grid;
   grid-template: "logo logo" auto "with stage" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 7fr);
   gap: 18px clamp(24px, 3vw, 56px);
@@ -871,7 +871,19 @@ body:not(.on) .remote {
 /* Программа: слева строки, как в газете, справа одна открытая передача */
 .program {
   position: relative; /* иначе зал из шапки ложится сверху */
+  padding-top: clamp(28px, 3vw, 52px);
   background: var(--wine);
+}
+/* Занавес и столики тают в цвет программы, а не обрываются по линейке */
+.program::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  height: clamp(130px, 15vw, 260px);
+  background: linear-gradient(rgba(11, 82, 189, 0), rgba(11, 82, 189, 0.72) 55%, var(--wine));
+  pointer-events: none;
 }
 .top {
   display: flex;
@@ -887,11 +899,16 @@ body:not(.on) .remote {
   max-width: 42ch;
   margin-top: 14px;
 }
+/* Под пунктами слева, стоит вровень с низом картинки */
 .side {
+  grid-column: 1;
+  grid-row: 8;
+  align-self: end;
   display: flex;
   align-items: flex-end;
-  flex: 0 1 480px;
   gap: 6px;
+  margin-top: clamp(20px, 2.4vw, 36px);
+  border-bottom: 4px solid var(--gold);
 }
 .side .host {
   width: clamp(96px, 12vw, 170px);
@@ -1613,6 +1630,9 @@ footer img {
   }
   .top > div:first-child {
     padding-bottom: 20px;
+  }
+  .side {
+    margin: 24px var(--pad) 0;
   }
   .side .host {
     width: 74px;

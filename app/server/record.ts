@@ -1,10 +1,11 @@
 /** Озвучивает постоянные реплики в data/phrases: `bun server/record.ts`, для пробы без записи `--count`. */
+import { ROOT } from "./root.ts";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { library } from "./library.ts";
 import { phrases } from "./phrases.ts";
 import { Voice } from "./voice.ts";
 
-const DATA = process.env.SHOW_DATA ?? `${import.meta.dir}/../../data`;
+const DATA = process.env.SHOW_DATA ?? `${ROOT}/../data`;
 const KEPT = `${DATA}/phrases`;
 /** Место в очереди голоса оставляем живым гостям */
 const TOGETHER = 12;

@@ -1,4 +1,5 @@
 /** Собирает список песен для эфира из отбора в tools/playlist и меряет громкость новых клипов. */
+import { ROOT } from "./root.ts";
 import { existsSync } from "node:fs";
 import type { Song } from "../shared.ts";
 import { fixKeyframes } from "./keyframes.ts";
@@ -6,7 +7,7 @@ import { readJson, writeJson } from "./files.ts";
 import type { Tags } from "./taste.ts";
 import { run } from "./spawn.ts";
 
-const LIST = `${import.meta.dir}/../../tools/playlist`;
+const LIST = `${ROOT}/../tools/playlist`;
 const TARGET = -16; // LUFS, до этой громкости приглушаем громкие клипы
 
 type Picked = {
