@@ -208,6 +208,37 @@ async function skip() {
     (await until((x) => !x.opener && x.src === "clip" && x.on, 3000)) && (await until((x) => x.talk, 4000)),
   );
 }
+/** Страницу обновили посреди песни: снова кино, студия, и песня идёт дальше */
+async function again() {
+  const { tv, errors, log, until, shot, phone } = await open(2150);
+  const p = await phone();
+  await press(tv);
+  await until((x) => x.opener && x.at > 0.3);
+  await press(tv);
+  check("вечер начат", await until((x) => x.m === "clip" && x.src === "clip" && x.at > 16));
+  const song = p.seen.view!.song.id;
+  await tv.reload();
+  await Bun.sleep(500);
+  check("обновили: эфир опять открывает кино", await until((x) => x.opener && x.on && x.at > 0.3, 6000));
+  check("потом студия с клипом", await until((x) => !x.opener && x.m === "studio" && x.src === "clip" && x.on));
+  await shot("5-again-studio");
+  check("клип вылетел на весь экран", await until((x) => x.m === "clip", 5000));
+  const last = (await log()).at(-1)!;
+  check("песня та же и с того же места", p.seen.view!.song.id === song && last.at > 11, last);
+  check("старой заставки нет", !(await log()).some((x) => x.ident));
+  await tv.reload();
+  await Bun.sleep(500);
+  await until((x) => x.opener && x.at > 0.3, 6000);
+  await press(tv);
+  check("ОК пропускает кино и здесь", await until((x) => !x.opener && x.m === "clip" && x.on, 5000));
+  p.send("play");
+  await until((x) => !x.on, 4000);
+  await tv.reload();
+  await Bun.sleep(500);
+  await Bun.sleep(2500);
+  check("на паузе кино не начинаем", !(await log()).some((x) => x.opener));
+  check("обновления без ошибок", !errors.length, errors);
+}
 async function menu() {
   const { tv, until, phone } = await open(2150);
   const p = await phone();
@@ -269,6 +300,7 @@ async function fallback(port: number, name: string) {
 try {
   await Promise.all([
     whole(),
+    again(),
     skip(),
     menu(),
     mute(),

@@ -37,6 +37,8 @@ const IDENT = 3800;
 let opening: "" | "armed" | "on" = "";
 /** Опенинг не открылся, больше не пробуем */
 let spoiled = false;
+/** Кино идёт в уже начатом вечере, слов Аркадия после него может и не быть */
+let joined = false;
 /** Что Аркадий скажет, когда опенинг доедет до студии и за спиной пойдёт клип */
 let entrance: (() => void) | null = null;
 /** За сколько секунд до конца песни вступает Аркадий */
@@ -674,6 +676,15 @@ function playOpener() {
   // Интернет не тянет: лучше заставка, чем чёрный экран
   setTimeout(() => opening === "on" && video.currentTime < 0.2 && noOpener(), 6000);
 }
+/** Страницу открыли посреди вечера: тоже начинаем с кино. Студия на пару секунд, и песня идёт с того же места */
+function rejoin() {
+  armOpener();
+  if (!opening) return;
+  joined = aside = true;
+  setStage();
+  entrance = () => (talking = setTimeout(hush, 1500));
+  playOpener();
+}
 /** Пускает кино. Вечер включили с телефона, а телевизор ждёт нажатия: идёт немым, ОК включит звук */
 function roll() {
   video.play().catch((e: Error) => {
@@ -694,6 +705,7 @@ function lightUp() {
 /** Освобождает видео. Песню поставит тот, кто позвал */
 function dropOpener() {
   opening = "";
+  joined = false;
   cue = "";
   video.removeEventListener("playing", lightUp);
   tv.classList.remove("opener", "power", "lit");
@@ -834,13 +846,14 @@ function show(p: View) {
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
   if (!p.on && p.opener) armOpener();
+  if (!old && p.on && p.opener && p.mode === "clip" && !p.paused && !demo) rejoin();
   if (old && !old.on && p.on) {
     if (opening && p.mode === "clip") playOpener();
     else {
       if (opening) dropOpener();
       playIdent();
     }
-  } else if (opening === "on" && (p.mode !== "clip" || p.paused || !p.say || (old && old.n !== p.n))) {
+  } else if (opening === "on" && (p.mode !== "clip" || p.paused || (!p.say && !joined) || (old && old.n !== p.n))) {
     // С пульта нажали что-то другое: кино уступает
     dropOpener();
     enter();
