@@ -14,6 +14,7 @@ import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { pieceAt, reading } from "./pieces.ts";
+import { makeMonitor } from "./monitor.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
@@ -354,6 +355,7 @@ video.onplaying = () => {
 let retried = "";
 video.onerror = () => {
   if (opening) return noOpener();
+  monitor.fail();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
   if (retried !== cue) {
     const was = (retried = cue);
@@ -414,10 +416,18 @@ let leaving = false;
 let fresh = false;
 /** Клип, который сейчас стоит в видео */
 let playing = "";
+const address = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? `/clip/${clip}`;
 function open(clip: string) {
-  const kept = ready(clip);
   playing = clip;
-  video.src = kept ? kept.url : (eve.url(clip) ?? `/clip/${clip}`);
+  video.src = address(clip);
+}
+const monitor = makeMonitor(video, address);
+/** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
+function drawMonitor(p: View) {
+  // На телефоне стоя отрывок закрывает весь кадр, монитора не видно
+  if (p.mode !== "game" || !piece() || (inPhone && innerWidth < 560)) return monitor.leave();
+  const live = loaded === p.n && playing === p.song.clip;
+  monitor.show(p.song, live ? video.currentTime : p.pos, live);
 }
 /** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть. */
 function change() {
@@ -449,7 +459,9 @@ async function load(p: View) {
   loaded = p.n;
   fresh = true;
   open(p.song.clip);
-  if (first && p.pos > 3) video.currentTime = p.pos;
+  // Пока шёл отрывок, песня на мониторе ушла вперёд
+  const pos = monitor.at(p.song) ?? p.pos;
+  if (first && pos > 3) video.currentTime = pos;
   video.volume = Math.min(video.volume, 0.02);
   gentleUntil = Date.now() + 1500;
   const kept = ready(p.song.clip);
@@ -890,6 +902,7 @@ function show(p: View) {
   const tease = p.intro && teaser === p.n && p.next.length > 0;
   const m = piece();
   const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
+  drawMonitor(p);
   // Возвращать песню эфира незачем, пока в уроке тишина
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
@@ -1145,6 +1158,10 @@ function step() {
   const want = target();
   if (Math.abs(video.volume - want) > 0.004)
     video.volume = Math.min(1, video.volume + (want - video.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
+  monitor.step(
+    loaded < 0 && S.on && !S.paused && !moment.on && !eve.scene,
+    loaded > 0 && !fresh && !video.seeking && video.readyState > 2,
+  );
   moment.step();
   // «Особый момент» и «На ТВ»: песня плавно стихает и только потом замирает
   if ((moment.on || (eve.scene && eve.scene !== "film") || S.mode === "tv") && !video.paused && video.volume < 0.02) {

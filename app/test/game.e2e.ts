@@ -80,6 +80,7 @@ try {
   const auto = () => document.querySelector("#game")!.className.startsWith("ask");
   check("вопрос открылся сам", await tv.waitForFunction(auto, null, { timeout: 35_000 }).then(() => true));
   if (shots) await r.screenshot({ path: `${shots}/game-remote.png` });
+  let was = 0;
   for (let i = 0; i < 10; i++) {
     const q = g.list[i]!;
     if ((await game()).phase === "title") {
@@ -144,6 +145,24 @@ try {
       `${i + 1} ответ на экране, играет отрывок`,
       (await tv.locator("#ans").innerText()) === q.answer && !after.paused && after.t > 0.5 && after.src !== song,
     );
+    const behind = () =>
+      tv.evaluate(() => {
+        const v = document.querySelector<HTMLVideoElement>("#back video");
+        const b = document.querySelector("#back")!.getBoundingClientRect();
+        const src = v?.src.slice(-11);
+        return {
+          src,
+          t: v?.currentTime ?? 0,
+          ok: !!v && !v.paused && v.muted && v.className === "on" && b.width > 500,
+        };
+      });
+    await tv.waitForFunction(() => document.querySelector("#back video.on"), null, { timeout: 5000 }).catch(() => {});
+    const one = await behind();
+    await tv.waitForTimeout(500);
+    const two = await behind();
+    check(`${i + 1} песня без звука идёт на мониторе`, two.ok && two.t > one.t);
+    if (i > 0) check(`${i + 1} и не начинается заново`, one.t > was);
+    was = two.t;
     if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}b.png` });
     const middle = await place();
     if (i === 1) {

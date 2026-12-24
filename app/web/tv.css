@@ -413,6 +413,35 @@ body {
   z-index: 1;
   transform: translate(66rem, 12.4rem) scale(0.284);
 }
+/* Песня без звука, пока главное видео занято отрывком из вопроса. Стоит ровно там же, где #clip на мониторе */
+#back {
+  display: none;
+  left: 66rem;
+  top: 12.4rem;
+  width: 28.4rem;
+  height: 15.975rem;
+  z-index: 1;
+  overflow: hidden;
+  background: #000;
+}
+.bg #back.on {
+  display: block;
+}
+#back canvas,
+#back video {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#back video {
+  opacity: 0;
+}
+#back video.on {
+  opacity: 1;
+}
 #board {
   left: 12.093%;
   top: 4.329%;
@@ -1208,7 +1237,8 @@ body {
   opacity: 0;
 }
 .film #ask,
-.film #game.big #ask {
+.film #game.big #ask,
+.film #game.wordy:not(.long) #ask {
   top: 5.2rem;
   font-size: 1.75rem;
   line-height: 1.25;
