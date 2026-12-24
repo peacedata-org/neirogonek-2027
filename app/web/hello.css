@@ -1995,6 +1995,13 @@ footer p {
 footer p + p {
   margin-top: 14px;
 }
+.what {
+  margin-bottom: 40px;
+}
+.what h2 {
+  margin: 0 0 12px;
+  font-size: clamp(24px, 2.2vw, 32px);
+}
 /* Плашка про политику. Стоит справа: слева под ней оказалась бы кнопка «Включить эфир». На телефоне лежит над ручкой пульта */
 #policy {
   position: fixed;
