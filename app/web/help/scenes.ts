@@ -2,7 +2,7 @@
  *  Пульт не нарисован: это страница /remote без её скрипта, поэтому он меняется вместе с настоящим. */
 import { TILES } from "../../tiles.ts";
 import { CHANNELS } from "../channels.ts";
-import { HEART, icon } from "../dom.ts";
+import { HEART, icon, playFace } from "../dom.ts";
 import { moodArt, MOODS } from "../moods.ts";
 import { mount as mountMidnight } from "../parts/midnight.ts";
 
@@ -104,7 +104,7 @@ class Pult {
       this.$(`.pad [data-a=${a}] path`).setAttribute("d", path);
       this.text(`.pad [data-a=${a}] small`, name);
     }
-    this.text(".pad .ok", "Пауза");
+    this.$(".pad .ok").innerHTML = playFace(false);
     this.html(
       "#party",
       `<h2 class="mem">Гости</h2><p class="tip">Впишите всех, кто за столом. Телефон нужен не каждому</p><form class="add"><input placeholder="Имя гостя"><button>Добавить</button></form><div class="list"></div><section class="spy" hidden><h2 class="mem">Тайные миссии</h2><div class="mine"></div><p class="tip">Нажмите на своё имя и получите задание на вечер</p><div class="g g2 free"></div></section>`,
@@ -281,7 +281,7 @@ const SCENES: Record<string, Step[]> = {
   pause: [
     { text: "Нажмите большую кнопку в середине", tv: "clip", at: ".pad .ok", make: (p) => p.open("screen") },
     {
-      text: "Всё замерло, остальные кнопки ждут. Нажмите «Играть»",
+      text: "Всё замерло, остальные кнопки ждут. Нажмите «Продолжить»",
       tv: "pause",
       at: ".pad .ok",
       make: (p) => paused(p, true),
@@ -582,7 +582,7 @@ function type(p: Pult, form: string, ...values: string[]) {
   p.all(`${form} input`).forEach((e, k) => ((e as HTMLInputElement).value = values[k] ?? ""));
 }
 function paused(p: Pult, on: boolean) {
-  p.text(".pad .ok", on ? "Играть" : "Пауза");
+  p.$(".pad .ok").innerHTML = playFace(on);
   p.text("#now small", on ? "Пауза. Нажмите ▶, чтобы продолжить" : "Сейчас играет");
   p.$("#hold path").setAttribute("d", on ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
   for (const b of p.all(

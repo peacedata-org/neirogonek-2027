@@ -151,7 +151,8 @@ function place() {
   // Телевизору тяжело двигать экран на каждый шаг прокрутки
   const seen = (Math.min(clientHeight, chair.bottom) - Math.max(0, chair.top)) / chair.height;
   land(small && !telly && !dismissed && seen > (landed ? 0.5 : 0.75));
-  seat.classList.toggle("taken", sat > 0.9);
+  // Нарисованный телевизор нужен, только если настоящий сюда не прилетит
+  seat.classList.toggle("taken", !telly && !dismissed);
   if (!pulled && size === 1) dismissed = false;
   // Телевизору тяжело двигать экран на каждый шаг прокрутки: там он сразу маленький
   const pinned = pulled || (!dismissed && (telly ? small : size < 1));

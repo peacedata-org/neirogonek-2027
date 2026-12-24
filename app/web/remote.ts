@@ -1,7 +1,7 @@
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { tourAt, tourEnd } from "./beat.ts";
-import { $, all, HEART, icon } from "./dom.ts";
+import { $, all, HEART, icon, playFace } from "./dom.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { paths } from "./paths.ts";
@@ -122,7 +122,8 @@ function drawPad(p: View, old: View | null) {
     b.querySelector("small")!.textContent = on ? does : "";
   }
   const ok = document.querySelector<HTMLElement>(".pad .ok")!;
-  ok.textContent = on ? (p.paused ? "Играть" : "Пауза") : "Окей";
+  const face = on ? playFace(p.paused) : "Окей";
+  if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
   if (p.again?.n === old?.again?.n && !!p.again === !!old?.again) return;
   clearTimeout(waiting);
   const mark = (a?: string) => {

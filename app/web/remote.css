@@ -596,6 +596,20 @@ input::placeholder {
   font-size: 21px;
   font-weight: 700;
 }
+.pad .ok svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: none;
+}
+.pad .ok .arc {
+  fill: none;
+}
+.pad .ok text {
+  font-size: 14px;
+  letter-spacing: 0.03em;
+}
 .pad small {
   display: block;
   font-size: 11px;
