@@ -9,14 +9,18 @@ export type Plot = {
   names: string[];
   series: Series[];
   format: (x: number) => string;
+  /** То же, что format, если числа целые: половинных делений не будет */
+  whole?: (x: number) => string;
   /** Предел пунктиром */
   limit?: { name: string; value: number };
+  /** Последний столбик ещё набирается: сутки или час не кончились */
+  open?: boolean;
   /** Верх оси, если он известен заранее: 1 для долей */
   top?: number;
 };
 
 const NS = "http://www.w3.org/2000/svg";
-const [TALL, FOOT, HEAD] = [168, 22, 14];
+const [TALL, FOOT, HEAD] = [196, 24, 20];
 
 function svg(tag: string, set: Record<string, string | number>, text = "") {
   const e = document.createElementNS(NS, tag);
@@ -48,6 +52,9 @@ export class Chart {
   private at: number | null = null;
   private wide = 0;
   private print = "";
+  private gutter = 0;
+  /** Последний столбик, который уже наступил: дальше пустое место до конца суток */
+  private till = () => (this.plot?.series[0]?.values.length ?? 1) - 1;
 
   constructor() {
     const more = make("details", "", "", make("summary", "", "Таблица"), make("div", "scroll", "", this.table));
@@ -63,17 +70,17 @@ export class Chart {
     const point = (e: PointerEvent) => {
       const { left, width } = this.box.getBoundingClientRect();
       const n = this.plot?.names.length ?? 0;
-      this.show(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - left) / width) * n))));
+      const at = Math.floor(((e.clientX - left - this.gutter) / (width - this.gutter)) * n);
+      this.show(Math.max(0, Math.min(this.till(), at)));
     };
     this.box.onpointermove = this.box.onpointerdown = point;
     this.box.onpointerleave = this.box.onblur = () => this.show(null);
-    this.box.onfocus = () => this.box.matches(":focus-visible") && this.show((this.plot?.names.length ?? 1) - 1);
+    this.box.onfocus = () => this.box.matches(":focus-visible") && this.show(this.till());
     this.box.onkeydown = (e) => {
       const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!d || !this.plot) return;
       e.preventDefault();
-      const n = this.plot.names.length;
-      this.show(Math.max(0, Math.min(n - 1, (this.at ?? n) + d)));
+      this.show(Math.max(0, Math.min(this.till(), (this.at ?? this.till() + 1) + d)));
     };
   }
 
@@ -95,90 +102,151 @@ export class Chart {
     const w = (this.wide = this.box.clientWidth);
     if (!p || !w) return;
     const n = p.names.length;
+    const till = this.till();
     const max = Math.max(0, ...p.series.flatMap((s) => s.values.map((v) => v ?? 0)));
+    this.box.setAttribute("aria-label", p.about);
     // Предел далеко: ось по данным, а о пределе говорит подпись
     const cap = p.limit && max > p.limit.value * 0.4 ? p.limit.value : 0;
     const top = p.top ?? nice(Math.max(max, cap));
     const h = TALL - FOOT - HEAD;
     const y = (v: number) => HEAD + h - (Math.min(v, top) / top) * h;
-    const band = w / n;
-    const x = (i: number) => (i + 0.5) * band;
+    // Деление подписываем, только если подпись точная: у единицы половины нет
+    const marks = [0, 0.5, 1].filter(
+      (k) => !k || (max && (k === 1 || (p.format(top / 2) !== p.format(top) && (p.format !== p.whole || top > 1)))),
+    );
+    const names = marks.map((k) => (k ? p.format(top * k) : "0"));
+    const left = (this.gutter = Math.max(...names.map((x) => x.length)) * 7 + 10);
+    const band = (w - left) / n;
+    const x = (i: number) => left + (i + 0.5) * band;
     const art = svg("svg", { viewBox: `0 0 ${w} ${TALL}`, width: w, height: TALL, "aria-hidden": "true" });
-    for (const k of [0, 0.5, 1]) {
-      const v = top * k;
-      art.append(svg("line", { class: k ? "grid" : "axis", x1: 0, x2: w, y1: y(v), y2: y(v) }));
-    }
-    // Подписи снизу: столько, сколько помещается
-    const each = Math.ceil(n / Math.max(1, Math.floor(w / (p.ticks[n - 1]!.length > 3 ? 74 : 44))));
-    p.ticks.forEach((t, i) => {
-      if (i % each) return;
-      const edge = i === 0 && band < 56;
+    marks.forEach((k, i) => {
+      const v = y(top * k);
       art.append(
-        svg("text", { class: "tick", x: edge ? 0 : x(i), y: TALL - 6, "text-anchor": edge ? "start" : "middle" }, t),
+        svg("line", { class: k ? "grid" : "axis", x1: left, x2: w, y1: v, y2: v }),
+        svg("text", { class: "tick", x: left - 8, y: v + 4, "text-anchor": "end" }, names[i]),
       );
     });
-    if (this.at !== null) art.append(svg("rect", { class: "lit", x: this.at * band, y: HEAD, width: band, height: h }));
+    // Подписи снизу: столько, сколько помещается, считаем от последней
+    const wideTick = Math.max(...p.ticks.map((t) => t.length)) > 3 ? 64 : 34;
+    const each = Math.ceil(wideTick / band);
+    p.ticks.forEach((t, i) => {
+      if ((p.ticks.length - 1 - i) % each) return;
+      const half = t.length * 3.6;
+      const at = Math.max(half, Math.min(w - half, x(i)));
+      art.append(svg("text", { class: "tick", x: at, y: TALL - 6, "text-anchor": "middle" }, t));
+    });
+    if (!max)
+      art.append(
+        svg(
+          "text",
+          { class: "tick quiet", x: left + (w - left) / 2, y: HEAD + h / 2, "text-anchor": "middle" },
+          "Пока пусто",
+        ),
+      );
+    const lit = this.at !== null && this.at <= till ? this.at : null;
+    if (lit !== null)
+      art.append(
+        p.kind === "bars"
+          ? svg("rect", { class: "lit", x: x(lit) - band / 2, y: HEAD, width: band, height: h })
+          : svg("line", { class: "cross", x1: x(lit), x2: x(lit), y1: HEAD, y2: HEAD + h }),
+      );
+    if (cap) art.append(svg("line", { class: "limit", x1: left, x2: w, y1: y(cap), y2: y(cap) }));
+    const label = (v: number, i: number) => {
+      const t = p.format(v);
+      const half = t.length * 3.8;
+      art.append(
+        svg(
+          "text",
+          {
+            class: "tick over",
+            x: Math.max(left + half, Math.min(w - half, x(i))),
+            y: y(v) - 8,
+            "text-anchor": "middle",
+          },
+          t,
+        ),
+      );
+    };
     if (p.kind === "bars") {
       const k = p.series.length;
       const one = Math.max(1.5, Math.min(24, (band * 0.72 - 2 * (k - 1)) / k));
       p.series.forEach((s, j) =>
         s.values.forEach((v, i) => {
           if (!v) return;
-          const left = x(i) - (one * k + 2 * (k - 1)) / 2 + j * (one + 2);
+          const from = x(i) - (one * k + 2 * (k - 1)) / 2 + j * (one + 2);
           const [up, r] = [y(v), Math.min(4, one / 2, HEAD + h - y(v))];
-          const d = `M${left} ${HEAD + h}V${up + r}q0 ${-r} ${r} ${-r}h${one - 2 * r}q${r} 0 ${r} ${r}V${HEAD + h}z`;
-          const bar = svg("path", { d });
+          const d = `M${from} ${HEAD + h}V${up + r}q0 ${-r} ${r} ${-r}h${one - 2 * r}q${r} 0 ${r} ${r}V${HEAD + h}z`;
+          const bar = svg("path", { d, class: p.open && i === till ? "bar-open" : "" });
           bar.style.fill = s.color;
           art.append(bar);
         }),
       );
-    } else
+      // Подпись одна, у самого высокого столбика: остальное скажут ось и подсказка
+      const tall = p.series.map((s) => s.values.indexOf(max)).find((i) => i >= 0);
+      if (max && tall !== undefined) label(max, tall);
+    } else {
+      const ends: number[] = [];
       for (const s of p.series) {
-        let d = "";
-        s.values.forEach((v, i) => {
-          if (v === null) return;
-          d += `${i && s.values[i - 1] !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
-        });
-        const line = svg("path", { class: "line", d });
-        line.style.stroke = s.color;
-        art.append(line);
+        // Последний кусок пунктиром: час или сутки ещё не кончились
+        const part = (from: number, to: number) => {
+          let d = "";
+          for (let i = from; i <= to; i++) {
+            const v = s.values[i] ?? null;
+            if (v !== null)
+              d += `${i > from && (s.values[i - 1] ?? null) !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+          }
+          return d;
+        };
+        const solid = part(0, p.open ? till - 1 : till);
+        if (p.series.length === 1 && s.values.every((v, i) => v !== null || i > till) && till > 1) {
+          const wash = svg("path", { class: "wash", d: `${part(0, till)}V${HEAD + h}H${x(0)}z` });
+          wash.style.fill = s.color;
+          art.append(wash);
+        }
+        for (const [d, name] of [
+          [solid, "line"],
+          [p.open && till > 0 ? part(till - 1, till) : "", "line going"],
+        ] as const) {
+          if (!d) continue;
+          const line = svg("path", { class: name, d });
+          line.style.stroke = s.color;
+          art.append(line);
+        }
         // Одинокая точка между пропусками линией не видна, последняя помечена всегда
         s.values.forEach((v, i) => {
           const last = s.values.slice(i + 1).every((t) => t === null);
           const alone = (s.values[i - 1] ?? null) === null && (s.values[i + 1] ?? null) === null;
-          if (v === null || !(last || alone || i === this.at)) return;
+          if (v === null || !(last || alone || i === lit)) return;
           const dot = svg("circle", { class: "dot", cx: x(i), cy: y(v), r: 4 });
           dot.style.fill = s.color;
           art.append(dot);
+          // Концы рядом: подписи слиплись бы, вторую скажет подсказка
+          if (last && max && ends.every((e) => Math.abs(e - y(v)) > 18)) {
+            ends.push(y(v));
+            label(v, i);
+          }
         });
       }
-    if (cap) art.append(svg("line", { class: "limit", x1: 0, x2: w, y1: y(cap), y2: y(cap) }));
-    // Подписи оси лежат поверх данных с обводкой цвета карточки
-    for (const k of [0.5, 1]) {
-      const v = top * k;
-      if (k === 0.5 && p.format(v) === p.format(top)) continue;
-      art.append(svg("text", { class: "tick over", x: 0, y: y(v) - 3 }, p.format(v)));
     }
     if (cap)
       art.append(
         svg(
           "text",
-          { class: "tick over", x: w, y: y(cap) - 3, "text-anchor": "end" },
+          { class: "tick over", x: w, y: y(cap) - 5, "text-anchor": "end" },
           `${p.limit!.name} ${p.format(cap)}`,
         ),
       );
     this.box.replaceChildren(art, this.tip);
-    this.box.setAttribute("aria-label", p.about);
 
     this.legend.hidden = p.series.length < 2;
     this.legend.replaceChildren(...p.series.map((s) => key(s, p.kind === "bars" ? "swatch" : "stroke")));
 
-    this.tip.hidden = this.at === null || this.at >= n;
-    if (this.at !== null && this.at < n) {
-      const i = this.at;
+    this.tip.hidden = lit === null;
+    if (lit !== null) {
+      const i = lit;
       const say = (v: number | null | undefined) => (v === null || v === undefined ? "нет данных" : p.format(v));
       this.tip.replaceChildren(
-        make("p", "", p.names[i]),
+        make("p", "", `${p.names[i]!}${p.open && i === till ? ", ещё идёт" : ""}`),
         ...p.series.map((s) => {
           const row = key(s, "stroke");
           row.prepend(make("b", "", say(s.values[i])));
@@ -193,6 +261,7 @@ export class Chart {
     this.table.replaceChildren(
       make("tr", "", "", make("th", "", "Когда"), ...p.series.map((s) => make("th", "", s.name))),
       ...p.names
+        .slice(0, till + 1)
         .map((name, i) =>
           make(
             "tr",
@@ -213,10 +282,11 @@ function key(s: Series, mark: string) {
 }
 
 /** Строка с полоской: имя, доля от самой большой, число */
-export function rows(list: { name: string; part: number; value: string; note?: string }[]) {
+export type Line = { name: string; part: number; value: string; note?: string };
+export function rows(list: Line[], name = "") {
   return make(
     "ul",
-    "rows",
+    `rows ${name}`.trim(),
     "",
     ...list.map((x) => {
       const bar = make("i");
@@ -226,4 +296,27 @@ export function rows(list: { name: string; part: number; value: string; note?: s
       return li;
     }),
   );
+}
+
+/** Маленькая линия в строке списка. Числа показывает подсказка, её вешает хозяин списка */
+export function spark(values: number[], color: string) {
+  const [w, h] = [120, 32];
+  const max = Math.max(...values);
+  const x = (i: number) => 4 + (i * (w - 8)) / Math.max(1, values.length - 1);
+  const y = (v: number) => h - 4 - (max ? (v / max) * (h - 10) : 0);
+  const art = svg("svg", { class: "spark", viewBox: `0 0 ${w} ${h}`, "aria-hidden": "true" });
+  const d = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  if (max) {
+    const wash = svg("path", { class: "wash", d: `${d}V${h - 4}H4z` });
+    wash.style.fill = color;
+    art.append(wash);
+  } else art.append(svg("line", { class: "axis", x1: 4, x2: w - 4, y1: h - 4, y2: h - 4 }));
+  if (max) {
+    const line = svg("path", { class: "line", d });
+    line.style.stroke = color;
+    const dot = svg("circle", { class: "dot", cx: x(values.length - 1), cy: y(values[values.length - 1]!), r: 4 });
+    dot.style.fill = color;
+    art.append(line, dot);
+  }
+  return art;
 }

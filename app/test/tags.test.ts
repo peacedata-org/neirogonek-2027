@@ -33,6 +33,23 @@ describe("метки ссылок", () => {
     expect(t.admit("hello|new")).toBe("hello|new||");
     expect(t.report(0).others.find((x) => x.tag === REST)?.sum).toEqual([10, 0, 0, 0]);
   });
+  it("сумма за срок, а линия по суткам не короче двух недель", () => {
+    const DAY = 24 * 3600_000;
+    let now = 1e12;
+    const p = new Pulse(() => now);
+    const t = new Tags(p, () => now);
+    p.tally("tag:come:hello|vk||");
+    now += 3 * DAY;
+    p.tally("tag:come:hello|vk||");
+    const from = t.report(now).starts[13]!;
+    const day = t.report(from);
+    expect([day.starts.length, day.others[0]!.sum[0], day.others[0]!.days.map((x) => x[0]).join("")]).toEqual([
+      14,
+      1,
+      "00000000001001",
+    ]);
+    expect(t.report(from - 29 * DAY).starts).toHaveLength(30);
+  });
   it("одна метка на вечер, первая, и только если по ней пришли до него", () => {
     let now = 1e12;
     const p = new Pulse(() => now);

@@ -1,6 +1,6 @@
 /** Страница хозяина от замка до чисел: настоящий вечер попадает в счёт, чужого не видно, перезапуск ничего не теряет.
- *  Запуск: bun test/admin.e2e.ts flow, bun test/admin.e2e.ts look [папка для снимков]. Можно рядом: порты 2107 и 2108.
- *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе. Клипы из HOME_DATA */
+ *  Запуск: bun test/admin.e2e.ts flow, bun test/admin.e2e.ts look [папка для снимков]. bun test/admin.e2e.ts bare [папка]. Можно рядом: порты 2107, 2108 и 2109.
+ *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, bare: почти пустая страница. Клипы из HOME_DATA */
 import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { DAY, dayOf, HOUR, MINUTE } from "../server/pulse.ts";
 import type { AdminData } from "../shared.ts";
 
 const part = process.argv[2] ?? "flow";
-const PORT = part === "look" ? 2108 : 2107;
+const PORT = { look: 2108, bare: 2109 }[part] ?? 2107;
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[3] ?? "/tmp/shots/admin";
 mkdirSync(shots, { recursive: true });
@@ -113,23 +113,36 @@ function invent() {
   }
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
+  // Ссылки: у каждой площадки своя доля включивших и свой день, когда вышел пост
   const link = db.query("INSERT OR REPLACE INTO pulse_links VALUES (?, ?, ?)");
-  for (const [i, [tag, name, n]] of (
+  for (const [i, [tag, name, n, ago, live, rate]] of (
     [
-      ["hello|telegram|social|predprazdnichnyy_post", "Предпраздничный пост", 90],
-      ["hello|vk|social|", "", 60],
-      ["tv|paper|qr|podezd", "Подъезд", 7],
-      ["m|threads|social|", "", 0],
-      ["hello|yandex|cpc|", null, 14],
-      ["hello|chatgpt.com||", null, 5],
+      ["hello|telegram|social|predprazdnichnyy_post", "Предпраздничный пост", 420, 5, 0.55, 0.31],
+      ["hello|telegram|social|napominanie", "Напоминание", 190, 2, 0.6, 0.36],
+      ["hello|vk|social|gruppa_doma", "Группа дома", 260, 11, 0.72, 0.22],
+      ["hello|youtube|video|rolik_pro_arkadiya", "Ролик про Аркадия", 340, 17, 0.86, 0.14],
+      ["m|tiktok|video|usy", "Усы", 510, 8, 0.66, 0.07],
+      ["hello|threads|social|", "", 45, 6, 0.5, 0.18],
+      ["tv|paper|qr|podezd", "Объявление в подъезде", 6, 13, 0.97, 0.7],
+      ["pc|chat_kolleg|link|", "", 0, 1, 0.5, 0],
+      ["hello|yandex|cpc|", null, 24, 20, 0.95, 0.2],
+      ["hello|chatgpt.com||", null, 3, 25, 1, 0.3],
     ] as const
   ).entries()) {
     if (name !== null) link.run(tag, name, now - i);
-    for (let day = dayOf(now) - 9 * DAY; day <= now; day += DAY)
-      ["come", "open", "on", "pair"].forEach((s, k) => {
-        const m = Math.round(n * [1, 0.34, 0.25, 0.2][k]! * (0.6 + 0.4 * Math.sin(day + i)));
-        if (m) put.run(2, day, `tag:${s}:${tag}`, m, m, 1);
-      });
+    for (let k = 0; k <= ago; k++) {
+      const day = dayOf(now) - (ago - k) * DAY;
+      const come = Math.round(n * live ** k * (0.85 + 0.3 * Math.abs(Math.sin(k * 5 + i))) * (k === ago ? 0.7 : 1));
+      const open2 = Math.round(come * Math.min(1, rate * 1.35));
+      const on = Math.round(come * rate);
+      for (const [s, v] of [
+        ["come", come],
+        ["open", open2],
+        ["on", on],
+        ["pair", Math.round(on * (tag.startsWith("m|") ? 0.12 : 0.83))],
+      ] as const)
+        if (v) put.run(2, day, `tag:${s}:${tag}`, v, v, 1);
+    }
   }
   const ids = (JSON.parse(readFileSync(`${import.meta.dir}/../../tools/playlist/playlist.json`, "utf8")) as unknown[])
     .length;
@@ -419,35 +432,115 @@ async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
   await Promise.all([page, pult, phone, tv, late, solo].map((p) => p.context().close()));
 }
 
-/** Собрать ссылку руками, скопировать, раскрыть дни, убрать */
+/** Собрать ссылку руками, скопировать, скачать карточку, раскрыть дни, убрать */
 async function maker(page: Page) {
-  const wide = page.viewportSize()!.width;
+  const size = page.viewportSize()!.width;
   const links = page.locator("#links");
+  const card = page.locator(".card", { has: page.locator("#maker") });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.locator("#place").selectOption("pc");
+  await card.screenshot({ path: `${shots}/links-${size}.png` });
   await page.locator("#sources").getByText("YouTube").click();
-  await page.locator("#campaign").fill(`Ролик ${wide}`);
+  await page.locator("#campaign").fill(`Ролик ${size}`);
   await page.getByRole("button", { name: "Сделать ссылку" }).click();
-  await page.locator("#ready .qr svg").waitFor();
-  const url = `${base}/pc?utm_source=youtube&utm_medium=video&utm_campaign=rolik_${wide}`;
-  check(`${wide}: ссылка готова`, (await page.locator("#ready input").inputValue()) === url);
+  await page.locator("#ready .poster").waitFor();
+  const url = `https://neirogonek.dorblustudio.ru/?utm_source=youtube&utm_medium=video&utm_campaign=rolik_${size}`;
+  check(`${size}: ссылка готова, адрес настоящий`, (await page.locator("#ready input").inputValue()) === url);
   await page.getByRole("button", { name: "Скопировать" }).click();
   await page.getByText("Скопировано").waitFor();
-  check(`${wide}: ссылка в буфере`, (await page.evaluate(() => navigator.clipboard.readText())) === url);
-  await links.locator("summary").first().click();
-  await page.waitForTimeout(2600);
-  check(`${wide}: раскрытые дни обновление не захлопнуло`, (await links.locator("details[open]").count()) === 1);
+  check(`${size}: ссылка в буфере`, (await page.evaluate(() => navigator.clipboard.readText())) === url);
   check(
-    `${wide}: новая ссылка первая в списке`,
-    (await links.locator("h3").nth(1).innerText()) === `YouTube, Ролик ${wide}`,
+    `${size}: новая ссылка в списке подсвечена`,
+    (await links.locator(".chosen").innerText()).includes(`Ролик ${size}`),
   );
+  for (const name of ["Праздничный", "Мандарин", "Для печати"]) {
+    await page.locator(".looks").getByText(name).click();
+    for (const kind of ["PNG", "SVG"]) {
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: kind, exact: true }).click(),
+      ]);
+      const path = `${shots}/qr-${size}-${name}.${kind.toLowerCase()}`;
+      await file.saveAs(path);
+      if (kind === "SVG") continue;
+      const wide = new DataView(await Bun.file(path).arrayBuffer()).getUint32(16);
+      const read = Bun.spawnSync(["zbarimg", "-q", "--raw", path]).stdout.toString().trim();
+      check(`${size}: «${name}», PNG ${wide} точек, код читается`, wide >= 1500 && read === url);
+    }
+  }
+  await page.locator(".looks").getByText("Праздничный").click();
+  await page.locator("#maker").scrollIntoViewIfNeeded();
+  await page.locator("#ready").screenshot({ path: `${shots}/ready-${size}.png` });
+  await page.locator(".looks").getByText("Мандарин").click();
+  await page.locator("#ready").screenshot({ path: `${shots}/ready-cream-${size}.png` });
+  await links.getByRole("button", { name: /^Подробнее: Телеграм, Напоминание/ }).click();
+  await page.waitForTimeout(2600);
+  check(`${size}: раскрытые дни обновление не захлопнуло`, (await links.locator("div.more table").count()) === 1);
+  await links.locator(".days").nth(1).hover();
+  check(`${size}: подсказка над маленькой линией`, (await page.locator("#spark").innerText()).includes("перешли"));
+  await card.screenshot({ path: `${shots}/links-open-${size}.png` });
+  // Ни в одном положении прокрутки ничто не лежит поверх полей, кода и кнопок
+  const covered = await page.evaluate(async () => {
+    const bad: string[] = [];
+    for (let y = 0; y < document.documentElement.scrollHeight; y += Math.round(innerHeight / 3)) {
+      scrollTo(0, y);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      for (const e of document.querySelectorAll("#desk button, #desk input, #desk select, .poster")) {
+        const r = e.getBoundingClientRect();
+        if (!r.width || r.top < 0 || r.bottom > innerHeight) continue;
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!top || !(e.contains(top) || top.contains(e))) bad.push(`${e.className || e.id || e.textContent}`);
+      }
+    }
+    return bad;
+  });
+  check(`${size}: ничто не перекрывает кнопки и код при прокрутке ${covered.join()}`, !covered.length);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  check(`${wide}: раздел ссылок вбок не едет`, over <= 0);
-  await page.locator(".card", { has: page.locator("#maker") }).screenshot({ path: `${shots}/links-${wide}.png` });
-  await links.getByRole("button", { name: "Убрать", exact: true }).first().click();
-  await links.getByRole("button", { name: "Точно убрать" }).click();
-  await links.getByText(`Ролик ${wide}`).waitFor({ state: "detached" });
-  check(`${wide}: убрали со второго нажатия, код тоже спрятан`, !(await page.locator("#ready").isVisible()));
+  check(`${size}: раздел ссылок вбок не едет`, over <= 0);
+  await links.getByRole("button", { name: `Подробнее: YouTube, Ролик ${size}` }).click();
+  const drop = links.getByRole("button", { name: `Убрать из списка: YouTube, Ролик ${size}` });
+  await drop.click();
+  check(`${size}: перед удалением переспрашивает`, (await drop.innerText()) === "Точно убрать");
+  await drop.click();
+  await links.getByText(`Ролик ${size}`).waitFor({ state: "detached" });
+  check(`${size}: убрали со второго нажатия, код тоже спрятан`, !(await page.locator("#ready").isVisible()));
+}
+
+/** Почти пустая страница: первый день, одна ссылка, три гостя */
+async function bare() {
+  const server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
+  const agent = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0";
+  const post = (path: string, body: unknown) =>
+    fetch(base + path, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { Origin: base, Cookie: cookie, "User-Agent": agent },
+    });
+  const see = async (name: string) => {
+    for (const [width, colorScheme] of [
+      [1440, "light"],
+      [390, "dark"],
+    ] as const) {
+      const page = await (await browser.newContext({ viewport: { width, height: 900 }, colorScheme })).newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${base}/admin`);
+      await page.locator("#key").fill(KEY);
+      await page.keyboard.press("Enter");
+      await page.locator("#desk").waitFor();
+      await page.waitForTimeout(900);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(`${name} ${width}: без ошибок и сдвига ${errors.join()}`, over <= 0 && !errors.length);
+      await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
+      await page.context().close();
+    }
+  };
+  await see("empty");
+  await post("/admin/links", { page: "hello", from: "Телеграм", campaign: "Первый пост" });
+  for (let i = 0; i < 3; i++) await post("/beat", { come: 1 });
+  for (let i = 0; i < 2; i++) await post("/beat", { tag: "hello|telegram|social|pervyy_post" });
+  await see("almost-empty");
 }
 
 /** Вид страницы. База заполнена, живых комнат 46 */
@@ -587,7 +680,7 @@ async function look() {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(`${width} ${scheme}: вбок не едет, ошибок нет ${errors.join("; ")}`, over <= 0 && !errors.length);
     check(`${width} ${scheme}: ключа в адресе нет`, !page.url().includes(KEY) && page.url().endsWith("/admin"));
-    const name = `admin-${width}-${scheme}${span === "Сутки" ? "" : "-30"}`;
+    const name = `admin-${width}-${scheme}${span === "Сутки" ? "" : `-${span.split(" ")[0]}`}`;
     await page.screenshot({ path: `${shots}/${name}-top.png` });
     await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
     return page;
@@ -640,14 +733,24 @@ async function look() {
     (await wide.locator(".log li").evaluateAll((all) => all.every((e) => e.className === "error"))) &&
       (await wide.locator(".log li").count()) > 0,
   );
+  // Снимки раздела без наложений: та же страница, другой срок
+  await wide.getByRole("button", { name: "7 дней" }).click();
+  await wide.waitForTimeout(700);
   await maker(wide);
-  await maker(await open(390, "light"));
+  await maker(await open(390, "light", "7 дней"));
+  const night = await open(390, "dark", "30 дней");
+  await night.locator(".card", { has: night.locator("#maker") }).screenshot({ path: `${shots}/links-390-dark-30.png` });
   const narrow = await open(360, "dark");
   const small = await narrow
     .locator("#desk button:visible, #desk summary:visible, #desk input:visible")
     .evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 43).length);
   check("кнопки на телефоне не мельче 44 точек", !small);
-  await Promise.all([open(360, "light"), open(1440, "dark", "30 дней")]);
+  await Promise.all([
+    open(360, "light"),
+    open(1440, "dark", "30 дней").then((p) =>
+      p.locator(".card", { has: p.locator("#maker") }).screenshot({ path: `${shots}/links-1440-dark-30.png` }),
+    ),
+  ]);
 
   // Сервер пропал: страница говорит об этом сама
   for (const s of live) s.close();
@@ -659,7 +762,7 @@ async function look() {
 }
 
 try {
-  await (part === "look" ? look() : flow());
+  await (part === "look" ? look() : part === "bare" ? bare() : flow());
 } finally {
   await browser.close();
   await voice.stop(true);

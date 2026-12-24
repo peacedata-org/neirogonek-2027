@@ -275,11 +275,11 @@ const WHY: Record<string, string> = {
 function draw(d: AdminData) {
   const c = d.census;
   const day = d.step < 86_400_000;
-  const ticks = d.starts.map((t) => (day ? when(t, { hour: "2-digit" }) : date(t)));
-  const names = d.starts.map((t) =>
-    day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`,
-  );
-  const x = { ticks, names };
+  // Сутки рисуем целиком, с пустым местом до шести утра: утром график не растягивается в один столб
+  const slots = day ? Array.from({ length: 24 }, (_, i) => d.starts[0]! + i * d.step) : d.starts;
+  const ticks = slots.map((t) => (day ? when(t, { hour: "2-digit" }) : date(t)));
+  const names = slots.map((t) => (day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`));
+  const x = { ticks, names, whole: num, open: true };
 
   $("since").textContent =
     `Числа ниже ${day ? "с" : `с ${date(d.starts[0]!)},`} 6:00 по Москве${day ? "" : ", по суткам от 6:00 до 6:00"}`;
@@ -555,7 +555,11 @@ function draw(d: AdminData) {
     ),
   );
   const plots = $("machine-plots");
-  const plot = (id: string, title: string, p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names">) => {
+  const plot = (
+    id: string,
+    title: string,
+    p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names" | "open" | "whole">,
+  ) => {
     const box = chart(id);
     if (!box.root.isConnected) plots.append(make("div", "", "", make("h3", "", title), box.root));
     box.set({ ...x, ...p });

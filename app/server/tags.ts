@@ -1,6 +1,6 @@
 /** Ссылки с метками: какие хозяин завёл и сколько чужих меток пускаем в счёт. */
 import { keyOf, parse, REST, STEPS, type Tag } from "../tags.ts";
-import { dayOf, type Pulse, pulse, SPAN } from "./pulse.ts";
+import { DAY, dayOf, type Pulse, pulse, SPAN } from "./pulse.ts";
 
 /** Ссылка из списка хозяина. name: название кампании так, как он его написал */
 export type Link = { tag: string; name: string; at: number };
@@ -66,10 +66,13 @@ export class Tags {
     return key;
   }
 
-  /** Числа по меткам за срок, дни внутри */
+  /** Числа по меткам за срок и линия по суткам: за сутки линии нет, поэтому она не короче двух недель */
   report(from: number) {
+    const today = dayOf(this.clock());
+    const start = Math.min(from, today - 13 * DAY);
+    const starts = Array.from({ length: Math.round((today - start) / DAY) + 1 }, (_, i) => start + i * DAY);
     const found = new Map<string, Map<number, number[]>>();
-    for (const r of this.pulse.read(SPAN.day, from, "tag:")) {
+    for (const r of this.pulse.read(SPAN.day, start, "tag:")) {
       const { step, key } = split(r.name);
       const i = (STEPS as readonly string[]).indexOf(step);
       if (i < 0) continue;
@@ -80,13 +83,18 @@ export class Tags {
       row[i]! += r.sum;
     }
     const line = (key: string) => {
-      const days = [...(found.get(key) ?? [])].sort((a, b) => b[0] - a[0]);
-      return { tag: key, sum: STEPS.map((_, i) => days.reduce((s, [, row]) => s + row[i]!, 0)), days };
+      const days = found.get(key);
+      const sum = STEPS.map((_, i) => starts.reduce((s, t) => s + (t >= from ? (days?.get(t)?.[i] ?? 0) : 0), 0));
+      return { tag: key, sum, days: starts.map((t) => days?.get(t) ?? [0, 0, 0, 0]) };
     };
-    const strangers = [...found.keys()].filter((k) => !this.list.has(k)).map(line);
+    const strangers = [...found.keys()]
+      .filter((k) => !this.list.has(k))
+      .map(line)
+      .filter((x) => x.sum.some(Boolean));
     const weight = (x: { sum: number[] }) => x.sum.reduce((a, b) => a + b, 0);
     strangers.sort((a, b) => weight(b) - weight(a) || (a.tag < b.tag ? -1 : 1));
     return {
+      starts,
       own: this.all().map((x) => ({ ...line(x.tag), name: x.name })),
       others: strangers.slice(0, 30),
       hidden: Math.max(0, strangers.length - 30),

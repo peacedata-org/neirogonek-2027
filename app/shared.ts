@@ -218,8 +218,8 @@ export type Lines = (number | null)[];
 export type Named = [name: string, n: number];
 type Service = { ok: number; bad: number; ms: number | null; streak: number };
 /** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
-/** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, свежие первыми */
-export type TagLine = { tag: string; sum: number[]; days: [number, number[]][] };
+/** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, начала суток в links.starts */
+export type TagLine = { tag: string; sum: number[]; days: number[][] };
 export type AdminData = {
   now: number;
   started: number;
@@ -259,7 +259,7 @@ export type AdminData = {
   tour: Named[];
   asks: number;
   /** Ссылки хозяина, чужие метки и сколько чужих не поместилось */
-  links: { own: (TagLine & { name: string })[]; others: TagLine[]; hidden: number };
+  links: { starts: number[]; own: (TagLine & { name: string })[]; others: TagLine[]; hidden: number };
   machine: {
     cpu: number | null;
     memory: number | null;

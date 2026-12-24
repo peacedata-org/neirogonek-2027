@@ -1,5 +1,5 @@
 /** Что видят поисковики. В поиске нужны лендинг и справка: эфир и пульт без гостя пустые. */
-const SITE = "https://neirogonek.dorblustudio.ru";
+import { SITE } from "../tags.ts";
 
 /** Ключ IndexNow открытый: по нему Яндекс и Bing проверяют, что о новой странице сообщили мы */
 const INDEXNOW = "aeac03027cecc7f2cf606a2d9f5f86d7";
