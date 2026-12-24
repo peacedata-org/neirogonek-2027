@@ -56,7 +56,9 @@ async function evening(port: number, name: string, deaf = false) {
     await page.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play as (this: HTMLMediaElement) => Promise<void>;
       HTMLMediaElement.prototype.play = function () {
-        return this.tagName === "AUDIO" ? Promise.reject(new DOMException("нельзя", "NotAllowedError")) : play.call(this);
+        return this.tagName === "AUDIO"
+          ? Promise.reject(new DOMException("нельзя", "NotAllowedError"))
+          : play.call(this);
       };
     });
   await page.goto(`http://127.0.0.1:${port}/tv?new`);

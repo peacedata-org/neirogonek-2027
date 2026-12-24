@@ -62,6 +62,35 @@ function found() {
   document.body.classList.remove("blink");
 }
 
+/** Телевизор не показывает эфир: страницу закрыли или погас экран. Перезагрузка и выкладка укладываются в эти мс, о них молчим.
+ *  Пульт только что открыли: ждать, что телевизор моргнул, почти незачем */
+const AWAY = 15_000;
+const AWAY_FIRST = 4000;
+let noTv = false;
+let leaving: ReturnType<typeof setTimeout> | undefined;
+function drawAway(p: View, old: View | null) {
+  if (p.tvs) {
+    noTv = false;
+    clearTimeout(leaving);
+    leaving = undefined;
+  } else if (!noTv)
+    leaving ??= setTimeout(
+      () => {
+        noTv = true;
+        if (S) show(S);
+      },
+      old ? AWAY : AWAY_FIRST,
+    );
+  // «На ТВ» смотрят обычный канал, страница и должна быть закрыта. Эфир на этом же телефоне следит за собой сам
+  $("away").hidden = !noTv || solo || demo || (p.on && p.mode === "tv");
+  if ($("away").hidden) return;
+  const code = p.code
+    ? ` Другой телевизор попросит код ${p.code.slice(0, 3)} ${p.code.slice(3)} и пароль ${p.pin}.`
+    : "";
+  const text = `Откройте на нём ${location.host}/tv, и ${p.on ? "эфир продолжится" : "можно начинать"}.${code}`;
+  if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
+}
+
 let post: ReturnType<typeof live> = () => false;
 /** Когда с этого телефона просили игру или передачу: её кнопки покажем сразу, на какой бы вкладке он ни был */
 let wished = 0;
@@ -457,7 +486,7 @@ let dragging = false;
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 function position() {
   if (!S) return 0;
-  const moving = S.on && !S.paused && S.mode !== "tv";
+  const moving = S.on && !S.paused && S.mode !== "tv" && S.tvs > 0;
   return Math.min(S.dur, S.pos + (moving ? (performance.now() - heard) / 1000 : 0));
 }
 /** Песня как поездка: сани едут по карте от начала клипа к концу. */
@@ -475,13 +504,15 @@ function drawTrip(t: number) {
     ? ["Сани поданы", "Ждём вас"]
     : S.mode === "tv"
       ? ["Вышли посмотреть ТВ", "Двигатель греется"]
-      : S.intro
-        ? ["Водитель рассказывает", "Слушаем"]
-        : S.paused
-          ? ["Стоим у ёлки", "Пауза"]
-          : left < 25
-            ? ["Почти приехали", `${Math.ceil(left)} с`]
-            : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
+      : noTv
+        ? ["Сани ждут телевизор", "Стоим"]
+        : S.intro
+          ? ["Водитель рассказывает", "Слушаем"]
+          : S.paused
+            ? ["Стоим у ёлки", "Пауза"]
+            : left < 25
+              ? ["Почти приехали", `${Math.ceil(left)} с`]
+              : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
   // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
   $("where").textContent = S.song.title;
   $("song").textContent = S.song.artist ? `${S.song.artist}. ${where}` : where!;
@@ -609,7 +640,7 @@ function drawList() {
     const note = document.createElement("small");
     title.textContent = song.title;
     const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
-    note.textContent = on ? "Сейчас играет" : prefix + song.artist;
+    note.textContent = on ? (noTv ? "Ждёт телевизор" : "Сейчас играет") : prefix + song.artist;
     main.append(title, note);
     const loved = p.loved.includes(song.id);
     const like = button(`${loved ? "Убрать сердечко" : "Поставить пораньше"}: ${song.title}`, () =>
@@ -699,6 +730,7 @@ const press = (selector: string, on: boolean) => all(selector).forEach((b) => (b
 /** На паузе пульт заперт: случайное касание ничего не перелистнёт. Остаются «Продолжить» и громкость */
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
 function status(p: View) {
+  if (!$("away").hidden) return "Телевизор не подключён";
   if (!p.on) return "Нажмите «Окей», чтобы начать";
   if (midnightOn(p)) return "Полночь, пульт отдыхает";
   if (p.mode === "tv") return "Эфир ждёт";
@@ -796,6 +828,7 @@ function toButtons(p: View, old: View | null) {
   const title = p.mode === "story" ? p.story?.title : (TILES.find((x) => x.game === now)?.name ?? "Вопросы о своих");
   invite(`Началось: ${title}`);
 }
+let listKey = "";
 function show(p: View) {
   const old = S;
   S = p;
@@ -805,11 +838,12 @@ function show(p: View) {
   if (p.on) $("resume").hidden = true;
   heard = performance.now();
   off();
+  drawAway(p, old);
   drawTime();
   put("now", 0, status(p));
   // В игре и в уроке музыка молчит: видно, что песня стоит и никуда не делась
   const quiet = p.mode === "tv" || p.mode === "game" || (p.mode === "story" && p.story?.name === "guide");
-  $("now").classList.toggle("waits", p.on && (p.paused || quiet));
+  $("now").classList.toggle("waits", p.on && (p.paused || quiet || !$("away").hidden));
   put("now", 1, name(p.song));
   put("now", 2, `Дальше: ${name(p.next[0]!)}`);
   if (!vol.matches(":active")) {
@@ -901,8 +935,11 @@ function show(p: View) {
   for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k](p.parts?.[k]);
   for (const b of all("#ask button:not(#whisper)")) (b as HTMLButtonElement).disabled = p.thinking;
   for (const b of all("[data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
-  const key = (v: View) => [v.song.id, v.q, v.up, v.loved, v.hist.length, v.asked?.length].join();
-  if (!old || key(old) !== key(p)) drawList();
+  const key = (v: View) => [v.song.id, v.q, v.up, v.loved, v.hist.length, v.asked?.length, noTv].join();
+  if (key(p) !== listKey) {
+    listKey = key(p);
+    drawList();
+  }
   phone?.show(p, old);
   // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия
   if (!old && sessionStorage.getItem("moved")) {
@@ -1236,6 +1273,9 @@ async function start() {
     },
     () => {
       if (!S) return;
+      // Что там с телевизором, без связи не узнать: отсчёт начнём заново, когда она вернётся
+      clearTimeout(leaving);
+      leaving = undefined;
       document.body.classList.add("blink");
       gone ??= setTimeout(lost, BLINK);
     },

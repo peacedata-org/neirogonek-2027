@@ -1594,6 +1594,23 @@ form.code input:first-child {
 #resume button {
   background: #fff;
 }
+/* Телевизор закрыли: спокойно говорим, как вернуть эфир */
+#away {
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: #fff3d9;
+  color: #21201f;
+  font-size: 15px;
+}
+#away b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+#away p {
+  overflow-wrap: anywhere;
+}
 .talk .g {
   padding: 0 10px 10px;
 }
