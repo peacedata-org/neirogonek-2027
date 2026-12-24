@@ -416,6 +416,18 @@ h1 {
 .pitch p {
   max-width: 42ch;
 }
+/* Площадка: логотип и имя не расходятся по строкам */
+.site {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.site svg {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.3em;
+  vertical-align: -0.25em;
+}
 .pitch .acts {
   align-items: center;
   gap: 18px;
@@ -1466,6 +1478,20 @@ footer img {
     --bar: 76px;
     padding-bottom: var(--bar);
   }
+  /* Здесь только занавес: пол сцены ниже среза, под текст не попадает. Низ тает в цвет программы */
+  body::before {
+    height: 1300px;
+    background-position: 50% 0;
+    background-size: auto 1700px;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0;
+    height: 220px;
+    background: linear-gradient(rgba(11, 82, 189, 0), var(--wine));
+  }
   body:not(.on) .remote {
     display: none;
   }
@@ -1612,9 +1638,6 @@ footer img {
   }
 }
 @media (max-width: 760px) {
-  body::before {
-    height: 1120px;
-  }
   body {
     font-size: 17px;
   }
