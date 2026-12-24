@@ -142,12 +142,11 @@ async function site() {
   await page.goto(`${base}/`);
   await page.locator("body.live").waitFor();
   const frame = page.frames().find((f) => f.url().endsWith("/remote"))!;
-  // Пульт появляется вместе с эфиром, поэтому первый шаг, «Начинаем эфир», уже сделан большой кнопкой
+  // Пульт появляется вместе с эфиром, его включили большой кнопкой
   await page.locator("#start").click();
   await frame.locator("#lesson.now").waitFor();
-  // Эфир включается сам, второе нажатие поставило бы его на паузу
-  await frame.locator("#lesson strong", { hasText: "Шаг 2" }).waitFor();
-  check("на лендинге шесть шагов, первый уже сделан", (await card(frame)) === "Шаг 2 из 6");
+  await page.locator("body.on").waitFor();
+  check("на лендинге пять шагов, эфир уже включён", (await card(frame)) === "Шаг 1 из 5");
   const path = await walk(page, frame, "site");
   if (process.env.STEPS) console.log(path.join("\n"));
   check(`сайт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Не нашли кнопку"));

@@ -1579,8 +1579,9 @@ footer img {
     border-radius: 0;
     padding: 0;
   }
+  /* Корпус и кнопки одно целое: внутренних углов нет, иначе в них просвечивает подложка */
   .remote .phone > div {
-    border-radius: 18px 18px 0 0;
+    border-radius: 0;
   }
 }
 @media (min-width: 1101px) and (max-width: 1280px),

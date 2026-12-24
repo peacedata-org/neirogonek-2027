@@ -883,7 +883,8 @@ function startTour(list = TOUR, whole = true) {
   learned.clear();
   tour = list.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
   // Проходят из «Ещё», когда эфир уже идёт, а кнопки «Включить эфир» больше нет
-  if (solo && S?.on) tour = tour.filter((x) => !x.at.startsWith("#start"));
+  // На лендинге эфир включили большой кнопкой ещё до пульта: считаем с песни
+  if (demo || (solo && S?.on)) tour = tour.filter((x) => !x.at.startsWith("#start"));
   legend = "";
   open(demo || S?.on ? "screen" : "home");
   lesson();
@@ -1076,6 +1077,8 @@ addEventListener("click", (e) => {
   if (!demo && legend && last && aim?.contains(e.target as Node)) setTimeout(learn, 1500, "");
 });
 if (demo) {
+  // Полоса прокрутки на пульте ни к чему: листают колесом и пальцем
+  document.documentElement.style.scrollbarWidth = "none";
   document.body.classList.add("demo");
   open("screen");
   const loud = document.createElement("button");
