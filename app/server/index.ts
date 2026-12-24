@@ -9,7 +9,7 @@ import { beat } from "./beat.ts";
 import { Brain } from "./brain.ts";
 import { kindOf } from "./device.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
-import { HELLOS } from "./hello.ts";
+import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
 import { borrowFrom, cleanLink, Links } from "./links.ts";
@@ -29,6 +29,7 @@ const DATA = process.env.SHOW_DATA ?? `${ROOT}/../data`;
 const DIST = process.env.SHOW_DIST ?? `${ROOT}/dist`;
 const PORT = Number(process.env.SHOW_PORT ?? 2028);
 
+opener.ready = existsSync(`${DATA}/opener.mp4`);
 const { songs, quiz } = await library(DATA);
 const list = songs.map(({ id, artist, title }) => ({ id, artist, title }));
 const secrets = Bun.file(`${DATA}/.env`);
@@ -257,6 +258,8 @@ const server = Bun.serve<Client>({
         headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
       });
     }
+    if (path === "/clip/opener")
+      return opener.ready ? video(`${DATA}/opener.mp4`, req.headers.get("range")) : fail(404);
     const toon = /^\/clip\/toon\.(\w+)$/.exec(path);
     if (toon) {
       const file = `${ROOT}/web/guide/${toon[1]}.mp4`;

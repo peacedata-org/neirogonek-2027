@@ -144,48 +144,39 @@ body {
   height: 100%;
 }
 .host {
-  left: 68.125rem;
-  top: 14.125rem;
-  width: 23.8rem;
-  height: 30.1rem;
+  left: 73.246rem;
+  top: 21.991rem;
+  width: 20.468rem;
+  height: 25.886rem;
   overflow: visible;
   transform-origin: 50% 100%;
 }
 .desk {
-  left: 62.5rem;
-  top: 35rem;
-  width: 37.5rem;
-  height: 21.25rem;
+  left: 68.409rem;
+  top: 39.944rem;
+  width: 32.25rem;
+  height: 18.275rem;
 }
 .lights {
-  left: 2.5rem;
-  top: 19.375rem;
-  width: 12.5rem;
-  height: 25rem;
+  left: 0.015rem;
+  top: 13.106rem;
+  width: 18.865rem;
+  height: 40.425rem;
 }
 .lights.a,
 .tw .lights.b {
-  opacity: 0.35;
+  opacity: 0;
 }
 .tw .lights.a {
   opacity: 1;
 }
 /* Снег: готовая картинка с хлопьями едет вниз. 15 шагов в секунду: чаще глаз не видит, а телевизор греется */
 #snow {
-  left: 65.6rem;
-  top: 9.9rem;
-  width: 28.8rem;
-  height: 25.5rem;
+  left: 90.58rem;
+  top: 7.03rem;
+  width: 9.42rem;
+  height: 31.5rem;
   overflow: hidden;
-}
-#snow::after {
-  content: "";
-  position: absolute;
-  left: 14.05rem;
-  top: 0;
-  width: 0.72rem;
-  height: 100%;
-  background: #e8d6b0;
 }
 #snow i {
   position: absolute;
@@ -369,7 +360,7 @@ body {
   height: 100%;
   background: #000;
   transform-origin: 0 0;
-  transform: translate(18.62rem, 6.55rem) scale(0.4476);
+  transform: translate(12.118rem, 2.46rem) scale(0.7088);
   /* Уезжает поверх студии и только потом встаёт на своё место в ней */
   transition:
     transform 0.9s cubic-bezier(0.45, 0, 0.25, 1),
@@ -389,10 +380,23 @@ body {
 .desk {
   z-index: 2;
 }
+/* Ёлка и гости стоят перед телевизором. В меню и играх уходят за текст */
+.front {
+  z-index: 2;
+  pointer-events: none; /* под ними кнопки доски */
+}
+.near,
+.lights {
+  z-index: 3;
+}
+.bg .front,
+.bg .lights {
+  z-index: 0;
+}
 .bg #set {
   display: block;
 }
-.bg .wnd,
+.bg .bigtv,
 .bg #snow,
 .covered .scene,
 .covered #snow,
@@ -406,13 +410,12 @@ body {
   transform: translate(66rem, 12.4rem) scale(0.284);
 }
 #board {
-  left: 18.62%;
-  top: 11.55%;
-  width: 44.76%;
-  height: 45.56%;
-  border-radius: 1rem;
+  left: 12.093%;
+  top: 4.329%;
+  width: 70.929%;
+  height: 70.967%;
   overflow: hidden;
-  z-index: 2;
+  z-index: 1;
   display: none;
 }
 #board.on {
@@ -444,6 +447,126 @@ body {
   transform: none;
   z-index: 4;
   transition-delay: 0s;
+}
+/* Опенинг идёт на весь экран поверх студии и без разгона уступает ей место */
+.opener #clip {
+  transform: none;
+  z-index: 11;
+  transition: none;
+}
+.wait #clip {
+  transition: none;
+}
+/* Логотип и часы в опенинге те же, что в эфире: телевизор включился, канал уже идёт */
+.opener #logo,
+.opener #clock {
+  z-index: 12;
+}
+/* Телевизор включается: в темноте вспыхивает полоска и раскрывается в картинку. Двигаем только целые слои */
+#power {
+  display: none;
+  inset: 0;
+  z-index: 13;
+  overflow: hidden;
+}
+.power #power {
+  display: block;
+}
+#power i,
+#power b {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+#power i {
+  top: -1%;
+  height: 51.5%;
+  background: #000;
+}
+#power i + i {
+  top: 50%;
+}
+#power b {
+  top: 0;
+  height: 100%;
+  background: #eaf4ff;
+  transform: scale(0, 0.008);
+}
+.lit #power i {
+  animation: up 0.3s 0.225s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+}
+.lit #power i + i {
+  animation-name: down;
+}
+.lit #power b {
+  animation: lit 0.75s linear forwards;
+}
+@keyframes up {
+  to {
+    transform: translateY(-101%);
+  }
+}
+@keyframes down {
+  to {
+    transform: translateY(101%);
+  }
+}
+@keyframes lit {
+  0% {
+    transform: scale(0, 0.008);
+  }
+  22% {
+    transform: scale(0.96, 0.008);
+  }
+  30% {
+    transform: scale(1, 0.012);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1); /* вместе с чёрными створками */
+  }
+  70% {
+    transform: none;
+    opacity: 0.75;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+/* Пока клип вечера не пошёл, на экране студии стоит то же, что в последнем кадре опенинга */
+#still {
+  display: none;
+  left: 12.093rem;
+  top: 2.435rem;
+  width: 70.929rem;
+  height: 39.919rem;
+  place-content: center;
+  justify-items: center;
+  border-radius: 1rem;
+  font-size: 2.54rem;
+  font-weight: 700;
+  line-height: 1.1;
+  background: radial-gradient(circle at 50% 42%, #2f66b5, #12305f 45%, #061127);
+}
+.wait #still {
+  display: grid;
+}
+#still svg {
+  width: 11.6rem;
+  margin-bottom: 0.9rem;
+}
+#still small {
+  margin-top: 0.3rem;
+  font-size: 1.1rem;
+  font-weight: 400;
+  color: var(--gold);
+}
+/* Слева доску прикрывает ёлка: код от неё отодвинут, иначе телефон его не прочтёт */
+#board #hello {
+  padding-left: 6.5rem;
+}
+.bg .ball,
+.bg #still {
+  display: none;
 }
 /* У Сони свой телевизор: клип стоит точно в его экране */
 [data-m="rest"] #clip {
@@ -663,7 +786,7 @@ body {
 }
 #sub span {
   background: #050a16;
-  padding: 0.35rem 1.1rem;
+  padding: 0.42rem 1.1rem;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   border-radius: 0.4rem;
@@ -963,7 +1086,13 @@ body {
   z-index: 4;
 }
 [data-m="rest"] #snow::after {
+  content: "";
+  position: absolute;
   left: 9.15rem;
+  top: 0;
+  width: 0.72rem;
+  height: 100%;
+  background: #e8d6b0;
 }
 #live {
   background: #050a16b8;
@@ -1263,6 +1392,7 @@ body {
 }
 /* Подсказка плеера: что будет от второго нажатия, куда перемотали */
 #hud {
+  pointer-events: none;
   left: 50%;
   top: 41%;
   transform: translateX(-50%);
@@ -1619,7 +1749,7 @@ body {
   z-index: 12;
   padding: 0.6rem;
   border-radius: 3rem;
-  background: #050a16d9;
+  background: #050a16;
   font-size: 1.6rem;
   white-space: nowrap;
 }
@@ -1645,9 +1775,9 @@ body {
 #enter {
   display: none;
   left: 39%;
-  top: 40.6rem;
+  top: 45.2rem;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
   font-size: 1.8rem;
   white-space: nowrap;
 }

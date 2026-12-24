@@ -1,0 +1,286 @@
+/** Опенинг: кино въезжает в студию, за спиной Аркадия уже идёт клип вечера, потом клип вылетает на весь экран.
+ *  Клипы рисует сама, data/ не нужна. Запуск: bun run build && bun test/opener.e2e.ts [папка для снимков] [свой opener.mp4]
+ *  Порты 2150–2153. CHROME: путь к браузеру, если Chrome не установлен */
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium, type Page } from "playwright-core";
+import type { FromServer, View } from "../shared.ts";
+
+const [shots, own] = process.argv.slice(2);
+if (shots) mkdirSync(shots, { recursive: true });
+const dir = mkdtempSync(`${tmpdir()}/opener-`);
+let failed = 0;
+function check(what: string, ok: boolean, more: unknown = "") {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what, ok ? "" : JSON.stringify(more));
+}
+const ffmpeg = async (args: string) => {
+  const code = await Bun.spawn(["ffmpeg", "-v", "error", "-y", ...args.split(" ")]).exited;
+  if (code) throw new Error(`ffmpeg: ${args}`);
+};
+const h264 = "-c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -movflags +faststart";
+const page = await Bun.file(`${import.meta.dir}/../../tools/playlist/index.html`).text();
+const { state } = (await Bun.file(`${import.meta.dir}/../../tools/playlist/playlist.json`).json()) as {
+  state: { votes: Record<string, string>; alt: Record<string, number> };
+};
+type Row = { id: string; videos?: { id: string }[] };
+const rows = (JSON.parse(page.split("const SONGS=")[1]!.split(";\n")[0]!) as Row[])
+  .filter((s) => /must|yes/.test(state.votes[s.id] ?? "") && s.videos?.length)
+  .slice(0, 6)
+  .map((s) => s.videos![(state.alt[s.id] ?? 0) % s.videos!.length]!.id);
+mkdirSync(`${dir}/clips`);
+await Promise.all([
+  ffmpeg(`-f lavfi -i testsrc2=s=854x480:r=25:d=60 -f lavfi -i sine=f=330:d=60 ${h264} ${dir}/clip.mp4`),
+  own
+    ? copyFileSync(own, `${dir}/opener.mp4`)
+    : ffmpeg(`-f lavfi -i color=c=orange:s=854x480:r=25:d=4 -f lavfi -i sine=f=440:d=4 ${h264} ${dir}/opener.mp4`),
+  ffmpeg(`-f lavfi -i sine=f=220:d=2 -b:a 64k ${dir}/voice.mp3`),
+]);
+const voice = Bun.serve({ port: 2153, hostname: "127.0.0.1", fetch: () => new Response(Bun.file(`${dir}/voice.mp3`)) });
+
+/** Сервер со своими клипами и своим опенингом: настоящим, битым или никаким */
+async function serve(port: number, kind: "good" | "broken" | "none") {
+  const data = `${dir}/${kind}`;
+  for (const f of ["clips", "karaoke", "phrases"]) mkdirSync(`${data}/${f}`, { recursive: true });
+  for (const id of rows) copyFileSync(`${dir}/clip.mp4`, `${data}/clips/${id}.mp4`);
+  if (kind === "good") copyFileSync(`${dir}/opener.mp4`, `${data}/opener.mp4`);
+  if (kind === "broken") await Bun.write(`${data}/opener.mp4`, "не кино");
+  const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(port), VOICE_URL: "http://127.0.0.1:2153" };
+  const p = Bun.spawn(["bun", "server/index.ts"], {
+    cwd: `${import.meta.dir}/..`,
+    env,
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${port}/`).catch(() => null)); i++) await Bun.sleep(100);
+  return p;
+}
+const servers = await Promise.all([serve(2150, "good"), serve(2151, "broken"), serve(2152, "none")]);
+const launch = (policy: string) =>
+  chromium.launch({
+    ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
+    args: ["--no-proxy-server", "--mute-audio", `--autoplay-policy=${policy}`],
+  });
+const [free, strict] = await Promise.all([
+  launch("no-user-gesture-required"),
+  launch("document-user-activation-required"),
+]);
+
+type Mark = {
+  t: number;
+  opener: boolean;
+  ident: boolean;
+  m: string;
+  talk: boolean;
+  src: string;
+  on: boolean;
+  at: number;
+  left: number;
+  power: boolean;
+  muted: boolean;
+  warn: boolean;
+};
+async function open(port: number, browser = free) {
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const errors: string[] = [];
+  tv.on("pageerror", (e) => errors.push(e.message));
+  await tv.addInitScript(() => {
+    const log: unknown[] = [];
+    Object.assign(window, { log });
+    setInterval(() => {
+      const tv = document.getElementById("tv");
+      const v = document.querySelector("video");
+      if (!tv || !v) return;
+      const has = (c: string) => tv.classList.contains(c);
+      const src = v.src.includes("opener") ? "opener" : v.src ? "clip" : "";
+      const on = (id: string) => document.getElementById(id)!.classList.contains("on");
+      log.push({
+        t: Math.round(performance.now()),
+        opener: has("opener"),
+        ident: on("ident"),
+        m: tv.dataset.m,
+        talk: has("talk"),
+        src,
+        on: !v.paused && v.readyState > 2,
+        at: v.currentTime,
+        left: v.duration - v.currentTime,
+        power: has("power"),
+        muted: v.muted,
+        warn: on("warn"),
+      });
+    }, 40);
+  });
+  const cdp = await tv.context().newCDPSession(tv);
+  // evaluate у Playwright считается нажатием и разрешает звук, поэтому спрашиваем через CDP
+  const ask = async (expression: string) =>
+    String((await cdp.send("Runtime.evaluate", { expression })).result.value ?? "");
+  const log = async () => JSON.parse(await ask("JSON.stringify(log)")) as Mark[];
+  const until = async (what: (x: Mark) => boolean, ms = 40_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(80))
+      if (what((await log()).at(-1)!)) return true;
+    return false;
+  };
+  const shot = async (name: string) => {
+    if (shots)
+      await Bun.write(`${shots}/${name}.png`, Buffer.from((await cdp.send("Page.captureScreenshot")).data, "base64"));
+  };
+  await tv.goto(`http://127.0.0.1:${port}/tv?new`);
+  await Bun.sleep(1200);
+  /** Телефон рядом: команды без нажатий на телевизоре */
+  const phone = async () => {
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}/live?me=openertestphone1&room=${await ask("localStorage.getItem('room')")}`,
+    );
+    const seen: { view?: View } = {};
+    ws.onmessage = (e) => {
+      const m = JSON.parse(String(e.data)) as FromServer;
+      if (m.type === "state") seen.view = m;
+    };
+    await new Promise((ok) => (ws.onopen = ok));
+    return { send: (a: string, x?: unknown) => ws.send(JSON.stringify({ do: { a, x } })), seen };
+  };
+  return { tv, errors, log, until, shot, ask, phone };
+}
+const press = (tv: Page, key = "Enter") => tv.keyboard.press(key);
+
+async function whole() {
+  const { tv, errors, log, until, shot, phone } = await open(2150);
+  const p = await phone();
+  check("опенинг загружен ещё до начала", (await log()).at(-1)!.src === "opener" && !(await log()).at(-1)!.on);
+  await press(tv);
+  check("пошёл на весь экран", await until((x) => x.opener && x.on && x.at > 0.3));
+  check("видео одно", (await tv.locator("video").count()) === 1);
+  const box = await tv.locator("#clip").boundingBox();
+  check("занимает весь кадр", !!box && box.width > 1279 && box.height > 719, box);
+  check("телевизор включается", !!(await log()).find((x) => x.power));
+  check("включился меньше чем за секунду", await until((x) => !x.power, 1500));
+  check(
+    "логотип и часы поверх кино",
+    await tv.evaluate(() =>
+      ["logo", "clock"].every((id) => {
+        const s = getComputedStyle(document.getElementById(id)!);
+        return (
+          s.opacity === "1" && Number(s.zIndex) > Number(getComputedStyle(document.getElementById("clip")!).zIndex)
+        );
+      }),
+    ),
+  );
+  if (own) await until((x) => x.opener && x.left < 0.35);
+  await shot("1-last-frame");
+  check("кончился студией", await until((x) => !x.opener && x.m === "studio"));
+  await shot("2-studio");
+  check("Аркадий заговорил", await until((x) => x.talk));
+  await shot("3-talk");
+  const said = p.seen.view!.say;
+  check(
+    "приветствие переходит в подводку к этой песне",
+    !!said && said.includes(`Встречайте: ${p.seen.view!.song.artist}`),
+    said,
+  );
+  check("клип вылетел на весь экран", await until((x) => x.m === "clip"));
+  await Bun.sleep(1300);
+  await shot("4-clip");
+  const all = await log();
+  const end = all.findIndex((x, i) => i > 0 && all[i - 1]!.opener && !x.opener);
+  const talk = all.findIndex((x) => x.talk);
+  const clip = all.findIndex((x, i) => i >= end && x.src === "clip" && x.on);
+  check("клип играет раньше, чем слово Аркадия", clip > 0 && clip < talk && all[talk]!.on && all[talk]!.src === "clip");
+  const [gap, wait] = [all[clip]!.t - all[end]!.t, all[talk]!.t - all[end]!.t];
+  console.log(`     от конца кино до клипа ${gap} мс, до голоса ${wait} мс`);
+  check("передача быстрая", gap < 700 && wait < 1500, { gap, wait });
+  check("старой заставки нет", !all.some((x) => x.ident));
+  check(
+    "клип под голосом не останавливался",
+    all.slice(clip + 2).every((x) => x.on),
+  );
+  check("ошибок нет", !errors.length, errors);
+}
+async function skip() {
+  const { tv, log, until } = await open(2150);
+  await press(tv);
+  await until((x) => x.opener && x.at > 0.5);
+  await press(tv, "+");
+  await Bun.sleep(200);
+  check("громкость опенинг не обрывает", (await log()).at(-1)!.opener);
+  await press(tv);
+  check(
+    "ОК пропускает, вечер идёт",
+    (await until((x) => !x.opener && x.src === "clip" && x.on, 3000)) && (await until((x) => x.talk, 4000)),
+  );
+}
+async function menu() {
+  const { tv, until, phone } = await open(2150);
+  const p = await phone();
+  await press(tv);
+  await until((x) => x.opener && x.at > 0.3);
+  p.send("menu");
+  check(
+    "меню с телефона важнее опенинга",
+    await until((x) => !x.opener && x.m === "menu" && x.src === "clip" && x.on, 4000),
+  );
+}
+async function mute() {
+  const { tv, log, until, phone } = await open(2150, strict);
+  (await phone()).send("ok");
+  check(
+    "включили с телефона: кино идёт немым и просит ОК",
+    await until((x) => x.opener && x.on && x.muted && x.warn, 5000),
+    (await log()).at(-1),
+  );
+  await press(tv);
+  check(
+    "ОК включает звук и не пропускает",
+    await until((x) => x.opener && x.on && !x.muted && !x.warn, 2000),
+    (await log()).at(-1),
+  );
+}
+async function landing() {
+  const page = await (await free.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/clip/opener") && asked.push(r.url()));
+  await page.goto("http://127.0.0.1:2150/");
+  await Bun.sleep(2500);
+  check("лендинг: до «Включить эфир» опенинг не качаем", !asked.length);
+  await page.locator("#start").click();
+  const tv = page.frameLocator('iframe[title="Телевизор"]').locator("#tv");
+  const has = (c: string, ms: number) =>
+    tv
+      .and(page.frameLocator('iframe[title="Телевизор"]').locator(c))
+      .waitFor({ timeout: ms })
+      .then(
+        () => true,
+        () => false,
+      );
+  check("лендинг: опенинг пошёл", await has(".opener", 8000));
+  if (shots) await page.screenshot({ path: `${shots}/5-landing.png` });
+  check("лендинг: после него говорит Аркадий", await has(".talk:not(.opener)", 32_000));
+  if (shots) await page.screenshot({ path: `${shots}/6-landing-talk.png` });
+}
+async function fallback(port: number, name: string) {
+  const { tv, errors, log, until } = await open(port);
+  await press(tv);
+  check(`${name}: обычная заставка`, await until((x) => x.ident && !x.opener, 3000), (await log()).at(-1));
+  check(
+    `${name}: вечер идёт`,
+    (await until((x) => x.talk && x.src === "clip" && x.on, 9000)) && !errors.length,
+    errors,
+  );
+}
+try {
+  await Promise.all([
+    whole(),
+    skip(),
+    menu(),
+    mute(),
+    landing(),
+    fallback(2151, "битый файл"),
+    fallback(2152, "файла нет"),
+  ]);
+} finally {
+  await Promise.all([free.close(), strict.close()]);
+  for (const s of servers) s.kill();
+  await voice.stop(true);
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log(failed ? `Не прошло: ${failed}` : "Всё хорошо");
+process.exit(failed ? 1 : 0);

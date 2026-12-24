@@ -144,6 +144,8 @@ export type View = State & {
   voice: string | null;
   /** Аркадий придумывает ответ */
   thinking: boolean;
+  /** Есть опенинг: вечер открывается им, а не заставкой */
+  opener: boolean;
   /** Приходит только пультам */
   facts?: Fact[];
   own?: Own[];

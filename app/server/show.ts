@@ -1,5 +1,5 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
-import { HELLOS } from "./hello.ts";
+import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
@@ -234,7 +234,7 @@ export class Show {
     return this.at(this.s.i);
   }
 
-  view(): Omit<View, "remotes" | "tvs" | "home" | "voice" | "thinking" | "facts"> {
+  view(): Omit<View, "remotes" | "tvs" | "home" | "voice" | "thinking" | "facts" | "opener"> {
     const {
       prev: _p,
       since: _s,
@@ -607,7 +607,7 @@ export class Show {
       case "ok": {
         if (!s.on) {
           this.go("clip");
-          this.say(HELLOS[Math.floor(this.random() * HELLOS.length)]!);
+          this.say(opener.ready ? entrance(this.cur) : HELLOS[Math.floor(this.random() * HELLOS.length)]!);
           return true;
         }
         if (s.mode === "game") return this.inGame(a);

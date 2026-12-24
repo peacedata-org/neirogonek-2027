@@ -30,6 +30,13 @@ let cue = "";
 /** Идёт заставка, музыка ждёт */
 let ident = false;
 const IDENT = 3800;
+/** Опенинг стоит в том же видео, что и клипы: на слабом телевизоре второго декодера нет.
+ *  armed: загружен и ждёт начала вечера, on: идёт */
+let opening: "" | "armed" | "on" = "";
+/** Опенинг не открылся, больше не пробуем */
+let spoiled = false;
+/** Что Аркадий скажет, когда опенинг доедет до студии и за спиной пойдёт клип */
+let entrance: (() => void) | null = null;
 /** За сколько секунд до конца песни вступает Аркадий */
 const EARLY = 8;
 /** Номер песни, под конец которой он заговорил: пока она идёт, показываем, что дальше */
@@ -222,6 +229,7 @@ function write(e: Element, text: string) {
 const ASK_SOUND = pc
   ? "Нажмите на экран, чтобы включить звук"
   : "Чтобы включить звук, нажмите на пульте телевизора стрелку, потом ОК";
+const ASK_TAP = "Нажмите на телевизор, чтобы включить звук";
 function warn(text = "") {
   $("warn").textContent = text;
   $("warn").classList.toggle("on", !!text);
@@ -251,6 +259,7 @@ const piece = (): Media | null => {
 /** В играх эфир молчит, чтобы думалось. Звучат только отрывки, которые нужны самому вопросу */
 const silence = () => !!S && !eve.scene && !piece() && (lesson() || (S.mode === "game" && !!S.game));
 const target = () => {
+  if (opening) return master();
   if (leaving) return Math.min(0.01, master());
   if (moment.on) return Math.min(0.01, master());
   const p = piece();
@@ -282,6 +291,7 @@ const eve = makeEve(tv, {
 });
 
 function finish() {
+  if (opening) return closeOpener();
   if (loaded < 0) return;
   // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
   if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
@@ -325,7 +335,8 @@ video.onended = finish;
 video.onseeked = video.onloadedmetadata = report;
 video.onplaying = () => {
   failures = 0;
-  if (!demo && blocked && video.muted) return; // идёт без звука: просьба остаётся на экране
+  if (!opening) tv.classList.remove("wait");
+  if ((opening || (!demo && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
   const m = piece();
   if (demo && !(m && m.mute)) video.muted = false;
@@ -334,6 +345,7 @@ video.onplaying = () => {
 /** Какой отрывок уже перезапускали после сбоя */
 let retried = "";
 video.onerror = () => {
+  if (opening) return noOpener();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
   if (retried !== cue) {
     const was = (retried = cue);
@@ -364,6 +376,7 @@ function nearEnd() {
 }
 
 function run() {
+  if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
   if (moment.on) return; // песня стихает и замирает сама, в step()
   if (eve.scene && eve.scene !== "film") return; // и здесь тоже
   if (S?.on && S.mode === "tv" && !S.paused && !video.paused) return; // тоже стихает сама
@@ -381,7 +394,7 @@ function run() {
       // На лендинге картинка важнее: идём без звука, пока гость не нажмёт на телевизор
       video.muted = true;
       run();
-      return warn("Нажмите на телевизор, чтобы включить звук");
+      return warn(ASK_TAP);
     }
     if (!inPhone) warn(ASK_SOUND);
   });
@@ -400,6 +413,7 @@ function open(clip: string) {
 }
 /** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть. */
 function change() {
+  if (opening) return; // песня встанет, когда он кончится
   const now = cue;
   leaving = loaded > 0 && !piece() && !video.paused && !video.ended && video.volume > 0.03;
   if (!leaving) return void load(S!);
@@ -480,6 +494,7 @@ function duck(on: boolean) {
 }
 /** Замолчать и вернуть клип с музыкой. */
 function hush() {
+  entrance = null;
   clearTimeout(talking);
   frozen = false;
   voice.pause();
@@ -535,14 +550,16 @@ function say(p: View) {
   setStage();
   if (file) voice.src = `/voice/${file}`;
   // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
+  const start = () => {
+    write(child("sub", 0), text);
+    tv.classList.add("talk");
+    if (!file) talking = setTimeout(finishTalk, 1800 + text.length * 60);
+    else if (S && S.paused) frozen = true;
+    else speak();
+  };
+  if (opening) return void (entrance = start);
   talking = setTimeout(
-    () => {
-      write(child("sub", 0), text);
-      tv.classList.add("talk");
-      if (!file) talking = setTimeout(finishTalk, 1800 + text.length * 60);
-      else if (S && S.paused) frozen = true;
-      else speak();
-    },
+    start,
     ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
   );
 }
@@ -605,6 +622,87 @@ function playIdent() {
     hint = !!S && !S.remotes;
     if (!aside) showHint();
   }, IDENT);
+}
+
+/** Опенинг кончается кадром нашей студии, дальше она живая: в телевизоре уже идёт клип вечера, Аркадий здоровается,
+ *  и клип сам вылетает на весь экран. Телефону хватает заставки. */
+function armOpener() {
+  if (opening || spoiled || inPhone) return;
+  opening = "armed";
+  loaded = 0;
+  if (!demo) video.src = "/clip/opener"; // на лендинге многие так и не нажмут «Начать»: качаем только после
+}
+function playOpener() {
+  opening = "on";
+  if (demo) video.src = "/clip/opener";
+  tv.classList.add("opener", "wait", "power");
+  tillUntil = Date.now() + 13_000;
+  // Темно, пока кино не тронулось: вспышка и первый кадр приходят вместе
+  video.addEventListener("playing", lightUp, { once: true });
+  video.volume = master();
+  roll();
+  // Интернет не тянет: лучше заставка, чем чёрный экран
+  setTimeout(() => opening === "on" && video.currentTime < 0.2 && noOpener(), 6000);
+}
+/** Пускает кино. Вечер включили с телефона, а телевизор ждёт нажатия: идёт немым, ОК включит звук */
+function roll() {
+  video.play().catch((e: Error) => {
+    if (opening !== "on" || e.name === "AbortError") return;
+    if (e.name !== "NotAllowedError") return noOpener();
+    blocked = video.muted = true;
+    warn(demo ? ASK_TAP : ASK_SOUND);
+    video.play().catch(noOpener);
+  });
+}
+/** Телевизор включается: щелчок, полоска, картинка. Сама анимация в tv.css */
+function lightUp() {
+  if (opening !== "on") return;
+  tv.classList.add("lit");
+  if (!video.muted) sound("power", master());
+  setTimeout(() => tv.classList.remove("power", "lit"), 800);
+}
+/** Освобождает видео. Песню поставит тот, кто позвал */
+function dropOpener() {
+  opening = "";
+  cue = "";
+  video.removeEventListener("playing", lightUp);
+  tv.classList.remove("opener", "power", "lit");
+}
+function closeOpener() {
+  if (opening !== "on") return;
+  dropOpener();
+  cue = `song${S!.n}`;
+  void load(S!);
+  run();
+  enter();
+}
+/** Клип за спиной пошёл, теперь слово Аркадию. Не пошёл за три секунды: говорит без него */
+function enter() {
+  const start = entrance;
+  entrance = null;
+  if (!start) return;
+  clearTimeout(talking);
+  const patience = (talking = setTimeout(start, 3000));
+  const go = () => {
+    if (talking !== patience) return;
+    clearTimeout(talking);
+    talking = setTimeout(start, 350);
+  };
+  video.addEventListener("playing", go, { once: true });
+}
+function noOpener() {
+  const was = opening;
+  spoiled = true;
+  dropOpener();
+  tv.classList.remove("wait");
+  if (!S) return;
+  if (was === "on") playIdent();
+  cue = `song${S.n}`;
+  void load(S);
+  run();
+  const start = entrance;
+  entrance = null;
+  if (start) talking = setTimeout(start, IDENT + 300);
 }
 
 let hideVolume: ReturnType<typeof setTimeout> | undefined;
@@ -689,7 +787,10 @@ function show(p: View) {
   const night = eve.scene;
   eve.show(p);
   if (night !== eve.scene) gentleUntil = Date.now() + 4000;
-  if (eve.scene) return drawEve(p, old);
+  if (eve.scene) {
+    if (opening) dropOpener();
+    return drawEve(p, old);
+  }
   tv.dataset.eve = "";
   const g = p.mode === "game" ? p.game : null;
   const studio = p.mode === "studio";
@@ -702,11 +803,24 @@ function show(p: View) {
     "bg",
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
-  if (old && !old.on && p.on) playIdent();
+  if (!p.on && p.opener) armOpener();
+  if (old && !old.on && p.on) {
+    if (opening && p.mode === "clip") playOpener();
+    else {
+      if (opening) dropOpener();
+      playIdent();
+    }
+  } else if (opening === "on" && (p.mode !== "clip" || p.paused || !p.say || (old && old.n !== p.n))) {
+    // С пульта нажали что-то другое: кино уступает
+    dropOpener();
+    enter();
+  }
   stay();
   // На «На ТВ» музыка уходит за три секунды и так же мягко возвращается
   if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
-  const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn : p.intro);
+  // Пока идёт опенинг, готовую подводку к песне может сменить свежая
+  const rewritten = opening === "on" && !!old && (old.say !== p.say || old.voice !== p.voice);
+  const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn || rewritten : p.intro);
   if (speak) teaser = p.intro && old && old.n === p.n ? p.n : 0;
   const tease = p.intro && teaser === p.n && p.next.length > 0;
   const m = piece();
@@ -1014,6 +1128,8 @@ setInterval(second, 1000);
 // Запас качаем, когда текущему клипу уже хватает данных. На лендинге не нужен
 if (!demo)
   setInterval(() => {
+    // Пока идёт опенинг, первый клип вечера скачивается целиком: в студии он пойдёт сразу
+    if (opening === "on" && S && video.currentTime > 3 && video.readyState > 3) stock([], [S.song], true);
     if (S && S.on && !leaving && playing)
       stock(
         [playing, S.song.clip],
@@ -1131,7 +1247,7 @@ function unblock() {
   if (!blocked) return false;
   blocked = false;
   warn();
-  if (!demo) video.muted = !!piece()?.mute;
+  if (!demo || opening) video.muted = !opening && !!piece()?.mute;
   run();
   // Нажатие браузеру не подошло, и он остановил клип: снова пускаем без звука
   setTimeout(run, 150);
@@ -1237,6 +1353,12 @@ onkeydown = (e) => {
       if (chosen === "home") return ($("ways").firstElementChild as HTMLElement).click();
       return void act("qr");
     }
+  }
+  // Любая кнопка, кроме громкости, пропускает опенинг. Если звук ждал нажатия, первая его включает
+  if (opening === "on" && !/^(vp|vm|mute)$/.test(KEYS[e.key] ?? LETTERS[e.code] ?? "")) {
+    e.preventDefault();
+    if (!e.repeat && !unblock()) closeOpener();
+    return;
   }
   const wasBlocked = unblock();
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();

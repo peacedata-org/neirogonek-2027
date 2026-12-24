@@ -44,7 +44,7 @@ import {
 } from "./parts/midnight-plan.ts";
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
-import { TIRED } from "./hello.ts";
+import { entrance, opener, TIRED } from "./hello.ts";
 import { Show } from "./show.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
@@ -437,11 +437,13 @@ class Room {
       const before = this.show.script;
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
+      const wasOn = this.show.s.on;
       if (!command || !this.show.do(command)) return;
       this.watch.did(command);
       this.publish();
       void this.compose();
       this.rehearse();
+      if (!wasOn) void this.introduce();
       if (this.show.script !== before) void this.read();
     } else if ("tv" in m && m.tv && ws.data.tv) {
       const { pair, text, facts, news } = this.line;
@@ -793,6 +795,13 @@ class Room {
     this.lines = [...this.lines, text].slice(-5);
   }
 
+  /** Пока идёт опенинг, озвучивает приветствие с первой песней. */
+  private async introduce() {
+    const text = entrance(this.show.cur);
+    if (this.show.s.say !== text || this.voice.ready(text)) return;
+    if ((await this.voice.say(text)) && this.show.s.say === text) this.publish();
+  }
+
   private remember(list: string[]) {
     const fresh = list.filter((x) => x && !this.facts.some((f) => f.text === x));
     this.facts = [...this.facts, ...fresh.map((x) => ({ id: crypto.randomUUID(), text: x }))].slice(-FACTS);
@@ -927,7 +936,7 @@ class Room {
     const voice = say ? this.voice.ready(say) : null;
     const midnight = this.known ? this.eve() : undefined;
     this.eveSeen = JSON.stringify(midnight);
-    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking, midnight };
+    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking, midnight, opener: opener.ready };
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
