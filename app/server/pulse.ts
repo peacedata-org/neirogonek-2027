@@ -16,7 +16,9 @@ export type Span = (typeof SPAN)[keyof typeof SPAN];
 export type Cell = { sum: number; n: number; max: number };
 export type Row = Cell & { span: Span; at: number; name: string };
 /** Вечер помним, только чтобы не посчитать его дважды */
-export type Mark = { id: string; at: number; seen: number; kind: Kind; steps: string; minutes: number };
+export type Mark = { id: string; at: number; seen: number; kind: Kind; steps: string; minutes: number; tag?: string };
+/** Эти шаги считаем и по метке ссылки */
+const TAGGED = ["open", "on", "pair"];
 export type Store = {
   add(rows: Row[], marks: Mark[]): void;
   mark(id: string): Mark | null;
@@ -112,14 +114,31 @@ export class Pulse {
     mark.steps = `${mark.steps} ${step}`.trim();
     const steps = mark.steps.split(" ");
     if (!steps.includes("open")) return;
-    for (const x of step === "open" ? steps : [step])
+    for (const x of step === "open" ? steps : [step]) {
       this.spread(`way:${x}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
+      this.credit(mark, x);
+    }
+  });
+  private credit(mark: Mark, step: string) {
+    if (mark.tag && TAGGED.includes(step))
+      this.spread(`tag:${step}:${mark.tag}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.day]);
+  }
+  /** Вечер включили после перехода по ссылке. Метка одна, первая. since: когда по ней пришли;
+   *  вечер был открыт раньше, значит ссылка ни при чём */
+  tagged = guard((room: string, tag: string, since: number) => {
+    const mark = this.known(shortRoom(room));
+    if (!mark || mark.tag || since > mark.at + 5000) return;
+    mark.tag = tag;
+    this.dirty.add(mark.id);
+    const steps = mark.steps.split(" ");
+    if (steps.includes("open")) for (const x of steps) this.credit(mark, x);
   });
   /** Ещё минуту слушали этот вечер */
   listened = guard((room: string) => {
     const mark = this.known(shortRoom(room));
     if (!mark) return;
     mark.minutes++;
+    mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
     this.count("minutes");
     this.dirty.add(mark.id);
     if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));

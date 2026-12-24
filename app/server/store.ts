@@ -1,6 +1,7 @@
 /** Где лежат счётчики и журнал: таблицы pulse_* в data/show.db. Старое сворачивается, у базы есть предел. */
 import { Database } from "bun:sqlite";
 import type { Entry, Shelf } from "./journal.ts";
+import type { Link, LinkShelf } from "./tags.ts";
 import { DAY, HOUR, type Mark, type Row, SPAN, type Span, type Store } from "./pulse.ts";
 
 /** Сколько живут минуты, часы и дни */
@@ -11,7 +12,7 @@ const LOGS = { days: 30, rows: 1000 };
 /** Выше первого удаляем старое, выше второго база не пишет совсем */
 const SIZE = { soft: 40e6, hard: 64e6 };
 
-export class Shelves implements Store, Shelf {
+export class Shelves implements Store, Shelf, LinkShelf {
   private db: Database;
   private swept = 0;
 
@@ -26,7 +27,10 @@ export class Shelves implements Store, Shelf {
         PRIMARY KEY (span, at, name)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS pulse_marks (id TEXT PRIMARY KEY, at INTEGER, seen INTEGER, kind TEXT, steps TEXT, minutes INTEGER) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS pulse_log (key TEXT PRIMARY KEY, level TEXT, source TEXT, text TEXT, place TEXT, n INTEGER,
-        first INTEGER, last INTEGER, version TEXT) WITHOUT ROWID;`);
+        first INTEGER, last INTEGER, version TEXT) WITHOUT ROWID;
+      -- Метка вечера лежит отдельно: прежние таблицы не меняются, и прежний код с этой базой тоже работает
+      CREATE TABLE IF NOT EXISTS pulse_tags (id TEXT PRIMARY KEY, tag TEXT) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS pulse_links (tag TEXT PRIMARY KEY, name TEXT, at INTEGER) WITHOUT ROWID;`);
     const { page_size: page } = this.db.query<{ page_size: number }, []>("PRAGMA page_size").get()!;
     this.db.exec(`PRAGMA max_page_count = ${Math.ceil(this.size.hard / page)}`);
   }
@@ -44,7 +48,11 @@ export class Shelves implements Store, Shelf {
         sum = sum + excluded.sum, n = n + excluded.n, max = max(max, excluded.max)`);
       for (const r of rows) cell.run(r.span, r.at, r.name, r.sum, r.n, r.max);
       const mark = this.db.query("INSERT OR REPLACE INTO pulse_marks VALUES (?, ?, ?, ?, ?, ?)");
-      for (const m of marks) mark.run(m.id, m.at, m.seen, m.kind, m.steps, m.minutes);
+      const tag = this.db.query("INSERT OR REPLACE INTO pulse_tags VALUES (?, ?)");
+      for (const m of marks) {
+        mark.run(m.id, m.at, m.seen, m.kind, m.steps, m.minutes);
+        if (m.tag) tag.run(m.id, m.tag);
+      }
     })();
     if (this.clock() - this.swept > HOUR) this.sweep();
   }
@@ -54,6 +62,7 @@ export class Shelves implements Store, Shelf {
     const old = this.db.query("DELETE FROM pulse_cells WHERE span = ? AND at < ?");
     for (const span of [SPAN.minute, SPAN.hour, SPAN.day]) old.run(span, now - KEEP[span]);
     this.db.query("DELETE FROM pulse_marks WHERE seen < ?").run(now - MARKS);
+    this.db.exec("DELETE FROM pulse_tags WHERE id NOT IN (SELECT id FROM pulse_marks)");
     this.db.query("DELETE FROM pulse_log WHERE last < ?").run(now - LOGS.days * DAY);
     this.db
       .query("DELETE FROM pulse_log WHERE key NOT IN (SELECT key FROM pulse_log ORDER BY last DESC LIMIT ?)")
@@ -69,7 +78,11 @@ export class Shelves implements Store, Shelf {
   }
 
   mark(id: string) {
-    return this.db.query<Mark, [string]>("SELECT * FROM pulse_marks WHERE id = ?").get(id);
+    return this.db
+      .query<Mark, [string]>(
+        "SELECT m.*, t.tag FROM pulse_marks m LEFT JOIN pulse_tags t ON t.id = m.id WHERE m.id = ?",
+      )
+      .get(id);
   }
   read(span: Span, from: number, prefix = "") {
     return this.db
@@ -88,6 +101,15 @@ export class Shelves implements Store, Shelf {
   }
   list() {
     return this.db.query<Entry, [number]>("SELECT * FROM pulse_log ORDER BY last DESC LIMIT ?").all(LOGS.rows);
+  }
+  links() {
+    return this.db.query<Link, []>("SELECT * FROM pulse_links").all();
+  }
+  keepLink({ tag, name, at }: Link) {
+    this.db.query("INSERT OR REPLACE INTO pulse_links VALUES (?, ?, ?)").run(tag, name, at);
+  }
+  dropLink(tag: string) {
+    this.db.query("DELETE FROM pulse_links WHERE tag = ?").run(tag);
   }
   close() {
     this.db.close();

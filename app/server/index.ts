@@ -7,7 +7,7 @@ import { TILES } from "../tiles.ts";
 import { Admin } from "./admin.ts";
 import { beat } from "./beat.ts";
 import { Brain } from "./brain.ts";
-import { kindOf } from "./device.ts";
+import { isBot, kindOf } from "./device.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
@@ -185,7 +185,11 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const id = crypto.randomUUID();
   const me = url.searchParams.get("me") ?? "";
   const tv = url.searchParams.get("as") === "tv";
-  const kind = kindOf(req.headers.get("user-agent") ?? "", url.searchParams.get("via") ?? "");
+  const agent = req.headers.get("user-agent") ?? "";
+  const via = url.searchParams.get("via") ?? "";
+  const kind = kindOf(agent, via);
+  const raw = url.searchParams.get("tag");
+  const ago = Number(url.searchParams.get("ago") ?? NaN);
   const zone = tv ? clockAt(url.searchParams.get("zone"), Number(url.searchParams.get("clock")), host) : undefined;
   return server.upgrade(req, {
     data: {
@@ -198,6 +202,9 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       home,
       demo: url.searchParams.has("demo"),
       kind,
+      solo: via === "m",
+      robot: url.searchParams.has("robot") || isBot(agent),
+      tag: raw && ago >= 0 ? { raw, ago } : undefined,
     },
   })
     ? undefined
@@ -226,7 +233,7 @@ const server = Bun.serve<Client>({
     if (name) return page(name);
     // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
     if (path === "/help.html" || path === "/help/")
-      return new Response(null, { status: 301, headers: { Location: "/help" } });
+      return new Response(null, { status: 301, headers: { Location: `/help${url.search}` } });
     if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
     const seo = SEO[path];
     if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });
@@ -296,7 +303,9 @@ const server = Bun.serve<Client>({
       if (ws.data.owner) return admin.close(ws);
       connected--;
       // Страницу закрыли сами: 1001 или 1005. Всё остальное это обрыв
-      if (code === 1006 && !ws.data.demo) pulse.count(ws.data.tv ? "drop:screen" : "drop:remote");
+      const { tv, demo, solo, robot } = ws.data;
+      // Телефон с эфиром обрывается, когда гаснет его экран. Это не беда сети, и связей у него две, считаем одну
+      if (code === 1006 && !demo && !robot && (tv || !solo)) pulse.count(tv && !solo ? "drop:screen" : "drop:remote");
       const left = (sockets.get(ws.data.ip) ?? 1) - 1;
       if (left > 0) sockets.set(ws.data.ip, left);
       else sockets.delete(ws.data.ip);

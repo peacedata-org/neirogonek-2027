@@ -11,7 +11,10 @@ import { pace, wholeNet } from "./machine.ts";
 import { DAY, dayOf, HOUR, LISTENED, MINUTE, pulse, type Row, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { Voice } from "./voice.ts";
-import type { Census } from "./watch.ts";
+import { tags } from "./tags.ts";
+import { make, PLACES, type Place } from "../tags.ts";
+
+type Census = Awaited<ReturnType<Rooms["census"]>>;
 
 const SHORT = 16; // ключ короче не берём: его подберут
 const LIVE = 30 * DAY;
@@ -91,6 +94,7 @@ export class Admin {
       const origin = req.headers.get("origin");
       if (!origin || !URL.canParse(origin) || new URL(origin).host !== req.headers.get("host")) return answer(403);
       if (path === "/admin/leave") return answer(204, jar("", 0));
+      if (path.startsWith("/admin/links")) return valid(key, cookieOf(req)) ? this.links(req, path) : answer(401);
       if (path !== "/admin/enter") return answer(404);
       if (!this.tries.ok(ip)) {
         journal.note("warn", "Вход хозяина", "Слишком много попыток с одного адреса");
@@ -112,6 +116,27 @@ export class Admin {
       return Response.json(journal.list({ q, level: url.searchParams.get("level") ?? "" }), { headers: HEAD });
     }
     return answer(404);
+  }
+
+  /** Завести ссылку с меткой или убрать её из списка */
+  private async links(req: Request, path: string) {
+    const answer = (status: number) => new Response(null, { status, headers: HEAD });
+    const x = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    const word = (key: string) => (typeof x?.[key] === "string" ? x[key].slice(0, 300) : "");
+    try {
+      if (path === "/admin/links/drop") {
+        tags.drop(word("tag"));
+        return answer(204);
+      }
+      const page = word("page");
+      if (path !== "/admin/links") return answer(404);
+      const tag = Object.hasOwn(PLACES, page) ? make(page as Place, word("from"), word("campaign")) : null;
+      if (!tag?.source) return answer(400);
+      return answer(tags.save(tag, word("campaign")) ? 204 : 409);
+    } catch (e) {
+      journal.note("warn", "Ссылки", e);
+      return answer(503);
+    }
   }
 
   // Живая связь: раз в секунду страница получает только то, что изменилось
@@ -215,9 +240,9 @@ export class Admin {
     const bad = (name: string) => pulse.streak.get(name)?.bad ?? 0;
     const at = (name: string) => pulse.now.get(name) ?? 0;
     return signs({
-      rooms: census.rooms + census.demos + census.empty,
+      rooms: census.taken,
       limit: STUDIO.evenings,
-      screens: census.tv + census.pc + census.phone,
+      screens: census.tv + census.pc, // обрывы телефонов сюда не входят: у них просто гаснет экран
       refused: sum("full", 10),
       drops: sum("drop:screen", 10),
       broken: sum("broken", 10),
@@ -301,6 +326,7 @@ export class Admin {
       land: bars("land:tv", "land:pc", "land:phone"),
       opened: bars("way:open:tv", "way:open:pc", "way:open:phone"),
       peak: peak("rooms"),
+      evenings: Math.max(0, ...peak("evenings").map((x) => x ?? 0)),
       refused: total("full"),
       refusedDemo: total("full:demo"),
       landed: total("land:tv") + total("land:pc") + total("land:phone"),
@@ -314,6 +340,7 @@ export class Admin {
       games: [...games].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
       tour: tours.map(([key, n]) => [key, n]),
       asks: total("ask"),
+      links: tags.report(from),
       machine: {
         cpu: at0("cpu"),
         memory: at0("memory"),

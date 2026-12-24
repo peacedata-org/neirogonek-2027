@@ -183,11 +183,24 @@ describe("наблюдатель за эфиром", () => {
     expect(all("song:") + all("game:")).toBe(before);
   });
 
+  it("программа в счёт не идёт, пока в её вечер не зашёл человек", () => {
+    const w = new Watch("вечер-программы", false);
+    const before = all("way:") + all("tag:");
+    w.opened("pc", true);
+    w.paired(true);
+    w.tagged("hello|vk", 0);
+    expect(all("way:") + all("tag:")).toBe(before);
+    w.opened("tv");
+    w.opened("pc", true);
+    w.paired();
+    expect(all("way:")).toBeGreaterThan(before);
+  });
+
   it("перепись: пробы отдельно, пустые комнаты не вечера", () => {
     const x = census([
-      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, heard: true },
-      { demo: false, doing: "wait", screens: [], remotes: 0, heard: false },
-      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, heard: true },
+      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, here: 4, heard: true },
+      { demo: false, doing: "wait", screens: [], remotes: 0, here: 0, heard: false },
+      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, here: 2, heard: true },
     ]);
     expect(x).toMatchObject({ rooms: 1, demos: 1, empty: 1, tv: 1, pc: 1, phone: 0, remotes: 2, doing: { clip: 1 } });
   });
@@ -250,6 +263,7 @@ describe("вести со страниц", () => {
     ])
       expect(hear(x, PC, "1")).toBe(false);
     expect(hear({ come: 1 }, "Googlebot/2.1", "1")).toBe(false);
+    expect(hear({ come: 1 }, PC.replace("Chrome", "HeadlessChrome"), "1")).toBe(false);
   });
 });
 

@@ -40,7 +40,8 @@ export function watchMachine(data: string) {
   const look = () => {
     const now = { cpu: cpu(), net: traffic(), at: Date.now() };
     const all = now.cpu.all - was.cpu.all;
-    if (all > 0) pulse.gauge("cpu", 1 - (now.cpu.idle - was.cpu.idle) / all);
+    // Первый замер сразу после запуска: за доли секунды выходит то 0, то 100%
+    if (all > 0 && now.at - was.at > 1000) pulse.gauge("cpu", 1 - (now.cpu.idle - was.cpu.idle) / all);
     const info = read("/proc/meminfo");
     const kb = (key: string) => Number(new RegExp(`^${key}: +(\\d+)`, "m").exec(info)?.[1] ?? 0);
     if (kb("MemTotal")) pulse.gauge("memory", 1 - kb("MemAvailable") / kb("MemTotal"));

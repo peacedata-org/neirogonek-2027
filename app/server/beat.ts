@@ -1,8 +1,9 @@
-/** Короткие вести со страниц: пришёл гость, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
+/** Короткие вести со страниц: пришёл гость, метка ссылки, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
 import { browserOf, isBot, kindOf } from "./device.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
 import { pulse } from "./pulse.ts";
+import { tags } from "./tags.ts";
 
 const HEAVY = 2000;
 /** За одним адресом целый район, поэтому с запасом. Ошибок с адреса нужно мало */
@@ -25,10 +26,14 @@ const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "т�
 /** false: такое не принимаем */
 export function hear(x: unknown, agent: string, ip: string) {
   if (typeof x !== "object" || x === null || isBot(agent)) return false;
-  const { come, tour, of, fail, at, page } = x as Record<string, unknown>;
+  const { come, tour, of, fail, at, page, tag } = x as Record<string, unknown>;
   const kind = kindOf(agent);
   if (come === 1) pulse.count(`land:${kind}`);
-  else if (typeof tour === "string") {
+  else if (typeof tag === "string") {
+    const name = tags.admit(tag);
+    if (!name) return false;
+    pulse.tally(`tag:come:${name}`);
+  } else if (typeof tour === "string") {
     // Начали, прошли до конца или бросили. of: сколько всего кнопок, у другой версии туториала счёт свой
     const small = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 64;
     if (!small(of) || !["start", "done", "quit"].includes(tour) || (tour === "quit" && !small(at))) return false;

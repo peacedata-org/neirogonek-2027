@@ -1,4 +1,5 @@
 import type { FromServer, ToServer } from "../shared.ts";
+import { trace } from "./tag.ts";
 import { sync } from "./time.ts";
 
 /** Связь с сервером: сама переподключается и замечает, что Wi-Fi пропал молча. */
@@ -29,7 +30,7 @@ export function live(
     retry = setTimeout(connect, Math.min(8000, 1500 * 1.5 ** tries++) * (0.6 + Math.random() * 0.8));
   }
   function connect() {
-    ws = new WebSocket(url());
+    ws = new WebSocket(url() + trace());
     heard = Date.now();
     ws.onmessage = (e) => {
       heard = Date.now();
