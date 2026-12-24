@@ -63,8 +63,12 @@ function found() {
 }
 
 let post: ReturnType<typeof live> = () => false;
+/** Когда с этого телефона просили игру или передачу: её кнопки покажем сразу, на какой бы вкладке он ни был */
+let wished = 0;
+const STARTS = ["tile", "own", "guide"];
 function act(a: string, x?: string | number) {
   navigator.vibrate?.(12);
+  if (STARTS.includes(a)) wished = Date.now();
   if (!post({ do: { a, x } })) lost();
 }
 
@@ -170,7 +174,24 @@ const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn"];
 function open(page: string) {
   for (const p of PAGES) $(p).hidden = p !== page;
   for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
+  if (page === "screen") invite("");
   scrollTo(0, 0);
+}
+/** Игру начал кто-то другой, а здесь заняты: вкладку не меняем, а зовём полоской и точкой у «Пульта» */
+const call = document.createElement("button");
+call.id = "call";
+call.hidden = true;
+call.innerHTML = "<span></span><b>К кнопкам</b>";
+call.onclick = () => open("screen");
+document.body.append(call);
+let folding: ReturnType<typeof setTimeout> | undefined;
+function invite(text: string) {
+  document.body.classList.toggle("called", !!text);
+  // Во время туториала и показа кнопки вторая подсказка ни к чему, хватит точки
+  call.hidden = !text || !!tour.length || !!legend;
+  if (text) call.firstElementChild!.textContent = text;
+  clearTimeout(folding);
+  if (text) folding = setTimeout(() => (call.hidden = true), 15_000);
 }
 for (const b of all("[data-t]"))
   b.onclick = () => {
@@ -749,6 +770,32 @@ const drawMidnight = mountMidnight(midnight, act);
 const tile = document.createElement("button");
 $("start").after(tile);
 const drawTile = mountTile(tile, act);
+/** Второе касание подряд не должно попасть в кнопку, которая только что появилась под пальцем */
+function freshen() {
+  $("play").classList.add("fresh");
+  clearTimeout(fresh);
+  fresh = setTimeout(() => $("play").classList.remove("fresh"), 450);
+}
+/** Какая игра или передача в эфире. «Особый момент» ведут со своей страницы */
+const airing = (v: View | null) =>
+  (v?.mode === "game" && v.game?.name) || (v?.mode === "story" && v.story?.name !== "moment" && v.story?.name) || "";
+/** Началась игра. Кто её попросил, сразу видит кнопки. Кто выбирал на «Играх», тоже. Остальных не дёргаем: зовём */
+function toButtons(p: View, old: View | null) {
+  const now = airing(p);
+  if (!now) return invite("");
+  const own = Date.now() - wished < 8000;
+  const anew = p.game?.phase === "rules" && old?.game?.phase !== "rules";
+  if (!own && now === airing(old) && !anew) return;
+  wished = 0;
+  if (!$("screen").hidden) return;
+  const free = !($("home").hidden && $("learn").hidden) && (demo || !(tour.length || legend));
+  if (own || free) {
+    open("screen");
+    return freshen();
+  }
+  const title = p.mode === "story" ? p.story?.title : (TILES.find((x) => x.game === now)?.name ?? "Вопросы о своих");
+  invite(`Началось: ${title}`);
+}
 function show(p: View) {
   const old = S;
   S = p;
@@ -813,8 +860,7 @@ function show(p: View) {
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
-  // Началась игра: с вкладки «Игры» сразу переходим к её кнопкам, остальных не дёргаем
-  if ((g || story) && old?.mode !== p.mode && !($("home").hidden && $("learn").hidden)) open("screen");
+  toButtons(p, old);
   $("screen").classList.toggle("gaming", !!g || !!story);
   if (!solo) follow($("toon"), story?.slide?.toon); // на телефоне этот же ролик уже идёт в кадре
   if (story) {
@@ -825,12 +871,8 @@ function show(p: View) {
     $("who").hidden = true;
     $("stop").textContent = story.name === "guide" ? "Всё понятно, к музыке" : "Закончить передачу";
   }
-  // Кнопки сменились на том же месте: второе касание подряд не должно попасть в новую
-  if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) {
-    $("play").classList.add("fresh");
-    clearTimeout(fresh);
-    fresh = setTimeout(() => $("play").classList.remove("fresh"), 450);
-  }
+  // Кнопки сменились на том же месте
+  if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) freshen();
   if (g) {
     $("ptext").textContent =
       g.phase === "rules"

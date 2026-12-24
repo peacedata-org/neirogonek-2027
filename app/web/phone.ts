@@ -350,9 +350,6 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
         act("go", "clip");
         if (old?.mode === "game" || old?.mode === "story") open("home");
       }
-      // Одну игру сменила другая: пульт от телевизора остаётся на месте, а здесь вопрос нужен сразу
-      const part = (v: View | null) => (v?.mode === "game" ? v.game?.name : v?.mode === "story" ? v.story?.name : "");
-      if (part(p) && old && part(p) !== part(old) && !$("home").hidden) open("screen");
       document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
       if (old?.paused && !p.paused) ours = false;
       if (wish) begin();
