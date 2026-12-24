@@ -1,10 +1,10 @@
 /** Реплики, которые у всех комнат одинаковые. Их озвучивает заранее record.ts, и для них домашний компьютер не нужен. */
 import { LESSONS } from "../lessons.ts";
-import type { GameName } from "../shared.ts";
+import type { GameName, Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { type Question, type Quiz, reaction, type Saved, speech, verdict } from "./game.ts";
 import { GRUMBLES } from "./gate.ts";
-import { HELLOS, TIRED } from "./hello.ts";
+import { entrance, HELLOS, TIRED } from "./hello.ts";
 import { mail } from "./letters.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
@@ -30,13 +30,15 @@ function everyQuestion(quiz: Quiz, name: GameName) {
   return [...found.values()];
 }
 
-export function phrases(quiz: Quiz): string[] {
+/** songs: любая из них может открыть вечер, и после опенинга Аркадий назовёт её вслух */
+export function phrases(quiz: Quiz, songs: Song[] = []): string[] {
   const out: (string | null | undefined)[] = [
     HOST,
     JOY,
     ...EVE_LINES,
     ...HELLOS,
     ...TIRED,
+    ...songs.map(entrance),
     ...mail(),
     ...Object.values(GRUMBLES).flat(),
   ];

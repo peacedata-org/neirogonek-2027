@@ -12,7 +12,8 @@ const TOGETHER = 12;
 
 mkdirSync(KEPT, { recursive: true });
 const voice = new Voice(`${DATA}/voice`);
-const list = phrases((await library(DATA)).quiz);
+const { quiz, songs } = await library(DATA);
+const list = phrases(quiz, songs);
 const todo = list.filter((x) => !existsSync(`${KEPT}/${voice.name(x)}.mp3`));
 console.log(`Постоянных реплик: ${list.length}, осталось озвучить: ${todo.length}`);
 if (process.argv.includes("--count")) process.exit();
