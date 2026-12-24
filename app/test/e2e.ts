@@ -96,7 +96,10 @@ try {
   await shot("ident");
   check("на заставке музыка ждёт", (await peek("v.paused")) === true);
   await tv.waitForTimeout(2300);
-  check("без нажатия на телевизоре просит нажать ОК", (await peek("warn.className + v.paused")) === "ontrue");
+  check(
+    "без нажатия клип идёт молча и просит включить звук",
+    (await peek("warn.className + v.paused + v.muted")) === "onfalsetrue",
+  );
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(1500);
   check("ОК включает звук и весь экран", await tv.evaluate(() => !!document.fullscreenElement));
