@@ -398,7 +398,7 @@ body::before {
   padding-top: 14px;
   padding-bottom: clamp(36px, 3.4vw, 60px);
   display: grid;
-  grid-template: "logo logo" auto "with stage" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 7fr);
+  grid-template: "logo logo" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 7fr);
   gap: 18px clamp(24px, 3vw, 56px);
   align-items: start;
 }
@@ -419,16 +419,6 @@ h1 {
   -webkit-text-stroke: 0.2em var(--night);
   paint-order: stroke fill;
   stroke-linejoin: round;
-}
-.lead .with {
-  grid-area: with;
-  margin: 8px 0 0;
-  color: #ffd86b;
-  white-space: nowrap;
-  font:
-    700 clamp(32px, 4.4vw, 80px) / 0.92 "Caveat",
-    cursive;
-  rotate: -3deg;
 }
 .pitch {
   grid-area: pitch;
@@ -506,7 +496,7 @@ body:not(.on) .stage {
   justify-items: center;
 }
 .on .stage {
-  max-width: max(560px, calc((100vh - 250px) * 16 / 9));
+  max-width: max(560px, calc((100vh - 292px) * 16 / 9));
 }
 .on .pitch {
   display: flex;
@@ -526,7 +516,6 @@ body:not(.on) .stage {
   padding-bottom: 0;
 }
 .on .logo,
-.on .with,
 .on .pitch h1,
 .on .pitch > p,
 .on .toys,
@@ -2403,9 +2392,6 @@ footer img {
     align-items: stretch;
     gap: 14px;
   }
-  .lead .with {
-    margin: 0;
-  }
   .pitch {
     display: contents;
   }
@@ -2439,9 +2425,6 @@ footer img {
   }
   .logo {
     width: 520px;
-  }
-  .lead .with {
-    font-size: 36px;
   }
   .pitch {
     gap: 10px;
@@ -2512,7 +2495,6 @@ footer img {
   .logo {
     width: 100%;
   }
-  .lead .with,
   .pitch h1,
   .pitch > p {
     display: none;
@@ -2540,13 +2522,6 @@ footer img {
   }
   .hero {
     gap: 12px;
-  }
-  .lead .with {
-    margin-bottom: 8px;
-    font-size: min(7.3vw, 46px);
-  }
-  .lead .with br {
-    display: none;
   }
   .stage {
     order: 1;
@@ -2705,12 +2680,25 @@ footer {
     min-height: 130px;
   }
 }
+/* Идёт эфир: телевизор с кнопками стоит посередине окна, следующий раздел начинается ниже */
+@media (min-width: 761px) and (min-height: 560px) {
+  .on .hero {
+    min-height: calc(100vh - 127px);
+    align-content: center;
+    padding-top: 0;
+    padding-bottom: 40px;
+  }
+}
 /* Первый экран ровно в окно: холмы стоят у его нижнего края, растворять нечего */
 @media (min-width: 761px) and (min-height: 560px) {
-  body:not(.on)::before {
+  body::before {
     height: 100vh;
   }
-  body:not(.on) .program::before {
+  /* Рассказ не поместился в окно: под холмами тот же синий, что у следующего раздела */
+  body {
+    background: linear-gradient(var(--wine), var(--wine)) 0 100vh / 100% 400px no-repeat var(--night);
+  }
+  .program::before {
     display: none;
   }
 }
@@ -2801,6 +2789,22 @@ footer {
   stroke: #39b877;
   stroke-dasharray: 3 7;
 }
+/* Заголовок вдоль гирлянды: зелёный с белым контуром */
+.rope .way {
+  stroke: none;
+}
+.rope text {
+  fill: #12824f;
+  stroke: #fff;
+  stroke-width: 0.19em;
+  letter-spacing: 0.03em;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  font-weight: 700;
+}
+h1.along {
+  opacity: 0;
+}
 .on .toys.ghost.ghost {
   display: grid;
 }
@@ -2845,7 +2849,7 @@ footer {
     white-space: nowrap;
   }
 }
-/* Первый экран пошире телефона: слева рассказ, справа телевизор, ведущий представлен рядом с логотипом */
+/* Первый экран пошире телефона: слева рассказ, справа телевизор */
 @media (min-width: 761px) and (min-height: 501px), (min-width: 761px) and (pointer: fine) {
   body:not(.on) .hero {
     grid-template: "logo logo" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 6.6fr);
@@ -2855,20 +2859,12 @@ footer {
     width: min(100% - 28vw, max(68vh, 470px));
     margin-bottom: 0;
   }
-  body:not(.on) .lead .with {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    align-self: end;
-    justify-self: end;
-    margin: 0;
-    font-size: clamp(28px, min(3.5vw, 6.4vh), 74px);
-  }
   body:not(.on) .pitch {
     align-self: center;
     gap: clamp(6px, 1.5vh, 22px);
   }
   body:not(.on) .pitch h1 {
-    max-width: 10.4em;
+    max-width: 13.6em;
     font-size: clamp(22px, min(2.4vw, 3.9vh), 50px);
     line-height: 1.16;
   }
@@ -2887,7 +2883,7 @@ footer {
     align-self: center;
   }
 }
-/* Почти квадратное окно: логотип во всю ширину, ведущий висит под ним справа, телевизор ещё ниже */
+/* Почти квадратное окно: логотип во всю ширину, под ним рассказ и телевизор */
 @media (min-width: 761px) and (min-height: 940px) and (max-aspect-ratio: 4/3) {
   body:not(.on) .hero {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
@@ -2895,10 +2891,6 @@ footer {
   }
   body:not(.on) .logo {
     width: min(100%, 96vh);
-  }
-  body:not(.on) .lead .with {
-    margin-bottom: -2.3em;
-    font-size: clamp(34px, 4.5vw, 82px);
   }
   body:not(.on) .pitch {
     gap: clamp(16px, 2.6vh, 40px);
@@ -2913,7 +2905,6 @@ footer {
   }
   body:not(.on) .stage {
     max-width: calc((100vh - 590px) * 1.77);
-    margin-top: 11.5vw;
   }
 }
 /* Низкий ноутбук: стрелка стоит в одном ряду с последней строкой */

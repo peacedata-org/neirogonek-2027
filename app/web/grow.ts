@@ -13,7 +13,7 @@ function place(e: Element) {
 export function grow(change: () => void) {
   const hero = document.querySelector<HTMLElement>(".hero")!;
   const stage = document.querySelector<HTMLElement>(".stage")!;
-  const texts = [...all(".hero .with, .pitch h1, .pitch > p, .toys, .rope")].map((e) => ({
+  const texts = [...all(".pitch > p, .toys, .rope")].map((e) => ({
     e: e as HTMLElement,
     at: place(e),
   }));
@@ -31,8 +31,7 @@ export function grow(change: () => void) {
     Object.assign(ghost.style, { font, color, textShadow, lineHeight, whiteSpace });
     ghost.classList.add("ghost");
     ghost.ariaHidden = "true";
-    // Ведущий стоит рядом с логотипом и уезжает вместе с ним
-    return { ghost, at, logo: e === logo.e || e.classList.contains("with") };
+    return { ghost, at, logo: e === logo.e };
   });
   change();
   const now = place(stage);
