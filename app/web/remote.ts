@@ -27,6 +27,8 @@ const demo = location.hash.startsWith("#demo-");
 const given = location.hash.slice(demo ? 6 : 1);
 /** Весь вечер на одном телефоне: эфир сверху, пульт под ним. Всё, чем он отличается, лежит в phone.ts */
 const solo = location.pathname === "/m";
+/** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
+const hurry = solo && given === "play";
 if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
 let phone: Phone | undefined;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
@@ -1127,7 +1129,7 @@ async function start() {
   if (solo && !phone)
     phone = await (
       await import("./phone.ts")
-    ).mount({ room, act, open, off, state: () => S, send: (a) => post({ do: { a } }) });
+    ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}`,

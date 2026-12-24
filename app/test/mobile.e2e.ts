@@ -325,23 +325,36 @@ async function hasty() {
 async function landing() {
   const page = await phone(360, 664);
   await page.goto(`${base}/`);
-  const choice = page.locator(".choice a");
+  const more = page.locator(".more a");
+  const choice = [page.locator("#start"), more.nth(0), more.nth(1)];
   const bottom = async (k: number) => {
-    const x = (await choice.nth(k).boundingBox())!;
+    const x = (await choice[k]!.boundingBox())!;
     return x.y + x.height;
   };
-  check("лендинг: обе кнопки на первом экране", (await bottom(0)) < 588 && (await bottom(1)) < 588);
+  check("лендинг: кнопка эфира на телевизоре и на первом экране", (await bottom(0)) < 540 && (await bottom(2)) < 664);
   await page.screenshot({ path: `${shots}/mobile-landing.png` });
-  const links = await page.locator(".ways a, .off .btn").evaluateAll((l) => l.map((e) => e.getAttribute("href")));
-  check(`лендинг: ссылки для телефона (${links.join(" ")})`, !links.includes("/pc") && !links.includes("/tv"));
-  await choice.first().tap();
-  await page.locator("#begin:enabled").waitFor();
-  check("лендинг: «Смотреть прямо здесь» открывает эфир на телефоне", new URL(page.url()).pathname === "/m");
+  const links = await page
+    .locator("a:visible")
+    .evaluateAll((l) => l.map((e) => e.getAttribute("href")!).filter((x) => x.startsWith("/")));
+  check(
+    `лендинг: ссылки для телефона (${links.join(" ")})`,
+    !links.includes("/pc") && !links.includes("/tv") && links.includes("/m#play"),
+  );
+  check("лендинг: справка в шапке", await page.locator('.bar a[href="/help"]').isVisible());
+  await choice[0]!.tap();
+  await page.waitForURL("**/m");
+  await page.locator("#veil").waitFor({ state: "attached" });
+  await page.locator("#veil").waitFor({ state: "hidden" });
+  // Сначала Аркадий здоровается, клип идёт следом
+  await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 0.5, null, { timeout: 20_000 });
+  const seen = await look(page);
+  check("лендинг: одно нажатие, и эфир идёт со звуком", !seen.paused && !seen.muted);
+  check("лендинг: в адресе не осталось просьбы включить", new URL(page.url()).hash === "");
   const big = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await big.goto(`${base}/`);
   check(
-    "лендинг: на компьютере всё по-старому",
-    (await big.locator("#go").isVisible()) && !(await big.locator(".choice").isVisible()),
+    "лендинг: на компьютере одна большая кнопка",
+    (await big.locator("#start").isVisible()) && !(await big.locator("#go").isVisible()),
   );
 }
 

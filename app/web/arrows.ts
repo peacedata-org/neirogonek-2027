@@ -58,7 +58,7 @@ export function arrows(frame: () => HTMLIFrameElement | null) {
       const doc = now && now.isConnected ? now.ownerDocument : document;
       const near = all.filter((s) => s.e.ownerDocument === doc);
       near.sort((a, b) => (dy < 0 ? b.y - a.y : a.y - b.y) || a.x - b.x);
-      const first = (now ? undefined : near.find((s) => s.e.id === "go")) ?? near[0];
+      const first = (now ? undefined : near.find((s) => s.e.id === "start")) ?? near[0];
       return first ? go(first.e) : scroll(dy || 1, doc);
     }
     let best: Spot | null = null;

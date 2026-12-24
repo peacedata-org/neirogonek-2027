@@ -9,7 +9,14 @@ const HOME = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/full-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${HOME}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) cpSync(`${HOME}/${f}.json`, `${data}/${f}.json`);
-const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: `${PORT}`, SHOW_ROOMS: "3", VOICE_URL: "http://127.0.0.1:9" };
+const env = {
+  ...process.env,
+  SHOW_DATA: data,
+  SHOW_PORT: `${PORT}`,
+  SHOW_ROOMS: "3",
+  SHOW_IDLE: "9000",
+  VOICE_URL: "http://127.0.0.1:9",
+};
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 const base = `127.0.0.1:${PORT}`;
 let failed = 0;
@@ -57,15 +64,18 @@ try {
   check("лишний телевизор видит табличку", shown && (await title.textContent()) === "Студия полна");
   await page.screenshot({ path: process.env.SHOT ?? `${data}/full.png` });
 
-  // Комната без людей закрывается через минуту, чужой вечер на это время занимает место
-  second.ws.close();
+  // Второй и третий открыты, но эфир в них так и не включили: скоро место отдадут, а их самих не выгонят
   const again = connect("first");
   await Bun.sleep(300);
   check("начатый вечер возвращается без очереди", again.got === "state");
   await page.waitForFunction(() => !document.querySelector("#hello")!.classList.contains("full"), null, {
-    timeout: 80_000,
+    timeout: 40_000,
   });
-  check("место освободилось, и эфир открылся сам", (await title.textContent()) === "Это пульт");
+  check("брошенные вечера уступили место, и эфир открылся сам", (await title.textContent()) === "Это пульт");
+  second.got = "";
+  second.ws.send('{"do":{"a":"ok"}}');
+  await Bun.sleep(400);
+  check("в брошенном нажали позже: он работает", second.got === "state" && second.ws.readyState === WebSocket.OPEN);
 } finally {
   await browser.close();
   server.kill();

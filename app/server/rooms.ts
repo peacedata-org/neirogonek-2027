@@ -22,7 +22,7 @@ import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
-import { LIMITS, SOCKETS, STUDIO } from "./limits.ts";
+import { type Door, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -77,7 +77,7 @@ const OWN = 40; // своих вопросов на комнату
 const MINE = 20; // своих клипов на комнату
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
 const WHISPER = 200; // знаков в одном секрете на ухо
-const ASKS = 80; // вопросов Аркадию на комнату, пока она живёт в памяти
+const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
 /** Что видит гость, пока клип готовится */
 const STAGES: Record<Stage, string> = {
   queue: "В очереди: сначала докачаю предыдущий клип",
@@ -114,6 +114,8 @@ export class Rooms {
   private known = new Map<string, Known>();
   private rooms = new Map<string, Promise<Room>>();
   private live = new Map<string, Room>();
+  /** Кто и когда открыл комнату: брошенные до эфира места не занимают */
+  private doors = new Map<string, { who: string; at: number }>();
   private salt: string;
   /** Отпечаток адреса. Всех адресов в мире немного, поэтому без тайной добавки его можно было бы раскрыть перебором */
   private print = (ip: string) => createHmac("sha256", this.salt).update(ip).digest("base64url").slice(0, 16);
@@ -215,10 +217,12 @@ export class Rooms {
   }
 
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
-  private fits({ room, tv, demo }: Client) {
+  private fits({ room, tv, demo, ip }: Client) {
     if (this.rooms.size >= MAX) return false;
     if (!tv || this.known.get(room)?.on) return true;
-    return this.rooms.size < (demo ? STUDIO.demos : STUDIO.evenings);
+    const doors = [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
+    const { taken, unlit } = seats(doors, ip);
+    return taken < (demo ? STUDIO.demos : STUDIO.evenings) && (demo || unlit < STUDIO.unlit);
   }
 
   /** Кто сейчас в эфире, для страницы хозяина */
@@ -239,6 +243,7 @@ export class Rooms {
       const found = this.fits(ws.data) ? this.load(id, tv, ws.data.ip, ws.data.demo) : Promise.resolve(null);
       room = found.then((r) => r ?? Promise.reject(new Error("нет комнаты")));
       this.rooms.set(id, room);
+      this.doors.set(id, { who: ws.data.ip, at: Date.now() });
     }
     try {
       const found = await room;
@@ -247,7 +252,10 @@ export class Rooms {
       if (found.size >= SOCKETS.perRoom) return ws.close(1013, "тесно");
       found.join(ws);
     } catch {
-      if (this.rooms.get(id) === room) this.rooms.delete(id);
+      if (this.rooms.get(id) === room) {
+        this.rooms.delete(id);
+        this.doors.delete(id);
+      }
       ws.send(JSON.stringify({ type: tv ? "full" : "gone" } satisfies FromServer));
       if (tv && !ws.data.refused) pulse.count(ws.data.demo ? "full:demo" : "full");
       ws.data.refused = true;
@@ -270,6 +278,7 @@ export class Rooms {
       if (!room.empty || this.rooms.get(id) !== promise) return;
       this.rooms.delete(id);
       this.live.delete(id);
+      this.doors.delete(id);
     }, 60_000);
   }
 
@@ -351,6 +360,10 @@ class Room {
 
   get size() {
     return this.clients.size;
+  }
+  /** Эфир включили */
+  get lit() {
+    return this.show.s.on;
   }
   get empty() {
     return !this.clients.size;

@@ -1,12 +1,40 @@
 /** Лендинг: живая проба включается, пульт управляет телевизором, чужую комнату не трогает.
  *  Запуск: bun test/hello.e2e.ts http://адрес [папка для снимков] */
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 
 const [base = "http://127.0.0.1:2028", shots] = process.argv.slice(2);
 let failed = 0;
 function check(what: string, ok: boolean) {
   if (!ok) failed++;
   console.log(ok ? "  ok" : "FAIL", what);
+}
+/** Тянем маленький телевизор за указанное место и смотрим, куда он уехал */
+async function drag(page: Page, at: string, dx: number, dy: number) {
+  const was = (await page.locator("#screen").boundingBox())!;
+  const from = (await page.locator(at).boundingBox())!;
+  const [x, y] = [from.x + from.width * 0.3, from.y + from.height * 0.5];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.mouse.up();
+  const now = (await page.locator("#screen").boundingBox())!;
+  return { dx: Math.round(now.x - was.x), dy: Math.round(now.y - was.y), ...now };
+}
+/** Листаем сверху вниз: телевизор целиком на экране на каждом шаге и вверху */
+async function stays(page: Page) {
+  return page.evaluate(async () => {
+    const at = scrollY;
+    const lost: number[] = [];
+    for (let y = 0; y <= 1500; y += 100) {
+      scrollTo({ top: y, behavior: "instant" });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const { top, bottom, left, right } = document.querySelector(".set")!.getBoundingClientRect();
+      if (top < 0 || top > innerHeight / 2 || left < 0 || right > innerWidth || bottom > innerHeight) lost.push(y);
+    }
+    scrollTo({ top: at, behavior: "instant" });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return lost;
+  });
 }
 const args = ["--no-proxy-server", "--autoplay-policy=document-user-activation-required"];
 const browser = await chromium.launch({ channel: "chrome", args });
@@ -17,57 +45,119 @@ await Promise.all(
     page.setDefaultTimeout(9000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    // Записываем каждую реплику страницы и смотрим, не оборвали ли предыдущую
+    // Записываем каждую реплику страницы: пока идёт эфир, их быть не должно
     await page.addInitScript(() => {
-      const w = window as unknown as { said: string[]; cut: number };
-      Object.assign(w, { said: [], cut: 0 });
+      const said: string[] = [];
+      Object.assign(window, { said });
       const play = HTMLMediaElement.prototype.play;
-      let last: HTMLMediaElement | null = null;
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-        if (this instanceof HTMLAudioElement && top === window) {
-          if (last && !last.ended && last.currentTime > 0) w.cut++;
-          w.said.push(decodeURI(this.src).split("/").pop()!);
-          last = this;
-        }
+        if (this instanceof HTMLAudioElement && top === window) said.push(decodeURI(this.src).split("/").pop()!);
         return play.call(this);
       };
     });
     await page.goto(`${base}/`);
     await page.evaluate(() => localStorage.setItem("remote", "моя-комната"));
-    // Пульт оживает сам. На телефоне проверяем и большую кнопку: она сразу включает эфир
     const button = name === "телефон";
-    if (button) await page.click("#start");
+    await page.waitForFunction(() => (document.getElementById("teaser") as HTMLVideoElement).currentTime > 0.5);
+    check(`${name}: на телевизоре идёт немой ролик`, await page.locator("#teaser").isVisible());
+    if (button) {
+      // Одна кнопка, и мы в настоящем вечере. Пробных телевизора и пульта на телефоне нет
+      await page.waitForTimeout(1500);
+      check(`${name}: лишнего не грузим`, !(await page.locator("iframe").count()));
+      if (shots) await page.screenshot({ path: `${shots}/hello-${name}-start.png` });
+      const set = (await page.locator(".set").boundingBox())!;
+      check(`${name}: телевизор целиком на первом экране`, set.y >= 0 && set.y + set.height < 844);
+      check(`${name}: телевизор не уходит с экрана`, !(await stays(page)).length);
+      await page.locator("#how").scrollIntoViewIfNeeded();
+      await page.locator(".set.small").waitFor();
+      check(`${name}: листаем, телевизор едет следом`, true);
+      await page.waitForTimeout(500);
+      const a = await drag(page, "#start", -90, 200);
+      check(
+        `${name}: телевизор перетащили за кнопку, эфир не включился`,
+        a.dx === -90 && a.dy === 200 && page.url() === `${base}/`,
+      );
+      const far = await drag(page, "#start", 900, -2000);
+      check(`${name}: за край экрана не уходит`, far.x + far.width <= 390 && far.y >= 0);
+      const t = () => page.evaluate(() => (document.getElementById("teaser") as HTMLVideoElement).currentTime);
+      const before = await t();
+      await page.waitForTimeout(400);
+      check(`${name}: видео в нём играет`, (await t()) !== before);
+      await page.locator("#shut").click();
+      check(
+        `${name}: его можно убрать, и мы на месте`,
+        !(await page.locator(".set.small").count()) && new URL(page.url()).pathname === "/",
+      );
+      const rows = page.locator("#program article");
+      const second = rows.nth(1).locator("button").first();
+      await second.scrollIntoViewIfNeeded();
+      await second.click();
+      check(
+        `${name}: в программе открыта одна передача`,
+        (await page.locator("#program .show:visible").count()) === 1 &&
+          (await rows.nth(1).locator(".toon").isVisible()),
+      );
+      const y = (await second.boundingBox())!.y;
+      check(`${name}: нажатая строка на экране`, y >= 0 && y < 844);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(`${name}: вбок не едет, ошибок нет ${errors.join("; ")}`, wide <= 0 && !errors.length);
+      await page.locator("#off").click();
+      check(`${name}: Аркадий не выключается`, (await page.locator("#answer").innerText()).startsWith("Не работает"));
+      await page.locator("#start").click();
+      await page.waitForURL("**/m");
+      await page.locator("#veil").waitFor({ state: "attached" });
+      await page.locator("#veil").waitFor({ state: "hidden", timeout: 15_000 });
+      check(`${name}: одно нажатие, и эфир включился`, true);
+      return;
+    }
+    await page.mouse.move(300, 300);
     await page.locator("body.live").waitFor({ timeout: 6000 });
-    check(`${name}: пульт ожил без настройки`, true);
+    const over = await page.evaluate(() => {
+      const { x, y, width } = document.getElementById("screen")!.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + 60)?.id;
+    });
+    check(`${name}: ролик лежит поверх студии`, over === "teaser");
     const tv = page.frameLocator("#screen iframe");
     const remote = page.frameLocator("#phone iframe");
     const phone = page.locator("#phone");
-    if (button) {
-      check(`${name}: пульт спрятан внизу`, !(await phone.isVisible()));
-      await page.locator("#pull").click();
-      await page.waitForTimeout(500);
-    }
-    const loud = page.locator("#sound");
-    check(`${name}: звук включён сразу`, (await loud.getAttribute("aria-pressed")) === "true");
+    check(`${name}: до эфира пульта не видно`, !(await phone.isVisible()));
+    const set = (await page.locator(".stage").boundingBox())!;
+    check(`${name}: телевизор целиком на первом экране`, set.y >= 0 && set.y + set.height <= 900);
+    // Телевизор растёт плавно: каждый следующий кадр он не меньше, а надписи уезжают и убираются
+    await page.evaluate(() => {
+      const log: number[] = [];
+      Object.assign(window, { log });
+      const step = () => {
+        log.push(document.querySelector(".stage")!.getBoundingClientRect().width);
+        if (log.length < 90) requestAnimationFrame(step);
+      };
+      document.getElementById("start")!.addEventListener("click", () => requestAnimationFrame(step), { once: true });
+    });
+    await page.locator("#start").click();
+    await page.waitForTimeout(1100);
+    const log = await page.evaluate(() => (window as unknown as { log: number[] }).log);
+    check(
+      `${name}: телевизор вырос плавно (${Math.round(log[0]!)} → ${Math.round(log.at(-1)!)})`,
+      log[0]! < log.at(-1)! - 100 && log.every((x, i) => !i || x >= log[i - 1]! - 1) && new Set(log).size > 8,
+    );
+    check(`${name}: надписи уехали`, !(await page.locator(".ghost").count()));
+    check(`${name}: ролик уступил место эфиру`, !(await page.locator("#teaser").isVisible()));
+    check(`${name}: звук включён сразу`, (await page.locator("#sound").getAttribute("aria-pressed")) === "true");
     const tall = await page.evaluate(() => innerHeight);
     const box = (await phone.boundingBox())!;
-    check(`${name}: пульт весь на экране`, box.y >= 0 && box.y + box.height <= tall + 1);
-    if (!button) {
-      const seen = await remote
-        .locator("#screen button:visible")
-        .evaluateAll((all) => all.every((e) => e.getBoundingClientRect().bottom <= innerHeight - 60));
-      check(`${name}: все кнопки видны без прокрутки`, seen);
-    }
-    await page.waitForTimeout(700);
+    check(`${name}: пульт весь на экране`, box.x + box.width <= 1440 && box.y >= 0 && box.y + box.height <= tall + 1);
+    const seen = await remote
+      .locator("#screen button:visible")
+      .evaluateAll((all) => all.every((e) => e.getBoundingClientRect().bottom <= innerHeight - 60));
+    check(`${name}: все кнопки видны без прокрутки`, seen);
     if (shots) await page.screenshot({ path: `${shots}/hello-${name}-start.png` });
-    if (!button) await remote.locator(".pad .ok").click();
     await page.waitForTimeout(6000);
     const video = await tv.locator("video").evaluate((v: HTMLVideoElement) => ({
       paused: v.paused,
       t: v.currentTime,
       muted: v.muted,
     }));
-    check(`${name}: эфир пошёл по кнопке на пульте`, !video.paused && video.t > 0.5);
+    check(`${name}: эфир пошёл с одного нажатия`, !video.paused && video.t > 0.5);
     check(`${name}: и со звуком`, !video.muted);
     const go = page.locator("#go");
     if (await go.isVisible()) {
@@ -92,36 +182,33 @@ await Promise.all(
     if (shots) await page.screenshot({ path: `${shots}/hello-${name}-menu.png` });
     const kept = await page.evaluate(() => [localStorage.getItem("remote"), localStorage.getItem("room")].join());
     check(`${name}: свой пульт гостя не сбит`, kept === "моя-комната,");
-    if (button) await page.locator("#pull").click();
-    else {
-      // Уехали вниз: маленький телевизор едет следом, реплика договаривается до конца
+    {
+      // Уехали вниз: телевизор едет следом, Аркадий со страницы эфир не перебивает
       const say = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
-      const stop = (n: number) =>
-        page.evaluate(
-          (k) => document.querySelectorAll("[data-say]")[k]!.scrollIntoView({ block: "center", behavior: "instant" }),
-          n,
-        );
-      await stop(1);
-      await page.waitForFunction(() => (window as unknown as { said: string[] }).said.length > 0, null, {
-        timeout: 15_000,
-      });
-      check(`${name}: маленький телевизор на месте`, await page.locator(".screen.mini").isVisible());
+      const stop = (at: string) =>
+        page.evaluate((x) => document.querySelector(x)!.scrollIntoView({ block: "center", behavior: "instant" }), at);
+      await page.locator("#go").click();
+      await page.waitForTimeout(400);
+      check(`${name}: на паузе телевизор не уходит с экрана`, !(await stays(page)).length);
+      await page.locator("#go").click();
+      await stop("#program");
+      check(`${name}: маленький телевизор на месте`, await page.locator(".set.small").isVisible());
       if (shots) await page.screenshot({ path: `${shots}/hello-mini.png` });
-      for (const k of [2, 3, 4, 5]) {
-        await stop(k);
+      await page.waitForTimeout(500);
+      const a = await drag(page, "#move", -300, 150);
+      check(`${name}: телевизор с эфиром перетаскивается`, a.dx === -300 && a.dy === 150);
+      for (const k of [1, 2, 3, 4]) {
+        await page.locator("#program article h3 button").nth(k).click();
         await page.waitForTimeout(400);
       }
-      check(`${name}: листаем, а реплика не прервана`, (await say()).length === 1);
-      await page.waitForFunction(() => (window as unknown as { said: string[] }).said.length > 1, null, {
-        timeout: 20_000,
-      });
       const lesson = await remote.locator("#lesson").innerText();
       check(`${name}: пульт подсказывает по разделу`, lesson.includes("Как "));
-      const log = await say();
-      check(`${name}: следующая о том, что на экране (${log.join(", ")})`, log.length === 2 && log[0] !== log[1]);
-      const now = await page.evaluate(() => (document.querySelectorAll("[data-say]")[5] as HTMLElement).dataset.say!);
-      check(`${name}: пропущенное не догоняет`, log[1]!.includes(now));
-      check(`${name}: первая доиграла`, await page.evaluate(() => (window as unknown as { cut: number }).cut === 0));
+      const line = (await page.locator("#program article.open").getAttribute("data-line"))!;
+      check(`${name}: облачко о том, что на экране`, (await page.locator("#bubble").innerText()) === line);
+      await page.locator("#off").click();
+      check(`${name}: в эфире Аркадий со страницы молчит`, !(await say()).length);
+      await page.locator("#read").click();
+      check(`${name}: отзыв читает, только когда попросили`, (await say()).length === 1);
       await remote.locator("#loud").click();
       await page.waitForTimeout(300);
       check(
@@ -130,7 +217,38 @@ await Promise.all(
       );
     }
     await page.locator("#off").click();
-    check(`${name}: Аркадий не выключается`, (await page.locator("#answer").innerText()).startsWith("Не работает"));
+    check(
+      `${name}: Аркадий не выключается`,
+      (await page.locator("#answer").innerText()).match(/^(Не работает|Опять вы)/) !== null,
+    );
+    // Окно тянут за край прямо в эфире, пульт то открыт, то закрыт: экран всегда внутри телевизора
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    for (const [width, open] of [
+      [1000, true],
+      [1440, false],
+      [1000, true],
+      [700, true],
+      [390, false],
+      [1000, false],
+      [1440, false],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      if (width <= 1100 && (await page.locator(".remote.open").count()) !== Number(open)) {
+        await page.locator("#pull").click();
+        await page.waitForTimeout(600);
+      }
+      const fits = await page.evaluate(() => {
+        const box = (at: string) => document.querySelector(at)!.getBoundingClientRect();
+        const [set, screen, remote] = [box(".set"), box("#screen"), box("#remote")];
+        const inside = screen.left >= set.left && screen.right <= set.right && screen.bottom <= set.bottom;
+        const filled = screen.width > set.width * 0.9 && set.width > 150;
+        const clear = set.bottom <= remote.top + 1 || set.right <= remote.left + 1;
+        return inside && filled && clear && set.top >= 0 && set.left >= 0 && set.right <= innerWidth;
+      });
+      check(`${name}: ширина ${width}, пульт ${open ? "открыт" : "как был"}, телевизор цел`, fits);
+      if (shots) await page.screenshot({ path: `${shots}/hello-wide-${width}-${open}.png` });
+    }
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(`${name}: вбок не едет, ошибок нет ${errors.join("; ")}`, wide <= 0 && !errors.length);
   }),

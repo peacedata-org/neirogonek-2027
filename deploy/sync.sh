@@ -44,6 +44,8 @@ STAGE=$stage bun -e '
   const { existsSync } = await import("node:fs");
   const data = process.env.SHOW_DATA;
   const files = (await loadSongs(data)).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`]);
+  // Ролик на телевизоре лендинга, собирает tools/teaser/make.py
+  files.push("clips/teaser-2027.mp4");
   await Bun.write(`${process.env.STAGE}/files`, [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`${data}/${f}`)).join("\n"));
 '
 rsync -a --partial --stats --files-from="$stage/files" "$near/" "$far/" | grep "files transferred"

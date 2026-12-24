@@ -33,7 +33,7 @@ const voice =
     hostname: "127.0.0.1",
     async fetch(req) {
       spoken.push(((await req.json()) as { text: string }).text);
-      return new Response(Bun.file(`${import.meta.dir}/../web/hello/say-hello.mp3`));
+      return new Response(Bun.file(`${import.meta.dir}/../web/hello/off1.mp3`));
     },
   });
 const env = {

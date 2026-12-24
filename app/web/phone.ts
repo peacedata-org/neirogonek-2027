@@ -10,6 +10,8 @@ import { TOUR } from "./tour.ts";
 
 type Remote = {
   room: string;
+  /** Эфир уже попросили на лендинге: второго нажатия не ждём */
+  hurry: boolean;
   act: (a: string, x?: string | number) => void;
   open: (page: string) => void;
   off: (title?: string, text?: string) => void;
@@ -31,7 +33,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "")
   return e;
 }
 
-export async function mount({ room, act, open, off, state, send }: Remote) {
+export async function mount({ room, hurry, act, open, off, state, send }: Remote) {
   document.title = "Нейрогонёк: эфир на телефоне";
   document.body.classList.add("solo");
   document.documentElement.classList.add("pinned");
@@ -127,6 +129,18 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   );
   /** Нажали раньше, чем появилась связь: начнём, как только она будет */
   let wish = false;
+  /** Звук разрешили ещё на лендинге: ждать касания здесь не нужно */
+  let free = false;
+  /** Браузер пустит звук без нажатия? iPhone обычно нет: тогда вечер не начинаем, а оставляем кнопку */
+  async function allowed() {
+    const { AudioContext } = frame.contentWindow as unknown as typeof globalThis;
+    if (!AudioContext) return false;
+    const probe = new AudioContext();
+    await Promise.race([probe.resume(), new Promise((ok) => setTimeout(ok, 500))]).catch(() => {});
+    const ok = probe.state === "running";
+    void probe.close();
+    return ok;
+  }
   function begin() {
     const s = state();
     wish = !s;
@@ -145,7 +159,7 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   function drawVeil() {
     const s = state();
     const x = screen();
-    const need = !s?.on || (!unlocked && !x?.playing()) || !!x?.stuck();
+    const need = !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
     $("begin").lastElementChild!.textContent = wish ? "Включаю…" : s?.on ? "Продолжить" : "Включить эфир";
     ($("begin") as HTMLButtonElement).disabled = !x || wish;
@@ -316,6 +330,11 @@ export async function mount({ room, act, open, off, state, send }: Remote) {
   await ready;
   document.body.classList.toggle("fixed", !!screen()?.fixed);
   $("small").hidden = !screen()?.small.can;
+  if (hurry && (await allowed())) {
+    free = true;
+    begin();
+    drawVeil();
+  }
 
   return {
     /** Сколько места сверху занимает кадр */

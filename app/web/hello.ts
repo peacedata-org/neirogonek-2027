@@ -3,28 +3,19 @@ import off1 from "./hello/off1.mp3";
 import off2 from "./hello/off2.mp3";
 import off3 from "./hello/off3.mp3";
 import off4 from "./hello/off4.mp3";
-import helloSay from "./hello/say-hello.mp3";
-import musicSay from "./hello/say-music.mp3";
-import battleSay from "./hello/say-battle.mp3";
-import restSay from "./hello/say-rest.mp3";
-import guessSay from "./hello/say-guess.mp3";
-import askSay from "./hello/say-ask.mp3";
-import momentSay from "./hello/say-moment.mp3";
-import quietSay from "./hello/say-quiet.mp3";
-import howSay from "./hello/say-how.mp3";
 import mamaSay from "./hello/say-mama.mp3";
-import priceSay from "./hello/say-price.mp3";
-import faqSay from "./hello/say-faq.mp3";
 import { arrows, telly } from "./arrows.ts";
 import { came } from "./beat.ts";
 import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
+import { grow } from "./grow.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
 import { toons } from "./toons.ts";
 
 const hosts = all(".host");
+const guide = document.querySelector(".side .host")!;
 let talking: ReturnType<typeof setTimeout> | undefined;
 
 /** Аркадий шевелит усами, пока длится реплика. */
@@ -45,107 +36,54 @@ setInterval(() => {
   setTimeout(() => hosts.forEach((h) => h.classList.remove("blink")), 140);
 }, 4300);
 
-// Голос. Браузер разрешает звук только после нажатия, поэтому сначала кнопка
+// Голос. На странице Аркадий говорит облачком, вслух только по кнопке. Сам себя в эфире он не перебивает
 
-const SAY: Record<string, string> = {
-  hello: helloSay,
-  music: musicSay,
-  battle: battleSay,
-  rest: restSay,
-  guess: guessSay,
-  ask: askSay,
-  moment: momentSay,
-  quiet: quietSay,
-  how: howSay,
-  mama: mamaSay,
-  price: priceSay,
-  faq: faqSay,
-};
 const voice = new Audio();
-const said = $("said");
-/** Общий звук страницы: и Аркадий, и телевизор. Включён сразу, выключают его на пульте */
+/** Звук эфира. Включён сразу, выключают его на пульте */
 let on = true;
-/** Браузер разрешает звук только после первого нажатия. До него реплики не тратим */
-let allowed = false;
-/** Что уже прозвучало: при возврате наверх не повторяем */
-const heard = new Set<string>();
 /** Проба: телевизор и пульт */
 let tv: HTMLIFrameElement | null = null;
 let phone: HTMLIFrameElement | null = null;
-/** Эфир в пробе начался */
-let live = false;
-/** Телевизор стоит на своём месте в шапке и виден */
-let near = true;
+/** Эфир идёт, не на паузе */
+let airing = false;
 
-/** Аркадий договаривает до конца. Что попросили за это время, ждёт одной последней репликой */
-let speaking = false;
-let queued: (() => void) | null = null;
-/** Тише под реплику и когда телевизор уехал с экрана */
-const balance = () => tv?.contentWindow?.postMessage(!on ? 0 : speaking ? 0.03 : near ? 1 : 0.3, location.origin);
-
-function done(more: unknown = true) {
-  if (!speaking) return;
-  speaking = false;
-  said.hidden = true;
-  balance();
-  const next = queued;
-  queued = null;
-  if (next) next();
-  else if (more) setTimeout(catchUp, 450);
-}
-function play(file: string, host: Element | null, text = "", start?: () => void) {
-  if (speaking) {
-    queued = () => play(file, host, text, start);
-    return;
-  }
-  speaking = true;
-  start?.();
+/** Аркадия попросили прочитать отзыв: эфир на это время без звука */
+let reading = false;
+/** Громкость эфира при листании не меняется */
+const balance = () => tv?.contentWindow?.postMessage(on && !reading ? 1 : 0, location.origin);
+voice.onended =
+  voice.onpause =
+  voice.onerror =
+    () => {
+      reading = false;
+      balance();
+    };
+function play(file: string, host: Element | null, asked = false) {
+  if (!on || (airing && !asked)) return host ? talk(host, 1800) : undefined;
   voice.src = file;
-  said.textContent = text;
-  said.hidden = !text;
   voice.onloadedmetadata = () => host && talk(host, voice.duration * 1000);
-  voice.onended = voice.onerror = () => done();
-  voice.onplaying = () => (allowed = true);
-  voice.play().catch((e: Error) => {
-    // Браузер ещё не пускает звук: реплика прозвучит после первого нажатия
-    if (e.name === "NotAllowedError") [...heard].filter((x) => file === SAY[x]).forEach((x) => heard.delete(x));
-    done(e.name !== "NotAllowedError");
-  });
+  reading = asked;
   balance();
-}
-function hush() {
-  queued = null;
-  voice.pause();
-  done();
-}
-function greet() {
-  if (!on || live || speaking || heard.has("hello")) return;
-  heard.add("hello");
-  play(SAY.hello!, hosts[0]!, "Добрый вечер. Вы пришли посмотреть на меня. Разумное решение.");
+  voice.play().catch(() => {
+    reading = false;
+    balance();
+  });
 }
 function setSound(to: boolean) {
   on = to;
   $("sound").ariaPressed = String(on);
   $("sound").querySelector("span")!.textContent = on ? "Звук есть" : "Звук";
   phone?.contentWindow?.postMessage(on, location.origin);
-  if (!on) hush();
+  if (!on) voice.pause();
   balance();
-  if (on && near) greet();
-  else if (on) catchUp();
 }
-/** Нажали на включённый звук, пока браузер молчал: гость хочет услышать, а не выключить */
-const flip = () => setSound(!on || !(allowed || live));
+const flip = () => setSound(!on);
 $("sound").onclick = flip;
-// Первое нажатие где угодно на странице разрешает звук
-const unlock = (e: Event) => {
-  if (allowed || (e.target as Element).closest("#sound, #read, #off, #start, #go")) return;
-  if (near) greet();
-  else catchUp();
-};
-addEventListener("click", unlock);
-addEventListener("keydown", unlock);
+// Живая проба: у телевизора и пульта общая комната, настоящий пульт гостя она не трогает.
+// На телефоне её нет: там «Включить эфир» сразу ведёт в настоящий вечер на /m
 
-// Живая проба включается сама: у телевизора и пульта общая комната, настоящий пульт гостя она не трогает
+/** Телефон в руках. То же условие в hello.css */
+const pocket = !telly && matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)").matches;
 
 const remote = $("remote");
 /** Пульт сбоку. То же условие в hello.css */
@@ -159,17 +97,97 @@ function frame(src: string, title: string) {
   f.allow = "autoplay; fullscreen";
   return f;
 }
-/** Телевизор уехал вверх, а пульт под рукой: маленький экран едет следом, чтобы видеть, чем управляешь */
+/** Телевизор с экрана не уходит: доехал до верхнего края, остался там и уменьшается, пока листают.
+ *  Нижний край при этом едет вместе со страницей, поэтому текст он не закрывает, пока не станет совсем маленьким.
+ *  Открыли пульт на узком экране: телевизор целиком встаёт над ним посередине */
+const screen = $("screen");
+const stage = $("stage");
+const set = document.querySelector<HTMLElement>(".set")!;
+/** Просвет над телевизором: там лежит сугроб */
+const GAP = 22;
+/** Ножки: то же число в .stage, hello.css */
+const LEGS = 34;
 let dismissed = false;
+/** Куда утащили маленький телевизор от его угла. Где поставили, там и встанет в следующий раз */
+const spot = { x: 0, y: 0 };
 function place() {
-  const pulled = remote.classList.contains("open");
-  const mini = wide.matches ? live && !near && !dismissed : pulled;
-  $("screen").classList.toggle("mini", mini);
+  const pulled = remote.classList.contains("open") && !wide.matches;
+  const box = stage.getBoundingClientRect();
+  const zoom = box.width / stage.offsetWidth || 1;
+  const { clientWidth, clientHeight } = document.documentElement;
+  const least = Math.min(
+    1,
+    (clientWidth <= 760
+      ? Math.max(196, Math.min(300, clientWidth * 0.5))
+      : Math.max(280, Math.min(400, clientWidth * 0.26))) / box.width,
+  );
+  const tall = set.offsetHeight * zoom;
+  const room = pulled ? clientHeight - remote.offsetHeight * zoom - GAP - LEGS : box.top + tall - GAP;
+  const size = Math.max(pulled ? 0.2 : least, Math.min(1, room / tall));
+  const small = !pulled && size <= least && least < 1;
+  if (!pulled && size === 1) dismissed = false;
+  // Телевизору тяжело двигать экран на каждый шаг прокрутки: там он сразу маленький
+  const pinned = pulled || (!dismissed && (telly ? small : size < 1));
+  set.classList.toggle("pinned", pinned);
+  set.classList.toggle("small", pinned && small);
+  if (pinned) {
+    set.style.width = `${stage.offsetWidth}px`;
+    stage.style.height = `${set.offsetHeight + LEGS}px`;
+    const part = pulled ? 0 : least < 1 ? (1 - size) / (1 - least) : 1;
+    const side = parseFloat(getComputedStyle(document.body).paddingRight) * zoom;
+    const corner = document.body.getBoundingClientRect().right - side - 20;
+    const x = pulled
+      ? (clientWidth - box.width * size) / 2
+      : box.right + (corner - box.right) * part - box.width * size;
+    if (small) {
+      spot.x = Math.max(8 - x, Math.min(corner + 12 - box.width * size - x, spot.x));
+      spot.y = Math.max(0, Math.min(clientHeight - tall * size - 20 - GAP, spot.y));
+    }
+    const at = [x + spot.x * part, GAP + spot.y * part].map((v) => `${v / zoom}px`);
+    set.style.transform = `translate(${at.join()}) scale(${size})`;
+    set.style.setProperty("--k", String(size));
+  } else set.style.width = set.style.transform = stage.style.height = "";
   // Телевизору тяжело рисовать эфир, которого не видно
-  if (telly && tv) tv.style.visibility = near || mini ? "" : "hidden";
+  if (telly && tv) tv.style.visibility = !small || pinned ? "" : "hidden";
 }
+addEventListener("scroll", place, { passive: true });
+addEventListener("resize", place);
+new ResizeObserver(place).observe(stage);
+/** Маленький телевизор таскают мышкой или пальцем за любое место, даже за кнопку */
+let hold: { x: number; y: number; moved: boolean } | null = null;
+let dragged = false;
+screen.onpointerdown = (e) => {
+  dragged = false;
+  if (e.button || !set.classList.contains("small")) return;
+  hold = { x: e.clientX - spot.x, y: e.clientY - spot.y, moved: false };
+};
+window.addEventListener("pointermove", (e) => {
+  if (!hold) return;
+  const to = { x: e.clientX - hold.x, y: e.clientY - hold.y };
+  if (!hold.moved && Math.hypot(to.x - spot.x, to.y - spot.y) < 6) return;
+  if (!hold.moved) screen.setPointerCapture(e.pointerId);
+  hold.moved = dragged = true;
+  set.classList.add("held");
+  Object.assign(spot, to);
+  place();
+});
+const release = () => {
+  hold = null;
+  set.classList.remove("held");
+};
+addEventListener("pointerup", release);
+addEventListener("pointercancel", release);
+// После перетаскивания браузер присылает ещё и нажатие: эфир от него не включаем
+screen.addEventListener(
+  "click",
+  (e) => {
+    if (dragged) e.stopPropagation();
+    dragged = false;
+  },
+  true,
+);
 function wake() {
-  if (tv) return;
+  if (tv || pocket) return;
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const room = btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
@@ -178,7 +196,6 @@ function wake() {
   tv = frame(`/tv#demo-${room}`, "Телевизор");
   // Пульт пускают только в готовую комнату, а заводит её телевизор
   tv.onload = () => {
-    $("start").parentElement!.hidden = true;
     balance();
     setTimeout(() => $("phone").append(pult), 700);
   };
@@ -190,7 +207,7 @@ function wake() {
     setTimeout(() => document.body.classList.add("live"), 500);
   };
   // Картинки остаются снизу, пока страницы грузятся
-  $("start").parentElement!.before(tv);
+  teaser.before(tv); // ролик лежит сверху, пока эфир не включили
   const fit = () => {
     const { clientWidth: w, clientHeight: h } = $("phone");
     // Сбоку помещаются все кнопки сразу, в шторке кнопки остаются крупными
@@ -199,41 +216,87 @@ function wake() {
   };
   new ResizeObserver(fit).observe($("phone"));
 }
+// До эфира на экране немые куски настоящих клипов: сразу видно, что телевизор работает. Не загрузились: остаётся студия
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const teaser = $("teaser") as HTMLVideoElement;
+teaser.onplaying = () => document.body.classList.add("teased");
+teaser.onerror = () => document.body.classList.remove("teased");
+const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+if (!saver && !still.matches) void teaser.play().catch(() => {});
+/** Ролик своё отыграл: место и сеть нужны эфиру */
+function untease() {
+  document.body.classList.remove("teased");
+  teaser.pause();
+  teaser.removeAttribute("src");
+  teaser.load();
+}
 const turn = drum($("go"));
 addEventListener("message", (e) => {
-  if (e.origin !== location.origin || !phone || e.source !== phone.contentWindow) return;
+  if (e.origin !== location.origin) return;
+  // Мест нет: на экране объявление, кнопка его не закрывает
+  if (tv && e.source === tv.contentWindow) document.body.classList.toggle("full", e.data === "full");
+  if (!phone || e.source !== phone.contentWindow) return;
   if (e.data === "sound") flip();
-  if (e.data === "goes" || e.data === "stands") turn(e.data === "goes");
+  if (e.data === "goes" || e.data === "stands") {
+    const goes = e.data === "goes";
+    if (goes && !airing) voice.pause();
+    airing = goes;
+    turn(airing);
+  }
   if (e.data === "on") {
-    live = true;
+    airing = true;
+    voice.pause();
     dismissed = false;
+    raise();
     balance();
-    place();
   }
 });
-new IntersectionObserver(
-  ([e]) => {
-    near = e!.intersectionRatio > 0.3;
-    if (near) dismissed = false;
-    place();
-    balance();
-  },
-  { threshold: [0, 0.3, 0.6] },
-).observe(document.querySelector(".hole")!);
-$("shut").onclick = () => {
+$("shut").onclick = (e) => {
+  e.stopPropagation(); // на телефоне нажатие по самому телевизору включает эфир
   dismissed = true;
   pull(false);
 };
-/** Большая кнопка рядом с Аркадием: показываем телевизор и включаем его, дальше ставит на паузу */
-$("go").onclick = () => {
-  // Эфир уже начат: теперь это пауза, и страница никуда не едет
-  if (live) return phone?.contentWindow?.postMessage("play", location.origin);
-  $("stage").scrollIntoView({ behavior: "smooth", block: "center" });
-  $("start").click();
-};
+/** Под телевизором, когда эфир уже идёт: пауза и обратно */
+$("go").onclick = () => phone?.contentWindow?.postMessage("play", location.origin);
+$("full").onclick = () =>
+  void $("screen")
+    .requestFullscreen?.()
+    .catch(() => {});
+/** Раскладка эфира: телевизор вырастает на всю ширину. Нажали на маленьком: сначала страница доезжает до верха */
+let rising = false;
+function raise() {
+  if (rising || document.body.classList.contains("on")) return;
+  rising = true;
+  const on = () => {
+    document.body.classList.add("on");
+    place();
+  };
+  // Телевизору лишнее движение тяжело
+  if (telly || still.matches) return on();
+  const since = Date.now();
+  const go = () => {
+    const ready = !set.classList.contains("pinned") && scrollY < 2;
+    if (!ready && Date.now() - since < 1500) return void setTimeout(go, 40);
+    if (ready) grow(on);
+    else on();
+  };
+  go();
+}
+/** Большая кнопка на телевизоре: он растёт и включается, рядом выезжает пульт. На телефоне сразу настоящий вечер */
 $("start").onclick = () => {
+  if (pocket) {
+    goal("air");
+    return location.assign("/m#play");
+  }
   goal("start");
   wake();
+  document.body.classList.add("fading");
+  setTimeout(() => {
+    document.body.classList.remove("fading");
+    untease();
+  }, 450);
+  scrollTo({ top: 0, behavior: "smooth" });
+  raise();
   // Нажали раньше, чем телевизор загрузился: включим эфир за гостя
   const wait = setInterval(() => {
     if (!document.body.classList.contains("live")) return;
@@ -250,11 +313,24 @@ setTimeout(() => document.hidden || wake(), 1200);
 
 const grip = $("grip");
 function pull(open: boolean) {
+  const was = set.getBoundingClientRect();
   remote.classList.toggle("open", open);
   remote.style.transform = "";
   $("pull").ariaExpanded = String(open);
   $("pull").querySelector("span")!.textContent = open ? "Убрать пульт" : (LEGENDS[topic]?.how ?? "Достать пульт");
   place();
+  if (telly || still.matches) return;
+  // Телевизор переезжает плавно вместе со шторкой
+  const now = set.getBoundingClientRect();
+  const to = set.style.transform || "scale(1)";
+  const from = `translate(${was.left - now.left}px, ${was.top - now.top}px) ${to} scale(${was.width / now.width})`;
+  set.animate(
+    [
+      { transform: from, transformOrigin: "0 0" },
+      { transform: to, transformOrigin: "0 0" },
+    ],
+    { duration: 350, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+  );
 }
 let from: number | null = null;
 let moved = 0;
@@ -283,62 +359,76 @@ const drop = () => {
 grip.onpointerup = grip.onpointercancel = drop;
 // После перетаскивания браузер присылает ещё и нажатие, оно лишнее
 grip.addEventListener("click", (e) => Math.abs(moved) >= 6 && e.stopPropagation(), true);
+// Окно расширили: пульт встал сбоку, шторка больше не нужна
+wide.addEventListener("change", () => pull(false));
 $("pull").onclick = () => pull(!remote.classList.contains("open"));
 
 // Подсказка на пульте: что нажать, чтобы попробовать то, о чём сейчас читают
 
 let topic = "";
 const tell = () => phone?.contentWindow?.postMessage(topic, location.origin);
+function about(e: HTMLElement) {
+  topic = LEGENDS[e.dataset.say ?? ""] ? e.dataset.say! : "";
+  tell();
+  if (!remote.classList.contains("open"))
+    $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
+}
+
+// Программа: открыта одна передача. На компьютере она справа от списка, на телефоне раскрывается под строкой
+
+const program = $("program");
+let opened = program.querySelector<HTMLElement>("article.open")!;
+/** О чём сейчас раздел: в программе это открытая передача */
+const subject = (e: Element) => (e === program ? opened : (e as HTMLElement));
+for (const a of program.querySelectorAll<HTMLElement>("article"))
+  a.querySelector("button")!.onclick = () => {
+    if (a === opened) return;
+    const was = a.getBoundingClientRect().top;
+    for (const x of [opened, a]) {
+      x.classList.toggle("open", x === a);
+      x.querySelector("button")!.ariaExpanded = String(x === a);
+    }
+    opened = here = a;
+    // Выше закрылся ролик: нажатая строка остаётся под пальцем
+    const jump = a.querySelector("button")!.getBoundingClientRect().top - (was || 0);
+    if (was && jump) scrollBy({ top: jump, behavior: "instant" });
+    about(a);
+    catchUp();
+  };
 const topics = new IntersectionObserver(
   (list) => {
-    const seen = list.find((x) => x.isIntersecting)?.target as HTMLElement | undefined;
-    if (!seen) return;
-    topic = LEGENDS[seen.dataset.say ?? ""] ? seen.dataset.say! : "";
-    tell();
-    if (!remote.classList.contains("open"))
-      $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
+    const seen = list.find((x) => x.isIntersecting);
+    if (seen) about(subject(seen.target));
   },
   { rootMargin: "-50% 0px -49% 0px" },
 );
-for (const e of all("article, main > section:not(.program)")) topics.observe(e);
+for (const e of all("main > section")) topics.observe(e);
 
-// Программа: реплика по тому, что сейчас на экране. Пролистали быстро: пропущенное не догоняет
+// Реплика по тому, что сейчас на экране. Пролистали быстро: пропущенное не догоняет
 
 const bubble = $("bubble");
 let here: HTMLElement | null = null;
-/** Аркадий в телевизоре сейчас говорит: вдвоём не разговариваем */
-const airing = () => on && live && !!tv?.contentDocument?.querySelector("#tv.talk");
 let later: ReturnType<typeof setTimeout> | undefined;
 function catchUp() {
   clearTimeout(later);
-  if (!here || speaking) return;
-  const { line, say } = here.dataset as { line: string; say: string };
-  const host = here.tagName === "ARTICLE" ? hosts[0]! : null;
-  const show = () => {
-    if (!host || bubble.textContent === line) return;
-    bubble.textContent = line;
-    bubble.animate(
-      [
-        { opacity: 0, transform: "translateY(10px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      260,
-    );
-    if (!on) talk(host, line.length * 45);
-  };
-  if (!on || heard.has(say)) return show();
-  if (airing()) {
-    later = setTimeout(catchUp, 700);
-    return;
-  }
-  heard.add(say);
-  play(SAY[say]!, host, host ? "" : line, show);
+  if (here?.tagName !== "ARTICLE") return;
+  const line = here.dataset.line!;
+  if (bubble.textContent === line) return;
+  bubble.textContent = line;
+  bubble.animate(
+    [
+      { opacity: 0, transform: "translateY(10px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    260,
+  );
+  talk(guide, line.length * 45);
 }
 const passing = new IntersectionObserver(
   (list) => {
     for (const { isIntersecting, target } of list) {
-      if (isIntersecting) here = target as HTMLElement;
-      else if (here === target) here = null;
+      if (isIntersecting) here = subject(target);
+      else if (here === subject(target)) here = null;
     }
     clearTimeout(later);
     // Листают мимо: ждём, пока взгляд остановится
@@ -346,7 +436,7 @@ const passing = new IntersectionObserver(
   },
   { rootMargin: "-62% 0px -37% 0px" },
 );
-for (const a of all("[data-say]")) passing.observe(a);
+for (const e of [program, ...all("section[data-say]")]) passing.observe(e);
 
 // Кнопка, которая не выключает
 
@@ -358,15 +448,14 @@ const LINES: [string, string][] = [
 ];
 let pressed = 0;
 $("off").onclick = () => {
-  if (speaking) $("answer").textContent = "Дайте договорить.";
-  play(LINES[pressed % LINES.length]![0], hosts[hosts.length - 1]!, "", () => {
-    $("answer").textContent = LINES[pressed++ % LINES.length]![1];
-  });
+  const [file, line] = LINES[pressed++ % LINES.length]!;
+  $("answer").textContent = line;
+  play(file, hosts[hosts.length - 1]!);
 };
 
 // Отзыв
 
-$("read").onclick = () => play(SAY.mama!, null);
+$("read").onclick = () => play(mamaSay, null, true);
 $("yes").onclick = () => ($("useful").textContent = "Мама благодарит");
 $("no").onclick = () => ($("useful").textContent = "Мама всё видит. Засчитано «Да»");
 
@@ -400,7 +489,7 @@ const seen = new IntersectionObserver(
   { rootMargin: "0px 0px -8% 0px" },
 );
 const parts =
-  ".lead > *,  main h2, article time, article > div, article > :nth-child(3), .how p, .slip, .sum > *, .letter .card, dl > div, .faq li, .off .acts, .off > svg, .write > :not(h2), footer > *";
+  "main h2, .top p, .list, .how p, .slip, .sum > *, .letter .card, .faq li, .off .acts, .off > svg, .write > :not(h2), footer > *";
 document.documentElement.classList.add("js");
 for (const e of all(parts)) {
   e.classList.add("in");
@@ -411,16 +500,9 @@ for (const e of all(parts)) {
 
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
 if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
-/** Телефон в руках: выбор «здесь» или «на телевизоре» вместо страниц для большого экрана. То же условие в hello.css */
-const pocket = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)");
-if (!telly && pocket.matches) {
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) {
-    a.href = "/m";
-    if (a.closest(".ways")) a.textContent = "На телефоне";
-  }
-  const tv = document.querySelector<HTMLAnchorElement>('.ways a[href="/tv"]')!;
-  tv.href = "#how";
-  tv.textContent = "На ТВ";
+if (pocket) {
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/m#play";
+  $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
 came();
@@ -428,7 +510,7 @@ if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>("a");
-  if (a && ["/pc", "/tv", "/m"].includes(a.getAttribute("href")!)) goal("air");
+  if (a && /^\/(pc|tv|m)(#|$)/.test(a.getAttribute("href")!)) goal("air");
 });
 if (!telly)
   snowfall(

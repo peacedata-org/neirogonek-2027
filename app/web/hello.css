@@ -1,4 +1,10 @@
 @font-face {
+  font-family: "Golos";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/golos.woff2") format("woff2");
+}
+@font-face {
   font-family: "Dela";
   font-weight: 400;
   font-display: swap;
@@ -40,9 +46,10 @@
   src: url("./hello/pt-700-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
 }
-/* Место под пульт справа, на узком экране пульт уезжает вниз шторкой */
+/* Пульт появляется вместе с эфиром: справа, а на узком экране внизу шторкой. --side это место под него */
 :root {
-  --side: clamp(318px, 26vw, 400px);
+  --pult: clamp(318px, 26vw, 400px);
+  --side: 0px;
   --night: #061d47;
   --night2: #0a3f95;
   --wine: #0b52bd;
@@ -54,6 +61,9 @@
 }
 * {
   box-sizing: border-box;
+}
+body.on {
+  --side: var(--pult);
 }
 html {
   scroll-behavior: smooth;
@@ -80,9 +90,7 @@ dd {
 }
 h1,
 h2,
-time,
-h1,
-h2 {
+time {
   line-height: 1.04;
   text-wrap: balance;
 }
@@ -358,10 +366,14 @@ section {
   position: relative;
   z-index: 1;
 }
+/* Свет от телевизора остаётся под кнопками шапки */
+.bar {
+  z-index: 2;
+}
 body::before {
   content: "";
   position: absolute;
-  inset: 0 var(--side) auto 0;
+  inset: 0 0 auto; /* и под пультом тоже: пока он въезжает, зал не должен дёргаться */
   height: max(100vh, 74vw);
   background: var(--night) url("./hello/hall.svg") 50% 100% / cover no-repeat;
 }
@@ -369,60 +381,114 @@ body::before {
   padding-top: 14px;
   padding-bottom: clamp(56px, 6vw, 96px);
   display: grid;
-  justify-items: center;
-  gap: 26px;
+  grid-template: "logo logo" auto "with stage" auto "pitch stage" 1fr / minmax(0, 5fr) minmax(0, 7fr);
+  gap: 18px clamp(24px, 3vw, 56px);
+  align-items: start;
 }
 .lead {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px clamp(24px, 3vw, 56px);
-  align-items: center;
+  display: contents;
 }
-/* Логотип во всю ширину: он здесь главный */
 .logo {
-  grid-column: 1 / -1;
-  width: min(100%, max(125vh, 640px));
+  grid-area: logo;
+  position: relative;
+  z-index: 1; /* свет от телевизора ложится под логотип */
+  width: min(100%, max(92vh, 560px));
 }
 h1 {
-  font-size: clamp(28px, 3vw, 52px);
+  font-size: clamp(26px, 2.5vw, 44px);
 }
-.lead p {
-  max-width: 42ch;
-}
-/* Ведущий выглядывает из-за телевизора */
 .lead .with {
-  grid-area: 2 / 1;
-  z-index: 1;
-  max-width: none;
-  margin: 0;
+  grid-area: with;
+  margin: 8px 0 0;
   color: #ffd86b;
   white-space: nowrap;
   font:
-    400 clamp(26px, 4.4vw, 78px) / 1.05 "Dela",
+    400 clamp(26px, 3.3vw, 60px) / 1.05 "Dela",
     sans-serif;
   text-shadow: 0 0.06em 0 #a94f0c;
 }
 .pitch {
-  grid-area: 3 / 1;
+  grid-area: pitch;
   display: grid;
   gap: 18px;
   justify-items: start;
-  padding-bottom: 40px;
 }
 .pitch p {
+  max-width: 42ch;
+}
+.pitch .acts {
+  align-items: center;
+  gap: 18px;
+  margin-top: 14px;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 16px;
+  margin-top: 16px;
+}
+.more .key,
+#full {
+  padding: 17px 22px 15px;
+  font-size: 19px;
+}
+#full {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+body:not(.on) .pitch .acts {
+  display: none;
+}
+#full {
+  display: none;
+}
+/* Телевизор помещается в окно целиком, вместе с ножками */
+body:not(.on) .stage {
+  max-width: max(420px, calc((77vh - 256px) * 1.8));
+  justify-self: end;
+}
+/* Эфир пошёл: телевизор занимает всё место, под ним только нужные кнопки */
+.on .hero {
+  grid-template: "stage" auto "pitch" auto / minmax(0, 1fr);
+  justify-items: center;
+}
+.on .stage {
+  max-width: max(560px, calc((100vh - 250px) * 16 / 9));
+}
+.on .pitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 16px;
+}
+/* Четыре клавиши в ряд: одна высота, одни промежутки */
+.on .pitch .acts,
+.on .more {
+  gap: 24px 16px;
   margin: 0;
 }
+.on .pitch .key {
+  height: 56px;
+  padding-top: 2px;
+  padding-bottom: 0;
+}
+.on .logo,
+.on .with,
+.on .pitch h1,
+.on .pitch > p {
+  display: none;
+}
+.on #full {
+  display: flex;
+}
+/* Большой палец у раздела про телевизор */
 .cheer {
-  grid-area: 2 / 2 / span 2;
-  align-self: end;
-  justify-self: end;
-  width: 100%;
-  max-width: 560px;
-  margin-bottom: -78px;
+  width: min(70%, 380px);
+  margin-top: 36px;
 }
 #go {
-  margin-top: 14px;
   border: 0;
   cursor: pointer;
   font-family: inherit;
@@ -491,58 +557,135 @@ h1 {
   }
 }
 .stage {
+  grid-area: stage;
   position: relative;
   width: 100%;
   padding-bottom: 34px;
 }
+/* Тень на полу под ножками */
+.stage::before {
+  content: "";
+  position: absolute;
+  left: -3%;
+  right: -3%;
+  bottom: -20px;
+  height: 58px;
+  background: radial-gradient(closest-side, rgba(1, 6, 20, 0.85), rgba(1, 6, 20, 0.5) 55%, rgba(1, 6, 20, 0));
+}
 .hole {
   aspect-ratio: 16/9;
 }
+/* Современный телевизор: тонкая чёрная рамка, стекло, свет от экрана. Нарисованный деревянный принимали за картинку */
 .set {
-  background: #7b4526;
-  padding: 2% 2% 0;
-  border-radius: 38px 38px 26px 26px;
   position: relative;
+  padding: 10px 10px 0;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #3a3f4a, #0c0e13 12%, #07080b 88%, #2a2e37);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0 110px 12px rgba(120, 190, 255, 0.42);
 }
-/* Ножки враскоряку, как у телевизора из шестидесятых */
+/* Металлические ножки */
 .set::after {
   content: "";
   position: absolute;
-  left: 9%;
-  right: 9%;
+  left: 12%;
+  right: 12%;
   top: 100%;
   height: 34px;
-  background: #4a2512;
-  clip-path: polygon(3% 0, 6% 0, 2% 100%, 0.6% 100%, 3% 0, 97% 0, 99.4% 100%, 98% 100%, 94% 0, 97% 0);
+  background: linear-gradient(#5a606c, #c5cbd6 45%, #7d8490);
+  clip-path: polygon(
+    4% 0,
+    6% 0,
+    2.4% 86%,
+    8% 100%,
+    0 100%,
+    0 86%,
+    4% 0,
+    94% 0,
+    96% 0,
+    100% 86%,
+    100% 100%,
+    92% 100%,
+    97.6% 86%,
+    94% 0
+  );
 }
 .panel {
-  height: clamp(34px, 4.6vw, 64px);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 2%;
-}
-.panel i {
-  flex: 1;
-  height: 46%;
-  background: repeating-linear-gradient(90deg, #4a2512 0 5px, #a3673c 5px 10px);
-  border-radius: 6px;
+  position: relative;
+  height: 30px;
+  display: grid;
+  place-items: center;
 }
 .panel img {
-  width: clamp(76px, 9vw, 128px);
+  width: 76px;
+  opacity: 0.85;
 }
+/* Огонёк «включён» */
 .panel b {
-  width: clamp(18px, 2.6vw, 36px);
-  aspect-ratio: 1;
+  position: absolute;
+  right: 14px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #f4d9a4;
-  border: 5px solid #c9954a;
+  background: #ff3b30;
+  box-shadow: 0 0 8px 2px rgba(255, 59, 48, 0.7);
+}
+.on .panel b,
+.teased .panel b {
+  background: #43e97b;
+  box-shadow: 0 0 8px 2px rgba(67, 233, 123, 0.7);
+}
+#teaser,
+.mute {
+  visibility: hidden;
+  position: absolute;
+}
+#teaser {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.teased:not(.on):not(.full) #teaser,
+.teased:not(.on):not(.full) .mute {
+  visibility: visible;
+}
+.mute {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  right: 2.6%;
+  top: 4.6%;
+  padding: 0.3em 0.7em 0.3em 0.5em;
+  border-radius: 0.4em;
+  background: #050a16;
+  font-size: max(12px, 2.3cqw);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.mute svg {
+  width: 1.3em;
+}
+/* Блик на стекле, нажатиям не мешает */
+.screen::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.15),
+    rgba(255, 255, 255, 0.04) 26%,
+    rgba(255, 255, 255, 0) 26.3%
+  );
 }
 .screen {
   position: relative;
   height: 100%;
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: 6px;
   background: #000;
   container-type: inline-size;
 }
@@ -553,98 +696,95 @@ h1 {
   height: 100%;
   border: 0;
 }
+/* Большая кнопка на доске в студии */
 .start {
   position: absolute;
-  left: 18%;
-  top: 11%;
-  width: 46%;
-  height: 46%;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.9cqw;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
-.start .btn {
-  font-size: max(16px, 2.5cqw);
-  padding: 1.5cqw 2.8cqw;
-}
-.start small {
-  font-size: max(13px, 1.7cqw);
-}
-.sub {
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  bottom: 5%;
-  text-align: center;
-  font-size: max(14px, 2.5cqw);
-  font-weight: 700;
-  line-height: 1.62;
-}
-.sub span {
-  background: #050a16;
-  padding: 0.35em 0.7em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.live .start,
-.live .sub {
+.on .start,
+.full .start {
   display: none;
+}
+#start {
+  gap: 0.4em;
+  padding: 0.85em 1.25em 0.75em 0.95em;
+  border: 0;
+  border-radius: 1.8em;
+  font-family: inherit;
+  font-size: max(20px, 4.5cqw);
+  cursor: pointer;
+}
+#start .glyph {
+  width: 1.2em;
+  height: 1.2em;
 }
 #shut {
   display: none;
 }
 /* Иначе следующие разделы ложатся поверх маленького телевизора */
-.hero:has(.mini) {
+.hero:has(.pinned) {
   z-index: 5;
 }
-/* Телевизор уехал с экрана, а пульт в руках: маленькая копия рядом */
-.screen.mini {
+/* Листают: телевизор остаётся у верхнего края и уменьшается (place в web/hello.ts) */
+.set.pinned {
   position: fixed;
   z-index: 7;
-  right: calc(var(--side) + 20px);
-  bottom: 20px;
-  width: clamp(280px, 26vw, 400px);
-  height: auto;
-  aspect-ratio: 16/9;
-  border-radius: 18px;
-  border: 6px solid #7b4526;
-  animation: arrive 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
 }
-.mini #shut {
+.set.small {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 20px 70px 10px rgba(1, 6, 20, 0.6);
+}
+/* Весь телевизор уменьшен в --k раз, а кнопки на нём обычного размера */
+.small #shut {
   display: grid;
   place-items: center;
   position: absolute;
-  right: 6px;
-  bottom: 6px;
+  z-index: 2;
+  right: 0;
+  top: 0;
   width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #050a16c4;
+  background: rgba(5, 10, 22, 0.77);
   color: #fff;
   cursor: pointer;
+  transform: scale(calc(1 / var(--k)));
+  transform-origin: 100% 0;
 }
 #shut svg {
   width: 22px;
 }
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(40px);
-  }
-}
-/* Пульт: на широком экране всегда справа */
+/* Пульт: на широком экране справа */
 .remote {
   position: fixed;
   z-index: 6;
   right: 0;
   top: 0;
   bottom: 0;
-  width: var(--side);
+  width: var(--pult);
   padding: 34px 18px 16px;
   background: var(--night) url("./hello/hall.svg") 50% 0 / auto 130% no-repeat;
+}
+body:not(.on) .remote {
+  visibility: hidden;
+  transform: translateX(100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .remote {
+    transition: transform 0.85s cubic-bezier(0.45, 0, 0.12, 1);
+  }
+}
+.screen:fullscreen {
+  border-radius: 0;
 }
 .grip {
   display: none;
@@ -728,93 +868,117 @@ h1 {
 .live .phone iframe {
   opacity: 1;
 }
-/* Программа: Аркадий стоит, передачи едут мимо */
+/* Программа: слева строки, как в газете, справа одна открытая передача */
 .program {
+  position: relative; /* иначе зал из шапки ложится сверху */
   background: var(--wine);
-  padding-bottom: 0;
 }
-.program h2 {
-  font-size: clamp(32px, 7vw, 116px);
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px clamp(24px, 4vw, 72px);
+  border-bottom: 4px solid var(--gold);
 }
-.cols {
-  display: grid;
-  grid-template-columns: minmax(200px, 2.4fr) 9.6fr;
-  gap: clamp(24px, 3vw, 56px);
-  margin-top: clamp(40px, 5vw, 80px);
+.top > div:first-child {
+  padding-bottom: clamp(24px, 3vw, 44px);
+}
+.top p:not(.bubble) {
+  max-width: 42ch;
+  margin-top: 14px;
 }
 .side {
-  position: sticky;
-  top: 0;
-  height: 100svh;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
+  align-items: flex-end;
+  flex: 0 1 480px;
+  gap: 6px;
 }
 .side .host {
-  width: min(100%, 430px);
-  max-height: 48vh;
+  width: clamp(96px, 12vw, 170px);
+  flex: none;
+  max-height: 210px;
 }
 .bubble {
+  align-self: center;
   background: var(--cream);
   color: var(--ink);
-  font-size: clamp(17px, 1.4vw, 22px);
+  font-size: clamp(16px, 1.3vw, 20px);
   line-height: 1.35;
   font-weight: 700;
-  padding: 18px 20px 36px;
-  margin-bottom: 6px;
-  align-self: stretch;
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% calc(100% - 18px),
-    58% calc(100% - 18px),
-    50% 100%,
-    46% calc(100% - 18px),
-    0 calc(100% - 18px)
-  );
+  padding: 14px 18px 14px 34px;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 16px 66%, 0 54%, 16px 42%);
 }
 .list {
   display: grid;
-  gap: clamp(80px, 9vw, 150px);
-  padding-bottom: clamp(88px, 11vw, 170px);
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr);
+  grid-template-rows: repeat(7, auto) 1fr;
+  gap: 0 clamp(28px, 4vw, 72px);
+  margin-top: clamp(20px, 2.4vw, 36px);
 }
 article {
-  display: grid;
-  grid-template-columns: minmax(120px, 2.4fr) 9fr;
-  gap: 14px 28px;
+  display: contents;
 }
-time {
-  font-size: clamp(26px, 3.4vw, 54px);
-  line-height: 1;
+article h3 {
+  grid-column: 1;
+  font-size: clamp(19px, 1.7vw, 27px);
+}
+article h3 button {
+  display: grid;
+  grid-template-columns: 4.4em 1fr;
+  align-items: baseline;
+  width: 100%;
+  padding: 15px 16px;
+  border: 0;
+  border-bottom: 1px solid #ffffff3d;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+article h3 button:hover {
+  background: #ffffff1f;
+}
+article h3 time {
   color: var(--gold);
+  font-variant-numeric: tabular-nums;
 }
-article p {
-  max-width: 62ch;
-  margin-top: 10px;
+article.open h3 button {
+  background: var(--gold);
+  color: var(--ink);
 }
-.tower {
-  grid-column: 1/-1;
-  width: min(100%, 132vh);
-  margin-top: 14px;
-  height: clamp(240px, 34vw, 460px);
-  display: grid;
-  place-items: end center;
-  overflow: hidden;
-  border-radius: 24px;
-  background: linear-gradient(#061d47, #123f8f);
+article.open h3 time {
+  color: inherit;
 }
-.tower svg {
+.show {
+  display: none;
+}
+.open .show {
   display: block;
-  height: clamp(220px, 32vw, 430px);
-  width: auto;
-  overflow: visible;
+  grid-column: 2;
+  grid-row: 1 / span 8;
 }
-article > [data-toon] {
-  grid-column: 1/-1;
-  width: min(100%, 132vh);
-  margin-top: 14px;
-  border-radius: 22px;
+.show > p {
+  max-width: 62ch;
+  min-height: 4.5em;
+  margin-bottom: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .open .show {
+    animation: show 0.3s ease-out;
+  }
+  @keyframes show {
+    from {
+      opacity: 0;
+    }
+  }
+}
+/* Роликом управляет нажатие на картинку и полоски, остальные кнопки здесь лишние */
+.show .deck > button:not(.run),
+.show .deck time,
+.show .toon p b,
+.show .steps b {
+  display: none;
 }
 .host .eye,
 .host .mouth {
@@ -1067,49 +1231,6 @@ article > [data-toon] {
   transform-origin: 50% 0;
   transform: scaleY(0.12);
 }
-#said {
-  position: fixed;
-  z-index: 8;
-  left: 20px;
-  bottom: 20px;
-  max-width: min(520px, 60vw);
-  background: #050a16;
-  border-radius: 14px;
-  padding: 12px 18px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-/* Цена */
-.price {
-  background: var(--gold);
-  color: var(--ink);
-  display: grid;
-  grid-template-columns: 4fr 8fr;
-  gap: clamp(28px, 5vw, 90px);
-}
-dl {
-  display: grid;
-  gap: clamp(26px, 3vw, 44px);
-}
-dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  font-size: clamp(20px, 2.3vw, 34px);
-  line-height: 1.2;
-  font-weight: 700;
-}
-dl small {
-  display: block;
-  font-size: 17px;
-  line-height: 1.4;
-  font-weight: 400;
-  margin-top: 6px;
-}
-dd {
-  white-space: nowrap;
-}
-/* Вопросы */
 /* Вопросы висят на еловых лапах */
 .faq {
   overflow: hidden;
@@ -1317,11 +1438,15 @@ footer img {
   (max-width: 1100px) and (max-height: 439px),
   (max-width: 1100px) and (max-aspect-ratio: 149/100) {
   :root {
+    --bar: 0px;
+  }
+  body.on {
     --side: 0px;
     --bar: 76px;
-  }
-  body {
     padding-bottom: var(--bar);
+  }
+  body:not(.on) .remote {
+    display: none;
   }
   .remote {
     --tall: min(66svh, 600px);
@@ -1360,50 +1485,93 @@ footer img {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 14px 6px;
+    padding: 18px 14px 8px;
+    background: linear-gradient(#2a2c33, #111318 60%);
+    border-radius: 28px 28px 0 0;
     touch-action: none;
     cursor: grab;
   }
+  /* Глазок пульта, за него же и тянут */
   .grip::before {
     content: "";
     position: absolute;
     left: 50%;
-    top: 7px;
-    width: 52px;
-    height: 5px;
-    margin-left: -26px;
-    border-radius: 5px;
-    background: #ffffff80;
+    top: 6px;
+    width: 64px;
+    height: 8px;
+    margin-left: -32px;
+    border-radius: 8px;
+    background: linear-gradient(#ff8a7a, #b3121f 45%, #4d060c);
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 0 10px rgba(255, 60, 50, 0.45);
   }
+  /* Клавиши как на самом пульте */
   .grip button {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 50px;
-    padding: 0 18px;
+    height: 48px;
+    padding: 0 16px;
     border: 0;
-    border-radius: 25px;
+    border-radius: 18px;
+    background: #2b2c31;
+    color: #fff;
     font:
-      700 17px/1.2 "PT Sans",
+      600 17px/1.2 "Golos",
+      "PT Sans",
       sans-serif;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 2px 0 #000;
     cursor: pointer;
   }
+  .grip button:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
   .grip svg {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
+    flex: none;
   }
   #pull {
+    --hole: #2b2c31;
     flex: 1;
-    background: var(--gold);
-    color: var(--ink);
+    min-width: 0;
+  }
+  #pull .fold {
+    margin-left: auto;
+    transition: transform 0.3s;
+  }
+  #pull svg:first-child {
+    margin-right: auto;
+  }
+  .remote:not(.open) #pull {
+    --hole: #fd0;
+    background: #fd0;
+    color: #21201f;
+  }
+  .remote:not(.open) .fold {
+    transform: rotate(180deg);
   }
   #sound {
-    background: #d8231c;
-    color: #fff;
+    order: -1;
+    flex: none;
+    width: 48px;
+    padding: 0;
+    border-radius: 50%;
   }
-  #sound[aria-pressed="true"] {
-    background: #0a7d3a;
+  #sound span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #sound[aria-pressed="false"] {
+    background: #d8283c;
   }
   .phone {
     flex: 1;
@@ -1413,25 +1581,6 @@ footer img {
   }
   .remote .phone > div {
     border-radius: 18px 18px 0 0;
-  }
-  .screen.mini {
-    left: 0;
-    right: 0;
-    top: 0;
-    bottom: auto;
-    width: min(100%, calc((34svh - 8px) * 16 / 9));
-    margin: 0 auto;
-    border-radius: 0 0 14px 14px;
-    border-width: 0;
-  }
-  .mini #shut {
-    display: none;
-  }
-  #said {
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--bar) + 12px);
-    max-width: none;
   }
 }
 @media (min-width: 1101px) and (max-width: 1280px),
@@ -1450,28 +1599,6 @@ footer img {
   .bar {
     padding: 60px var(--pad) 0;
   }
-  .lead {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .lead .with {
-    grid-area: auto;
-    font-size: clamp(26px, 9.1vw, 60px);
-  }
-  /* На телефоне Аркадий сразу под именем, за своим столом */
-  .cheer {
-    grid-area: auto;
-    order: 1;
-    justify-self: center;
-    width: 86%;
-    margin: 0;
-    border-bottom: 12px solid #7b4526;
-  }
-  .pitch {
-    grid-area: auto;
-    order: 2;
-    padding-bottom: 20px;
-  }
   .set {
     margin: 0 calc(var(--pad) * -1);
   }
@@ -1480,62 +1607,50 @@ footer img {
     padding-left: 10px;
     padding-right: 10px;
   }
-  .start .btn {
-    padding: 12px 16px;
-  }
-  .start small {
-    display: none;
-  }
-  .cols {
+  .top {
     display: block;
   }
-  .side {
-    height: auto;
-    top: 0;
-    z-index: 1;
-    flex-direction: row;
-    align-items: flex-end;
-    background: var(--wine);
-    margin: 0 calc(var(--pad) * -1) 44px;
-    padding: 10px var(--pad) 0;
+  .top > div:first-child {
+    padding-bottom: 20px;
   }
   .side .host {
-    order: -1;
-    width: 66px;
-    flex: none;
+    width: 74px;
   }
   .bubble {
-    margin: 0 0 10px 10px;
-    padding: 8px 12px 8px 26px;
-    font-size: 15px;
-    flex: 1;
-    clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 14px 70%, 0 56%, 14px 46%);
+    padding: 10px 14px 10px 28px;
+  }
+  .list {
+    display: block;
+    margin: 0 calc(var(--pad) * -1);
   }
   article {
-    grid-template-columns: 1fr;
+    display: block;
   }
-  article > [data-toon] {
-    margin-top: 6px;
+  article h3 {
+    font-size: 20px;
   }
-  .panel i {
-    display: none;
+  article h3 button {
+    grid-template-columns: 3.9em 1fr;
+    min-height: 56px;
+    padding: 15px var(--pad);
   }
-  .panel {
-    justify-content: flex-end;
+  .show {
+    padding: 16px var(--pad) 26px;
   }
-  .panel img {
-    margin-right: auto;
+  .show > p {
+    min-height: 0;
+    margin-bottom: 14px;
   }
   .bar {
     gap: 10px;
   }
   .faq ul {
     grid-template-columns: 1fr;
-    gap: 26px;
-    padding-top: 74px;
+    gap: 14px;
+    padding-top: 64px;
   }
   .faq ul + ul {
-    margin-top: 26px;
+    margin-top: 14px;
     padding-top: 0;
   }
   .faq ul::before {
@@ -1543,25 +1658,35 @@ footer img {
     height: 92px;
     background-size: auto 100%;
   }
-  .faq ul + ul::before {
+  .faq ul + ul::before,
+  .faq li::before {
     display: none;
   }
-  /* Шары один под другим: каждая нитка выходит из-под карточки выше и держит кольцо */
+  /* Шарик рядом с ответом, а не над ним: так вопросы читаются списком */
   .faq li,
   .faq ul li:nth-child(n),
   .faq ul + ul li:nth-child(n) {
     --drop: 0px;
-  }
-  .faq li::before {
-    top: -60px;
-    height: 72px;
-  }
-  .faq li > div {
-    position: relative;
-    z-index: 1;
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    gap: 14px;
+    align-items: start;
+    padding: 16px 18px 18px 14px;
+    border-radius: 24px;
+    background: var(--cream);
+    color: var(--ink);
+    text-align: left;
   }
   .faq li > svg {
-    width: 190px;
+    width: 62px;
+    margin: 0;
+  }
+  .faq li > div {
+    padding: 0;
+    background: none;
+  }
+  .faq li p {
+    margin-top: 6px;
   }
   .sign {
     border-width: 34px;
@@ -1570,7 +1695,6 @@ footer img {
   }
   .how,
   .letter,
-  .price,
   .off {
     grid-template-columns: 1fr;
   }
@@ -1579,9 +1703,6 @@ footer img {
   }
   .off > div {
     padding-bottom: 20px;
-  }
-  dl div {
-    gap: 14px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1639,9 +1760,6 @@ footer img {
   #policy .btn {
     padding-inline: 14px;
   }
-  .asking #said {
-    bottom: calc(var(--bar) + 110px);
-  }
 }
 @media (max-width: 480px) {
   .air {
@@ -1690,12 +1808,6 @@ footer img {
   }
 }
 /* Телефон: сначала выбор, где смотреть, потом рассказ */
-.choice {
-  display: none;
-}
-.how .alone {
-  display: none;
-}
 .how .btn {
   margin-top: 18px;
 }
@@ -1704,29 +1816,6 @@ footer img {
   padding: 8px 0;
 }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
-  #go {
-    display: none;
-  }
-  .choice {
-    display: grid;
-    gap: 26px;
-    width: 100%;
-    max-width: 420px;
-    margin: 14px 0 6px;
-    text-align: center;
-  }
-  .choice .key {
-    justify-content: center;
-    padding: 18px 20px 16px;
-    border-radius: 30px;
-    font-size: 19px;
-  }
-  .how .alone {
-    display: block;
-  }
-  .how .btn.alone {
-    display: inline-block;
-  }
   .ways a {
     padding-top: 11px;
     padding-bottom: 11px;
@@ -1741,24 +1830,24 @@ footer img {
     padding-top: 68px;
     padding-bottom: 68px;
   }
-  .cheer {
-    width: min(56%, 230px);
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .lead .with {
+    margin: 0;
+  }
+  .pitch {
+    display: contents;
   }
   .pitch h1 {
     font-size: 27px;
   }
-  /* Обе кнопки на первом экране, Аркадий под ними */
-  .pitch {
-    display: contents;
-  }
-  .choice {
-    margin: 8px 0 14px;
-  }
-  .cheer {
-    order: 1;
-  }
-  .pitch p {
+  .stage {
     order: 2;
+    margin-top: 10px;
   }
   .use .btn {
     width: 100%;
@@ -1769,16 +1858,17 @@ footer img {
 @media (min-width: 900px) and (max-width: 1100px) and (min-height: 440px) and (min-aspect-ratio: 3/2) {
   :root {
     zoom: 0.75;
-    --side: 372px;
+    --pult: 372px;
+  }
+  /* Иначе белый стол ложится под ссылки */
+  body:not(.on)::before {
+    height: 960px;
   }
   .bar {
     padding-top: 54px;
   }
   .hero {
     padding-top: 6px;
-  }
-  .lead {
-    row-gap: 10px;
   }
   .logo {
     width: 520px;
@@ -1808,4 +1898,174 @@ footer img {
 .faq .ask {
   margin-top: clamp(40px, 5vw, 72px);
   text-align: center;
+}
+/* Телефон: в шапке только программа и справка, эфир для большого экрана тут ни к чему */
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  .ways,
+  .bar .k2,
+  .bar .k4,
+  .cheer {
+    display: none;
+  }
+  .bar nav {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .bar .key {
+    padding-top: 15px;
+    padding-bottom: 13px;
+  }
+  .bar .key svg {
+    display: none;
+  }
+  .show .deck {
+    flex-wrap: nowrap;
+  }
+  .show .steps {
+    order: 0;
+    flex-basis: 0;
+    margin-left: 8px;
+  }
+  .show .steps button {
+    padding-top: 0;
+  }
+}
+/* Телефон лежит: слева название и кнопки, справа телевизор, всё на одном экране */
+@media (min-width: 761px) and (pointer: coarse) and (max-height: 500px) {
+  .bar {
+    padding-top: 48px;
+  }
+  .hero {
+    grid-template: "logo stage" auto "pitch stage" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    padding-top: 6px;
+    padding-bottom: 40px;
+  }
+  .stage {
+    margin-top: 20px;
+  }
+  .logo {
+    width: 100%;
+  }
+  .lead .with,
+  .pitch h1,
+  .pitch > p {
+    display: none;
+  }
+}
+/* Маленький телевизор: кнопка на нём остаётся удобной */
+.small .mute {
+  display: none;
+}
+.small #start {
+  font-size: calc(17px / var(--k));
+}
+@media (max-width: 760px) {
+  .small .start {
+    top: 62%;
+  }
+  .small #start {
+    font-size: calc(15px / var(--k));
+  }
+}
+/* Телефон стоя: телевизор на первом экране, под ним кнопки, рассказ ниже */
+@media (max-width: 760px) {
+  body:not(.on) .stage {
+    max-width: none;
+  }
+  .hero {
+    gap: 12px;
+  }
+  .lead .with {
+    font-size: min(5.4vw, 34px);
+  }
+  .lead .with br {
+    display: none;
+  }
+  .stage {
+    order: 1;
+    margin-top: 8px;
+  }
+  .on .pitch {
+    order: 2;
+  }
+  .more {
+    order: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .more .key {
+    justify-content: center;
+    padding: 18px 6px 16px;
+    font-size: 17px;
+  }
+  .more .key svg {
+    display: none;
+  }
+  .pitch h1 {
+    order: 3;
+    margin-top: 14px;
+  }
+  .pitch > p {
+    order: 4;
+  }
+}
+/* На большом экране слева внизу пусто: плашка не закрывает телевизор */
+@media (min-width: 1101px) and (min-height: 800px) {
+  body:not(.on) #policy {
+    right: auto;
+    left: 20px;
+  }
+}
+/* За маленький телевизор можно взяться в любом месте. Полоска сверху подсказывает */
+#move {
+  display: none;
+}
+.small #move {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.small #move::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(7px / var(--k));
+  width: calc(46px / var(--k));
+  height: calc(5px / var(--k));
+  margin-left: calc(-23px / var(--k));
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(1, 6, 20, 0.8);
+}
+.small,
+.small * {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+.small button {
+  cursor: pointer;
+}
+.small.held,
+.small.held * {
+  cursor: grabbing;
+}
+/* Эфир включили: надписи уезжают копиями (web/grow.ts), ролик тает поверх студии */
+.ghost {
+  position: absolute;
+  z-index: 0;
+  max-width: none !important;
+  margin: 0 !important;
+  pointer-events: none;
+}
+.on .ghost.ghost {
+  display: block;
+}
+.fading.teased #teaser {
+  visibility: visible !important;
+  opacity: 0;
+  transition: opacity 0.4s;
 }

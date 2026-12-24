@@ -20,7 +20,13 @@ const model = Bun.serve({
     return Response.json({ choices: [{ message: { content: '{"say":"Проверка","remember":[]}' } }] });
   },
 });
-const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
+const env = {
+  ...process.env,
+  SHOW_DATA: data,
+  SHOW_ASKS: "80",
+  SHOW_PORT: String(PORT),
+  VOICE_URL: "http://127.0.0.1:9",
+};
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 await Bun.sleep(1500);
 
@@ -57,7 +63,7 @@ try {
   await press("10.0.0.2", "budget-neighbour", 2);
   check("соседу ответы остались", calls - was === 2, calls - was);
 
-  // Вопросов на вечер 80. Дальше Аркадий не молчит, а объясняется
+  // Вопросов на вечер 800, для проверки 80. Дальше Аркадий не молчит, а объясняется
   const join = async (ip: string, tv: boolean) => {
     const headers = { "X-Forwarded-For": ip };
     const url = `ws://127.0.0.1:${PORT}/live?room=budget-question1${tv ? "&as=tv" : ""}`;

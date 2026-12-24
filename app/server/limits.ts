@@ -53,8 +53,27 @@ export const LIMITS = {
 };
 /** Сколько комнат живёт разом: дальше канал не успевает отдавать клипы, и тормозит уже у всех.
  *  Пробы на лендинге уступают место настоящим вечерам. Начатый вечер пускаем обратно всегда */
-const evenings = Number(process.env.SHOW_ROOMS ?? 200);
-export const STUDIO = { evenings, demos: Math.floor(evenings * 0.6), retry: 10_000 };
+const evenings = Number(process.env.SHOW_ROOMS ?? 300);
+export const STUDIO = {
+  evenings,
+  demos: Math.floor(evenings * 0.6),
+  retry: 10_000,
+  /** Открыли и не включают: через столько место отдаём другим. Нажмут позже, эфир всё равно пойдёт */
+  idle: Number(process.env.SHOW_IDLE ?? 600_000),
+  /** Столько ещё не начатых вечеров разом держит один адрес. Начатые не считаем: за адресом бывает целый район */
+  unlit: 20,
+};
+/** Вечер у дверей: чей, когда открыт и включили ли эфир */
+export type Door = { who: string; at: number; on: boolean };
+export function seats(doors: Iterable<Door>, who: string, now = Date.now()) {
+  let [taken, unlit] = [0, 0];
+  for (const d of doors) {
+    const fresh = !d.on && now - d.at < STUDIO.idle;
+    if (d.on || fresh) taken++;
+    if (fresh && d.who === who) unlit++;
+  }
+  return { taken, unlit };
+}
 export const SOCKETS = { perAddress: 100, perRoom: 60, total: 5000 };
 setInterval(() => Object.values(LIMITS).forEach((l) => l.sweep()), 60_000).unref();
 

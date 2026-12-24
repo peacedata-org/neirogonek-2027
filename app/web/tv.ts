@@ -167,6 +167,7 @@ $("enter").onclick = (e) => {
 /** Комнат слишком много. Сервер сам пустит, когда кто-нибудь уйдёт */
 function full() {
   if (inPhone) return parent.postMessage("full", location.origin);
+  if (demo) parent.postMessage("full", location.origin);
   tv.classList.add("idle");
   $("board").classList.add("on");
   $("hello").classList.add("on", "ready", "full");
@@ -190,6 +191,7 @@ const post = live(
     else if (m.type === "full") full();
     else if (m.type === "state" && !behind(m)) {
       $("hello").classList.remove("full");
+      if (demo) parent.postMessage("open", location.origin);
       show(m);
       phone?.show(m);
     }
@@ -199,6 +201,8 @@ const act = (a: string, x?: string | number) => post({ do: { a, x } });
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
 const pc = location.pathname === "/pc";
 if (demo) {
+  // Большой экран и пульт у пробы свои, кнопки лендинга
+  $("full").style.display = $("again2").style.display = "none";
   $("ways").remove();
   $("enter").remove();
 } else {
@@ -709,7 +713,7 @@ function show(p: View) {
   $("hello").classList.toggle("ready", ready);
   if (!ready && chosen === "again") choose("");
   const [title, text] = child("hello", 1).children as unknown as HTMLElement[];
-  title!.textContent = ready ? "Пульт на связи" : "Это пульт";
+  title!.textContent = demo ? "" : ready ? "Пульт на связи" : "Это пульт";
   // Камеры нет или она не читает QR: то же самое цифрами
   const codes = p.code ? `Код ${p.code.slice(0, 3)}\u00a0${p.code.slice(3)}, пароль\u00a0${p.pin}` : "";
   // Невидимые пробелы: длинный адрес переносится по точкам
@@ -717,17 +721,17 @@ function show(p: View) {
   for (const e of all(".codes")) write(e, codes);
   if (old && p.on && old.mode !== p.mode) openPad(false);
   if (old && !old.on && p.on) openPad(false);
-  text!.textContent = ready
-    ? demo
-      ? "Нажмите на нём «Окей»"
-      : "Нажмите «Окей», и начнём"
-    : seen
-      ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или нажмите ▼ и введите код вечера"
-      : p.home
-        ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
-        : pc
-          ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
-          : `Наведите камеру или откройте на телефоне ${address}`;
+  text!.textContent = demo
+    ? "" // на лендинге поверх доски лежит большая кнопка
+    : ready
+      ? "Нажмите «Окей», и начнём"
+      : seen
+        ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или нажмите ▼ и введите код вечера"
+        : p.home
+          ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
+          : pc
+            ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
+            : `Наведите камеру или откройте на телефоне ${address}`;
   $("code").classList.toggle("on", p.on && p.qr);
   $("learn").classList.toggle("on", p.sel === TILES.length);
   $("pair").classList.toggle("on", p.sel === TILES.length + 1);
@@ -1047,8 +1051,7 @@ for (const id of ["big", "full"])
     else void fullscreen();
   };
 if (demo) {
-  $("big").textContent = "Включить эфир";
-  $("again").style.display = $("first").style.display = "none";
+  $("big").style.display = $("again").style.display = $("first").style.display = "none";
 }
 
 // Пульт потерялся: показываем код заново. На стартовом экране кнопка выбирается стрелками телевизора

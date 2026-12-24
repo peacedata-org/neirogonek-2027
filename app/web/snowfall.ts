@@ -1,7 +1,7 @@
 /** Снег на лендинге: мышка и палец разгоняют хлопья и сметают сугробы с телевизора и пульта.
  *  Хлопья летят на неподвижном слое, а каждый сугроб лежит на своём холсте внутри полки и едет вместе с ней. */
 type Flake = { x: number; y: number; vx: number; vy: number; r: number; way: number; loose: boolean };
-type Heap = { on: HTMLElement; h: Float32Array; cx: CanvasRenderingContext2D; w: number };
+type Heap = { on: HTMLElement; h: Float32Array; cx: CanvasRenderingContext2D; w: number; round: number };
 
 /** Ширина столбика сугроба и его предел, пиксели */
 const STEP = 6;
@@ -23,7 +23,13 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     own.className = "heap";
     own.style.cssText = `top:${-OVER}px;height:${OVER + UNDER}px`;
     on.append(own);
-    return { on, h: new Float32Array(0), cx: own.getContext("2d")!, w: 0 };
+    return {
+      on,
+      h: new Float32Array(0),
+      cx: own.getContext("2d")!,
+      w: 0,
+      round: parseFloat(getComputedStyle(on).borderTopLeftRadius) || 0,
+    };
   });
   const pointer = { x: -999, y: -999, vx: 0, vy: 0, at: 0 };
 
@@ -71,15 +77,17 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     const n = heap.h.length;
     const speed = Math.hypot(pointer.vx, pointer.vy);
     const windy = speed > 1 && pointer.y > box.top - TOP - 14 && pointer.y < box.top + 26;
-    const at = (pointer.x - box.left) / STEP;
+    // Телевизор при листании уменьшен целиком, сугроб на нём считаем в его собственных точках
+    const k = box.width / heap.on.offsetWidth || 1;
+    const at = (pointer.x - box.left) / k / STEP;
     for (let i = 0; i < n; i++) {
       if (windy && Math.abs(i - at) < 5 && heap.h[i]! > 1) {
         const off = Math.min(heap.h[i]!, 3 + speed * 0.25);
         heap.h[i]! -= off;
         if (flakes.length < 420 && Math.random() < 0.7)
           flakes.push({
-            x: box.left + i * STEP,
-            y: box.top - heap.h[i]!,
+            x: box.left + i * STEP * k,
+            y: box.top - heap.h[i]! * k,
             vx: pointer.vx * (0.3 + Math.random() * 0.5),
             vy: Math.min(0, pointer.vy) * 0.4 - 1 - Math.random() * 3,
             r: 1.4 + Math.random() * 2.6,
@@ -92,32 +100,55 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
       heap.h[i]! += (side - heap.h[i]!) * 0.08 + (heap.h[i]! < 12 ? 0.05 : 0);
     }
     const { cx } = heap;
-    const wide = Math.round(box.width);
+    const wide = heap.on.offsetWidth;
     if (heap.w !== wide) {
       const dense = Math.min(2, devicePixelRatio || 1);
       heap.w = wide;
       cx.canvas.width = wide * dense;
       cx.canvas.height = (OVER + UNDER) * dense;
       cx.setTransform(dense, 0, 0, dense, 0, 0);
-      cx.fillStyle = "#fff";
     }
     cx.clearRect(0, 0, wide, OVER + UNDER);
-    cx.beginPath();
     const base = (x: number) => {
-      const d = Math.min(x, box.width - x);
-      return OVER + 2 + (d < radius ? radius - Math.sqrt(Math.max(0, radius ** 2 - (radius - d) ** 2)) : 0);
+      const d = Math.min(x, wide - x);
+      return OVER + (d < radius ? radius - Math.sqrt(Math.max(0, radius ** 2 - (radius - d) ** 2)) : 0);
     };
-    const inset = radius * 0.3;
-    const last = box.width - inset;
-    cx.moveTo(inset, base(inset));
+    const inset = 3 + radius * 0.25;
+    const last = wide - inset;
+    // К краям сугроб сходит на нет округло, а не углом
+    const soft = (x: number) => Math.sqrt(Math.max(0, Math.min(1, (x - inset) / 30, (last - x) / 30)));
+    const top: [number, number][] = [[inset, base(inset)]];
+    const low: [number, number][] = [];
     for (let i = 0; i < n; i++) {
-      const x = Math.max(inset, Math.min(last, (i + 0.5) * STEP));
-      const soft = Math.min(1, (x - inset) / 40, (last - x) / 40);
-      cx.lineTo(x, base(x) - heap.h[i]! * Math.sqrt(Math.max(0, soft)));
+      const x = (i + 0.5) * STEP;
+      if (x <= inset || x >= last) continue;
+      const tall = heap.h[i]! * soft(x);
+      top.push([x, base(x) - tall]);
+      // Снизу снег свисает на рамку неровно, но на экран не заходит
+      const drip = 2.5 + 2.5 * Math.sin(i / 2.9) + 1.5 * Math.sin(i / 1.3 + 2);
+      low.unshift([x, base(x) + Math.max(0, drip) * Math.min(1, tall / 8)]);
     }
-    for (let x = last; x > inset; x -= STEP) cx.lineTo(x, base(x) + 2);
-    cx.closePath();
-    cx.fill();
+    top.push([last, base(last)]);
+    /** Линия через середины отрезков: без углов */
+    const curve = (points: [number, number][]) => {
+      points.forEach(([x, y], i) => {
+        const [nx, ny] = points[i + 1] ?? [x, y];
+        cx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+      });
+    };
+    // Голубая тень снизу, белый снег поверх неё чуть выше
+    for (const [color, up] of [
+      ["#a9c9ee", 0],
+      ["#fff", 2.5],
+    ] as const) {
+      cx.fillStyle = color;
+      cx.beginPath();
+      cx.moveTo(...top[0]!);
+      curve(top);
+      curve(low.map(([x, y]) => [x, y - up]));
+      cx.closePath();
+      cx.fill();
+    }
   }
 
   let turn = 0;
@@ -149,10 +180,11 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
       if (f.x < -8) f.x = w + 6;
       else if (f.x > w + 8) f.x = -6;
       let gone = f.y > h + 8;
-      heaps.forEach((heap, k) => {
-        const box = boxes[k]!;
-        const at = Math.floor((f.x - box.left) / STEP);
-        const top = box.top - (heap.h[at] ?? 0);
+      heaps.forEach((heap, n) => {
+        const box = boxes[n]!;
+        const k = box.width / heap.on.offsetWidth || 1;
+        const at = Math.floor((f.x - box.left) / k / STEP);
+        const top = box.top - (heap.h[at] ?? 0) * k;
         if (gone || heap.h[at] === undefined || before > top || f.y < top) return;
         heap.h[at] = Math.min(TOP, heap.h[at]! + f.r * 0.8);
         gone = true;
@@ -177,9 +209,9 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
       if (k) cx.clearRect(box.left, box.top, box.width, box.height);
       if (!box.width || box.bottom < 0 || box.top > h + TOP) return;
       // Сам по себе сугроб растёт медленно, а под рукой осыпается сразу
-      if (turn % 6 && Math.hypot(pointer.vx, pointer.vy) < 1 && heap.w === Math.round(box.width)) return;
-      measure(heap, box.width);
-      sweep(heap, box, Math.min(40, box.width / 8));
+      if (turn % 6 && Math.hypot(pointer.vx, pointer.vy) < 1 && heap.w === heap.on.offsetWidth) return;
+      measure(heap, heap.on.offsetWidth);
+      sweep(heap, box, heap.round);
     });
     const seen = hole.getBoundingClientRect();
     cx.clearRect(seen.left, seen.top, seen.width, seen.height);

@@ -128,7 +128,7 @@ async function clicks() {
 async function phone() {
   const v = await visit("/", undefined, { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
   await v.page
-    .locator('a[href="/m"]')
+    .locator('a[href="/m#play"]')
     .first()
     .evaluate((a: HTMLElement) => a.click());
   await v.page.waitForURL("**/m");

@@ -106,9 +106,11 @@ async function site() {
   await page.goto(`${base}/`);
   await page.locator("body.live").waitFor();
   const frame = page.frames().find((f) => f.url().endsWith("/remote"))!;
+  // Пульт появляется вместе с эфиром, поэтому первый шаг, «Начинаем эфир», уже сделан большой кнопкой
+  await page.locator("#start").click();
   await frame.locator("#lesson.now").waitFor();
   const path = await walk(page, frame, "site");
-  check(`сайт: пройдены все кнопки (${path.length})`, path.length >= 25);
+  check(`сайт: пройдены все кнопки (${path.length})`, path.length >= 24);
   check("память гостя не тронута", (await page.evaluate(() => localStorage.getItem("taught"))) === null);
 }
 await Promise.all([home(), site()].map((x) => x.catch((e: Error) => check(e.message.split("\n")[0]!, false))));
