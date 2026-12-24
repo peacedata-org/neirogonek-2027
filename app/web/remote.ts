@@ -727,6 +727,9 @@ list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropag
 // Состояние эфира
 
 const press = (selector: string, on: boolean) => all(selector).forEach((b) => (b.ariaPressed = String(on)));
+/** Уголки кнопки «На весь экран»: наружу и внутрь */
+const GROW = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
+const SHRINK = "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5";
 /** На паузе пульт заперт: случайное касание ничего не перелистнёт. Остаются «Продолжить» и громкость */
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
 function status(p: View) {
@@ -874,6 +877,12 @@ function show(p: View) {
         ? "Слова раньше"
         : "Слова вовремя?";
   press("[data-a=qr]", p.qr);
+  $("size").hidden = p.full === undefined;
+  $("size").parentElement!.classList.toggle("sized", p.full !== undefined);
+  $("size")
+    .querySelector("path")!
+    .setAttribute("d", p.full ? SHRINK : GROW);
+  $("size").querySelector("span")!.textContent = p.full ? "Свернуть" : "Весь экран";
   press("#talks", p.talks);
   press("#hush", !p.talks);
   for (const b of all("[data-go]")) b.ariaPressed = String(p.on && b.dataset.go === p.mode);

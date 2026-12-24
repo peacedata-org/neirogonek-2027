@@ -193,7 +193,7 @@ const WIDE = TILES.length + 2;
 
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${document.fullscreenElement ? 1 : 0}` : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -594,7 +594,10 @@ function follows() {
 // Плеер: подсказки и настройки. Что делает второе нажатие стрелки
 const SECOND = { left: "Ещё раз ◀  прошлая песня", right: "Ещё раз ▶  следующая песня", down: "Ещё раз ▼  меню" };
 let hideHud: ReturnType<typeof setTimeout> | undefined;
+/** До этого момента первое же нажатие на телевизоре разворачивает экран: с телефона об этом уже попросили */
+let wanted = 0;
 function hud(text: string, ms = 2400) {
+  if (Date.now() < wanted) return; // просьбу о нажатии другие подсказки не перебивают
   if (text) write($("hud"), text);
   $("hud").classList.toggle("on", !!text);
   clearTimeout(hideHud);
@@ -891,7 +894,7 @@ function show(p: View) {
   $("wide").classList.toggle("on", p.sel === WIDE);
   const picked = TILES[p.sel];
   write($("about"), picked ? picked.about : "");
-  if (old && old.wide !== p.wide) void toggleFull(false);
+  if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 
   const tile = p.card === null ? null : TILES[p.card];
   $("card").classList.toggle("on", !!tile || tease);
@@ -1185,22 +1188,46 @@ async function fullscreen() {
   }
 }
 /** TV Bro на просьбу о полном экране открывает в своём плеере один клип: ни кода, ни Аркадия, ни меню */
-const canFull = () =>
-  !("TVBro" in window) &&
-  document.fullscreenEnabled !== false &&
-  !!(document.documentElement as Full).requestFullscreen;
+function canFull() {
+  return (
+    !("TVBro" in window) &&
+    document.fullscreenEnabled !== false &&
+    !!(document.documentElement as Full).requestFullscreen
+  );
+}
 function sizeChanged() {
   const on = !!document.fullscreenElement;
   document.body.classList.toggle("wide", on || !canFull());
   write($("wide"), `${on ? "Выйти из полноэкранного режима" : "На весь экран"}${pc ? " (F)" : ""}`);
   if (on && pc) hud("F: выйти из полноэкранного режима", 4000);
+  if (sized()) post({ full: on });
 }
-/** Кнопка в меню. С телефона браузер телевизора войти в полный экран не даёт, только выйти: честно говорим об этом */
-async function toggleFull(here: boolean) {
-  if (document.fullscreenElement) return void document.exitFullscreen();
+/** Можно ли разворачивать этот экран с телефона. У пробы и у эфира в телефоне своя рамка */
+function sized() {
+  return !demo && !inPhone && canFull();
+}
+function grant(e: Event) {
+  if (Date.now() > wanted || !e.isTrusted || (e as KeyboardEvent).key === "Escape") return;
+  wanted = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  hud("");
+  unblock();
+  void fullscreen();
+}
+addEventListener("keydown", grant, true);
+addEventListener("click", grant, true);
+/** Кнопка в меню и на пульте. С телефона браузер телевизора войти в полный экран не даёт, только выйти:
+ *  просим одно нажатие. was: что видел телефон, экраны могут быть развёрнуты вразнобой */
+async function toggleFull(here: boolean, was = !!document.fullscreenElement) {
+  wanted = 0;
+  if (was) return void (document.fullscreenElement && document.exitFullscreen());
+  if (document.fullscreenElement) return;
   if (!canFull()) return hud("Этот браузер не умеет на весь экран", 5000);
   await fullscreen();
-  if (!document.fullscreenElement && !here) hud("Нажмите ОК на пульте телевизора", 5000);
+  if (document.fullscreenElement || here) return;
+  hud(pc ? "На весь экран: нажмите любую клавишу" : "На весь экран: нажмите ОК на пульте телевизора", 15_000);
+  wanted = Date.now() + 15_000;
 }
 document.onfullscreenchange = sizeChanged;
 sizeChanged();

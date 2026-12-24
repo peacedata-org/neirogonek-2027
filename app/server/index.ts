@@ -201,6 +201,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       zone,
       home,
       demo: url.searchParams.has("demo"),
+      full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
       robot: url.searchParams.has("robot") || isBot(agent),

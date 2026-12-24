@@ -699,6 +699,19 @@ input::placeholder {
   justify-content: center;
   gap: 10px;
 }
+/* Телевизор умеет разворачиваться: кнопок в ряду три, и ряд не становится выше */
+.sized {
+  grid-template-columns: repeat(3, 1fr);
+}
+.sized button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  font-size: 13px;
+}
+#size[hidden] {
+  display: none;
+}
 .vol {
   position: relative;
   margin: 8px 0;

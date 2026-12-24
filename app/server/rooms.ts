@@ -61,6 +61,8 @@ export type Client = {
   zone?: number;
   home?: string;
   demo?: boolean;
+  /** Развёрнут ли экран. Поля нет: браузер не умеет */
+  full?: boolean;
   /** Для счёта: телевизор, компьютер или телефон */
   kind: Kind;
   /** Страница /m: эфир и пульт в одном телефоне */
@@ -455,6 +457,10 @@ class Room {
       this.rehearse();
       if (!wasOn) void this.introduce();
       if (this.show.script !== before) void this.read();
+    } else if ("full" in m && typeof m.full === "boolean") {
+      if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
+      ws.data.full = m.full;
+      return this.publish();
     } else if ("tv" in m && m.tv && ws.data.tv) {
       const { pair, text, facts, news } = this.line;
       const before = this.show.s.intro;
@@ -942,11 +948,22 @@ class Room {
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
     const remotes = this.clients.size - tvs;
+    const sizes = [...this.clients].map((ws) => ws.data.full).filter((x) => x !== undefined);
+    const full = sizes.length ? sizes.includes(true) : undefined;
     const { say } = this.show.s;
     const voice = say ? this.voice.ready(say) : null;
     const midnight = this.known ? this.eve() : undefined;
     this.eveSeen = JSON.stringify(midnight);
-    const view = { ...this.show.view(), remotes, tvs, voice, thinking: this.thinking, midnight, opener: opener.ready };
+    const view = {
+      ...this.show.view(),
+      remotes,
+      tvs,
+      full,
+      voice,
+      thinking: this.thinking,
+      midnight,
+      opener: opener.ready,
+    };
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
