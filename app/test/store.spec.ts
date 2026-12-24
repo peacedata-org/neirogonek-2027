@@ -1,10 +1,12 @@
 /** База счётчиков. Нужен Bun, поэтому запуск: bun test test/store.spec.ts */
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Entry } from "../server/journal.ts";
 import { DAY, HOUR, Pulse, SPAN } from "../server/pulse.ts";
 import { Shelves } from "../server/store.ts";
+import { Tags } from "../server/tags.ts";
 import { Trivia } from "../server/trivia.ts";
 
 const folder = () => mkdtempSync(`${tmpdir()}/store-`);
@@ -74,6 +76,42 @@ test("старое уходит, размер ограничен, полная �
     expect(q.trouble).not.toBe("");
     q.count("ask");
     expect(q.read(SPAN.day, 0, "ask")).toHaveLength(1);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("старая база принимает метки, запуск повторяем, прежний код с ней тоже работает", () => {
+  const dir = folder();
+  try {
+    const file = `${dir}/show.db`;
+    const at = 1000 * DAY;
+    // Так базу создавала прежняя версия
+    const old = new Database(file, { create: true });
+    old.exec(
+      "CREATE TABLE pulse_marks (id TEXT PRIMARY KEY, at INTEGER, seen INTEGER, kind TEXT, steps TEXT, minutes INTEGER) WITHOUT ROWID",
+    );
+    const before = "INSERT OR REPLACE INTO pulse_marks VALUES (?, ?, ?, ?, ?, ?)";
+    old.query(before).run("a", at, at, "tv", "open", 0);
+    old.close();
+    for (let i = 0; i < 3; i++) {
+      const s = new Shelves(file, undefined, () => at);
+      const p = new Pulse(() => at);
+      p.open(s);
+      const t = new Tags(p, () => at);
+      t.open(s);
+      if (!i) t.save({ page: "tv", source: "vk", medium: "social", campaign: "" }, " Пост ");
+      p.step("комната", "open", "pc");
+      p.tagged("комната", t.admit("tv|vk|social|"), at);
+      if (i) p.step("комната", "on");
+      p.flush();
+      expect(t.report(0).own).toMatchObject([{ tag: "tv|vk|social|", name: "Пост", sum: [0, 1, i ? 1 : 0, 0] }]);
+      expect(s.mark("a")).toMatchObject({ steps: "open" });
+      s.close();
+    }
+    const back = new Database(file);
+    back.query(before).run("b", at, at, "tv", "open", 0);
+    back.close();
   } finally {
     rmSync(dir, { recursive: true });
   }

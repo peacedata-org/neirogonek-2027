@@ -4,6 +4,7 @@ import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import { pulse } from "./pulse.ts";
 import type { Show } from "./show.ts";
+import { tags } from "./tags.ts";
 
 /** Сменили раньше, чем за столько секунд до конца: это пропуск */
 const END = 12;
@@ -17,14 +18,20 @@ export class Watch {
   private was: Look | null = null;
   private over = "";
   private broken = false;
+  /** Экран открыла программа, наша проверка или чужой робот: в счёт не идёт */
+  private robot = false;
+  private human = false;
   constructor(
     private room: string,
     private demo: boolean,
   ) {}
 
+  private get off() {
+    return this.demo || this.robot;
+  }
   /** Зовут после каждой перемены. Ничего не меняет и не бросает ошибок */
   see(show: Show) {
-    if (this.demo) return;
+    if (this.off) return;
     try {
       this.compare(show);
     } catch {
@@ -68,31 +75,38 @@ export class Watch {
   }
 
   did({ a, x }: Command) {
-    if (!this.demo && (a === "add" || a === "playNow") && typeof x === "string") pulse.tally(`order:${named(x)}`);
+    if (!this.off && (a === "add" || a === "playNow") && typeof x === "string") pulse.tally(`order:${named(x)}`);
   }
   /** Клип не открылся на экране */
   fail(show: Show) {
     this.broken = true;
-    if (this.demo) return;
+    if (this.off) return;
     pulse.count("broken");
     pulse.tally(`broken:${named(show.cur.id)}`);
   }
-  opened(kind: Kind) {
-    if (!this.demo) pulse.step(this.room, "open", kind);
+  opened(kind: Kind, robot = false) {
+    this.human ||= !robot;
+    this.robot = !this.human;
+    if (!this.off) pulse.step(this.room, "open", kind);
   }
-  paired() {
-    if (!this.demo) pulse.step(this.room, "pair");
+  paired(robot = false) {
+    if (!this.off && !robot) pulse.step(this.room, "pair");
+  }
+  /** Гость пришёл по ссылке с меткой ago секунд назад */
+  tagged(raw: string, ago: number) {
+    const tag = this.off ? "" : tags.admit(raw);
+    if (tag) pulse.tagged(this.room, tag, Date.now() - ago * 1000);
   }
   minute() {
-    if (!this.demo) pulse.listened(this.room);
+    if (!this.off) pulse.listened(this.room);
   }
 }
 
-/** Что сейчас происходит в одной комнате */
-export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; heard: boolean };
+/** Что сейчас происходит в одной комнате. here: сколько подключений, вместе с пультом того же телефона, где идёт эфир */
+export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; here: number; heard: boolean };
 /** Перепись всех комнат */
 export function census(list: Glance[]) {
-  const real = list.filter((x) => !x.demo && x.screens.length + x.remotes > 0);
+  const real = list.filter((x) => !x.demo && x.here > 0);
   const screens = real.flatMap((x) => x.screens);
   const doing: Record<string, number> = {};
   for (const x of real) if (x.screens.length) doing[x.doing] = (doing[x.doing] ?? 0) + 1;

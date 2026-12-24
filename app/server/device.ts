@@ -12,7 +12,7 @@ export function kindOf(agent: string, via = ""): Kind {
   return "tv"; // Android без слова Mobile: приставка или телевизор
 }
 
-export const isBot = (agent: string) => !agent || /bot\b|crawl|spider|slurp|preview|lighthouse/i.test(agent);
+export const isBot = (agent: string) => !agent || /bot\b|crawl|spider|slurp|preview|lighthouse|headless/i.test(agent);
 
 /** «Chrome 79»: по версии видно, старый ли телевизор */
 export function browserOf(agent: string) {

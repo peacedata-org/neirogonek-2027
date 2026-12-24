@@ -6,6 +6,7 @@ import { watchMachine } from "./machine.ts";
 import { MINUTE, pulse } from "./pulse.ts";
 import type { Rooms } from "./rooms.ts";
 import { Shelves } from "./store.ts";
+import { tags } from "./tags.ts";
 
 /** Какой код работает: последний коммит, который менял app. Файл кладёт deploy/stage.sh */
 function versionOf() {
@@ -18,6 +19,7 @@ export function keep(data: string, rooms: Rooms) {
   try {
     const shelves = new Shelves(`${data}/show.db`);
     pulse.open(shelves);
+    tags.open(shelves);
     journal.open(shelves, version);
   } catch (e) {
     pulse.trouble = e instanceof Error ? e.message : String(e);

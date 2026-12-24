@@ -10,6 +10,7 @@ Disallow: /clip/
 Disallow: /words/
 Disallow: /voice/
 Disallow: /live
+Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term
 
 Sitemap: ${SITE}/sitemap.xml
 `;

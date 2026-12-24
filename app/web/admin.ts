@@ -6,13 +6,14 @@ import { GUIDE, TILES } from "../tiles.ts";
 import { Chart, make, rows } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { fails } from "./fail.ts";
+import { drawLinks } from "./links.ts";
 import { QUICK } from "./tour.ts";
 
 fails();
 /** Столько молчит сервер, прежде чем скажем об этом */
 const QUIET = 8000;
 const [BLUE, ORANGE, AQUA] = ["var(--s1)", "var(--s2)", "var(--s3)"];
-const num = (x: number) => Math.round(x).toLocaleString("ru");
+export const num = (x: number) => Math.round(x).toLocaleString("ru");
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 const share = (x: number, of: number) => (of ? percent(x / of) : "0%");
 const ms = (x: number) =>
@@ -39,7 +40,7 @@ function many(n: number, one: string, two: string, five: string) {
 const when = (at: number, how: Intl.DateTimeFormatOptions) =>
   new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", ...how });
 const clock = (at: number) => when(at, { hour: "2-digit", minute: "2-digit" });
-const date = (at: number) => when(at, { day: "numeric", month: "short" });
+export const date = (at: number) => when(at, { day: "numeric", month: "short" });
 
 const SIGN = {
   good: "M5 12l5 5L20 7",
@@ -114,7 +115,7 @@ async function load() {
   }
   signs();
 }
-function take(part: Partial<AdminData>) {
+export function take(part: Partial<AdminData>) {
   last = { ...last, ...part } as AdminData;
   heard = Date.now();
   $("scope").classList.remove("old");
@@ -177,7 +178,7 @@ function signs() {
   put("signs", ...list);
 }
 /** Меняем только то, что поменялось: иначе читалка с экрана повторяла бы одно и то же, а выделение и раскрытое сбивались */
-function put(id: string, ...list: Node[]) {
+export function put(id: string, ...list: Node[]) {
   blend($(id), make("div", "", "", ...list));
 }
 function blend(old: Element, fresh: Element) {
@@ -239,7 +240,7 @@ const stat = (name: string, value: string, note = "", mood = "") =>
     ...(note ? [make("small", "", note)] : []),
   );
 const stats = (...list: Node[]) => make("div", "stats", "", ...list);
-const none = (text: string) => make("p", "none", text);
+export const none = (text: string) => make("p", "none", text);
 
 const DOING: Record<string, string> = {
   clip: "Смотрят клип",
@@ -280,7 +281,11 @@ function draw(d: AdminData) {
   );
   const x = { ticks, names };
 
-  const busy = c.rooms + c.demos + c.empty;
+  $("since").textContent =
+    `Числа ниже ${day ? "с" : `с ${date(d.starts[0]!)},`} 6:00 по Москве${day ? "" : ", по суткам от 6:00 до 6:00"}`;
+
+  const busy = c.taken;
+  const idle = c.rooms + c.demos + c.empty - busy;
   const meter = make("div", `meter ${busy >= d.limit ? "bad" : busy >= d.limit * 0.85 ? "warn" : ""}`.trim());
   const fill = make("i");
   fill.style.width = `${Math.min(100, (busy / d.limit) * 100)}%`;
@@ -297,14 +302,14 @@ function draw(d: AdminData) {
       make(
         "p",
         "",
-        `Занято ${num(busy)} из ${num(d.limit)} мест: ещё ${many(c.demos, "проба", "пробы", "проб")} на лендинге${c.empty ? ` и ${many(c.empty, "вечер держит", "вечера держат", "вечеров держат")} место после обрыва` : ""}`,
+        `Занято ${num(busy)} из ${num(d.limit)} мест. Кроме вечеров открыто: ${many(c.demos, "проба", "пробы", "проб")} на лендинге${c.empty ? `, ${many(c.empty, "вечер", "вечера", "вечеров")} только что без гостей` : ""}${idle > 0 ? `. Давно открыты и не включены, места не держат: ${num(idle)}` : ""}`,
       ),
     ),
     stats(
       stat("Телевизоры", num(c.tv)),
       stat("Компьютеры", num(c.pc)),
       stat("Телефоны с эфиром", num(c.phone)),
-      stat("Пульты", num(c.remotes)),
+      stat("Пульты", num(c.remotes), "отдельные телефоны"),
     ),
     doing.length
       ? rows(doing.map(([k, n]) => ({ name: DOING[k] ?? k, part: n / c.rooms, value: num(n) })))
@@ -318,8 +323,8 @@ function draw(d: AdminData) {
   put(
     "guests-sum",
     stats(
-      stat("Пришли на лендинг", num(d.landed)),
-      stat("Открыли эфир", num(opened)),
+      stat("Пришли на лендинг", num(d.landed), "вкладки, не люди"),
+      stat("Открыли эфир", num(opened), "новые вечера"),
       stat("Включили эфир", num(began), opened ? `${share(began, opened)} открывших` : ""),
       stat(
         "Отказы «Студия полна»",
@@ -339,6 +344,8 @@ function draw(d: AdminData) {
       { name: "Открыли эфир", color: ORANGE, values: d.opened },
     ],
   });
+
+  drawLinks(d);
 
   // Путь
   const STEPS = ["Открыли эфир", "Подключили пульт", "Включили эфир", "Слушали 5 минут", "30 минут", "Час"];
@@ -364,16 +371,21 @@ function draw(d: AdminData) {
   put(
     "peak-sum",
     stats(
-      stat("Пик", num(Math.max(0, ...d.peak.map((v) => v ?? 0))), `предел ${num(d.limit)}`),
-      stat("Слушали всего", `${num(d.minutes / 60)} ч`),
+      stat("Пик вечеров", num(d.evenings), `предел ${num(d.limit)}`),
+      stat("Пик комнат", num(Math.max(0, ...d.peak.map((v) => v ?? 0))), "вместе с пробами лендинга"),
+      stat(
+        "Слушали всего",
+        d.minutes < 120 ? `${num(d.minutes)} мин` : `${num(d.minutes / 60)} ч`,
+        "и в вечерах, открытых раньше",
+      ),
     ),
   );
   chart("#peak").set({
     ...x,
-    about: "Наибольшее число занятых комнат по времени",
+    about: "Наибольшее число открытых комнат по времени",
     kind: "lines",
     format: num,
-    series: [{ name: "Занято комнат", color: BLUE, values: d.peak }],
+    series: [{ name: "Открыто комнат", color: BLUE, values: d.peak }],
     limit: { name: "Предел", value: d.limit },
   });
 
@@ -416,7 +428,7 @@ function draw(d: AdminData) {
             skips.slice(0, TOP).map((s) => ({
               name: s.name,
               part: s.skipped / s.played,
-              value: percent(s.skipped / s.played),
+              value: percent(Math.min(1, s.skipped / s.played)),
               note: `${num(s.skipped)} из ${num(s.played)}`,
             })),
           )
@@ -452,6 +464,7 @@ function draw(d: AdminData) {
   // Туториал: только нынешняя версия, у прежних номера кнопок другие
   const tour = new Map(d.tour.filter(([k]) => k.startsWith(`${QUICK.length}:`)).map(([k, n]) => [k.split(":")[1]!, n]));
   const began2 = tour.get("start") ?? 0;
+  const former = d.tour.filter(([k]) => k.endsWith(":start")).reduce((s, [, n]) => s + n, 0) - began2;
   const quits = QUICK.map((s, i) => ({ name: s.text, n: tour.get(String(i)) ?? 0 })).filter((s) => s.n);
   quits.sort((a, b) => b.n - a.n);
   put(
@@ -468,9 +481,11 @@ function draw(d: AdminData) {
             : none("Никто не бросил"),
         ]
       : [none("Туториал ещё не проходили")]),
+    ...(former ? [none(`Ещё ${num(former)} начали прежний туториал, шаги там были другие`)] : []),
   );
 
-  // Помощники
+  // Помощники. Закрытый или длинный ролик не наш сбой, поэтому причин бывает больше, чем сбоев
+  const unfit = d.clip.why.reduce((s, [, n]) => s + n, 0) - d.clip.bad;
   const helper = (
     title: string,
     s: AdminData["voice"] | AdminData["brain"] | AdminData["clip"],
@@ -490,7 +505,7 @@ function draw(d: AdminData) {
         "p",
         "",
         [
-          `${many(s.ok, "ответ", "ответа", "ответов")}, ${many(s.bad, "отказ", "отказа", "отказов")}`,
+          `${many(s.ok, "ответ", "ответа", "ответов")}, ${many(s.bad, "сбой", "сбоя", "сбоев")}`,
           ...(s.ms === null ? [] : [`последний за ${ms(s.ms)}`]),
           ...extra,
         ].join(" · "),
@@ -501,7 +516,10 @@ function draw(d: AdminData) {
     "helpers",
     helper("Голос", d.voice, [`в очереди ${num(d.voice.queue)}`]),
     helper("Нейросеть", d.brain, [], d.brain.awake ? "" : "Нет ключа"),
-    helper("Клипы по ссылке", d.clip, [`в очереди ${num(d.clip.queue)}`]),
+    helper("Клипы по ссылке", d.clip, [
+      ...(unfit > 0 ? [`${many(unfit, "ролик не подошёл", "ролика не подошли", "роликов не подошли")}`] : []),
+      `в очереди ${num(d.clip.queue)}`,
+    ]),
     ...(d.clip.why.length
       ? [
           make("h3", "", "Почему клипы не вышли"),
@@ -531,7 +549,7 @@ function draw(d: AdminData) {
       ),
       stat("Отдаём", maybe(m.rate, bits), `${size(m.sent)} за срок${m.whole ? "" : ", без клипов Caddy"}`),
       stat("Ответ сервера", maybe(m.answer, ms), "95 из 100 не дольше"),
-      stat("Обрывы связи", num(m.drops), `экраны, и ${many(m.dropsRemote, "пульт", "пульта", "пультов")}`),
+      stat("Обрывы связи", num(m.drops), `экраны. Телефоны: ${num(m.dropsRemote)}, чаще просто погасли`),
       stat("Подключений", num(d.sockets)),
       stat("Работает с", clock(d.started), `${date(d.started)}, код ${d.version || "без версии"}`),
     ),

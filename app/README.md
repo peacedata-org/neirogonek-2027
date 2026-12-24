@@ -16,7 +16,7 @@
 
 ## Страница хозяина
 
-`/admin`, подробно в [docs/admin.md](../docs/admin.md). `server/pulse.ts` копит числа, `server/watch.ts` смотрит на эфир, `server/store.ts` пишет в базу, `server/health.ts` решает, что написать сверху. Со страниц вести приходят на `/beat` (`web/beat.ts`, `web/fail.ts`). Проверка: `bun test/admin.e2e.ts flow`, `bun test/admin.e2e.ts look [папка]`, `bun test test/store.spec.ts`.
+`/admin`, подробно в [docs/admin.md](../docs/admin.md). `server/pulse.ts` копит числа, `server/watch.ts` смотрит на эфир, `server/store.ts` пишет в базу, `server/tags.ts` считает ссылки с метками (`web/tag.ts` помнит метку, `web/links.ts` генератор), `server/health.ts` решает, что написать сверху. Со страниц вести приходят на `/beat` (`web/beat.ts`, `web/fail.ts`). Проверка: `bun test/admin.e2e.ts flow`, `bun test/admin.e2e.ts look [папка]`, `bun test test/store.spec.ts`.
 
 ## Клипы по ссылке
 

@@ -218,6 +218,8 @@ export type Lines = (number | null)[];
 export type Named = [name: string, n: number];
 type Service = { ok: number; bad: number; ms: number | null; streak: number };
 /** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
+/** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, свежие первыми */
+export type TagLine = { tag: string; sum: number[]; days: [number, number[]][] };
 export type AdminData = {
   now: number;
   started: number;
@@ -231,6 +233,8 @@ export type AdminData = {
     pc: number;
     phone: number;
     remotes: number;
+    /** Занятых мест: открытые, но так и не включённые вечера через десять минут места не держат */
+    taken: number;
     doing: Record<string, number>;
   };
   limit: number;
@@ -241,6 +245,8 @@ export type AdminData = {
   land: Bars;
   opened: Bars;
   peak: Lines;
+  /** Наибольшее число вечеров разом, без проб */
+  evenings: number;
   refused: number;
   refusedDemo: number;
   landed: number;
@@ -252,6 +258,8 @@ export type AdminData = {
   games: { id: string; n: number; done: number }[];
   tour: Named[];
   asks: number;
+  /** Ссылки хозяина, чужие метки и сколько чужих не поместилось */
+  links: { own: (TagLine & { name: string })[]; others: TagLine[]; hidden: number };
   machine: {
     cpu: number | null;
     memory: number | null;

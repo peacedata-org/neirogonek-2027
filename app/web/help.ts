@@ -2,6 +2,7 @@
 import { near, score, tokens } from "../find.ts";
 import { arrows, telly } from "./arrows.ts";
 import { $, all } from "./dom.ts";
+import "./tag.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const articles = [...all("article")];

@@ -63,6 +63,12 @@ export type Client = {
   demo?: boolean;
   /** Для счёта: телевизор, компьютер или телефон */
   kind: Kind;
+  /** Страница /m: эфир и пульт в одном телефоне */
+  solo?: boolean;
+  /** Страницу открыла программа */
+  robot?: boolean;
+  /** Метка ссылки и сколько секунд назад по ней пришли */
+  tag?: { raw: string; ago: number };
   /** Отказ «Студия полна» уже посчитан */
   refused?: boolean;
   /** Это не гость, а страница хозяина */
@@ -216,19 +222,19 @@ export class Rooms {
     );
   }
 
+  private seating = () => [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
   private fits({ room, tv, demo, ip }: Client) {
     if (this.rooms.size >= MAX) return false;
     if (!tv || this.known.get(room)?.on) return true;
-    const doors = [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
-    const { taken, unlit } = seats(doors, ip);
+    const { taken, unlit } = seats(this.seating(), ip);
     return taken < (demo ? STUDIO.demos : STUDIO.evenings) && (demo || unlit < STUDIO.unlit);
   }
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
     const all = await Promise.all([...this.rooms.values()].map((x) => x.catch(() => null)));
-    return census(all.flatMap((x) => (x ? [x.glance()] : [])));
+    return { ...census(all.flatMap((x) => (x ? [x.glance()] : []))), taken: seats(this.seating(), "").taken };
   }
   /** Раз в минуту: кто слушал эфир */
   async minute() {
@@ -374,7 +380,9 @@ class Room {
     const all = [...this.clients].map((c) => c.data);
     const screens = all.filter((c) => c.tv).map((c) => c.kind);
     const doing = !on ? "wait" : paused ? "pause" : mode;
-    return { demo: !this.known, doing, screens, remotes: all.length - screens.length, heard: on && !paused };
+    // На /m пульт в том же телефоне, что и эфир: вторым устройством его не считаем
+    const remotes = all.filter((c) => !c.tv && !c.solo).length;
+    return { demo: !this.known, doing, screens, remotes, here: all.length, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */
   minute() {
@@ -394,8 +402,10 @@ class Room {
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
-    if (ws.data.tv) this.watch.opened(ws.data.kind);
-    else this.watch.paired();
+    const { tv, kind, solo, robot, tag } = ws.data;
+    if (tv) this.watch.opened(kind, robot);
+    else if (!solo) this.watch.paired(robot);
+    if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
     this.publish();
     this.save();

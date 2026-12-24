@@ -50,7 +50,12 @@ function check(what: string, ok: boolean) {
 }
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
-const browser = await chromium.launch({ channel: "chrome", args });
+// Программу страница узнаёт сама и в счёт не берёт, поэтому гость здесь прикидывается живым
+const human = [
+  "--disable-blink-features=AutomationControlled",
+  "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+];
+const browser = await chromium.launch({ channel: "chrome", args: [...args, ...human] });
 const enter = (key: string, ip = "5.5.5.5", origin = base) =>
   fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
 
@@ -108,6 +113,24 @@ function invent() {
   }
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
+  const link = db.query("INSERT OR REPLACE INTO pulse_links VALUES (?, ?, ?)");
+  for (const [i, [tag, name, n]] of (
+    [
+      ["hello|telegram|social|predprazdnichnyy_post", "Предпраздничный пост", 90],
+      ["hello|vk|social|", "", 60],
+      ["tv|paper|qr|podezd", "Подъезд", 7],
+      ["m|threads|social|", "", 0],
+      ["hello|yandex|cpc|", null, 14],
+      ["hello|chatgpt.com||", null, 5],
+    ] as const
+  ).entries()) {
+    if (name !== null) link.run(tag, name, now - i);
+    for (let day = dayOf(now) - 9 * DAY; day <= now; day += DAY)
+      ["come", "open", "on", "pair"].forEach((s, k) => {
+        const m = Math.round(n * [1, 0.34, 0.25, 0.2][k]! * (0.6 + 0.4 * Math.sin(day + i)));
+        if (m) put.run(2, day, `tag:${s}:${tag}`, m, m, 1);
+      });
+  }
   const ids = (JSON.parse(readFileSync(`${import.meta.dir}/../../tools/playlist/playlist.json`, "utf8")) as unknown[])
     .length;
   return { db, put, now, ids };
@@ -212,6 +235,10 @@ async function flow() {
   await Promise.all([guest, tv, phone].map((p) => p.context().close()));
   ws.close();
 
+  await marks(own.headers.Cookie, numbers);
+  d = await numbers();
+  const kept = d.links;
+
   // Перезапуск: числа на месте, внезапная смерть замечена
   server.kill(15);
   await server.exited;
@@ -231,8 +258,9 @@ async function flow() {
   d = await numbers();
   check(
     "после выкладки числа на месте, вход тоже",
-    d.landed === 1 && d.ways.pc[2] === 1 && !d.signs.some((s) => s.what.includes("внезапно")),
+    d.landed === 3 && d.ways.pc[2] === 2 && !d.signs.some((s) => s.what.includes("внезапно")),
   );
+  check("ссылки и их числа пережили выкладку", JSON.stringify(d.links) === JSON.stringify(kept));
   server.kill(9);
   await server.exited;
   server = await serve({ ADMIN_KEY: KEY });
@@ -242,6 +270,184 @@ async function flow() {
     "внезапная смерть видна сверху",
     d.signs.some((s) => s.what.includes("внезапно")),
   );
+}
+
+/** Ссылки с метками: от списка хозяина до включённого эфира */
+async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(base + path, { method: "POST", body: JSON.stringify(body), headers: { Origin: base, Cookie, ...headers } });
+  const ask = { page: "hello", from: "Телеграм", campaign: "Новый год <b>" };
+  check(
+    "ссылку заводит только хозяин и только со своей страницы",
+    (await post("/admin/links", ask, { Cookie: "" })).status === 401 &&
+      (await post("/admin/links", ask, { Origin: "https://example.com" })).status === 403,
+  );
+  check(
+    "без площадки и на чужую страницу ссылку не делает",
+    (await post("/admin/links", { ...ask, from: "!!!" })).status === 400 &&
+      (await post("/admin/links", { ...ask, page: "constructor" })).status === 400,
+  );
+  await post("/admin/links", ask);
+  await post("/admin/links", { page: "tv", from: "QR на бумаге", campaign: "" });
+  const own = async (tag: string) => (await numbers()).links.own.find((x) => x.tag === tag)?.sum.join();
+  const [TG, PAPER] = ["hello|telegram|social|novyy_god_b", "tv|paper|qr|"];
+  check("обе ссылки в списке, по нулям", (await own(TG)) === "0,0,0,0" && (await own(PAPER)) === "0,0,0,0");
+
+  const utm = "utm_source=telegram&utm_medium=social&utm_campaign=novyy_god_b";
+  for (const path of ["/", "/tv", "/pc", "/m", "/help"]) {
+    const [plain, tagged] = await Promise.all([fetch(base + path), fetch(`${base}${path}?${utm}`)]);
+    const same2 =
+      (await plain.text()) === (await tagged.text()) &&
+      ["cache-control", "x-robots-tag", "content-type"].every((h) => plain.headers.get(h) === tagged.headers.get(h));
+    check(`${path} с метками отдаётся так же`, tagged.status === 200 && same2);
+  }
+
+  // Лендинг, обновление, кнопка «Открыть эфир», включили, телефон
+  // Гости снаружи: дома новый экран сам продолжил бы прошлый вечер
+  const away = { extraHTTPHeaders: { "X-Forwarded-For": "5.5.6.1" } };
+  const size = { ...away, viewport: { width: 1280, height: 720 } };
+  const page = await (await browser.newContext(size)).newPage();
+  await page.goto(`${base}/?${utm}`);
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForTimeout(400);
+  check(
+    "канонический адрес без меток",
+    (await page.locator("link[rel=canonical]").getAttribute("href")) === "https://neirogonek.dorblustudio.ru/",
+  );
+  await page.locator('a[href="/pc"]').last().click();
+  await page.waitForURL("**/pc");
+  await page.waitForTimeout(1200);
+  check("переход один, метка дошла до эфира", (await own(TG)) === "1,1,0,0");
+  const room = (await page.evaluate(() => localStorage.getItem("room")))!;
+  const pult = await (await browser.newContext(away)).newPage();
+  await pult.goto(`${base}/remote#${room}`);
+  await page.locator("#hello.ready").waitFor({ timeout: 8000 });
+  await page.keyboard.press("Enter");
+  // Экран рисует доску с заставкой, первое нажатие может подождать
+  for (let i = 0; i < 20 && (await own(TG)) !== "1,1,1,1"; i++) await wait(250);
+  check("включили и подключили телефон", (await own(TG)) === "1,1,1,1");
+  await page.reload();
+  await page.waitForTimeout(1000);
+  check("обновили экран: ничего не прибавилось", (await own(TG)) === "1,1,1,1");
+
+  // Ссылку открыли на телефоне, а эфир на телевизоре. Телефон стал пультом
+  const phone = await (await browser.newContext(away)).newPage();
+  await phone.goto(`${base}/?${utm}`);
+  await phone.waitForTimeout(300);
+  const tv = await (await browser.newContext(size)).newPage();
+  await tv.goto(`${base}/tv`);
+  await tv.waitForTimeout(1000);
+  const second = (await tv.evaluate(() => localStorage.getItem("room")))!;
+  await phone.goto(`${base}/remote#${second}`);
+  await phone.waitForTimeout(1000);
+  check("телефон принёс метку вечеру на телевизоре", (await own(TG)) === "2,2,1,2");
+  // Вечер уже шёл, когда открыли ссылку: она ни при чём
+  await pult.goto(`${base}/tv?utm_source=paper&utm_medium=qr`);
+  await pult.waitForTimeout(1000);
+  check(
+    "у /tv метка из адреса убрана, переход посчитан",
+    pult.url() === `${base}/tv` && (await own(PAPER)) === "1,1,0,0",
+  );
+  const late = await (await browser.newContext(away)).newPage();
+  await wait(6000);
+  await late.goto(`${base}/help?utm_source=late`);
+  await late.waitForTimeout(300);
+  await late.goto(`${base}/remote#${second}`);
+  await late.waitForTimeout(800);
+  const strange = (await numbers()).links.others.find((x) => x.tag === "help|late||");
+  check("старый вечер новой ссылке не приписан", strange?.sum.join() === "1,0,0,0");
+
+  // Весь вечер на одном телефоне: пульт в нём же, второго телефона нет
+  const was = await numbers();
+  const solo = await (
+    await browser.newContext({ ...away, viewport: { width: 390, height: 844 }, hasTouch: true })
+  ).newPage();
+  await solo.goto(`${base}/m?utm_source=vk&utm_medium=social#play`);
+  await solo.waitForTimeout(3000);
+  const now = await numbers();
+  check(
+    "/m: один телефон с эфиром, пультов не прибавилось",
+    now.census.phone === was.census.phone + 1 && now.census.remotes === was.census.remotes,
+  );
+  check("/m: метка без «подключили телефон»", now.links.others.find((x) => x.tag === "m|vk|social|")?.sum[3] === 0);
+
+  // Программы: наши проверки и чужие роботы
+  const machine = await chromium.launch({ channel: "chrome", args });
+  const bot = await (await machine.newContext(size)).newPage();
+  await bot.goto(`${base}/?utm_source=robot`);
+  await bot.waitForTimeout(300);
+  await bot.goto(`${base}/pc`);
+  await bot.waitForTimeout(800);
+  await bot.goto(`${base}/m#play`);
+  await bot.waitForTimeout(2500);
+  const after = await numbers();
+  check(
+    "открыла программа: ни гостя, ни вечера, ни песен",
+    after.landed === now.landed &&
+      JSON.stringify(after.ways) === JSON.stringify(now.ways) &&
+      after.songs.reduce((s, x) => s + x.played, 0) === now.songs.reduce((s, x) => s + x.played, 0) &&
+      !JSON.stringify(after.links).includes("robot"),
+  );
+  await machine.close();
+
+  // Метки от шутников
+  const beat = (tag: unknown) =>
+    fetch(`${base}/beat`, {
+      method: "POST",
+      body: JSON.stringify({ tag }),
+      headers: { Origin: base, "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0" },
+    });
+  check("не метка: отказ", (await beat("нет|vk")).status === 400 && (await beat("hello|<>|")).status === 400);
+  await beat(`hello|<img src=x onerror=alert(1)>|"${"я".repeat(300)}|a|b`);
+  for (let i = 0; i < 60; i++) await beat(`hello|junk${i}||`);
+  await beat(TG);
+  const { others, hidden } = (await numbers()).links;
+  const names = others.map((x) => x.tag);
+  check(
+    `чужих меток не больше тридцати, лишние одной строкой: ${names.length + hidden}`,
+    names.length + hidden === 31 && names.includes("other"),
+  );
+  check(
+    "в чужих метках только буквы и цифры, и они короткие",
+    names.every((x) => /^[a-zа-яё0-9._|-]*$/.test(x) && x.length < 140),
+  );
+  check("метка из списка считается и после предела", (await own(TG))!.startsWith("3,"));
+  await post("/admin/links/drop", { tag: PAPER });
+  const left = (await numbers()).links;
+  check("убрали из списка, числа не пропали", left.own.length === 1 && left.others.length + left.hidden === 32);
+  await Promise.all([page, pult, phone, tv, late, solo].map((p) => p.context().close()));
+}
+
+/** Собрать ссылку руками, скопировать, раскрыть дни, убрать */
+async function maker(page: Page) {
+  const wide = page.viewportSize()!.width;
+  const links = page.locator("#links");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#place").selectOption("pc");
+  await page.locator("#sources").getByText("YouTube").click();
+  await page.locator("#campaign").fill(`Ролик ${wide}`);
+  await page.getByRole("button", { name: "Сделать ссылку" }).click();
+  await page.locator("#ready .qr svg").waitFor();
+  const url = `${base}/pc?utm_source=youtube&utm_medium=video&utm_campaign=rolik_${wide}`;
+  check(`${wide}: ссылка готова`, (await page.locator("#ready input").inputValue()) === url);
+  await page.getByRole("button", { name: "Скопировать" }).click();
+  await page.getByText("Скопировано").waitFor();
+  check(`${wide}: ссылка в буфере`, (await page.evaluate(() => navigator.clipboard.readText())) === url);
+  await links.locator("summary").first().click();
+  await page.waitForTimeout(2600);
+  check(`${wide}: раскрытые дни обновление не захлопнуло`, (await links.locator("details[open]").count()) === 1);
+  check(
+    `${wide}: новая ссылка первая в списке`,
+    (await links.locator("h3").nth(1).innerText()) === `YouTube, Ролик ${wide}`,
+  );
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(`${wide}: раздел ссылок вбок не едет`, over <= 0);
+  await page.locator(".card", { has: page.locator("#maker") }).screenshot({ path: `${shots}/links-${wide}.png` });
+  await links.getByRole("button", { name: "Убрать", exact: true }).first().click();
+  await links.getByRole("button", { name: "Точно убрать" }).click();
+  await links.getByText(`Ролик ${wide}`).waitFor({ state: "detached" });
+  check(`${wide}: убрали со второго нажатия, код тоже спрятан`, !(await page.locator("#ready").isVisible()));
 }
 
 /** Вид страницы. База заполнена, живых комнат 46 */
@@ -434,6 +640,8 @@ async function look() {
     (await wide.locator(".log li").evaluateAll((all) => all.every((e) => e.className === "error"))) &&
       (await wide.locator(".log li").count()) > 0,
   );
+  await maker(wide);
+  await maker(await open(390, "light"));
   const narrow = await open(360, "dark");
   const small = await narrow
     .locator("#desk button:visible, #desk summary:visible, #desk input:visible")
