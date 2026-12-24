@@ -591,8 +591,8 @@ body:not(.on) .stage {
 .set::before {
   content: "";
   position: absolute;
-  left: -3%;
-  right: -3%;
+  left: 0;
+  right: 0;
   top: calc(100% - 4px);
   height: 58px;
   background: radial-gradient(closest-side, rgba(1, 6, 20, 0.85), rgba(1, 6, 20, 0.5) 55%, rgba(1, 6, 20, 0));
@@ -1478,19 +1478,11 @@ footer img {
     --bar: 76px;
     padding-bottom: var(--bar);
   }
-  /* Здесь только занавес: пол сцены ниже среза, под текст не попадает. Низ тает в цвет программы */
+  /* Здесь только занавес: пол сцены ниже среза, под текст не попадает */
   body::before {
     height: 1300px;
     background-position: 50% 0;
     background-size: auto 1700px;
-  }
-  .hero::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: auto 0 0;
-    height: 220px;
-    background: linear-gradient(rgba(11, 82, 189, 0), var(--wine));
   }
   body:not(.on) .remote {
     display: none;
