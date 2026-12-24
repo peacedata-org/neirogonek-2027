@@ -27,8 +27,19 @@ type Playlist = {
   };
 };
 
-export async function loudness(file: string, signal?: AbortSignal): Promise<number | null> {
-  const args = ["-hide_banner", "-nostats", "-threads", "1", "-i", file, "-vn", "-af", "ebur128=framelog=quiet"];
+export async function loudness(file: string, signal?: AbortSignal, seconds?: number): Promise<number | null> {
+  const args = [
+    "-hide_banner",
+    "-nostats",
+    "-threads",
+    "1",
+    ...(seconds ? ["-t", String(seconds)] : []),
+    "-i",
+    file,
+    "-vn",
+    "-af",
+    "ebur128=framelog=quiet",
+  ];
   // Без громкости клип тоже играет
   const { err } = await run(["ffmpeg", ...args, "-f", "null", "-"], { ms: 90_000, signal }).catch(() => ({ err: "" }));
   const found = [...err.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].at(-1);

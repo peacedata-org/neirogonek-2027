@@ -91,6 +91,7 @@ const STAGES: Record<Stage, string> = {
   queue: "В очереди: сначала докачаю предыдущий клип",
   look: "Смотрю, что за ролик",
   load: "Скачиваю, обычно до минуты",
+  long: "Видео длинное, качаю. Это несколько минут, эфир идёт дальше",
   prep: "Готовлю для телевизора",
   slow: "Площадка отвечает медленно, жду ещё",
 };
@@ -300,7 +301,7 @@ export class Rooms {
 }
 
 /** Ролик закрыт, удалён или слишком длинный: это не наша беда. Остальное хозяину стоит видеть */
-const OURS: ReadonlySet<string> = new Set<Why>(["bot", "slow", "queue", "full", "other"]);
+const OURS: ReadonlySet<string> = new Set<Why>(["bot", "slow", "queue", "busy", "full", "other"]);
 function countFail(link: string, e: unknown) {
   const kind = e instanceof Fail ? e.kind : "other";
   const ours = OURS.has(kind);

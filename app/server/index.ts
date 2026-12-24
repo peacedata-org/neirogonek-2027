@@ -165,8 +165,14 @@ async function lend(req: Request, server: Bun.Server<Client>) {
   const link = cleanLink((await req.text()).slice(0, 500));
   if (!link) return fail(400);
   server.timeout(req, 0); // качаем до нескольких минут и всё это время молчим
+  // Длинный ролик одним ответом не дождаться: сразу говорим, что он длинный, а потом отвечаем раз в минуту
+  let tell = (_: null) => {};
+  const long = new Promise<null>((ok) => (tell = ok));
+  const again = req.headers.has("x-again");
+  if (again) setTimeout(tell, 60_000, null);
   try {
-    return Response.json({ song: await links.add(link) }, { headers: NO_STORE });
+    const song = await Promise.race([links.add(link, (stage) => stage === "long" && !again && tell(null)), long]);
+    return Response.json(song ? { song } : { long: true }, { headers: NO_STORE });
   } catch (e) {
     const { kind, detail } = e instanceof Fail ? e : new Fail("other", String(e));
     return Response.json({ why: kind, detail }, { headers: NO_STORE });

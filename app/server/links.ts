@@ -8,6 +8,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statfsSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -24,10 +25,19 @@ const DAY = 24 * 3600_000;
 const WAITING = 30;
 /** Больше не храним: на том же диске песни эфира и сама система */
 const DISK = 12e9;
+/** Столько на диске оставляем всегда: два длинных ролика в работе занимают до 6 ГБ */
+const SPARE = 6e9;
 /** Места мало: клипы старше этого уступают новым */
-const STALE = 3 * 3600_000;
-const MINUTES = 20;
+const STALE = 5 * 3600_000;
+const MINUTES = 180;
+/** Длиннее: это уже концерт или фильм. Качается своим чередом, песни его не ждут */
+const LONG = 20 * 60;
+/** Ещё длиннее: берём 360p, иначе диск кончится на десятом фильме */
+const FILM = 60 * 60;
+/** Столько длинных качаем разом */
+const LONGS = 2;
 const HEAVY = 250e6;
+const HEAVY_LONG = 1.5e9;
 const SECOND = 1000;
 /** Сколько ждём на каждом шаге */
 export const TIMES = {
@@ -42,6 +52,10 @@ export const TIMES = {
   stall: 45 * SECOND,
   probe: 30 * SECOND,
   remux: 90 * SECOND,
+  /** Те же шаги для длинного ролика */
+  longTotal: 2700 * SECOND,
+  longLoad: 1800 * SECOND,
+  longRemux: 600 * SECOND,
   /** После этого честно говорим гостю, что площадка тянет */
   patience: 30 * SECOND,
   /** Столько не трогаем YouTube после проверки на робота */
@@ -122,13 +136,15 @@ export function parseVtt(text: string): Line[] {
 
 type Info = { title?: string; track?: string; artist?: string; uploader?: string };
 type Found = Info & { _type?: string; duration?: number; is_live?: boolean; live_status?: string };
-export type Stage = "queue" | "look" | "load" | "prep" | "slow";
+export type Stage = "queue" | "look" | "load" | "long" | "prep" | "slow";
 export type Download = (
   link: string,
   folder: string,
   signal: AbortSignal,
   report: (stage: Stage) => void,
 ) => Promise<Info>;
+
+const isLong = (duration: number | undefined) => (duration ?? 0) > LONG;
 
 /** Годится ли ролик, по сведениям площадки, ещё до скачивания. */
 export function check(found: Found): void {
@@ -161,6 +177,8 @@ export function watcher(folder: string, stall = TIMES.stall, max = HEAVY) {
   };
 }
 
+const formats = (h: number) => `bv*[height<=${h}][vcodec^=avc1]+ba[ext=m4a]/b[height<=${h}][ext=mp4]/b[height<=${h}]`;
+
 /** Куки YouTube, путь к файлу в формате Netscape. Нужны, только если без входа площадка просит проверку на робота */
 const COOKIES = process.env.YOUTUBE_COOKIES;
 
@@ -171,7 +189,7 @@ export const download: Download = async (link, folder, signal, report) => {
   const base = ["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings"];
   base.push("--no-playlist", "--js-runtimes", "node", "--js-runtimes", "bun", "--use-extractors", "default,-generic");
   base.push("--socket-timeout", "20", "--retries", "2", "--fragment-retries", "3", "--max-filesize", "200M");
-  base.push("-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480][ext=mp4]/b[height<=480]");
+  base.push("-f", formats(480));
   let own = "";
   try {
     // Серверам YouTube иногда отказывает в самом файле, а со свежими адресами отдаёт
@@ -212,19 +230,24 @@ async function attempt(
   const found = JSON.parse(looked.out) as Found;
   check(found);
   writeFileSync(`${folder}/info.json`, looked.out);
-  report("load");
+  const long = isLong(found.duration);
+  report(long ? "long" : "load");
   // Второй раз площадку не спрашиваем, качаем по уже полученным сведениям
   const load = [...base, "--merge-output-format", "mp4", "-o", `${folder}/clip.%(ext)s`];
   load.push("--load-info-json", `${folder}/info.json`);
-  const limits = { signal, env, watch: watcher(folder) };
-  const until = Date.now() + TIMES.load;
+  if (long) load.push("--max-filesize", "1400M"); // последнее значение главнее
+  if ((found.duration ?? 0) > FILM) load.push("-f", `${formats(360)}/${formats(480)}`);
+  const watch = () => watcher(folder, TIMES.stall, long ? HEAVY_LONG : HEAVY);
+  const limits = { signal, env, watch: watch() };
+  const ms = long ? TIMES.longLoad : TIMES.load;
+  const until = Date.now() + ms;
   let got = await run([...load, "--write-subs", "--sub-langs", "ru,en", "--sub-format", "vtt"], {
     ...limits,
-    ms: TIMES.load,
+    ms,
   });
   // Без слов клип всё равно нужен
   if (got.code !== 0 && /subtitles/i.test(got.err))
-    got = await run(load, { ...limits, watch: watcher(folder), ms: Math.max(SECOND, until - Date.now()) });
+    got = await run(load, { ...limits, watch: watch(), ms: Math.max(SECOND, until - Date.now()) });
   if (got.code !== 0) throw explain(got.err);
   if (!readdirSync(folder).some((f) => /^clip\.(mp4|mkv|webm)$/.test(f))) throw new Fail("heavy", "файла нет");
   return found;
@@ -257,9 +280,13 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
   // Не все площадки называют длину заранее
   check({ duration: Number(format?.duration) || 0 });
   const file = `${folder}/ready.mp4`;
-  const copy = ["-i", `${folder}/${raw}`, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", "aac"];
-  copy.push("-b:a", "128k", "-movflags", "+faststart", file);
-  await tool(TIMES.remux, signal, "ffmpeg", "-loglevel", "error", "-y", ...copy);
+  const long = isLong(Number(format?.duration));
+  const copy = ["-i", `${folder}/${raw}`, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy"];
+  // Три часа звука сервер пережимал бы несколько минут, а он почти всегда уже AAC
+  if (long && streams.some((s) => s.codec_name === "aac")) copy.push("-c:a", "copy");
+  else copy.push("-c:a", "aac", "-b:a", "128k");
+  copy.push("-movflags", "+faststart", file);
+  await tool(long ? TIMES.longRemux : TIMES.remux, signal, "ffmpeg", "-loglevel", "error", "-y", ...copy);
   await fixKeyframes(file, signal);
   const subs = readdirSync(folder)
     .filter((f) => f.endsWith(".vtt"))
@@ -277,7 +304,7 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
     clip,
     shift: 0,
     words: lines.length > 0,
-    gain: gainOf(await loudness(file, signal)),
+    gain: gainOf(await loudness(file, signal, long ? 600 : undefined)),
   };
   signal.throwIfAborted();
   writeJson(`${folder}/song.json`, song);
@@ -295,18 +322,31 @@ export async function block(dir: string, link: string) {
 }
 
 /** Помощник: домашний компьютер. Площадки отказывают серверам чаще, чем домашнему интернету, а часть роликов открыта только в своей стране */
-export type Borrow = (link: string, folder: string, signal: AbortSignal) => Promise<Song>;
+export type Borrow = (
+  link: string,
+  folder: string,
+  signal: AbortSignal,
+  report: (stage: Stage) => void,
+) => Promise<Song>;
 /** Когда есть смысл попросить помощника. Удалённый или длинный ролик и дома такой же */
 const HOPE = new Set<Kind>(["bot", "geo", "other", "slow"]);
 
 /** Берёт у помощника готовый клип. Компьютер выключен: быстро узнаём об этом и не ждём. */
 export function borrowFrom(url: string): Borrow {
-  return async (link, folder, signal) => {
+  return async (link, folder, signal, report) => {
     const get = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { signal, ...init });
     await get("/robots.txt", { signal: AbortSignal.timeout(4 * SECOND) });
-    const asked = await get("/lend", { method: "POST", body: link, headers: { "X-Lend": "1" } });
-    if (!asked.ok) throw new Fail("other", `помощник ответил ${asked.status}`);
-    const got = (await asked.json()) as { song: Song } | { why: Kind; detail: string };
+    type Got = { song: Song } | { why: Kind; detail: string };
+    const ask = async (again: boolean) => {
+      const headers = { "X-Lend": "1", ...(again && { "X-Again": "1" }) };
+      const r = await get("/lend", { method: "POST", body: link, headers });
+      if (!r.ok) throw new Fail("other", `помощник ответил ${r.status}`);
+      return (await r.json()) as Got | { long: true };
+    };
+    let got = await ask(false);
+    // Ролик длинный: помощник говорит об этом сразу, дальше спрашиваем, пока не докачает
+    if ("long" in got) report("long");
+    while ("long" in got) got = await ask(true);
     if ("why" in got) throw new Fail(got.why, `у помощника: ${got.detail}`);
     const { song } = got;
     const clip = await get(`/clip/${song.clip}`);
@@ -318,7 +358,7 @@ export function borrowFrom(url: string): Borrow {
   };
 }
 
-type Job = { done: Promise<Song>; stage: Stage; listeners: Set<(stage: Stage) => void> };
+type Job = { done: Promise<Song>; long?: boolean; stage: Stage; listeners: Set<(stage: Stage) => void> };
 /** Площадка по ссылке: у каждой своя очередь */
 const place = (link: string) => (URL.canParse(link) ? new URL(link).hostname : "");
 const youtube = (link: string) => link.startsWith("https://www.youtube.com/");
@@ -361,17 +401,20 @@ export class Links {
 
   /** Места нет совсем. Сначала прощаемся со старыми клипами: они уже отыграли */
   private get full() {
+    const { bavail, bsize } = statfsSync(this.dir);
+    let free = bavail * bsize;
     const files = readdirSync(this.dir).flatMap((id) => {
       const file = statSync(`${this.dir}/${id}/ready.mp4`, { throwIfNoEntry: false });
       return file && !this.jobs.has(id) ? [{ id, size: file.size, at: file.mtimeMs }] : [];
     });
     let size = files.reduce((sum, f) => sum + f.size, 0);
     for (const f of files.sort((a, b) => a.at - b.at)) {
-      if (size <= this.disk || Date.now() - f.at < STALE) break;
+      if ((size <= this.disk && free >= SPARE) || Date.now() - f.at < STALE) break;
       rmSync(`${this.dir}/${f.id}`, { recursive: true, force: true });
       size -= f.size;
+      free += f.size;
     }
-    return size > this.disk;
+    return size > this.disk || free < SPARE;
   }
 
   /** Файл клипа или слов, если он ещё живой. */
@@ -421,7 +464,14 @@ export class Links {
   private enqueue(link: string, id: string) {
     const listeners: Job["listeners"] = new Set();
     const job = { stage: "queue" as Stage, listeners } as Job;
+    let release = () => {};
+    const released = new Promise<void>((ok) => (release = ok));
     const report = (stage: Stage) => {
+      if (stage === "long" && !job.long) {
+        if ([...this.jobs.values()].filter((x) => x.long).length >= LONGS) throw new Fail("busy");
+        job.long = true;
+        release(); // песни с этой площадки длинного не ждут
+      }
       job.stage = stage;
       listeners.forEach((l) => l(stage));
     };
@@ -437,7 +487,7 @@ export class Links {
       const line = (this.lines.get(place(link)) ?? Promise.resolve()).then(async () => {
         if (late) return;
         clearTimeout(timer);
-        await this.fetch(link, id, report).then(resolve, reject);
+        await Promise.race([this.fetch(link, id, report).then(resolve, reject), released]);
         await Bun.sleep(this.pause);
       });
       this.lines.set(place(link), line);
@@ -467,7 +517,7 @@ export class Links {
     try {
       for (const f of readdirSync(temp)) rmSync(`${temp}/${f}`);
       report("load");
-      const song = await this.borrow(link, temp, signal);
+      const song = await this.borrow(link, temp, signal, report);
       console.log("Выручил домашний компьютер:", link);
       return song;
     } catch (e) {
@@ -482,7 +532,8 @@ export class Links {
     const folder = `${this.dir}/${id}`;
     const temp = `${this.dir}/.${id}`;
     const stop = new AbortController();
-    const total = setTimeout(() => stop.abort(new Fail("slow", "общий предел")), this.times.total);
+    const over = () => stop.abort(new Fail("slow", "общий предел"));
+    let total = setTimeout(over, this.times.total);
     let slow = false;
     const patience = setTimeout(() => {
       slow = true;
@@ -496,8 +547,13 @@ export class Links {
       rmSync(temp, { recursive: true, force: true });
       mkdirSync(temp, { recursive: true });
       const song = await this.make(link, id, temp, stop.signal, (stage) => {
-        if (stage === "prep") clearTimeout(patience);
-        if (!slow || stage === "prep") report(stage);
+        if (stage === "long") {
+          report(stage); // мест для длинных нет: бросит отказ
+          clearTimeout(total);
+          total = setTimeout(over, this.times.longTotal);
+        }
+        if (stage === "prep" || stage === "long") clearTimeout(patience);
+        if (stage === "prep" || (!slow && stage !== "long")) report(stage);
       });
       for (const f of readdirSync(temp)) if (f.startsWith("clip.") || f === "info.json") rmSync(`${temp}/${f}`);
       rmSync(folder, { recursive: true, force: true });

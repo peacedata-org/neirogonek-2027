@@ -30,11 +30,20 @@ export function isIdr(frame: Buffer) {
 
 /** Сколько ложных опорных кадров убрали. */
 export async function fixKeyframes(file: string, signal?: AbortSignal): Promise<number> {
-  const args = ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size,pos,flags", "-of", "json", file];
+  const args = [
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-show_entries",
+    "packet=size,pos,flags",
+    "-of",
+    "csv=p=0",
+    file,
+  ];
   const { out } = await run(["ffprobe", ...args], { ms: 60_000, signal });
-  const { packets = [] } = JSON.parse(out) as {
-    packets?: { size: string; pos: string; flags: string }[];
-  };
+  // Строка на кадр: «размер,место,флаги». У трёхчасового фильма их триста тысяч, поэтому не JSON
+  const packets = out.split("\n");
   const f = await open(file, "r+");
   try {
     const box = await find(f, 0, (await f.stat()).size, ["moov", "trak", "mdia", "minf", "stbl", "stss"]);
@@ -44,10 +53,10 @@ export async function fixKeyframes(file: string, signal?: AbortSignal): Promise<
     const samples = Array.from({ length: table.readUInt32BE(12) }, (_, i) => table.readUInt32BE(16 + i * 4));
     const good: number[] = [];
     for (const n of samples) {
-      const packet = packets[n - 1];
-      if (!packet?.flags.startsWith("K")) return 0; // нумерация не сошлась, такой файл не трогаем
-      const frame = Buffer.alloc(Number(packet.size));
-      await f.read(frame, 0, frame.length, Number(packet.pos));
+      const [size, pos, flags] = (packets[n - 1] ?? "").split(",");
+      if (!flags?.startsWith("K")) return 0; // нумерация не сошлась, такой файл не трогаем
+      const frame = Buffer.alloc(Number(size));
+      await f.read(frame, 0, frame.length, Number(pos));
       if (isIdr(frame)) good.push(n);
     }
     if (!good.length || good.length === samples.length) return 0;

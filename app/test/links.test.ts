@@ -90,8 +90,8 @@ describe("ошибки гостю", () => {
         return (e as Error).message;
       }
     };
-    expect(why({ duration: 1199 })).toBe("");
-    expect(why({ duration: 1201 })).toBe(SAY.long);
+    expect(why({ duration: 3 * 3600 - 1 })).toBe("");
+    expect(why({ duration: 3 * 3600 + 1 })).toBe(SAY.long);
     expect(why({ is_live: true })).toBe(SAY.live);
     expect(why({ live_status: "is_upcoming" })).toBe(SAY.live);
     expect(why({ _type: "playlist" })).toBe(SAY.list);

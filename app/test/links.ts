@@ -84,6 +84,25 @@ await Bun.sleep(100);
 check("недокачанное удалено", readdirSync(`${data}/hung`).length === 0);
 check("очередь идёт дальше", (await failure(hung.add("quick")))?.kind === "gone");
 
+// Длинный ролик очередь не держит, а третий длинный просим подождать
+const film = new Links(
+  `${data}/film`,
+  async (link, _folder, _signal, report) => {
+    if (link.includes("song")) throw new Fail("gone");
+    report("long");
+    return new Promise(() => {});
+  },
+  0,
+  { total: 400, longTotal: 1500 },
+);
+const start = Date.now();
+const films = ["film1", "film2"].map((x) => failure(film.add(x)));
+await Bun.sleep(100);
+check("третий длинный просим подождать", (await failure(film.add("film3")))?.kind === "busy");
+check("песня длинного не ждёт", (await failure(film.add("song")))?.kind === "gone" && Date.now() - start < 350);
+await Promise.all(films);
+check("у длинного свой общий предел", Date.now() - start > 1400);
+
 mkdirSync(`${data}/hung/.left`);
 writeFileSync(`${data}/hung/.left/clip.mp4.part`, "x");
 new Links(`${data}/hung`);
