@@ -1078,9 +1078,7 @@ function announce() {
   }
   if (on === $("now").classList.contains("show")) return;
   $("now").classList.toggle("show", on);
-  if (!on) return;
-  spinLogo();
-  sound("plate", master());
+  if (on) spinLogo();
 }
 
 // Отсчёт

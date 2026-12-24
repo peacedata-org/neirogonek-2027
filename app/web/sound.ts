@@ -32,7 +32,7 @@ export function effect(kind: Effect, volume: number) {
   last = Date.now();
   sound(kind, volume);
 }
-export function sound(kind: "plate" | "clock" | "ident" | "power" | Effect, volume: number) {
+export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number) {
   if (volume <= 0) return;
   const ctx = kept ?? new AudioContext();
   // Открытая звуковая система держит около 25 МБ: слабому телевизору это дорого
@@ -125,10 +125,6 @@ export function sound(kind: "plate" | "clock" | "ident" | "power" | Effect, volu
     hit(0, 0.03, 0.5, 2600);
     note(72, 0.03, 0.45, 0.3);
     note(1240, 0.16, 0.3, 0.02);
-  } else if (kind === "plate") {
-    wind(0.7, 0.16, 500, 3800);
-    bell(1319, 0.38, 1.1, 0.05);
-    bell(1976, 0.5, 1.3, 0.035);
   } else if (kind === "clock") {
     [784, 988, 1175, 1568].forEach((f, i) => bell(f, i * 0.17, 1.8, 0.06));
   } else if (kind === "title") {
