@@ -14,6 +14,7 @@ import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { pieceAt, reading } from "./pieces.ts";
+import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
@@ -482,8 +483,10 @@ const stage = () =>
           ? "rest"
           : (S?.mode ?? "studio");
 
+const rest = makeRest();
 function setStage() {
   const m = stage();
+  rest(m === "rest" && !moment.on);
   if (tv.dataset.m === m) return;
   tv.dataset.m = m;
   clearTimeout(covering);
