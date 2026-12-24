@@ -6,6 +6,8 @@ export type Vitals = {
   /** За последние десять минут */
   refused: number;
   drops: number;
+  /** В скольких вечерах были эти обрывы */
+  torn: number;
   broken: number;
   /** Отказов подряд */
   voice: number;
@@ -32,6 +34,9 @@ export type Vitals = {
 /** bad: гости это видят. warn: пока терпимо */
 export type Sign = { level: "bad" | "warn"; what: string; todo: string };
 
+/** Обрывы в стольких вечерах сразу: дело уже не в чьём-то одном доме */
+const HOMES = 3;
+
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 export function signs(v: Vitals): Sign[] {
@@ -57,9 +62,17 @@ export function signs(v: Vitals): Sign[] {
     "Сервер внезапно перезапустился",
     "Вечера продолжились сами. Причина в журнале: ищите «Сервер упал»",
   );
+  // Один телефон или слабый Wi-Fi в одном доме это не поломка сервиса: письма не шлём, но на странице видно
+  const many = v.drops >= 5 && v.drops > v.screens / 5;
+  say(
+    "warn",
+    many && v.torn < HOMES,
+    `Связь рвётся в одном-двух вечерах: ${v.drops} обрывов за 10 минут`,
+    "Скорее всего, дело в их интернете или телефоне. Остальных не касается",
+  );
   say(
     "bad",
-    v.drops >= 5 && v.drops > v.screens / 5,
+    many && v.torn >= HOMES,
     `Экраны теряют связь: ${v.drops} обрывов за 10 минут`,
     "Откройте сайт с телефона без Wi-Fi. Открывается плохо: дело в сервере или хостинге",
   );

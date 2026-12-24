@@ -110,8 +110,9 @@ def step(book, found, near, now, tell):
             continue
         p.pop("ended", None)
         if p["seen"] >= SURE and not p["told"]:
-            at = time.strftime("%H:%M", time.localtime(p["since"]))
-            tell(p["what"], f"{p['what']}, с {at}.\n\n{p['todo']}.\n\n{SITE}/admin")
+            # Домашний компьютер живёт по своему поясу, а сервер и страница хозяина по Москве
+            at = time.strftime("%H:%M", time.gmtime(p["since"] + 3 * 3600))
+            tell(p["what"], f"{p['what']}, с {at} МСК.\n\n{p['todo']}.\n\n{SITE}/admin")
             p["told"] = True
 
 
