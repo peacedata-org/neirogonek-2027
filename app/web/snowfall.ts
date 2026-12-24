@@ -95,7 +95,7 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     canvas.height = h * dense;
     canvas.style.height = `${h}px`;
     cx.setTransform(dense, 0, 0, dense, 0, 0);
-    const want = Math.min(130, Math.round((w * h) / 9500));
+    const want = Math.min(65, Math.round((w * h) / 19000));
     while (flakes.length < want) flakes.push(fresh(Math.random() * h));
     flakes.length = want;
   }
