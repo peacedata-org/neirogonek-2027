@@ -1,4 +1,5 @@
-/** Туториал: проходит по всем кнопкам пульта, рука показывает каждую. Идёт на лендинге и в первый раз на телефоне. */
+/** Туториал. Короткий, семь шагов, идёт на лендинге и в первый раз на телефоне. Полный, по всем кнопкам, ждёт в «Ещё».
+ *  Остальное подсказываем по одному разу, когда гость сам открыл вкладку. */
 import type { View } from "../shared.ts";
 import { $ } from "./dom.ts";
 
@@ -17,6 +18,8 @@ export type Stop = {
   real?: boolean;
   /** Кнопка пульта от телевизора: когда эфир идёт на самом телефоне, её нет */
   tv?: boolean;
+  /** Продолжение прошлого шага: номер у них общий */
+  part?: boolean;
   /** Перед шагом: подготовить поле */
   prep?: () => void;
   /** Получилось. Засчитываем, даже если гость забежал вперёд */
@@ -71,7 +74,7 @@ export const TOUR: Stop[] = [
     look: true,
     prep() {
       const field = $<HTMLInputElement>("text");
-      if (!field.value) field.value = "Где поменять песню?";
+      if (!field.value) field.value = "Как получить тайную миссию?";
     },
     done: (p, old) => p.thinking && !old.thinking,
     here: away,
@@ -121,6 +124,87 @@ export const TOUR: Stop[] = [
   { at: "#plays", text: "Нажали на плитку, и она уже на телевизоре", page: "home", look: true },
   { at: ".dock [data-t=more]", text: "«Ещё»: справка, ролики, код вечера, связь с нами", here: shown("more") },
 ];
+
+/** Спросить Аркадия и увидеть ответ: шаги у обоих туториалов общие */
+const [say, answer] = ["#ask button:not(#whisper)", "#aid"].map((at) => TOUR.find((x) => x.at === at)!);
+const part = { part: true };
+/** Первые шаги: от каждого сразу что-то происходит */
+export const QUICK: Stop[] = [
+  { ...TOUR[0]! },
+  { at: ".dock [data-t=music]", text: "Закажите песню: откройте «Музыка»", here: shown("music") },
+  {
+    at: "#lists [data-l=all]",
+    text: "Здесь все песни",
+    page: "music",
+    here: () => !!document.querySelector("#lists [data-l=all][aria-selected=true]"),
+    ...part,
+  },
+  {
+    at: "#list .row button",
+    text: "Нажмите на любую: она встанет в очередь",
+    page: "music",
+    done: (p, old) => p.q > old.q || (p.n > old.n && !$("music").hidden),
+    ...part,
+  },
+  screen(
+    pad("right"),
+    "Теперь ▶ два раза: и ваша песня в эфире",
+    (p, old) => p.n > old.n && (!old.intro || p.q < old.q),
+    player,
+  ),
+  screen(".pad .ok", "«Пауза»: если зовут к столу", (p) => p.on && p.paused, player),
+  screen(".pad .ok", "И ещё раз: поехали дальше", (p, old) => old.paused && !p.paused, { tv: true, ...part }),
+  { at: ".dock [data-t=home]", text: "Сыграем? Откройте «Игры»", here: shown("home") },
+  {
+    at: "#plays",
+    text: "Нажали на плитку, и игра уже на телевизоре",
+    page: "home",
+    look: true,
+    done: (p) => p.mode === "game" || p.mode === "story",
+    ...part,
+  },
+  {
+    at: "#home .w[data-open=host]",
+    text: "Не нашли кнопку? Спросите Аркадия",
+    page: "home",
+    here: shown("host"),
+  },
+  { ...say!, ...part },
+  { ...answer!, ...part },
+  {
+    at: "#home [data-a=qr]",
+    text: "Позовите остальных: код появится на телевизоре",
+    page: "home",
+    done: (p) => p.qr,
+    loud: true,
+    tv: true,
+    ...real,
+  },
+  {
+    at: "#home [data-a=qr]",
+    text: "Все зашли? Нажмите ещё раз, код спрячется",
+    page: "home",
+    done: (p, old) => old.qr && !p.qr,
+    loud: true,
+    tv: true,
+    ...real,
+    ...part,
+  },
+];
+/** Какой по счёту шаг и сколько их всего */
+export function count(tour: Stop[], stop: Stop): [number, number] {
+  const heads = (list: Stop[]) => list.filter((x) => !x.part).length;
+  return [heads(tour.slice(0, tour.indexOf(stop) + 1)), heads(tour)];
+}
+/** Подсказки вкладок: один раз, когда гость сам её открыл */
+export const NOTES: Record<string, { at: string; text: string }> = {
+  screen: {
+    at: "#screen [data-go=rest]",
+    text: "Сели за стол? «Мы едим» сделает тише. «На ТВ»: эфир молчит, пока смотрите обычный канал",
+  },
+  guests: { at: "#party .add", text: "Впишите всех за столом: по именам раздаются миссии и награды" },
+  more: { at: "#teach", text: "Здесь справка и ролики. А ещё можно пройти по всем кнопкам подряд" },
+};
 
 const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", guests: "Гости" };
 /** Куда показать прямо сейчас: гость мог уйти на другую вкладку, в игру или поставить паузу */

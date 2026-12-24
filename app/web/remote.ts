@@ -13,7 +13,7 @@ import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
 import type { Phone } from "./phone.ts";
-import { aimAt, type Stop, TOUR } from "./tour.ts";
+import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
 import { TILES } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
 
@@ -171,7 +171,11 @@ function open(page: string) {
   for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
   scrollTo(0, 0);
 }
-for (const b of all("[data-t]")) b.onclick = () => open(b.dataset.t!);
+for (const b of all("[data-t]"))
+  b.onclick = () => {
+    open(b.dataset.t!);
+    tipFor(b.dataset.t!);
+  };
 const OPEN: Record<string, () => void> = {
   find() {
     open("music");
@@ -860,10 +864,24 @@ let tour: Stop[] = [];
 const learned = new Set<Stop>();
 let ready: Stop | null = null;
 let bye = 0;
-function startTour(whole = true) {
+/** Короткий туториал первого раза. Иначе полный, из «Ещё» */
+let quick = false;
+/** Вкладка, о которой сейчас подсказка */
+let tip = "";
+function tipFor(page: string) {
+  const key = `tip-${page}`;
+  // «Мы едим» и «На ТВ» на телефоне без телевизора называются иначе
+  const fits = NOTES[page] && !demo && !tour.length && !legend && S?.on && !(solo && page === "screen");
+  tip = fits && !localStorage.getItem(key) ? page : "";
+  if (tip) localStorage.setItem(key, "1");
+  lesson();
+}
+function startTour(list = TOUR, whole = true) {
+  quick = list === QUICK;
+  tip = "";
   ready = null;
   learned.clear();
-  tour = TOUR.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
+  tour = list.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
   // Проходят из «Ещё», когда эфир уже идёт, а кнопки «Включить эфир» больше нет
   if (solo && S?.on) tour = tour.filter((x) => !x.at.startsWith("#start"));
   legend = "";
@@ -878,7 +896,7 @@ function endTour(text = "") {
     localStorage.setItem("taught", "1");
     tourEnd(!!text);
   }
-  if (text) hint("Туториал пройден", [], -1, text);
+  if (text) hint("Готово", [], -1, text);
   lesson();
 }
 /** Раздел лендинга, который сейчас читают: подсказываем, что нажать именно для него */
@@ -944,10 +962,11 @@ function lesson() {
   const p = S;
   const about = WAYS[legend];
   const box = $("lesson");
-  box.hidden = !about && !tour.length && Date.now() > bye;
+  box.hidden = !about && !tour.length && !tip && Date.now() > bye;
   box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
   (box.lastElementChild as HTMLElement).hidden = about ? demo : !tour.length;
   $("got").hidden = true;
+  box.classList.toggle("tip", !!tip && !about && !tour.length);
   if (about) {
     box.style.setProperty("--done", "0");
     const go = p.on || !!about.early;
@@ -986,28 +1005,35 @@ function lesson() {
   }
   // На телевизоре идёт урок: показываем его и не перебиваем своим
   if (p.mode === "story" && p.story?.name === "guide") box.hidden = true;
+  if (tip && !tour.length && !box.hidden) {
+    hint("Подсказка", [], -1, NOTES[tip]!.text);
+    box.style.setProperty("--done", "0");
+    $("got").hidden = false;
+    return point(NOTES[tip]!.at);
+  }
   if (!tour.length || box.hidden) return point("");
   let stop = tour.find((x) => !learned.has(x));
   if (stop?.here?.()) {
     learned.add(stop);
     stop = tour.find((x) => !learned.has(x));
   }
-  if (!stop) return endTour("Теперь вечер ведёте вы. Ролики лежат в «Ещё»: «Как это работает»");
-  if (!demo) tourAt(stop);
+  if (!stop) return endTour("Теперь вечер ведёте вы. Все кнопки подряд и ролики: «Ещё», «Как это работает»");
+  if (!demo && quick) tourAt(stop);
   if (stop.prep && stop !== ready && !$(stop.page!).hidden) {
     ready = stop;
     stop.prep();
   }
   const { at, text } = aimAt(stop, p);
   $("got").hidden = !stop.look || at !== stop.at;
-  hint(`Кнопка ${tour.indexOf(stop) + 1} из ${tour.length}`, [], -1, text);
+  const [now, of] = count(tour, stop);
+  hint(`${quick ? "Шаг" : "Кнопка"} ${now} из ${of}`, [], -1, text);
   box.style.setProperty("--done", String(learned.size / tour.length));
   point(at);
 }
 function teach(p: View, old: View | null) {
-  // Первый телефон вечера проходит всё, гость посреди эфира только то, что не мешает остальным
+  // Первый телефон вечера проходит все семь шагов, гость посреди эфира только то, что не мешает остальным
   // Эфир на самом телефоне: пульт виден весь сразу, туториал ждёт в «Ещё»
-  if (!old && !solo && (demo || !localStorage.getItem("taught"))) return startTour(demo || !p.on);
+  if (!old && !solo && (demo || !localStorage.getItem("taught"))) return startTour(QUICK, demo || !p.on);
   for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
   lesson();
 }
@@ -1022,6 +1048,7 @@ const got = box.children[3] as HTMLElement;
 got.id = "got";
 got.textContent = "Понятно";
 got.onclick = () => {
+  if (tip && !tour.length) tip = "";
   const stop = tour.find((x) => !learned.has(x));
   if (stop) learned.add(stop);
   lesson();
@@ -1043,7 +1070,7 @@ mountLearn($("learn"), (key) => {
   learn(key);
 });
 $("tour").onclick = () => startTour();
-setInterval(() => (demo || legend || tour.length || bye) && lesson(), 300);
+setInterval(() => (demo || legend || tour.length || bye || tip) && lesson(), 300);
 // Дома нажали то, на что показывала рука, и это был последний шаг: подсказка больше не нужна
 addEventListener("click", (e) => {
   if (!demo && legend && last && aim?.contains(e.target as Node)) setTimeout(learn, 1500, "");

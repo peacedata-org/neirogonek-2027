@@ -284,9 +284,9 @@ async function look() {
           put.run(2, day, `game:${g}`, Math.round(70 / (1 + i / 2)), 1, 1);
           put.run(2, day, `done:${g}`, Math.round(41 / (1 + i / 1.5)), 1, 1);
         }
-        const { TOUR } = await import("../web/tour.ts");
-        put.run(2, day, `tour:${TOUR.length}:start`, 88, 1, 1);
-        put.run(2, day, `tour:${TOUR.length}:done`, 31, 1, 1);
+        const { QUICK } = await import("../web/tour.ts");
+        put.run(2, day, `tour:${QUICK.length}:start`, 88, 1, 1);
+        put.run(2, day, `tour:${QUICK.length}:done`, 31, 1, 1);
         for (const [i, n2] of [
           [1, 12],
           [2, 19],
@@ -295,7 +295,7 @@ async function look() {
           [22, 5],
           [6, 4],
         ] as const)
-          put.run(2, day, `tour:${TOUR.length}:${i}`, n2, 1, 1);
+          put.run(2, day, `tour:${QUICK.length}:${i}`, n2, 1, 1);
         for (const [w, n3] of [
           ["ok", 60],
           ["bad", 9],

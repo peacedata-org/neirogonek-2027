@@ -6,7 +6,7 @@ import { GUIDE, TILES } from "../tiles.ts";
 import { Chart, make, rows } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { fails } from "./fail.ts";
-import { TOUR } from "./tour.ts";
+import { QUICK } from "./tour.ts";
 
 fails();
 /** Столько молчит сервер, прежде чем скажем об этом */
@@ -450,9 +450,9 @@ function draw(d: AdminData) {
   );
 
   // Туториал: только нынешняя версия, у прежних номера кнопок другие
-  const tour = new Map(d.tour.filter(([k]) => k.startsWith(`${TOUR.length}:`)).map(([k, n]) => [k.split(":")[1]!, n]));
+  const tour = new Map(d.tour.filter(([k]) => k.startsWith(`${QUICK.length}:`)).map(([k, n]) => [k.split(":")[1]!, n]));
   const began2 = tour.get("start") ?? 0;
-  const quits = TOUR.map((s, i) => ({ name: s.text, n: tour.get(String(i)) ?? 0 })).filter((s) => s.n);
+  const quits = QUICK.map((s, i) => ({ name: s.text, n: tour.get(String(i)) ?? 0 })).filter((s) => s.n);
   quits.sort((a, b) => b.n - a.n);
   put(
     "tour",

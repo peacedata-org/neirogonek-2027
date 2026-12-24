@@ -1860,6 +1860,10 @@ form.code input:first-child {
   font-weight: 700;
   text-decoration: none;
 }
+/* Одна «Понятно», без «Пропустить»: место под неё */
+#lesson.tip {
+  padding-bottom: 62px;
+}
 #lesson.now strong {
   display: block;
   font-size: 21px;

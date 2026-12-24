@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 
 const PORT = Number(process.env.GAME_PORT ?? 2099);
-const REAL = `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/game-`);
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });

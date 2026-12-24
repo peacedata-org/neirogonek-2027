@@ -21,7 +21,7 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
     if (text.startsWith("Теперь вечер")) return path;
     if (path.at(-1) !== text) {
       path.push(text);
-      if ([1, 7, 21].includes(path.length) || /Аркади[йя]/.test(text))
+      if ([1, 4, 6, 10, 21].includes(path.length) || /Аркади[йя]|Позовите/.test(text))
         await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
     }
     // Карточка под ответом: идём к кнопке, а после неё дальше, не обратно к Аркадию
@@ -41,7 +41,10 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
       await wait(150);
       continue;
     }
-    if (text.startsWith("Ведите")) {
+    if (text.startsWith("Впишите имена")) {
+      await aim.locator("input").first().fill("Зина");
+      await aim.locator("button").first().click();
+    } else if (text.startsWith("Ведите")) {
       await aim.evaluate((e: HTMLInputElement) => {
         e.value = String(Number(e.value) - 10);
         for (const x of ["input", "change"]) e.dispatchEvent(new Event(x, { bubbles: true }));
@@ -62,34 +65,67 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
   return path;
 }
 
-async function home() {
+/** Сколько шагов обещает карточка */
+const card = (at: Page | Frame) => at.locator("#lesson strong").innerText();
+/** Телевизор и телефоны к нему */
+async function evening() {
   const tv = await browser.newPage({ viewport: { width: 960, height: 540 } });
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
   const link = `${base}/remote#${await tv.evaluate(() => localStorage.getItem("room"))}`;
-  const phone = async () => {
+  return async (taught = false) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
+    if (taught) await context.addInitScript(() => localStorage.setItem("taught", "1"));
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     page.on("pageerror", (e) => check(e.message, false));
     await page.goto(link);
-    await page.locator("#lesson").waitFor();
+    if (!taught) await page.locator("#lesson").waitFor();
     return page;
   };
+}
+/** Из «Ещё»: полный, по всем кнопкам */
+async function whole() {
+  const phone = await (await evening())(true);
+  await phone.locator(".dock [data-t=more]").waitFor();
+  await wait(600);
+  check("кто уже прошёл, того не учим", await phone.locator("#lesson").isHidden());
+  await phone.locator(".dock [data-t=more]").click();
+  await phone.locator("#teach").click();
+  await phone.locator("#tour").click();
+  check("полный: по всем кнопкам", (await card(phone)) === "Кнопка 1 из 31");
+  const path = await walk(phone, phone, "whole");
+  check(`полный: пройдены все кнопки (${path.length})`, path.length >= 31);
+}
+async function home() {
+  const phone = await evening();
   const first = await phone();
+  check("на первом телефоне семь шагов", (await card(first)) === "Шаг 1 из 7");
   const path = await walk(first, first, "phone");
-  check(`пульт: пройдены все кнопки (${path.length})`, path.length >= 31);
+  if (process.env.STEPS) console.log(path.join("\n"));
+  check(`пульт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Все зашли"));
   const said = path.findIndex((x) => x.includes("«Сказать»"));
   check("вопрос Аркадию написан и отправлен", said > 0 && path[said + 1]!.startsWith("Аркадий говорит"));
   const back = path.filter((x) => x.startsWith("Аркадий говорит")).length;
-  const next = path.findIndex((x) => x.startsWith("Ведите"));
-  check("после «Показать кнопку» сразу следующий шаг", back === 1 && next > said && next <= said + 4);
+  const next = path.findIndex((x) => x.startsWith("Позовите"));
+  check("после «Показать кнопку» следующий шаг, обратно к Аркадию не тянем", back === 1 && next > said);
+  const strong = first.locator("#lesson strong");
+  await first.locator("#lesson").waitFor({ state: "hidden", timeout: 9000 });
+  // Дальше подсказки по одной, когда вкладку открыли сами
+  await first.locator(".dock [data-t=guests]").click();
+  check("на новой вкладке подсказка", (await strong.innerText()) === "Подсказка");
+  await first.screenshot({ path: `${shots}/tour-tip.png` });
+  await first.locator("#got").click();
+  await first.locator(".dock [data-t=home]").click();
+  await first.locator(".dock [data-t=guests]").click();
+  await wait(500);
+  check("и только один раз", await first.locator("#lesson").isHidden());
   await first.reload();
   await wait(1200);
   check("второй раз сам не начинается", await first.locator("#lesson").isHidden());
   // Гость посреди вечера: ему не предлагаем то, что мешает остальным
   const guest = await phone();
-  check("гостю короткий туториал", (await guest.locator("#lesson strong").innerText()) === "Кнопка 1 из 11");
+  check("гостю короткий туториал", (await card(guest)) === "Шаг 1 из 3");
   await guest.screenshot({ path: `${shots}/tour-guest.png` });
   await guest.locator("#lesson button:last-child").click();
   check("«Пропустить туториал» убирает его", await guest.locator("#lesson").isHidden());
@@ -97,7 +133,7 @@ async function home() {
   await guest.locator(".dock [data-t=more]").click();
   await guest.locator("#teach").click();
   await guest.locator("#tour").click();
-  check("можно пройти заново", (await guest.locator("#lesson strong").innerText()).startsWith("Кнопка"));
+  check("можно пройти заново", (await card(guest)).startsWith("Кнопка"));
 }
 async function site() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -109,10 +145,14 @@ async function site() {
   // Пульт появляется вместе с эфиром, поэтому первый шаг, «Начинаем эфир», уже сделан большой кнопкой
   await page.locator("#start").click();
   await frame.locator("#lesson.now").waitFor();
+  // Эфир включается сам, второе нажатие поставило бы его на паузу
+  await frame.locator("#lesson strong", { hasText: "Шаг 2" }).waitFor();
+  check("на лендинге шесть шагов, первый уже сделан", (await card(frame)) === "Шаг 2 из 6");
   const path = await walk(page, frame, "site");
-  check(`сайт: пройдены все кнопки (${path.length})`, path.length >= 24);
+  if (process.env.STEPS) console.log(path.join("\n"));
+  check(`сайт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Не нашли кнопку"));
   check("память гостя не тронута", (await page.evaluate(() => localStorage.getItem("taught"))) === null);
 }
-await Promise.all([home(), site()].map((x) => x.catch((e: Error) => check(e.message.split("\n")[0]!, false))));
+await Promise.all([home(), site(), whole()].map((x) => x.catch((e: Error) => check(e.message.split("\n")[0]!, false))));
 await browser.close();
 process.exit(failed ? 1 : 0);
