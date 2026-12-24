@@ -607,8 +607,9 @@ input::placeholder {
   fill: none;
 }
 .pad .ok text {
-  font-size: 14px;
-  letter-spacing: 0.03em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
 }
 .pad small {
   display: block;
