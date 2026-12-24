@@ -58,11 +58,15 @@ if [ -n "$(git tag --points-at origin/main 'v*')" ] && [ "$(cd "$stage/tools/pla
 else
   deploy/push.sh
 fi
+# Слова песен приложение читает при запуске, а при прежнем коде контейнер не меняется: приехали новые, перезапускаем
+fresh() { echo "up=\$(docker inspect -f '{{.State.StartedAt}}' $1) && [ -n \"\$(find '$2/karaoke' -name '*.json' -newerct \"\$up\" -print -quit)\" ] && docker restart $1 >/dev/null && echo '   Новые слова песен, перезапустил'"; }
+ssh neirogonek "$(fresh neirogonek-app-1 "${far#*:}")" || true
 
 echo "4. Код дома"
 # Если образ не изменился, контейнер продолжает работать как был
 docker build -q -f "$stage/deploy/Dockerfile" -t neirogonek-home-app "$stage" >/dev/null
 docker compose -f deploy/home.yaml up -d --no-build app 2>&1 | tail -1
+sh -c "$(fresh neirogonek-home-app-1 "$near")" || true
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --noproxy '*' -o /dev/null http://127.0.0.1:2028/tv && echo "   http://localhost:2028/tv"
 
 # В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
