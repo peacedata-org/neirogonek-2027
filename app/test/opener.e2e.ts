@@ -287,6 +287,49 @@ async function landing() {
   check("лендинг: после него говорит Аркадий", await has(".talk:not(.opener)", 32_000));
   if (shots) await page.screenshot({ path: `${shots}/6-landing-talk.png` });
 }
+/** Экраном служит сам телефон: кино в начале, после обновления и пропуск касанием */
+async function mobile() {
+  const context = await strict.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const tv = page.frameLocator("iframe").locator("#tv");
+  const film = page.frameLocator("iframe").locator("#tv.opener:not(.wait), #tv.opener:not(.power)");
+  const look = () =>
+    tv.evaluate((e) => {
+      const v = document.querySelector("video")!;
+      return {
+        opener: e.classList.contains("opener"),
+        m: e.dataset.m,
+        at: v.currentTime,
+        on: !v.paused,
+        muted: v.muted,
+      };
+    });
+  const shows = async (name: string) => {
+    await film.waitFor({ timeout: 8000 }).catch(() => {});
+    await Bun.sleep(700);
+    const x = await look();
+    check(name, x.opener && x.on && !x.muted && x.at > 0.2, x);
+  };
+  await page.goto("http://127.0.0.1:2150/m");
+  await page.locator("#begin:enabled").tap();
+  await shows("телефон: опенинг пошёл со звуком");
+  if (shots) await page.screenshot({ path: `${shots}/7-phone.png` });
+  await page.frameLocator("iframe").locator("#tv.talk:not(.opener)").waitFor({ timeout: 30_000 });
+  await page.frameLocator("iframe").locator('#tv[data-m="clip"]').waitFor({ timeout: 30_000 });
+  await Bun.sleep(3000);
+  const was = (await look()).at;
+  await page.reload();
+  await Bun.sleep(3000); // запрос Playwright браузер принял бы за нажатие
+  await page.locator("#begin", { hasText: "Продолжить" }).tap();
+  await shows("телефон: открыли заново, снова кино");
+  await page.locator("#tap").tap();
+  await Bun.sleep(3500);
+  const x = await look();
+  check("телефон: касание пропускает, песня идёт дальше", !x.opener && x.on && !x.muted && x.at > was - 6, { was, x });
+  check("телефон: без ошибок", !errors.length, errors);
+}
 async function fallback(port: number, name: string) {
   const { tv, errors, log, until } = await open(port);
   await press(tv);
@@ -305,6 +348,7 @@ try {
     menu(),
     mute(),
     landing(),
+    mobile(),
     fallback(2151, "битый файл"),
     fallback(2152, "файла нет"),
   ]);

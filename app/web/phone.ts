@@ -179,7 +179,9 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     clearTimeout(hide);
     if (on) hide = setTimeout(touch, 4000, false);
   }
-  tap.onclick = () => touch(!document.body.classList.contains("touch"));
+  tap.onclick = () => {
+    if (!screen()?.skip()) touch(!document.body.classList.contains("touch"));
+  };
   addEventListener("pointerdown", (e) => {
     if (lying.matches && document.body.classList.contains("touch") && e.target !== tap) touch(true);
   });

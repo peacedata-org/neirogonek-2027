@@ -708,20 +708,6 @@ body:not(.on) .stage {
 .mute svg {
   width: 1.3em;
 }
-/* Блик на стекле, нажатиям не мешает */
-.screen::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0.15),
-    rgba(255, 255, 255, 0.04) 26%,
-    rgba(255, 255, 255, 0) 26.3%
-  );
-}
 .screen {
   position: relative;
   height: 100%;

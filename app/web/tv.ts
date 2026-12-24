@@ -39,6 +39,8 @@ let opening: "" | "armed" | "on" = "";
 let spoiled = false;
 /** Кино идёт в уже начатом вечере, слов Аркадия после него может и не быть */
 let joined = false;
+/** Телефон открыл вечер, который стоит на паузе: кино начнётся вместе с ним */
+let later = false;
 /** Что Аркадий скажет, когда опенинг доедет до студии и за спиной пойдёт клип */
 let entrance: (() => void) | null = null;
 /** За сколько секунд до конца песни вступает Аркадий */
@@ -657,9 +659,9 @@ function playIdent() {
 }
 
 /** Опенинг кончается кадром нашей студии, дальше она живая: в телевизоре уже идёт клип вечера, Аркадий здоровается,
- *  и клип сам вылетает на весь экран. Телефону хватает заставки. */
+ *  и клип сам вылетает на весь экран. */
 function armOpener() {
-  if (opening || spoiled || inPhone) return;
+  if (opening || spoiled) return;
   opening = "armed";
   loaded = 0;
   if (!demo) video.src = "/clip/opener"; // на лендинге многие так и не нажмут «Начать»: качаем только после
@@ -673,8 +675,11 @@ function playOpener() {
   video.addEventListener("playing", lightUp, { once: true });
   video.volume = master();
   roll();
-  // Интернет не тянет: лучше заставка, чем чёрный экран
-  setTimeout(() => opening === "on" && video.currentTime < 0.2 && noOpener(), 6000);
+  patience();
+}
+/** Интернет не тянет: лучше заставка, чем чёрный экран. Телефон, который ждёт касания, не торопим */
+function patience() {
+  setTimeout(() => opening === "on" && !(inPhone && blocked) && video.currentTime < 0.2 && noOpener(), 6000);
 }
 /** Страницу открыли посреди вечера: тоже начинаем с кино. Студия на пару секунд, и песня идёт с того же места */
 function rejoin() {
@@ -690,7 +695,9 @@ function roll() {
   video.play().catch((e: Error) => {
     if (opening !== "on" || e.name === "AbortError") return;
     if (e.name !== "NotAllowedError") return noOpener();
-    blocked = video.muted = true;
+    blocked = true;
+    if (inPhone) return; // поверх кадра встанет кнопка «Продолжить», после неё кино пойдёт со звуком
+    video.muted = true;
     warn(demo ? ASK_TAP : ASK_SOUND);
     video.play().catch(noOpener);
   });
@@ -709,6 +716,12 @@ function dropOpener() {
   cue = "";
   video.removeEventListener("playing", lightUp);
   tv.classList.remove("opener", "power", "lit");
+}
+/** Кино идёт: пропускаем. Больше пропускать нечего: false */
+function skip() {
+  if (opening !== "on" || blocked) return false;
+  closeOpener();
+  return true;
 }
 function closeOpener() {
   if (opening !== "on") return;
@@ -847,6 +860,12 @@ function show(p: View) {
   );
   if (!p.on && p.opener) armOpener();
   if (!old && p.on && p.opener && p.mode === "clip" && !p.paused && !demo) rejoin();
+  // Телефон, уходя со страницы, ставит вечер на паузу: кино ждёт, пока его снимут
+  if (inPhone && !old) later = p.on && p.paused;
+  else if (later && !p.paused) {
+    later = false;
+    if (p.opener && p.mode === "clip") rejoin();
+  }
   if (old && !old.on && p.on) {
     if (opening && p.mode === "clip") playOpener();
     else {
@@ -1183,7 +1202,7 @@ if (!demo)
   }, 1000);
 if (inPhone)
   void import("./solo.ts").then((x) => {
-    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, act });
+    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, act, skip });
     if (S) phone.show(S);
   });
 second();
@@ -1317,6 +1336,7 @@ function unblock() {
   warn();
   if (!demo || opening) video.muted = !opening && !!piece()?.mute;
   run();
+  if (inPhone && opening === "on") patience();
   // Нажатие браузеру не подошло, и он остановил клип: снова пускаем без звука
   setTimeout(run, 150);
   // Аркадий начал без звука: повторяет ту же фразу
