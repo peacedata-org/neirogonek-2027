@@ -222,8 +222,15 @@ export class Admin {
       }
   }
 
+  /** Вечера, где экран терял связь, и когда в последний раз */
+  private rips = new Map<string, number>();
+  torn(room: string) {
+    this.rips.set(room, Date.now());
+  }
+
   private vitals(census: Census) {
     const now = Date.now();
+    for (const [room, at] of this.rips) if (at < now - 10 * MINUTE) this.rips.delete(room);
     const recent = pulse.read(SPAN.minute, now - 15 * MINUTE);
     const sum = (name: string, minutes: number) =>
       recent.filter((r) => r.name === name && r.at >= now - minutes * MINUTE).reduce((s, r) => s + r.sum, 0);
@@ -245,6 +252,7 @@ export class Admin {
       screens: census.tv + census.pc, // обрывы телефонов сюда не входят: у них просто гаснет экран
       refused: sum("full", 10),
       drops: sum("drop:screen", 10),
+      torn: this.rips.size,
       broken: sum("broken", 10),
       voice: bad("voice"),
       brain: bad("brain"),

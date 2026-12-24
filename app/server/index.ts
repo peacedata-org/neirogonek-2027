@@ -306,6 +306,7 @@ const server = Bun.serve<Client>({
       const { tv, demo, solo, robot } = ws.data;
       // Телефон с эфиром обрывается, когда гаснет его экран. Это не беда сети, и связей у него две, считаем одну
       if (code === 1006 && !demo && !robot && (tv || !solo)) pulse.count(tv && !solo ? "drop:screen" : "drop:remote");
+      if (code === 1006 && !demo && !robot && tv && !solo) admin.torn(ws.data.room);
       const left = (sockets.get(ws.data.ip) ?? 1) - 1;
       if (left > 0) sockets.set(ws.data.ip, left);
       else sockets.delete(ws.data.ip);

@@ -288,6 +288,7 @@ describe("строка здоровья", () => {
     screens: 20,
     refused: 0,
     drops: 0,
+    torn: 0,
     broken: 0,
     voice: 0,
     brain: 0,
@@ -306,6 +307,9 @@ describe("строка здоровья", () => {
   it("молчит, когда всё хорошо, и называет беду первой", () => {
     expect(signs(fine)).toEqual([]);
     expect(signs({ ...fine, drops: 3 })).toEqual([]); // пара телевизоров выключилась
+    // Рвётся у одного: письма не будет, на странице хозяина видно
+    expect(signs({ ...fine, drops: 9, torn: 1 })[0]!.level).toBe("warn");
+    expect(signs({ ...fine, drops: 9, torn: 3 })[0]!.level).toBe("bad");
     const x = signs({ ...fine, voice: 5, refused: 2 });
     expect(x.map((s) => s.level)).toEqual(["bad", "warn"]);
     expect(x[0]!.what).toContain("Студия полна");
