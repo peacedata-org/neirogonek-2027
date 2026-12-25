@@ -808,13 +808,12 @@ body {
   border-color: var(--gold);
   transition-delay: 0s;
 }
-/* СМС-чат: тонкая полоса у нижнего края, под словами песни. Сообщения проезжают за значком.
-   Появляется: выезжает полоса, следом выпрыгивает значок. Уходит: значок подскакивает и ныряет вниз, полоса за ним */
+/* СМС-чат: значок под часами, облако под значком, от слов песни далеко.
+   Приходит: значок въезжает справа, из-под него выскакивает облако. Уходит в обратном порядке */
 #sms {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2.7rem;
+  right: 2.2rem;
+  top: 8.6rem;
+  width: 24rem;
   z-index: 6;
   visibility: hidden;
   transition: visibility 0s 0.9s;
@@ -823,53 +822,50 @@ body {
   visibility: visible;
   transition-delay: 0s;
 }
-#sms div {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  overflow: hidden;
-  background: #0b1c3a;
-  transform: translateY(110%);
-  transition: transform 0.45s cubic-bezier(0.5, 0, 0.8, 0.4) 0.4s;
-}
 #sms svg {
-  position: absolute;
-  left: 1rem;
-  bottom: 0.15rem;
+  display: block;
   width: 9.4rem;
-  transform: translateY(130%) rotate(-14deg);
-  transition: transform 0.7s cubic-bezier(0.6, -0.7, 0.75, 0.4);
+  margin-left: auto;
+  transform: translateX(140%) rotate(14deg);
+  transition: transform 0.6s cubic-bezier(0.6, -0.6, 0.75, 0.4) 0.2s;
   will-change: transform;
-}
-#sms.on div {
-  transform: none;
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.25, 1);
 }
 #sms.on svg {
   transform: none;
-  transition: transform 0.7s cubic-bezier(0.25, 1.7, 0.45, 1) 0.3s;
+  transition: transform 0.7s cubic-bezier(0.25, 1.5, 0.45, 1);
 }
 #sms p {
-  position: absolute;
-  left: 0;
-  top: 0;
-  margin: 0;
-  padding: 0;
-  font-size: 1.65rem;
-  line-height: 2.7rem;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.7rem 0 0 auto;
+  padding: 0.7rem 1.2rem 0.8rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   color: #e9e4d6;
-  will-change: transform;
+  background: #0b1c3a;
+  border-radius: 1.4rem 0.3rem 1.4rem 1.4rem;
+  transform: scale(0.3);
+  transform-origin: calc(100% - 3rem) 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 0.25s ease-in,
+    opacity 0.2s,
+    visibility 0s 0.25s;
+}
+#sms p.on {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 0.45s cubic-bezier(0.25, 1.4, 0.45, 1) 0.45s,
+    opacity 0.2s 0.45s,
+    visibility 0s 0.45s;
 }
 #sms b {
   color: #d9bd7c;
-}
-/* Название песни встаёт над значком СМС-чата */
-.texting #now {
-  transform: translateY(-2.2rem);
 }
 /* Внизу пошли слова песни: приподнимаемся над ними */
 .sung #now {

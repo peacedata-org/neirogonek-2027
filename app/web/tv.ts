@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { EMBLEMS } from "./rubrics.ts";
@@ -19,7 +20,6 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
-import { makeTicker } from "./ticker.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -198,7 +198,7 @@ function full() {
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
 
-const ticker = makeTicker();
+const bubble = makeBubble();
 const post = live(
   () =>
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : "&sms"}${inPhone ? "&via=m" : ""}${sized() ? `&full=${document.fullscreenElement ? 1 : 0}` : ""}`,
@@ -206,7 +206,7 @@ const post = live(
     if (m.type === "move") {
       if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
     } else if (m.type === "progress") follow(m);
-    else if (m.type === "sms") ticker.news(m);
+    else if (m.type === "sms") bubble.news(m);
     else if (m.type === "full") full();
     else if (m.type === "state" && !behind(m)) {
       $("hello").classList.remove("full");
@@ -856,7 +856,7 @@ function show(p: View) {
   }
   openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
-  if (old && old.sms !== p.sms) ticker.step(!moment.on && smsFree(), true); // переключили с пульта: на экране видно сразу
+  if (old && old.sms !== p.sms) bubble.step(!moment.on && smsFree(), true); // переключили с пульта: на экране видно сразу
   const was = moment.on;
   if (moment.show(p)) {
     if (!was) {
@@ -1211,7 +1211,7 @@ function idle() {
   setTimeout(() => tv.classList.remove(move as string), ms as number);
 }
 let seconds = 0;
-/** Строка едет только под клипом. Лендинг показывает эфир без чужих сообщений */
+/** СМС-чат живёт только поверх клипа и уступает место отсчёту под часами. Лендинг показывает эфир без чужих сообщений */
 const smsFree = () =>
   !demo &&
   !!S &&
@@ -1222,12 +1222,13 @@ const smsFree = () =>
   !S.paused &&
   !opening &&
   !ident &&
-  !eve.scene;
+  !eve.scene &&
+  Date.now() > tillUntil;
 function second() {
-  ticker.step(!moment.on && smsFree());
-  if (moment.on) return;
+  if (moment.on) return bubble.step(false);
   seconds++;
   tick();
+  bubble.step(smsFree());
   drawClock();
   if (S && S.mode === "tv") drawDial();
   if (seconds % 60 === 20) hello();

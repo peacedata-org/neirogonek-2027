@@ -1,4 +1,4 @@
-/** СМС-чат: одна бегущая строка на всех, кто смотрит клипы. */
+/** СМС-чат: один на всех, кто смотрит клипы. */
 import type { FromServer, Sms, SmsLine } from "../shared.ts";
 import { readFileSync } from "node:fs";
 import { writeJson } from "./files.ts";
@@ -24,7 +24,7 @@ export class SmsChat {
   private phones: Limit;
   private homes: Limit;
   private busy = new Set<string>();
-  /** Куда сообщать, что строка изменилась */
+  /** Куда сообщать, что список изменился */
   tell: (news: Sms) => void = () => {};
 
   constructor(
@@ -61,7 +61,7 @@ export class SmsChat {
     this.tell(this.air());
   }
 
-  /** Что едет по экранам: свежее в конце */
+  /** Что идёт на экранах: свежее в конце */
   air(): Sms {
     const good = this.list.filter((x) => x.why === null && this.now() - x.at < FRESH);
     return {
@@ -101,7 +101,7 @@ export class SmsChat {
       return refuse(why as Why);
     }
     this.changed();
-    return { type: "sent", ok: true, say: "Прошло модерацию. Смотрите внизу экрана во время клипа" };
+    return { type: "sent", ok: true, say: "Прошло модерацию. Смотрите под часами, пока идёт клип" };
   }
 
   // Хозяину

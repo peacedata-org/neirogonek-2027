@@ -85,21 +85,15 @@
 /* Стоя */
 @media (max-width: 559px) {
   .solo #sms {
-    height: 5rem;
-  }
-  .solo #sms p {
-    font-size: 3.2rem;
-    line-height: 5rem;
+    width: 56rem;
   }
   .solo #sms svg {
-    width: 14rem;
+    width: 13rem;
   }
-  /* Строка здесь крупнее, слова песни и реплики поднимаются над ней */
-  .solo .texting :is(#kar, #cap) {
-    transform: translateY(-4rem);
-  }
-  .solo .texting:not(.sung) #now {
-    transform: translateY(-5rem);
+  .solo #sms p {
+    padding: 0.8rem 1.8rem 1rem;
+    font-size: 2.8rem;
+    border-radius: 2.2rem 0.5rem 2.2rem 2.2rem;
   }
   .solo #cap {
     left: 1%;

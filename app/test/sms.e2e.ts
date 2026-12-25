@@ -1,4 +1,4 @@
-/** СМС-чат целиком: телефон пишет, модератор отвечает, строка едет на двух экранах, хозяин убирает.
+/** СМС-чат целиком: телефон пишет, модератор отвечает, облако выходит на двух экранах, хозяин убирает.
  *  Нейросеть подставная: отвечает по словам из сообщения. Запуск: bun test/sms.e2e.ts [папка для снимков],
  *  порт SMS_PORT (2190) и следующий, клипы из HOME_DATA */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -78,7 +78,8 @@ async function screen() {
   await phone.locator(".dock [data-t=music]").click();
   return { tv, phone };
 }
-const text = (tv: Page) => tv.locator("#sms div").innerText();
+/** Что написано в облаке, если оно на экране */
+const text = (tv: Page) => tv.locator("#sms p").evaluate((e) => (e.className === "on" ? e.textContent! : ""));
 const shown = (tv: Page) => tv.locator("#sms").evaluate((e) => e.classList.contains("on"));
 const until = async (what: () => Promise<boolean>, ms = 25_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(150)) if (await what()) return true;
@@ -133,9 +134,9 @@ try {
       !/модерацию/.test(await other.locator("#sent").innerText()),
   );
 
-  check("в студии и на заставке строки нет", !(await shown(tv)));
+  check("в студии и на заставке чата нет", !(await shown(tv)));
   check(
-    "едет на обоих экранах",
+    "вышло на обоих экранах",
     (await until(async () => (await text(tv)).includes("оливье"), 45_000)) &&
       (await until(async () => (await text(b.tv)).includes("оливье"))),
   );
@@ -143,39 +144,39 @@ try {
     "разметка из сообщения не сработала",
     (await tv.locator("#sms p b").count()) === 1 && (await text(tv)).includes("bна балконе"),
   );
-  await tv.waitForTimeout(6000);
+  await tv.waitForTimeout(1100);
   await tv.screenshot({ path: `${shots}/tv.png` });
-  const lines = async () =>
-    tv.locator("#sms p").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
 
-  // Свёрнутый браузер: часы идут, а движение стоит. Так сообщения слипались в кучу на макете
-  await other.locator("#sms textarea").fill("второе сообщение, мимо проезжаю");
+  // Самое длинное, что можно прислать: подпись 20 знаков, сообщение 100
+  await other.locator("#sms [name=name]").fill("Тётя Валя из Саратова");
+  await other
+    .locator("#sms textarea")
+    .fill("второе: верните форму для холодца до полуночи, я знаю, кто взял, и мандарины тоже верните, пожалуйста!!!");
   await other.locator("#sms button").click();
   await until(async () => /принято/.test(await other.locator("#sent").innerText()), 8000);
-  const cdp = await tv.context().newCDPSession(tv);
-  await cdp.send("Animation.enable");
-  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
-  /** Между соседними сообщениями есть просвет */
-  const apart = (all: number[][]) => all.every((x, i) => !i || x[0]! > all[i - 1]![1]! + 20);
-  const still = await lines();
-  await tv.waitForTimeout(12_000);
+  const first = await text(tv);
   check(
-    "движение встало: новые не лезут поверх",
-    (await lines()).length <= still.length + 1 && apart(await lines()),
-    await lines(),
+    "первое не перебивают: оно висит, пока не дочитают",
+    first.includes("оливье") && !(await tv.waitForTimeout(1500), await text(tv)).includes("второе"),
+    first,
   );
-  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
-  check("поехали дальше: второе вышло следом", await until(async () => (await text(tv)).includes("второе"), 30_000));
-  const both = await lines();
-  check("и не наехало на первое", apart(both), both);
+  check("потом выходит второе", await until(async () => (await text(tv)).includes("второе"), 30_000));
+  await tv.waitForTimeout(1100);
   await tv.screenshot({ path: `${shots}/two.png` });
-
-  // Слова песни и строка вместе
-  const gap = await tv.evaluate(() => {
-    const kar = document.querySelector("#kar .cur")?.getBoundingClientRect();
-    return kar && kar.height ? document.querySelector("#sms")!.getBoundingClientRect().top - kar.bottom : null;
+  const at = await tv.evaluate(() => {
+    const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+    const [cloud, icon, clock, kar] = [box("#sms p"), box("#sms svg"), box("#clock canvas"), box("#kar")];
+    return { cloud, icon, clock, kar: innerHeight - (innerHeight - kar.bottom) - 110 };
   });
-  check("слова песни строку не задевают", gap === null || gap >= 0, gap);
+  check(
+    "значок под часами, облако под значком, правый край общий",
+    at.icon.top > at.clock.bottom - 20 &&
+      at.cloud.top >= at.icon.bottom &&
+      Math.abs(at.cloud.right - at.icon.right) < 2 &&
+      at.cloud.right < 1280,
+    at,
+  );
+  check("даже самое длинное не доходит до слов песни", at.cloud.bottom < at.kar && at.cloud.width < 330, at);
 
   // Хозяин
   const owner = await open("/admin", 1100, 900);
@@ -188,26 +189,31 @@ try {
   await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/admin.png` });
   await owner.locator("#sms li", { hasText: "второе" }).locator("button").click();
   check("убрал: с экранов пропало сразу", await until(async () => !(await text(tv)).includes("второе"), 3000));
+  await other.locator("#sms textarea").fill("третье: всем мандаринов!");
+  await other.locator("#sms button").click();
   const none = await fetch(`${base}/admin/sms`, { method: "POST", body: '{"on":false}', headers: { Origin: base } });
   check("без ключа чат не выключить", none.status === 401);
 
   // Гость
-  await until(() => shown(tv), 60_000);
+  await until(async () => !!(await text(tv)), 60_000);
+  await tv.waitForTimeout(1200);
   const place = () =>
     tv
       .locator("#sms svg")
-      .evaluate((e) => ({ top: e.getBoundingClientRect().top, seen: getComputedStyle(e).visibility }));
+      .evaluate((e) => ({ left: e.getBoundingClientRect().left, seen: getComputedStyle(e).visibility }));
   const rest = await place();
   await phone.locator("#texting [data-a=sms]").click();
-  await tv.waitForTimeout(180);
-  await tv.screenshot({ path: `${shots}/leave-1.png` });
-  await tv.waitForTimeout(230);
-  await tv.screenshot({ path: `${shots}/leave-2.png` });
-  check("выключили: сообщения не обрываются на полпути", (await tv.locator("#sms p").count()) > 0);
+  for (const i of [1, 2, 3]) {
+    await tv.waitForTimeout(120);
+    await tv.screenshot({ path: `${shots}/leave-${i}.png` });
+  }
   await tv.waitForTimeout(1200);
   const gone = await place();
-  check("значок и строка уехали вниз", gone.top > 720 && gone.seen === "hidden" && !(await shown(tv)), { rest, gone });
-  check("и ничего не осталось", !(await tv.locator("#sms p").count()));
+  check("облако спряталось, значок уехал", gone.left > 1280 && gone.seen === "hidden" && !(await shown(tv)), {
+    rest,
+    gone,
+  });
+  check("и ничего не осталось", !(await text(tv)));
   await phone.locator(".dock [data-t=screen]").click();
   await phone.locator("#smsOn").scrollIntoViewIfNeeded();
   check(
@@ -216,14 +222,14 @@ try {
   );
   await phone.screenshot({ path: `${shots}/pult.png` });
   await phone.locator("#smsOn").click();
-  check("включили: выезжает сразу", await until(() => shown(tv), 2500));
+  check("включили: выходит сразу", await until(() => shown(tv), 2500));
   await tv.waitForTimeout(1300);
-  check("значок на своём месте", Math.abs((await place()).top - rest.top) < 2);
+  check("значок на своём месте", Math.abs((await place()).left - rest.left) < 2);
   await phone.locator("#smsOn").click();
-  check("гость выключил строку у себя", await until(async () => !(await shown(tv)), 4000));
-  check("у соседей она осталась", await until(async () => shown(b.tv), 60_000)); // между сериями строка отдыхает
+  check("гость выключил чат у себя", await until(async () => !(await shown(tv)), 4000));
+  check("у соседей он остался", await until(async () => shown(b.tv), 60_000));
   await owner.locator("#sms .turn button").click();
-  check("хозяин выключил у всех", await until(async () => !(await text(b.tv)).includes("оливье"), 4000));
+  check("хозяин выключил у всех", await until(async () => !(await text(b.tv)), 4000));
   await other.locator("#sms textarea").fill("а теперь можно?");
   await other.locator("#sms button").click();
   check("и новых не берут", await until(async () => /отдыхает/.test(await other.locator("#sent").innerText()), 5000));

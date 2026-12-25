@@ -91,7 +91,7 @@ export type State = {
   mute: boolean;
   /** Слова песни на экране */
   kar: boolean;
-  /** Бегущая строка СМС-чата под клипами */
+  /** СМС-чат поверх клипов */
   sms: boolean;
   /** Выбранная плитка меню и открытая карточка */
   sel: number;
@@ -169,7 +169,7 @@ export type View = State & {
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
-/** СМС-чат: что едет по экранам. on: хозяин его не выключил */
+/** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
 export type Sms = { type: "sms"; on: boolean; list: { id: string; name: string; text: string }[] };
 /** Сообщение глазами хозяина. why: почему не вышло, null: в эфире */
 export type SmsLine = Sms["list"][number] & { at: number; why: string | null };

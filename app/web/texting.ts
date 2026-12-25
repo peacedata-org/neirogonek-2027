@@ -33,7 +33,7 @@ export function mountTexting(send: (sms: Letter) => boolean) {
 
   name.value = localStorage.getItem("sms-name") ?? "";
   text.oninput = count;
-  // Строка одна: перенос в ней не нужен, Enter отправляет
+  // Перенос строки в чате не нужен, Enter отправляет
   text.onkeydown = (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
