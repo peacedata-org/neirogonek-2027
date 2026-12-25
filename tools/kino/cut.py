@@ -2,7 +2,7 @@
 """Отрывок для «Кино наоборот»: короткий кусок ролика или своего файла, который играет после ответа.
 
     tools/kino/cut.py "Мимино" ССЫЛКА_ИЛИ_ФАЙЛ 1:05 18      кладёт в data/kino/out и рисует лист кадров
-    tools/kino/cut.py --take                                 проверенное переносит в data/clips
+    tools/kino/cut.py --take ["Фильм" …]                     проверенное переносит в data/clips, громкость как у песен
 
 Название пишем как в app/server/questions.ts: из него получается имя файла, по нему игра отрывок и находит.
 Берём трейлеры и сцены с официальных каналов, не длиннее 22 секунд. В git ничего не попадает.
@@ -15,12 +15,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 OUT = DATA / "kino/out"
 LONGEST = 22
+LOUD = -16  # LUFS, как у песен: TARGET в app/server/songs.ts
 LOAD = ["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings", "--no-playlist"]
 LOAD += ["--js-runtimes", "node", "--force-keyframes-at-cuts", "--merge-output-format", "mp4"]
 LOAD += ["-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480]/bv*[height<=720]+ba/b"]
@@ -73,17 +75,33 @@ def cut(film, source, start, length):
     print(f"{film}: {target}\nлист кадров: {sheet}")
 
 
-def take():
-    n = 0
-    for file in OUT.glob("*.mp4"):
-        shutil.copy2(file, DATA / "clips" / file.name)
-        n += 1
-    print(f"Перенесено в data/clips: {n}")
+def loudness(file):
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", run("ffmpeg", "-hide_banner", "-i", file, "-vn", "-af", "ebur128", "-f", "null", "-"))[-1])
+
+
+def level(file, target):
+    """За один проход loudnorm на коротком куске промахивается: меряем и дотягиваем до громкости песен, картинку не трогаем"""
+    shutil.copy2(file, target)
+    for _ in range(3):
+        off = LOUD - loudness(target)
+        if abs(off) <= 0.7:
+            break
+        fixed = target.with_suffix(".tmp.mp4")
+        sound = f"volume={off:.2f}dB,alimiter=limit=0.84:level=false:attack=2:release=60"
+        run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", fixed)
+        fixed.replace(target)
+
+
+def take(films):
+    files = [OUT / f"{name(x)}.mp4" for x in films] or list(OUT.glob("*.mp4"))
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda file: level(file, DATA / "clips" / file.name), files))
+    print(f"Перенесено в data/clips: {len(files)}")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--take"]:
-        take()
+    if sys.argv[1:2] == ["--take"]:
+        take(sys.argv[2:])
     elif len(sys.argv) == 5:
         cut(sys.argv[1], sys.argv[2], seconds(sys.argv[3]), float(sys.argv[4]))
     else:
