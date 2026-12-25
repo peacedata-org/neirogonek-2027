@@ -16,7 +16,6 @@ const QUIET = 8000;
 const [BLUE, ORANGE, AQUA] = ["var(--s1)", "var(--s2)", "var(--s3)"];
 export const num = (x: number) => Math.round(x).toLocaleString("ru");
 const percent = (x: number) => `${Math.round(x * 100)}%`;
-const share = (x: number, of: number) => (of ? percent(x / of) : "0%");
 const ms = (x: number) =>
   x >= 1000
     ? `${(x / 1000).toFixed(1).replace(".", ",")} с`
@@ -31,7 +30,7 @@ const bits = (x: number) =>
   x * 8 >= 1e6
     ? `${((x * 8) / 1e6).toFixed(x * 8 < 1e7 ? 1 : 0).replace(".", ",")} Мбит/с`
     : `${Math.round((x * 8) / 1000)} кбит/с`;
-const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "считаем" : f(x));
+const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "…" : f(x));
 /** Одно, два, пять */
 function many(n: number, one: string, two: string, five: string) {
   const [a, b] = [Math.round(n) % 10, Math.round(n) % 100];
@@ -198,7 +197,7 @@ function blend(old: Element, fresh: Element) {
     if (!(x instanceof Element)) {
       if (x.nodeValue === y.nodeValue) return;
       x.nodeValue = y.nodeValue;
-      if (old.matches(".stat b, .hero b, .rows b")) blink(old);
+      if (old.matches(".stat b, .sum b, .rows b, .sheet td")) blink(old);
       return;
     }
     const e = y as Element;
@@ -289,19 +288,79 @@ const stat = (name: string, value: string, note = "", mood = "") =>
     make("b", "", value),
     ...(note ? [make("small", "", note)] : []),
   );
-const stats = (...list: Node[]) => make("div", "stats", "", ...list);
+const stats = (...list: Node[]) => make("div", list.length === 3 ? "stats three" : "stats", "", ...list);
 export const none = (text: string) => make("p", "none", text);
 
+/** Чек: сверху итог, под ним слагаемые. under: «из них», в сумму не идёт */
+type Part = { name: string; n: number; mood?: string; under?: boolean };
+const split = (parts: Part[]) =>
+  make(
+    "ul",
+    "parts",
+    "",
+    ...parts.map((x) =>
+      make(
+        "li",
+        [x.under ? "under" : "", x.n ? (x.mood ?? "") : "nil"].filter(Boolean).join(" "),
+        "",
+        make("span", "", x.name),
+        make("b", "", num(x.n)),
+      ),
+    ),
+  );
+const sum = (name: string, total: number, parts: Part[] = []) =>
+  make("div", "sum", "", make("h3", "", name), make("b", "", num(total)), ...(parts.length ? [split(parts)] : []));
+/** Таблица из чисел, первая колонка с названиями */
+const sheet = (heads: string[], lines: [string | Node, ...string[]][], name = "") =>
+  make(
+    "table",
+    `sheet ${name}`.trim(),
+    "",
+    make("tr", "", "", ...heads.map((h) => make("th", "", h))),
+    ...lines.map(([head, ...cells]) =>
+      make("tr", "", "", make("th", "", "", head), ...cells.map((x) => make("td", x === "0" ? "nil" : "", x))),
+    ),
+  );
+const add = (all: number[]) => all.reduce((x, y) => x + y, 0);
+
+/** Главное число свёрнутого раздела: видно, стоит ли открывать */
+export function key(id: string, text: string, mood = "") {
+  const e = $(`f-${id}`).querySelector(".key")!;
+  e.className = `key ${mood}`.trim();
+  if (e.textContent !== text) e.textContent = text;
+}
+/** На телефоне разделы сначала свёрнуты, на большом экране открыты. Что поменял хозяин, помним */
+const FOLDS = "folds";
+const folds = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLDS) ?? "{}") as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+})();
+for (const e of all("details.card") as NodeListOf<HTMLDetailsElement>) {
+  e.open = folds[e.id] ?? matchMedia("(min-width: 760px)").matches;
+  e.querySelector("summary")!.onclick = () => {
+    folds[e.id] = !e.open;
+    try {
+      localStorage.setItem(FOLDS, JSON.stringify(folds));
+    } catch {
+      // память закрыта, раздел всё равно откроется
+    }
+  };
+}
+
 const DOING: Record<string, string> = {
-  clip: "Смотрят клип",
-  game: "Играют",
-  story: "Смотрят передачу",
-  menu: "Выбирают в меню",
-  studio: "В студии с Аркадием",
+  clip: "Клип",
+  game: "Игра",
+  story: "Передача",
+  menu: "Меню",
+  studio: "Студия",
   rest: "Едят",
-  tv: "Смотрят обычный канал",
-  pause: "Поставили на паузу",
-  wait: "Ещё не включили",
+  tv: "Обычный канал",
+  pause: "Пауза",
+  wait: "Не включили",
+  off: "Экран закрыт",
 };
 const PLAYS: Record<string, string> = { own: "Вопросы от своих", guide: GUIDE };
 for (const t of TILES) if (t.game ?? t.story) PLAYS[(t.game ?? t.story)!] = t.name;
@@ -328,33 +387,21 @@ const long = (at: number) =>
   when(at, { day: "numeric", month: "long", ...(today() - at > 300 * DAY ? { year: "numeric" } : {}) });
 let marked = "";
 /** Какой срок открыт и чего о нём нельзя узнать */
-function drawSpan({ view, before, starts, now }: AdminData) {
+function drawSpan({ view, starts, now }: AdminData) {
   // Сменились сутки или нашлось начало статистики. Чаще нельзя: сбили бы того, кто набирает дату
   const key = `${dayOf(now)} ${view.first}`;
   if (key !== marked) mark();
   marked = key;
   const { from, to, past, first } = view;
   const single = to - from === DAY;
-  const morning = `6:00 ${long(to)}`;
   const weekday = when(from, { weekday: "long" });
   const name = !past ? "Сегодня" : to === dayOf(now) ? "Вчера" : weekday[0]!.toUpperCase() + weekday.slice(1);
-  const partial = before?.partial ? "Накануне статистика только началась, сравнение неполное." : "";
-  const notes = single
-    ? [
-        past
-          ? `Сутки целиком: с 6:00 ${long(from)} до ${morning} по Москве.`
-          : `С 6:00 по Москве. Сутки ещё идут и кончатся в ${morning}.`,
-        ...(view.began ? [`Считать начали в ${clock(view.began)}, раньше чисел нет.`] : []),
-        ...(!view.empty && !starts.length
-          ? ["По часам уже не показать: часы храним 40 дней, дальше только итоги."]
-          : []),
-        ...(view.empty ? [] : [partial]),
-      ]
-    : ["Сутки считаем с 6:00 до 6:00 по Москве. Нажмите на столбик, и откроются эти сутки."];
+  const hours = view.began ? `с ${clock(view.began)}` : past ? "6:00–6:00" : "с 6:00";
+  const note = !single || view.empty ? "" : starts.length ? hours : "только итоги";
   put(
     "since",
     make("h2", "", single ? `${name}, ${long(from)}` : `С ${long(from)} по ${long(to - DAY)}`),
-    make("p", "", notes.filter(Boolean).join(" ")),
+    ...(note ? [make("p", "", note)] : []),
   );
   $("scope").hidden = view.empty;
   $("void").hidden = !view.empty;
@@ -372,58 +419,69 @@ function drawSpan({ view, before, starts, now }: AdminData) {
   for (const h of all("#scope h2")) h.dataset.when = past ? date(from) : "";
 }
 
-/** Кто был. До нового счёта были только вкладки и открытые вечера: те сутки показываем прежними словами */
-function drawGuests(d: AdminData, both: (...notes: string[]) => string, eve: (n: number | undefined) => string) {
+/** Всё считаем занятыми местами, поэтому слагаемые под каждым числом сходятся с ним и друг с другом */
+function drawNow({ census: c, limit }: AdminData) {
+  const free = Math.max(0, limit - c.taken);
+  put(
+    "now",
+    sum(
+      "Вечера",
+      c.rooms,
+      Object.entries(c.doing)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, n]) => ({ name: DOING[k] ?? k, n })),
+    ),
+    sum("Экраны", c.tv + c.pc + c.phone, [
+      { name: "Телевизоры", n: c.tv },
+      { name: "Компьютеры", n: c.pc },
+      { name: "Телефоны", n: c.phone },
+    ]),
+    sum("Места", c.taken + free, [
+      { name: "Вечера", n: c.rooms },
+      { name: "Лендинг", n: c.demos },
+      { name: "Свободно", n: free, mood: c.taken >= limit * 0.85 ? "warn" : "" },
+    ]),
+    sum("Пульты", c.remotes),
+  );
+}
+
+/** Кто был: одно число и три разных его деления. До нового счёта гостей не знали, только вкладки лендинга */
+function drawGuests(d: AdminData) {
   const p = d.people;
-  const was = d.before?.people ?? undefined;
+  const total = (n: number, ...notes: string[]) =>
+    make("p", "total", "", make("b", "", num(n)), make("span", "", notes.filter(Boolean).join(", ")));
   room("guests-plot", "#guests");
-  const refused = d.refused ? [stat("Студия полна", num(d.refused), "не пустили", "bad")] : [];
-  if (p.stale) {
-    const [opened, began] = [0, 2].map((i) => d.ways.tv[i]! + d.ways.pc[i]! + d.ways.phone[i]!) as [number, number];
-    put(
-      "guests-sum",
-      stats(
-        stat("Пришли на лендинг", num(d.landed), eve(d.before?.landed) || "вкладки, не люди"),
-        stat("Открыли эфир", num(opened), eve(d.before?.opened) || "новые вечера"),
-        stat("Включили эфир", num(began), both(opened ? `${share(began, opened)} открывших` : "", eve(d.before?.on))),
-        ...refused,
-      ),
-    );
-    $("count").textContent = "Тогда считали по-старому: вкладки и вечера, а не гостей.";
-    return;
-  }
-  const mean = d.view.to - d.view.from > DAY;
+  if (p.stale) return put("guests-sum", total(d.landed, "вкладки лендинга"));
+  // Накануне считали не весь день: сравнивать не с чем
+  const was = d.before?.partial ? undefined : d.before?.people?.guests;
+  const { since } = p;
   put(
     "guests-sum",
-    stats(
-      stat(mean ? "Гости за день" : "Гости", num(p.guests), both(`впервые ${num(p.fresh)}`, eve(was?.guests))),
-      stat("Смотрели", num(p.watched), both(`${num(p.stayed)} от 5 минут`, eve(was?.watched))),
-      stat("Держали пульт", num(p.pults), eve(was?.pults)),
-      stat("Заглянули", num(p.looked), "эфир не включали"),
-      ...refused,
+    total(
+      p.guests,
+      d.view.to - d.view.from > DAY ? "в среднем за день" : "",
+      was === undefined ? "" : `накануне ${num(was)}`,
+      since ? `с ${date(since.day)}${since.at === null ? "" : `, ${clock(since.at)}`}` : "",
     ),
+    split([
+      { name: "Смотрели", n: p.watched },
+      { name: "от 5 минут", n: p.stayed, under: true },
+      { name: "Держали пульт", n: p.pults },
+      { name: "Заглянули", n: p.looked },
+    ]),
+    split([
+      { name: "Телевизоры", n: p.kinds.tv },
+      { name: "Компьютеры", n: p.kinds.pc },
+      { name: "Телефоны", n: p.kinds.phone },
+    ]),
+    split([
+      { name: "Впервые", n: Math.min(p.fresh, p.guests) },
+      { name: "Вернулись", n: Math.max(0, p.guests - p.fresh) },
+    ]),
   );
-  $("guests-sum").firstElementChild!.classList.add("sums");
-  const on = (["phone", "pc", "tv"] as const).flatMap((k) => {
-    const n = p.kinds[k];
-    const words: Record<typeof k, [string, string, string]> = {
-      phone: ["телефон", "телефона", "телефонов"],
-      pc: ["компьютер", "компьютера", "компьютеров"],
-      tv: ["телевизор", "телевизора", "телевизоров"],
-    };
-    return n ? [many(n, ...words[k])] : [];
-  });
-  $("count").textContent = [
-    on.length ? `${on.join(", ")}.` : "",
-    mean && p.days > 1 ? `В среднем за ${many(p.days, "полный день", "полных дня", "полных дней")}.` : "",
-    p.since ? `Считаем с ${date(p.since.day)}${p.since.at === null ? "" : `, ${clock(p.since.at)}`}.` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 function draw(d: AdminData) {
-  const c = d.census;
   const { past } = d.view;
   const day = d.step < DAY;
   // Сутки рисуем целиком, с пустым местом до шести утра: утром график не растягивается в один столб
@@ -439,46 +497,10 @@ function draw(d: AdminData) {
     box.root.hidden = !hours;
     if (hours) box.set(plot);
   };
-  const eve = (n: number | undefined, say = num) =>
-    n === undefined ? "" : `накануне ${say(n)}`.replace(/ /g, "\u00a0");
   const both = (...notes: string[]) => notes.filter(Boolean).join(", ");
   drawSpan(d);
-
-  const busy = c.taken;
-  const idle = c.rooms + c.demos + c.empty - busy;
-  const meter = make("div", `meter ${busy >= d.limit ? "bad" : busy >= d.limit * 0.85 ? "warn" : ""}`.trim());
-  const fill = make("i");
-  fill.style.width = `${Math.min(100, (busy / d.limit) * 100)}%`;
-  meter.append(fill);
-  const doing = Object.entries(c.doing).sort((a, b) => b[1] - a[1]);
-  put(
-    "now",
-    make(
-      "div",
-      "hero",
-      "",
-      make("p", "", "", make("b", "", num(c.rooms)), many(c.rooms, "вечер", "вечера", "вечеров").replace(/^\S+ /, "")),
-      meter,
-      make(
-        "p",
-        "",
-        `Занято ${num(busy)} из ${num(d.limit)} мест. Кроме вечеров открыто: ${many(c.demos, "проба", "пробы", "проб")} на лендинге${c.empty ? `, ${many(c.empty, "вечер", "вечера", "вечеров")} только что без гостей` : ""}${idle > 0 ? `. Давно открыты и не включены, места не держат: ${num(idle)}` : ""}`,
-      ),
-    ),
-    stats(
-      stat("Телевизоры", num(c.tv)),
-      stat("Компьютеры", num(c.pc)),
-      stat("Телефоны с эфиром", num(c.phone)),
-      stat("Пульты", num(c.remotes), "отдельные телефоны"),
-    ),
-    doing.length
-      ? rows(doing.map(([k, n]) => ({ name: DOING[k] ?? k, part: n / c.rooms, value: num(n) })))
-      : none("Сейчас никто не смотрит"),
-  );
-
-  // Гости
-  const spent = (n: number) => (n < 120 ? `${num(n)} мин` : `${num(n / 60)} ч`);
-  drawGuests(d, both, eve);
+  drawNow(d);
+  drawGuests(d);
   plotted("#guests", {
     ...x,
     about: d.people.stale ? "Вкладки лендинга и открытые вечера по времени" : "Гости и те, кто смотрел, по времени",
@@ -498,228 +520,235 @@ function draw(d: AdminData) {
   drawLinks(d);
   drawSms(d);
 
-  // Путь
-  const STEPS = ["Открыли эфир", "Подключили пульт", "Включили эфир", "Слушали 5 минут", "30 минут", "Час"];
-  const way = (title: string, list: number[], skip = -1) => {
-    const e = make("div", "way", "", make("h3", "", title));
-    if (!list[0]) e.append(none(past ? "Никого" : "Пока никого"));
-    else
-      e.append(
-        rows(
-          STEPS.map((name, i) => ({
-            name,
-            part: list[i]! / list[0]!,
-            value: num(list[i]!),
-            note: i ? share(list[i]!, list[0]!) : "",
-          })).filter((_, i) => i !== skip),
-        ),
-      );
-    return e;
-  };
-  put("ways", way("Телевизор", d.ways.tv), way("Компьютер", d.ways.pc), way("Телефон", d.ways.phone, 1));
-
-  room("peak", "sum", "#peak");
+  // Новые вечера: каждый шаг складывается из телевизоров, компьютеров и телефонов
+  const ways = [d.ways.tv, d.ways.pc, d.ways.phone];
+  const opened = add(ways.map((w) => w[0]!));
+  key("ways", num(opened));
   put(
-    "peak-sum",
+    "ways",
+    opened
+      ? sheet(
+          ["", "Всего", "ТВ", "ПК", "Телефон"],
+          (
+            [
+              ["Открыли", 0],
+              ["Включили", 2],
+              ["5 минут", 3],
+              ["30 минут", 4],
+              ["Час", 5],
+              ["С пультом", 1],
+            ] as const
+          ).map(([name, i]) => [name, num(add(ways.map((w) => w[i]!))), ...ways.map((w) => num(w[i]!))]),
+          "five",
+        )
+      : none(past ? "Не было" : "Пока нет"),
+  );
+
+  room("studio", "sum", "#peak");
+  key(
+    "studio",
+    d.refused ? `не пустили ${num(d.refused)}` : `пик ${num(d.crowd)} из ${num(d.limit)}`,
+    d.refused ? "bad" : "",
+  );
+  put(
+    "studio-sum",
     stats(
-      stat("Пик вечеров", num(d.evenings), `предел ${num(d.limit)}`),
-      stat("Пик комнат", num(d.crowd), "вместе с пробами лендинга"),
-      stat("Слушали всего", spent(d.minutes), both("и в вечерах, открытых раньше", eve(d.before?.minutes, spent))),
+      stat("Пик вечеров", num(d.evenings)),
+      stat("Пик мест", num(d.crowd), `из ${num(d.limit)}`),
+      stat("Не пустили", num(d.refused), "", d.refused ? "bad" : ""),
+      stat("Эфир шёл", d.minutes < 120 ? `${num(d.minutes)} мин` : `${num(d.minutes / 60)} ч`),
     ),
   );
   plotted("#peak", {
     ...x,
-    about: "Наибольшее число открытых комнат по времени",
+    about: "Наибольшее число занятых мест по времени",
     kind: "lines",
     format: num,
-    series: [{ name: "Открыто комнат", color: BLUE, values: d.peak }],
+    series: [{ name: "Занято мест", color: BLUE, values: d.peak }],
     limit: { name: "Предел", value: d.limit },
   });
 
   // Песни
-  const plays = [...d.songs].sort((a, b) => b.played - a.played);
-  const most = plays[0]?.played ?? 0;
+  const TOP = 5;
+  const top = (title: string, of: (s: AdminData["songs"][number]) => number, open = false) => {
+    const all = d.songs.filter(of).sort((a, b) => of(b) - of(a));
+    return part(
+      title,
+      add(all.map(of)),
+      rows(all.slice(0, TOP).map((s) => ({ name: s.name, part: of(s) / of(all[0]!), value: num(of(s)) }))),
+      open,
+    );
+  };
   const skips = d.songs
     .filter((s) => s.played >= 5 && s.skipped)
     .sort((a, b) => b.skipped / b.played - a.skipped / a.played);
-  const orders = d.songs.filter((s) => s.ordered).sort((a, b) => b.ordered - a.ordered);
-  const TOP = 8;
-  const part = (title: string, list: Node, open = false) => {
-    const e = make("details", "part", "", make("summary", "", title), list);
-    (e as HTMLDetailsElement).open = open;
-    return e;
-  };
+  const played = add(d.songs.map((s) => s.played));
+  key("songs", `сыграли ${num(played)}`);
   keepOpen(
     "songs",
+    top("Звучали", (s) => s.played, true),
+    top("Заказывали", (s) => s.ordered),
     part(
-      "Чаще всего звучат",
-      plays.length
-        ? rows(plays.slice(0, TOP).map((s) => ({ name: s.name, part: s.played / most, value: num(s.played) })))
-        : none(past ? "Песен не было" : "Песен ещё не было"),
-      true,
-    ),
-    part(
-      "Чаще всего заказывают",
-      orders.length
-        ? rows(
-            orders
-              .slice(0, TOP)
-              .map((s) => ({ name: s.name, part: s.ordered / orders[0]!.ordered, value: num(s.ordered) })),
-          )
-        : none(past ? "Заказов не было" : "Заказов ещё не было"),
-    ),
-    part(
-      "Чаще всего пропускают",
-      skips.length
-        ? rows(
-            skips.slice(0, TOP).map((s) => ({
-              name: s.name,
-              part: s.skipped / s.played,
-              value: percent(Math.min(1, s.skipped / s.played)),
-              note: `${num(s.skipped)} из ${num(s.played)}`,
-            })),
-          )
-        : none("Мало данных: песня должна прозвучать хотя бы пять раз"),
-      true,
+      "Пропускали",
+      add(d.songs.map((s) => s.skipped)),
+      rows(
+        skips.slice(0, TOP).map((s) => ({
+          name: s.name,
+          part: s.skipped / s.played,
+          value: `${num(Math.min(s.skipped, s.played))} из ${num(s.played)}`,
+        })),
+        "long",
+      ),
     ),
     ...(d.broken.length
       ? [
           part(
-            "Не открылись на экране",
-            rows(d.broken.map(([name, n]) => ({ name, part: n / d.broken[0]![1], value: num(n) }))),
-            true,
+            "Не открылись",
+            add(d.broken.map(([, n]) => n)),
+            rows(d.broken.slice(0, TOP).map(([name, n]) => ({ name, part: n / d.broken[0]![1], value: num(n) }))),
           ),
         ]
       : []),
   );
 
+  // Игры
+  key("games", `сыграли ${num(add(d.games.map((g) => g.n)))}`);
   put(
     "games",
-    d.games.length
-      ? rows(
-          d.games.map((g) => ({
-            name: PLAYS[g.id] ?? g.id,
-            part: g.n / d.games[0]!.n,
-            value: num(g.n),
-            note: `до конца ${share(Math.min(g.done, g.n), g.n)}`,
-          })),
-        )
-      : none(past ? "Никто не играл" : "Ещё никто не играл"),
-    stats(stat("Вопросов Аркадию", num(d.asks))),
+    ...(d.games.length
+      ? [
+          sheet(
+            ["", "Начали", "До конца"],
+            d.games.map((g) => [PLAYS[g.id] ?? g.id, num(g.n), num(Math.min(g.done, g.n))]),
+          ),
+        ]
+      : [none(past ? "Никто не играл" : "Пока никто не играл")]),
+    split([{ name: "Вопросы Аркадию", n: d.asks }]),
   );
 
-  // Туториал: только нынешняя версия, у прежних номера кнопок другие
-  const tour = new Map(d.tour.filter(([k]) => k.startsWith(`${QUICK.length}:`)).map(([k, n]) => [k.split(":")[1]!, n]));
-  const began2 = tour.get("start") ?? 0;
-  const former = d.tour.filter(([k]) => k.endsWith(":start")).reduce((s, [, n]) => s + n, 0) - began2;
-  const quits = QUICK.map((s, i) => ({ name: s.text, n: tour.get(String(i)) ?? 0 })).filter((s) => s.n);
-  quits.sort((a, b) => b.n - a.n);
+  // Туториал: начали = до конца + бросили. Шаги знаем только у нынешней версии, прежние и ещё не кончившие в «Остальных»
+  const tour = (end: string) => add(d.tour.filter(([k]) => k.endsWith(`:${end}`)).map(([, n]) => n));
+  const done = tour("done");
+  const steps = new Map(d.tour);
+  const quits = QUICK.map((s, i) => ({ name: s.text, n: steps.get(`${QUICK.length}:${i}`) ?? 0 }))
+    .filter((s) => s.n)
+    .sort((a, b) => b.n - a.n);
+  const known = add(quits.map((s) => s.n));
+  const began = Math.max(tour("start"), done + known);
+  const shownQuits = quits.slice(0, TOP);
+  const others = began - done - add(shownQuits.map((s) => s.n));
+  key("tour", began ? `прошли ${num(done)} из ${num(began)}` : "0");
   put(
     "tour",
-    ...(began2
+    ...(began
       ? [
-          stats(
-            stat("Начали", num(began2)),
-            stat("Прошли до конца", num(tour.get("done") ?? 0), share(tour.get("done") ?? 0, began2)),
+          stats(stat("Начали", num(began)), stat("До конца", num(done)), stat("Бросили", num(began - done))),
+          rows(
+            [...shownQuits, ...(others ? [{ name: "Остальные", n: others }] : [])].map((s) => ({
+              name: s.name,
+              part: s.n / Math.max(1, began - done),
+              value: num(s.n),
+            })),
           ),
-          make("h3", "", "На чём бросают"),
-          quits.length
-            ? rows(quits.slice(0, 6).map((s) => ({ name: s.name, part: s.n / began2, value: num(s.n) })))
-            : none("Никто не бросил"),
         ]
-      : [none(past ? "Туториал не проходили" : "Туториал ещё не проходили")]),
-    ...(former ? [none(`Ещё ${num(former)} начали прежний туториал, шаги там были другие`)] : []),
+      : [none(past ? "Не проходили" : "Пока не проходили")]),
   );
 
-  // Помощники. Закрытый или длинный ролик не наш сбой, поэтому причин бывает больше, чем сбоев
-  const unfit = d.clip.why.reduce((s, [, n]) => s + n, 0) - d.clip.bad;
-  const helper = (
-    title: string,
-    s: AdminData["voice"] | AdminData["brain"] | AdminData["clip"],
-    extra: string[],
-    off = "",
-  ) => {
-    // Прошлые сутки: что отвечает сейчас, к ним не относится, судим по их сбоям
-    const bad = past ? s.bad > 0 : s.streak >= 3;
-    const mood = off || (!s.ok && !s.bad) ? "idle" : bad ? "warn" : "good";
-    const words = past ? ["Были сбои", "Без сбоев"] : ["Не отвечает", "Работает"];
-    const word = off || (!s.ok && !s.bad ? "Не звали" : words[bad ? 0 : 1]!);
-    return make(
-      "div",
-      `helper ${mood}`,
-      "",
-      make("h3", "", title),
-      make("em", "", word),
-      make(
-        "p",
-        "",
-        [
-          `${many(s.ok, "ответ", "ответа", "ответов")}, ${many(s.bad, "сбой", "сбоя", "сбоев")}`,
-          ...(s.ms === null ? [] : [`последний за ${ms(s.ms)}`]),
-          ...extra,
-        ].join(" · "),
-      ),
-    );
-  };
+  // Помощники. Прошлые сутки: что отвечает сейчас, к ним не относится, судим по их сбоям
+  const refusals = add(d.clip.why.map(([, n]) => n));
+  const helpers = (
+    [
+      ["Голос", d.voice, d.voice.bad, d.voice.queue],
+      ["Нейросеть", d.brain, d.brain.bad, 0],
+      ["Клипы по ссылке", d.clip, refusals, d.clip.queue],
+    ] as const
+  ).map(([name, s, bad, queue]) => {
+    const asleep = !past && s === d.brain && !d.brain.awake;
+    const sick = !asleep && (past ? s.bad > 0 : s.streak >= 3);
+    const word = asleep
+      ? "нет ключа"
+      : !s.ok && !bad
+        ? "не звали"
+        : sick
+          ? past
+            ? "были сбои"
+            : "не отвечает"
+          : past
+            ? "без сбоев"
+            : "работает";
+    const mood = asleep || (!s.ok && !bad) ? "idle" : sick ? "warn" : "good";
+    const wait = !past && queue ? `, ждут ${num(queue)}` : "";
+    return { name, mood, word, line: [name, `${word}${wait}`, s.ok, bad] as const };
+  });
+  const sick = helpers.filter((x) => x.mood === "warn");
+  const lost = add(helpers.map((x) => x.line[3]));
+  key(
+    "helpers",
+    !sick.length ? "без сбоев" : past ? `не вышло ${num(lost)}` : `не отвечает: ${sick.map((x) => x.name).join(", ")}`,
+    sick.length ? "warn" : "",
+  );
   put(
     "helpers",
-    helper("Голос", d.voice, past ? [] : [`в очереди ${num(d.voice.queue)}`]),
-    helper("Нейросеть", d.brain, [], past || d.brain.awake ? "" : "Нет ключа"),
-    helper("Клипы по ссылке", d.clip, [
-      ...(unfit > 0 ? [`${many(unfit, "ролик не подошёл", "ролика не подошли", "роликов не подошли")}`] : []),
-      ...(past ? [] : [`в очереди ${num(d.clip.queue)}`]),
-    ]),
-    ...(d.clip.why.length
-      ? [
-          make("h3", "", "Почему клипы не вышли"),
-          rows(d.clip.why.map(([k, n]) => ({ name: WHY[k] ?? k, part: n / d.clip.why[0]![1], value: num(n) }))),
-        ]
+    sheet(
+      ["", "Вышло", "Не вышло"],
+      helpers.map(({ mood, line: [name, word, ok, bad] }) => [
+        make("div", mood, name, make("em", "", word)),
+        num(ok),
+        num(bad),
+      ]),
+    ),
+    ...(refusals
+      ? [make("h3", "", "Почему клипы не вышли"), split(d.clip.why.map(([k, n]) => ({ name: WHY[k] ?? k, n })))]
       : []),
   );
 
   // Сервер
   const m = d.machine;
-  room("machine", "sum", "plots");
-  const drops = stat("Обрывы связи", num(m.drops), `экраны. Телефоны: ${num(m.dropsRemote)}, чаще просто погасли`);
-  const whole = m.whole ? "" : "без клипов Caddy";
+  room("machine", "sum", "more");
+  if (!$("machine-more").children.length)
+    $("machine-more").append(
+      make("details", "part", "", make("summary", "", "Графики"), Object.assign(make("div"), { id: "machine-plots" })),
+    );
+  const drops = stat("Обрывы экранов", num(m.drops));
+  /** Не видим сеть всей машины, только приложения: клипы раздаёт Caddy */
+  const [rate, sent] = m.whole ? ["Отдаём", "Отдали"] : ["Отдаём без клипов", "Отдали без клипов"];
   /** Прошлые сутки: среднее и пик вместо «сейчас» */
   const range = (title: string, of: [number, number] | null, f: (x: number) => string) =>
-    stat(title, of ? f(of[0]) : "нет данных", of ? `в среднем, пик ${f(of[1])}` : "");
+    stat(title, of ? f(of[0]) : "…", of ? `пик ${f(of[1])}` : "");
+  key(
+    "machine",
+    m.day ? (m.day.cpu ? `процессор до ${percent(m.day.cpu[1])}` : "") : `процессор ${maybe(m.cpu, percent)}`,
+  );
   put(
     "machine-sum",
     m.day
       ? stats(
           range("Процессор", m.day.cpu, percent),
           range("Память", m.day.memory, percent),
-          stat("Диск", m.day.disk ? percent(m.day.disk[1]) : "нет данных", m.day.disk ? "занято, пик за сутки" : ""),
-          range("Скорость отдачи", m.day.rate, bits),
-          stat("Отдали за сутки", size(m.sent), whole),
+          stat("Диск", m.day.disk ? percent(m.day.disk[1]) : "…"),
           range("Ответ сервера", m.day.answer, ms),
+          range(rate, m.day.rate, bits),
+          stat(sent, size(m.sent)),
           drops,
         )
       : stats(
           stat("Процессор", maybe(m.cpu, percent), "", (m.cpu ?? 0) >= 0.85 ? "warn" : ""),
-          stat(
-            "Память",
-            maybe(m.memory, percent),
-            m.own === null ? "" : `приложение ${size(m.own)}`,
-            (m.memory ?? 0) >= 0.9 ? "warn" : "",
-          ),
+          stat("Память", maybe(m.memory, percent), "", (m.memory ?? 0) >= 0.9 ? "warn" : ""),
           stat(
             "Диск",
             maybe(m.disk, percent),
             m.free === null ? "" : `свободно ${size(m.free)}`,
             (m.disk ?? 0) >= 0.9 ? "warn" : "",
           ),
-          stat("Отдаём", maybe(m.rate, bits), both(`${size(m.sent)} за срок`, whole)),
-          stat("Ответ сервера", maybe(m.answer, ms), "95 из 100 не дольше"),
+          stat("Ответ сервера", maybe(m.answer, ms)),
+          stat(rate, maybe(m.rate, bits)),
+          stat(sent, size(m.sent)),
           drops,
-          stat("Подключений", num(d.sockets)),
-          stat("Работает с", clock(d.started), `${date(d.started)}, код ${d.version || "без версии"}`),
+          stat("Работает с", clock(d.started), both(date(d.started), d.version)),
         ),
   );
   const plots = $("machine-plots");
-  plots.hidden = !hours;
+  $("machine-more").hidden = !hours;
   const plot = (
     id: string,
     title: string,
@@ -758,11 +787,24 @@ function draw(d: AdminData) {
     series: [{ name: "Обрывы", color: ORANGE, values: m.dropBars }],
   });
 }
+/** Свёрнутый список со своим итогом */
+export function part(title: string, total: number, inside: Node, open = false) {
+  const e = make(
+    "details",
+    "part",
+    "",
+    make("summary", "", "", make("span", "", title), make("b", "", num(total))),
+    inside,
+  );
+  (e as HTMLDetailsElement).open = open;
+  return e;
+}
 /** Обновление не должно захлопывать раскрытое */
-function keepOpen(id: string, ...list: HTMLElement[]) {
+export function keepOpen(id: string, ...list: HTMLElement[]) {
   const old = [...$(id).querySelectorAll("details")];
   for (const e of list as HTMLDetailsElement[]) {
-    const was = old.find((o) => o.firstChild!.textContent === e.firstChild!.textContent);
+    const name = (o: HTMLElement) => o.querySelector("summary span")!.textContent;
+    const was = old.find((o) => name(o) === name(e));
     if (was) e.open = was.open;
   }
   put(id, ...list);
@@ -770,10 +812,12 @@ function keepOpen(id: string, ...list: HTMLElement[]) {
 
 // СМС-чат
 
-/** Три окна: сообщение переезжает из первого во второе, когда своё отходило */
+/** Какое окно открыто на телефоне. На большом экране видны все три */
+let tab = "air";
+/** Сообщение переезжает из «В эфире» в «Уже ушли», когда вышло его время */
 function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
-  const key = (text: string, data: Record<string, string>) => {
-    const b = make("button", "quiet", text) as HTMLButtonElement;
+  const button = (text: string, name: string, data: Record<string, string>) => {
+    const b = make("button", name, text) as HTMLButtonElement;
     b.type = "button";
     for (const [k, v] of Object.entries(data)) b.setAttribute(`data-${k}`, v);
     return b;
@@ -782,10 +826,16 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
     const m = Math.max(1, Math.ceil((at + till - now) / MINUTE));
     return m > 90 ? `ещё ${Math.round(m / 60)} ч` : `ещё ${m} мин`;
   };
-  const talk = (name: string, mood: string, { n, list }: typeof air, empty: string) =>
+  const day = (at: number) => (dayOf(at) === dayOf(now) ? "" : `${date(at)}, `);
+  const windows = [
+    ["air", on ? "В эфире" : "Ждут включения", air],
+    ["gone", "Уже ушли", gone],
+    ["refused", "Не прошли", refused],
+  ] as const;
+  const talk = ([mood, name, { n, list }]: (typeof windows)[number]) =>
     make(
       "div",
-      `talk ${mood}`,
+      `talk ${mood}${tab === mood ? " picked" : ""}`,
       "",
       make("h3", "", `${name} `, make("i", "", num(n))),
       list.length
@@ -799,37 +849,51 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
                 "",
                 "",
                 make("b", "", x.name),
+                make(
+                  "small",
+                  "",
+                  mood === "air"
+                    ? left(x.at)
+                    : `${day(x.at)}${clock(x.at)}${x.note ? `, ${x.note}` : `–${clock(x.at + till)}`}`,
+                ),
                 make("p", "", x.text),
-                make("small", "", `${day(x.at)}${clock(x.at)}, ${mood === "air" ? left(x.at) : x.note}`),
-                ...(mood === "air" ? [key("Убрать", { drop: x.id })] : []),
+                ...(mood === "air" ? [button("Убрать", "quiet", { drop: x.id })] : []),
               ),
             ),
           )
-        : none(empty),
+        : none("Пусто"),
     );
-  const day = (at: number) => (dayOf(at) === dayOf(now) ? "" : `${date(at)}, `);
   put(
     "sms",
     make(
       "p",
-      "turn",
-      on ? "Идёт у всех зрителей " : "Выключен у всех, на экранах пусто ",
-      key(on ? "Выключить" : "Включить", { on: String(!on) }),
+      `turn ${on ? "on" : ""}`.trim(),
+      "",
+      make("span", "", on ? "Включён" : "Выключен"),
+      button(on ? "Выключить" : "Включить", "quiet", { on: String(!on) }),
     ),
     make(
       "div",
-      "talks",
+      "tabs",
       "",
-      talk(on ? "В эфире" : "Ждут включения", "air", air, "Пока никто не написал"),
-      talk("Уже ушли", "gone", gone, "Пусто"),
-      talk("Не прошли модерацию", "refused", refused, "Пусто"),
+      ...windows.map(([mood, name, { n }]) => {
+        const b = button(name, mood, { tab: mood });
+        b.append(make("i", "", num(n)));
+        b.setAttribute("aria-pressed", String(tab === mood));
+        return b;
+      }),
     ),
+    make("div", "talks", "", ...windows.map(talk)),
   );
 }
 $("sms").onclick = async (e) => {
   const b = (e.target as Element).closest("button");
   if (!b) return;
-  const { drop, on } = b.dataset;
+  const { drop, on, tab: to } = b.dataset;
+  if (to) {
+    tab = to;
+    return drawSms(last!);
+  }
   b.disabled = true;
   await fetch("/admin/sms", { method: "POST", body: JSON.stringify(drop ? { drop } : { on: on === "true" }) }).catch(
     () => {},
@@ -840,8 +904,20 @@ $("sms").onclick = async (e) => {
 // Журнал
 
 const LEVEL = { error: "Ошибка", warn: "Предупреждение", info: "Заметка" };
+/** Сколько записей видно, пока не попросили все */
+const FEW = 6;
+let every = false;
+let log: Entry[] = [];
 function drawJournal(list: Entry[]) {
+  log = list;
   const stamp = (at: number) => `${date(at)}, ${clock(at)}`;
+  // Главное число только по всему журналу, а не по найденному
+  if (!$<HTMLInputElement>("q").value && !$<HTMLSelectElement>("level").value) {
+    const errors = list.filter((x) => x.level === "error").length;
+    key("journal", errors ? many(errors, "ошибка", "ошибки", "ошибок") : "без ошибок", errors ? "bad" : "");
+  }
+  $("every").hidden = every || list.length <= FEW;
+  $("every").textContent = `Показать все ${num(list.length)}`;
   put(
     "journal",
     ...(list.length
@@ -850,7 +926,7 @@ function drawJournal(list: Entry[]) {
             "ol",
             "log",
             "",
-            ...list.map((x) =>
+            ...(every ? list : list.slice(0, FEW)).map((x) =>
               make(
                 "li",
                 x.level,
@@ -859,16 +935,7 @@ function drawJournal(list: Entry[]) {
                 make("span", "from", x.source),
                 make("b", "", x.n > 1 ? `×${num(x.n)}` : ""),
                 make("p", "", x.text),
-                make(
-                  "small",
-                  "",
-                  [
-                    stamp(x.last),
-                    ...(x.n > 1 ? [`впервые ${stamp(x.first)}`] : []),
-                    ...(x.place ? [x.place] : []),
-                    `код ${x.version}`,
-                  ].join(" · "),
-                ),
+                make("small", "", [stamp(x.last), x.place, x.version].filter(Boolean).join(" · ")),
               ),
             ),
           ),
@@ -880,6 +947,10 @@ function drawJournal(list: Entry[]) {
         ]),
   );
 }
+$("every").onclick = () => {
+  every = true;
+  drawJournal(log);
+};
 let typing: ReturnType<typeof setTimeout> | undefined;
 $("q").oninput = () => {
   clearTimeout(typing);

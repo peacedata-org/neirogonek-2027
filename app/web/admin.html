@@ -7,27 +7,26 @@
 <main id="desk" hidden>
 <header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="leave" type="button">Выйти</button></header>
 <section id="signs" aria-live="polite"></section>
-<section class="now card"><h2>Сейчас</h2><div id="now"></div></section>
+<section class="card"><h2>Сейчас</h2><div id="now"></div></section>
 <section class="card"><h2>СМС-чат</h2><div id="sms"></div></section>
 <div id="filter"><div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сегодня</button><button data-span="yesterday" type="button">Вчера</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div>
 <div id="days" role="group" aria-label="Одни сутки"><button id="back" type="button" aria-label="На день назад"></button><input id="date" type="date" aria-label="Открыть сутки по дате"><button id="forth" type="button" aria-label="На день вперёд"></button></div>
 <div id="since" aria-live="polite"></div></div>
 <section id="void" class="card" hidden></section>
 <div id="scope">
-<section class="card wide"><h2>Гости</h2><div id="guests"><div id="guests-sum"></div><p id="count"></p>
-<div id="guests-plot"></div></div></section>
-<section class="card wide"><h2>Ссылки</h2>
-<form id="maker"><label>Куда ведёт<select id="place"></select></label><label>Где разместите<input id="from" maxlength="40" required autocomplete="off" placeholder="Например, Телеграм"></label><label>Кампания, если нужна<input id="campaign" maxlength="60" autocomplete="off" placeholder="Например, предпраздничный пост"></label><button>Сделать ссылку</button><div id="sources" role="group" aria-label="Готовые варианты"></div><p id="oops" role="alert"></p></form>
-<div id="ready" hidden></div><div id="compare"></div><div id="links"></div><div id="spark" class="tip" hidden></div><details id="how"><summary>Как считаем и чего посчитать нельзя</summary><p>Эфир засчитан ссылке, если её открыли в том же браузере или на телефоне, который потом стал пультом, не раньше чем за неделю до эфира.</p><p>Нельзя посчитать, когда ссылку увидели на телефоне, на телевизоре набрали адрес руками, а пульт подключили другим телефоном. Поэтому настоящих эфиров чуть больше.</p><p>Проценты считаем от переходов. Эфир и телефон записаны на те сутки, когда эфир открыли. Один гость может включить несколько эфиров. Для ссылки на /m телефон значит второй телефон.</p></details></section>
-<section class="card wide"><h2>Путь вечера</h2><p class="none">Новые вечера: сколько дошло до каждого шага</p><div id="ways"></div></section>
-<section class="card tall"><h2>Песни</h2><div id="songs"></div></section>
-<section class="card"><h2>Комнаты разом</h2><div id="peak"></div></section>
-<section class="card"><h2>Игры и передачи</h2><div id="games"></div></section>
-<section class="card"><h2>Туториал</h2><div id="tour"></div></section>
-<section class="card"><h2>Помощники</h2><div id="helpers"></div></section>
-<section class="card wide"><h2>Сервер</h2><div id="machine"></div></section>
+<section class="card wide"><h2>Гости</h2><div id="guests"><div id="guests-sum"></div><div id="guests-plot"></div></div></section>
+<details class="card" id="f-ways"><summary><h2>Новые вечера</h2><b class="key"></b></summary><div id="ways"></div></details>
+<details class="card" id="f-studio"><summary><h2>Студия</h2><b class="key"></b></summary><div id="studio"></div></details>
+<details class="card wide" id="f-links"><summary><h2>Ссылки</h2><b class="key"></b></summary>
+<details id="new"><summary>Новая ссылка</summary><form id="maker"><label>Куда ведёт<select id="place"></select></label><label>Где разместите<input id="from" maxlength="40" required autocomplete="off" placeholder="Например, Телеграм"></label><label>Кампания, если нужна<input id="campaign" maxlength="60" autocomplete="off" placeholder="Например, предпраздничный пост"></label><button>Сделать ссылку</button><div id="sources" role="group" aria-label="Готовые варианты"></div></form></details>
+<p id="oops" role="alert"></p><div id="ready" hidden></div><div id="links"></div><div id="compare"></div><div id="spark" class="tip" hidden></div></details>
+<details class="card" id="f-songs"><summary><h2>Песни</h2><b class="key"></b></summary><div id="songs"></div></details>
+<details class="card" id="f-games"><summary><h2>Игры и передачи</h2><b class="key"></b></summary><div id="games"></div></details>
+<details class="card" id="f-tour"><summary><h2>Туториал</h2><b class="key"></b></summary><div id="tour"></div></details>
+<details class="card" id="f-helpers"><summary><h2>Помощники</h2><b class="key"></b></summary><div id="helpers"></div></details>
+<details class="card wide" id="f-machine"><summary><h2>Сервер</h2><b class="key"></b></summary><div id="machine"></div></details>
 </div>
-<section class="card"><h2>Журнал</h2><p class="none">Записи за последние 30 дней, от выбранного срока не зависят</p><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div></section>
+<details class="card" id="f-journal"><summary><h2>Журнал за 30 дней</h2><b class="key"></b></summary><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div><button id="every" type="button" hidden></button></details>
 </main>
 <noscript>Нужен JavaScript</noscript>
 <script type="module" src="./admin.ts"></script></body></html>

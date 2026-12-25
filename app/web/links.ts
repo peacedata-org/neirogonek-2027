@@ -1,8 +1,8 @@
 /** Страница хозяина: ссылки с метками. Собираем ссылку, показываем код для камеры и числа по каждой метке. */
 import type { AdminData, TagLine } from "../shared.ts";
 import { keyOf, make as tagOf, parse, PLACES, type Place, SITE, SOURCES, urlOf } from "../tags.ts";
-import { date, none, num, put, take } from "./admin.ts";
-import { make, rows, spark } from "./chart.ts";
+import { date, keepOpen, key as label, none, num, part, put, take } from "./admin.ts";
+import { make, spark } from "./chart.ts";
 import { $ } from "./dom.ts";
 import { CARD, type Look, LOOKS, poster } from "./qr.ts";
 
@@ -94,7 +94,7 @@ function show(tag: string) {
   const copy = button("Скопировать", () => void copied(copy, url), "main");
   const close = button("Закрыть", () => show(""), "quiet");
   const file = tag.split("|").filter(Boolean).join("-");
-  const png = button("PNG", async () => {
+  const png = button("PNG для постов", async () => {
     png.disabled = true;
     const blob = await raster(src(look)).catch(() => null);
     png.disabled = false;
@@ -103,7 +103,7 @@ function show(tag: string) {
     save(at, `${file}.png`);
     setTimeout(() => URL.revokeObjectURL(at), 10_000);
   });
-  const vector = button("SVG", () => save(src(look), `${file}.svg`));
+  const vector = button("SVG для печати", () => save(src(look), `${file}.svg`));
   const thumbs = looks.map((x) => {
     const b = button("", () => pick(x), "look");
     const small = make("img") as HTMLImageElement;
@@ -128,8 +128,7 @@ function show(tag: string) {
       make("div", "head", "", make("h3", "", title(tag, nameOf(tag))), close),
       make("div", "copy", "", field, copy),
       make("div", "looks", "", ...thumbs),
-      make("div", "acts", "", make("span", "", "Скачать карточку"), png, vector),
-      make("small", "", "PNG 2000 × 2540 точек для постов и мессенджеров, SVG без потери качества для типографии"),
+      make("div", "acts", "", png, vector),
     ),
   );
 }
@@ -175,7 +174,8 @@ const sourceOf = (tag: string) => {
   return t ? (SOURCES[t.source]?.name ?? t.source) : "Прочие";
 };
 const title = (tag: string, name = "") => [sourceOf(tag), name || parse(tag)?.campaign].filter(Boolean).join(", ");
-const HEADS = ["Перешли", "Открыли эфир", "Включили эфир", "Подключили телефон"];
+/** Те же слова и тот же счёт, что в «Новых вечерах»: по ссылкам пришла их часть */
+const HEADS = ["Перешли", "Открыли", "Включили", "С пультом"];
 const share = (x: number, of: number) => (of ? `${Math.round((x / of) * 100)}%` : "");
 /** Раскрытые строки: числа по дням и «Убрать» */
 const wide = new Set<string>();
@@ -202,7 +202,6 @@ function line(x: TagLine & { name?: string }, own: boolean, most: number, starts
       "div",
       i ? "cell" : "cell first",
       "",
-      make("span", "", ["Перешли", "Открыли", "Включили", "Телефон"][i]!),
       make("p", "", "", make("b", "", num(v)), i && come ? make("small", "", share(v, come)) : ""),
       make("div", "bar", "", bar),
     );
@@ -234,13 +233,7 @@ function line(x: TagLine & { name?: string }, own: boolean, most: number, starts
     "table",
     "",
     "",
-    make(
-      "tr",
-      "",
-      "",
-      make("th", "", "Сутки"),
-      ...HEADS.map((h) => make("th", "", h.startsWith("Подкл") ? "Телефон" : h.split(" ")[0]!)),
-    ),
+    make("tr", "", "", make("th", "", "Сутки"), ...HEADS.map((h) => make("th", "", h))),
     ...days
       .reverse()
       .map(([at, row]) => make("tr", "", "", make("td", "", date(at)), ...row.map((n) => make("td", "", num(n))))),
@@ -250,9 +243,7 @@ function line(x: TagLine & { name?: string }, own: boolean, most: number, starts
       "div",
       "more",
       "",
-      days.length
-        ? make("div", "scroll", "", table)
-        : none(data!.view.past ? "В эти дни по ссылке никто не приходил" : "По этой ссылке ещё никто не пришёл"),
+      days.length ? make("div", "scroll", "", table) : none("Никто не приходил"),
       own ? act("Убрать из списка", "drop", x.tag, sure === x.tag ? "Точно убрать" : "Убрать из списка") : "",
     ),
   );
@@ -288,60 +279,18 @@ function places(lines: TagLine[]) {
     return make("span", "", "", i, name);
   };
   return make(
-    "section",
+    "div",
     "",
     "",
-    make("h3", "", "Площадки"),
-    ...(list.length
-      ? [
-          make("div", "legend", "", key("Перешли по ссылке", "var(--s1)"), key("Включили эфир", "var(--s2)")),
-          make(
-            "ul",
-            "places",
-            "",
-            ...list.map(([name, v]) =>
-              make(
-                "li",
-                "",
-                "",
-                make("span", "", name),
-                make("div", "", "", bar(v[0], "var(--s1)"), bar(v[1], "var(--s2)")),
-              ),
-            ),
-          ),
-        ]
-      : [
-          none(
-            data!.view.past
-              ? "В эти сутки по ссылкам никто не приходил"
-              : "За этот срок по ссылкам никто не приходил. Первый переход появится здесь сразу",
-          ),
-        ]),
-  );
-}
-/** Меньше стольких переходов доля ничего не значит: один человек меняет её на десятки процентов */
-const FEW = 20;
-function whole(lines: TagLine[]) {
-  const keen = bySource(lines)
-    .filter(([, v]) => v[0] >= FEW)
-    .map(([name, v]) => ({ name, part: v[1] / v[0], value: share(v[1], v[0]) }))
-    .sort((a, b) => b.part - a.part)
-    .slice(0, 8);
-  const sum = HEADS.map((_, i) => lines.reduce((s, x) => s + x.sum[i]!, 0));
-  return make(
-    "section",
-    "way",
-    "",
-    make("h3", "", "Путь по всем ссылкам"),
-    rows(
-      HEADS.map((name, i) => ({
-        name,
-        part: sum[i]! / Math.max(1, ...sum),
-        value: num(sum[i]!),
-        note: i ? share(sum[i]!, sum[0]!) : "",
-      })),
+    make("div", "legend", "", key("Перешли", "var(--s1)"), key("Включили", "var(--s2)")),
+    make(
+      "ul",
+      "places",
+      "",
+      ...list.map(([name, v]) =>
+        make("li", "", "", make("span", "", name), make("div", "", "", bar(v[0], "var(--s1)"), bar(v[1], "var(--s2)"))),
+      ),
     ),
-    ...(keen.length > 1 ? [make("h3", "keen", "Где охотнее включают эфир"), rows(keen, "shares")] : []),
   );
 }
 
@@ -404,7 +353,7 @@ $("links").onclick = async (e) => {
 
 export function drawLinks(d: AdminData) {
   data = d;
-  const { own, others, hidden, starts } = d.links;
+  const { own, others, hidden, tail, starts } = d.links;
   const every = [...own, ...others];
   const most = Math.max(1, ...every.map((x) => x.sum[0]!));
   // Самые живые сверху, новая без чисел стоит среди таких же, но подсвечена
@@ -418,28 +367,48 @@ export function drawLinks(d: AdminData) {
     "link heads",
     "",
     make("span", "", "Ссылка"),
-    make("div", "path", "", ...["Перешли", "Открыли эфир", "Включили", "Телефон"].map((h) => make("span", "", h))),
+    make("div", "path", "", ...HEADS.map((h) => make("span", "", h))),
     make("span", "", d.view.past ? `14 дней по ${date(d.view.from)}` : `${starts.length} дней`),
     "",
   );
-  const list = (lines: typeof every, mine: boolean) =>
-    make("ul", "table", "", head.cloneNode(true), ...lines.map((x) => line(x, mine, most, starts)));
-  put("compare", ...(every.length ? [places(every), whole(every)] : []));
+  const sum = HEADS.map((_, i) => every.reduce((s, x) => s + x.sum[i]!, tail[i]!));
+  /** Строка из одних чисел: всего или мелкие метки вместе */
+  const plain = (name: string, n: number[]) =>
+    make(
+      "li",
+      "link plain",
+      "",
+      make("div", "who", "", make("b", "", name)),
+      make(
+        "div",
+        "path",
+        "",
+        ...n.map((v, i) =>
+          make(
+            "div",
+            "cell",
+            "",
+            make("p", "", "", make("b", "", num(v)), i && n[0] ? make("small", "", share(v, n[0])) : ""),
+          ),
+        ),
+      ),
+    );
+  const list = (lines: typeof every, mine: boolean, ...more: Node[]) =>
+    make("ul", "table", "", ...lines.map((x) => line(x, mine, most, starts)), ...more);
+  label("links", `перешли ${num(sum[0]!)}`);
   put(
     "links",
+    ...(every.length ? [make("ul", "table", "", head, ...(every.length > 1 ? [plain("Всего", sum)] : []))] : []),
     ...(own.length
       ? [
-          ...(there.length ? [make("h3", "", "Ваши ссылки"), list(there, true)] : []),
-          ...(fresh.length ? [make("h3", "", "Ваши ссылки, в эти сутки их ещё не было"), list(fresh, true)] : []),
+          ...(there.length ? [list(there, true)] : []),
+          ...(fresh.length ? [make("h3", "", "Заведены позже"), list(fresh, true)] : []),
         ]
-      : [
-          make(
-            "p",
-            "blank",
-            "Ссылок пока нет. Выберите площадку выше, нажмите «Сделать ссылку», и здесь появятся её переходы и эфиры",
-          ),
-        ]),
-    ...(others.length ? [make("h3", "", "Чужие метки"), list(others, false)] : []),
-    ...(hidden ? [none(`И ещё ${num(hidden)}, совсем редкие`)] : []),
+      : [none("Ссылок пока нет")]),
+    ...(others.length
+      ? [make("h3", "", "Чужие метки"), list(others, false, ...(hidden ? [plain(`Ещё ${num(hidden)}`, tail)] : []))]
+      : []),
   );
+  const sites = bySource(every);
+  keepOpen("compare", ...(sites.length > 1 ? [part("По площадкам", sites.length, places(every))] : []));
 }

@@ -244,20 +244,19 @@ export type AdminData = {
   started: number;
   version: string;
   signs: { level: "bad" | "warn"; what: string; todo: string }[];
+  /** Вечера и пробы на лендинге складываются в занятые места, занятия в вечера.
+   *  Открыли, но за десять минут не включили: места не держит и сюда не входит */
   census: {
+    taken: number;
     rooms: number;
     demos: number;
-    empty: number;
     tv: number;
     pc: number;
     phone: number;
     remotes: number;
-    /** Занятых мест: открытые, но так и не включённые вечера через десять минут места не держат */
-    taken: number;
     doing: Record<string, number>;
   };
   limit: number;
-  sockets: number;
   /** За какой срок всё, что ниже. То, что творится прямо сейчас, от него не зависит */
   view: {
     /** «day» это сегодня, «week», «month» или прошлые сутки датой: «2026-12-24» */
@@ -313,7 +312,7 @@ export type AdminData = {
   land: Lines;
   opened: Lines;
   peak: Lines;
-  /** Наибольшее число комнат разом, вместе с пробами */
+  /** Наибольшее число занятых мест разом: вечера вместе с пробами */
   crowd: number;
   /** Наибольшее число вечеров разом, без проб */
   evenings: number;
@@ -328,8 +327,14 @@ export type AdminData = {
   games: { id: string; n: number; done: number }[];
   tour: Named[];
   asks: number;
-  /** Ссылки хозяина, чужие метки и сколько чужих не поместилось */
-  links: { starts: number[]; own: (TagLine & { name: string; at: number })[]; others: TagLine[]; hidden: number };
+  /** Ссылки хозяина и чужие метки. hidden: сколько чужих не поместилось, tail: их числа одной строкой */
+  links: {
+    starts: number[];
+    own: (TagLine & { name: string; at: number })[];
+    others: TagLine[];
+    hidden: number;
+    tail: number[];
+  };
   machine: {
     cpu: number | null;
     memory: number | null;

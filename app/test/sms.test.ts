@@ -32,7 +32,7 @@ test("не прошло: причина видна, на экраны ничег
   expect(news).toEqual([]);
   const { air, gone, refused } = x.report();
   expect([air.n, gone.n, refused.n]).toEqual([0, 0, 1]);
-  expect(refused.list[0]).toMatchObject({ name: "Гость", note: expect.stringContaining("недобро") });
+  expect(refused.list[0]).toMatchObject({ name: "Гость", note: "звучит недобро" });
 });
 
 test("модератор молчит: сообщение не выходит, и это не отказ", async () => {
@@ -87,7 +87,7 @@ test("хозяин видит, что ещё в эфире, а что уже н�
   expect(look()).toEqual([ROUND, 1, "убрали вы"]); // место занял вытесненный
   clock.now += FRESH;
   expect(look()).toEqual([0, ROUND + 1, "убрали вы"]);
-  expect(x.report().gone.list[1]!.note).toBe("своё отходило");
+  expect(x.report().gone.list[1]!.note).toBe("");
 });
 
 test("хозяин убирает сообщение и выключает строку", async () => {

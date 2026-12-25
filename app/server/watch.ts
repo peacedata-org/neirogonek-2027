@@ -102,19 +102,23 @@ export class Watch {
   }
 }
 
-/** Что сейчас происходит в одной комнате. here: сколько подключений, вместе с пультом того же телефона, где идёт эфир */
-export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; here: number; heard: boolean };
-/** Перепись всех комнат */
+/** Что сейчас происходит в одной комнате. remotes: без пульта того же телефона, где идёт эфир */
+export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; heard: boolean };
+/** Перепись комнат, которые держат место (holds в limits.ts), поэтому числа сходятся по построению:
+ *  вечера + пробы = занято, занятия = вечера, экраны по видам = все экраны. */
 export function census(list: Glance[]) {
-  const real = list.filter((x) => !x.demo && x.here > 0);
+  const real = list.filter((x) => !x.demo);
   const screens = real.flatMap((x) => x.screens);
   const doing: Record<string, number> = {};
-  for (const x of real) if (x.screens.length) doing[x.doing] = (doing[x.doing] ?? 0) + 1;
+  for (const x of real) {
+    // Остался только пульт, или все только что ушли: комната ждёт их ещё минуту
+    const what = x.screens.length ? x.doing : "off";
+    doing[what] = (doing[what] ?? 0) + 1;
+  }
   return {
+    taken: list.length,
     rooms: real.length,
-    demos: list.filter((x) => x.demo).length,
-    /** Все ушли, комната держится ещё минуту на случай обрыва */
-    empty: list.filter((x) => !x.demo).length - real.length,
+    demos: list.length - real.length,
     tv: screens.filter((x) => x === "tv").length,
     pc: screens.filter((x) => x === "pc").length,
     phone: screens.filter((x) => x === "phone").length,

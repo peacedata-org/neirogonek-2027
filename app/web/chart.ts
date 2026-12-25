@@ -59,11 +59,10 @@ export class Chart {
   private till = () => (this.plot?.series[0]?.values.length ?? 1) - 1;
 
   constructor() {
-    const more = make("details", "", "", make("summary", "", "Таблица"), make("div", "scroll", "", this.table));
     this.box.tabIndex = 0;
     this.box.setAttribute("role", "img");
     this.tip.hidden = true;
-    this.root.append(this.legend, this.box, more);
+    this.root.append(this.legend, this.box, make("div", "aloud", "", this.table));
     new ResizeObserver(() => {
       if (this.box.clientWidth === this.wide) return;
       this.wide = this.box.clientWidth;

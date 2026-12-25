@@ -67,8 +67,8 @@ export function keep(data: string, rooms: Rooms) {
   watchMachine(data);
   const look = async () => {
     const x = await rooms.census();
-    // Занятое место: и вечера, и пробы, и комнаты, из которых только что ушли
-    pulse.gauge("rooms", x.rooms + x.demos + x.empty);
+    // Занятые места: вечера и пробы на лендинге, как в «Сейчас»
+    pulse.gauge("rooms", x.taken);
     pulse.gauge("evenings", x.rooms);
     pulse.gauge("remotes", x.remotes);
   };

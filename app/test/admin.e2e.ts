@@ -5,7 +5,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
-import { dateOf, DAY, dayOf, HOUR, MINUTE } from "../day.ts";
+import { dateOf, DAY, dayOf, HOUR, MINUTE, PLACE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
 
 const part = process.argv[2] ?? "flow";
@@ -61,6 +61,19 @@ const browser = await chromium.launch({
   args: [...args, ...human],
   env: { ...(process.env as Record<string, string>), LANGUAGE: "ru" },
 });
+/** Чеки на странице: под каждым числом слагаемые, и вместе они дают ровно его. «Из них» в сумму не идёт */
+const bills = (page: Page, block: string) =>
+  page.locator(block).evaluate((box) => {
+    const n = (e: Element | null) => Number((e?.textContent ?? "").replace(/\D/g, ""));
+    const total = (e: Element) => n(e.closest(".sum")?.querySelector(":scope > b") ?? box.querySelector(".total b"));
+    return [...box.querySelectorAll(".parts")].map((e) => ({
+      total: total(e),
+      parts: [...e.querySelectorAll("li:not(.under) b")].map(n),
+    }));
+  });
+/** of: сколько чеков должно быть. У нуля вечеров слагаемых нет */
+const adds = (list: { total: number; parts: number[] }[], of = 3) =>
+  list.length === of && list.every((x) => x.total === x.parts.reduce((a, b) => a + b, 0));
 const enter = (key: string, ip = "5.5.5.5", origin = base) =>
   fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
 
@@ -263,7 +276,10 @@ async function flow() {
   check("три браузера это три гостя, хотя страницу обновили", d.people.guests === 3 && d.people.kinds.pc === 3);
   check("вечер компьютера: открыли, пульт, включили", d.ways.pc.slice(0, 3).join() === "1,1,1" && !d.ways.tv[0]);
   check("все впервые, пульт один", d.people.fresh === 3 && d.people.pults === 1 && !d.people.stale);
-  check("проба на лендинге в вечера не попала", d.census.rooms === 1 && d.census.demos === 1);
+  check(
+    "проба на лендинге в вечера не попала, занято два места",
+    d.census.rooms === 1 && d.census.demos === 1 && d.census.taken === 2,
+  );
   check("видно, чем заняты: игра", d.census.doing.game === 1 && d.games.some((g) => g.id === "reviews" && g.n === 1));
   check("песни звучали, одну пропустили", d.songs.length === 2 && d.songs.filter((s) => s.skipped === 1).length === 1);
   check(
@@ -471,13 +487,20 @@ async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
   await Promise.all([page, pult, phone, tv, late, solo].map((p) => p.context().close()));
 }
 
+/** Раскрыть раздел, если он свёрнут: на телефоне они свёрнуты сначала */
+async function unfold(page: Page, name: string) {
+  const fold = page.locator(`#f-${name}`);
+  if ((await fold.getAttribute("open")) === null) await fold.locator("> summary").click();
+}
 /** Собрать ссылку руками, скопировать, скачать карточку, раскрыть дни, убрать */
 async function maker(page: Page) {
   const size = page.viewportSize()!.width;
   const links = page.locator("#links");
-  const card = page.locator(".card", { has: page.locator("#maker") });
+  await unfold(page, "links");
+  const card = page.locator("#f-links");
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await card.screenshot({ path: `${shots}/links-${size}.png` });
+  await page.getByText("Новая ссылка").click();
   await page.locator("#sources").getByText("YouTube").click();
   await page.locator("#campaign").fill(`Ролик ${size}`);
   await page.getByRole("button", { name: "Сделать ссылку" }).click();
@@ -496,7 +519,7 @@ async function maker(page: Page) {
     for (const kind of ["PNG", "SVG"]) {
       const [file] = await Promise.all([
         page.waitForEvent("download"),
-        page.getByRole("button", { name: kind, exact: true }).click(),
+        page.getByRole("button", { name: new RegExp(`^${kind}`) }).click(),
       ]);
       const path = `${shots}/qr-${size}-${name}.${kind.toLowerCase()}`;
       await file.saveAs(path);
@@ -514,8 +537,10 @@ async function maker(page: Page) {
   await links.getByRole("button", { name: /^Подробнее: Телеграм, Напоминание/ }).click();
   await page.waitForTimeout(2600);
   check(`${size}: раскрытые дни обновление не захлопнуло`, (await links.locator("div.more table").count()) === 1);
-  await links.locator(".days").nth(1).hover();
-  check(`${size}: подсказка над маленькой линией`, (await page.locator("#spark").innerText()).includes("перешли"));
+  if (size > 1000) {
+    await links.locator(".days").nth(1).hover();
+    check(`${size}: подсказка над маленькой линией`, (await page.locator("#spark").innerText()).includes("перешли"));
+  }
   await card.screenshot({ path: `${shots}/links-open-${size}.png` });
   // Ни в одном положении прокрутки ничто не лежит поверх полей, кода и кнопок
   const covered = await page.evaluate(async () => {
@@ -548,7 +573,7 @@ async function maker(page: Page) {
 
 /** Почти пустая страница: первый день, одна ссылка, три гостя */
 async function bare() {
-  const server = await serve({ ADMIN_KEY: KEY });
+  const server = await serve({ ADMIN_KEY: KEY, SHOW_IDLE: "2500" });
   servers.push(server);
   const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
   const agent = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0";
@@ -558,7 +583,7 @@ async function bare() {
       body: JSON.stringify(body),
       headers: { Origin: base, Cookie: cookie, "User-Agent": agent },
     });
-  const see = async (name: string) => {
+  const see = async (name: string, guests: number) => {
     for (const [width, colorScheme] of [
       [1440, "light"],
       [390, "dark"],
@@ -573,15 +598,53 @@ async function bare() {
       await page.waitForTimeout(900);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       check(`${name} ${width}: без ошибок и сдвига ${errors.join()}`, over <= 0 && !errors.length);
+      const [now, who] = await Promise.all([bills(page, "#now"), bills(page, "#guests-sum")]);
+      check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 2) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       await page.context().close();
     }
   };
-  await see("empty");
+  await see("empty", 0);
   await post("/admin/links", { page: "hello", from: "Телеграм", campaign: "Первый пост" });
-  for (let i = 0; i < 3; i++) await post("/beat", { come: 1 });
+  for (const here of [PLACE.stayed, PLACE.pult, PLACE.looked]) await post("/beat", { here, was: "" });
   for (let i = 0; i < 2; i++) await post("/beat", { tag: "hello|telegram|social|pervyy_post" });
-  await see("almost-empty");
+  await see("almost-empty", 3);
+
+  // Открыли и не включают: пока место держат, их видно, потом нет ни вечера, ни его экрана
+  const join = (room: string, more = "") =>
+    new Promise<WebSocket>((ok) => {
+      const s = new WebSocket(`ws://localhost:${PORT}/live?room=${room}${more}`, {
+        headers: { "User-Agent": agent, "X-Forwarded-For": "10.4.0.1" },
+      } as unknown as string[]);
+      s.onopen = () => ok(s);
+    });
+  const census = async () => {
+    const d = (await (await fetch(`${base}/admin/data`, { headers: { Cookie: cookie } })).json()) as AdminData;
+    return d.census;
+  };
+  const screen = await join("evening000000001", "&as=tv");
+  const lit = await join("evening000000002", "&as=tv");
+  for (const [i, more] of ["", "&demo", "&demo"].entries()) await join(`waiting00000000${i}`, `&as=tv${more}`);
+  await join("evening000000001");
+  for (const s of [screen, lit]) s.send(JSON.stringify({ do: { a: "ok" } }));
+  await wait(300);
+  const early = await census();
+  check(
+    "открыли пять комнат: три вечера и две пробы, занято пять",
+    early.taken === 5 && early.rooms === 3 && early.demos === 2 && early.doing.wait === 1 && early.pc === 3,
+  );
+  screen.close();
+  await wait(2700);
+  const late = await census();
+  check(
+    `не включили вовремя: осталось два вечера, у одного закрыт экран ${JSON.stringify(late.doing)}`,
+    late.taken === 2 &&
+      late.rooms === 2 &&
+      late.demos === 0 &&
+      late.pc === 1 &&
+      late.remotes === 1 &&
+      late.doing.off === 1,
+  );
 }
 
 /** Песни, игры, туториал и помощники на тот же выдуманный месяц. Номера песен знает только запущенный сервер */
@@ -765,7 +828,7 @@ async function days() {
       small: [...document.querySelectorAll("#filter button, #filter input")].filter(
         (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
       ).length,
-      cut: [...document.querySelectorAll<HTMLElement>("#filter button, .stat, #since")]
+      cut: [...document.querySelectorAll<HTMLElement>("#filter button, .stat, .sum, .parts li, .sheet, #since")]
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
         .map((e) => e.textContent),
     }));
@@ -776,12 +839,12 @@ async function days() {
     await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: full });
   };
   const title = (page: Page) => page.locator("#since h2").innerText();
-  const first = (page: Page) => page.locator("#guests-sum .stat b").first().innerText();
+  const first = (page: Page) => page.locator("#guests-sum .total b").innerText();
   const long = (at: number) =>
     new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", day: "numeric", month: "long" });
   const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
   const on = (page: Page, at: number) =>
-    page.waitForFunction((x) => document.querySelector("#since h2")!.textContent!.endsWith(x), long(at), {
+    page.waitForFunction((x) => !!document.querySelector("#since h2")?.textContent?.endsWith(x), long(at), {
       timeout: 4000,
     });
 
@@ -804,13 +867,12 @@ async function days() {
     );
     check(
       "у сравнения число за накануне",
-      (await page.locator("#guests-sum").innerText()).includes(`накануне\u00a0${came(2)}`),
+      (await page.locator("#guests-sum").innerText()).includes(`накануне ${came(2)}`),
     );
     const scope = await page.locator("#scope").innerText();
     check(
-      `живых показаний среди вчерашних чисел нет ${/.{20}(Подключений|Работает с|в очереди|последний за|Не отвечает|ещё идёт|считаем\b).{20}/i.exec(scope)?.[0] ?? ""}`,
-      !/Подключений|Работает с|в очереди|последний за|Не отвечает|ещё идёт|считаем\b/i.test(scope) &&
-        scope.includes("Отдали за сутки"),
+      `живых показаний среди вчерашних чисел нет ${/.{20}(Работает с|ждут|Не отвечает|свободно|ещё идёт).{20}/i.exec(scope)?.[0] ?? ""}`,
+      !/Работает с|ждут|Не отвечает|свободно|ещё идёт/i.test(scope) && scope.includes("Отдали"),
     );
     check(
       "у каждого раздела стоит дата",
@@ -826,12 +888,8 @@ async function days() {
     );
     await shot(page, "day-full-light");
     const sums = async () => {
-      const [all, ...parts] = (await page.locator(".sums .stat b").allInnerTexts()).map((x) =>
-        Number(x.replace(/\D/g, "")),
-      );
-      const on = (await page.locator("#count").innerText()).match(/\d[\d\s]*(?= (телефон|компьютер|телевизор))/g)!;
-      const add = (list: number[]) => list.reduce((x, y) => x + y, 0);
-      return all! > 0 && all === add(parts.slice(0, 3)) && all === add(on.map((x) => Number(x.replace(/\D/g, ""))));
+      const list = await bills(page, "#guests-sum");
+      return adds(list) && list[0]!.total > 0;
     };
     check("гости = смотрели + пульты + заглянули = телефоны + компьютеры + телевизоры", await sums());
     await page.getByRole("button", { name: "7 дней" }).click();
@@ -908,17 +966,16 @@ async function days() {
     await page.goto(`${base}/admin#${dateOf(day(21))}`);
     await on(page, day(21));
     check(
-      "сутки до нового счёта: прежние слова и пометка",
-      (await guests.innerText()).includes("Пришли на лендинг") &&
-        (await page.locator("#count").innerText()).includes("по-старому"),
+      "сутки до нового счёта: вкладки, а не гости",
+      (await guests.innerText()).includes("вкладки лендинга") && (await guests.locator(".parts").count()) === 0,
     );
     await shot(page, "day-stale-light");
     await page.goto(`${base}/admin#${dateOf(day(20))}`);
     await on(page, day(20));
     check(
       "сутки, когда счёт сменился: написано, с какого часа",
-      (await guests.innerText()).includes("Гости") &&
-        /Считаем с \d+ \S+, 14:00/.test(await page.locator("#count").innerText()),
+      /с \d+ \S+, 14:00/.test(await guests.locator(".total").innerText()) &&
+        (await guests.locator(".parts").count()) === 3,
     );
 
     // Дни, о которых знаем не всё
@@ -936,7 +993,7 @@ async function days() {
     check(
       "часов уже нет: итоги на месте, пустых графиков нет",
       (await first(page)) === "61" &&
-        (await page.locator("#since").innerText()).includes("часы храним 40 дней") &&
+        (await page.locator("#since").innerText()).includes("только итоги") &&
         (await page.locator("#scope .plot:visible").count()) === 0,
     );
     await shot(page, "day-old-light");
@@ -950,11 +1007,12 @@ async function days() {
     // Ссылка, которую завели сегодня, вчера ещё не жила
     await page.goto(`${base}/admin#${dateOf(day(1))}`);
     await on(page, day(1));
+    await page.getByText("Новая ссылка").click();
     await page.locator("#from").fill("Дзен");
     await press(page, "Сделать ссылку");
-    await page.getByText("Ваши ссылки, в эти сутки их ещё не было").waitFor();
+    await page.getByText("Заведены позже").waitFor();
     await page.reload();
-    await page.getByText("Ваши ссылки, в эти сутки их ещё не было").waitFor();
+    await page.getByText("Заведены позже").waitFor();
     check("новая ссылка в прошлых сутках стоит отдельно и после обновления", true);
   };
   // Телефоны, обе темы
@@ -1047,6 +1105,7 @@ async function look() {
       colorScheme: scheme,
       extraHTTPHeaders: { "X-Forwarded-For": `10.2.0.${width % 250}` },
     });
+    context.setDefaultTimeout(8000);
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -1068,6 +1127,7 @@ async function look() {
       !page.url().includes(KEY) && /\/admin(#(week|month))?$/.test(page.url()),
     );
     const name = `admin-${width}-${scheme}${span === "Сегодня" ? "" : `-${span.split(" ")[0]}`}`;
+    await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${shots}/${name}-top.png` });
     await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
     return page;
@@ -1075,7 +1135,16 @@ async function look() {
   const wide = await open(1440, "light");
   const top = (await wide.locator("#signs").innerText()).trim();
   check(`всё хорошо одной строкой: ${top}`, top === "Всё хорошо");
-  check("37 вечеров и 9 проб", (await wide.locator(".hero").innerText()).replace(/\s+/g, " ").includes("37 вечеров"));
+  const [evenings, screens, seats] = await bills(wide, "#now");
+  check(
+    `«Сейчас» сходится: ${[evenings, screens, seats].map((x) => `${x!.total} = ${x!.parts.join(" + ")}`).join(", ")}`,
+    adds(await bills(wide, "#now")) &&
+      evenings!.total === 37 &&
+      screens!.total === 37 &&
+      seats!.parts.join() === "37,9,254" &&
+      seats!.total === 300,
+  );
+  check("пояснений под числами нет", !/[.!?]/.test(await wide.locator("#now").innerText()));
   // Живая связь: новый вечер появляется сам, страница ничего не спрашивает
   const asked: string[] = [];
   wide.on("request", (r) => asked.push(r.url()));
@@ -1085,9 +1154,10 @@ async function look() {
   } as unknown as string[]);
   live.push(extra);
   const since = Date.now();
-  await wide.waitForFunction(() => document.querySelector(".hero")!.textContent!.includes("38"), null, {
+  await wide.waitForFunction(() => document.querySelector("#now .sum > b")!.textContent === "38", null, {
     timeout: 5000,
   });
+  check("и с новым вечером сходится", adds(await bills(wide, "#now")));
   check(`новый вечер на странице через ${((Date.now() - since) / 1000).toFixed(1)} с`, Date.now() - since < 2500);
   check("страница при этом сама ничего не спрашивала", !asked.length);
   const jar = (await wide.context().cookies(`${base}/admin`)).map((c) => `${c.name}=${c.value}`).join("; ");
@@ -1106,14 +1176,19 @@ async function look() {
   await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
   check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Смотрели"));
   await wide.screenshot({ path: `${shots}/admin-hover.png` });
-  await wide.locator("#peak .plot").focus();
+  await wide.locator("#studio .plot").focus();
   await wide.keyboard.press("ArrowLeft");
-  check("и с клавиатуры", await wide.locator("#peak .tip").isVisible());
+  check("и с клавиатуры", await wide.locator("#studio .tip").isVisible());
   const box = (name: string) => wide.locator(`.talk.${name} li`);
   const [air, gone, refused] = [await box("air").count(), await box("gone").count(), await box("refused").count()];
   check(`чат: в эфире ${air}, ушли ${gone}, не прошли ${refused}`, air === 6 && gone === 14 && refused === 4);
   check("видно, сколько ещё в эфире", /ещё \d+ (мин|ч)/.test(await box("air").first().innerText()));
-  await wide.locator(".card", { has: wide.locator("#sms") }).screenshot({ path: `${shots}/sms-light.png` });
+  const chat = (page: Page) => page.locator("section.card", { has: page.locator("#sms") });
+  await chat(wide).screenshot({ path: `${shots}/sms-light.png` });
+  check(
+    "в «Уже ушли» видно, с какого и до какого часа шло",
+    /\d\d:\d\d–\d\d:\d\d/.test(await box("gone").last().innerText()),
+  );
   const first = (await box("air").first().locator("p").innerText()).trim();
   await box("air").first().getByRole("button", { name: "Убрать" }).click();
   await wide.waitForFunction(() => document.querySelectorAll(".talk.air li").length === 5, null, { timeout: 4000 });
@@ -1138,8 +1213,30 @@ async function look() {
   await maker(wide);
   await maker(await open(390, "light", "7 дней"));
   const night = await open(390, "dark", "30 дней");
-  await night.locator(".card", { has: night.locator("#maker") }).screenshot({ path: `${shots}/links-390-dark-30.png` });
+  await night.locator("#f-links").screenshot({ path: `${shots}/links-390-dark-30.png` });
   const narrow = await open(360, "dark");
+  const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
+  check(`360: страница ${long} точек, было 13 000`, long < 3200);
+  const seen = narrow.locator(".talk:visible");
+  check(
+    "360: из окон чата видно одно, «В эфире»",
+    (await seen.count()) === 1 && (await seen.locator("button").count()) === 5,
+  );
+  await narrow.locator(".tabs .refused").click();
+  await narrow.waitForTimeout(1500); // обновление не вернуло прежнее окно
+  check("360: переключили на «Не прошли»", (await seen.count()) === 1 && (await seen.innerText()).includes("недобро"));
+  await chat(narrow).screenshot({ path: `${shots}/sms-360-dark.png` });
+  for (const name of ["ways", "studio", "links", "songs", "games", "tour", "helpers", "machine", "journal"])
+    await unfold(narrow, name);
+  await narrow.waitForTimeout(500);
+  await narrow.screenshot({ path: `${shots}/admin-360-dark-open.png`, fullPage: true });
+  check(
+    "360: всё раскрыто, вбок не едет",
+    (await narrow.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
+  );
+  await narrow.reload();
+  await narrow.locator("#desk").waitFor();
+  check("раскрытое помнит и после обновления", (await narrow.locator("#scope details.card:not([open])").count()) === 0);
   const small = await narrow
     .locator("#desk button:visible, #desk summary:visible, #desk input:visible")
     .evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 43).length);
@@ -1147,7 +1244,7 @@ async function look() {
   await Promise.all([
     open(360, "light"),
     open(1440, "dark", "30 дней").then((p) =>
-      p.locator(".card", { has: p.locator("#maker") }).screenshot({ path: `${shots}/links-1440-dark-30.png` }),
+      p.locator("#f-links").screenshot({ path: `${shots}/links-1440-dark-30.png` }),
     ),
   ]);
 

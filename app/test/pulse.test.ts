@@ -201,13 +201,25 @@ describe("наблюдатель за эфиром", () => {
     expect(all("way:")).toBeGreaterThan(before);
   });
 
-  it("перепись: пробы отдельно, пустые комнаты не вечера", () => {
+  it("перепись сходится: вечера и пробы это занятые места, занятия это вечера", () => {
     const x = census([
-      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, here: 4, heard: true },
-      { demo: false, doing: "wait", screens: [], remotes: 0, here: 0, heard: false },
-      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, here: 2, heard: true },
+      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, heard: true },
+      { demo: false, doing: "wait", screens: ["phone"], remotes: 0, heard: false },
+      { demo: false, doing: "pause", screens: [], remotes: 1, heard: false },
+      { demo: false, doing: "wait", screens: [], remotes: 0, heard: false },
+      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, heard: true },
     ]);
-    expect(x).toMatchObject({ rooms: 1, demos: 1, empty: 1, tv: 1, pc: 1, phone: 0, remotes: 2, doing: { clip: 1 } });
+    expect(x).toEqual({
+      taken: 5,
+      rooms: 4,
+      demos: 1,
+      tv: 1,
+      pc: 1,
+      phone: 1,
+      remotes: 3,
+      doing: { clip: 1, wait: 1, off: 2 },
+    });
+    expect(Object.values(x.doing).reduce((a, b) => a + b)).toBe(x.rooms);
   });
 });
 

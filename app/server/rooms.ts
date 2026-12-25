@@ -22,7 +22,7 @@ import type { Owner } from "./admin.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
-import { type Door, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
+import { type Door, holds, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -241,8 +241,14 @@ export class Rooms {
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
-    const all = await Promise.all([...this.rooms.values()].map((x) => x.catch(() => null)));
-    return { ...census(all.flatMap((x) => (x ? [x.glance()] : []))), taken: seats(this.seating(), "").taken };
+    const all = await Promise.all(
+      [...this.rooms].map(async ([id, x]) => {
+        const room = await x.catch(() => null);
+        const door = this.doors.get(id);
+        return room && door && holds({ ...door, on: room.lit }) ? [room.glance()] : [];
+      }),
+    );
+    return census(all.flat());
   }
   /** Раз в минуту: кто слушал эфир */
   async minute() {
@@ -391,7 +397,7 @@ class Room {
     const doing = !on ? "wait" : paused ? "pause" : mode;
     // На /m пульт в том же телефоне, что и эфир: вторым устройством его не считаем
     const remotes = all.filter((c) => !c.tv && !c.solo).length;
-    return { demo: !this.known, doing, screens, remotes, here: all.length, heard: on && !paused };
+    return { demo: !this.known, doing, screens, remotes, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */
   minute() {

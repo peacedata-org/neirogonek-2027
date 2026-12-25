@@ -9,6 +9,8 @@ export type LinkShelf = { links(): Link[]; keepLink(link: Link): void; dropLink(
 const LINKS = 200;
 /** Столько разных чужих меток за сутки. Дальше кто-то балуется: лишние идут одной строкой */
 const STRANGERS = 30;
+/** Столько чужих меток отдаём построчно, остальные одной строкой */
+const SHOWN = 30;
 
 /** «tag:open:hello|vk|social|» на шаг и метку */
 export function split(name: string) {
@@ -94,11 +96,13 @@ export class Tags {
       .filter((x) => x.sum.some(Boolean));
     const weight = (x: { sum: number[] }) => x.sum.reduce((a, b) => a + b, 0);
     strangers.sort((a, b) => weight(b) - weight(a) || (a.tag < b.tag ? -1 : 1));
+    const rest = strangers.splice(SHOWN);
     return {
       starts,
       own: this.all().map((x) => ({ ...line(x.tag), name: x.name, at: x.at })),
-      others: strangers.slice(0, 30),
-      hidden: Math.max(0, strangers.length - 30),
+      others: strangers,
+      hidden: rest.length,
+      tail: STEPS.map((_, i) => rest.reduce((s, x) => s + x.sum[i]!, 0)),
     };
   }
 }

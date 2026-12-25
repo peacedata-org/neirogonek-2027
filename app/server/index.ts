@@ -124,7 +124,6 @@ const admin = new Admin(process.env.ADMIN_KEY, {
   songs: list,
   page: `${DIST}/admin.html`,
   started: Date.now(),
-  sockets: () => connected,
 });
 
 /** Лендинг на главной, эфир для компьютера и для телевизора, пульт, весь вечер на одном телефоне.

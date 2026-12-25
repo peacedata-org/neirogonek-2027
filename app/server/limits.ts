@@ -65,12 +65,14 @@ export const STUDIO = {
 };
 /** Вечер у дверей: чей, когда открыт и включили ли эфир */
 export type Door = { who: string; at: number; on: boolean };
+/** Держит ли вечер место: начатый всегда, не начатый первые десять минут */
+export const holds = (d: Door, now = Date.now()) => d.on || now - d.at < STUDIO.idle;
 export function seats(doors: Iterable<Door>, who: string, now = Date.now()) {
   let [taken, unlit] = [0, 0];
   for (const d of doors) {
-    const fresh = !d.on && now - d.at < STUDIO.idle;
-    if (d.on || fresh) taken++;
-    if (fresh && d.who === who) unlit++;
+    if (!holds(d, now)) continue;
+    taken++;
+    if (!d.on && d.who === who) unlit++;
   }
   return { taken, unlit };
 }

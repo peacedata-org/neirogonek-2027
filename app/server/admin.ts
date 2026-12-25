@@ -62,7 +62,6 @@ type World = {
   page: string;
   started: number;
   crashed: boolean;
-  sockets: () => number;
 };
 
 export class Admin {
@@ -314,7 +313,6 @@ export class Admin {
       signs: this.vitals(census),
       census,
       limit: STUDIO.evenings,
-      sockets: this.world.sockets(),
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },
       brain: { ...p.brain, awake: brain.awake },

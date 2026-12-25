@@ -108,7 +108,8 @@ export class SmsChat {
 
   // Хозяину
 
-  /** Три окна, новые сверху: что на экранах сейчас, что уже ушло и что не пропустил модератор */
+  /** Три окна, новые сверху: что на экранах сейчас, что уже ушло и что не пропустил модератор.
+   *  У ушедшего без пометки просто кончилось время */
   report(): AdminData["sms"] {
     const now = this.now();
     const fresh = (x: Kept) => x.why === null && now - x.at < FRESH;
@@ -127,11 +128,12 @@ export class SmsChat {
       air: show([...air], () => ""),
       gone: show(
         this.list.filter((x) => passed(x) && !air.has(x)),
-        (x) => (x.why ? "убрали вы" : fresh(x) ? "вытеснили новые" : "своё отходило"),
+        (x) => (x.why ? "убрали вы" : fresh(x) ? "вытеснили новые" : ""),
       ),
       refused: show(
         this.list.filter((x) => !passed(x)),
-        (x) => (x.why! in WHY ? WHY[x.why as Why] : x.why!),
+        // Гостю ещё и советуем, как быть, хозяину хватит причины
+        (x) => (x.why! in WHY ? WHY[x.why as Why] : x.why!).split(".")[0]!,
       ),
     };
   }

@@ -212,51 +212,77 @@ header h1 {
   padding: 16px;
   min-width: 0;
 }
+/* Чек: итог, под ним слагаемые */
 #now {
   display: grid;
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
 }
-.hero p:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 20px;
-}
-.hero b {
-  font-size: 60px;
-  line-height: 1;
-}
-.hero p:last-child {
+.sum h3 {
   color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
 }
-.meter,
+.sum > b,
+.total b {
+  display: block;
+  font-size: 38px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.parts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.3;
+}
+.parts b {
+  font-variant-numeric: tabular-nums;
+}
+.parts .nil b,
+.sheet .nil {
+  color: var(--dim);
+  font-weight: 400;
+}
+/* «Из них»: уже посчитано строкой выше */
+.parts .under {
+  padding: 0 0 5px 14px;
+  border: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.parts .under b {
+  font-weight: 400;
+}
+.parts .warn b {
+  color: var(--warn);
+}
+.parts .bad b {
+  color: var(--bad);
+}
 .bar {
   height: 8px;
   border-radius: 8px;
   background: var(--track);
   overflow: hidden;
 }
-.meter {
-  margin: 12px 0 8px;
-}
-.meter i,
 .bar i {
   display: block;
   height: 100%;
   background: var(--s1);
   border-radius: 0 4px 4px 0;
 }
-.meter.warn i {
-  background: #fbb315;
-}
-.meter.bad i {
-  background: #dc3c3d;
-}
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
   align-items: start;
+}
+.stats.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .stat {
   display: grid;
@@ -270,18 +296,6 @@ header h1 {
   white-space: nowrap;
   font-size: 26px;
   line-height: 1.2;
-}
-/* Гости = смотрели + пульты + заглянули */
-.sums .stat:nth-child(-n + 4) b::before {
-  color: var(--dim);
-  font-weight: 400;
-}
-.sums .stat:nth-child(2) b::before {
-  content: "= ";
-}
-.sums .stat:nth-child(3) b::before,
-.sums .stat:nth-child(4) b::before {
-  content: "+ ";
 }
 .stat.warn b {
   color: var(--warn);
@@ -402,76 +416,118 @@ header h1 {
 .card > div {
   align-content: start;
 }
-.card > .none {
-  margin: -8px 0 14px;
-}
-#ways,
 #helpers,
 #tour,
 #games,
 #guests,
-#peak {
+#studio {
   display: grid;
   gap: 18px;
 }
-#count {
+#guests-sum {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  align-items: start;
+}
+.total + .parts {
+  grid-row: span 2;
+}
+.total {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.total b {
+  font-size: 46px;
+}
+.total span {
   color: var(--dim);
+}
+/* Таблица из одних чисел */
+.sheet {
+  font-size: 16px;
+}
+/* Числа стоят ровно друг под другом, ширина от подписей не зависит */
+.sheet {
+  table-layout: fixed;
+}
+.sheet th:first-child {
+  width: 52%;
+}
+.five th:first-child {
+  width: 28%;
+}
+.five th:last-child {
+  width: 21%;
+}
+.sheet th,
+.sheet td {
+  padding: 7px 0 7px 10px;
+}
+.sheet th:first-child {
+  padding-left: 0;
+}
+.five tr > :not(:first-child) {
+  padding-left: 0;
+}
+.sheet tr:last-child > * {
+  border-bottom: 0;
+}
+.sheet tr:not(:first-child) th {
+  font-weight: 400;
+  line-height: 1.25;
+}
+.sheet tr:first-child th {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.sheet td:nth-child(2) {
+  font-weight: 700;
+}
+.sheet em {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+/* Раздел сворачивается, у свёрнутого видно главное число */
+details.card > summary {
+  gap: 0 10px;
+  min-height: 44px;
+  margin: -10px 0;
+}
+details.card > summary::before {
+  order: 3;
+  flex: none;
+  margin: -4px 4px 0 6px;
+  transform: rotate(45deg);
+}
+details.card[open] > summary::before {
+  margin-top: 6px;
+  transform: rotate(-135deg);
+}
+details.card > summary h2 {
+  margin: 0;
+}
+.key {
+  margin-left: auto;
+  text-align: right;
   font-size: 14px;
 }
-.way {
-  display: grid;
-  align-content: start;
-  gap: 10px;
+.key.warn {
+  color: var(--warn);
 }
-.way .rows li {
-  grid-template-columns: minmax(0, 9.5em) minmax(24px, 1fr) minmax(2.6em, auto) 3em;
+.key.bad {
+  color: var(--bad);
 }
-.way .rows small {
-  grid-column: 4;
-  grid-row: 1;
-  text-align: right;
+[open] > summary > .key {
+  visibility: hidden;
 }
-.way .shares li {
-  grid-template-columns: minmax(0, 9.5em) minmax(24px, 1fr) 3em;
-}
-.keen {
-  margin-top: 14px;
-}
-/* Чем заняты: коротких строк много, полоска под названием */
-#now .rows li {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-}
-#now .rows b {
-  grid-column: 2;
-}
-#now .rows .bar {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  height: 8px;
-}
-@media (max-width: 759px) {
-  .way .rows li {
-    grid-template-columns: minmax(0, 1fr) auto 3em;
-    gap: 4px 12px;
-  }
-  .way .rows b {
-    grid-column: 2;
-  }
-  .way .rows small {
-    grid-column: 3;
-  }
-  .way .rows .bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    height: 10px;
-  }
-  .way .shares li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  #ready .looks button {
-    font-size: 12px;
-  }
+details.card > summary + * {
+  margin-top: 22px;
 }
 .part {
   border-top: 1px solid var(--line);
@@ -500,13 +556,24 @@ summary::before {
 .part > summary {
   font-weight: 700;
 }
+.part > summary b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
 .part > .rows,
 .part > .none {
   padding: 4px 0 18px;
 }
-.chart summary {
-  color: var(--dim);
-  font-size: 14px;
+/* Те же числа для чтения вслух, глазам хватает подсказки на графике */
+.aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.chart {
+  position: relative;
 }
 .scroll {
   max-height: 260px;
@@ -746,23 +813,33 @@ td:first-child {
 #ready .acts span {
   margin-right: 4px;
 }
-/* Площадки рядом и общий путь */
+/* Новая ссылка: форма под кнопкой */
+#new > summary {
+  width: fit-content;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+#new > summary::before {
+  display: none;
+}
+#new[open] > summary {
+  margin-bottom: 14px;
+}
+#oops {
+  margin-top: 10px;
+}
 #compare {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  margin-top: 28px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
 }
 #compare:empty {
   display: none;
 }
-#compare section {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-#compare .legend {
-  margin: 0;
+#compare .part > div {
+  padding: 4px 0 8px;
 }
 .places {
   display: grid;
@@ -804,25 +881,18 @@ td:first-child {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin-top: 32px;
+  margin-top: 18px;
 }
 #links h3:not(:first-child) {
   margin-top: 20px;
 }
-.blank {
-  padding: 28px 20px;
-  border: 1px dashed var(--axis);
-  border-radius: 14px;
-  color: var(--dim);
-  text-align: center;
-}
 .link {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px auto;
-  grid-template-areas: "who days acts" "path path path" "more more more";
-  gap: 8px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "who acts" "path path" "more more";
+  gap: 4px 12px;
   align-items: center;
-  padding: 14px 0;
+  padding: 8px 0 12px;
   border-top: 1px solid var(--line);
 }
 .chosen {
@@ -832,7 +902,17 @@ td:first-child {
   background: var(--bg);
 }
 .heads {
+  padding: 0 0 4px;
+  border: 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.heads > :not(.path),
+.link .days {
   display: none;
+}
+.plain .path {
+  grid-area: path;
 }
 .who {
   grid-area: who;
@@ -848,10 +928,6 @@ td:first-child {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-}
-.cell > span {
-  color: var(--dim);
-  font-size: 13px;
 }
 .cell p {
   display: flex;
@@ -929,30 +1005,14 @@ div.more table {
   max-width: 620px;
   font-size: 13px;
 }
-#how {
-  margin-top: 12px;
-  color: var(--dim);
-  font-size: 14px;
-}
-#how p {
-  max-width: 76ch;
-  margin-bottom: 10px;
+div.more td {
+  white-space: nowrap;
 }
 #links ~ .tip span {
   white-space: nowrap;
 }
-section.card {
+.card {
   position: relative;
-}
-.helper {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-}
-.helper p {
-  grid-column: 1 / -1;
-  color: var(--dim);
-  font-size: 14px;
 }
 em {
   font-style: normal;
@@ -1000,6 +1060,9 @@ em {
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
+#every {
+  margin-top: 8px;
+}
 .log .from {
   font-size: 14px;
 }
@@ -1007,6 +1070,61 @@ em {
 .log small {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
+}
+@media (max-width: 759px) {
+  #now,
+  #guests-sum {
+    column-gap: 16px;
+  }
+  .parts li {
+    gap: 4px;
+    font-size: 15px;
+  }
+  .sheet {
+    font-size: 15px;
+  }
+  .stat b {
+    font-size: 22px;
+  }
+  #scope {
+    gap: 8px;
+  }
+  /* Срок написан чуть выше, а место нужно числу */
+  details.card:not([open]) h2::after {
+    display: none;
+  }
+  /* Длинные названия ломались бы на четыре строки: полоска уходит под них */
+  .rows li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .rows b {
+    grid-column: 2;
+  }
+  .rows .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 6px;
+  }
+  #ready .looks button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 340px) {
+  .tabs button {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+  .tabs i {
+    margin-left: 4px;
+  }
+  .parts li,
+  .sheet {
+    font-size: 13.5px;
+  }
+  .sheet tr:first-child th {
+    font-size: 12px;
+  }
 }
 @media (min-width: 760px) {
   main {
@@ -1016,14 +1134,23 @@ em {
   .card {
     padding: 22px;
   }
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   #now {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 28px 48px;
   }
-  #now .rows {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 14px 28px;
+  #guests-sum {
+    grid-template-columns: 180px repeat(3, minmax(0, 1fr));
+    gap: 28px 48px;
+  }
+  .total {
+    grid-column: auto;
+    flex-direction: column;
+  }
+  .total + .parts {
+    grid-row: auto;
   }
   #scope {
     grid-template-columns: 1fr 1fr;
@@ -1032,19 +1159,8 @@ em {
   .wide {
     grid-column: 1 / -1;
   }
-  #now .stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  #machine .stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .tall {
-    grid-row: span 2;
-  }
-  #ways {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 36px;
-    align-items: start;
+  #scope details.card:not([open]) {
+    align-self: start;
   }
   #machine-plots {
     grid-template-columns: 1fr 1fr;
@@ -1092,9 +1208,8 @@ em {
   .looks {
     grid-template-columns: repeat(3, 132px);
   }
-  #compare {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 28px 56px;
+  .places {
+    max-width: 640px;
   }
 }
 @media (min-width: 1000px) {
@@ -1111,100 +1226,161 @@ em {
     gap: 24px;
   }
   .heads {
-    display: grid;
     padding: 0 0 4px;
-    border: 0;
-    color: var(--dim);
-    font-size: 14px;
+  }
+  .heads > :not(.path) {
+    display: block;
+  }
+  .link .days {
+    display: block;
   }
   .heads .path {
     grid-area: auto;
   }
-  .cell > span {
-    display: none;
-  }
 }
 @media (forced-colors: active) {
-  .bar i,
-  .meter i {
+  .bar i {
     background: Highlight;
   }
 }
 /* СМС-чат */
-#sms .turn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-bottom: 14px;
+#sms {
+  position: relative;
 }
-.talks {
+/* Включён ли чат, стоит в одной строке с названием */
+.turn {
+  position: absolute;
+  top: -45px;
+  right: -14px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+.turn span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--axis);
+}
+.turn.on span::before {
+  background: #1f9d55;
+}
+.tabs {
   display: grid;
-  gap: 14px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+}
+.tabs button {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: none;
+  color: var(--dim);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tabs i,
+.talk h3 i {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 700;
+}
+.tabs [aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+}
+.tabs .air[aria-pressed="true"],
+.talk.air {
+  background: var(--good-bg);
+}
+.tabs .air,
+.talk.air h3 {
+  color: var(--good);
 }
 .talk {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: none;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: 0 0 12px 12px;
   background: var(--bg);
   overflow: hidden;
 }
+.talk.picked {
+  display: block;
+}
 .talk h3 {
-  margin: 0;
-  padding: 10px 14px;
-  background: var(--line);
-}
-.talk.air h3 {
-  background: var(--good-bg);
-  color: var(--good);
-}
-.talk.refused h3 {
-  background: var(--bad-bg);
-  color: var(--bad);
-}
-.talk h3 i {
-  font-style: normal;
-  font-weight: 400;
+  display: none;
+  padding: 12px 14px 0;
 }
 .talk ol {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  max-height: 380px;
-  margin: 0;
-  padding: 12px;
+  max-height: 300px;
+  padding: 10px;
   overflow-y: auto;
-  list-style: none;
 }
 .talk .none {
   padding: 14px;
 }
 .talk li {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 10px;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: 4px 14px 14px 14px;
-  background: var(--card);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: baseline;
+  padding: 7px 4px;
 }
-.talk.gone li {
-  opacity: 0.72;
+.talk li + li {
+  border-top: 1px solid var(--line);
 }
 .talk li b {
-  grid-column: 1 / -1;
   font-size: 14px;
 }
 .talk li p {
-  grid-column: 1 / -1;
+  grid-column: 1 / 3;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.talk li small {
+/* В эфире: облака, как на экране. Ушедшее просто строками */
+.talk.air ol {
+  display: grid;
+  gap: 6px;
+}
+.talk.air li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 7px 4px 7px 12px;
+  border: 0;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--card);
+}
+.talk.air li button {
+  grid-area: 1 / 3 / 3;
+  align-self: center;
+  padding: 0 10px;
+}
+.talk.air small {
+  color: var(--good);
+}
+.talk.gone p {
   color: var(--dim);
+}
+.talk.refused small {
+  color: var(--bad);
 }
 @media (min-width: 900px) {
   .talks {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .tabs {
+    display: none;
+  }
+  .talk,
+  .talk h3 {
+    display: block;
+  }
+  .talk {
+    border-radius: 12px;
   }
 }
