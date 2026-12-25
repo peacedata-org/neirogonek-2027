@@ -50,7 +50,7 @@ def download(i):
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}  # без прокси
     try:
         r = subprocess.run(["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings", "--no-playlist", "--js-runtimes", "node",
-            "-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480]", "--merge-output-format", "mp4", "--ppa", "Merger:-movflags +faststart",
+            "-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480]", "--merge-output-format", "mp4", "--ppa", "Merger:-movie_timescale 1000 -movflags +faststart",
             "-o", str(tmp / "clip.%(ext)s"), "--", f"https://www.youtube.com/watch?v={i}"], env=env, capture_output=True, text=True, timeout=240)
         if r.returncode or not (tmp / "clip.mp4").exists(): return (r.stderr.strip() or "нет файла")[-300:]
         os.replace(tmp / "clip.mp4", CLIPS / f"{i}.mp4")

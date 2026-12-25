@@ -113,7 +113,7 @@ await sh([
   ...["-vf", `scale=-2:'min(${HEAD},ih)',fps=25,format=yuv420p,fade=t=out:st=${fade}:d=1.5`],
   ..."-c:v libx264 -preset medium -profile:v main -level 3.1 -crf 23 -maxrate 900k -bufsize 1800k -g 50 -sc_threshold 0".split(" "),
   ...["-af", `aresample=async=1:first_pts=0,afade=t=out:st=${fade}:d=1.5`],
-  ..."-c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart".split(" "),
+  ..."-c:a aac -b:a 128k -ar 48000 -ac 2 -movie_timescale 1000 -movflags +faststart".split(" "),
   ready,
 ]);
 const now = await probe(ready);

@@ -23,6 +23,8 @@ DATA = ROOT / "data"
 OUT = DATA / "kino/out"
 LONGEST = 22
 LOUD = -16  # LUFS, как у песен: TARGET в app/server/songs.ts
+# Мельче не надо: с мелкой шкалой нового ffmpeg Firefox держит первый кадр, если картинка началась позже звука
+SCALE = ["-movie_timescale", "1000"]
 LOAD = ["uvx", "--with", "yt-dlp[default]", "yt-dlp", "--proxy", "", "-q", "--no-warnings", "--no-playlist"]
 LOAD += ["--js-runtimes", "node", "--force-keyframes-at-cuts", "--merge-output-format", "mp4"]
 LOAD += ["-f", "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/b[height<=480]/bv*[height<=720]+ba/b"]
@@ -68,7 +70,7 @@ def cut(film, source, start, length):
         video = f"{crop}scale='min(854,2*trunc(iw*sar/2))':-2,scale=-2:'min(480,ih)',setsar=1,fps=25,format=yuv420p"
         sound = f"loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.3,afade=t=out:st={max(0, length - 1)}:d=1"
         args = ["-c:v", "libx264", "-profile:v", "main", "-preset", "slow", "-crf", "22", "-maxrate", "1100k", "-bufsize", "2200k"]
-        args += ["-g", "50", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", "-map_metadata", "-1"]
+        args += ["-g", "50", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", *SCALE, "-movflags", "+faststart", "-map_metadata", "-1"]
         run("ffmpeg", "-y", "-ss", start, "-t", length, "-i", raw, "-vf", video, "-af", sound, *args, target)
     sheet = OUT / f"{name(film)}.jpg"
     run("ffmpeg", "-y", "-i", target, "-vf", f"fps=6/{length},scale=426:-2,tile=3x2", "-frames:v", "1", sheet)
@@ -88,7 +90,7 @@ def level(file, target):
             break
         fixed = target.with_suffix(".tmp.mp4")
         sound = f"volume={off:.2f}dB,alimiter=limit=0.84:level=false:attack=2:release=60"
-        run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", fixed)
+        run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", "48000", *SCALE, "-movflags", "+faststart", fixed)
         fixed.replace(target)
 
 

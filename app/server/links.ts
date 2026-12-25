@@ -285,7 +285,8 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
   // Три часа звука сервер пережимал бы несколько минут, а он почти всегда уже AAC
   if (long && streams.some((s) => s.codec_name === "aac")) copy.push("-c:a", "copy");
   else copy.push("-c:a", "aac", "-b:a", "128k");
-  copy.push("-movflags", "+faststart", file);
+  // Шкала 1000: с мелкой шкалой нового ffmpeg Firefox держит первый кадр, если картинка началась позже звука
+  copy.push("-movie_timescale", "1000", "-movflags", "+faststart", file);
   await tool(long ? TIMES.longRemux : TIMES.remux, signal, "ffmpeg", "-loglevel", "error", "-y", ...copy);
   await fixKeyframes(file, signal);
   const subs = readdirSync(folder)

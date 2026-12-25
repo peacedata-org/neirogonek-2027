@@ -53,7 +53,7 @@ def level(source, out):
         ready = sound * np.interp(np.arange(len(sound)), points, 10 ** (db / 20))[:, None].astype("f4")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-i", source,
                         "-map", "1:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", "alimiter=limit=0.84:level=false:latency=true",
-                        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], input=ready.tobytes(), check=True)
+                        "-c:a", "aac", "-b:a", "160k", "-movie_timescale", "1000", "-movflags", "+faststart", out], input=ready.tobytes(), check=True)
         after, peak, now = measure(out)
         if abs(after - TARGET) < 0.3:
             break
