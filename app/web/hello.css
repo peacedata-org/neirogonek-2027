@@ -1439,6 +1439,141 @@ article.open .lid svg {
   }
 }
 /* Как включить */
+/* Вся программа: газетный разворот на скатерти, пометки ручкой. Справа вверху живёт маленький телевизор */
+.paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 25vw, 390px);
+  gap: clamp(20px, 2.6vw, 44px);
+  padding-top: clamp(40px, 5vw, 84px);
+  padding-bottom: clamp(48px, 6vw, 100px);
+  background: #a81a2a;
+}
+.sheet {
+  padding: clamp(22px, 3vw, 46px) clamp(18px, 2.8vw, 44px) clamp(28px, 3.4vw, 52px);
+  background: #fbf4e2;
+  color: var(--ink);
+  rotate: -0.7deg;
+  /* Край оторван от газеты */
+  clip-path: polygon(0 0, 100% 0.4%, 99.6% 34%, 100% 71%, 99.4% 99.2%, 78% 99.7%, 52% 99.1%, 27% 100%, 0.3% 99.4%);
+}
+.sheet h2 {
+  font:
+    400 clamp(31px, calc((100vw - var(--side)) * 0.047), 78px) / 1.02 "Dela",
+    sans-serif;
+}
+.sheet header p {
+  margin-top: 8px;
+  font-size: clamp(17px, 1.4vw, 21px);
+}
+.cols {
+  margin-top: clamp(20px, 2.4vw, 36px);
+  columns: 3 235px;
+  column-gap: clamp(22px, 2.4vw, 40px);
+}
+.cols > div {
+  break-inside: avoid;
+  padding-bottom: 22px;
+}
+.sheet h3 {
+  padding: 5px 12px 6px;
+  background: var(--ink);
+  color: #fbf4e2;
+  font-size: 20px;
+}
+.sheet ul {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sheet li {
+  font-size: 17px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+/* Обводка ручкой не раздвигает строки */
+.pen {
+  position: relative;
+  white-space: nowrap;
+}
+.pen svg {
+  position: absolute;
+  left: -9px;
+  top: -6px;
+  width: calc(100% + 18px);
+  max-width: none;
+  height: calc(100% + 13px);
+  fill: none;
+  stroke: #d8283c;
+  stroke-width: 2.6;
+  overflow: visible;
+}
+.pen path {
+  vector-effect: non-scaling-stroke;
+}
+.sheet em {
+  display: inline-block;
+  color: #d8283c;
+  font:
+    700 25px/0.9 "Caveat",
+    cursive;
+  rotate: -3deg;
+}
+/* Едет вместе с маленьким телевизором, прямо под ним */
+.mama {
+  position: sticky;
+  top: calc(clamp(200px, 25vw, 390px) * 0.72 + 40px);
+  align-self: start;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin-top: clamp(150px, 17vw, 250px);
+  text-align: center;
+  text-wrap: balance;
+  font:
+    700 clamp(27px, 2.3vw, 38px) / 1.05 "Caveat",
+    cursive;
+}
+.mama svg {
+  width: min(62%, 210px);
+  border-radius: 50%;
+}
+@media (max-width: 1100px) {
+  .paper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mama {
+    position: static;
+    grid-template-columns: 92px auto;
+    align-items: center;
+    margin-top: 0;
+    justify-content: start;
+    text-align: left;
+  }
+  .mama svg {
+    width: 92px;
+  }
+}
+/* На телефоне заметки идут подряд, плотной колонкой */
+@media (max-width: 560px) {
+  .paper {
+    padding-inline: 10px;
+  }
+  .sheet ul {
+    display: block;
+  }
+  .sheet li {
+    display: inline;
+    line-height: 1.42;
+  }
+  .sheet li::after {
+    content: ". ";
+  }
+  .sheet li:has(em)::after {
+    content: " ";
+  }
+}
 /* Комната: шаги это сами вещи, телевизор, телефон и пульт */
 .how {
   position: relative;

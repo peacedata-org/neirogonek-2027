@@ -88,6 +88,19 @@ await Promise.all(
         `${name}: его можно убрать, и мы на месте`,
         !(await page.locator(".set.small").count()) && new URL(page.url()).pathname === "/",
       );
+      const sheet = page.locator("#all .sheet");
+      const paper = (await sheet.boundingBox())!;
+      check(
+        `${name}: вся программа, шесть рубрик, список целиком в газете`,
+        (await sheet.locator("h3").count()) === 6 &&
+          (await sheet.locator("li").count()) > 30 &&
+          (await sheet
+            .locator("li")
+            .evaluateAll(
+              (all, right) => all.every((e) => e.getBoundingClientRect().right <= right),
+              paper.x + paper.width,
+            )),
+      );
       const rows = page.locator("#program article");
       const second = rows.nth(1).locator("button").first();
       await second.scrollIntoViewIfNeeded();
