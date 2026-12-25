@@ -16,6 +16,8 @@ type Tv = {
   freeze: (on: boolean) => void;
   master: () => number;
   skip: () => boolean;
+  trouble: () => string;
+  again: (sure: boolean) => boolean;
 };
 /** Чем пульт управляет напрямую: сообщением нельзя, iPhone разрешает звук только внутри самого нажатия */
 export type Screen = {
@@ -27,6 +29,8 @@ export type Screen = {
   skip: () => boolean;
   /** Песня должна идти, но стоит: браузер не дал звук, позвонили, вынули наушники */
   stuck: () => boolean;
+  /** Клипы не открываются: что сказать. Пусто: всё идёт */
+  trouble: () => string;
   /** Громкость меняют только кнопки телефона */
   fixed: boolean;
   /** Песня сейчас без звука на самом деле, а не по расчёту эфира */
@@ -96,7 +100,7 @@ function pinVolume(quiet: (e: HTMLMediaElement, volume: number) => boolean) {
   return true;
 }
 
-export function mount({ tv, video, voice, state, run, unblock, freeze, master, skip }: Tv) {
+export function mount({ tv, video, voice, state, run, unblock, freeze, master, skip, trouble, again }: Tv) {
   document.body.classList.add("solo");
   const fixed = pinVolume((e, volume) => {
     if (e !== video) return volume < 0.01;
@@ -194,7 +198,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
         if (!state()?.on) video.pause();
       }
       unblock();
-      run();
+      if (!again(true)) run();
     },
     away(on) {
       freeze(on);
@@ -203,7 +207,8 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
     },
     skip,
     playing: () => !video.paused && video.currentTime > 0,
-    stuck: () => still >= 2.5,
+    stuck: () => still >= 2.5 || (!!trouble() && !!state()?.on),
+    trouble,
   };
   Object.assign(window, { screenApi: screen });
   /** Включён режим экономии: следующий клип заранее не качаем */

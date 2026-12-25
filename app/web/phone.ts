@@ -165,9 +165,16 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     const x = screen();
     const need = !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
-    $("begin").lastElementChild!.textContent = wish ? "Включаю…" : s?.on ? "Продолжить" : "Включить эфир";
+    const trouble = x?.trouble() ?? "";
+    $("begin").lastElementChild!.textContent = wish
+      ? "Включаю…"
+      : !s?.on
+        ? "Включить эфир"
+        : trouble && !s.paused
+          ? "Включить снова"
+          : "Продолжить";
     ($("begin") as HTMLButtonElement).disabled = !x || wish;
-    veil.lastElementChild!.textContent = s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час";
+    veil.lastElementChild!.textContent = trouble || (s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час");
   }
   drawVeil();
   setInterval(() => {

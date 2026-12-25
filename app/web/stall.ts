@@ -1,0 +1,40 @@
+/** Клип не открылся: почему и виновата ли связь. Без номеров и адресов, только то, что сказал сам браузер */
+import { address } from "./ahead.ts";
+import { complain } from "./fail.ts";
+
+/** Через сколько секунд пробуем снова. Дальше раз в минуту */
+export const WAITS = [5, 10, 20, 40, 60];
+const CODES = ["NONE", "ABORTED", "NETWORK", "DECODE", "SOURCE"];
+/** Когда страница последний раз вернулась на экран */
+let back = 0;
+document.addEventListener("visibilitychange", () => document.hidden || (back = Date.now()));
+
+/** Наши клипы это H.264 и AAC. Браузер без них не покажет ни одного */
+export const able = (video: HTMLVideoElement) => !!video.canPlayType('video/mp4; codecs="avc1.4d401e, mp4a.40.2"');
+
+/** Что сказал браузер. Звать сразу: после новой попытки ответ другой */
+export function cause(video: HTMLVideoElement) {
+  const { code = 0, message = "" } = video.error || {};
+  const words = [CODES[code] || CODES[0], video.src.startsWith("blob:") ? "blob" : "address"];
+  words.push(`net ${video.networkState}`, `ready ${video.readyState}`);
+  if (document.hidden) words.push("hidden");
+  else if (Date.now() - back < 15_000) words.push("just back");
+  if (!navigator.onLine) words.push("offline");
+  if (!able(video)) words.push("no codec");
+  // У Chrome и WebKit тут причина словами, у старых телевизоров пусто
+  return `${words.join(", ")}${message ? ` (${message.slice(0, 120)})` : ""}`;
+}
+/** Просит у сервера два байта того же клипа. Ответ сервера или 0, если связи нет: тогда песня ни при чём */
+export async function reach(clip: string) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 4000);
+  const r = await fetch(address(clip), {
+    headers: { Range: "bytes=0-1" },
+    cache: "no-store",
+    signal: stop.signal,
+  }).catch(() => null);
+  clearTimeout(timer);
+  stop.abort(); // сервер, который не понял про два байта, прислал бы клип целиком
+  return r ? r.status : 0;
+}
+export const tell = (what: string) => complain(what, "", "clip");

@@ -21,6 +21,7 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
+import { able, cause, reach, tell, WAITS } from "./stall.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -55,6 +56,7 @@ let teaser = 0;
 let warned = 0;
 /** Браузер не даёт включить звук без нажатия */
 let blocked = false;
+/** Сколько клипов подряд не открылось */
 let failures = 0;
 let tillUntil = 0;
 
@@ -250,9 +252,15 @@ const ASK_SOUND = pc
   ? "Нажмите на экран, чтобы включить звук"
   : "Чтобы включить звук, нажмите на пульте телевизора стрелку, потом ОК";
 const ASK_TAP = "Нажмите на телевизор, чтобы включить звук";
-function warn(text = "") {
+function warn(text = "", button = "") {
   $("warn").textContent = text;
   $("warn").classList.toggle("on", !!text);
+  if (!button) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.tabIndex = -1;
+  b.textContent = button;
+  $("warn").append(b); // нажатие ловит onclick всей страницы
 }
 
 // Плеер
@@ -356,7 +364,8 @@ function report() {
 video.onended = finish;
 video.onseeked = video.onloadedmetadata = report;
 video.onplaying = () => {
-  failures = 0;
+  failures = tries = 0;
+  resume();
   if (!opening) tv.classList.remove("wait");
   if ((opening || (!demo && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
@@ -364,30 +373,80 @@ video.onplaying = () => {
   if (demo && !(m && m.mute)) video.muted = false;
   warn();
 };
-/** Какой отрывок уже перезапускали после сбоя */
+/** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
+let began = "";
+/** Ставит тот же клип заново с того же места */
+function reopen() {
+  const at = video.currentTime;
+  if (S && video.src.startsWith("blob:")) {
+    forget(playing);
+    video.src = address(playing);
+  } else video.load();
+  video.currentTime = at;
+  run();
+}
 video.onerror = () => {
-  if (opening) return noOpener();
+  const why = cause(video);
+  if (opening) {
+    tell(`opener, ${why}`);
+    return noOpener();
+  }
   monitor.fail();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
   if (retried !== cue) {
     const was = (retried = cue);
-    const at = video.currentTime;
-    setTimeout(() => {
-      if (cue !== was) return;
-      if (S && video.src.startsWith("blob:")) {
-        forget(playing);
-        video.src = address(playing);
-      } else video.load();
-      video.currentTime = at;
-      run();
-    }, 400);
+    began = why;
+    setTimeout(() => cue === was && video.error && reopen(), 400);
     return;
   }
   if (eve.scene === "film") return eve.fail();
-  if (++failures > 4) warn("Клипы не открываются. Проверьте интернет");
-  else setTimeout(finish, 1500);
+  void refused(why);
 };
+/** Не открылся и со второго раза. Виноват сам клип: берём следующий. Нет связи или не идёт третий подряд: дело не в песнях,
+ *  очередь не листаем, а ждём */
+async function refused(why: string) {
+  const was = cue;
+  const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
+  const lost = !answer || answer >= 429;
+  tell(`${why}, server ${answer || "silent"}, first ${began}`);
+  if (cue !== was || !video.error) return;
+  const next = S && S.next[0];
+  // Без связи листаем, только если следующий клип уже в запасе
+  if (S && S.on && able(video) && (!lost || (next && ready(next.clip))) && ++failures < 3) return finish();
+  halt(lost ? "Клипы не загружаются. Проверьте интернет" : "Браузер не открывает клипы. Обновите страницу");
+}
+/** Эфир стоит, потому что клипы не открываются: что сказать гостю. Пусто: всё идёт */
+let halted = "";
+let tries = 0;
+let waiting: ReturnType<typeof setTimeout> | undefined;
+function resume() {
+  clearTimeout(waiting);
+  halted = "";
+}
+/** Песня сейчас тихий фон под игрой или передачей: из-за неё гостей не дёргаем */
+const minor = () => !!S && S.on && (S.mode === "game" || S.mode === "story") && !piece();
+function halt(why: string) {
+  resume();
+  halted = able(video) ? why : "Этот браузер не показывает наши клипы. Откройте сайт в Chrome или Safari";
+  if (!S || !S.on) return; // вечер не начали: попробуем, когда включат
+  if (loaded > 0) post({ tv: { n: loaded, broken: true } });
+  // На телефоне то же самое говорит кнопка поверх кадра
+  if (!inPhone && !eve.scene && !moment.on && !minor())
+    warn(halted, telly ? "ОК: включить снова" : `Включить снова${pc ? " (Enter)" : ""}`);
+  waiting = setTimeout(again, WAITS[Math.min(tries++, WAITS.length - 1)]! * 1000);
+}
+/** Пробует тот же клип ещё раз. sure: нажали кнопку, включили вечер, кончилась игра, вернулась сеть или экран */
+function again(sure = false) {
+  if (!halted) return false;
+  if (sure) tries = 0;
+  resume();
+  if (sure && !inPhone && !blocked) warn(S && S.on && !S.paused && !minor() ? "Включаю…" : "");
+  reopen();
+  return true;
+}
+addEventListener("online", () => again(true));
+document.addEventListener("visibilitychange", () => document.hidden || again(true));
 setInterval(() => video.paused || report(), 5000);
 /** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
 function nearEnd() {
@@ -432,6 +491,7 @@ let playing = "";
 /** Из запаса, а если его нет, из сети */
 const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(clip);
 function open(clip: string) {
+  resume();
   playing = clip;
   video.src = urlOf(clip);
 }
@@ -933,6 +993,7 @@ function show(p: View) {
     cue = nextCue;
     change();
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) video.currentTime = p.pos;
+  if (old && p.on && !p.paused && (!old.on || old.paused || old.mode !== p.mode)) again(true);
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
@@ -1272,7 +1333,8 @@ if (!demo)
   }, 1000);
 if (inPhone)
   void import("./solo.ts").then((x) => {
-    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, skip });
+    const trouble = () => (minor() ? "" : halted);
+    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, skip, trouble, again });
     if (S) phone.show(S);
   });
 // У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
@@ -1408,7 +1470,7 @@ function unblock() {
   blocked = false;
   warn();
   if (!demo || opening) video.muted = !opening && !!piece()?.mute;
-  run();
+  if (!again(true)) run();
   if (inPhone && opening === "on") patience();
   // Нажатие браузеру не подошло, и он остановил клип: снова пускаем без звука
   setTimeout(run, 150);
@@ -1435,7 +1497,16 @@ onclick = () => {
   moment.poke();
   eve.poke();
   // Телевизор с курсором вместо ОК присылает щелчок. Если прислал и то и другое, считаем один раз
-  if (unblock() || !telly || demo || inPhone || !S?.on || (S.mode === "menu" && !S.paused) || Date.now() - okAt < 800)
+  if (
+    unblock() ||
+    again(true) ||
+    !telly ||
+    demo ||
+    inPhone ||
+    !S?.on ||
+    (S.mode === "menu" && !S.paused) ||
+    Date.now() - okAt < 800
+  )
     return;
   dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
 };
@@ -1531,6 +1602,7 @@ onkeydown = (e) => {
   e.preventDefault();
   if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !S.paused && !moment.on) return void toggleFull(true);
   // На паузе кнопки не листают вслепую: ОК продолжает, стрелки ждут
+  if ((a === "ok" || a === "play") && isPlayer() && again(true)) return;
   const waits = S && S.on && S.paused && S.mode !== "tv" && !moment.on && /^(up|down|left|right|ok|back)$/.test(a);
   if (waits && a !== "ok") return;
   if ((a === "left" || a === "right") && isPlayer()) {

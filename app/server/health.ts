@@ -1,3 +1,5 @@
+import { MINUTE } from "../day.ts";
+
 /** Одна строка для хозяина: всё хорошо или что сломалось и что с этим делать. Только правила, без сети и базы. */
 export type Vitals = {
   rooms: number;
@@ -8,7 +10,9 @@ export type Vitals = {
   drops: number;
   /** В скольких вечерах были эти обрывы */
   torn: number;
+  /** Клип не открылся на экране, и в скольких вечерах */
   broken: number;
+  failed: number;
   /** Отказов подряд */
   voice: number;
   brain: number;
@@ -34,8 +38,21 @@ export type Vitals = {
 /** bad: гости это видят. warn: пока терпимо */
 export type Sign = { level: "bad" | "warn"; what: string; todo: string };
 
-/** Обрывы в стольких вечерах сразу: дело уже не в чьём-то одном доме */
+/** Беда в стольких вечерах сразу: дело уже не в чьём-то одном доме */
 const HOMES = 3;
+
+/** В скольких вечерах это случилось за последние десять минут */
+export class Homes {
+  private last = new Map<string, number>();
+  constructor(private clock: () => number = Date.now) {}
+  add(room: string) {
+    this.last.set(room, this.clock());
+  }
+  get size() {
+    for (const [room, at] of this.last) if (at < this.clock() - 10 * MINUTE) this.last.delete(room);
+    return this.last.size;
+  }
+}
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -76,11 +93,19 @@ export function signs(v: Vitals): Sign[] {
     `Экраны теряют связь: ${v.drops} обрывов за 10 минут`,
     "Откройте сайт с телефона без Wi-Fi. Открывается плохо: дело в сервере или хостинге",
   );
+  // Чей-то браузер не умеет наше видео или дома пропал интернет: диск и Caddy ни при чём
+  const everywhere = v.failed >= HOMES && v.failed > v.rooms / 10;
+  say(
+    "warn",
+    v.broken >= 3 && !everywhere,
+    `Клипы не открываются в ${v.failed < HOMES ? "одном-двух" : "нескольких"} вечерах. Сбоев за 10 минут: ${v.broken}`,
+    "Скорее всего, дело в их браузере или интернете. Остальных не касается. Причина в журнале: «Клип не открылся»",
+  );
   say(
     "bad",
-    v.broken >= 5,
-    `Клипы не открываются: ${v.broken} раз за 10 минут`,
-    "Посмотрите, какие, в блоке «Песни». Если разные, проверьте диск и Caddy",
+    everywhere,
+    `Клипы не открываются у многих. Вечеров за 10 минут: ${v.failed} из ${v.rooms}`,
+    "Откройте эфир с телефона. Не идёт: проверьте диск и Caddy. Причина в журнале: «Клип не открылся»",
   );
   say(
     "bad",

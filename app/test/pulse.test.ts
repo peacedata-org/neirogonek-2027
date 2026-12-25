@@ -3,7 +3,7 @@ import { PLACE } from "../day.ts";
 import { same, ticket, valid } from "../server/admin.ts";
 import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
-import { signs, type Vitals } from "../server/health.ts";
+import { Homes, signs, type Vitals } from "../server/health.ts";
 import { clean, Journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
@@ -163,6 +163,7 @@ describe("наблюдатель за эфиром", () => {
     expect(got(`skip:${second}`)).toBe(0);
     const third = show.cur.id;
     w.fail(show);
+    w.fail(show); // экран ждёт на той же песне и пробует снова: сбой один
     show.report({ n: show.s.n, ended: true, broken: true });
     w.see(show);
     expect([got(`skip:${third}`), got(`broken:${third}`)]).toEqual([0, 1]);
@@ -339,29 +340,31 @@ describe("вход хозяина", () => {
   });
 });
 
+const FINE: Vitals = {
+  rooms: 20,
+  limit: 200,
+  screens: 20,
+  refused: 0,
+  drops: 0,
+  torn: 0,
+  broken: 0,
+  failed: 0,
+  voice: 0,
+  brain: 0,
+  brainLimit: 0,
+  clip: 0,
+  robot: false,
+  memory: 0.4,
+  own: 0.2,
+  disk: 0.5,
+  cpu: 0.1,
+  lag: 3,
+  errors: 0,
+  crashed: false,
+  trouble: "",
+};
 describe("строка здоровья", () => {
-  const fine: Vitals = {
-    rooms: 20,
-    limit: 200,
-    screens: 20,
-    refused: 0,
-    drops: 0,
-    torn: 0,
-    broken: 0,
-    voice: 0,
-    brain: 0,
-    brainLimit: 0,
-    clip: 0,
-    robot: false,
-    memory: 0.4,
-    own: 0.2,
-    disk: 0.5,
-    cpu: 0.1,
-    lag: 3,
-    errors: 0,
-    crashed: false,
-    trouble: "",
-  };
+  const fine = FINE;
   it("молчит, когда всё хорошо, и называет беду первой", () => {
     expect(signs(fine)).toEqual([]);
     expect(signs({ ...fine, drops: 3 })).toEqual([]); // пара телевизоров выключилась
@@ -380,6 +383,39 @@ describe("строка здоровья", () => {
       { robot: true },
     ])
       expect(signs({ ...fine, ...one })).toHaveLength(1);
+  });
+});
+
+describe("клипы не открываются", () => {
+  const seen = (rooms: number, failed: number, broken: number) =>
+    signs({ ...FINE, rooms, failed, broken }).map((s) => s.level)[0] ?? "тихо";
+  it("один телефон не тревога, а беда у многих тревога", () => {
+    expect(seen(20, 1, 2)).toBe("тихо"); // две битые песни пропустили и смотрят дальше
+    expect(seen(20, 1, 8)).toBe("warn"); // 26 декабря так зажглась красная
+    expect(seen(20, 2, 8)).toBe("warn");
+    expect(seen(20, 3, 3)).toBe("bad");
+    expect(seen(200, 5, 6)).toBe("warn"); // при полной студии по одному сбою бывает всегда
+    expect(seen(200, 40, 40)).toBe("bad");
+    expect(seen(20, 0, 8)).toBe("warn"); // сервер перезапустили: вечера забыл, числа в базе
+  });
+  it("вечер выходит из счёта через десять минут, а пока стоит, остаётся", () => {
+    let now = NOON;
+    const homes = new Homes(() => now);
+    homes.add("а");
+    homes.add("а");
+    homes.add("б");
+    expect(homes.size).toBe(2);
+    now += 9 * MINUTE;
+    homes.add("а");
+    now += 2 * MINUTE;
+    expect(homes.size).toBe(1);
+  });
+  it("причина доходит до журнала целиком, а адреса и номера нет", () => {
+    const why = "SOURCE, address, net 3, ready 0, server 206, first DECODE, blob";
+    const chrome = "PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN: FFmpegDemuxer: open context failed";
+    expect(clean(`${why} (${chrome})`, true)).toBe(`${why} (${chrome})`);
+    const x = clean("404: https://site.ru/clip/ah8cIW6KWPM?v=1 /clip/ah8cIW6KWPM AbCdEfGh12345678AbCdEfGh", true);
+    expect(x).not.toMatch(/ah8c|site|AbCd/);
   });
 });
 

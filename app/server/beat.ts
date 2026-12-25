@@ -21,6 +21,7 @@ const PAGES: Record<string, string> = {
   remote: "Пульт",
   phone: "Телефон /m",
   admin: "Страница хозяина",
+  clip: "Клип не открылся",
 };
 const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "телефон" };
 

@@ -1569,6 +1569,8 @@ body {
 #warn {
   left: 50%;
   top: 2.4rem;
+  width: max-content;
+  max-width: 92%;
   transform: translateX(-50%);
   z-index: 12;
   background: #fff3d9;
@@ -1581,6 +1583,9 @@ body {
 }
 #warn.on {
   display: block;
+}
+#warn button {
+  margin-left: 1.6rem;
 }
 #tv[data-m="tv"] {
   background: #000;

@@ -488,7 +488,12 @@ class Room {
       const before = this.show.s.intro;
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась
       if (!this.leads(ws) && (!m.tv.ended || m.tv.broken)) return;
-      if (m.tv.broken && m.tv.n === this.show.s.n) this.watch.fail(this.show);
+      if (m.tv.broken) {
+        // Вечер ещё не включили: первые песни берегут для гостей
+        if (!this.show.s.on) return;
+        if (m.tv.n === this.show.s.n) this.watch.fail(this.show);
+        if (!m.tv.ended) return; // экран ждёт и пробует сам, песня та же
+      }
       const usable = pair === this.pair && (!news || this.parts.news.holds(news));
       if (this.show.report(m.tv, usable ? text : null)) {
         // Перебивка пошла в эфир: эти факты и новости комната услышала

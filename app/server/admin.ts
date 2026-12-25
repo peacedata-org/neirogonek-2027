@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Server, ServerWebSocket } from "bun";
 import type { AdminData } from "../shared.ts";
 import type { Brain } from "./brain.ts";
-import { signs } from "./health.ts";
+import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
 import type { Links } from "./links.ts";
@@ -13,6 +13,7 @@ import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
 import type { Voice } from "./voice.ts";
+import { stalled } from "./watch.ts";
 import { tags } from "./tags.ts";
 import { make, PLACES, type Place } from "../tags.ts";
 
@@ -237,15 +238,14 @@ export class Admin {
       }
   }
 
-  /** Вечера, где экран терял связь, и когда в последний раз */
-  private rips = new Map<string, number>();
+  /** Вечера, где экран терял связь */
+  private rips = new Homes();
   torn(room: string) {
-    this.rips.set(room, Date.now());
+    this.rips.add(room);
   }
 
   private vitals(census: Census) {
     const now = Date.now();
-    for (const [room, at] of this.rips) if (at < now - 10 * MINUTE) this.rips.delete(room);
     const recent = pulse.read(SPAN.minute, now - 15 * MINUTE);
     const sum = (name: string, minutes: number) =>
       recent.filter((r) => r.name === name && r.at >= now - minutes * MINUTE).reduce((s, r) => s + r.sum, 0);
@@ -269,6 +269,7 @@ export class Admin {
       drops: sum("drop:screen", 10),
       torn: this.rips.size,
       broken: sum("broken", 10),
+      failed: stalled.size,
       voice: bad("voice"),
       brain: bad("brain"),
       brainLimit: sum("brain:limit", 10),

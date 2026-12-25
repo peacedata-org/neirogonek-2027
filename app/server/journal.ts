@@ -28,7 +28,7 @@ export function clean(text: string, guest = false) {
     .replace(/(\[\w+(?::\w+)?\]) [^\s:]+:/g, "$1") // yt-dlp пишет номер ролика после названия площадки
     .replace(/\/(?:[\w.@-]+\/)*[\w.@-]+/g, (path) => path.split("/").pop()!)
     .replace(/\b(?=\w*\d)(?=\w*[a-z])[\w-]{11,}/gi, "[номер]")
-    .replace(/[\w-]{24,}/g, "[номер]")
+    .replace(/[\w-]{24,}/g, (x) => (/^[A-Z_]+$/.test(x) ? x : "[номер]")) // DEMUXER_ERROR_COULD_NOT_OPEN это не ключ
     .replace(/\d{4,}/g, "#");
   if (guest) x = x.replace(/(["'`«])[^"'`»]*(["'`»])/g, "$1…$2").replace(/[а-яё][а-яё\s,.!?-]*/gi, "…");
   return x.replace(/\s+/g, " ").trim().slice(0, 300);

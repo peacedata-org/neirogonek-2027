@@ -2,6 +2,7 @@
  *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
 import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
+import { Homes } from "./health.ts";
 import { pulse } from "./pulse.ts";
 import type { Show } from "./show.ts";
 import { tags } from "./tags.ts";
@@ -10,6 +11,9 @@ import { tags } from "./tags.ts";
 const END = 12;
 /** Клипы гостей по ссылке это их личное: в счёт идут одной строкой */
 const named = (id: string) => (id.startsWith("link:") ? "link" : id);
+
+/** Вечера, где клип не открылся */
+export const stalled = new Homes();
 
 type Look = { on: boolean; n: number; i: number; song: string; pos: number; dur: number; game: unknown; story: Story };
 type Story = Show["s"]["story"] | undefined;
@@ -78,8 +82,10 @@ export class Watch {
   did({ a, x }: Command) {
     if (!this.off && (a === "add" || a === "playNow") && typeof x === "string") pulse.tally(`order:${named(x)}`);
   }
-  /** Клип не открылся на экране */
+  /** Клип не открылся на экране. Экран пробует снова и каждый раз говорит об этом: вечер всё ещё стоит, а сбой один */
   fail(show: Show) {
+    if (!this.off) stalled.add(this.room);
+    if (this.broken) return;
     this.broken = true;
     if (this.off) return;
     pulse.count("broken");

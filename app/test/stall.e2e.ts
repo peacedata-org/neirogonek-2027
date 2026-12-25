@@ -1,0 +1,185 @@
+/** Клипы не открываются: очередь песен цела, есть кнопка «Включить снова», эфир возвращается сам, причина в журнале.
+ *  Запуск: bun run build && bun test/stall.e2e.ts [папка для снимков], порт STALL_PORT (2177).
+ *  Клипы из HOME_DATA. WEBKIT: путь к WebKit, тогда телефон проверяем в нём */
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { type Browser, chromium, type Page, webkit } from "playwright-core";
+import type { State } from "../shared.ts";
+
+const PORT = Number(process.env.STALL_PORT ?? 2177);
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
+const KEY = "proverka-klipov-0123456789";
+const PHONE =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
+const TV = "Mozilla/5.0 (Linux; Android 9; MiTV) AppleWebKit/537.36 Chrome/79.0.0.0 Safari/537.36";
+const base = `http://127.0.0.1:${PORT}`;
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+let failed = 0;
+function check(what: string, ok: boolean, more: unknown = "") {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what, ok ? "" : JSON.stringify(more));
+}
+
+const data = mkdtempSync(`${tmpdir()}/stall-`);
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
+const env = {
+  ...process.env,
+  SHOW_DATA: data,
+  SHOW_PORT: String(PORT),
+  ADMIN_KEY: KEY,
+  VOICE_URL: "http://127.0.0.1:9",
+};
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+
+type Saved = State & { i: number; n: number; on: boolean; order: string[] };
+/** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
+ *  only: идёт только первый, в запас ничего не скачать */
+type Net = "good" | "lost" | "junk" | "first" | "only";
+async function visit(browser: Browser, path: string, userAgent: string, start: Net, phone = false) {
+  const more = phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } : {};
+  const c = await browser.newContext({ userAgent, viewport: { width: 1280, height: 720 }, ...more });
+  // Проверка притворяется гостем, иначе её не считают
+  await c.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+    localStorage.setItem("taught", "1");
+  });
+  const it = { net: start, asked: [] as string[] };
+  await c.route(/\/clip\/[\w-]{11}/, async (r) => {
+    const id = /clip\/([\w-]{11})/.exec(r.request().url())![1]!;
+    if (!it.asked.includes(id)) it.asked.push(id);
+    if (it.net === "lost" || (it.net === "only" && it.asked[0] !== id)) return r.abort();
+    if (it.net === "junk" || (it.net === "first" && it.asked[0] === id))
+      return r.fulfill({
+        status: 206,
+        contentType: "video/mp4",
+        headers: { "Content-Range": "bytes 0-8/9" },
+        body: "not video",
+      });
+    return r.continue();
+  });
+  const page = await c.newPage();
+  await page.goto(base + path);
+  const frame = () => (phone ? page.frames().find((f) => f.url().includes("#solo-"))! : page.mainFrame());
+  if (!(await soon(() => !!frame(), 8000))) throw new Error("Эфир на телефоне не открылся");
+  const room = phone ? frame().url().split("#solo-")[1]! : await page.evaluate(() => localStorage.getItem("room")!);
+  const show = () => JSON.parse(readFileSync(`${data}/rooms/${room}.json`, "utf8")) as Saved;
+  const plays = () =>
+    frame().evaluate(() => {
+      const v = document.querySelector("video")!;
+      return !v.paused && !v.error && v.currentTime > 0.3;
+    });
+  return { c, page, it, show, plays, warn: () => page.locator("#warn").innerText() };
+}
+/** Ждёт, пока сбудется. Нет: false */
+async function soon(what: () => Promise<boolean> | boolean, ms = 12_000) {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(150))
+    if (await Promise.resolve(what()).catch(() => false)) return true;
+  return false;
+}
+const shoot = (page: Page, name: string) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+
+const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
+for (let i = 0; i < 200 && !(await fetch(`${base}/robots.txt`).catch(() => null)); i++) await Bun.sleep(50);
+const chrome = await chromium.launch({ channel: "chrome", args });
+const safari = process.env.WEBKIT ? await webkit.launch({ executablePath: process.env.WEBKIT }) : null;
+const mobile = safari ?? chrome;
+
+/** Так было 26 декабря: страницу открыли, ни один клип не пошёл, и вечер сам пролистал четыре песни */
+async function untouched() {
+  const x = await visit(mobile, "/m", PHONE, "lost", true);
+  await Bun.sleep(9500);
+  check("вечер не включили: песни на месте", x.show().n === 1 && !x.show().on, x.show().n);
+  await x.page.locator("#begin", { hasText: "Включить эфир" }).tap();
+  check("включили без связи: кнопка «Включить снова»", await soon(() => seen(x.page)));
+  const text = await x.page.locator("#veil small").innerText();
+  check("и сказано, в чём дело", text === "Клипы не загружаются. Проверьте интернет", text);
+  await shoot(x.page, "phone-lost");
+  const n = x.show().n;
+  await Bun.sleep(4000);
+  check("ждём на той же песне", x.show().n === n && n === 1, [n, x.show().n]);
+  x.it.net = "good";
+  await soon(() => seen(x.page), 6000);
+  if (await seen(x.page)) await x.page.locator("#begin").tap();
+  check("связь вернулась: та же песня пошла", (await soon(x.plays)) && x.show().n === n, x.show().n);
+  check("кнопка ушла", await soon(() => x.page.locator("#veil").isHidden(), 4000));
+  await x.c.close();
+}
+/** Обрыв посреди песни */
+const cut = (page: Page) => page.evaluate(() => document.querySelector("video")!.load());
+const seen = (page: Page) => page.locator("#begin", { hasText: "Включить снова" }).isVisible();
+
+async function telly() {
+  const x = await visit(chrome, "/tv", TV, "only");
+  await x.page.keyboard.press("Enter");
+  check("телевизор: эфир пошёл", await soon(x.plays, 15_000));
+  x.it.net = "lost";
+  const was = x.show().n;
+  await cut(x.page);
+  check(
+    "телевизор: просит ОК",
+    await soon(async () => (await x.warn()).includes("ОК: включить снова")),
+    await x.warn(),
+  );
+  await shoot(x.page, "tv-lost");
+  check("телевизор: песню не сменил", x.show().n === was, [was, x.show().n]);
+  x.it.net = "only";
+  // Связь вернулась, никто ничего не нажал
+  check("телевизор: вернулся сам", (await soon(x.plays, 20_000)) && x.show().n === was, [was, x.show().n]);
+  check("телевизор: просьба ушла", (await x.warn()) === "");
+  await x.c.close();
+}
+
+async function keys() {
+  const x = await visit(chrome, "/tv", TV, "junk");
+  await x.page.keyboard.press("Enter");
+  check(
+    "не идёт ни один: сказали",
+    await soon(async () => (await x.warn()).startsWith("Браузер не открывает"), 30_000),
+  );
+  const n = x.show().n;
+  check("пропустили две песни, не больше", n === 3, n);
+  await Bun.sleep(9000);
+  check("дальше не листаем", x.show().n === n, x.show().n);
+  x.it.net = "good";
+  await soon(async () => (await x.warn()).includes("ОК"), 6000);
+  await x.page.keyboard.press("Enter");
+  check("ОК включает снова, а не ставит паузу", (await soon(x.plays, 5000)) && !x.show().paused, x.show().paused);
+  await x.c.close();
+}
+
+async function single() {
+  const x = await visit(chrome, "/tv", TV, "first");
+  await x.page.keyboard.press("Enter");
+  check("битый только один: берём следующий", (await soon(x.plays, 15_000)) && x.show().n === 2, x.show().n);
+  check("и ни о чём не просим", (await x.warn()) === "");
+  await soon(() => x.it.asked.length > 2, 8000);
+  await Bun.sleep(1000); // третий клип скачался в запас
+  x.it.net = "lost";
+  await cut(x.page);
+  check("связи нет, но следующий в запасе: идёт он", (await soon(() => x.show().n === 3)) && (await soon(x.plays)));
+  await x.c.close();
+}
+
+try {
+  await Promise.all([untouched(), telly(), keys(), single()]);
+  const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
+  const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
+  const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];
+  const why = log.filter((x) => x.source === "Клип не открылся").map((x) => `${x.text} | ${x.place}`);
+  if (shots) console.log(why.join("\n"));
+  check("в журнале причина", why.some((x) => /SOURCE.*net \d, ready 0.*server silent/.test(x)), why); // prettier-ignore
+  check("связь отличается от негодного файла", why.some((x) => /server 206/.test(x)), why); // prettier-ignore
+  check("браузер коротко, номеров нет", why.every((x) => /(Chrome|Safari) \d+, \S+$/.test(x) && !/http|clip\//.test(x)), why); // prettier-ignore
+  const { signs } = (await (await fetch(`${base}/admin/data`, { headers })).json()) as {
+    signs: { level: string; what: string }[];
+  };
+  const sign = signs.find((s) => s.what.startsWith("Клипы не"));
+  check("у четырёх из четырёх: это уже тревога", sign?.level === "bad", signs);
+} finally {
+  await Promise.all([chrome.close(), safari?.close()]);
+  server.kill();
+  rmSync(data, { recursive: true });
+}
+process.exit(failed ? 1 : 0);
