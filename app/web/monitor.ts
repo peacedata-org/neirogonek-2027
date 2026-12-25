@@ -5,7 +5,7 @@ type Song = { clip: string };
 type Playing = HTMLVideoElement & { getVideoPlaybackQuality?: () => VideoPlaybackQuality };
 
 /** Заставка вместо чёрного прямоугольника */
-export const holder = (text: string) =>
+export const holder = (text = "") =>
   `<div class="hold"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#zero"/></svg>${text}</div>`;
 
 export function makeMonitor(main: Playing, url: (clip: string) => string, sound: HTMLAudioElement) {
@@ -15,7 +15,7 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
   still.width = 512;
   still.height = 288;
   box.appendChild(still);
-  box.insertAdjacentHTML("beforeend", holder("Музыка не кончается"));
+  box.insertAdjacentHTML("beforeend", holder());
   document.getElementById("clip")!.insertAdjacentElement("afterend", box);
 
   let clip = "";

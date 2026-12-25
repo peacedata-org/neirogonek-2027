@@ -457,12 +457,11 @@ body {
   margin-bottom: 1.6rem;
 }
 #back .hold {
-  font-size: 1.6rem;
   padding-bottom: 2rem; /* снизу монитор прикрывает лысина */
 }
 #back .hold svg {
-  width: 5.6rem;
-  margin-bottom: 0.5rem;
+  width: 7.5rem;
+  margin: 0;
 }
 .dull #clip .hold,
 #back.dull .hold {
