@@ -43,6 +43,7 @@ async function evening(delay = 20, mute = false) {
     { file: () => null } as never,
     new Trivia(`${dir}/show.db`),
     new Midnight(dir),
+    {} as never,
   );
   const seen: View[] = [];
   const data = { room: crypto.randomUUID(), tv: true, me: "tv", ip: "127.0.0.1" };

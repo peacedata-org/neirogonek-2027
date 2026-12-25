@@ -208,9 +208,9 @@ async function skip() {
     (await until((x) => !x.opener && x.src === "clip" && x.on, 3000)) && (await until((x) => x.talk, 4000)),
   );
 }
-/** Страницу обновили посреди песни: снова кино, студия, и песня идёт дальше */
+/** Кино показываем один раз. Обновили страницу: сразу та же песня с того же места */
 async function again() {
-  const { tv, errors, log, until, shot, phone } = await open(2150);
+  const { tv, errors, log, until, shot, ask, phone } = await open(2150);
   const p = await phone();
   await press(tv);
   await until((x) => x.opener && x.at > 0.3);
@@ -219,18 +219,32 @@ async function again() {
   const song = p.seen.view!.song.id;
   await tv.reload();
   await Bun.sleep(500);
-  check("обновили: эфир опять открывает кино", await until((x) => x.opener && x.on && x.at > 0.3, 6000));
+  check("обновили: сразу песня", await until((x) => x.m === "clip" && x.src === "clip" && x.on, 5000));
+  await Bun.sleep(1500);
+  const last = (await log()).at(-1)!;
+  check("та же и с того же места", p.seen.view!.song.id === song && last.at > 11, last);
+  check(
+    "ни кино, ни заставки, ни студии",
+    !(await log()).some((x) => x.opener || x.ident || (x.m === "studio" && x.src)),
+  );
+
+  // Вечер продолжили на экране, где кино ещё не видели
+  const forget = () => ask("localStorage.removeItem('opener')");
+  await forget();
+  await tv.reload();
+  await Bun.sleep(500);
+  check("новый экран посреди вечера: кино идёт", await until((x) => x.opener && x.on && x.at > 0.3, 6000));
   check("потом студия с клипом", await until((x) => !x.opener && x.m === "studio" && x.src === "clip" && x.on));
   await shot("5-again-studio");
   check("клип вылетел на весь экран", await until((x) => x.m === "clip", 5000));
-  const last = (await log()).at(-1)!;
-  check("песня та же и с того же места", p.seen.view!.song.id === song && last.at > 11, last);
-  check("старой заставки нет", !(await log()).some((x) => x.ident));
+  check("песня прежняя", p.seen.view!.song.id === song && (await log()).at(-1)!.at > 11);
+  await forget();
   await tv.reload();
   await Bun.sleep(500);
   await until((x) => x.opener && x.at > 0.3, 6000);
   await press(tv);
   check("ОК пропускает кино и здесь", await until((x) => !x.opener && x.m === "clip" && x.on, 5000));
+  await forget();
   p.send("play");
   await until((x) => !x.on, 4000);
   await tv.reload();
@@ -286,6 +300,35 @@ async function landing() {
   if (shots) await page.screenshot({ path: `${shots}/5-landing.png` });
   check("лендинг: после него говорит Аркадий", await has(".talk:not(.opener)", 32_000));
   if (shots) await page.screenshot({ path: `${shots}/6-landing-talk.png` });
+
+  // Вернулись на лендинг: тот же вечер ждёт кнопки, кино второй раз не показываем
+  const frame = page.frameLocator('iframe[title="Телевизор"]');
+  await frame.locator('#tv[data-m="clip"]:not(.talk)').waitFor({ timeout: 30_000 });
+  await Bun.sleep(4000);
+  const look = () =>
+    frame
+      .locator("video")
+      .evaluate((v: HTMLVideoElement) => ({ src: v.src, at: v.currentTime, on: !v.paused, muted: v.muted }));
+  const was = await look();
+  await page.reload();
+  check("лендинг: кнопка зовёт продолжить", /Продолжить эфир/.test(await page.locator("#start").innerText()));
+  await page.locator("body.live").waitFor({ timeout: 8000 });
+  await Bun.sleep(1200);
+  check("лендинг: до кнопки тихо, раскладка прежняя", !(await look()).on && !(await page.locator("body.on").count()));
+  if (shots) await page.screenshot({ path: `${shots}/7-landing-back.png` });
+  await page.locator("#start").click();
+  await Bun.sleep(3500);
+  const now = await look();
+  check("лендинг: та же песня с того же места", now.src === was.src && now.on && !now.muted && now.at > was.at - 6, {
+    was,
+    now,
+  });
+  check("лендинг: кино второй раз не показали", !(await frame.locator("#tv.opener").count()));
+  check(
+    "лендинг: пульт рядом, туториал не повторяется",
+    !(await page.frameLocator('iframe[title="Пульт"]').locator("#lesson:visible").count()),
+  );
+  if (shots) await page.screenshot({ path: `${shots}/8-landing-on.png` });
 }
 /** Экраном служит сам телефон: кино в начале, после обновления и пропуск касанием */
 async function mobile() {
@@ -323,7 +366,18 @@ async function mobile() {
   await page.reload();
   await Bun.sleep(3000); // запрос Playwright браузер принял бы за нажатие
   await page.locator("#begin", { hasText: "Продолжить" }).tap();
-  await shows("телефон: открыли заново, снова кино");
+  await Bun.sleep(2500);
+  const back = await look();
+  check("телефон: открыли заново, сразу песня", !back.opener && back.on && !back.muted && back.at > was - 6, {
+    was,
+    back,
+  });
+  // Кино, которого здесь ещё не видели, пропускают касанием
+  await page.evaluate(() => localStorage.removeItem("opener"));
+  await page.reload();
+  await Bun.sleep(3000);
+  await page.locator("#begin", { hasText: "Продолжить" }).tap();
+  await shows("телефон: кино посреди вечера, если его не видели");
   await page.locator("#tap").tap();
   await Bun.sleep(3500);
   const x = await look();

@@ -126,6 +126,7 @@ export class Show {
       vol: 60,
       mute: false,
       kar: true,
+      sms: true,
       sel: 0,
       card: null,
       qr: false,
@@ -679,6 +680,7 @@ export class Show {
         return true;
       case "mute":
       case "kar":
+      case "sms":
       case "qr":
         s[a] = !s[a];
         return true;

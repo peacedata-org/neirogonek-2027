@@ -347,6 +347,7 @@ function draw(d: AdminData) {
   });
 
   drawLinks(d);
+  drawSms(d.sms);
 
   // Путь
   const STEPS = ["Открыли эфир", "Подключили пульт", "Включили эфир", "Слушали 5 минут", "30 минут", "Час"];
@@ -603,6 +604,56 @@ function keepOpen(id: string, ...list: HTMLElement[]) {
   }
   put(id, ...list);
 }
+
+// СМС-чат
+
+function drawSms({ on, sent, refused, list }: AdminData["sms"]) {
+  const key = (text: string, data: Record<string, string>) => {
+    const b = make("button", "quiet", text) as HTMLButtonElement;
+    b.type = "button";
+    for (const [k, v] of Object.entries(data)) b.setAttribute(`data-${k}`, v);
+    return b;
+  };
+  put(
+    "sms",
+    stats(stat("Вышло в эфир", num(sent)), stat("Не прошло модерацию", num(refused))),
+    make(
+      "p",
+      "turn",
+      on ? "Строка идёт у всех зрителей " : "Строка выключена у всех, сообщения не принимаются ",
+      key(on ? "Выключить" : "Включить", { on: String(!on) }),
+    ),
+    list.length
+      ? make(
+          "ol",
+          "log",
+          "",
+          ...list.map((x) =>
+            make(
+              "li",
+              x.why ? "warn" : "info",
+              "",
+              make("em", "", x.why ? "Не вышло" : "В эфире"),
+              make("span", "from", x.name),
+              x.why ? make("b") : key("Убрать", { drop: x.id }),
+              make("p", "", x.text),
+              make("small", "", [`${date(x.at)}, ${clock(x.at)}`, ...(x.why ? [x.why] : [])].join(" · ")),
+            ),
+          ),
+        )
+      : none("Пока никто не писал"),
+  );
+}
+$("sms").onclick = async (e) => {
+  const b = (e.target as Element).closest("button");
+  if (!b) return;
+  const { drop, on } = b.dataset;
+  b.disabled = true;
+  await fetch("/admin/sms", { method: "POST", body: JSON.stringify(drop ? { drop } : { on: on === "true" }) }).catch(
+    () => {},
+  );
+  b.disabled = false; // сама страница обновится через секунду
+};
 
 // Журнал
 

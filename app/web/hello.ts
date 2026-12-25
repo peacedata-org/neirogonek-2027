@@ -220,12 +220,23 @@ screen.addEventListener(
   },
   true,
 );
-function wake() {
-  if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
+/** Проба, которую здесь уже смотрели: вернулись или обновили страницу, и она продолжится с той же песни.
+ *  Столько же сервер хранит её файл */
+const DAYS = 3 * 24 * 3600_000;
+const [saved = "", at] = (localStorage.getItem("demo") ?? "").split(" ");
+const kept = /^[\w-]{16}$/.test(saved) && Date.now() - Number(at) < DAYS ? saved : "";
+if (kept && !pocket && !telly) $("start").lastChild!.textContent = "Продолжить эфир";
+let begun = () => {};
+function fresh() {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
-  const room = btoa(String.fromCharCode(...bytes))
+  return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_");
+}
+function wake() {
+  if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
+  const room = kept || fresh();
+  begun = () => localStorage.setItem("demo", `${room} ${Date.now()}`);
   const pult = frame(`/remote#demo-${room}`, "Пульт");
   tv = frame(`/tv#demo-${room}`, "Телевизор");
   // Пульт пускают только в готовую комнату, а заводит её телевизор
@@ -280,6 +291,7 @@ addEventListener("message", (e) => {
   }
   if (e.data === "on") {
     airing = true;
+    begun();
     voice.pause();
     dismissed = false;
     raise();

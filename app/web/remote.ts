@@ -13,6 +13,7 @@ import { moodArt, MOODS } from "./moods.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
+import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
 import { TILES } from "../tiles.ts";
@@ -200,7 +201,7 @@ for (const b of all("#who button")) {
   b.onclick = (e) => e.detail || give();
 }
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
-const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn"];
+const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
 function open(page: string) {
   for (const p of PAGES) $(p).hidden = p !== page;
   for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
@@ -337,6 +338,11 @@ function drawFacts(facts: Fact[]) {
 $("forget").onclick = async () => {
   if (await sure("Забыть всё об этой компании?", "Забыть", "Аркадий начнёт знакомство заново")) forget("all");
 };
+
+// СМС-чат
+
+const answered = mountTexting((sms) => post({ sms }) || (lost(), false));
+if (demo) $("texts").hidden = $("smsOn").hidden = true; // на лендинге эфир для показа, в общую строку оттуда не пишут
 
 // Настроение
 
@@ -836,6 +842,8 @@ function toButtons(p: View, old: View | null) {
   invite(`Началось: ${title}`);
 }
 let listKey = "";
+/** Лендинг уже знает, что эфир начался */
+let aired = false;
 function show(p: View) {
   const old = S;
   S = p;
@@ -864,12 +872,18 @@ function show(p: View) {
   // Эфир уже идёт: нужен пульт, а не список игр
   if (!old && p.on) open("screen");
   teach(p, old);
-  if (demo && p.on && !old?.on) parent.postMessage("on", location.origin);
+  // Прошлая проба стоит на паузе: эфир считается начатым, когда она пойдёт
+  if (demo && p.on && !p.paused && !aired) {
+    aired = true;
+    parent.postMessage("on", location.origin);
+  }
   // Кнопка в шапке лендинга меняет надпись вместе с эфиром
   if (demo && p.on && (!old?.on || old.paused !== p.paused))
     parent.postMessage(p.paused ? "stands" : "goes", location.origin);
   press("[data-a=mute]", p.mute);
   press("[data-a=kar]", p.kar);
+  for (const b of all("[data-a=sms]")) b.ariaPressed = String(p.sms);
+  $("smsOn").lastElementChild!.textContent = p.sms ? "Вкл" : "Выкл";
   const { moved, words } = p.song;
   const [value, hint] = $("moved").querySelector("p")!.children as unknown as [HTMLElement, HTMLElement];
   value.textContent = `${moved > 0 ? "+" : moved < 0 ? "−" : ""}${String(Math.abs(moved)).replace(".", ",")} с`;
@@ -882,7 +896,6 @@ function show(p: View) {
         : "Слова вовремя?";
   press("[data-a=qr]", p.qr);
   $("size").hidden = p.full === undefined;
-  $("size").parentElement!.classList.toggle("sized", p.full !== undefined);
   $("size")
     .querySelector("path")!
     .setAttribute("d", p.full ? SHRINK : GROW);
@@ -1144,7 +1157,8 @@ function lesson() {
 function teach(p: View, old: View | null) {
   // Первый телефон вечера проходит все семь шагов, гость посреди эфира только то, что не мешает остальным
   // Эфир на самом телефоне: пульт виден весь сразу, туториал ждёт в «Ещё»
-  if (!old && !solo && (demo || !localStorage.getItem("taught"))) return startTour(QUICK, demo || !p.on);
+  // Вернулись в начатую пробу: семь шагов уже видели
+  if (!old && !solo && (demo ? !p.on : !localStorage.getItem("taught"))) return startTour(QUICK, demo || !p.on);
   for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
   lesson();
 }
@@ -1285,6 +1299,8 @@ async function start() {
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") return show(m);
       if (m.type === "help") return aid.show(m);
+      if (m.type === "sent") return answered(m);
+      if (m.type === "sms") return;
       if (m.type === "full" || S?.n !== m.n) return;
       Object.assign(S, { pos: m.pos, dur: m.dur });
       heard = performance.now();

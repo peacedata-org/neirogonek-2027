@@ -1057,3 +1057,13 @@ em {
     background: Highlight;
   }
 }
+/* СМС-чат */
+#sms .turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+#sms .log p {
+  overflow-wrap: anywhere;
+}

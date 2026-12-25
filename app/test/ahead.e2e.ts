@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import type { View } from "../shared.ts";
 
 const PORT = Number(process.env.AHEAD_PORT ?? 2150);
-const REAL = `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/ahead-`);
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });

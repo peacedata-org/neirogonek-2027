@@ -10,6 +10,7 @@ import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
 import { DAY, dayOf, HOUR, LISTENED, MINUTE, pulse, type Row, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
+import type { SmsChat } from "./sms.ts";
 import type { Voice } from "./voice.ts";
 import { tags } from "./tags.ts";
 import { make, PLACES, type Place } from "../tags.ts";
@@ -54,6 +55,7 @@ type World = {
   voice: Voice;
   links: Links;
   brain: Brain;
+  sms: SmsChat;
   /** Подписи песен */
   songs: { id: string; artist: string; title: string }[];
   page: string;
@@ -95,6 +97,7 @@ export class Admin {
       if (!origin || !URL.canParse(origin) || new URL(origin).host !== req.headers.get("host")) return answer(403);
       if (path === "/admin/leave") return answer(204, jar("", 0));
       if (path.startsWith("/admin/links")) return valid(key, cookieOf(req)) ? this.links(req, path) : answer(401);
+      if (path === "/admin/sms") return valid(key, cookieOf(req)) ? this.sms(req) : answer(401);
       if (path !== "/admin/enter") return answer(404);
       if (!this.tries.ok(ip)) {
         journal.note("warn", "Вход хозяина", "Слишком много попыток с одного адреса");
@@ -137,6 +140,15 @@ export class Admin {
       journal.note("warn", "Ссылки", e);
       return answer(503);
     }
+  }
+
+  /** Убрать сообщение с экранов или выключить СМС-чат целиком */
+  private async sms(req: Request) {
+    const x = (await req.json().catch(() => null)) as { drop?: unknown; on?: unknown } | null;
+    if (typeof x?.drop === "string") this.world.sms.drop(x.drop);
+    else if (typeof x?.on === "boolean") this.world.sms.turn(x.on);
+    else return new Response(null, { status: 400, headers: HEAD });
+    return new Response(null, { status: 204, headers: HEAD });
   }
 
   // Живая связь: раз в секунду страница получает только то, что изменилось
@@ -370,6 +382,7 @@ export class Admin {
       },
       voice: { ...service("voice"), queue: voice.waiting },
       brain: { ...service("brain"), awake: brain.awake },
+      sms: { ...this.world.sms.report(), sent: total("sms"), refused: total("sms:no") },
       clip: { ...service("clip"), queue: links.busy, why },
       saved: pulse.saved,
     };

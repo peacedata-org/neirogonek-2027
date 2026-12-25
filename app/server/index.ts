@@ -22,6 +22,8 @@ import { Midnight } from "./midnight.ts";
 import { trueZone } from "./parts/midnight-plan.ts";
 import { SEO } from "./seo.ts";
 import { keep } from "./sentry.ts";
+import { moderator } from "./moderator.ts";
+import { SmsChat } from "./sms.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
@@ -44,6 +46,7 @@ const voice = new Voice(`${DATA}/voice`);
 const helper = process.env.HELPER_URL;
 const links = new Links(`${DATA}/links`, undefined, undefined, undefined, helper ? borrowFrom(helper) : undefined);
 const brain = new Brain(env);
+const sms = new SmsChat(`${DATA}/sms.json`, moderator(env));
 const rooms = new Rooms(
   songs,
   quiz,
@@ -53,6 +56,7 @@ const rooms = new Rooms(
   links,
   new Trivia(`${DATA}/show.db`),
   new Midnight(DATA),
+  sms,
 );
 const { crashed } = keep(DATA, rooms);
 const answers = new Stopwatch("answer");
@@ -114,6 +118,7 @@ const admin = new Admin(process.env.ADMIN_KEY, {
   voice,
   links,
   brain,
+  sms,
   crashed,
   songs: list,
   page: `${DIST}/admin.html`,
@@ -207,6 +212,8 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       zone,
       home,
       demo: url.searchParams.has("demo"),
+      // Страница, открытая до обновления, про СМС-чат не знает
+      sms: tv && url.searchParams.has("sms"),
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
@@ -304,6 +311,10 @@ const server = Bun.serve<Client>({
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
       ws.send(ping()); // часы нужны телевизору сразу
+      if (ws.data.sms) {
+        ws.subscribe("sms");
+        ws.send(JSON.stringify(sms.air()));
+      }
       void rooms.open(ws);
     },
     close(ws, code) {
@@ -332,6 +343,7 @@ const server = Bun.serve<Client>({
   },
 });
 setInterval(() => server.publish("all", ping()), 4000);
+sms.tell = (news) => void server.publish("sms", JSON.stringify(news));
 
 console.log(
   `Песен в эфире: ${songs.length}\nНа этом компьютере: http://localhost:${PORT}/pc\nНа телевизоре:      http://${homeIp()}:${PORT}/tv\nОстановить: Ctrl+C`,

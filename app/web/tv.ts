@@ -19,6 +19,7 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
+import { makeTicker } from "./ticker.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -36,7 +37,7 @@ const IDENT = 3800;
 /** Опенинг стоит в том же видео, что и клипы: на слабом телевизоре второго декодера нет.
  *  armed: загружен и ждёт начала вечера, on: идёт */
 let opening: "" | "armed" | "on" = "";
-/** Опенинг не открылся, больше не пробуем */
+/** Опенинг не открылся, больше не пробуем. То же, если здесь его уже видели */
 let spoiled = false;
 /** Кино идёт в уже начатом вечере, слов Аркадия после него может и не быть */
 let joined = false;
@@ -64,6 +65,7 @@ let phone: Solo | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 if (anew) history.replaceState(null, "", location.pathname);
+else spoiled = !!localStorage.getItem("opener"); // кино показываем один раз на браузер, дальше сразу песня
 let room = demo ?? inPhone ?? (anew ? "" : (localStorage.getItem("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
@@ -196,13 +198,15 @@ function full() {
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
 
+const ticker = makeTicker();
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${document.fullscreenElement ? 1 : 0}` : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : "&sms"}${inPhone ? "&via=m" : ""}${sized() ? `&full=${document.fullscreenElement ? 1 : 0}` : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
     } else if (m.type === "progress") follow(m);
+    else if (m.type === "sms") ticker.news(m);
     else if (m.type === "full") full();
     else if (m.type === "state" && !behind(m)) {
       $("hello").classList.remove("full");
@@ -720,6 +724,7 @@ function roll() {
 /** Телевизор включается: щелчок, полоска, картинка. Сама анимация в tv.css */
 function lightUp() {
   if (opening !== "on") return;
+  localStorage.setItem("opener", "1");
   tv.classList.add("lit");
   if (!video.muted) sound("power", master());
   setTimeout(() => tv.classList.remove("power", "lit"), 800);
@@ -843,8 +848,14 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
+  if (demo && !old && p.on && !p.paused) {
+    p.paused = true;
+    act("play");
+  }
   openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
+  if (old && old.sms !== p.sms) ticker.step(!moment.on && smsFree(), true); // переключили с пульта: на экране видно сразу
   const was = moment.on;
   if (moment.show(p)) {
     if (!was) {
@@ -1191,7 +1202,20 @@ function idle() {
   setTimeout(() => tv.classList.remove(move as string), ms as number);
 }
 let seconds = 0;
+/** Строка едет только под клипом. Лендинг показывает эфир без чужих сообщений */
+const smsFree = () =>
+  !demo &&
+  !!S &&
+  S.on &&
+  S.sms &&
+  S.mode === "clip" &&
+  stage() === "clip" &&
+  !S.paused &&
+  !opening &&
+  !ident &&
+  !eve.scene;
 function second() {
+  ticker.step(!moment.on && smsFree());
   if (moment.on) return;
   seconds++;
   tick();
@@ -1290,8 +1314,8 @@ for (const id of ["big", "full"])
     e.stopPropagation();
     unblock();
     // На лендинге эта же кнопка включает эфир
-    if (demo && id === "big") act("ok");
-    else void fullscreen();
+    if (demo && id === "big") return void (S?.on ? S.paused && act("play") : act("ok"));
+    void fullscreen();
   };
 if (demo) {
   $("big").style.display = $("again").style.display = $("first").style.display = "none";

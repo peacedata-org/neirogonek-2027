@@ -1,0 +1,239 @@
+/** СМС-чат целиком: телефон пишет, модератор отвечает, строка едет на двух экранах, хозяин убирает.
+ *  Нейросеть подставная: отвечает по словам из сообщения. Запуск: bun test/sms.e2e.ts [папка для снимков],
+ *  порт SMS_PORT (2190) и следующий, клипы из HOME_DATA */
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chromium, type Page } from "playwright-core";
+import { agree } from "./sure.ts";
+
+const PORT = Number(process.env.SMS_PORT ?? 2190);
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
+const KEY = "проверка-ключа-хозяина";
+const shots = process.argv[2] ?? "/tmp/shots-sms";
+mkdirSync(shots, { recursive: true });
+const data = mkdtempSync(`${tmpdir()}/sms-`);
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
+writeFileSync(
+  `${data}/.env`,
+  `LLM_BASE_URL=http://127.0.0.1:${PORT + 1}\nLLM_API_KEY=x\nLLM_MODEL=big\nLLM_MODERATOR=small\n`,
+);
+/** Подставная модель. Запоминает, что ей прислали */
+const asked: { model: string; name: string; text: string }[] = [];
+const model = Bun.serve({
+  port: PORT + 1,
+  async fetch(req) {
+    const body = (await req.json()) as { model: string; messages: { content: string }[] };
+    const last = body.messages.at(-1)!.content;
+    let content = '{"say":"Привет","remember":[]}';
+    if (body.model === "small") {
+      const letter = JSON.parse(last) as { name: string; text: string };
+      asked.push({ model: body.model, ...letter });
+      if (letter.text.includes("молчи")) return new Response("", { status: 500 });
+      await Bun.sleep(400);
+      content = `{"verdict":"${letter.text.includes("бубубу") ? "mean" : "ok"}"}`;
+    }
+    return Response.json({ choices: [{ message: { content } }] });
+  },
+});
+const env = {
+  ...process.env,
+  SHOW_DATA: data,
+  SHOW_PORT: String(PORT),
+  VOICE_URL: "http://127.0.0.1:9",
+  ADMIN_KEY: KEY,
+};
+const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 100 && !(await fetch(`${base}/robots.txt`).catch(() => null)); i++) await Bun.sleep(100);
+
+let failed = 0;
+function check(what: string, ok: boolean, more: unknown = "") {
+  if (!ok) failed++;
+  console.log(ok ? "  ok" : "FAIL", what, ok ? "" : more);
+}
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
+});
+const watch = (page: Page) => {
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
+  void agree(page);
+};
+async function open(path: string, width: number, height: number) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  await context.addInitScript(() => localStorage.setItem("taught", "1"));
+  const page = await context.newPage();
+  watch(page);
+  await page.goto(base + path);
+  return page;
+}
+async function screen() {
+  const tv = await open("/tv?new", 1280, 720);
+  await tv.waitForTimeout(800);
+  const room = await tv.evaluate(() => localStorage.getItem("room"));
+  const phone = await open(`/remote#${room}`, 390, 844);
+  await phone.locator("#start").click();
+  await phone.locator(".dock [data-t=music]").click();
+  return { tv, phone };
+}
+const text = (tv: Page) => tv.locator("#sms div").innerText();
+const shown = (tv: Page) => tv.locator("#sms").evaluate((e) => e.classList.contains("on"));
+const until = async (what: () => Promise<boolean>, ms = 25_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(150)) if (await what()) return true;
+  return false;
+};
+try {
+  const [a, b] = await Promise.all([screen(), screen()]);
+  const { tv, phone } = a;
+  await phone.screenshot({ path: `${shots}/music.png` });
+  await phone.locator("#texts").click();
+  const send = async (words: string, name?: string) => {
+    if (name !== undefined) await phone.locator("#sms [name=name]").fill(name);
+    await phone.locator("#sms textarea").fill(words);
+    await phone.locator("#sms button").click();
+  };
+  const sent = () => phone.locator("#sent").innerText();
+  const answer = async () => {
+    await until(async () => !/читает/.test(await sent()), 8000);
+    return sent();
+  };
+
+  check("пустое не отправить", await phone.locator("#sms button").isDisabled());
+  await phone.locator("#sms textarea").pressSequentially("я".repeat(104), { delay: 0 });
+  check("больше ста знаков не вписать", (await phone.locator("#sms output").innerText()) === "100 из 100");
+
+  await send("оливье <b>на балконе</b>, не ищи", "Лена, Тула");
+  check("видно, что модератор читает", /Модератор читает/.test(await sent()));
+  check("сообщение принято", /принято/.test(await answer()), await sent());
+  await phone.screenshot({ path: `${shots}/yes.png` });
+  check("нейросеть модератора своя", asked[0]?.model === "small" && asked[0].name === "Лена, Тула", asked[0]);
+  check("поле очистилось, подпись осталась", (await phone.locator("#sms textarea").inputValue()) === "");
+
+  await send("бубубу, всё плохо");
+  const no = await answer();
+  check("отказ с причиной", /не прошло модерацию\s*Причина: .+недобро/.test(no), no);
+  check("отклонённый текст можно поправить", (await phone.locator("#sms textarea").inputValue()).startsWith("бубубу"));
+  await phone.screenshot({ path: `${shots}/no.png` });
+  const before = asked.length;
+  await send("все на сайт salat.ru");
+  check(
+    "ссылка: отказ без нейросети",
+    /Причина: .*ссылки/.test(await answer()) && asked.length === before,
+    await sent(),
+  );
+  const other = b.phone;
+  await other.locator("#texts").click();
+  await other.locator("#sms textarea").fill("молчи, модератор");
+  await other.locator("#sms button").click();
+  check(
+    "нейросеть упала: в эфир не вышло и это не отказ",
+    (await until(async () => /мандаринами/.test(await other.locator("#sent").innerText()), 8000)) &&
+      !/модерацию/.test(await other.locator("#sent").innerText()),
+  );
+
+  check("в студии и на заставке строки нет", !(await shown(tv)));
+  check(
+    "едет на обоих экранах",
+    (await until(async () => (await text(tv)).includes("оливье"), 45_000)) &&
+      (await until(async () => (await text(b.tv)).includes("оливье"))),
+  );
+  check(
+    "разметка из сообщения не сработала",
+    (await tv.locator("#sms p b").count()) === 1 && (await text(tv)).includes("bна балконе"),
+  );
+  await tv.waitForTimeout(6000);
+  await tv.screenshot({ path: `${shots}/tv.png` });
+  const lines = async () =>
+    tv.locator("#sms p").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+
+  // Свёрнутый браузер: часы идут, а движение стоит. Так сообщения слипались в кучу на макете
+  await other.locator("#sms textarea").fill("второе сообщение, мимо проезжаю");
+  await other.locator("#sms button").click();
+  await until(async () => /принято/.test(await other.locator("#sent").innerText()), 8000);
+  const cdp = await tv.context().newCDPSession(tv);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  /** Между соседними сообщениями есть просвет */
+  const apart = (all: number[][]) => all.every((x, i) => !i || x[0]! > all[i - 1]![1]! + 20);
+  const still = await lines();
+  await tv.waitForTimeout(12_000);
+  check(
+    "движение встало: новые не лезут поверх",
+    (await lines()).length <= still.length + 1 && apart(await lines()),
+    await lines(),
+  );
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  check("поехали дальше: второе вышло следом", await until(async () => (await text(tv)).includes("второе"), 30_000));
+  const both = await lines();
+  check("и не наехало на первое", apart(both), both);
+  await tv.screenshot({ path: `${shots}/two.png` });
+
+  // Слова песни и строка вместе
+  const gap = await tv.evaluate(() => {
+    const kar = document.querySelector("#kar .cur")?.getBoundingClientRect();
+    return kar && kar.height ? document.querySelector("#sms")!.getBoundingClientRect().top - kar.bottom : null;
+  });
+  check("слова песни строку не задевают", gap === null || gap >= 0, gap);
+
+  // Хозяин
+  const owner = await open("/admin", 1100, 900);
+  await owner.locator("#key").fill(KEY);
+  await owner.locator("#door button").click();
+  const row = owner.locator("#sms li", { hasText: "второе" });
+  if (await row.isVisible({ timeout: 5000 }).catch(() => false)) await owner.locator("#sms").scrollIntoViewIfNeeded();
+  await until(async () => (await owner.locator("#sms li").count()) >= 3, 6000);
+  check("хозяин видит и принятые, и отказы", /недобро/.test(await owner.locator("#sms").innerText()));
+  await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/admin.png` });
+  await owner.locator("#sms li", { hasText: "второе" }).locator("button").click();
+  check("убрал: с экранов пропало сразу", await until(async () => !(await text(tv)).includes("второе"), 3000));
+  const none = await fetch(`${base}/admin/sms`, { method: "POST", body: '{"on":false}', headers: { Origin: base } });
+  check("без ключа чат не выключить", none.status === 401);
+
+  // Гость
+  await until(() => shown(tv), 60_000);
+  const place = () =>
+    tv
+      .locator("#sms svg")
+      .evaluate((e) => ({ top: e.getBoundingClientRect().top, seen: getComputedStyle(e).visibility }));
+  const rest = await place();
+  await phone.locator("#texting [data-a=sms]").click();
+  await tv.waitForTimeout(180);
+  await tv.screenshot({ path: `${shots}/leave-1.png` });
+  await tv.waitForTimeout(230);
+  await tv.screenshot({ path: `${shots}/leave-2.png` });
+  check("выключили: сообщения не обрываются на полпути", (await tv.locator("#sms p").count()) > 0);
+  await tv.waitForTimeout(1200);
+  const gone = await place();
+  check("значок и строка уехали вниз", gone.top > 720 && gone.seen === "hidden" && !(await shown(tv)), { rest, gone });
+  check("и ничего не осталось", !(await tv.locator("#sms p").count()));
+  await phone.locator(".dock [data-t=screen]").click();
+  await phone.locator("#smsOn").scrollIntoViewIfNeeded();
+  check(
+    "на «Пульте» выключатель показывает то же",
+    (await phone.locator("#smsOn").getAttribute("aria-pressed")) === "false",
+  );
+  await phone.screenshot({ path: `${shots}/pult.png` });
+  await phone.locator("#smsOn").click();
+  check("включили: выезжает сразу", await until(() => shown(tv), 2500));
+  await tv.waitForTimeout(1300);
+  check("значок на своём месте", Math.abs((await place()).top - rest.top) < 2);
+  await phone.locator("#smsOn").click();
+  check("гость выключил строку у себя", await until(async () => !(await shown(tv)), 4000));
+  check("у соседей она осталась", await until(async () => shown(b.tv), 60_000)); // между сериями строка отдыхает
+  await owner.locator("#sms .turn button").click();
+  check("хозяин выключил у всех", await until(async () => !(await text(b.tv)).includes("оливье"), 4000));
+  await other.locator("#sms textarea").fill("а теперь можно?");
+  await other.locator("#sms button").click();
+  check("и новых не берут", await until(async () => /отдыхает/.test(await other.locator("#sent").innerText()), 5000));
+} catch (e) {
+  check(`упало: ${e instanceof Error ? e.message : String(e)}`, false);
+} finally {
+  await browser.close();
+  server.kill();
+  void model.stop(true);
+  rmSync(data, { recursive: true, force: true });
+}
+console.log(failed ? `Не прошло: ${failed}` : "Всё прошло");
+process.exit(failed ? 1 : 0);

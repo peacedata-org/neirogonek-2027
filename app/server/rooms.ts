@@ -46,6 +46,7 @@ import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { entrance, opener, TIRED } from "./hello.ts";
 import { Show } from "./show.ts";
+import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
@@ -63,6 +64,8 @@ export type Client = {
   demo?: boolean;
   /** Развёрнут ли экран. Поля нет: браузер не умеет */
   full?: boolean;
+  /** Умеет показывать СМС-чат */
+  sms?: boolean;
   /** Для счёта: телевизор, компьютер или телефон */
   kind: Kind;
   /** Страница /m: эфир и пульт в одном телефоне */
@@ -138,6 +141,7 @@ export class Rooms {
     private links: Links,
     private trivia: Trivia,
     private midnight: Midnight,
+    private sms: SmsChat,
   ) {
     mkdirSync(dir, { recursive: true });
     this.salt = saltOf(`${dir}/../salt`);
@@ -222,6 +226,7 @@ export class Rooms {
       this.has,
       watch,
       this.midnight,
+      this.sms,
     );
   }
 
@@ -344,6 +349,7 @@ class Room {
     private has: (id: string) => boolean,
     private watch: Watch,
     private midnight: Midnight,
+    private sms: SmsChat,
   ) {
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
@@ -485,6 +491,10 @@ class Room {
       if (this.show.moment || this.eveOn || !LIMITS.asks.ok(ws.data.ip)) return;
       pulse.count("ask");
       void this.ask(m.ask.trim().slice(0, 300), ws.data.me, m.solo === true);
+      return;
+    } else if ("sms" in m && m.sms) {
+      // С лендинга не пишем: там эфир для показа
+      if (this.known && !ws.data.tv) void this.texted(ws, m.sms);
       return;
     } else if ("whisper" in m && typeof m.whisper === "string") {
       if (!this.remember([m.whisper.replace(/\s+/g, " ").trim().slice(0, WHISPER)])) return;
@@ -638,6 +648,12 @@ class Room {
       return true;
     }
     return !["vp", "vm", "vol", "mute"].includes(a);
+  }
+
+  /** Сообщение в СМС-чат. Ответ модератора видит только тот, кто писал */
+  private async texted(ws: Socket, { name, text }: { name: unknown; text: unknown }) {
+    const answer = await this.sms.send(name, text, ws.data.me, ws.data.ip);
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(answer satisfies FromServer));
   }
 
   /** Клип по ссылке: показываем на пульте, как идут дела, и ставим в очередь. */
