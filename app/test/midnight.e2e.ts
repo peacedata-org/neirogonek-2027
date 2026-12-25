@@ -1,5 +1,5 @@
 /** Настоящая полночь за три с половиной минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
- *  Запуск: bun test/midnight.e2e.ts [папка для снимков]. Порты 2087 и 2088, запись-заглушку делает сам. */
+ *  Запуск: bun run test midnight. Запись-заглушку делает сам. */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
@@ -7,10 +7,10 @@ import { agree } from "./sure.ts";
 import { EVE_LINES, type Rec } from "../server/parts/midnight-plan.ts";
 import { Voice } from "../server/voice.ts";
 import type { View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.EVE_PORT ?? 2087);
 const near = `${import.meta.dir}/../../data`;
-const REAL = process.env.SHOW_REAL ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
+const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
 const shots = process.argv[2] ?? "/tmp/shots-midnight";
 mkdirSync(shots, { recursive: true });
 const T = Date.UTC(2026, 11, 31, 21);

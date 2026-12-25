@@ -1,8 +1,8 @@
 /** Урок «Как это работает»: на телевизоре с Аркадием, на телефоне роликами, «Попробовать» показывает кнопку.
- *  Запуск: bun test/guide.e2e.ts http://адрес [папка для снимков] */
+ *  Запуск: bun run test guide */
 import { chromium } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2077", shots = "/tmp/shots"] = process.argv.slice(2);
 let failed = 0;
 const check = (what: string, ok: boolean) => {
   if (!ok) failed++;

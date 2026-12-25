@@ -1,12 +1,12 @@
 /** Клипы не открываются: очередь песен цела, есть кнопка «Включить снова», эфир возвращается сам, причина в журнале.
- *  Запуск: bun run build && bun test/stall.e2e.ts [папка для снимков], порт STALL_PORT (2177).
- *  Клипы из HOME_DATA. WEBKIT: путь к WebKit, тогда телефон проверяем в нём */
+ *  Запуск: bun run test stall.
+ *  WEBKIT: путь к WebKit, тогда телефон проверяем в нём */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Browser, chromium, type Page, webkit } from "playwright-core";
 import type { State } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.STALL_PORT ?? 2177);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const KEY = "proverka-klipov-0123456789";
 const PHONE =
@@ -64,6 +64,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
   const frame = () => (phone ? page.frames().find((f) => f.url().includes("#solo-"))! : page.mainFrame());
   if (!(await soon(() => !!frame(), 8000))) throw new Error("Эфир на телефоне не открылся");
   const room = phone ? frame().url().split("#solo-")[1]! : await page.evaluate(() => localStorage.getItem("room")!);
+  // Занятый компьютер: нажатие до первого ответа сервера пропало бы
+  if (!phone) await page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
   const show = () => JSON.parse(readFileSync(`${data}/rooms/${room}.json`, "utf8")) as Saved;
   const plays = () =>
     frame().evaluate(() => {

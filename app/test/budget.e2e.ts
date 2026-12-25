@@ -1,11 +1,11 @@
 /** Дневной запас ответов модели общий на всех: один адрес не может потратить его за остальных. Модель поддельная.
- *  Запуск: bun test/budget.e2e.ts, порты BUDGET_PORT (2101) и следующий */
+ *  Запуск: bun run test budget */
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { TIRED } from "../server/hello.ts";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.BUDGET_PORT ?? 2101);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/budget-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

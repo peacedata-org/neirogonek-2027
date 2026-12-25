@@ -1,13 +1,13 @@
 /** Домашний компьютер выручает сервер с клипами, у каждой площадки своя очередь, старое уступает место.
- *  Запуск: bun test/helper.e2e.ts [ссылка]. Скачивает один настоящий ролик */
+ *  Скачивает один настоящий ролик. Запуск: bun run test helper */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Song } from "../shared.ts";
 import { Fail } from "../server/errors.ts";
 import { borrowFrom, Links } from "../server/links.ts";
+import { PORT } from "./port.ts";
 
 const REAL = process.argv[2] ?? "https://vkvideo.ru/video205387401_165548505";
-const PORT = 2148;
 const data = mkdtempSync(`${tmpdir()}/helper-`);
 let failed = 0;
 function check(what: string, ok: boolean) {

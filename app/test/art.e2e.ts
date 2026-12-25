@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { ART } from "../server/art.ts";
 import { TILES } from "../tiles.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.ART_PORT ?? 2130);
 const near = `${import.meta.dir}/../../data`;
-const REAL = process.env.SHOW_REAL ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
+const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
 const data = mkdtempSync(`${tmpdir()}/art-e2e-`);
 const shots = process.argv[2] ?? "/tmp/shots-art";
 mkdirSync(shots, { recursive: true });

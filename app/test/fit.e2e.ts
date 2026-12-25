@@ -1,6 +1,6 @@
 /** Вопрос, клип, ответ и шутка не наезжают друг на друга и не режутся ни в одной загадке и ни в одной реплике об исходе.
  *  Есть data/ с песнями: проверяем и вопросы, которые собираются из них.
- *  Запуск: bun run build && bun test/fit.e2e.ts [папка: туда лягут листы со всеми кадрами]. Порт 2094 */
+ *  Запуск: bun run test fit. Среди снимков листы со всеми кадрами */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
@@ -8,6 +8,7 @@ import { makeQuiz, type Question, reaction, type Saved, viewGame } from "../serv
 import { library } from "../server/library.ts";
 import { BROKEN, OFFICIAL, REBUS } from "../server/questions.ts";
 import type { GameName, Song } from "../shared.ts";
+import { PORT } from "./port.ts";
 
 /** Сколько страниц снимают разом */
 const PAGES = 4;
@@ -70,9 +71,10 @@ for (const f of ["clips", "karaoke"])
 if (full)
   for (const f of ["loudness", "still", "keyframes"])
     await Bun.write(`${data}/${f}.json`, Bun.file(`${real}/${f}.json`));
-const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: "2094", VOICE_URL: "http://127.0.0.1:9" };
+const base = `http://127.0.0.1:${PORT}`;
+const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
-for (let i = 0; i < 100 && !(await fetch("http://127.0.0.1:2094").catch(() => null)); i++) await Bun.sleep(100);
+for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 
 /** Ставит кадр игры на страницу так же, как drawGame в web/tv.ts, и возвращает, что в нём не так */
@@ -119,7 +121,7 @@ function put({ game: g }: Card) {
 let failed = 0;
 try {
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await tv.goto("http://127.0.0.1:2094/tv?new");
+  await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(800);
   const all = await tv.evaluate(`(${JSON.stringify(cards)}).map(${put.toString()})`).then((x) => x as string[][]);
   const bad = all.flatMap((x, i) => (x.length ? [`${cards[i]!.name}: ${x.join(", ")}`] : []));
@@ -130,7 +132,7 @@ try {
     const show = cards.filter((c, i) => !/Немой клип|Продолжи/.test(c.name) || i % 40 < 4);
     const draw = async (from: number) => {
       const page = from ? await browser.newPage({ viewport: { width: 1280, height: 720 } }) : tv;
-      if (from) await page.goto("http://127.0.0.1:2094/tv?new").then(() => page.waitForTimeout(800));
+      if (from) await page.goto(`${base}/tv?new`).then(() => page.waitForTimeout(800));
       const sheet = await browser.newPage({ viewport: { width: 1920, height: 1104 } });
       for (let at = from * 9; at < show.length; at += 9 * PAGES) await one(page, sheet, at);
     };

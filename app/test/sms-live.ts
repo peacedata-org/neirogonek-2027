@@ -1,4 +1,4 @@
-/** СМС-чат с настоящей моделью: что пропускает, что нет. Тратит ключ из data/.env. bun test/sms-live.ts [модель] */
+/** СМС-чат с настоящей моделью: что пропускает, что нет. Тратит ключ из data/.env. Запуск: bun run test sms-live. Другая модель: bun test/sms-live.ts МОДЕЛЬ */
 import { moderator, quick, tidy } from "../server/moderator.ts";
 
 const data = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;

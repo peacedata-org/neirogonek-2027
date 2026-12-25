@@ -1,9 +1,9 @@
-/** Ссылка на ролик, который уже есть в эфире: ничего не качаем, песня сразу в очереди. Запуск: bun test/dup.e2e.ts */
+/** Ссылка на ролик, который уже есть в эфире: ничего не качаем, песня сразу в очереди. Запуск: bun run test dup */
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = 2149;
 const HOME = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/dup-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${HOME}/${f}`, `${data}/${f}`);

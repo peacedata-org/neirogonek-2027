@@ -1,8 +1,8 @@
-/** Вечер не начинается заново: дома сам, по коду, по телефону, который его помнит. Запускать на сервере без других проверок.
- *  Запуск: bun test/evening.e2e.ts http://адрес [папка для снимков] */
+/** Вечер не начинается заново: дома сам, по коду, по телефону, который его помнит.
+ *  Запуск: bun run test evening */
 import { chromium, type Page } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2077", shots = "/tmp/shots"] = process.argv.slice(2);
 let failed = 0;
 const check = (what: string, ok: boolean) => {
   if (!ok) failed++;

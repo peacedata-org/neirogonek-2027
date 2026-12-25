@@ -1,7 +1,7 @@
 /** Витрина: кадры всех видов с самыми длинными текстами помещаются в безопасную зону TikTok, ответ не виден раньше
  *  времени, адреса без ?site=1 нет, после падения программы эфир возвращается, без звука и без музыки страница живёт.
  *  Программу изображают маленькие серверы на свободных портах: у каждой части свой, и части идут разом.
- *  Запуск: bunx vp build --outDir /tmp/vitrina-dist && VITRINA_DIST=/tmp/vitrina-dist bun test/vitrina.e2e.ts [папка снимков] */
+ *  Запуск: bun run test vitrina */
 import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright-core";
 import letters from "../letters.json";

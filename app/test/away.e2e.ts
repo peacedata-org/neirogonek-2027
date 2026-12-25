@@ -1,10 +1,10 @@
 /** Телевизор закрыли: пульт говорит об этом прямо, а на перезагрузку, выкладку и «На ТВ» не ругается.
- *  Запуск: bun test/away.e2e.ts [папка для снимков], порт AWAY_PORT (2165) и следующий, клипы из HOME_DATA */
+ *  Запуск: bun run test away */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.AWAY_PORT ?? 2165);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-away";
 mkdirSync(shots, { recursive: true });

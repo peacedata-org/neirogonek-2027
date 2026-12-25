@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import qrcode from "qrcode-generator";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.HELP_PORT ?? 2117);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const out = `${import.meta.dir}/../web/help`;
 const data = mkdtempSync(`${tmpdir()}/helpshots-`);

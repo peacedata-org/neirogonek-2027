@@ -1,11 +1,11 @@
 /** Справка и подсказки Аркадия в настоящем браузере. Модель подменная: отвечает по записке и запоминает, что ей прислали.
- *  Запуск: HOME_DATA=папка-с-клипами bun test/help.e2e.ts [папка для снимков]. Порты HELP_PORT (2117) и следующий */
+ *  Запуск: bun run test help */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContextOptions, chromium, type Page } from "playwright-core";
 import { TOPICS } from "../help.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.HELP_PORT ?? 2117);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots/help";
 mkdirSync(shots, { recursive: true });
@@ -27,7 +27,6 @@ const model = Bun.serve({
     return Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] });
   },
 });
-if (await fetch(`http://127.0.0.1:${PORT}`).catch(() => null)) throw new Error(`Порт ${PORT} занят, задайте HELP_PORT`);
 const data = mkdtempSync(`${tmpdir()}/help-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));

@@ -1,10 +1,10 @@
 /** Кнопка «На весь экран» на пульте: свернуть можно сразу, развернуть браузер даёт после одного нажатия на телевизоре.
- *  Запуск: bun run build && bun test/wide.e2e.ts [папка для снимков], порт WIDE_PORT (2185), клипы из HOME_DATA */
+ *  Запуск: bun run test wide */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.WIDE_PORT ?? 2185);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-wide";
 mkdirSync(shots, { recursive: true });

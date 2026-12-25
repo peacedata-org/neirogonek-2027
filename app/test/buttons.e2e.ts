@@ -1,11 +1,11 @@
 /** Два телефона и телевизор: кнопки игры сами приходят к тому, кто её начал, а занятых не дёргают.
- *  Запуск: bun test/buttons.e2e.ts [папка для снимков], порт BUTTONS_PORT (2170), клипы из HOME_DATA */
+ *  Запуск: bun run test buttons */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.BUTTONS_PORT ?? 2170);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-buttons";
 mkdirSync(shots, { recursive: true });

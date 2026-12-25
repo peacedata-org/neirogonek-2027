@@ -1,8 +1,8 @@
 /** Браузер с защитой от слежки: пиксели холста закрыты, время по Гринвичу. Часы и снег должны остаться на месте.
- *  Запуск: bun test/privacy.e2e.ts http://адрес [снимок.png] */
+ *  Запуск: bun run test privacy */
 import { chromium } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2028", shot = "/tmp/shots/privacy.png"] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 let failed = 0;
 const check = (what: string, ok: boolean) => {
@@ -45,7 +45,7 @@ try {
   check(`время местное, а не по Гринвичу: ${shown}`, here.includes(shown!));
   check("часы не читают пиксели", !asked);
   check("снег есть и лежит на цифрах", white.length > 30 && Math.min(...white) > 0.12);
-  await tv.locator("#clock").screenshot({ path: shot });
+  await tv.locator("#clock").screenshot({ path: `${shots}/privacy.png` });
 } finally {
   await browser.close();
 }

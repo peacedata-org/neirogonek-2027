@@ -1,23 +1,24 @@
 /** Проверка эфира в настоящем браузере: свой порт и своё состояние, песни и клипы берём из data/ только для чтения.
- *  Запуск: bun run build && bun run test:e2e [папка для снимков] */
+ *  Запуск: bun run test e2e */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { loadSongs } from "../server/songs.ts";
 import type { Line, State } from "../shared.ts";
+import { PORT as FIRST } from "./port.ts";
 
 // Без PART запускаем обе половины одновременно, каждую на своём порту и со своим состоянием
 const PART = Number(process.env.PART ?? 0);
 if (!PART) {
   const run = (part: number) =>
     Bun.spawn(["bun", import.meta.path, ...process.argv.slice(2)], {
-      env: { ...process.env, PART: String(part) },
+      env: { ...process.env, PART: String(part), TEST_PORT: String(FIRST) },
       stdio: ["ignore", "inherit", "inherit"],
     }).exited;
   const codes = await Promise.all([run(1), run(2)]);
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
-const PORT = 2096 + PART;
+const PORT = FIRST + PART;
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/show-`);
 const shots = process.argv[2];

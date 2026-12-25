@@ -1,17 +1,17 @@
 /** Что лендинг отправляет в Яндекс Метрику. Настоящий адрес сайта подставной, настоящий только сам тег:
- *  всё, что он шлёт, перехвачено, счётчик не засоряется. Запуск: bun test/metrika.e2e.ts [порт] */
+ *  всё, что он шлёт, перехвачено, счётчик не засоряется. Запуск: bun run test metrika */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContextOptions, chromium } from "playwright-core";
 import { COUNTER } from "../web/consent.ts";
+import { PORT } from "./port.ts";
 
-const port = process.argv[2] ?? "2119";
-const local = `http://127.0.0.1:${port}`;
+const local = `http://127.0.0.1:${PORT}`;
 const SITE = "https://neirogonek.dorblustudio.ru";
 const data = mkdtempSync(`${tmpdir()}/metrika-`);
 const server = Bun.spawn(["bun", "server/index.ts"], {
   cwd: `${import.meta.dir}/..`,
-  env: { ...process.env, SHOW_DATA: data, SHOW_PORT: port },
+  env: { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT) },
   stdout: "ignore",
   stderr: "ignore",
 });

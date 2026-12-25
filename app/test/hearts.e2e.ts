@@ -1,7 +1,7 @@
-/** Сердечки и свайп в «Маршруте», пальцем и мышью. Запуск: bun test/hearts.e2e.ts http://адрес [папка для снимков] */
+/** Сердечки и свайп в «Маршруте», пальцем и мышью. Запуск: bun run test hearts */
 import { chromium, type Page } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2077", shots = "/tmp/shots"] = process.argv.slice(2);
 let failed = 0;
 const check = (what: string, ok: boolean) => {
   if (!ok) failed++;

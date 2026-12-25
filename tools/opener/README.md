@@ -11,4 +11,4 @@
 3. `python finale.py КАДРЫ КАДРЫ_ФИЛЬМА КУДА`: кадры фильма в PNG 1920x1080, с первого кадра полотна
 4. Монтаж в FilmCraft: финал и позывные встают на склейку с полотном, потом экспорт и сжатие до 480p
 
-Нужны numpy, Pillow, ffmpeg и Chrome (или путь в `CHROME`). Отметки времени в `timing.py`. Проверка стыка: `bun test/opener.e2e.ts [папка] [opener.mp4]` из `app/`.
+Нужны numpy, Pillow, ffmpeg и Chrome (или путь в `CHROME`). Отметки времени в `timing.py`. Проверка стыка, из `app/`: `bun run test opener`, со своим файлом `bun run build && bun test/opener.e2e.ts ПАПКА opener.mp4`.

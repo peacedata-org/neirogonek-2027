@@ -1,8 +1,8 @@
 /** Туториал: робот нажимает только то, на что показывает рука, и должен дойти до конца. На пульте и на лендинге.
- *  Запуск: bun test/tour.e2e.ts http://адрес [папка для снимков] */
+ *  Запуск: bun run test tour */
 import { chromium, type Frame, type Page } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2077", shots = "/tmp/shots"] = process.argv.slice(2);
 let failed = 0;
 const check = (what: string, ok: boolean) => {
   if (!ok) failed++;

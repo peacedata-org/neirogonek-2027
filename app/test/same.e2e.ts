@@ -1,10 +1,10 @@
 /** Пульт на лендинге тот же самый, что на телефоне: те же кнопки на тех же местах, и все работают.
- *  Нейросеть подставная. Запуск: bun test/same.e2e.ts [папка для снимков], порт SAME_PORT (2194) и следующий, клипы из HOME_DATA */
+ *  Нейросеть подставная. Запуск: bun run test same */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Frame, type Page } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.SAME_PORT ?? 2194);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-same";
 mkdirSync(shots, { recursive: true });

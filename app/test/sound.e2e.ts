@@ -1,11 +1,11 @@
 /** Телевизор, где звук разрешают каждому источнику отдельно и только сразу после нажатия на его пульте (Android WebView).
- *  Аркадий, речь в полночь и музыка «Особого момента» должны звучать. Запуск: bun test/sound.e2e.ts, порты SOUND_PORT (2103) и следующий */
+ *  Аркадий, речь в полночь и музыка «Особого момента» должны звучать. Запуск: bun run test sound */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.SOUND_PORT ?? 2103);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/sound-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

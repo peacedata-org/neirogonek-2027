@@ -1,5 +1,5 @@
 /** Разовая проверка подсказок с НАСТОЯЩЕЙ моделью: тратит ключ, поэтому запускает владелец.
- *  bun test/help-live.ts --real [файл .env, по умолчанию data/.env]
+ *  Запуск: bun run test help-live. Другой ключ: bun test/help-live.ts --real ФАЙЛ.env
  *  Десять вопросов о приложении и четыре обычные реплики, по одному запросу на каждую, четыре за раз. */
 import { parseEnv } from "node:util";
 import { topic } from "../help.ts";

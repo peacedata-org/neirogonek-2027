@@ -1,10 +1,10 @@
 /** Гость шлёт ерунду: эфир остальных не замечает. И вечер после перезапуска сервера остаётся тем же.
- *  Запуск: bun test/guard.e2e.ts, порт GUARD_PORT (2098) */
+ *  Запуск: bun run test guard */
 import { chmodSync, cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.GUARD_PORT ?? 2098);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/guard-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

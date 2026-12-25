@@ -9,8 +9,7 @@
     "start": "bun server/index.ts",
     "vitrina": "vp build --logLevel warn && bun server/vitrina.ts",
     "check": "vp check",
-    "test": "vp test run",
-    "test:e2e": "bun test/e2e.ts"
+    "test": "bun test/run.ts"
   },
   "dependencies": {
     "qrcode-generator": "^2.0.4"

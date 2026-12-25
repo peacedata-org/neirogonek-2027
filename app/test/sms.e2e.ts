@@ -1,12 +1,11 @@
 /** СМС-чат целиком: телефон пишет, модератор отвечает, облако выходит на двух экранах, хозяин убирает.
- *  Нейросеть подставная: отвечает по словам из сообщения. Запуск: bun test/sms.e2e.ts [папка для снимков],
- *  порт SMS_PORT (2190) и следующий, клипы из HOME_DATA */
+ *  Нейросеть подставная: отвечает по словам из сообщения. Запуск: bun run test sms */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.SMS_PORT ?? 2190);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const KEY = "проверка-ключа-хозяина";
 const shots = process.argv[2] ?? "/tmp/shots-sms";

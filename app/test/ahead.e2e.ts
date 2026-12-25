@@ -1,10 +1,10 @@
-/** Запас клипов: телевизор теряет связь, доигрывает две песни сам и потом догоняет сервер. Запуск: bun test/ahead.e2e.ts [папка для снимков] */
+/** Запас клипов: телевизор теряет связь, доигрывает две песни сам и потом догоняет сервер. Запуск: bun run test ahead */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import type { View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.AHEAD_PORT ?? 2150);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/ahead-`);
 const shots = process.argv[2];

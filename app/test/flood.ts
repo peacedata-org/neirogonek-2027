@@ -1,8 +1,8 @@
-/** Проверка защиты: шумим с одного адреса и смотрим, что сосед этого не замечает. Запуск: bun test/flood.ts */
+/** Проверка защиты: шумим с одного адреса и смотрим, что сосед этого не замечает. Запуск: bun run test flood */
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { PORT } from "./port.ts";
 
-const PORT = 2094;
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/flood-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

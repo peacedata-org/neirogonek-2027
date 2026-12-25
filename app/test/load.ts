@@ -1,10 +1,10 @@
-/** Сколько процессора и памяти ест страница телевизора в разных режимах. Запуск: bun test/load.ts */
+/** Сколько процессора и памяти ест страница телевизора в разных режимах. Запуск: bun run test load */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = 2096;
-const REAL = process.env.SHOW_REAL ?? `${import.meta.dir}/../../data`;
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/load-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));

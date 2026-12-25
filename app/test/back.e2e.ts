@@ -1,9 +1,9 @@
-/** «Назад» на телевизоре, где это «прошлая страница», а не клавиша. Запуск: bun test/back.e2e.ts, порт BACK_PORT (2099) */
+/** «Назад» на телевизоре, где это «прошлая страница», а не клавиша. Запуск: bun run test back */
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.BACK_PORT ?? 2099);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/back-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

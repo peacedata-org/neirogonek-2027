@@ -1,12 +1,12 @@
 /** Карточка плеера на экране блокировки: песня, игра, передача, опенинг, пауза на /pc, /tv с телефона, /m и в пробе на лендинге.
  *  Настоящего экрана блокировки у Chrome без окна нет: смотрим, что страница ему отдаёт, и сами жмём его кнопки.
- *  Запуск: bun run build && bun test/lock.e2e.ts. Порт LOCK_PORT (2992), клипы и обложки из HOME_DATA */
+ *  Запуск: bun run test lock */
 import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContextOptions, chromium, type Frame } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.LOCK_PORT ?? 2992);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/lock-`);
 for (const f of ["clips", "karaoke", "covers", "opener.mp4"])

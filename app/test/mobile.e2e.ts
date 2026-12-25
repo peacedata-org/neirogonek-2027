@@ -1,11 +1,11 @@
 /** Весь вечер на одном телефоне: звук по нажатию, чтение под кадром, блокировка, второй телефон, телевизор, iPhone.
- *  Запуск: bun test/mobile.e2e.ts [папка для снимков]. Сервер поднимает сам, MOBILE_PORT (2097), клипы из HOME_DATA */
+ *  Запуск: bun run test mobile */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.MOBILE_PORT ?? 2097);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots";
 mkdirSync(shots, { recursive: true });

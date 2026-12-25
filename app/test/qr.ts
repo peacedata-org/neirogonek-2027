@@ -1,5 +1,5 @@
 /** Читается ли карточка с QR: самая длинная ссылка, мелко, размыто, повёрнуто, бледно. Читает zbarimg, картинку рисует
- *  Chrome, портит ImageMagick: к нашему коду они отношения не имеют. Запуск: bun test/qr.ts [папка для картинок] */
+ *  Chrome, портит ImageMagick: к нашему коду они отношения не имеют. Запуск: bun run test qr */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";

@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:f
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import type { View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.NEWS_PORT ?? 2110);
-const REAL = process.env.SHOW_REAL ?? `${process.env.HOME}/code/new-2027/data`;
+const REAL = process.env.HOME_DATA ?? `${process.env.HOME}/code/new-2027/data`;
 const shots = process.argv[2] ?? "/tmp/shots-news";
 mkdirSync(shots, { recursive: true });
 const TEXT =

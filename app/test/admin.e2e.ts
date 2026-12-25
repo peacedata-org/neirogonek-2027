@@ -1,15 +1,15 @@
 /** Страница хозяина от замка до чисел: настоящий вечер попадает в счёт, чужого не видно, перезапуск ничего не теряет.
- *  Запуск: bun test/admin.e2e.ts flow, и так же look, days и bare, у них вторым словом папка для снимков. Можно рядом: порты с 2106 по 2109.
- *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, days: прошлые сутки, bare: почти пустая страница. Клипы из HOME_DATA */
+ *  Запуск: bun run test admin, или одна часть: bun run test admin-look.
+ *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, days: прошлые сутки, bare: почти пустая страница. */
 import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE, PLACE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
+import { PORT } from "./port.ts";
 
 const part = process.argv[2] ?? "flow";
-const PORT = { look: 2108, bare: 2109, days: 2106 }[part] ?? 2107;
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[3] ?? "/tmp/shots/admin";
 mkdirSync(shots, { recursive: true });

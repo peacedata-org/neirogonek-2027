@@ -1,12 +1,11 @@
 /** Длинная реплика Аркадия идёт частями: ничего не теряется, лицо открыто во всех режимах.
- *  Есть голос, голоса нет, голос запрещён браузером. Запуск: bun test/subs.e2e.ts [папка для снимков],
- *  порты SUBS_PORT (2155) и два следующих, клипы из HOME_DATA */
+ *  Есть голос, голоса нет, голос запрещён браузером. Запуск: bun run test subs */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { SPEECH } from "../server/parts/midnight-plan.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.SUBS_PORT ?? 2155);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-subs";
 mkdirSync(shots, { recursive: true });

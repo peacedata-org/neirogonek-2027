@@ -1,17 +1,17 @@
-/** «Особый момент»: телевизор, телефон автора и чужой телефон в настоящем браузере. Запуск: bun test/moment.e2e.ts [папка для снимков] */
+/** «Особый момент»: телевизор, телефон автора и чужой телефон в настоящем браузере. Запуск: bun run test moment */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { ASK, HOST, JOY } from "../server/parts/moment-slides.ts";
+import { PORT } from "./port.ts";
 
 // Три вечера друг от друга не зависят, идут одновременно: «Да» с голосом; без голоса: «к музыке» с перезагрузками и короткое «Да»
 const PART = process.env.MOMENT_PART;
-const PORT = Number(process.env.MOMENT_PORT ?? 2140);
 if (!PART) {
   const codes = await Promise.all(
     ["yes", "back", "again"].map((part, k) => {
-      const env = { ...process.env, MOMENT_PART: part, MOMENT_PORT: String(PORT + 2 * k) };
+      const env = { ...process.env, MOMENT_PART: part, TEST_PORT: String(PORT + 2 * k) };
       const cmd = ["bun", import.meta.path, ...process.argv.slice(2)];
       return Bun.spawn(cmd, { env, stdout: "inherit", stderr: "inherit" }).exited;
     }),
@@ -19,7 +19,7 @@ if (!PART) {
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 const near = `${import.meta.dir}/../../data`;
-const REAL = process.env.SHOW_REAL ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
+const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
 const data = mkdtempSync(`${tmpdir()}/moment-`);
 const shots = process.argv[2] ?? "/tmp/shots-moment";
 mkdirSync(shots, { recursive: true });

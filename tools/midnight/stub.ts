@@ -8,8 +8,9 @@ const PEAL = [0, 4.6, 9.2, 13.8].flatMap((x) => [x, x + 0.9, x + 1.8, x + 2.7]);
 const FIRST = 20.92;
 const STEP = 3.5;
 const total = speech + FIRST + 11 * STEP + 25;
+// Через 12 / long секунд удара уже не слышно: дальше не считаем, так вдвое быстрее
 const bell = (at: number, f: number, long: number, gain: number) =>
-  `if(gte(t,${at}),${gain}*exp(-(t-${at})*${long})*(sin(2*PI*${f}*(t-${at}))+0.6*sin(2*PI*${f * 2.76}*(t-${at}))),0)`;
+  `if(gte(t,${at})*lt(t,${at + 12 / long}),${gain}*exp(-(t-${at})*${long})*(sin(2*PI*${f}*(t-${at}))+0.6*sin(2*PI*${f * 2.76}*(t-${at}))),0)`;
 const strikes = [
   ...PEAL.map((x, i) => bell(speech + x, [523, 440, 392, 294][i % 4]!, 2, 0.16)),
   ...Array.from({ length: 12 }, (_, i) => bell(speech + FIRST + i * STEP, 131, 0.9, 0.35)),

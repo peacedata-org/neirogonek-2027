@@ -1,14 +1,14 @@
 /** Клипы по ссылке: очередь и блокировка на подделке, потом пульт целиком с настоящей ссылкой.
- *  Запуск: bun test/links.ts [ссылка] */
+ *  Запуск: bun run test links (без сети) или links-live. Своя ссылка: bun test/links.ts ССЫЛКА */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { Fail, SAY } from "../server/errors.ts";
 import { block, cleanLink, linkId, Links, watcher } from "../server/links.ts";
 import { run } from "../server/spawn.ts";
+import { PORT } from "./port.ts";
 
-const REAL = process.argv[2] ?? "https://rutube.ru/video/9a7881df5ce273173b49fdeedbf16e1f/";
-const PORT = 2140;
+const REAL = process.argv[2] || "https://rutube.ru/video/9a7881df5ce273173b49fdeedbf16e1f/";
 const HOME = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/links-`);
 let failed = 0;
@@ -199,7 +199,7 @@ try {
     await r.click("#own button");
     await r.waitForTimeout(200);
   }
-  await r.screenshot({ path: "/tmp/shots/own.png" });
+  await r.screenshot({ path: `${process.argv[3] ?? "/tmp/shots"}/own.png` });
   check("ответов на пульте не видно", !(await r.content()).includes("Оля"));
   await r.click("#ownGo");
   await r.waitForTimeout(500);

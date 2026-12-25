@@ -1,9 +1,9 @@
 /** Когда обрывы связи это тревога для хозяина, а когда беда одного дома. Браузер не нужен.
- *  Запуск: bun run build && bun test/drops.e2e.ts, порт DROPS_PORT (2175) */
+ *  Запуск: bun run test drops */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.DROPS_PORT ?? 2175);
 const KEY = "proverka-obryvov-0123456789";
 const TV = "Mozilla/5.0 (Linux; Android 9; MiTV) AppleWebKit/537.36 Chrome/79.0.0.0 Safari/537.36";
 const base = `http://127.0.0.1:${PORT}`;

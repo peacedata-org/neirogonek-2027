@@ -1,9 +1,9 @@
-/** Сервер перезапустился посреди игры: пульт не пугает, нажатие не теряется. Запуск: bun test/blink.e2e.ts [папка для снимков], порт BLINK_PORT (2137) */
+/** Сервер перезапустился посреди игры: пульт не пугает, нажатие не теряется. Запуск: bun run test blink */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.BLINK_PORT ?? 2137);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-blink";
 mkdirSync(shots, { recursive: true });

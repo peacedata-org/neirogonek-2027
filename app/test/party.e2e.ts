@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
+import { PORT } from "./port.ts";
 
 // Миссии и премия друг от друга не зависят: без PARTY_PART запускаем обе части сразу
 const PART = process.env.PARTY_PART;
-const PORT = Number(process.env.PARTY_PORT ?? 2120);
 if (!PART) {
   const codes = await Promise.all(
     ["missions", "awards"].map((part, k) => {
-      const env = { ...process.env, PARTY_PART: part, PARTY_PORT: String(PORT + k) };
+      const env = { ...process.env, PARTY_PART: part, TEST_PORT: String(PORT + k) };
       const cmd = ["bun", import.meta.path, ...process.argv.slice(2)];
       return Bun.spawn(cmd, { env, stdout: "inherit", stderr: "inherit" }).exited;
     }),
@@ -19,7 +19,7 @@ if (!PART) {
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 const near = `${import.meta.dir}/../../data`;
-const REAL = process.env.SHOW_REAL ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
+const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
 const data = mkdtempSync(`${tmpdir()}/party-`);
 const shots = process.argv[2] ?? "/tmp/shots-party";
 mkdirSync(shots, { recursive: true });

@@ -1,8 +1,8 @@
 /** Лендинг: живая проба включается, пульт управляет телевизором, чужую комнату не трогает.
- *  Запуск: bun test/hello.e2e.ts http://адрес [папка для снимков] */
+ *  Запуск: bun run test hello. На живом сайте: bun test/hello.e2e.ts http://адрес [папка для снимков] */
 import { chromium, type Page } from "playwright-core";
+import { base, shots } from "./site.ts";
 
-const [base = "http://127.0.0.1:2028", shots] = process.argv.slice(2);
 let failed = 0;
 function check(what: string, ok: boolean) {
   if (!ok) failed++;

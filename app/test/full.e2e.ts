@@ -1,10 +1,10 @@
 /** «Студия полна»: лишние экраны ждут, начатый вечер возвращается, место освободилось и эфир начался сам.
- *  Запуск: bun test/full.e2e.ts (сначала bun run build) */
+ *  Запуск: bun run test full */
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
+import { PORT } from "./port.ts";
 
-const PORT = 2146;
 const HOME = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/full-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${HOME}/${f}`, `${data}/${f}`);

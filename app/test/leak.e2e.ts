@@ -1,9 +1,9 @@
-/** Кому что уходит: записываем все сообщения сервера и ищем в них чужие тайны. Запуск: bun test/leak.e2e.ts, порт LEAK_PORT (2134) */
+/** Кому что уходит: записываем все сообщения сервера и ищем в них чужие тайны. Запуск: bun run test leak */
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
-const PORT = Number(process.env.LEAK_PORT ?? 2134);
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/leak-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);

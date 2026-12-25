@@ -1,10 +1,11 @@
 /** Опенинг: кино въезжает в студию, за спиной Аркадия уже идёт клип вечера, потом клип вылетает на весь экран.
- *  Клипы рисует сама, data/ не нужна. Запуск: bun run build && bun test/opener.e2e.ts [папка для снимков] [свой opener.mp4]
- *  Порты 2150–2153. CHROME: путь к браузеру, если Chrome не установлен */
+ *  Клипы рисует сама, data/ не нужна. Запуск: bun run test opener.
+ *  Со своим фильмом: bun run build && bun test/opener.e2e.ts ПАПКА_ДЛЯ_СНИМКОВ opener.mp4. CHROME: путь к браузеру, если Chrome не установлен */
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
+import { PORT } from "./port.ts";
 
 const [shots, own] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
@@ -36,7 +37,11 @@ await Promise.all([
     : ffmpeg(`-f lavfi -i color=c=orange:s=854x480:r=25:d=4 -f lavfi -i sine=f=440:d=4 ${h264} ${dir}/opener.mp4`),
   ffmpeg(`-f lavfi -i sine=f=220:d=2 -b:a 64k ${dir}/voice.mp3`),
 ]);
-const voice = Bun.serve({ port: 2153, hostname: "127.0.0.1", fetch: () => new Response(Bun.file(`${dir}/voice.mp3`)) });
+const voice = Bun.serve({
+  port: PORT + 3,
+  hostname: "127.0.0.1",
+  fetch: () => new Response(Bun.file(`${dir}/voice.mp3`)),
+});
 
 /** Сервер со своими клипами и своим опенингом: настоящим, битым или никаким */
 async function serve(port: number, kind: "good" | "broken" | "none") {
@@ -45,7 +50,7 @@ async function serve(port: number, kind: "good" | "broken" | "none") {
   for (const id of rows) copyFileSync(`${dir}/clip.mp4`, `${data}/clips/${id}.mp4`);
   if (kind === "good") copyFileSync(`${dir}/opener.mp4`, `${data}/opener.mp4`);
   if (kind === "broken") await Bun.write(`${data}/opener.mp4`, "не кино");
-  const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(port), VOICE_URL: "http://127.0.0.1:2153" };
+  const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(port), VOICE_URL: `http://127.0.0.1:${PORT + 3}` };
   const p = Bun.spawn(["bun", "server/index.ts"], {
     cwd: `${import.meta.dir}/..`,
     env,
@@ -55,7 +60,7 @@ async function serve(port: number, kind: "good" | "broken" | "none") {
   for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${port}/`).catch(() => null)); i++) await Bun.sleep(100);
   return p;
 }
-const servers = await Promise.all([serve(2150, "good"), serve(2151, "broken"), serve(2152, "none")]);
+const servers = await Promise.all([serve(PORT, "good"), serve(PORT + 1, "broken"), serve(PORT + 2, "none")]);
 const launch = (policy: string) =>
   chromium.launch({
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
@@ -144,7 +149,7 @@ async function open(port: number, browser = free) {
 const press = (tv: Page, key = "Enter") => tv.keyboard.press(key);
 
 async function whole() {
-  const { tv, errors, log, until, shot, phone } = await open(2150);
+  const { tv, errors, log, until, shot, phone } = await open(PORT);
   const p = await phone();
   check("опенинг загружен ещё до начала", (await log()).at(-1)!.src === "opener" && !(await log()).at(-1)!.on);
   await press(tv);
@@ -196,7 +201,7 @@ async function whole() {
   check("ошибок нет", !errors.length, errors);
 }
 async function skip() {
-  const { tv, log, until } = await open(2150);
+  const { tv, log, until } = await open(PORT);
   await press(tv);
   await until((x) => x.opener && x.at > 0.5);
   await press(tv, "+");
@@ -210,7 +215,7 @@ async function skip() {
 }
 /** Кино показываем один раз. Обновили страницу: сразу та же песня с того же места */
 async function again() {
-  const { tv, errors, log, until, shot, ask, phone } = await open(2150);
+  const { tv, errors, log, until, shot, ask, phone } = await open(PORT);
   const p = await phone();
   await press(tv);
   await until((x) => x.opener && x.at > 0.3);
@@ -254,7 +259,7 @@ async function again() {
   check("обновления без ошибок", !errors.length, errors);
 }
 async function menu() {
-  const { tv, until, phone } = await open(2150);
+  const { tv, until, phone } = await open(PORT);
   const p = await phone();
   await press(tv);
   await until((x) => x.opener && x.at > 0.3);
@@ -265,7 +270,7 @@ async function menu() {
   );
 }
 async function mute() {
-  const { tv, log, until, phone } = await open(2150, strict);
+  const { tv, log, until, phone } = await open(PORT, strict);
   (await phone()).send("ok");
   check(
     "включили с телефона: кино идёт немым и просит ОК",
@@ -283,7 +288,7 @@ async function landing() {
   const page = await (await free.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   const asked: string[] = [];
   page.on("request", (r) => r.url().includes("/clip/opener") && asked.push(r.url()));
-  await page.goto("http://127.0.0.1:2150/");
+  await page.goto(`http://127.0.0.1:${PORT}/`);
   await Bun.sleep(2500);
   check("лендинг: до «Включить эфир» опенинг не качаем", !asked.length);
   await page.locator("#start").click();
@@ -355,7 +360,7 @@ async function mobile() {
     const x = await look();
     check(name, x.opener && x.on && !x.muted && x.at > 0.2, x);
   };
-  await page.goto("http://127.0.0.1:2150/m");
+  await page.goto(`http://127.0.0.1:${PORT}/m`);
   await page.locator("#begin:enabled").tap();
   await shows("телефон: опенинг пошёл со звуком");
   if (shots) await page.screenshot({ path: `${shots}/7-phone.png` });
@@ -403,8 +408,8 @@ try {
     mute(),
     landing(),
     mobile(),
-    fallback(2151, "битый файл"),
-    fallback(2152, "файла нет"),
+    fallback(PORT + 1, "битый файл"),
+    fallback(PORT + 2, "файла нет"),
   ]);
 } finally {
   await Promise.all([free.close(), strict.close()]);
