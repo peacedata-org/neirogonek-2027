@@ -137,7 +137,7 @@ try {
       !/модерацию/.test(await other.locator("#sent").innerText()),
   );
 
-  check("в студии и на заставке чата нет", !(await shown(tv)));
+  check("на заставке чата нет", !(await shown(tv)));
   check(
     "вышло на обоих экранах",
     (await until(async () => (await text(tv)).includes("оливье"), 45_000)) &&
@@ -180,6 +180,31 @@ try {
     at,
   );
   check("даже самое длинное не доходит до слов песни", at.cloud.bottom < at.kar && at.cloud.width < 330, at);
+
+  // В студии чат идёт, в игре нет
+  await other.locator(".dock [data-t=screen]").click();
+  await other.locator("#screen [data-go=studio]").click();
+  const mode = () => b.tv.locator("#tv").evaluate((e) => e.dataset.m);
+  await until(async () => (await mode()) === "studio", 4000);
+  check(
+    "в студии облако есть",
+    (await until(async () => !!(await text(b.tv)), 30_000)) && (await mode()) === "studio",
+    await mode(),
+  );
+  await b.tv.waitForTimeout(1100);
+  await b.tv.screenshot({ path: `${shots}/studio.png` });
+  await other.locator(".dock [data-t=home]").click();
+  await other.locator("#plays [data-air]").first().click();
+  check(
+    "началась игра: чата нет",
+    (await until(async () => (await mode()) === "game", 4000)) &&
+      (await until(async () => !(await shown(b.tv)), 2500)) &&
+      !(await b.tv.waitForTimeout(12_000), await shown(b.tv)),
+  );
+  await b.tv.screenshot({ path: `${shots}/game.png` });
+  await other.locator(".dock [data-t=screen]").click();
+  await other.locator("#screen [data-go=clip]").click();
+  await other.locator("#texts").click();
 
   // Хозяин
   const owner = await open("/admin", 1100, 900);

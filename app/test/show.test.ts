@@ -85,6 +85,26 @@ describe("музыка", () => {
     expect(complete(s)).toBe(true);
   });
 
+  it("отменённый заказ возвращается туда, где стоял, но не под самый нос", () => {
+    const s = start();
+    const [near, far] = [s.s.order[2]!, s.s.order[60]!];
+    const was = [...s.s.order];
+    s.do({ a: "add", x: far });
+    s.do({ a: "drop", x: far });
+    expect(s.s.order).toEqual(was);
+    s.do({ a: "add", x: near });
+    s.do({ a: "drop", x: near });
+    expect([s.s.order.indexOf(near) - s.s.i, s.s.q]).toEqual([10, 0]);
+    // Сыгранная раньше: в самый конец
+    const first = s.cur.id;
+    s.do({ a: "next" });
+    s.do({ a: "add", x: first });
+    expect(s.view().up[0]).toBe(first);
+    s.do({ a: "drop", x: first });
+    expect(s.s.order.at(-1)).toBe(first);
+    expect(complete(s)).toBe(true);
+  });
+
   it("перематывает в пределах песни", () => {
     const s = start();
     expect(s.do({ a: "seek", x: 10 })).toBe(false);

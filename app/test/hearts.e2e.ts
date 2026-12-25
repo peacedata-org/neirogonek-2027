@@ -107,7 +107,26 @@ try {
   await phone.locator("#lists [data-l=all]").click();
   await phone.locator("#list .row").nth(2).locator("button").first().tap();
   await phone.waitForTimeout(500);
-  check("нажатие на песню по-прежнему заказывает", (await phone.locator("#list .row.q").count()) === 1);
+  const ordered = phone.locator("#list .row.q");
+  check("нажатие на песню по-прежнему заказывает", (await ordered.count()) === 1);
+  await phone.screenshot({ path: `${shots}/order.png` });
+  const cancel = async (p: Page, how: "tap" | "click") => {
+    await p.locator("#list .row.q button").nth(0)[how]();
+    await p.waitForTimeout(500);
+    return !(await p.locator("#list .row.q").count());
+  };
+  await phone.waitForTimeout(300);
+  check("второе нажатие отменяет заказ", await cancel(phone, "tap"));
+  await phone.screenshot({ path: `${shots}/order-off.png` });
+  await phone.waitForTimeout(300);
+  const song = phone.locator("#list .row").nth(4).locator("button").first();
+  await song.tap();
+  await phone.waitForTimeout(250);
+  await song.tap();
+  await phone.waitForTimeout(500);
+  check("быстрое двойное нажатие это один заказ", (await ordered.count()) === 1);
+  check("отменить можно и в «Маршруте», с другого телефона", await cancel(other, "click"));
+  check("и на первом он пропал", !(await ordered.count()));
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);
 }

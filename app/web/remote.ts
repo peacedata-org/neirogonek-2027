@@ -589,8 +589,8 @@ vol.onchange = () => {
 
 const TIPS: Record<Tab, string> = {
   up: "Сердечко: сыграет пораньше. Смахните песню вбок, и она уйдёт в конец очереди",
-  all: "Песня: в очередь. Сердечко: пораньше. Стрелка: включить сейчас",
-  hist: "Песня: в очередь. Сердечко: любимая. Стрелка: включить сейчас",
+  all: "Песня: в очередь, ещё раз: отменить. Сердечко: пораньше. Стрелка: включить сейчас",
+  hist: "Песня: в очередь, ещё раз: отменить. Сердечко: любимая. Стрелка: включить сейчас",
 };
 const plain = (t: string) => t.toLowerCase().replaceAll("ё", "е");
 function listed(p: View): { song: Brief; time?: string }[] {
@@ -631,6 +631,8 @@ function slide(change: () => void) {
     e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
   }
 }
+/** Дважды подряд по песне это нетерпение, а не отмена заказа */
+let tapped = { id: "", at: 0 };
 /** Песню тянут пальцем: список под ним не перерисовываем */
 let held: HTMLElement | null = null;
 function drawList() {
@@ -646,7 +648,11 @@ function drawList() {
     const row = document.createElement("div");
     row.dataset.id = song.id;
     row.className = `row${on ? " on" : k >= 0 ? " q" : ""}`;
-    const main = button(`Поставить в очередь: ${song.title}`, () => on || k >= 0 || act("add", song.id));
+    const main = button(`${k >= 0 ? "Отменить заказ" : "Поставить в очередь"}: ${song.title}`, () => {
+      if (on || (tapped.id === song.id && Date.now() - tapped.at < 600)) return;
+      tapped = { id: song.id, at: Date.now() };
+      act(k >= 0 ? "drop" : "add", song.id);
+    });
     const title = document.createElement("b");
     const note = document.createElement("small");
     title.textContent = song.title;

@@ -1211,14 +1211,15 @@ function idle() {
   setTimeout(() => tv.classList.remove(move as string), ms as number);
 }
 let seconds = 0;
-/** СМС-чат живёт только поверх клипа и уступает место отсчёту под часами. Лендинг показывает эфир без чужих сообщений */
+/** СМС-чат живёт поверх клипа и в студии, в играх и передачах молчит, уступает место отсчёту под часами.
+ *  Лендинг показывает эфир без чужих сообщений */
 const smsFree = () =>
   !demo &&
   !!S &&
   S.on &&
   S.sms &&
-  S.mode === "clip" &&
-  stage() === "clip" &&
+  (S.mode === "clip" || S.mode === "studio") &&
+  !$("board").classList.contains("on") && // доска с названием стоит там же, где облако
   !S.paused &&
   !opening &&
   !ident &&

@@ -142,6 +142,10 @@
   .solo #sms {
     width: 56rem;
   }
+  /* Шире, значит ниже: Аркадию не до глаз */
+  .solo [data-m="studio"] #sms {
+    width: 84rem;
+  }
   .solo #sms svg {
     width: 13rem;
   }

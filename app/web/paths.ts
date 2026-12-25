@@ -59,7 +59,7 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
     queue: early("Где очередь", music, {
       at: "#lists [data-l=up]",
       name: "Маршрут",
-      text: "«Маршрут»: что дальше. Крестик убирает",
+      text: "«Маршрут»: что дальше. Нажмите на заказ, и он отменится",
     }),
     link: early("Как добавить клип", music, {
       at: "#link",

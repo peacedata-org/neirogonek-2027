@@ -315,7 +315,7 @@ const SCENES: Record<string, Step[]> = {
     { text: "Нажмите «Все песни»", tv: "clip", at: "#lists [data-l=all]", make: (p) => p.open("music") },
     { text: "Найдите песню и нажмите на неё", tv: "clip", at: "#list .row:nth-child(4) button", make: allSongs },
     {
-      text: "Встала в очередь. Треугольник рядом включает сразу",
+      text: "Встала в очередь. Ещё одно нажатие отменит заказ, треугольник включит сразу",
       tv: "clip",
       make: (p) => p.list([[0, "Сейчас играет"], [1], [2], [3, "Заказ 1. Ложка и вилка"], [4]]),
     },
@@ -594,7 +594,7 @@ function allSongs(p: Pult) {
   for (const b of p.all("#lists button")) b.setAttribute("aria-selected", String(b.dataset.l === "all"));
   p.$("#find").hidden = false;
   p.$("#mix").hidden = true;
-  p.text("#tip", "Песня: в очередь. Стрелка: включить сейчас");
+  p.text("#tip", "Песня: в очередь, ещё раз: отменить. Стрелка: включить сейчас");
 }
 function moodOpen(p: Pult) {
   p.$("#taste").hidden = false;

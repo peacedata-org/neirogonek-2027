@@ -361,6 +361,9 @@ export class Show {
     return true;
   }
 
+  /** Где песня стояла до заказа: отменят, и она туда вернётся. Сыгранной место в самом конце */
+  private place = new Map<string, number>();
+
   private queued(id: string) {
     const far = this.s.order.indexOf(id) - this.s.i;
     return far > 0 && far <= this.s.q;
@@ -713,6 +716,7 @@ export class Show {
       case "add":
         if (!other || this.queued(other)) return false;
         this.wake(other);
+        this.place.set(other, s.order.indexOf(other) > s.i ? s.order.indexOf(other) : Infinity);
         s.q++;
         this.move(other, s.q);
         return true;
@@ -751,7 +755,10 @@ export class Show {
       case "drop":
         if (!other || !this.queued(other)) return false;
         s.q--;
-        this.move(other, s.q + 10);
+        // Отменили, значит скоро не ждут, даже если песня и без заказа была бы следующей
+        this.move(other, Math.max(s.q + 10, (this.place.get(other) ?? 0) - s.i));
+        this.place.delete(other);
+        this.tune();
         return true;
       case "shuffle": {
         // Заказанное и уже сыгранное остаётся на местах
