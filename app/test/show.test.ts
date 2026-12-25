@@ -6,6 +6,7 @@ import { parseAnswer } from "../server/brain.ts";
 import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
 import { address, Limit } from "../server/limits.ts";
+import { FIRST } from "../server/first.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
 import type { Song } from "../shared.ts";
@@ -39,6 +40,81 @@ describe("порядок", () => {
       expect(order.toSorted()).toEqual(SONGS.map((s) => s.id).toSorted());
       const artists = order.map((id) => SONGS.find((s) => s.id === id)!.artist);
       expect(artists.filter((a, i) => a === artists[i + 1]).length).toBeLessThan(3);
+    }
+  });
+});
+
+describe("первая песня нового вечера", () => {
+  const opening = FIRST.map((id, i) => ({
+    ...SONGS[i]!,
+    id,
+    artist: id.split(" — ")[0]!,
+    clip: `first${i}`,
+    tags: ["язык:ru", "настр:хором"],
+  }));
+  // У каждого из семи исполнителей в эфире много и других песен: вторая могла бы оказаться его же
+  const more = FIRST.flatMap((id, i) =>
+    Array.from({ length: 12 }, (_, k) => ({ ...opening[i]!, id: `ещё ${i} ${k}`, clip: `more${i}-${k}` })),
+  );
+  const songs: Song[] = [...SONGS, ...opening, ...more];
+  const evening = (seed: number, list = songs, saved = {}) => new Show(list, TILES, saved, seeded(seed));
+
+  it("всегда из списка, за много вечеров поровну встречаются все", () => {
+    const met = new Map<string, number>();
+    for (let seed = 0; seed < 700; seed++) {
+      const s = evening(seed * 7919);
+      met.set(s.cur.id, (met.get(s.cur.id) ?? 0) + 1);
+      expect(s.s.order.length).toBe(songs.length);
+      expect(new Set(s.s.order).size).toBe(songs.length);
+      expect(s.songs.get(s.s.order[1]!)!.artist).not.toBe(s.cur.artist);
+    }
+    expect([...met.keys()].toSorted()).toEqual(FIRST.toSorted());
+    for (const n of met.values()) expect(n).toBeGreaterThan(60);
+  });
+  it("остальные шесть вперёд не лезут: стоят в обычном порядке", () => {
+    let ahead = 0;
+    for (let seed = 0; seed < 100; seed++)
+      ahead += evening(seed * 7919)
+        .s.order.slice(1, 7)
+        .filter((id) => FIRST.includes(id)).length;
+    expect(ahead).toBeLessThan(100); // подряд их было бы 600
+  });
+  it("выключенную вкусом, 18+ и пропавшую из эфира пропускаем", () => {
+    const only = FIRST[3]!;
+    const list = songs
+      .filter((x) => x.id !== FIRST[0])
+      .map((x) => ({ ...x, adult: x.id === FIRST[1], tags: FIRST.slice(4).includes(x.id) ? ["язык:other"] : x.tags }));
+    const met = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) met.add(evening(seed * 7919, list, { taste: { "язык:other": -1 } }).cur.id);
+    expect([...met].toSorted()).toEqual([FIRST[2]!, only].toSorted());
+  });
+  it("не подходит ни одна: обычный порядок, как раньше", () => {
+    const list = songs.map((x) => ({ ...x, adult: FIRST.includes(x.id) }));
+    for (let seed = 0; seed < 20; seed++) expect(evening(seed, list).cur.adult).toBe(false);
+  });
+  it("начатый вечер не меняется", () => {
+    const order = [...SONGS.map((x) => x.id), ...FIRST, ...more.map((x) => x.id)];
+    for (let seed = 0; seed < 10; seed++) {
+      const s = evening(seed, songs, { order, i: 2, on: true, mode: "clip", phase: evening(0).s.phase });
+      expect([s.cur.id, s.s.i, s.s.order]).toEqual([order[2], 2, order]);
+    }
+  });
+  it("заказ и сердечко встают сразу за первой", () => {
+    const s = evening(5);
+    const first = s.cur.id;
+    const [a, b] = [s.s.order[30]!, s.s.order[40]!];
+    s.do({ a: "love", x: b });
+    s.do({ a: "add", x: a });
+    expect([s.cur.id, ...s.view().up.slice(0, 2)]).toEqual([first, a, b]);
+  });
+  it("все песни списка есть в отборе", async () => {
+    const read = async (name: string) =>
+      JSON.parse(await readFile(`${import.meta.dirname}/../../tools/playlist/${name}`, "utf8")) as unknown;
+    const { state } = (await read("playlist.json")) as { state: { votes: Record<string, string> } };
+    const tags = (await read("tags.json")) as Tags;
+    for (const id of FIRST) {
+      expect(["must", "yes"], id).toContain(state.votes[id]);
+      expect(tags[id]?.adult, id).toBeFalsy();
     }
   });
 });

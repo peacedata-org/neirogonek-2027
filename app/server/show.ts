@@ -1,4 +1,5 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
+import { FIRST } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
@@ -70,8 +71,9 @@ const SONG = 1 / 12;
 const SOON = 5;
 
 /** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд.
- *  С часом начала песни ещё и берутся с полок этого времени: за столом семейные, после полуночи танцы. */
-export function makeOrder(songs: Song[], random: Random = Math.random, hour?: number): string[] {
+ *  С часом начала песни ещё и берутся с полок этого времени: за столом семейные, после полуночи танцы.
+ *  `before`: что прозвучит перед ними, того же исполнителя сразу следом не ставим. */
+export function makeOrder(songs: Song[], random: Random = Math.random, hour?: number, before: Song[] = []): string[] {
   const back = (song: Song) => (hour !== undefined && rough(song) ? 1 : 0);
   const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) + back(song) }));
   for (const group of new Set(songs.map((s) => s.group))) {
@@ -94,7 +96,7 @@ export function makeOrder(songs: Song[], random: Random = Math.random, hour?: nu
     for (const x of open) x.turn += x.share;
     const shelf = open.reduce((a, b) => (b.turn > a.turn ? b : a));
     shelf.turn -= 1;
-    const last = new Set(out.slice(-4).map((s) => s.artist));
+    const last = new Set([...before, ...out].slice(-4).map((s) => s.artist));
     const k = shelf.left.findIndex((s) => !last.has(s.artist));
     out.push(...shelf.left.splice(Math.max(k, 0), 1));
   }
@@ -175,17 +177,22 @@ export class Show {
     else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
-    // Новый эфир начинаем с песни этого часа, а не с 18+
-    const first = old.length ? undefined : this.arrange(this.s.order.filter(this.fits))[0];
+    const first = old.length ? undefined : this.opening();
     if (first) this.s.order = [first, ...this.s.order.filter((id) => id !== first)];
     // Песни добавились: очередь складываем заново, иначе новые стояли бы в самом конце
     this.tune(kept.length < this.s.order.length);
   }
 
+  /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
+  private opening(): string | undefined {
+    const list = FIRST.filter((id) => this.songs.has(id) && this.fits(id));
+    if (list.length) return list[Math.floor(this.random() * list.length)];
+    return this.arrange(this.s.order.filter(this.fits))[0];
+  }
   private hour = () => (Date.now() / 3_600_000 + this.zone / 60) % 24;
-  private arrange(ids: string[]) {
-    const songs = ids.map((id) => this.songs.get(id)!);
-    const all = makeOrder(songs, this.random, byDefault(this.s.taste) ? this.hour() : undefined);
+  private arrange(ids: string[], before: string[] = []) {
+    const [songs, played] = [ids, before].map((list) => list.map((id) => this.songs.get(id)!)) as [Song[], Song[]];
+    const all = makeOrder(songs, this.random, byDefault(this.s.taste) ? this.hour() : undefined, played);
     // Сначала любимые, отложенные в самом конце
     const { loved, later } = this.s;
     const rank = (id: string) => (later.includes(id) ? 2 : loved.includes(id) ? 0 : 1);
@@ -215,7 +222,7 @@ export class Show {
       head = head.filter((id) => !this.fits(id));
     }
     if (!good.length) return;
-    if (anew) good = this.arrange(good);
+    if (anew) good = this.arrange(good, now);
     const rest = tail.filter((id) => !this.fits(id));
     s.order = [...head, ...now, ...good, ...rest];
     s.i = head.length;
