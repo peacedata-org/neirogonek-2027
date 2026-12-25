@@ -115,20 +115,20 @@ describe("прошлые сутки", () => {
   it("с 6:00 до 5:59 следующего дня, ровно 24 часа, соседние сутки не попали", () => {
     const d = two().look("2026-12-24");
     expect(d.view).toMatchObject({ span: "2026-12-24", past: true, empty: false, began: null });
-    expect([d.landed, d.ways.tv.slice(0, 3)]).toEqual([30, [1, 0, 1]]);
+    expect([d.people.guests, d.ways.tv.slice(0, 3)]).toEqual([30, [1, 0, 1]]);
     expect(d.starts).toHaveLength(24);
     expect([d.starts[0], d.starts[23]]).toEqual([msk("2026-12-24T06:00"), msk("2026-12-25T05:00")]);
-    expect([d.land[0], d.land[23]]).toEqual([10, 20]);
+    expect([d.guests[0], d.guests[23]]).toEqual([10, 20]);
     expect(d.songs.map((s) => s.name)).toEqual(["a"]);
     expect(d.crowd).toBe(7);
   });
 
   it("час, когда сервер не работал, это пропуск, а не ноль", () => {
     const d = two().look("2026-12-24");
-    expect([d.land[5], d.opened[5], d.peak[5], d.machine.dropBars[5]]).toEqual([null, null, null, null]);
+    expect([d.guests[5], d.watched[5], d.peak[5], d.machine.dropBars[5]]).toEqual([null, null, null, null]);
     expect(d.machine.dropBars[0]).toBe(0);
     const week = two().look("week");
-    expect(week.land).toEqual([null, null, null, null, 7, 30, 100]);
+    expect(week.guests).toEqual([7, 30, 100]);
   });
 
   it("показаний «сейчас» нет, вместо них среднее и пик за те сутки", () => {
@@ -142,27 +142,16 @@ describe("прошлые сутки", () => {
     expect([live.machine.cpu, live.machine.day, live.voice.streak]).toEqual([0.9, null, 4]);
   });
 
-  it("сравнение с накануне: только у прошедших суток, неполные помечены", () => {
-    const w = two();
-    expect(w.look("2026-12-24").before).toEqual(
-      Object.assign({ landed: 7, opened: 1, on: 0, minutes: 0, partial: true }, { people: null }),
-    );
-    expect(w.look("day").before).toBe(null);
-    expect(w.look("2026-12-23").before).toBe(null);
-    w.at("2026-12-26T12:00");
-    expect(w.look("2026-12-25").before).toMatchObject({ landed: 30, opened: 1, on: 1, partial: false });
-  });
-
   it("первые сутки: видно, с какого часа начали считать", () => {
     const w = two();
     expect(w.look("2026-12-23").view).toMatchObject({ began: msk("2026-12-23T14:00"), first: msk("2026-12-23T06:00") });
-    expect(w.look("2026-12-23").land.slice(0, 9)).toEqual([...Array.from({ length: 8 }, () => null), 5]);
+    expect(w.look("2026-12-23").guests.slice(0, 9)).toEqual([...Array.from({ length: 8 }, () => null), 5]);
   });
 
   it("до начала статистики данных нет: ни нулей, ни часов", () => {
     const d = two().look("2026-12-22");
     expect(d.view).toMatchObject({ empty: true, first: msk("2026-12-23T06:00") });
-    expect([d.starts, d.land, d.before]).toEqual([[], [], null]);
+    expect([d.starts, d.guests, d.before]).toEqual([[], [], null]);
     expect(two().look("0001-01-01").view.empty).toBe(true);
   });
 
@@ -172,8 +161,8 @@ describe("прошлые сутки", () => {
     w.at("2027-02-10T12:00");
     const d = w.look("2026-12-24");
     expect(d.view.empty).toBe(false);
-    expect([d.landed, d.crowd, d.starts, d.land, d.peak]).toEqual([30, 7, [], [], []]);
-    expect(d.before?.partial).toBe(true); // с какого часа считали накануне, уже не узнать
+    expect([d.people.guests, d.crowd, d.starts, d.guests, d.peak]).toEqual([30, 7, [], [], []]);
+    expect(d.before).toEqual({ guests: 7, began: null }); // с какого часа считали накануне, уже не узнать
   });
 
   it("часы удалены наполовину: графика тоже нет, итоги целы", () => {
@@ -202,7 +191,7 @@ describe("прошлые сутки", () => {
     w.tags.save(parse("hello|telegram")!, "Поздняя");
     const { links } = w.look("2026-12-24");
     expect(links.others[0]!.sum[0]).toBe(1);
-    expect([links.starts.length, dateOf(links.starts[13]!)]).toEqual([14, "2026-12-24"]);
+    expect(links.starts.map(dateOf)).toEqual(["2026-12-24"]); // раньше чисел не было
     expect(links.own[0]).toMatchObject({ name: "Поздняя", at: msk("2026-12-25T12:00"), sum: [0, 0, 0, 0] });
     expect(w.look("day").links.others[0]!.sum[0]).toBe(2);
   });
@@ -213,22 +202,60 @@ describe("прошлые сутки", () => {
     w.at("2026-12-25T08:01");
     const d = w.look("day");
     expect(d.view).toMatchObject({ span: "day", past: false, empty: false });
-    expect(d.land).toEqual([1, null, 0]);
+    expect(d.guests).toEqual([1, null, 0]);
     expect(d.starts[2]! - d.starts[0]!).toBe(2 * HOUR);
-    expect(world("2026-12-25T06:00").look("day").land).toEqual([0]);
+    expect(world("2026-12-25T06:00").look("day").guests).toEqual([0]);
   });
 });
 
 describe("гости и просмотры", () => {
-  /** 24-го считали вкладки, 25-го в 15:00 начали считать гостей */
+  const add = (list: (number | null)[]) => list.reduce<number>((a, b) => a + (b ?? 0), 0);
+  type Look = ReturnType<ReturnType<typeof world>["look"]>;
+  /** Что должно быть верно в любых сутках и за любой срок */
+  const agrees = ({ people: p, guests, watched, starts }: Look) => {
+    expect(p.watched + p.pults + p.looked).toBe(p.guests);
+    expect(p.kinds.tv + p.kinds.pc + p.kinds.phone).toBe(p.guests);
+    expect([p.looked, p.pults, p.watched, p.known - p.fresh, p.guests - p.known].every((n) => n >= 0)).toBe(true);
+    expect(p.stayed).toBeLessThanOrEqual(p.watched);
+    if (starts.length) expect([add(guests), add(watched)]).toEqual([p.guests, p.watched]);
+  };
+  /** Вечера: открыли, включили, смотрели пять минут */
+  const evenings = (w: ReturnType<typeof world>, name: string, on: number, stayed = 0) => {
+    for (let i = 0; i < on; i++) {
+      w.p.step(`${name}${i}`, "open", "tv");
+      w.p.step(`${name}${i}`, "on");
+      if (i < stayed) w.p.step(`${name}${i}`, "5");
+    }
+  };
+
+  /** Как было на самом деле: 24-го вкладки, 25-го до 16:22 тоже, до 16:43 браузеры, потом браузеры на своих местах.
+   *  Вечера считают всё это время. 26-го и 27-го уже только новый счёт */
   function three() {
     const w = world("2026-12-24T12:00");
     w.p.count("land:pc", 50);
+    evenings(w, "а", 7, 3);
     w.at("2026-12-25T10:00");
-    w.p.count("land:pc", 8);
-    w.at("2026-12-25T15:20");
-    w.p.count("who:guest:phone", 4);
-    w.p.count("who:fresh", 3);
+    w.p.count("land:pc", 20);
+    evenings(w, "б", 5, 2);
+    w.at("2026-12-25T16:09");
+    w.p.count("land:phone", 4);
+    evenings(w, "в", 7, 1);
+    w.at("2026-12-25T16:30");
+    w.p.count("guest:phone", 7);
+    w.p.count("guest:pc", 4);
+    w.p.count("fresh:phone", 8);
+    w.p.count("pult", 1);
+    w.p.count("seen:1:tv", 3);
+    w.at("2026-12-25T16:50");
+    w.p.count("who:guest:pc", 3);
+    w.p.count("who:fresh", 1);
+    w.p.count("who:saw", 2);
+    w.at("2026-12-25T19:00");
+    w.p.count("who:guest:tv", 6);
+    w.p.count("who:pult", 1);
+    w.p.count("who:saw", 3);
+    w.p.count("who:stayed", 2);
+    evenings(w, "г", 9, 9); // те же люди уже посчитаны в who:saw
     w.at("2026-12-26T12:00");
     w.p.count("who:guest:phone", 30);
     w.p.count("who:guest:tv", 10);
@@ -237,50 +264,101 @@ describe("гости и просмотры", () => {
     w.p.count("who:pult", -1); // взял пульт, а потом сам сел смотреть
     w.p.count("who:saw", 10);
     w.p.count("who:stayed", 6);
+    evenings(w, "д", 25);
     w.at("2026-12-27T12:00");
     w.p.count("who:guest:phone", 21);
     w.p.count("who:fresh", 5);
     w.p.count("who:saw", 5);
-    w.at("2026-12-28T12:00");
-    w.p.count("who:guest:phone", 1);
     return w;
   }
 
-  it("сутки: гости это смотрели, пульты и заглянули", () => {
+  it("новый счёт: гости это смотрели, пульты и заглянули", () => {
     const d = three().look("2026-12-26");
-    expect(d.people).toMatchObject({ stale: false, since: null, days: 1, guests: 40, fresh: 20 });
-    expect(d.people.kinds).toEqual({ tv: 10, pc: 0, phone: 30 });
-    expect(d.people).toMatchObject({ watched: 10, stayed: 6, pults: 6, looked: 24 });
-    expect([d.guests[6], d.watched[6], d.guests[0]]).toEqual([40, 10, null]);
+    expect(d.people).toEqual({
+      days: 1,
+      guests: 40,
+      kinds: { tv: 10, pc: 0, phone: 30 },
+      known: 40,
+      since: null,
+      fresh: 20,
+      watched: 10,
+      stayed: 6,
+      pults: 6,
+      looked: 24,
+    });
+    expect([d.guests[6], d.watched[6], d.guests[0], d.rough[6]]).toEqual([40, 10, null, false]);
+    agrees(d);
   });
 
-  it("сутки до нового счёта: прежние числа, ложных нулей нет", () => {
+  it("сутки по вкладкам: гости есть, а о пультах и новичках ничего не придумано", () => {
     const d = three().look("2026-12-24");
-    expect([d.people.stale, d.landed]).toEqual([true, 50]);
-    expect(three().look("2026-12-25").before?.people).toBe(null);
+    expect(d.people).toMatchObject({ guests: 50, watched: 7, stayed: 3, looked: 43, known: 0, fresh: 0, pults: 0 });
+    expect([d.people.since, d.guests[6], d.watched[6], d.rough[6]]).toEqual([null, 50, 7, true]);
+    agrees(d);
   });
 
-  it("сутки, когда счёт сменился: видно, с какого часа", () => {
+  it("три счёта за одни сутки и в один час: видно с утра, дважды никто не посчитан", () => {
     const d = three().look("2026-12-25");
-    expect(d.people).toMatchObject({ stale: false, guests: 4, since: { at: msk("2026-12-25T15:00") } });
-    expect([d.guests[4], d.guests[9]]).toEqual([null, 4]);
-    expect(three().look("2026-12-26").before).toMatchObject({ people: { guests: 4 }, partial: true });
-    expect(three().look("2026-12-27").before).toMatchObject({ people: { guests: 40, watched: 10 }, partial: false });
+    // 10:00, час перехода 16:00 и 19:00. В 16:00 вечеров 7, а «смотрели» 3 + 2: берём большее, не сумму
+    expect([d.guests[4], d.guests[10], d.guests[13]]).toEqual([20, 4 + 11 + 3, 6]);
+    expect([d.watched[4], d.watched[10], d.watched[13]]).toEqual([5, 7, 3]);
+    expect([d.rough[4], d.rough[10], d.rough[13]]).toEqual([true, true, false]);
+    expect(d.people).toMatchObject({ guests: 44, watched: 15, stayed: 2 + 1 + 2, pults: 2, known: 20, fresh: 9 });
+    expect(d.people.since).toBe(msk("2026-12-25T16:00"));
+    agrees(d);
   });
 
-  it("7 дней: среднее за полные сутки, и оно тоже сходится", () => {
-    const { people, guests } = three().look("week");
-    // 26-го и 27-го. 25-е неполное, 28-е ещё идёт
-    expect(people).toMatchObject({ days: 2, kinds: { tv: 5, pc: 0, phone: 26 }, fresh: 13 });
-    expect(people).toMatchObject({ guests: 31, watched: 8, pults: 3, looked: 20 });
-    expect(people.since?.day).toBe(msk("2026-12-25T06:00"));
-    expect(guests).toEqual([null, null, null, 4, 40, 21, 1]);
+  it("7 и 30 дней это сумма столбиков, и начинаются они с первых суток", () => {
+    for (const span of ["week", "month"]) {
+      const d = three().look(span);
+      expect(d.guests).toEqual([50, 44, 40, 21]);
+      expect(d.watched).toEqual([7, 15, 10, 5]);
+      expect(d.rough).toEqual([true, true, false, false]);
+      expect(d.view.from).toBe(msk("2026-12-24T06:00"));
+      expect(d.people).toMatchObject({ days: 4, guests: 155, watched: 37, known: 81, fresh: 34 });
+      expect(d.people.since).toBe(msk("2026-12-25T16:00"));
+      agrees(d);
+    }
+    // Прошло время: неделя снова семь дней, первых суток в ней уже нет
+    const w = three();
+    w.at("2027-01-05T12:00");
+    expect(w.look("week").starts).toHaveLength(7);
+    expect(w.look("month").starts).toHaveLength(13);
   });
 
-  it("полных суток ещё нет: берём то, что есть. Пустая база это нули нового счёта", () => {
+  it("накануне: есть и у старых суток, и у сегодняшних. Считали не с утра: видно, с какого часа", () => {
+    const w = three();
+    expect(w.look("2026-12-24").before).toBe(null);
+    expect(w.look("2026-12-25").before).toEqual({ guests: 50, began: msk("2026-12-24T12:00") });
+    expect(w.look("2026-12-26").before).toEqual({ guests: 44, began: null });
+    expect(w.look("day").before).toEqual({ guests: 40, began: null });
+    expect(w.look("week").before).toBe(null);
+  });
+
+  it("часы старых суток удалены: итоги похожи, повторов нет", () => {
+    const w = three();
+    w.forget(msk("2026-12-25T06:00"));
+    w.at("2027-02-10T12:00");
+    const d = w.look("2026-12-25");
+    // Гости те же. Вечеров за сутки 21, по новому счёту 8: по часам уже не разделить, берём большее
+    expect(d.people).toMatchObject({ guests: 44, watched: 21, pults: 2, looked: 21, since: null });
+    agrees(d);
+  });
+
+  it("включили больше, чем пришло: «смотрели» не больше гостей", () => {
+    const w = world("2026-12-24T12:00");
+    w.p.count("land:pc", 2);
+    evenings(w, "а", 5, 4);
+    expect(w.look("day").people).toMatchObject({ guests: 2, watched: 2, stayed: 2, looked: 0 });
+  });
+
+  it("пустая база и база без старого счёта", () => {
     const w = world("2026-12-25T12:00");
-    expect(w.look("day").people).toMatchObject({ stale: false, since: null, guests: 0, looked: 0 });
+    expect(w.look("day").people).toMatchObject({ guests: 0, looked: 0, since: null });
+    expect(w.look("month").starts).toHaveLength(1);
     w.p.count("who:guest:pc", 6);
+    evenings(w, "а", 3); // включили, но минуты ещё не прошло
+    expect(w.look("day").people).toMatchObject({ guests: 6, known: 6, watched: 0, since: null });
     expect(w.look("week").people).toMatchObject({ days: 1, guests: 6 });
   });
 });

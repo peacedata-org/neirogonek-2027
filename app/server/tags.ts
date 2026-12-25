@@ -69,10 +69,11 @@ export class Tags {
   }
 
   /** Числа по меткам за срок и линия по суткам: за сутки линии нет, поэтому она не короче двух недель.
-   *  Срок в прошлом: линия кончается вместе с ним */
-  report(from: number, to = Number.MAX_SAFE_INTEGER) {
+   *  Срок в прошлом: линия кончается вместе с ним. first: раньше этих суток чисел не было, их не рисуем */
+  report(from: number, to = Number.MAX_SAFE_INTEGER, first: number | null = null) {
     const last = Math.min(dayOf(this.clock()), dayOf(to - 1));
-    const start = Math.min(dayOf(from), last - 13 * DAY);
+    const wide = Math.min(dayOf(from), last - 13 * DAY);
+    const start = first === null ? wide : Math.min(last, Math.max(first, wide));
     const starts = Array.from({ length: Math.round((last - start) / DAY) + 1 }, (_, i) => start + i * DAY);
     const found = new Map<string, Map<number, number[]>>();
     for (const r of this.pulse.read(SPAN.day, start, "tag:", to)) {

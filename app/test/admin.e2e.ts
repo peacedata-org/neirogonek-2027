@@ -71,6 +71,14 @@ const bills = (page: Page, block: string) =>
       parts: [...e.querySelectorAll("li:not(.under) b")].map(n),
     }));
   });
+/** Столбики «Гостей» и «Смотрели»: складываем все числа графика */
+const columns = (page: Page) =>
+  page.locator("#guests-plot table").evaluate((t) => {
+    const sums = [0, 0];
+    for (const row of [...t.querySelectorAll("tr")].slice(1))
+      sums.forEach((_, i) => (sums[i]! += Number(row.children[i + 1]!.textContent!.replace(/\D/g, ""))));
+    return sums.join();
+  });
 /** of: сколько чеков должно быть. У нуля вечеров слагаемых нет */
 const adds = (list: { total: number; parts: number[] }[], of = 3) =>
   list.length === of && list.every((x) => x.total === x.parts.reduce((a, b) => a + b, 0));
@@ -108,13 +116,18 @@ function invent() {
       ["phone", 210],
       ["pc", 120],
       ["tv", 14],
-    ] as const)
-      // Сначала считали вкладки, гостей начали двадцать дней назад в два часа дня
-      if (at < turn) add(at, `land:${k}`, r(n));
-      else {
-        add(at, `who:guest:${k}`, r(n));
-        add(at, "who:fresh", r(n * 0.7));
+    ] as const) {
+      // Счёт сменился дважды за одни сутки, двадцать дней назад: в 14:00 вкладки на браузеры, в 16:00 на браузеры с местом.
+      // В час перехода работали оба, один после другого
+      if (at <= turn) add(at, `land:${k}`, r(n));
+      if (at >= turn && at <= turn + 2 * HOUR) {
+        add(at, `guest:${k}`, r(n));
+        add(at, `fresh:${k}`, r(n * 0.7));
       }
+      if (at >= turn + 2 * HOUR) {
+        add(at, `who:guest:${k}`, r(n));
+      }
+    }
     for (const [k, n] of [
       ["tv", 42],
       ["pc", 31],
@@ -123,8 +136,14 @@ function invent() {
       ["open", "pair", "on", "5", "30", "60"].forEach((s, i) =>
         add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22][i]!)),
       );
-    if (at >= turn) {
+    if (at >= turn && at <= turn + 2 * HOUR) {
+      add(at, "seen:1:tv", r(126));
+      add(at, "seen:5:tv", r(82));
+      add(at, "pult", r(150));
+    }
+    if (at >= turn + 2 * HOUR) {
       add(at, "who:saw", r(126));
+      add(at, "who:fresh", r(240));
       add(at, "who:stayed", r(82));
       add(at, "who:pult", r(150));
     }
@@ -275,7 +294,7 @@ async function flow() {
   let d = await numbers();
   check("три браузера это три гостя, хотя страницу обновили", d.people.guests === 3 && d.people.kinds.pc === 3);
   check("вечер компьютера: открыли, пульт, включили", d.ways.pc.slice(0, 3).join() === "1,1,1" && !d.ways.tv[0]);
-  check("все впервые, пульт один", d.people.fresh === 3 && d.people.pults === 1 && !d.people.stale);
+  check("все впервые, пульт один", d.people.fresh === 3 && d.people.pults === 1 && d.people.known === 3);
   check(
     "проба на лендинге в вечера не попала, занято два места",
     d.census.rooms === 1 && d.census.demos === 1 && d.census.taken === 2,
@@ -790,7 +809,9 @@ async function days() {
   check(
     `дальше вчерашние числа не повторяются, идёт только живое: ${past.length} раз`,
     past.length >= 3 &&
-      past.slice(1).every((x) => !["view", "land", "ways", "songs", "links", "machine", "tour"].some((k) => k in x)),
+      past
+        .slice(1)
+        .every((x) => !["view", "people", "guests", "ways", "songs", "links", "machine", "tour"].some((k) => k in x)),
   );
   for (const bad of ["2026-99-99", "2099-01-01", "__proto__", 5, "y".repeat(500)])
     check(
@@ -828,7 +849,11 @@ async function days() {
       small: [...document.querySelectorAll("#filter button, #filter input")].filter(
         (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
       ).length,
-      cut: [...document.querySelectorAll<HTMLElement>("#filter button, .stat, .sum, .parts li, .sheet, #since")]
+      cut: [
+        ...document.querySelectorAll<HTMLElement>(
+          "#filter button, .stat, .sum, .parts li, .sheet, .tabs button, #since",
+        ),
+      ]
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
         .map((e) => e.textContent),
     }));
@@ -887,14 +912,21 @@ async function days() {
       (await title(page)) === `Вчера, ${long(day(1))}` && page.url().endsWith(`#${dateOf(day(1))}`),
     );
     await shot(page, "day-full-light");
-    const sums = async () => {
+    /** Слагаемые дают число, и число это ровно все столбики */
+    const sums = async (of = 3) => {
       const list = await bills(page, "#guests-sum");
-      return adds(list) && list[0]!.total > 0;
+      const saw = await page.locator("#guests-sum .parts b").first().innerText();
+      return (
+        adds(list, of) && list[0]!.total > 0 && (await columns(page)) === `${list[0]!.total},${saw.replace(/\D/g, "")}`
+      );
     };
     check("гости = смотрели + пульты + заглянули = телефоны + компьютеры + телевизоры", await sums());
     await page.getByRole("button", { name: "7 дней" }).click();
     await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
-    check("и в среднем за неделю тоже", await sums());
+    check(
+      "7 дней: число это сумма столбиков",
+      (await sums()) && (await page.locator("#guests-sum .total").innerText()).includes("за 6 дней"), // седьмой сервер лежал
+    );
     await page.getByRole("button", { name: "Вчера" }).click();
     await on(page, day(1));
 
@@ -961,21 +993,31 @@ async function days() {
     );
     check("в часовом графике нажимать нечего", (await page.locator(".plot.pick").count()) === 0);
 
-    // Счёт сменился двадцать дней назад
+    // Счёт сменился двадцать дней назад, дважды за сутки. Вид у всех дней один
     const guests = page.locator("#guests-sum");
     await page.goto(`${base}/admin#${dateOf(day(21))}`);
     await on(page, day(21));
     check(
-      "сутки до нового счёта: вкладки, а не гости",
-      (await guests.innerText()).includes("вкладки лендинга") && (await guests.locator(".parts").count()) === 0,
+      "сутки по вкладкам: числа есть и сходятся, о пультах и новичках ничего не придумано",
+      (await sums(2)) &&
+        !/пульт|Впервые/i.test(await guests.innerText()) &&
+        (await guests.innerText()).includes("примерно"),
     );
+    check("все столбики этих суток светлее", (await page.locator("#guests-plot path:not(.bar-rough)").count()) === 0);
     await shot(page, "day-stale-light");
     await page.goto(`${base}/admin#${dateOf(day(20))}`);
     await on(page, day(20));
+    const mixed = await guests.innerText();
     check(
-      "сутки, когда счёт сменился: написано, с какого часа",
-      /с \d+ \S+, 14:00/.test(await guests.locator(".total").innerText()) &&
-        (await guests.locator(".parts").count()) === 3,
+      `сутки с тремя счётами: видны с утра, сходятся ${/Пульт\s\S+\s\S+/.exec(mixed)?.[0] ?? ""}`,
+      (await sums()) && mixed.includes("Пульт с 14:00") && mixed.includes("Неизвестно") && mixed.includes("накануне"),
+    );
+    await shot(page, "day-mixed-light");
+    await press(page, "30 дней");
+    await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
+    check(
+      "30 дней: старые и новые дни в одной сумме",
+      (await sums()) && /за 29 дней[^]*Пульт с \d+ \S+/.test(await guests.innerText()),
     );
 
     // Дни, о которых знаем не всё

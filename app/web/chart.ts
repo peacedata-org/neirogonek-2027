@@ -15,6 +15,8 @@ export type Plot = {
   limit?: { name: string; value: number };
   /** Последний столбик ещё набирается: сутки или час не кончились */
   open?: boolean;
+  /** Эти столбики посчитаны примерно: светлее, и в подсказке одно слово */
+  rough?: boolean[];
   /** Верх оси, если он известен заранее: 1 для долей */
   top?: number;
   /** Нажали на столбик или на Enter, когда он выбран стрелками */
@@ -185,7 +187,7 @@ export class Chart {
           const from = x(i) - (one * k + 2 * (k - 1)) / 2 + j * (one + 2);
           const [up, r] = [y(v), Math.min(4, one / 2, HEAD + h - y(v))];
           const d = `M${from} ${HEAD + h}V${up + r}q0 ${-r} ${r} ${-r}h${one - 2 * r}q${r} 0 ${r} ${r}V${HEAD + h}z`;
-          const bar = svg("path", { d, class: p.open && i === till ? "bar-open" : "" });
+          const bar = svg("path", { d, class: p.open && i === till ? "bar-open" : p.rough?.[i] ? "bar-rough" : "" });
           bar.style.fill = s.color;
           art.append(bar);
         }),
@@ -255,7 +257,7 @@ export class Chart {
       const i = lit;
       const say = (v: number | null | undefined) => (v === null || v === undefined ? "нет данных" : p.format(v));
       this.tip.replaceChildren(
-        make("p", "", `${p.names[i]!}${p.open && i === till ? ", ещё идёт" : ""}`),
+        make("p", "", `${p.names[i]!}${p.rough?.[i] ? ", примерно" : ""}${p.open && i === till ? ", ещё идёт" : ""}`),
         ...p.series.map((s) => {
           const row = key(s, "stroke");
           row.prepend(make("b", "", say(s.values[i])));

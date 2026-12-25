@@ -32,7 +32,7 @@ const bits = (x: number) =>
     : `${Math.round((x * 8) / 1000)} кбит/с`;
 const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "…" : f(x));
 /** Одно, два, пять */
-function many(n: number, one: string, two: string, five: string) {
+export function many(n: number, one: string, two: string, five: string) {
   const [a, b] = [Math.round(n) % 10, Math.round(n) % 100];
   return `${num(n)} ${a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 10 || b > 20) ? two : five}`;
 }
@@ -387,20 +387,24 @@ const long = (at: number) =>
   when(at, { day: "numeric", month: "long", ...(today() - at > 300 * DAY ? { year: "numeric" } : {}) });
 let marked = "";
 /** Какой срок открыт и чего о нём нельзя узнать */
-function drawSpan({ view, starts, now }: AdminData) {
+function drawSpan({ view, starts, step, now }: AdminData) {
   // Сменились сутки или нашлось начало статистики. Чаще нельзя: сбили бы того, кто набирает дату
   const key = `${dayOf(now)} ${view.first}`;
   if (key !== marked) mark();
   marked = key;
   const { from, to, past, first } = view;
-  const single = to - from === DAY;
+  const single = step < DAY;
   const weekday = when(from, { weekday: "long" });
   const name = !past ? "Сегодня" : to === dayOf(now) ? "Вчера" : weekday[0]!.toUpperCase() + weekday.slice(1);
   const hours = view.began ? `с ${clock(view.began)}` : past ? "6:00–6:00" : "с 6:00";
   const note = !single || view.empty ? "" : starts.length ? hours : "только итоги";
   put(
     "since",
-    make("h2", "", single ? `${name}, ${long(from)}` : `С ${long(from)} по ${long(to - DAY)}`),
+    make(
+      "h2",
+      "",
+      single ? `${name}, ${long(from)}` : to - from === DAY ? long(from) : `С ${long(from)} по ${long(to - DAY)}`,
+    ),
     ...(note ? [make("p", "", note)] : []),
   );
   $("scope").hidden = view.empty;
@@ -445,28 +449,24 @@ function drawNow({ census: c, limit }: AdminData) {
   );
 }
 
-/** Кто был: одно число и три разных его деления. До нового счёта гостей не знали, только вкладки лендинга */
-function drawGuests(d: AdminData) {
-  const p = d.people;
-  const total = (n: number, ...notes: string[]) =>
-    make("p", "total", "", make("b", "", num(n)), make("span", "", notes.filter(Boolean).join(", ")));
+/** Кто был: одно число и три разных его деления. Чего о старых днях не знаем, того не показываем или так и называем */
+function drawGuests({ people: p, before, step }: AdminData) {
   room("guests-plot", "#guests");
-  if (p.stale) return put("guests-sum", total(d.landed, "вкладки лендинга"));
-  // Накануне считали не весь день: сравнивать не с чем
-  const was = d.before?.partial ? undefined : d.before?.people?.guests;
-  const { since } = p;
+  const single = step < DAY;
+  const old = p.guests - p.known;
+  const notes = [
+    single ? (p.guests && !p.known ? "примерно" : "") : `за ${many(p.days, "день", "дня", "дней")}`,
+    before ? `накануне ${num(before.guests)}${before.began ? ` с ${clock(before.began)}` : ""}` : "",
+  ];
+  const pult = p.since === null ? "Держали пульт" : `Пульт с ${single ? clock(p.since) : date(p.since)}`;
+  const known = !!p.known || !p.guests;
   put(
     "guests-sum",
-    total(
-      p.guests,
-      d.view.to - d.view.from > DAY ? "в среднем за день" : "",
-      was === undefined ? "" : `накануне ${num(was)}`,
-      since ? `с ${date(since.day)}${since.at === null ? "" : `, ${clock(since.at)}`}` : "",
-    ),
+    make("p", "total", "", make("b", "", num(p.guests)), make("span", "", notes.filter(Boolean).join(", "))),
     split([
       { name: "Смотрели", n: p.watched },
       { name: "от 5 минут", n: p.stayed, under: true },
-      { name: "Держали пульт", n: p.pults },
+      ...(known ? [{ name: pult, n: p.pults }] : []),
       { name: "Заглянули", n: p.looked },
     ]),
     split([
@@ -474,10 +474,15 @@ function drawGuests(d: AdminData) {
       { name: "Компьютеры", n: p.kinds.pc },
       { name: "Телефоны", n: p.kinds.phone },
     ]),
-    split([
-      { name: "Впервые", n: Math.min(p.fresh, p.guests) },
-      { name: "Вернулись", n: Math.max(0, p.guests - p.fresh) },
-    ]),
+    ...(known
+      ? [
+          split([
+            { name: "Впервые", n: p.fresh },
+            { name: "Вернулись", n: p.known - p.fresh },
+            ...(old ? [{ name: "Неизвестно", n: old }] : []),
+          ]),
+        ]
+      : []),
   );
 }
 
@@ -503,18 +508,14 @@ function draw(d: AdminData) {
   drawGuests(d);
   plotted("#guests", {
     ...x,
-    about: d.people.stale ? "Вкладки лендинга и открытые вечера по времени" : "Гости и те, кто смотрел, по времени",
+    about: "Гости и те, кто смотрел, по времени",
     kind: "bars",
     format: num,
-    series: d.people.stale
-      ? [
-          { name: "Пришли на лендинг", color: BLUE, values: d.land },
-          { name: "Открыли эфир", color: ORANGE, values: d.opened },
-        ]
-      : [
-          { name: "Гости", color: BLUE, values: d.guests },
-          { name: "Смотрели", color: ORANGE, values: d.watched },
-        ],
+    rough: d.rough,
+    series: [
+      { name: "Гости", color: BLUE, values: d.guests },
+      { name: "Смотрели", color: ORANGE, values: d.watched },
+    ],
   });
 
   drawLinks(d);

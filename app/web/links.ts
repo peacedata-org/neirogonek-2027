@@ -1,7 +1,7 @@
 /** Страница хозяина: ссылки с метками. Собираем ссылку, показываем код для камеры и числа по каждой метке. */
 import type { AdminData, TagLine } from "../shared.ts";
 import { keyOf, make as tagOf, parse, PLACES, type Place, SITE, SOURCES, urlOf } from "../tags.ts";
-import { date, keepOpen, key as label, none, num, part, put, take } from "./admin.ts";
+import { date, keepOpen, key as label, many, none, num, part, put, take } from "./admin.ts";
 import { make, spark } from "./chart.ts";
 import { $ } from "./dom.ts";
 import { CARD, type Look, LOOKS, poster } from "./qr.ts";
@@ -368,7 +368,7 @@ export function drawLinks(d: AdminData) {
     "",
     make("span", "", "Ссылка"),
     make("div", "path", "", ...HEADS.map((h) => make("span", "", h))),
-    make("span", "", d.view.past ? `14 дней по ${date(d.view.from)}` : `${starts.length} дней`),
+    make("span", "", `${many(starts.length, "день", "дня", "дней")}${d.view.past ? ` по ${date(d.view.from)}` : ""}`),
     "",
   );
   const sum = HEADS.map((_, i) => every.reduce((s, x) => s + x.sum[i]!, tail[i]!));

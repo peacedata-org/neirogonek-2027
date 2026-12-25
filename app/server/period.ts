@@ -20,11 +20,14 @@ export function spanOf(asked: string | null, now: number) {
 export function period(
   pulse: Pulse,
   tags: Tags,
-  { span, from, to, past }: ReturnType<typeof spanOf>,
+  { span, from: asked, to, past }: ReturnType<typeof spanOf>,
   now: number,
   name: (song: string) => string,
 ) {
   const single = past || span === "day";
+  /** Самые первые сутки, о которых есть числа. 7 и 30 дней раньше них не начинаем: там было бы пусто */
+  const first = pulse.first();
+  const from = single ? asked : Math.max(asked, Math.min(first ?? to, to - DAY));
   const daily = pulse.read(SPAN.day, from, "", to);
   // Одни сутки показываем по часам, дальше по дням. Часы живут не вечно: недосчитанных суток не рисуем
   const hourly = (day: number) => (day >= now - KEEP[SPAN.hour] ? pulse.read(SPAN.hour, day, "", day + DAY) : []);
@@ -64,70 +67,95 @@ export function period(
   const down = (map: Map<string, number>): Named[] => [...map].sort((a, b) => b[1] - a[1]);
 
   /** Самые первые сутки начали считать не с утра: с какого часа. Часов уже нет: не знаем, null */
-  const first = pulse.first();
   const start = (day: number) => (day === first ? (hourly(day)[0]?.at ?? null) : day);
   const each = (key: string) => KINDS.map((k) => `${key}:${k}`);
-  const landed = each("land").reduce((s, key) => s + total(key), 0);
 
-  /** Гостей и просмотры по суткам считаем не с первого дня. Раньше были вкладки лендинга и вечера, открытые в эти сутки */
+  // Гостей считали трижды: вкладки лендинга (land), 25 декабря в 16:22 разные браузеры (guest), в 16:43 они же,
+  // но каждый на одном месте (who). Складываем всё в один ряд здесь, при чтении, сами числа в базе не трогаем
   const turn = pulse.first("who:");
-  const stale = (end: number) => (turn === null ? landed > 0 : end <= turn);
-  /** С какого часа суток turn пошёл новый счёт. Часов уже нет: не знаем, null */
-  const turned = () => hourly(turn!).find((r) => r.name.startsWith("who:"))?.at ?? null;
-  const people = (): AdminData["people"] => {
-    // 7 и 30 дней: одного гостя в разные дни не узнать, поэтому не сумма, а среднее за полные сутки
-    const known = starts.filter((t) => single || (alive.has(t) && t >= (turn ?? 0)));
-    const full = known.filter((t) => t > (turn ?? 0) && t < now - DAY);
-    const days = single ? null : full.length ? full : known;
-    const among = days && new Set(days);
-    const mean = (keys: string[]) => {
-      const sum = daily.reduce((s, r) => s + (keys.includes(r.name) && (!among || among.has(r.at)) ? r.sum : 0), 0);
-      return sum / Math.max(1, days?.length ?? 1);
+  const turning = turn === null ? [] : hourly(turn);
+  /** С какого часа считаем разные браузеры. Часов уже нет: с каких суток */
+  const edge = turning.find((r) => /^(guest|who):/.test(r.name))?.at ?? turn;
+  const table = (list: Row[]) => {
+    const map = new Map<number, Map<string, number>>();
+    for (const r of list) map.set(r.at, (map.get(r.at) ?? new Map<string, number>()).set(r.name, r.sum));
+    return map;
+  };
+  /** Кто был за час или сутки t. known: о скольких знаем, впервые ли они и держали ли пульт */
+  const cell = (t: number, of?: Map<string, number>) => {
+    const get = (...names: string[]) => names.reduce((s, x) => s + (of?.get(x) ?? 0), 0);
+    const rough = get(...each("land"));
+    // Счётчики сменяли друг друга и разом не работали, поэтому гостей можно сложить даже внутри одного часа.
+    // Вечера же считают до сих пор: в час, когда счёт сменился, берём большее из двух, а не сумму
+    const either = (old: string, ...fresh: string[]) => {
+      const was = get(...each(old));
+      if (edge === null || t < edge) return was;
+      return t === edge && rough ? Math.max(was, get(...fresh)) : get(...fresh);
     };
-    // Гости это сумма устройств, а «заглянули» остаток: сходится и после округления
-    const [tv, pc, phone] = KINDS.map((k) => Math.round(mean([`who:guest:${k}`]))) as [number, number, number];
-    const guests = tv + pc + phone;
-    const [watched, pults] = [Math.round(mean(["who:saw"])), Math.round(mean(["who:pult"]))];
     return {
-      stale: stale(to),
-      since: turn !== null && turn >= from && turn < to && turned() !== turn ? { day: turn, at: turned() } : null,
-      days: days?.length ?? 1,
-      guests,
-      kinds: { tv, pc, phone },
-      fresh: Math.round(mean(["who:fresh"])),
-      watched,
-      stayed: Math.round(mean(["who:stayed"])),
-      pults,
-      looked: Math.max(0, guests - watched - pults),
+      kinds: KINDS.map((k) => get(`land:${k}`, `guest:${k}`, `who:guest:${k}`)),
+      rough,
+      known: get(...each("guest"), ...each("who:guest")),
+      fresh: get(...each("fresh"), "who:fresh"),
+      watched: either("way:on", ...each("seen:1"), "who:saw"),
+      stayed: either("way:5", ...each("seen:5"), "who:stayed"),
+      pults: get("pult", "who:pult"),
     };
   };
-  /** Час или сутки до нового счёта: не ноль, а пропуск */
-  const later = (line: Lines) => {
-    const edge = turn === null ? null : ((single && turn === from ? turned() : turn) ?? turn);
-    return line.map((v, i) => (edge !== null && starts[i]! < edge ? null : v));
+  type Who = ReturnType<typeof cell>;
+  const all = (x: { kinds: number[] }) => x.kinds.reduce((a, b) => a + b, 0);
+  const merge = (list: Who[]) =>
+    list.reduce(
+      (a, b) => ({
+        kinds: a.kinds.map((n, i) => n + b.kinds[i]!),
+        rough: a.rough + b.rough,
+        known: a.known + b.known,
+        fresh: a.fresh + b.fresh,
+        watched: a.watched + b.watched,
+        stayed: a.stayed + b.stayed,
+        pults: a.pults + b.pults,
+      }),
+      cell(0),
+    );
+  /** Целые сутки. Те, когда счёт сменился, складываем по часам. Прежний счёт грубее, поэтому держим числа в берегах:
+   *  смотрели и пульты вместе не больше гостей, тогда «заглянули» это остаток и всё сходится */
+  const whole = (t: number, of?: Map<string, number>) => {
+    const x =
+      t === turn && turning.length ? merge([...table(turning)].map(([at, hour]) => cell(at, hour))) : cell(t, of);
+    const watched = Math.min(x.watched, all(x));
+    const pults = Math.max(0, Math.min(x.pults, all(x) - watched));
+    return { ...x, watched, pults, stayed: Math.min(x.stayed, watched), fresh: Math.min(x.fresh, x.known) };
+  };
+  const cells = table(rows);
+  /** Столбики. Сервер не работал: не ноль, а пропуск */
+  const who = starts.map((t) => (alive.has(t) ? (single ? cell : whole)(t, cells.get(t)) : null));
+  const people = (): AdminData["people"] => {
+    // 7 и 30 дней это сумма столбиков: одного гостя в разные дни не узнать, он считается в каждый
+    const there = who.filter((x) => x !== null);
+    const x = single ? whole(from, table(daily).get(from)) : merge(there);
+    const [tv, pc, phone] = x.kinds as [number, number, number];
+    const since = edge !== null && x.rough && x.known && (turning.length || !single) ? edge : null;
+    return {
+      days: single ? 1 : there.length,
+      guests: all(x),
+      kinds: { tv, pc, phone },
+      known: x.known,
+      since,
+      fresh: x.fresh,
+      watched: x.watched,
+      stayed: x.stayed,
+      pults: x.pults,
+      looked: all(x) - x.watched - x.pults,
+    };
   };
 
-  /** Сравнивать есть с чем, только когда и те, и другие сутки кончились */
+  /** Накануне: сколько было гостей и с какого часа, если считали не с утра */
   const compare = (): AdminData["before"] => {
-    const was = past ? pulse.read(SPAN.day, from - DAY, "", from) : [];
-    const sum = (...keys: string[]) => was.reduce((s, r) => s + (keys.includes(r.name) ? r.sum : 0), 0);
+    const day = from - DAY;
+    const was = single ? pulse.read(SPAN.day, day, "", from) : [];
     if (!was.length) return null;
-    const old = stale(from);
-    return {
-      landed: sum(...each("land")),
-      opened: sum(...each("way:open")),
-      on: sum(...each("way:on")),
-      minutes: sum("minutes"),
-      // Счёт с тех пор сменился: сравнивать гостей не с чем
-      people: old
-        ? null
-        : {
-            guests: sum(...each("who:guest")),
-            watched: sum("who:saw"),
-            pults: sum("who:pult"),
-          },
-      partial: start(from - DAY) !== from - DAY || (turn === from - DAY && turned() !== turn),
-    };
+    const began = start(day);
+    return { guests: all(whole(day, table(was).get(day))), began: began === day ? null : began };
   };
 
   const [played, ordered, skipped, done] = [top("song:"), top("order:"), top("skip:"), top("done:")];
@@ -148,16 +176,14 @@ export function period(
     step,
     starts,
     people: people(),
-    guests: later(bars(...each("who:guest"))),
-    watched: later(bars("who:saw")),
-    land: bars(...each("land")),
-    opened: bars(...each("way:open")),
+    guests: who.map((x) => x && all(x)),
+    watched: who.map((x) => x && x.watched),
+    rough: who.map((x) => !!x?.rough),
     peak: peak("rooms"),
     crowd: most("rooms"),
     evenings: most("evenings"),
     refused: total("full"),
     refusedDemo: total("full:demo"),
-    landed,
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
     minutes: total("minutes"),
     songs: [...new Set([...played.keys(), ...ordered.keys()])].map((id) => ({
@@ -172,7 +198,7 @@ export function period(
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
     tour: [...top("tour:")],
     asks: total("ask"),
-    links: tags.report(from, to),
+    links: tags.report(from, to, first),
     machine: {
       cpu: last("cpu"),
       memory: last("memory"),
