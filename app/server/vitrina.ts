@@ -103,8 +103,6 @@ const server = Bun.serve({
         "Content-Security-Policy": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
       });
     if (/^\/assets\/[\w.-]+$/.test(path)) return file(DIST + path, "public, max-age=31536000, immutable");
-    const art = /^\/art\/([\w-]+\.webp)$/.exec(path);
-    if (art) return file(`${ROOT}/web/art/${art[1]}`, "public, max-age=86400");
     const said = /^\/voice\/([0-9a-f]{16})$/.exec(path);
     if (said) return file(voice.file(said[1]!), "private, max-age=86400", { "Content-Type": "audio/mpeg" });
     const music = MUSIC.find((name) => path === `/music/${name}`);

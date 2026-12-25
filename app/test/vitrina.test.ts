@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { type Frame, MUSIC, type Scene, SITE, THINK } from "../vitrina.ts";
 import {
@@ -55,15 +55,15 @@ describe("витрина", () => {
   });
 
   it("артистов, которых нужно помечать, нет ни в кадрах, ни в голосе", () => {
-    const { rebus, official, letter, art, movies, news } = pools;
+    const { rebus, official, letter, movies, news } = pools;
     // Отзывы не смотрим: там аквариум с рыбками
-    const said = JSON.stringify([rebus, official, letter, art, movies, news]);
+    const said = JSON.stringify([rebus, official, letter, movies, news]);
     expect(MARKED.exec(said)).toBeNull();
     expect(songs.some((s) => MARKED.test(s.artist))).toBe(true);
   });
 
   it("ответ не проскакивает раньше времени ни в одном вопросе", () => {
-    const { art, rebus, official, reviews, movies } = pools;
+    const { rebus, official, reviews, movies } = pools;
     const answers = new Set<string>();
     for (const { frames } of long.scenes) {
       const found = frames.filter((f) => f.look === "answer");
@@ -76,7 +76,7 @@ describe("витрина", () => {
         }
       }
     }
-    expect(answers).toEqual(new Set([art, rebus, official, reviews, movies].flat().map((r) => r.answer)));
+    expect(answers).toEqual(new Set([rebus, official, reviews, movies].flat().map((r) => r.answer)));
     // У песни ответ целиком длинный, поэтому отдельно смотрим название и исполнителя
     for (const { text, song } of [...rebus, ...official]) {
       expect(plain(text)).not.toContain(plain(song!.title));
@@ -101,8 +101,7 @@ describe("витрина", () => {
           expect(count).toEqual({ ...ask, look: "count", voice: null, hold: THINK, say: undefined });
           expect(answer.title).toBeTruthy();
           expect(answer.text).toBeTruthy();
-          expect(answer.picture).toBe(ask.picture);
-          expect(!!ask.picture).toBe(kind === "art");
+          expect(ask.picture ?? answer.picture).toBeUndefined();
           expect(!!ask.big).toBe(kind === "rebus");
         }
         expect(frames[3]!.title).not.toBe(frames[6]!.title);
@@ -123,27 +122,28 @@ describe("витрина", () => {
     for (const [, text] of PROMOS) expect(text).toMatch(/[Ии]щите «Нейрогонёк»/);
   });
 
-  it("картины через номер-другой, приглашение через четыре-пять", () => {
+  it("фильмы не подряд, приглашение через четыре номера", () => {
     const gaps = (kind: string) => {
       const at = [...ORDER, ...ORDER].flatMap((k, i) => (k === kind ? [i] : []));
       return at.slice(1).map((x, i) => x - at[i]! - 1);
     };
-    expect(Math.min(...gaps("art"))).toBeGreaterThanOrEqual(2);
-    expect(gaps("promo").every((n) => n === 4 || n === 5)).toBe(true);
+    expect(Math.min(...gaps("movies"))).toBeGreaterThanOrEqual(2);
+    expect(gaps("promo").every((n) => n === 4)).toBe(true);
     ORDER.forEach((k, i) => expect(k).not.toBe(ORDER[(i + 1) % ORDER.length]));
   });
 
   it("пока есть новое, не повторяемся, потом берём самое давнее; память переживает перезапуск", () => {
-    const pictures: string[] = [];
+    const films = new Map(pools.movies.map((m) => [m.text, m.answer]));
+    const shown: string[] = [];
     let memory: Memory = { turn: 0, seen: [] };
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 900; i++) {
       const next = air(1, voiced, JSON.parse(JSON.stringify(memory)) as Memory);
       memory = next.memory;
-      pictures.push(...next.scenes[0]!.frames.flatMap((f) => (f.look === "ask" && f.picture ? [f.picture] : [])));
+      shown.push(...next.scenes[0]!.frames.flatMap((f) => (f.look === "ask" && films.get(f.text!)) || []));
     }
-    const total = pools.art.length;
-    expect(new Set(pictures.slice(0, total)).size).toBe(total);
-    expect(pictures.slice(total, total * 2)).toEqual(pictures.slice(0, total));
+    const total = pools.movies.length;
+    expect(new Set(shown.slice(0, total)).size).toBe(total);
+    expect(shown.slice(total, total * 2)).toEqual(shown.slice(0, total));
     expect(new Set(memory.seen).size).toBe(memory.seen.length);
   });
 
@@ -179,8 +179,7 @@ describe("витрина", () => {
     }
   });
 
-  it("картины лежат там, где их ищет программа, музыка только своя", () => {
-    for (const { picture } of pools.art) expect(existsSync(`${import.meta.dirname}/../web/art/${picture}`)).toBe(true);
+  it("музыка только своя", () => {
     for (const name of MUSIC) expect(name).toMatch(/^\w+\.m4a$/);
   });
 });

@@ -1,7 +1,6 @@
 /** Номера витрины: что показать, что сказать и в каком порядке. Ни сети, ни диска: всё приходит готовым.
  *  Осторожно, спойлеры: здесь собираются ответы. */
 import { type Frame, type Scene, THINK } from "../vitrina.ts";
-import { ART } from "./art.ts";
 import { STORIES } from "./parts/news-texts.ts";
 import { MOVIES, OFFICIAL, REBUS, REVIEWS } from "./questions.ts";
 
@@ -27,9 +26,9 @@ export function tracks(
   });
 }
 
-type Kind = "art" | "rebus" | "official" | "reviews" | "movies";
+type Kind = "rebus" | "official" | "reviews" | "movies";
 /** key: по нему помним показанное. song: ответ это песня, шутку к ней берём из TAILS */
-type Riddle = { key: string; text: string; answer: string; note?: string; picture?: string; song?: Track };
+type Riddle = { key: string; text: string; answer: string; note?: string; song?: Track };
 type Letter = { key: string; text: string; speak: string; song: Track };
 type Story = { key: string; tag: string; title: string; text: string; note: string };
 export type Pools = Record<Kind, Riddle[]> & { letter: Letter[]; news: Story[] };
@@ -55,7 +54,6 @@ export function makePools(all: Track[], letter: (song: string) => string | null)
   const riddles = (kind: Kind, list: [string, string, string][]) =>
     list.map(([answer, text, note]): Riddle => ({ key: `${kind}:${answer}`, text, answer, note }));
   return {
-    art: ART.map(({ file, ...rest }) => ({ key: `art:${rest.answer}`, picture: file, ...rest })),
     rebus: about("rebus", REBUS),
     official: about("official", OFFICIAL),
     reviews: riddles("reviews", REVIEWS),
@@ -72,16 +70,6 @@ const named = (s: Track) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
 
 /** Рубрика видна и тем, кто зашёл посреди вопроса, поэтому сама говорит, что делать */
 const RUBRIC: Record<Kind, { name: string; text: string; intros: string[] }> = {
-  art: {
-    name: "Странная живопись",
-    text: "На картине кое-что спрятано. Пишите ответ в чат",
-    intros: [
-      "Странная живопись. Нейросеть рисовала, я отговаривал. Смотрите на картину и пишите ответ в чат.",
-      "Странная живопись. На картине кое-что спрятано. <short pause> Не мой портрет, его не взяли. Ответ пишите в чат.",
-      "Открываем галерею. Вход бесплатный, экскурсовод бесценный. Разгадайте картину и напишите ответ в чат.",
-      "Странная живопись. Я смотрел на неё час. <short pause> Она моргнула первой. Ваши версии пишите в чат.",
-    ],
-  },
   rebus: {
     name: "Ребус: угадайте песню",
     text: "Название песни спрятано в картинках. Пишите ответ в чат",
@@ -179,18 +167,17 @@ export const PROMOS: [title: string, text: string][] = [
   ],
 ];
 
-/** Номера идут по кругу. Между картинами не меньше двух других, между приглашениями четыре-пять */
+/** Номера идут по кругу. Между приглашениями четыре номера. «Странной живописи» на стриме нет: слишком просто */
 export const ORDER: (keyof Pools | "promo")[] = [
-  "art",
+  "movies",
   "letter",
   "rebus",
-  "movies",
-  "promo",
-  "art",
   "official",
+  "promo",
+  "movies",
   "news",
-  "art",
   "reviews",
+  "letter",
   "promo",
 ];
 
@@ -232,7 +219,7 @@ export function plan(pools: Pools, memory: Memory, random: () => number): { draf
       seen,
       random,
     ).text;
-  // Нет песен или писем: рубрику пропускаем, картины и приглашения есть всегда
+  // Нет песен или писем: рубрику пропускаем, загадки и приглашения есть всегда
   let { turn } = memory;
   let kind = ORDER[turn % ORDER.length]!;
   while (kind !== "promo" && pools[kind].length < 2) kind = ORDER[++turn % ORDER.length]!;
@@ -260,16 +247,16 @@ export function plan(pools: Pools, memory: Memory, random: () => number): { draf
     const { name: rubric, text: rules, intros } = RUBRIC[kind];
     frames.push({ look: "title", rubric, text: rules, speak: line(`${kind}-intro`, intros) });
     for (const first of [true, false]) {
-      const { text, answer, picture, song, note } = take(pools[kind], seen, random);
+      const { text, answer, song, note } = take(pools[kind], seen, random);
       const words = note ?? line("tail", TAILS);
       // У обычных ответов слова те же, что в играх: они уже озвучены
       const name = song ? spoken(song) : bare(answer);
-      const shown = { rubric, text, ...(kind === "rebus" && { big: true }), ...(picture && { picture }) };
+      const shown = { rubric, text, ...(kind === "rebus" && { big: true }) };
       const rebus = first ? "Что это за песня?" : "И ещё один. Какая песня спряталась здесь?";
       frames.push({ look: "ask", ...shown, speak: kind === "rebus" ? rebus : text });
       frames.push({ look: "count", ...shown });
       const speak = `${name}. ${words}`;
-      frames.push({ look: "answer", rubric, title: answer, text: words, ...(picture && { picture }), speak });
+      frames.push({ look: "answer", rubric, title: answer, text: words, speak });
     }
   }
   return { draft: { id: `${turn}`, frames }, memory: { turn: turn + 1, seen } };
