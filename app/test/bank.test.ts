@@ -12,9 +12,9 @@ const quiz = makeQuiz([], new Map(), (name) => name === film);
 const roots = (text: string) => (text.toLowerCase().match(/[а-яё]{4,}/g) ?? []).map((w) => w.slice(0, 5));
 
 describe("банк вопросов", () => {
-  it("фильмов 160, отзывов 80, в рубриках битвы по сотне, повторов нет", () => {
-    expect([MOVIES.length, REVIEWS.length]).toEqual([160, 80]);
-    for (const list of [OFFICIAL, BROKEN, REBUS]) expect(list.length).toBeGreaterThanOrEqual(100);
+  it("фильмов 160, во всех остальных рубриках не меньше 101, повторов нет", () => {
+    expect(MOVIES.length).toBe(160);
+    for (const list of [REVIEWS, OFFICIAL, BROKEN, REBUS]) expect(list.length).toBeGreaterThanOrEqual(101);
     for (const list of [MOVIES, REVIEWS, OFFICIAL, BROKEN, REBUS]) {
       expect(new Set(list.map(([answer]) => answer)).size).toBe(list.length);
       expect(new Set(list.map(([, text]) => text)).size).toBe(list.length);
@@ -54,18 +54,20 @@ describe("комната помнит вопросы", () => {
 
   it.each([
     ["movies", 160],
-    ["reviews", 80],
+    ["reviews", 101],
   ] as const)("%s: пока новые есть, повторов нет", (name, size) => {
     const s = show();
-    const seen = Array.from({ length: size / 8 }, () => play(s, name)).flat();
-    expect(new Set(seen).size).toBe(size);
+    const rounds = Math.floor(size / 8);
+    const seen = Array.from({ length: rounds }, () => play(s, name)).flat();
+    expect(new Set(seen).size).toBe(rounds * 8);
   });
 
-  it("новые кончились: возвращаются самые давние, и круг снова без повторов", () => {
+  it("новые кончились: возвращаются самые давние, любые 12 раундов подряд без повторов", () => {
     const s = show();
-    const rounds = Array.from({ length: 30 }, () => play(s, "reviews").toSorted());
-    expect(rounds.slice(10, 20)).toEqual(rounds.slice(0, 10));
-    expect(rounds.slice(20)).toEqual(rounds.slice(0, 10));
+    const rounds = Array.from({ length: 40 }, () => play(s, "reviews"));
+    for (let i = 0; i + 12 <= rounds.length; i++) {
+      expect(new Set(rounds.slice(i, i + 12).flat()).size).toBe(96);
+    }
   });
 
   it("другие игры память не вытесняют", () => {

@@ -9,11 +9,11 @@ const quiz = makeQuiz([], new Map());
 const words = (t: string): string[] => (t.toLowerCase().match(/[а-яё]{4,}/g) ?? []).filter((w) => w !== "сказка");
 
 describe("странные картины", () => {
-  it("картин хватает на три игры, файлы на месте и лёгкие", () => {
-    expect(ART.length).toBeGreaterThanOrEqual(24);
+  it("картин не меньше 101, файлы на месте и лёгкие", () => {
+    expect(ART.length).toBeGreaterThanOrEqual(101);
     expect(readdirSync(DIR).toSorted()).toEqual(ART.map((p) => p.file).toSorted());
     for (const { file } of ART) {
-      expect(file).toMatch(/^p\d\d\.webp$/);
+      expect(file).toMatch(/^p\d{2,3}\.webp$/);
       expect(statSync(`${DIR}/${file}`).size).toBeLessThan(150_000);
       const b = readFileSync(`${DIR}/${file}`);
       expect(b.toString("latin1", 8, 16)).toBe("WEBPVP8X");
@@ -30,14 +30,14 @@ describe("странные картины", () => {
     }
   });
 
-  it("три игры подряд без повторов", () => {
+  it("двенадцать игр подряд без повторов", () => {
     const used: string[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 12; i++) {
       const list = quiz("art", used, Math.random);
       expect(list.length).toBe(8);
       used.push(...list.map((q) => q.id));
     }
-    expect(new Set(used).size).toBe(24);
+    expect(new Set(used).size).toBe(96);
   });
 
   it("до раскрытия ответа нет, следующая картина названа заранее", () => {
