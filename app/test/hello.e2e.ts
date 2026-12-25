@@ -90,6 +90,7 @@ await Promise.all(
       );
       const sheet = page.locator("#all .sheet");
       const paper = (await sheet.boundingBox())!;
+      check(`${name}: адрес для телевизора нажимается`, (await page.locator('.note li a[href="/tv"]').count()) === 1);
       check(
         `${name}: вся программа, шесть рубрик, список целиком в газете`,
         (await sheet.locator("h3").count()) === 6 &&

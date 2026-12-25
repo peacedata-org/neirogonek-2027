@@ -1632,7 +1632,7 @@ article.open .lid svg {
     700 clamp(27px, calc((100vw - var(--side)) * 0.025), 48px) / 1.05 "Caveat",
     cursive;
 }
-.note li b,
+.note li a,
 .note li span {
   display: block;
   margin-top: 4px;
@@ -1647,6 +1647,10 @@ article.open .lid svg {
 .note a {
   display: inline-block;
   padding: 6px 0;
+}
+.note li a {
+  width: fit-content;
+  margin-top: 0;
 }
 .room {
   position: relative;
@@ -1771,7 +1775,7 @@ article.open .lid svg {
   .note li {
     font-size: 34px;
   }
-  .note li b,
+  .note li a,
   .note li span {
     font-size: 18px;
   }
