@@ -214,7 +214,8 @@ export function aimAt(stop: Stop, p: View): { at: string; text: string } {
     return { at: `.dock [data-t=${stop.page}]`, text };
   }
   if (stop.page !== "screen") return stop;
-  if (p.on && p.paused && p.mode !== "tv") return { at: ".pad .ok, #hold", text: "Снимите с паузы, поедем дальше" };
+  if (p.on && p.paused && p.mode !== "tv")
+    return { at: ".pad .ok, #screen .acts [data-a=play], #hold", text: "Снимите с паузы, поедем дальше" };
   if (p.mode === "game" || p.mode === "story") return { at: "#stop", text: "Идёт передача. Можно закончить её здесь" };
   if (stop.player && (p.panel !== null || (p.mode !== "clip" && p.mode !== "rest")))
     return { at: go("clip"), text: "«Клип»: вернуться к песне" };

@@ -59,5 +59,6 @@ export function mountTexting(send: (sms: Letter) => boolean) {
     if (ok) say("Сообщение принято!", words, "yes");
     else if (refused) say("Сообщение не прошло модерацию", `Причина: ${words}`, "no");
     else say(words, "", "no");
+    $("sent").scrollIntoView({ block: "nearest" }); // на низком экране ответ прятался под вкладками
   };
 }

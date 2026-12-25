@@ -1,4 +1,5 @@
-/** Звуки эфира: рисуем сами, без файлов. */
+/** Звуки эфира: рисуем сами, без файлов.
+ *  Громкость сверяем по замеру: звук игры чуть слышнее песни, которая во время игры идёт тихо, и намного тише Аркадия */
 type Effect = "title" | "ask" | "answer" | "win" | "miss" | "end";
 let last = 0;
 /** Телефон держит одну звуковую систему: iPhone разрешает звук только той, что открыта нажатием */
@@ -52,7 +53,7 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
     osc.type = type;
     osc.frequency.value = freq;
     env.gain.setValueAtTime(0, t + at);
-    env.gain.linearRampToValueAtTime(gain, t + at + 0.015);
+    env.gain.linearRampToValueAtTime(gain, t + at + 0.022);
     env.gain.exponentialRampToValueAtTime(0.0001, t + at + length);
     osc.connect(env).connect(out);
     osc.start(t + at);
@@ -60,8 +61,8 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
   };
   const bell = (freq: number, at: number, length: number, gain: number) => {
     note(freq, at, length, gain);
-    note(freq * 2.76, at, length / 1.66, gain * 0.35);
-    note(freq * 5.4, at, length / 2.32, gain * 0.12);
+    note(freq * 2.76, at, length / 1.66, gain * 0.2);
+    note(freq * 5.4, at, length / 2.32, gain * 0.05);
   };
   /** Медь: два чуть расстроенных голоса, `to` уводит ноту вниз или вверх */
   const brass = (freq: number, at: number, length: number, gain: number, to = freq) => {
@@ -85,11 +86,13 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
     }
     soft.connect(env).connect(out);
   };
-  /** Удары по тарелке, барабану или хлопки в ладоши: короткий шум на своей высоте */
-  const hit = (at: number, length: number, gain: number, freq: number) => {
+  /** Удары по тарелке, барабану или хлопки в ладоши: короткий шум на своей высоте.
+   *  `rise`: за сколько секунд удар набирает силу. Без этого динамик телефона громко щёлкает */
+  const hit = (at: number, length: number, gain: number, freq: number, rise = 0.005) => {
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
     const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3;
+    for (let i = 0; i < samples.length; i++)
+      samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3 * Math.min(1, i / ctx.sampleRate / rise);
     const noise = ctx.createBufferSource();
     const filter = ctx.createBiquadFilter();
     const level = ctx.createGain();
@@ -122,7 +125,7 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
 
   if (kind === "power") {
     // Телевизор включили: щелчок кнопки и тёплый удар кинескопа
-    hit(0, 0.03, 0.5, 2600);
+    hit(0, 0.03, 0.3, 2600, 0.003);
     note(72, 0.03, 0.45, 0.3);
     note(1240, 0.16, 0.3, 0.02);
   } else if (kind === "clock") {
@@ -132,37 +135,37 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
     wind(0.6, 0.2, 400, 3200);
     brass(392, 0.35, 0.16, 0.05);
     brass(587, 0.52, 0.5, 0.06);
-    hit(0.52, 0.6, 0.12, 6000);
+    hit(0.52, 0.6, 0.07, 4000, 0.012);
   } else if (kind === "ask") {
     // Гонг и две ноты вверх
-    bell(262, 0, 1.6, 0.09);
-    bell(523, 0.16, 1, 0.05);
-    bell(784, 0.3, 1.1, 0.05);
+    bell(262, 0, 1.6, 0.12);
+    bell(523, 0.16, 1, 0.065);
+    bell(784, 0.3, 1.1, 0.065);
   } else if (kind === "answer") {
     // Барабанная дробь и «та-дам»
     for (let i = 0; i < 9; i++) hit(i * 0.05, 0.06, 0.1 + i * 0.02, 420);
     [262, 330, 392].forEach((f) => brass(f, 0.5, 0.14, 0.04));
     [349, 440, 523].forEach((f) => brass(f, 0.68, 0.6, 0.045));
-    hit(0.68, 0.7, 0.14, 7000);
+    hit(0.68, 0.7, 0.07, 4200, 0.012);
   } else if (kind === "win") {
     // Монетки и хлопки
     [988, 1319, 1568, 2093].forEach((f, i) => bell(f, i * 0.08, 0.9, 0.06));
     for (let i = 0; i < 26; i++)
-      hit(0.2 + i * 0.045 + Math.random() * 0.03, 0.05, 0.16 * (1 - i / 34), 1100 + Math.random() * 900);
+      hit(0.2 + i * 0.045 + Math.random() * 0.03, 0.05, 0.1 * (1 - i / 34), 1100 + Math.random() * 900);
   } else if (kind === "miss") {
     // Грустный тромбон
-    brass(294, 0, 0.26, 0.07, 288);
-    brass(277, 0.3, 0.26, 0.07, 271);
-    brass(262, 0.6, 0.26, 0.07, 256);
-    brass(247, 0.9, 0.9, 0.08, 208);
+    brass(294, 0, 0.26, 0.085, 288);
+    brass(277, 0.3, 0.26, 0.085, 271);
+    brass(262, 0.6, 0.26, 0.085, 256);
+    brass(247, 0.9, 0.9, 0.095, 208);
   } else if (kind === "end") {
     // Туш и овация
     [392, 392, 392].forEach((f, i) => brass(f, i * 0.14, 0.11, 0.05));
     [523, 659, 784].forEach((f) => brass(f, 0.44, 1.1, 0.045));
-    hit(0.44, 1, 0.16, 7000);
+    hit(0.44, 1, 0.07, 4200, 0.015);
     [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.6 + i * 0.1, 1.6, 0.05));
     for (let i = 0; i < 60; i++)
-      hit(0.5 + i * 0.045 + Math.random() * 0.04, 0.05, 0.15 * (1 - i / 75), 1000 + Math.random() * 1100);
+      hit(0.5 + i * 0.045 + Math.random() * 0.04, 0.05, 0.09 * (1 - i / 75), 1000 + Math.random() * 1100);
   } else {
     wind(1.6, 0.3, 180, 2600);
     [196, 294, 392].forEach((f) => note(f, 1.25, 2.4, 0.11, "triangle"));

@@ -204,7 +204,9 @@ for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
 const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
 function open(page: string) {
   for (const p of PAGES) $(p).hidden = p !== page;
-  for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
+  // У СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
+  if (document.querySelector(`[data-t=${page}]`))
+    for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
   if (page === "screen") invite("");
   scrollTo(0, 0);
 }
@@ -930,7 +932,8 @@ function show(p: View) {
   $("screen").classList.toggle("gaming", !!g || !!story);
   if (!solo) follow($("toon"), story?.slide?.toon); // на телефоне этот же ролик уже идёт в кадре
   if (story) {
-    const place = `${story.title}. Кадр ${story.step + 1} из ${story.total}`;
+    // На телефоне с эфиром название уже написано строкой ниже
+    const place = `${solo ? "" : `${story.title}. `}Кадр ${story.step + 1} из ${story.total}`;
     $("ptext").textContent = story.slide ? place : `${story.title}. Аркадий готовится`;
     $("open").hidden = !story.slide;
     $("open").textContent = "Дальше";
@@ -944,10 +947,10 @@ function show(p: View) {
       g.phase === "rules"
         ? `${g.kind}. Аркадий объясняет правила`
         : g.phase === "title"
-          ? `Рубрика «${g.kind}». Вопрос откроется сам`
+          ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"
             ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${g.kind}. Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+            : `${solo ? "" : `${g.kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.phase !== "ask" && !rules && !react;

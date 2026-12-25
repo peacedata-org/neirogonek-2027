@@ -2,6 +2,8 @@
  *  Телевизор этот файл не скачивает: его берёт только страница с адресом «#solo-…» */
 import "./solo.css";
 import type { View } from "../shared.ts";
+import { TILES } from "../tiles.ts";
+import { CHANNELS } from "./channels.ts";
 import { keepSound } from "./sound.ts";
 
 type Tv = {
@@ -118,6 +120,38 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
   }
   setInterval(caption, 200);
 
+  /** Телевизор в студии, когда телефон стоит. Вопрос и новость читают под кадром, а здесь счёт или заставка передачи */
+  const wall = document.createElement("div");
+  wall.id = "wall";
+  document.getElementById("game")!.before(wall);
+  let drawn = "";
+  function drawWall(p: View) {
+    const g = p.mode === "game" ? p.game : null;
+    const s = p.mode === "story" ? p.story : null;
+    const k = TILES.findIndex((x) => (g ? g.phase === "rules" && x.game === g.name : !!s && x.story === s.name));
+    const key = k >= 0 ? `${k}` : g ? JSON.stringify([g.kind, g.phase === "end", g.score, g.teams]) : "";
+    if (key === drawn) return;
+    drawn = key;
+    wall.className = key && "on";
+    // Те же картинки стоят на плитках меню, а оно на телефоне спрятано вместе со своими градиентами: имена меняем
+    const art = k >= 0 ? CHANNELS[k]!.art.replace(/(id="|url\(#)/g, "$1w-") : "";
+    wall.innerHTML = art
+      ? `<svg viewBox="0 0 200 112.5" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg>`
+      : g
+        ? "<b></b><div><strong></strong><i>:</i><strong></strong><small></small><span></span><small></small></div>"
+        : "";
+    if (art || !g) return;
+    const end = g.phase === "end";
+    wall.firstElementChild!.textContent = end ? "Итоги" : g.kind;
+    const score = wall.querySelectorAll("strong");
+    const names = wall.querySelectorAll("small");
+    for (const i of [0, 1] as const) {
+      score[i]!.textContent = String(g.score[i]);
+      score[i]!.classList.toggle("won", end && g.score[i] > g.score[1 - i]!);
+      names[i]!.textContent = g.teams[i];
+    }
+  }
+
   /** Сколько секунд песня стоит, хотя должна идти */
   let still = 0;
   let at = -1;
@@ -196,6 +230,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
       if (!ready) parent.postMessage("ready", location.origin);
       ready = true;
       if (small.on() && !plain(p)) void small.set(false).catch(() => {});
+      drawWall(p);
       if (!media || song === p.song.id) return;
       song = p.song.id;
       media.metadata = new MediaMetadata({ title: p.song.title, artist: p.song.artist, album: "Нейрогонёк" });

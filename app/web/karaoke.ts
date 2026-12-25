@@ -73,7 +73,9 @@ export function drawKaraoke(t: number | null) {
   if (p.cur >= 0) {
     const e = row(p.cur);
     e.className = p.soon ? "soon" : "cur";
-    e.style.setProperty("--y", `${-(below ? below.offsetHeight * 0.68 : 0)}px`);
+    const under = below ? below.offsetHeight * 0.68 : 0;
+    e.style.setProperty("--y", `${-under}px`);
+    digit.style.setProperty("--over", `${e.offsetHeight + under}px`); // на телефоне отсчёт стоит прямо над строкой
   }
   for (const [i, e] of rows) {
     if (i === p.cur || i === p.next || e.className === "past") continue;

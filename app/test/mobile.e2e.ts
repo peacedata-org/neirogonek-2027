@@ -126,13 +126,13 @@ async function evening1() {
     await wait(900);
     check("окошко: вернулись, эфир идёт", !(await look(page)).paused && !(await boxed()));
   } else console.log("  ?? окошко в этом браузере не открылось:", await page.locator("#toast").textContent());
-  await page.locator("#hold").tap();
+  await page.locator("#screen .acts [data-a=play]").tap();
   await wait(400);
   await away(page, true);
   await away(page, false);
   await wait(700);
   check("свою паузу блокировка не снимает", (await look(page)).paused);
-  await page.locator("#hold").tap();
+  await page.locator("#screen .acts [data-a=play]").tap();
   await wait(5500);
   const was = (await look(page)).t;
   // Вкладку закрыли и открыли заново: звук снова ждёт нажатия
@@ -164,12 +164,22 @@ async function games() {
     return x.y > 200 && x.y + x.height <= 640 - 60;
   };
   check("игра: «Мы готовы» видно без прокрутки", await seen("#open"));
+  check("игра: в правилах на телевизоре студии заставка", await air(page).locator("#wall.on svg").isVisible());
   await page.tap("#open");
   await wait(700);
   if ((await page.locator("#open").innerText()) === "Дальше") await page.tap("#open");
   await wait(700);
   const size = await page.locator("#read h2").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   check(`игра: вопрос крупно (${size})`, size >= 20 && (await page.locator("#read h2").innerText()).length > 3);
+  // Немой клип и картинка занимают весь кадр, тогда табло под ними
+  const score = await air(page).evaluate(() => {
+    const names = [...document.querySelectorAll("#wall small")].map((e) => e.textContent).join();
+    const numbers = [...document.querySelectorAll("#wall strong")].map((e) => e.textContent).join(":");
+    return `${names} ${numbers}`;
+  });
+  check(`игра: в кадре табло (${score})`, score === "Оливье,Шуба 0:0");
+  const over = await page.locator("#stop").evaluate((e) => Number(getComputedStyle(e).zIndex) > 2);
+  check("игра: подложка главной кнопки не срезает соседнюю", over);
   await page.tap("#open");
   await wait(700);
   check("игра: ответ и кнопки очков на экране", (await seen("#read strong")) && (await seen("#who")));
@@ -196,6 +206,16 @@ async function games() {
   await wait(900);
   check("бросили игру: меню телевизора не показываем", (await evening(page)).mode === "clip");
   check("вместо него вкладка «Игры»", await page.locator("#home").isVisible());
+  // Тёмная тема: подпись под логотипом чата читается
+  const [ink, back] = await page.locator("#smsOn").evaluate((e) => {
+    const light = (c: string) =>
+      c
+        .match(/\d+/g)!
+        .slice(0, 3)
+        .reduce((sum, x) => sum + Number(x), 0) / 3;
+    return [light(getComputedStyle(e).color), light(getComputedStyle(e).backgroundColor)];
+  });
+  check(`«Вкл» у СМС-чата видно (${ink} на ${back})`, ink! - back! > 120);
   await page.setViewportSize({ width: 740, height: 360 });
   await wait(300);
   check("лёжа: клип без кнопок", !(await page.locator(".acts").isVisible()));

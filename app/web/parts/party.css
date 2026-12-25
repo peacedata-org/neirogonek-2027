@@ -9,6 +9,18 @@
   margin-top: 8px;
   gap: 6px;
 }
+#party .list:not(:empty) {
+  margin-bottom: 12px;
+}
+#party .mine:empty {
+  display: none;
+}
+#party .free {
+  margin-top: 14px;
+}
+#party .free button:only-child {
+  grid-column: 1 / -1;
+}
 #party .wide {
   width: 100%;
   margin-top: 8px;

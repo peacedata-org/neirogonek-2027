@@ -1009,7 +1009,7 @@ function cheer(was: Game, g: Game) {
           ? null
           : g.phase;
   // Последний вопрос сразу ведёт к итогам: победный марш важнее
-  if (kind) effect(kind, voiceVolume() * 2);
+  if (kind) effect(kind, master() * 1.4);
 }
 
 function drawGame(g: Game | null) {

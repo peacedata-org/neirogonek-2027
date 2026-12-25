@@ -294,7 +294,8 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     read.hidden = !g && !c;
     read.classList.toggle("large", !!g?.big && g.phase !== "rules");
     // В вопросах и правилах сказано «от телевизора», а его тут нет
-    const home = (x?: string | null) => (x ?? "").replaceAll("от телевизора", "от телефона");
+    const home = (x?: string | null) =>
+      (x ?? "").replaceAll("от телевизора", "от телефона").replaceAll("«Окей»", "«Дальше»");
     const lines: [string, string | null | undefined][] = g
       ? g.phase === "end"
         ? [["h2", g.score[0] === g.score[1] ? "Ничья!" : `Победа: ${g.teams[g.score[0] > g.score[1] ? 0 : 1]}`]]
@@ -309,7 +310,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
             ["small", c.tag],
             ["h2", home(c.title)],
             ["p", home(c.text)],
-            ["i", c.note],
+            ["i", c.note?.startsWith("Телефон не подключён") ? "" : c.note],
           ]
         : [];
     const key = JSON.stringify(lines);

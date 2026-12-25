@@ -11,7 +11,7 @@ const HTML = `<h2 class="mem">Гости</h2>
 <div class="list"></div>
 <section class="spy"><h2 class="mem">Тайные миссии</h2><div class="mine"></div><p class="tip"></p><div class="g g2 free"></div>
 <button class="wide" data-do="reset">Раздать всё заново</button></section>
-<section class="gala"><h2 class="mem">Премия</h2><p class="tip">Награды уже разложены, у каждого своя. Вручение на телевизоре: плитка «Премия»</p>
+<section class="gala"><h2 class="mem">Премия</h2><p class="tip">Награды уже разложены, у каждого своя. Вручение в эфире: плитка «Премия»</p>
 <button class="wide" data-do="peek" aria-expanded="false">Подсмотреть и поменять</button>
 <div class="prizes" hidden><button class="wide" data-do="shuffle">Аркадий, разложи по-своему</button></div></section>`;
 
@@ -118,9 +118,9 @@ export function mount(root: HTMLElement, post: (data: unknown) => void): (view: 
     const busy = guests.filter((g) => g.agent === "busy").map((g) => g.name);
     $(".mine").replaceChildren(...mine.map(card));
     $(".spy > .tip").textContent = [
-      free.length ? "Нажмите на своё имя и получите задание на вечер. Нет телефона? Дайте гостю этот" : "",
+      free.length ? "Нажмите на своё имя и получите задание на вечер. У гостя нет телефона? Дайте ему свой" : "",
       busy.length ? `Получили на других телефонах: ${busy.join(", ")}` : "",
-      free.length ? "" : "Все в деле. Разоблачение на телевизоре: плитка «Тайные миссии»",
+      free.length ? "" : "Все в деле. Разоблачение в эфире: плитка «Тайные миссии»",
     ]
       .filter(Boolean)
       .join(". ");
