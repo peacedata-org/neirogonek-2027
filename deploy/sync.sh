@@ -2,7 +2,7 @@
 # Домашний компьютер и сервер одной командой. После пуша в main запускается сам, см. deploy/on-push.sh.
 # У каждого файла один хозяин, поэтому затирать друг друга им нечем:
 #   домой:     комнаты, память и настройки сервера, копией с датой в data/server
-#   на сервер: песни эфира со словами, озвученные реплики
+#   на сервер: песни эфира со словами и обложками, озвученные реплики
 #   туда и туда: код из origin/main, если он изменился
 # ./deploy/sync.sh        всё
 # ./deploy/sync.sh copy   только копия домой: эфир нигде не прерывается
@@ -26,7 +26,7 @@ last=$(ls -1d "$near"/server/20* 2>/dev/null | tail -1)
 new=$near/server/$(date +%Y-%m-%d_%H-%M-%S)
 # Незаконченная копия носит другое имя, за готовую её не примем. Что не изменилось, второй раз места не занимает
 rm -rf "$near/server/part"
-rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/karaoke --exclude=/voice --exclude=/phrases \
+rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/covers --exclude=/karaoke --exclude=/voice --exclude=/phrases \
   --exclude='/links/*/' --exclude='/show.db*' --exclude=/salt "$far/" "$near/server/part/"
 mv "$near/server/part" "$new"
 deploy/thin.sh "$near/server"
@@ -43,7 +43,7 @@ STAGE=$stage bun -e '
   const { loadSongs } = await import(`${process.env.STAGE}/app/server/songs.ts`);
   const { existsSync } = await import("node:fs");
   const data = process.env.SHOW_DATA;
-  const files = (await loadSongs(data)).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`]);
+  const files = (await loadSongs(data)).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`, `covers/${s.clip}.jpg`]);
   // Ролик на телевизоре лендинга, собирает tools/teaser/make.py
   files.push("clips/teaser-2027.mp4");
   // Отрывки к «Кино наоборот», режет tools/kino/cut.py

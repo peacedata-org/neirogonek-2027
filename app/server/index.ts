@@ -272,6 +272,15 @@ const server = Bun.serve<Client>({
       if (!existsSync(file)) return fail(404);
       return new Response(Bun.file(file), { headers: { "Cache-Control": "public, max-age=86400" } });
     }
+    // Картинка для карточки плеера: рисунок игры или обложка песни. У новой песни её ещё нет: тогда фирменная
+    const cover = /^\/cover\/([a-z]{2,10}|[\w-]{11})$/.exec(path);
+    if (cover) {
+      const drawn = `${ROOT}/web/cover`;
+      const file = [`${drawn}/${cover[1]}.jpg`, `${DATA}/covers/${cover[1]}.jpg`].find((f) => existsSync(f));
+      return new Response(Bun.file(file ?? `${drawn}/brand.jpg`), {
+        headers: { "Cache-Control": `public, max-age=${file ? 86400 : 600}`, "X-Robots-Tag": "noindex" },
+      });
+    }
     const said = /^\/voice\/([0-9a-f]{16})$/.exec(path);
     if (said) {
       const file = voice.file(said[1]!);

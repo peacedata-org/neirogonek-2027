@@ -15,7 +15,6 @@ type Tv = {
   unblock: () => boolean;
   freeze: (on: boolean) => void;
   master: () => number;
-  act: (a: string) => void;
   skip: () => boolean;
 };
 /** Чем пульт управляет напрямую: сообщением нельзя, iPhone разрешает звук только внутри самого нажатия */
@@ -97,7 +96,7 @@ function pinVolume(quiet: (e: HTMLMediaElement, volume: number) => boolean) {
   return true;
 }
 
-export function mount({ tv, video, voice, state, run, unblock, freeze, master, act, skip }: Tv) {
+export function mount({ tv, video, voice, state, run, unblock, freeze, master, skip }: Tv) {
   document.body.classList.add("solo");
   const fixed = pinVolume((e, volume) => {
     if (e !== video) return volume < 0.01;
@@ -165,26 +164,12 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
     still = due && video.paused && !video.ended && !moved ? still + 0.5 : 0;
   }, 500);
 
-  // Кнопки наушников и карточка плеера на экране блокировки
-  const media = navigator.mediaSession as MediaSession | undefined;
-  for (const [key, a] of [
-    ["play", "play"],
-    ["pause", "play"],
-    ["nexttrack", "next"],
-    ["previoustrack", "prev"],
-  ] as const)
-    media?.setActionHandler(key, () => {
-      const paused = !!state()?.paused;
-      if ((key === "play" && !paused) || (key === "pause" && paused)) return run();
-      act(a);
-    });
-
   const small = makeSmall(video);
   /** В играх клип бывает подсказкой или ответом: в окошке ему не место */
   const plain = (s: View | null) => s?.mode === "clip" || s?.mode === "studio" || s?.mode === "rest";
   try {
     // Новый Chrome сам предлагает окошко, когда уходят со страницы
-    media?.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => {
+    navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => {
       if (plain(state())) void small.set(true).catch(() => {});
     });
   } catch {
@@ -224,16 +209,12 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, a
   /** Включён режим экономии: следующий клип заранее не качаем */
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let ready = false;
-  let song = "";
   return {
     show(p: View) {
       if (!ready) parent.postMessage("ready", location.origin);
       ready = true;
       if (small.on() && !plain(p)) void small.set(false).catch(() => {});
       drawWall(p);
-      if (!media || song === p.song.id) return;
-      song = p.song.id;
-      media.metadata = new MediaMetadata({ title: p.song.title, artist: p.song.artist, album: "Нейрогонёк" });
     },
     /** В запасе один клип вместо двух, и берём его со второй половины песни: листают часто, трафик жалко */
     spare: (next: View["song"][]) => (saver ? [] : next.slice(0, 1)),

@@ -1,7 +1,7 @@
 /** Обложки песен для карточки плеера на экране блокировки: data/covers/КЛИП.jpg, 512×512.
- *  Сначала обложка альбома (Deezer, потом iTunes), если её нет, кадр с YouTube из середины.
+ *  Сначала обложка альбома (Deezer, потом iTunes), если её нет, кадр с YouTube.
  *  Запуск из app/: SHOW_DATA=../data bun ../tools/covers/get.ts [клип…]. Готовые не трогает, названные делает заново.
- *  Не понравилась обложка: bun ../tools/covers/get.ts --frame клип… возьмёт кадр */
+ *  Не понравилась обложка: --frame клип… возьмёт кадр с YouTube, --at 75 клип… кадр своего клипа на 75-й секунде */
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { loadSongs } from "../../app/server/songs.ts";
 
@@ -10,6 +10,7 @@ const dir = `${DATA}/covers`;
 mkdirSync(dir, { recursive: true });
 const args = process.argv.slice(2);
 const frameOnly = args.includes("--frame");
+const second = args.includes("--at") ? args.splice(args.indexOf("--at"), 2)[1]! : "";
 const only = args.filter((x) => !x.startsWith("--"));
 
 type Found = { artist: string; title: string; album: string; cover: string; rank: number; mixed: () => Promise<boolean> };
@@ -39,9 +40,11 @@ async function json<T>(url: string): Promise<T | null> {
 }
 /** На обложке сборника не певец, а «100 хитов»: такую не берём, лучше кадр из клипа */
 const MANY = /various|разные|сборник/i;
+/** Такие сборники и саундтреки в российском эфире показывать нельзя */
+const NEVER = /pride|lgbt|queer|\bgay\b|battements/i;
 async function pick(list: Found[], artist: string, title: string) {
   const who = artist.split(/,|&|\bfeat\b|\bft\b| и | x /i)[0]!;
-  const fit = list.filter((x) => x.cover && same(x.title, title) && (same(x.artist, artist) || same(x.artist, who)));
+  const fit = list.filter((x) => x.cover && !NEVER.test(x.album) && same(x.title, title) && (same(x.artist, artist) || same(x.artist, who)));
   const worth = (x: Found) =>
     x.rank + (plain(x.title) === plain(title) ? 5e5 : 0) - (MIX.test(x.album) && !same(x.album, title) ? 2e6 : 0);
   for (const x of fit.sort((a, b) => worth(b) - worth(a)).slice(0, 8)) if (!(await x.mixed())) return x;
@@ -103,6 +106,15 @@ async function still(file: string, to: string) {
   return (await p.exited) === 0;
 }
 
+/** Кадр своего клипа на нужной секунде, без чёрных полос по краям */
+async function moment(file: string, to: string) {
+  const look = Bun.spawn(["ffmpeg", "-ss", second, "-t", "4", "-i", file, "-an", "-vf", "cropdetect=44:2:0", "-f", "null", "-"], { stderr: "pipe" });
+  const bars = (await new Response(look.stderr).text()).match(/crop=[\d:]+/g)?.pop();
+  const vf = `${bars ? `${bars},` : ""}crop='min(iw,ih)':'min(iw,ih)',scale=512:512:flags=lanczos`;
+  const p = Bun.spawn(["ffmpeg", "-v", "error", "-y", "-ss", second, "-i", file, "-vf", vf, "-frames:v", "1", "-q:v", "4", "-f", "mjpeg", to]);
+  return (await p.exited) === 0;
+}
+
 const songs = (await loadSongs(DATA)).filter((s) => (only.length ? only.includes(s.clip) : !existsSync(`${dir}/${s.clip}.jpg`)));
 const queue = [...songs];
 const count: Record<string, number> = {};
@@ -110,7 +122,8 @@ async function work() {
   for (let s = queue.shift(); s; s = queue.shift()) {
     const to = `${dir}/${s.clip}.jpg`;
     let from = "";
-    if (!frameOnly)
+    if (second && (await moment(`${DATA}/clips/${s.clip}.mp4`, to))) from = `кадр: ${second} с`;
+    if (!frameOnly && !from)
       for (const [name, ask] of [["deezer", deezer], ["apple", apple]] as const) {
         const got = await ask(s.artist, s.title);
         if (!got || !(await save(got.cover, to, ""))) continue;

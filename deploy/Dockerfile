@@ -21,6 +21,7 @@ WORKDIR /src/app
 # version кладёт stage.sh, без неё образ тоже собирается
 COPY app/facts.json app/letters.json app/version* ./
 COPY app/web/art ./web/art
+COPY app/web/cover ./web/cover
 COPY app/web/guide ./web/guide
 COPY app/web/hello/og.jpg ./web/hello/og.jpg
 COPY tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.json /src/tools/playlist/

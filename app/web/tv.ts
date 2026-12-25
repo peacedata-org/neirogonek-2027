@@ -64,6 +64,8 @@ const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
 /** Эфир прямо на телефоне: страница встроена в пульт, всё мобильное лежит в solo.ts */
 const inPhone = /^#solo-([\w-]{16})$/.exec(location.hash)?.[1];
 let phone: Solo | undefined;
+/** Карточка плеера на экране блокировки */
+let drawLock: (() => void) | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 if (anew) history.replaceState(null, "", location.pathname);
@@ -215,6 +217,7 @@ const post = live(
       if (demo) parent.postMessage("open", location.origin);
       show(m);
       phone?.show(m);
+      drawLock?.();
     }
   },
 );
@@ -1263,8 +1266,14 @@ if (!demo)
   }, 1000);
 if (inPhone)
   void import("./solo.ts").then((x) => {
-    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, act, skip });
+    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, skip });
     if (S) phone.show(S);
+  });
+// У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
+if (!telly)
+  void import("./lock.ts").then((x) => {
+    const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
+    drawLock = x.mount({ video, state: () => S, run, act, skip, busy });
   });
 second();
 
