@@ -604,7 +604,7 @@ for (const e of all(parts)) {
 if (telly) for (const e of document.querySelectorAll<HTMLImageElement>('img[src*="logo-dark"]')) e.src = calmLogo;
 if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
 if (pocket) {
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/m#play";
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"], .note li a')) a.href = "/m#play";
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();

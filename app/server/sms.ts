@@ -10,7 +10,7 @@ import { pulse } from "./pulse.ts";
 const HOUR = 3600_000;
 /** Столько часов сообщение ходит по экранам, и столько штук помнит каждый экран */
 export const FRESH = 6 * HOUR;
-export const ROUND = 20;
+export const ROUND = 40;
 const KEEP = 3 * 24 * HOUR;
 const SHELF = 500;
 
@@ -32,8 +32,9 @@ export class SmsChat {
     private judge: Judge,
     private now: () => number = Date.now,
   ) {
-    this.phones = new Limit(4, 4 / 600, now);
-    this.homes = new Limit(20, 20 / 600, now);
+    // Человек в эти пределы не упрётся, пусть болтают. Они от роботов: каждое сообщение проверяет платная нейросеть
+    this.phones = new Limit(60, 20 / 60, now);
+    this.homes = new Limit(300, 1, now);
     try {
       const { on = true, list = [] } = JSON.parse(readFileSync(file, "utf8")) as { on?: boolean; list?: Kept[] };
       Object.assign(this, { on, list });
@@ -76,7 +77,9 @@ export class SmsChat {
     if (!this.on) return later("off");
     const text = tidy(rawText, TEXT);
     const name = tidy(rawName, NAME) || NOBODY;
-    const key = text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+    const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+    // «С Новым годом!» пишут все, поэтому повтор это та же подпись с тем же текстом
+    const key = plain(text) && `${plain(name)}:${plain(text)}`;
     const refuse = (why: Why): Answer => ({ type: "sent", ok: false, say: WHY[why], refused: true });
     if (!key) return refuse("empty");
     if (this.busy.has(me) || !this.phones.ok(me) || !this.homes.ok(ip)) return later("often");

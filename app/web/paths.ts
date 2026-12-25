@@ -97,12 +97,15 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       ],
     },
     facts: early("Что он помнит", ...host, { at: "#facts, #memo", name: "Память", text: "Крестик стирает запись" }),
-    texting: early(
-      "Как написать в СМС-чат",
-      music,
-      { at: "#texts", name: "СМС-чат", text: "Нажмите «СМС-чат»" },
-      { at: "#sms", name: "Сообщение", text: "Напишите и нажмите «Отправить»" },
-    ),
+    texting: {
+      ...early(
+        "Как написать в СМС-чат",
+        screen,
+        { at: "#texts", name: "СМС-чат", text: "Нажмите «СМС-чат»" },
+        { at: "#sms", name: "Сообщение", text: "Напишите и нажмите «Отправить»" },
+      ),
+      song: !solo, // в игре на месте круга стоят её кнопки
+    },
     whisper: early("Как прошептать", ...host, {
       at: "#whisper",
       name: "Прошептать",

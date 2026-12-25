@@ -54,10 +54,12 @@ test("повторы, частота и два сообщения разом", a
   expect(await x.send("", "с новым  ГОДОМ", "p2", "ip")).toMatchObject({ ok: false, refused: true });
   const both = await Promise.all([x.send("", "раз раз", "p3", "ip"), x.send("", "два два", "p3", "ip")]);
   expect(both.map((a) => a.ok)).toEqual([true, false]);
-  for (const t of ["три три", "четыре", "пять пять"]) await x.send("", t, "p3", "ip");
-  expect(await x.send("", "шесть шесть", "p3", "ip")).toMatchObject({ ok: false });
-  clock.now += 10 * 60_000;
-  expect(await x.send("", "шесть шесть", "p3", "ip")).toMatchObject({ ok: true });
+  expect(await x.send("Лена", "С Новым годом!", "p2", "ip")).toMatchObject({ ok: true }); // поздравляют все
+  // Болтать не мешаем: предел только от роботов
+  for (let i = 2; i <= 60; i++) expect(await x.send("", `номер ${i}`, "p3", "ip")).toMatchObject({ ok: true });
+  expect(await x.send("", "номер 61", "p3", "ip")).toMatchObject({ ok: false });
+  clock.now += 4000;
+  expect(await x.send("", "номер 61", "p3", "ip")).toMatchObject({ ok: true });
 });
 
 test("экран получает последние, старое уходит", async () => {

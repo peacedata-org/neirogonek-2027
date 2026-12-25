@@ -14,7 +14,7 @@ const PAUSE = 6000;
 /** Сколько висит облако: время на взгляд и на каждую букву */
 const hold = (line: Line) => 4500 + (line.name.length + line.text.length) * 65;
 /** Писать некому: изредка зовём */
-const CALL: Line = { id: "", name: "", text: "Здесь может быть ваше сообщение. На пульте: «Музыка», «СМС-чат»" };
+const CALL: Line = { id: "", name: "", text: "Здесь может быть ваше сообщение. На пульте нажмите «СМС-чат»" };
 const INVITE = 15 * 60_000;
 
 export function makeBubble() {

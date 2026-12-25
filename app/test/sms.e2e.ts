@@ -89,6 +89,8 @@ try {
   const [a, b] = await Promise.all([screen(), screen()]);
   const { tv, phone } = a;
   await phone.screenshot({ path: `${shots}/music.png` });
+  await phone.locator(".dock [data-t=screen]").click();
+  await phone.screenshot({ path: `${shots}/remote.png` });
   await phone.locator("#texts").click();
   const send = async (words: string, name?: string) => {
     if (name !== undefined) await phone.locator("#sms [name=name]").fill(name);
@@ -125,6 +127,7 @@ try {
     await sent(),
   );
   const other = b.phone;
+  await other.locator(".dock [data-t=screen]").click();
   await other.locator("#texts").click();
   await other.locator("#sms textarea").fill("молчи, модератор");
   await other.locator("#sms button").click();

@@ -630,13 +630,14 @@ input::placeholder {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-/* Угол у круга свободен: там Аркадий, всегда под пальцем */
+/* Углы у круга свободны: справа Аркадий, слева СМС-чат, всегда под пальцем */
 .ring {
   position: relative;
   max-width: 372px;
   margin: 0 auto;
 }
-#chat {
+#chat,
+#texts {
   min-height: 0;
   padding: 0;
   background: none;
@@ -648,37 +649,66 @@ input::placeholder {
   width: 60px;
   height: 60px;
 }
-.ring #chat {
+.ring #chat,
+.ring #texts {
   position: absolute;
   right: 0;
   bottom: 0;
 }
-.ring #chat small {
+.ring #texts {
+  right: auto;
+  left: 0;
+}
+#texts svg {
+  display: block;
+  width: 62px;
+}
+.ring #chat small,
+.ring #texts small {
   display: block;
   margin-top: 3px;
   font-size: 11px;
   line-height: 1.1;
   color: var(--dim);
 }
-.vol + #chat {
+/* Телефон с эфиром: круга нет, обе кнопки стоят плитками под громкостью */
+#speak {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+#speak button {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin: 0 0 8px;
-  padding: 8px 14px;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 12px;
   background: var(--soft);
   text-align: left;
 }
-.vol + #chat .ava,
-.vol + #chat .face {
+#speak :is(.ava, .face) {
+  flex: none;
   width: 44px;
   height: 44px;
 }
-.vol + #chat small {
+#speak svg {
+  flex: none;
+}
+#speak small {
   color: inherit;
   font-size: 15px;
-  line-height: 1.25;
+  line-height: 1.2;
+}
+@media (max-width: 345px) {
+  #speak button {
+    gap: 6px;
+    padding: 8px;
+  }
+  #speak #texts svg {
+    width: 48px;
+  }
+  #speak small {
+    font-size: 14px;
+  }
 }
 @media (max-width: 359px) {
   .ring #chat .ava,
@@ -686,7 +716,10 @@ input::placeholder {
     width: 46px;
     height: 46px;
   }
-  .ring #chat small {
+  .ring #texts svg {
+    width: 50px;
+  }
+  .ring :is(#chat, #texts) small {
     display: none;
   }
 }
@@ -1039,28 +1072,6 @@ input::placeholder {
   height: 56px;
 }
 /* СМС-чат */
-#texts {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  border-radius: 22px;
-  min-height: 78px;
-  margin-top: 10px;
-  padding: 8px 14px 8px 16px;
-}
-#texts b {
-  font-size: 18px;
-  font-weight: 700;
-}
-#texts small {
-  margin-top: 3px;
-}
-#texts svg {
-  width: 108px;
-  flex: none;
-}
 .sms-on .sms-logo {
   width: 76px;
   flex: none;
