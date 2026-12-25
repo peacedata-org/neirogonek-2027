@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Entry } from "../server/journal.ts";
-import { DAY, HOUR, Pulse, SPAN } from "../server/pulse.ts";
+import { DAY, dayOf, HOUR, Pulse, SPAN } from "../server/pulse.ts";
 import { Shelves } from "../server/store.ts";
 import { Tags } from "../server/tags.ts";
 import { Trivia } from "../server/trivia.ts";
@@ -76,6 +76,35 @@ test("старое уходит, размер ограничен, полная �
     expect(q.trouble).not.toBe("");
     q.count("ask");
     expect(q.read(SPAN.day, 0, "ask")).toHaveLength(1);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("срок с двух сторон, первые сутки находит и в базе, и в памяти", () => {
+  const dir = folder();
+  try {
+    let now = Date.UTC(2026, 11, 23, 11); // 14:00 по Москве
+    const s = new Shelves(`${dir}/show.db`, undefined, () => now);
+    const p = new Pulse(() => now);
+    p.open(s);
+    expect(p.first()).toBe(null);
+    p.count("ask");
+    expect([p.first(), s.first()]).toEqual([dayOf(now), null]);
+    p.flush();
+    const first = dayOf(now);
+    for (let i = 1; i < 4; i++) {
+      now += DAY;
+      p.count("ask", 10 ** i);
+      if (i < 3) p.flush();
+    }
+    expect([p.first(), s.first()]).toEqual([first, first]);
+    const got = (from: number, to?: number) => p.read(SPAN.day, from, "ask", to).map((r) => r.sum);
+    expect(got(first, first + DAY)).toEqual([1]);
+    expect(got(first + DAY, first + 3 * DAY)).toEqual([10, 100]);
+    // Последние сутки ещё в памяти
+    expect(got(first + 3 * DAY, first + 4 * DAY)).toEqual([1000]);
+    expect(got(first)).toEqual([1, 10, 100, 1000]);
   } finally {
     rmSync(dir, { recursive: true });
   }

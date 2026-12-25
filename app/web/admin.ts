@@ -1,5 +1,6 @@
 /** Страница хозяина: сервер сам присылает изменившиеся числа, до раза в секунду. Скрытая вкладка связь закрывает. */
 import "./admin.css";
+import { DAY, dateOf, dayFrom, dayOf } from "../day.ts";
 import type { AdminData } from "../shared.ts";
 import type { Entry } from "../server/journal.ts";
 import { GUIDE, TILES } from "../tiles.ts";
@@ -54,7 +55,12 @@ function sign(kind: keyof typeof SIGN, title: string, text = "") {
   return e;
 }
 
-let span = "day";
+/** Что показываем: day, week, month или прошлые сутки датой. Лежит в адресе: переживает обновление и открывается закладкой */
+const wanted = () => {
+  const x = location.hash.slice(1);
+  return ["week", "month"].includes(x) || dayFrom(x) !== null ? x : "day";
+};
+let span = wanted();
 let last: AdminData | null = null;
 let heard = 0;
 
@@ -117,6 +123,8 @@ async function load() {
 }
 export function take(part: Partial<AdminData>) {
   last = { ...last, ...part } as AdminData;
+  // Сервер понял срок по-своему: в адресе был завтрашний день, или часы здесь спешат
+  if (part.view && part.view.span !== span) choose(part.view.span);
   heard = Date.now();
   $("scope").classList.remove("old");
 }
@@ -203,15 +211,57 @@ function blend(old: Element, fresh: Element) {
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const blink = (e: Element) => calm.matches || e.animate([{ color: "var(--s1)" }, {}], { duration: 900 });
 
+// Срок
+
+const today = () => dayOf(last?.now ?? Date.now());
+/** Начало открытых суток. null: показаны 7 или 30 дней */
+const shown = () => (span === "day" ? today() : dayFrom(span));
+/** trail: «Назад» в браузере вернёт к прежнему сроку */
+function choose(to: string, trail = false) {
+  span = to === dateOf(today()) ? "day" : to;
+  history[trail ? "pushState" : "replaceState"](null, "", span === "day" ? location.pathname : `#${span}`);
+  turn();
+}
+function turn() {
+  mark();
+  $("scope").classList.add("old");
+  if (line?.readyState === WebSocket.OPEN) tell();
+  else if (last) void load();
+}
+addEventListener("popstate", () => {
+  span = wanted();
+  turn();
+});
+const field = $<HTMLInputElement>("date");
+function mark() {
+  const [now, at] = [today(), shown()];
+  for (const b of all("[data-span]")) {
+    const on = { day: at === now, yesterday: at === now - DAY }[b.dataset.span!] ?? b.dataset.span === span;
+    b.setAttribute("aria-pressed", String(on));
+  }
+  field.value = at === null ? "" : dateOf(at);
+  field.max = dateOf(now);
+  const first = last?.view.first ?? null;
+  field.min = first === null ? "" : dateOf(first);
+  // Не disabled: клавиатура потеряла бы место, дойдя до края
+  $("back").setAttribute("aria-disabled", String(at !== null && first !== null && at <= first));
+  $("forth").setAttribute("aria-disabled", String(at !== null && at >= now));
+  $("back").hidden = $("forth").hidden = at === null;
+}
 for (const b of all("[data-span]"))
-  b.onclick = () => {
-    span = b.dataset.span!;
-    mark();
-    $("scope").classList.add("old");
-    if (line?.readyState === WebSocket.OPEN) tell();
-    else void load();
-  };
-const mark = () => all("[data-span]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.span === span)));
+  b.onclick = () => choose(b.dataset.span === "yesterday" ? dateOf(today() - DAY) : b.dataset.span!);
+for (const [id, step] of [
+  ["back", -DAY],
+  ["forth", DAY],
+] as const)
+  $(id).onclick = () => $(id).getAttribute("aria-disabled") !== "true" && choose(dateOf(shown()! + step));
+// Дату набирают по одной цифре, и на полпути она бывает любой: берём только подходящую
+field.onchange = () => field.value && field.validity.valid && choose(field.value);
+field.onblur = () => {
+  const at = dayFrom(field.value);
+  if (at === null || at === shown()) mark();
+  else choose(at > today() ? "day" : field.value); // раньше первых суток: страница сама скажет, что данных нет
+};
 mark();
 
 // Блоки. Графики живут всё время, остальное собираем заново
@@ -273,17 +323,76 @@ const WHY: Record<string, string> = {
   other: "Другое",
 };
 
+/** «24 декабря». Давнюю дату без года не узнать */
+const long = (at: number) =>
+  when(at, { day: "numeric", month: "long", ...(today() - at > 300 * DAY ? { year: "numeric" } : {}) });
+let marked = "";
+/** Какой срок открыт и чего о нём нельзя узнать */
+function drawSpan({ view, before, starts, now }: AdminData) {
+  // Сменились сутки или нашлось начало статистики. Чаще нельзя: сбили бы того, кто набирает дату
+  const key = `${dayOf(now)} ${view.first}`;
+  if (key !== marked) mark();
+  marked = key;
+  const { from, to, past, first } = view;
+  const single = to - from === DAY;
+  const morning = `6:00 ${long(to)}`;
+  const weekday = when(from, { weekday: "long" });
+  const name = !past ? "Сегодня" : to === dayOf(now) ? "Вчера" : weekday[0]!.toUpperCase() + weekday.slice(1);
+  const partial = before?.partial ? "Накануне статистика только началась, сравнение неполное." : "";
+  const notes = single
+    ? [
+        past
+          ? `Сутки целиком: с 6:00 ${long(from)} до ${morning} по Москве.`
+          : `С 6:00 по Москве. Сутки ещё идут и кончатся в ${morning}.`,
+        ...(view.began ? [`Считать начали в ${clock(view.began)}, раньше чисел нет.`] : []),
+        ...(!view.empty && !starts.length
+          ? ["По часам уже не показать: часы храним 40 дней, дальше только итоги."]
+          : []),
+        ...(view.empty ? [] : [partial]),
+      ]
+    : ["Сутки считаем с 6:00 до 6:00 по Москве. Нажмите на столбик, и откроются эти сутки."];
+  put(
+    "since",
+    make("h2", "", single ? `${name}, ${long(from)}` : `С ${long(from)} по ${long(to - DAY)}`),
+    make("p", "", notes.filter(Boolean).join(" ")),
+  );
+  $("scope").hidden = view.empty;
+  $("void").hidden = !view.empty;
+  if (view.empty)
+    put(
+      "void",
+      make("h2", "", `За ${long(from)} данных нет`),
+      none(
+        first !== null && from < first
+          ? `Статистика есть с ${when(first, { day: "numeric", month: "long", year: "numeric" })}`
+          : "Сервер в эти сутки не работал",
+      ),
+    );
+  // Прошлые сутки подписываем у каждого раздела: долистали до песен, и видно, что это не сегодня
+  for (const h of all("#scope h2")) h.dataset.when = past ? date(from) : "";
+}
+
 function draw(d: AdminData) {
   const c = d.census;
-  const day = d.step < 86_400_000;
+  const { past } = d.view;
+  const day = d.step < DAY;
   // Сутки рисуем целиком, с пустым местом до шести утра: утром график не растягивается в один столб
-  const slots = day ? Array.from({ length: 24 }, (_, i) => d.starts[0]! + i * d.step) : d.starts;
+  const slots = day ? Array.from({ length: 24 }, (_, i) => d.view.from + i * d.step) : d.starts;
   const ticks = slots.map((t) => (day ? when(t, { hour: "2-digit" }) : date(t)));
   const names = slots.map((t) => (day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`));
-  const x = { ticks, names, whole: num, open: true };
-
-  $("since").textContent =
-    `Числа ниже ${day ? "с" : `с ${date(d.starts[0]!)},`} 6:00 по Москве${day ? "" : ", по суткам от 6:00 до 6:00"}`;
+  const pick = day ? undefined : (i: number) => choose(dateOf(d.starts[i]!), true);
+  const x = { ticks, names, whole: num, open: !past, pick };
+  /** Часов за эти сутки уже нет: пустой график показал бы нули, которых не было */
+  const hours = d.starts.length > 0;
+  const plotted = (id: string, plot: Parameters<Chart["set"]>[0]) => {
+    const box = chart(id);
+    box.root.hidden = !hours;
+    if (hours) box.set(plot);
+  };
+  const eve = (n: number | undefined, say = num) =>
+    n === undefined ? "" : `накануне ${say(n)}`.replace(/ /g, "\u00a0");
+  const both = (...notes: string[]) => notes.filter(Boolean).join(", ");
+  drawSpan(d);
 
   const busy = c.taken;
   const idle = c.rooms + c.demos + c.empty - busy;
@@ -320,13 +429,13 @@ function draw(d: AdminData) {
   // Гости
   const opened = d.ways.tv[0]! + d.ways.pc[0]! + d.ways.phone[0]!;
   const began = d.ways.tv[2]! + d.ways.pc[2]! + d.ways.phone[2]!;
-  room("guests", "sum", "#guests");
+  room("guests-plot", "#guests");
   put(
     "guests-sum",
     stats(
-      stat("Пришли на лендинг", num(d.landed), "вкладки, не люди"),
-      stat("Открыли эфир", num(opened), "новые вечера"),
-      stat("Включили эфир", num(began), opened ? `${share(began, opened)} открывших` : ""),
+      stat("Пришли на лендинг", num(d.landed), eve(d.before?.landed) || "вкладки, не люди"),
+      stat("Открыли эфир", num(opened), eve(d.before?.opened) || "новые вечера"),
+      stat("Включили эфир", num(began), both(opened ? `${share(began, opened)} открывших` : "", eve(d.before?.on))),
       stat(
         "Отказы «Студия полна»",
         num(d.refused),
@@ -335,7 +444,7 @@ function draw(d: AdminData) {
       ),
     ),
   );
-  chart("#guests").set({
+  plotted("#guests", {
     ...x,
     about: "Гости лендинга и открытые вечера по времени",
     kind: "bars",
@@ -347,13 +456,13 @@ function draw(d: AdminData) {
   });
 
   drawLinks(d);
-  drawSms(d.sms);
+  drawSms(d);
 
   // Путь
   const STEPS = ["Открыли эфир", "Подключили пульт", "Включили эфир", "Слушали 5 минут", "30 минут", "Час"];
   const way = (title: string, list: number[], skip = -1) => {
     const e = make("div", "way", "", make("h3", "", title));
-    if (!list[0]) e.append(none("Пока никого"));
+    if (!list[0]) e.append(none(past ? "Никого" : "Пока никого"));
     else
       e.append(
         rows(
@@ -370,19 +479,16 @@ function draw(d: AdminData) {
   put("ways", way("Телевизор", d.ways.tv), way("Компьютер", d.ways.pc), way("Телефон", d.ways.phone, 1));
 
   room("peak", "sum", "#peak");
+  const spent = (n: number) => (n < 120 ? `${num(n)} мин` : `${num(n / 60)} ч`);
   put(
     "peak-sum",
     stats(
       stat("Пик вечеров", num(d.evenings), `предел ${num(d.limit)}`),
-      stat("Пик комнат", num(Math.max(0, ...d.peak.map((v) => v ?? 0))), "вместе с пробами лендинга"),
-      stat(
-        "Слушали всего",
-        d.minutes < 120 ? `${num(d.minutes)} мин` : `${num(d.minutes / 60)} ч`,
-        "и в вечерах, открытых раньше",
-      ),
+      stat("Пик комнат", num(d.crowd), "вместе с пробами лендинга"),
+      stat("Слушали всего", spent(d.minutes), both("и в вечерах, открытых раньше", eve(d.before?.minutes, spent))),
     ),
   );
-  chart("#peak").set({
+  plotted("#peak", {
     ...x,
     about: "Наибольшее число открытых комнат по времени",
     kind: "lines",
@@ -410,7 +516,7 @@ function draw(d: AdminData) {
       "Чаще всего звучат",
       plays.length
         ? rows(plays.slice(0, TOP).map((s) => ({ name: s.name, part: s.played / most, value: num(s.played) })))
-        : none("Песен ещё не было"),
+        : none(past ? "Песен не было" : "Песен ещё не было"),
       true,
     ),
     part(
@@ -421,7 +527,7 @@ function draw(d: AdminData) {
               .slice(0, TOP)
               .map((s) => ({ name: s.name, part: s.ordered / orders[0]!.ordered, value: num(s.ordered) })),
           )
-        : none("Заказов ещё не было"),
+        : none(past ? "Заказов не было" : "Заказов ещё не было"),
     ),
     part(
       "Чаще всего пропускают",
@@ -459,7 +565,7 @@ function draw(d: AdminData) {
             note: `до конца ${share(Math.min(g.done, g.n), g.n)}`,
           })),
         )
-      : none("Ещё никто не играл"),
+      : none(past ? "Никто не играл" : "Ещё никто не играл"),
     stats(stat("Вопросов Аркадию", num(d.asks))),
   );
 
@@ -482,7 +588,7 @@ function draw(d: AdminData) {
             ? rows(quits.slice(0, 6).map((s) => ({ name: s.name, part: s.n / began2, value: num(s.n) })))
             : none("Никто не бросил"),
         ]
-      : [none("Туториал ещё не проходили")]),
+      : [none(past ? "Туториал не проходили" : "Туториал ещё не проходили")]),
     ...(former ? [none(`Ещё ${num(former)} начали прежний туториал, шаги там были другие`)] : []),
   );
 
@@ -494,9 +600,11 @@ function draw(d: AdminData) {
     extra: string[],
     off = "",
   ) => {
-    const bad = s.streak >= 3;
+    // Прошлые сутки: что отвечает сейчас, к ним не относится, судим по их сбоям
+    const bad = past ? s.bad > 0 : s.streak >= 3;
     const mood = off || (!s.ok && !s.bad) ? "idle" : bad ? "warn" : "good";
-    const word = off || (!s.ok && !s.bad ? "Не звали" : bad ? "Не отвечает" : "Работает");
+    const words = past ? ["Были сбои", "Без сбоев"] : ["Не отвечает", "Работает"];
+    const word = off || (!s.ok && !s.bad ? "Не звали" : words[bad ? 0 : 1]!);
     return make(
       "div",
       `helper ${mood}`,
@@ -516,11 +624,11 @@ function draw(d: AdminData) {
   };
   put(
     "helpers",
-    helper("Голос", d.voice, [`в очереди ${num(d.voice.queue)}`]),
-    helper("Нейросеть", d.brain, [], d.brain.awake ? "" : "Нет ключа"),
+    helper("Голос", d.voice, past ? [] : [`в очереди ${num(d.voice.queue)}`]),
+    helper("Нейросеть", d.brain, [], past || d.brain.awake ? "" : "Нет ключа"),
     helper("Клипы по ссылке", d.clip, [
       ...(unfit > 0 ? [`${many(unfit, "ролик не подошёл", "ролика не подошли", "роликов не подошли")}`] : []),
-      `в очереди ${num(d.clip.queue)}`,
+      ...(past ? [] : [`в очереди ${num(d.clip.queue)}`]),
     ]),
     ...(d.clip.why.length
       ? [
@@ -533,38 +641,54 @@ function draw(d: AdminData) {
   // Сервер
   const m = d.machine;
   room("machine", "sum", "plots");
+  const drops = stat("Обрывы связи", num(m.drops), `экраны. Телефоны: ${num(m.dropsRemote)}, чаще просто погасли`);
+  const whole = m.whole ? "" : "без клипов Caddy";
+  /** Прошлые сутки: среднее и пик вместо «сейчас» */
+  const range = (title: string, of: [number, number] | null, f: (x: number) => string) =>
+    stat(title, of ? f(of[0]) : "нет данных", of ? `в среднем, пик ${f(of[1])}` : "");
   put(
     "machine-sum",
-    stats(
-      stat("Процессор", maybe(m.cpu, percent), "", (m.cpu ?? 0) >= 0.85 ? "warn" : ""),
-      stat(
-        "Память",
-        maybe(m.memory, percent),
-        m.own === null ? "" : `приложение ${size(m.own)}`,
-        (m.memory ?? 0) >= 0.9 ? "warn" : "",
-      ),
-      stat(
-        "Диск",
-        maybe(m.disk, percent),
-        m.free === null ? "" : `свободно ${size(m.free)}`,
-        (m.disk ?? 0) >= 0.9 ? "warn" : "",
-      ),
-      stat("Отдаём", maybe(m.rate, bits), `${size(m.sent)} за срок${m.whole ? "" : ", без клипов Caddy"}`),
-      stat("Ответ сервера", maybe(m.answer, ms), "95 из 100 не дольше"),
-      stat("Обрывы связи", num(m.drops), `экраны. Телефоны: ${num(m.dropsRemote)}, чаще просто погасли`),
-      stat("Подключений", num(d.sockets)),
-      stat("Работает с", clock(d.started), `${date(d.started)}, код ${d.version || "без версии"}`),
-    ),
+    m.day
+      ? stats(
+          range("Процессор", m.day.cpu, percent),
+          range("Память", m.day.memory, percent),
+          stat("Диск", m.day.disk ? percent(m.day.disk[1]) : "нет данных", m.day.disk ? "занято, пик за сутки" : ""),
+          range("Скорость отдачи", m.day.rate, bits),
+          stat("Отдали за сутки", size(m.sent), whole),
+          range("Ответ сервера", m.day.answer, ms),
+          drops,
+        )
+      : stats(
+          stat("Процессор", maybe(m.cpu, percent), "", (m.cpu ?? 0) >= 0.85 ? "warn" : ""),
+          stat(
+            "Память",
+            maybe(m.memory, percent),
+            m.own === null ? "" : `приложение ${size(m.own)}`,
+            (m.memory ?? 0) >= 0.9 ? "warn" : "",
+          ),
+          stat(
+            "Диск",
+            maybe(m.disk, percent),
+            m.free === null ? "" : `свободно ${size(m.free)}`,
+            (m.disk ?? 0) >= 0.9 ? "warn" : "",
+          ),
+          stat("Отдаём", maybe(m.rate, bits), both(`${size(m.sent)} за срок`, whole)),
+          stat("Ответ сервера", maybe(m.answer, ms), "95 из 100 не дольше"),
+          drops,
+          stat("Подключений", num(d.sockets)),
+          stat("Работает с", clock(d.started), `${date(d.started)}, код ${d.version || "без версии"}`),
+        ),
   );
   const plots = $("machine-plots");
+  plots.hidden = !hours;
   const plot = (
     id: string,
     title: string,
-    p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names" | "open" | "whole">,
+    p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names" | "open" | "whole" | "pick">,
   ) => {
     const box = chart(id);
     if (!box.root.isConnected) plots.append(make("div", "", "", make("h3", "", title), box.root));
-    box.set({ ...x, ...p });
+    if (hours) box.set({ ...x, ...p });
   };
   plot("#load", "Процессор и память", {
     about: "Загрузка процессора и памяти по времени",
@@ -607,7 +731,9 @@ function keepOpen(id: string, ...list: HTMLElement[]) {
 
 // СМС-чат
 
-function drawSms({ on, sent, refused, list }: AdminData["sms"]) {
+function drawSms({ sms: { on, sent, refused, list }, view }: AdminData) {
+  const [days, term] = [(view.to - view.from) / DAY, view.past ? `за ${date(view.from)}` : "сегодня"];
+  const note = days > 1 ? `за ${days} дней` : term;
   const key = (text: string, data: Record<string, string>) => {
     const b = make("button", "quiet", text) as HTMLButtonElement;
     b.type = "button";
@@ -616,13 +742,16 @@ function drawSms({ on, sent, refused, list }: AdminData["sms"]) {
   };
   put(
     "sms",
-    stats(stat("Вышло в эфир", num(sent)), stat("Не прошло модерацию", num(refused))),
+    ...(view.empty
+      ? []
+      : [stats(stat("Вышло в эфир", num(sent), note), stat("Не прошло модерацию", num(refused), note))]),
     make(
       "p",
       "turn",
-      on ? "Чат идёт у всех зрителей " : "Чат выключен у всех, сообщения не принимаются ",
+      on ? "Чат сейчас идёт у всех зрителей " : "Чат сейчас выключен у всех, сообщения не принимаются ",
       key(on ? "Выключить" : "Включить", { on: String(!on) }),
     ),
+    make("h3", "", "Последние сообщения"),
     list.length
       ? make(
           "ol",

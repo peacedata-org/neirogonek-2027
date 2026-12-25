@@ -228,15 +228,15 @@ export type Tile = {
   story?: StoryName;
 };
 
-/** Столбики по порядку времени */
-export type Bars = number[];
-/** То же с пропусками: сервер тогда не работал */
+/** Столбики и линии по порядку времени. null: сервер тогда не работал */
 export type Lines = (number | null)[];
 export type Named = [name: string, n: number];
 type Service = { ok: number; bad: number; ms: number | null; streak: number };
-/** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
+/** Среднее и пик */
+type Range = [mean: number, max: number] | null;
 /** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, начала суток в links.starts */
 export type TagLine = { tag: string; sum: number[]; days: number[][] };
+/** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
 export type AdminData = {
   now: number;
   started: number;
@@ -256,12 +256,32 @@ export type AdminData = {
   };
   limit: number;
   sockets: number;
-  /** Длина столбика, мс, и начало каждого */
+  /** За какой срок всё, что ниже. То, что творится прямо сейчас, от него не зависит */
+  view: {
+    /** «day» это сегодня, «week», «month» или прошлые сутки датой: «2026-12-24» */
+    span: string;
+    from: number;
+    /** Конец срока, сам он уже не входит. У сегодняшних суток впереди */
+    to: number;
+    /** Прошлые сутки: показаний «сейчас» в них нет */
+    past: boolean;
+    /** За эти сутки не записано ничего */
+    empty: boolean;
+    /** Начало первых суток, о которых есть числа */
+    first: number | null;
+    /** Первые сутки считали не с утра: с какого часа */
+    began: number | null;
+  };
+  /** Сутки до прошедших. partial: статистика тогда только началась, сутки неполные */
+  before: { landed: number; opened: number; on: number; minutes: number; partial: boolean } | null;
+  /** Длина столбика, мс, и начало каждого. Пусто: часов за эти сутки уже нет, остались итоги */
   step: number;
   starts: number[];
-  land: Bars;
-  opened: Bars;
+  land: Lines;
+  opened: Lines;
   peak: Lines;
+  /** Наибольшее число комнат разом, вместе с пробами */
+  crowd: number;
   /** Наибольшее число вечеров разом, без проб */
   evenings: number;
   refused: number;
@@ -276,7 +296,7 @@ export type AdminData = {
   tour: Named[];
   asks: number;
   /** Ссылки хозяина, чужие метки и сколько чужих не поместилось */
-  links: { starts: number[]; own: (TagLine & { name: string })[]; others: TagLine[]; hidden: number };
+  links: { starts: number[]; own: (TagLine & { name: string; at: number })[]; others: TagLine[]; hidden: number };
   machine: {
     cpu: number | null;
     memory: number | null;
@@ -295,7 +315,9 @@ export type AdminData = {
     memoryLine: Lines;
     rateLine: Lines;
     answerLine: Lines;
-    dropBars: Bars;
+    dropBars: Lines;
+    /** Прошлые сутки: вместо показаний «сейчас» */
+    day: { cpu: Range; memory: Range; rate: Range; answer: Range; disk: Range } | null;
   };
   voice: Service & { queue: number };
   brain: Service & { awake: boolean };

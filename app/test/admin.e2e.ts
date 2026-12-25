@@ -1,15 +1,15 @@
 /** Страница хозяина от замка до чисел: настоящий вечер попадает в счёт, чужого не видно, перезапуск ничего не теряет.
- *  Запуск: bun test/admin.e2e.ts flow, bun test/admin.e2e.ts look [папка для снимков]. bun test/admin.e2e.ts bare [папка]. Можно рядом: порты 2107, 2108 и 2109.
- *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, bare: почти пустая страница. Клипы из HOME_DATA */
+ *  Запуск: bun test/admin.e2e.ts flow, и так же look, days и bare, у них вторым словом папка для снимков. Можно рядом: порты с 2106 по 2109.
+ *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, days: прошлые сутки, bare: почти пустая страница. Клипы из HOME_DATA */
 import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
-import { DAY, dayOf, HOUR, MINUTE } from "../server/pulse.ts";
+import { dateOf, DAY, dayOf, HOUR, MINUTE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
 
 const part = process.argv[2] ?? "flow";
-const PORT = { look: 2108, bare: 2109 }[part] ?? 2107;
+const PORT = { look: 2108, bare: 2109, days: 2106 }[part] ?? 2107;
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[3] ?? "/tmp/shots/admin";
 mkdirSync(shots, { recursive: true });
@@ -55,7 +55,12 @@ const human = [
   "--disable-blink-features=AutomationControlled",
   "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
 ];
-const browser = await chromium.launch({ channel: "chrome", args: [...args, ...human] });
+// LANGUAGE: поле даты в русском виде, как у хозяина
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: [...args, ...human],
+  env: { ...(process.env as Record<string, string>), LANGUAGE: "ru" },
+});
 const enter = (key: string, ip = "5.5.5.5", origin = base) =>
   fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
 
@@ -74,9 +79,11 @@ function invent() {
     const day = (total[name] ??= {});
     day[dayOf(at)] = (day[dayOf(at)] ?? 0) + n;
   };
+  const gauges: Record<string, { sum: number; n: number; max: number }> = {};
   const gauge = (at: number, name: string, avg: number, max: number) => {
     put.run(1, at, name, avg * 360, 360, max);
-    if (at === dayOf(at) + 15 * HOUR || at + HOUR > now) put.run(2, dayOf(at), name, avg * 8640, 8640, max);
+    const day = (gauges[`${dayOf(at)} ${name}`] ??= { sum: 0, n: 0, max: 0 });
+    Object.assign(day, { sum: day.sum + avg * 360, n: day.n + 360, max: Math.max(day.max, max) });
   };
   const first = dayOf(now) - 29 * DAY;
   for (let at = first; at <= now; at += HOUR) {
@@ -106,6 +113,8 @@ function invent() {
     add(at, "brain:ok", r(120));
     add(at, "brain:bad", r(2));
     gauge(at, "rooms", 118 * c, Math.round(141 * c));
+    gauge(at, "evenings", 84 * c, Math.round(97 * c));
+    gauge(at, "disk", 0.41, 0.42);
     gauge(at, "cpu", 0.06 + 0.42 * c, 0.1 + 0.5 * c);
     gauge(at, "memory", 0.38 + 0.2 * c, 0.41 + 0.22 * c);
     gauge(at, "sent:rate", 11.5e6 * c, 15e6 * c);
@@ -113,6 +122,10 @@ function invent() {
   }
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
+  for (const key in gauges) {
+    const [day, name] = key.split(" ");
+    put.run(2, Number(day), name!, gauges[key]!.sum, gauges[key]!.n, gauges[key]!.max);
+  }
   // Ссылки: у каждой площадки своя доля включивших и свой день, когда вышел пост
   const link = db.query("INSERT OR REPLACE INTO pulse_links VALUES (?, ?, ?)");
   for (const [i, [tag, name, n, ago, live, rate]] of (
@@ -543,16 +556,8 @@ async function bare() {
   await see("almost-empty");
 }
 
-/** Вид страницы. База заполнена, живых комнат 46 */
-async function look() {
-  let server = await serve({ ADMIN_KEY: KEY });
-  servers.push(server);
-  server.kill(15);
-  await server.exited;
-  // Снимки с выдуманной неделей
-  const { db: base2, put, now } = invent();
-  server = await serve({ ADMIN_KEY: KEY });
-  servers.push(server);
+/** Песни, игры, туториал и помощники на тот же выдуманный месяц. Номера песен знает только запущенный сервер */
+async function inventSongs(put: ReturnType<typeof invent>["put"], now: number) {
   const songs = (await (await fetch(`${base}/songs`)).json()) as { id: string }[];
   for (let k = 0; k < 90; k++)
     for (let day = dayOf(now) - 29 * DAY; day <= now; day += DAY) {
@@ -609,6 +614,334 @@ async function look() {
           put.run(2, day, `clip:why:${w}`, n3, 1, 1);
       }
     }
+}
+
+/** Прошлые сутки: листаем, набираем дату, открываем столбик, и нигде не видно сегодняшнего под чужой датой */
+async function days() {
+  let server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  server.kill(15);
+  await server.exited;
+  const { db, put, now } = invent();
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  await inventSongs(put, now);
+  const today = dayOf(now);
+  const day = (ago: number) => today - ago * DAY;
+  // Тихий день, день, когда сервер лежал, и день, у которого часы уже удалены
+  const [QUIET, DOWN, OLD] = [3, 5, 45];
+  db.query("DELETE FROM pulse_cells WHERE at >= ? AND at < ? AND name NOT IN ('cpu', 'memory', 'rooms')").run(
+    day(QUIET),
+    day(QUIET - 1),
+  );
+  for (const [span, at] of [
+    [1, day(QUIET) + 14 * HOUR],
+    [2, day(QUIET)],
+  ] as const)
+    for (const [name, n] of [
+      ["land:phone", 2],
+      ["land:pc", 1],
+      ["way:open:tv", 1],
+    ] as const)
+      put.run(span, at, name, n, 1, 1);
+  db.query("DELETE FROM pulse_cells WHERE at >= ? AND at < ?").run(day(DOWN), day(DOWN - 1));
+  for (const [name, n] of [
+    ["land:phone", 40],
+    ["land:pc", 21],
+    ["way:open:tv", 12],
+    ["way:on:tv", 9],
+    ["minutes", 800],
+    ["rooms", 17],
+  ] as const)
+    put.run(2, day(OLD), name, n, 1, n);
+  const sum = (name: string, ago: number) =>
+    db
+      .query<{ n: number }, [number, string]>(
+        "SELECT coalesce(sum(sum), 0) AS n FROM pulse_cells WHERE span = 2 AND at = ? AND name LIKE ?",
+      )
+      .get(day(ago), name)!.n;
+  const text = (x: number) => Math.round(x).toLocaleString("ru");
+  const landed = (ago: number) => text(sum("land:%", ago));
+
+  const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
+  const ask = async (span: string) =>
+    (await (
+      await fetch(`${base}/admin/data?span=${encodeURIComponent(span)}`, { headers: { Cookie: cookie } })
+    ).json()) as AdminData;
+  const odd = await Promise.all(
+    ["", "вчера", "2026-02-31", "constructor", "9999-01-01", dateOf(today), "x".repeat(5000)].map(ask),
+  );
+  check(
+    "непонятный срок по запросу это обычные сутки",
+    odd.every((d) => d.view.span === "day" && d.view.from === today && Array.isArray(d.signs)),
+  );
+  const plain = (await (await fetch(`${base}/admin/data`, { headers: { Cookie: cookie } })).json()) as AdminData;
+  check("сторож без срока получает то же, что и раньше", plain.view.span === "day" && Array.isArray(plain.signs));
+
+  // Живая связь: срок меняется в одном подключении, прошлое приходит один раз
+  const wire = new WebSocket(`ws://localhost:${PORT}/admin/live`, {
+    headers: { Origin: base, Cookie: cookie },
+  } as unknown as string[]);
+  const got: (Partial<AdminData> & { span: string })[] = [];
+  wire.onmessage = (e) => got.push(JSON.parse(String(e.data)) as (typeof got)[number]);
+  await new Promise((ok) => (wire.onopen = ok));
+  const tell = async (span: unknown, ms = 400) => {
+    got.length = 0;
+    wire.send(JSON.stringify({ span, q: "", level: "" }));
+    await wait(ms);
+    return got.filter((x) => x.span === (typeof span === "string" ? span.slice(0, 100) : ""));
+  };
+  const past = await tell(dateOf(day(1)), 3500);
+  check(
+    "по живой связи пришли вчерашние сутки, все 24 часа",
+    past[0]?.view?.span === dateOf(day(1)) && past[0].starts?.length === 24,
+  );
+  check(
+    `дальше вчерашние числа не повторяются, идёт только живое: ${past.length} раз`,
+    past.length >= 3 &&
+      past.slice(1).every((x) => !["view", "land", "ways", "songs", "links", "machine", "tour"].some((k) => k in x)),
+  );
+  for (const bad of ["2026-99-99", "2099-01-01", "__proto__", 5, "y".repeat(500)])
+    check(
+      `живая связь, плохой срок ${JSON.stringify(bad)?.slice(0, 20)}: сегодня`,
+      (await tell(bad))[0]?.view?.span === "day",
+    );
+  wire.send("не json");
+  check("связь жива, вернулись к 7 дням", (await tell("week"))[0]?.starts?.length === 7);
+  wire.close();
+
+  const open = async (width: number, colorScheme: "light" | "dark", hash = "") => {
+    const context = await browser.newContext({
+      viewport: { width, height: width < 500 ? 780 : 900 },
+      colorScheme,
+      hasTouch: width < 500,
+    });
+    const [name, value] = cookie.split("=") as [string, string];
+    await context.addCookies([
+      { name, value: cookie.slice(name.length + 1) || value, url: `${base}/admin`, httpOnly: true, sameSite: "Strict" },
+    ]);
+    context.setDefaultTimeout(6000);
+    const page = await context.newPage();
+    page.on("pageerror", (e) => check(`${width} ${colorScheme}: ${e.message}`, false));
+    await page.goto(`${base}/admin${hash}`);
+    await page.locator("#desk").waitFor();
+    await page.locator("#fresh.live").waitFor();
+    return page;
+  };
+  /** Снимок и то, что должно быть верно в любом виде */
+  const shot = async (page: Page, name: string, full = true) => {
+    await page.waitForTimeout(350);
+    const width = page.viewportSize()!.width;
+    const bad = await page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      small: [...document.querySelectorAll("#filter button, #filter input, #what > summary")].filter(
+        (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
+      ).length,
+      cut: [...document.querySelectorAll<HTMLElement>("#filter button, .stat, #since")]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.textContent),
+    }));
+    check(
+      `${name} ${width}: вбок не едет, кнопки под палец, ничего не обрезано ${bad.cut.join("; ")}`,
+      bad.over <= 0 && !bad.small && !bad.cut.length,
+    );
+    await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: full });
+  };
+  const title = (page: Page) => page.locator("#since h2").innerText();
+  const first = (page: Page) => page.locator("#guests-sum .stat b").first().innerText();
+  const long = (at: number) =>
+    new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", day: "numeric", month: "long" });
+  const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+  const on = (page: Page, at: number) =>
+    page.waitForFunction((x) => document.querySelector("#since h2")!.textContent!.endsWith(x), long(at), {
+      timeout: 4000,
+    });
+
+  /** Середина столбика n из of */
+  const column = async (p: Page, n: number, of: number, chart = "#guests-plot") => {
+    const box = p.locator(`${chart} .plot`);
+    await box.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await box.boundingBox())!;
+    const gutter = await box.evaluate((e) => Number(e.querySelector("line")!.getAttribute("x1")));
+    return [x + gutter + ((n + 0.5) * (width - gutter)) / of, y + height / 2] as const;
+  };
+  const desk = async () => {
+    const page = await open(1280, "light");
+    check("открывается на сегодня", (await title(page)) === `Сегодня, ${long(today)}` && page.url().endsWith("/admin"));
+    await press(page, "Вчера");
+    await on(page, day(1));
+    check(
+      "«Вчера» в одно нажатие",
+      (await title(page)) === `Вчера, ${long(day(1))}` && (await first(page)) === landed(1),
+    );
+    check(
+      "у сравнения число за накануне",
+      (await page.locator("#guests-sum").innerText()).includes(`накануне\u00a0${landed(2)}`),
+    );
+    const scope = await page.locator("#scope").innerText();
+    check(
+      "живых показаний среди вчерашних чисел нет",
+      !/Подключений|Работает с|в очереди|последний за|Не отвечает|ещё идёт|считаем\b/i.test(scope) &&
+        scope.includes("Отдали за сутки"),
+    );
+    check(
+      "у каждого раздела стоит дата, у СМС-чата написано, за что числа",
+      (await page
+        .locator("#scope h2")
+        .evaluateAll((all) => all.every((h) => getComputedStyle(h, "::after").content.length > 4))) &&
+        (await page.locator("#sms .stat small").first().innerText()).startsWith("за "),
+    );
+    await page.reload();
+    await page.locator("#since h2").waitFor();
+    check(
+      "обновили страницу: день тот же",
+      (await title(page)) === `Вчера, ${long(day(1))}` && page.url().endsWith(`#${dateOf(day(1))}`),
+    );
+    await shot(page, "day-full-light");
+    await page.locator("#what > summary").click();
+    await page.waitForTimeout(2300);
+    check("пояснение раскрыто и обновление его не захлопнуло", await page.getByText("Чего мы не знаем").isVisible());
+    await shot(page, "what-light");
+    await page.locator("#what > summary").click();
+
+    // Листаем
+    const [back, forth] = [page.locator("#back"), page.locator("#forth")];
+    await back.click();
+    await on(page, day(2));
+    check("на день назад", (await first(page)) === landed(2));
+    await back.focus();
+    await page.keyboard.press("Enter");
+    await on(page, day(QUIET));
+    check("с клавиатуры тоже, место не теряется", await back.evaluate((e) => e === document.activeElement));
+    await shot(page, "day-quiet-light");
+    for (let i = QUIET - 1; i >= 0; i--) {
+      await forth.click();
+      await on(page, day(i));
+    }
+    check(
+      "вперёд до сегодня, дальше нельзя",
+      (await forth.getAttribute("aria-disabled")) === "true" && page.url().endsWith("/admin"),
+    );
+    await forth.click({ force: true });
+    await page.waitForTimeout(500);
+    check("в будущее не ушли", (await title(page)) === `Сегодня, ${long(today)}`);
+
+    // Дата руками и по частям, как её набирают с клавиатуры
+    const field = page.locator("#date");
+    await field.fill(dateOf(day(10)));
+    await on(page, day(10));
+    check(
+      "дата из календаря",
+      (await first(page)) === landed(10) && (await page.locator('#span [aria-pressed="true"]').count()) === 0,
+    );
+    await field.fill(dateOf(today + 4 * DAY));
+    await field.blur();
+    await on(page, today);
+    check("набрали будущее: сегодня", (await field.inputValue()) === dateOf(today));
+
+    // Столбик
+    await press(page, "30 дней");
+    await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
+    check("у 30 дней стрелок нет, дата пустая", !(await back.isVisible()) && (await field.inputValue()) === "");
+    await shot(page, "month-light");
+    await page.mouse.click(...(await column(page, 29 - 7, 30)));
+    await on(page, day(7));
+    check(
+      "нажали на столбик: открылись эти сутки",
+      (await first(page)) === landed(7) && (await page.locator(".tip:visible").count()) === 0,
+    );
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
+    check("«Назад» вернул 30 дней", page.url().endsWith("#month"));
+    await press(page, "7 дней");
+    await page.waitForFunction(() => document.querySelectorAll("#guests-plot table tr").length === 8);
+    await page.locator("#guests-plot .plot").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.querySelector("#since h2")!.textContent!.startsWith("С "));
+    const byKey = await title(page);
+    check(
+      `столбик с клавиатуры: ${byKey}`,
+      [day(1), day(2)].some((x) => byKey.endsWith(long(x))),
+    );
+    check("в часовом графике нажимать нечего", (await page.locator(".plot.pick").count()) === 0);
+
+    // Дни, о которых знаем не всё
+    await page.goto(`${base}/admin#${dateOf(day(DOWN))}`);
+    await page.locator("#void:visible").waitFor();
+    check(
+      "сервер лежал: данных нет, нулей тоже",
+      (await page.locator("#void").innerText()).includes("не работал") && !(await page.locator("#scope").isVisible()),
+    );
+    await page.goto(`${base}/admin#2020-01-01`);
+    await page.waitForFunction(() => document.querySelector("#void")!.textContent!.includes("Статистика есть с"));
+    await shot(page, "day-before-light");
+    await page.goto(`${base}/admin#${dateOf(day(OLD))}`);
+    await on(page, day(OLD));
+    check(
+      "часов уже нет: итоги на месте, пустых графиков нет",
+      (await first(page)) === "61" &&
+        (await page.locator("#since").innerText()).includes("часы храним 40 дней") &&
+        (await page.locator("#scope .plot:visible").count()) === 0,
+    );
+    await shot(page, "day-old-light");
+    for (const bad of ["#2099-01-01", "#2026-02-31", "#%E0%A4%A", "#<b>"]) {
+      await page.goto(`${base}/admin${bad}`);
+      await page.reload();
+      await on(page, today);
+      check(`адрес ${bad}: сегодня`, (await title(page)).startsWith("Сегодня") && !page.url().includes("2099"));
+    }
+
+    // Ссылка, которую завели сегодня, вчера ещё не жила
+    await page.goto(`${base}/admin#${dateOf(day(1))}`);
+    await on(page, day(1));
+    await page.locator("#from").fill("Дзен");
+    await press(page, "Сделать ссылку");
+    await page.getByText("Ваши ссылки, в эти сутки их ещё не было").waitFor();
+    await page.reload();
+    await page.getByText("Ваши ссылки, в эти сутки их ещё не было").waitFor();
+    check("новая ссылка в прошлых сутках стоит отдельно и после обновления", true);
+  };
+  // Телефоны, обе темы
+  const other = async (width: number, scheme: "light" | "dark") => {
+    const phone = await open(width, scheme, `#${dateOf(day(1))}`);
+    await on(phone, day(1));
+    await shot(phone, `day-full-${scheme}`);
+    await shot(phone, `day-full-${scheme}-top`, false);
+    if (width < 500) {
+      await phone.locator("#back").tap();
+      await on(phone, day(2));
+      await phone.locator("#back").tap();
+      await on(phone, day(QUIET));
+      await shot(phone, `day-quiet-${scheme}`);
+      await phone.locator("#what > summary").tap();
+      await shot(phone, `what-${scheme}`);
+      await phone.locator("#what > summary").tap();
+      await phone.getByRole("button", { name: "30 дней" }).tap();
+      await phone.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
+      await shot(phone, `month-${scheme}`);
+      await phone.touchscreen.tap(...(await column(phone, 29 - 7, 30)));
+      await on(phone, day(7));
+      check(`${width} ${scheme}: столбик под пальцем открыл сутки`, (await first(phone)) === landed(7));
+    }
+    await phone.context().close();
+  };
+  await Promise.all([desk(), other(320, "light"), other(390, "dark"), other(390, "light"), other(1280, "dark")]);
+  db.close();
+}
+
+/** Вид страницы. База заполнена, живых комнат 46 */
+async function look() {
+  let server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  server.kill(15);
+  await server.exited;
+  // Снимки с выдуманной неделей
+  const { db: base2, put, now } = invent();
+  server = await serve({ ADMIN_KEY: KEY });
+  servers.push(server);
+  await inventSongs(put, now);
   const line = base2.query("INSERT OR REPLACE INTO pulse_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   for (const [i, x] of (
     [
@@ -657,7 +990,7 @@ async function look() {
   }
   await wait(10_500);
 
-  const open = async (width: number, scheme: "light" | "dark", span = "Сутки") => {
+  const open = async (width: number, scheme: "light" | "dark", span = "Сегодня") => {
     const context = await browser.newContext({
       viewport: { width, height: width < 500 ? 780 : 900 },
       colorScheme: scheme,
@@ -675,12 +1008,15 @@ async function look() {
     await page.locator("#key").fill(KEY);
     await page.keyboard.press("Enter");
     await page.locator("#desk").waitFor({ timeout: 5000 });
-    if (span !== "Сутки") await page.getByRole("button", { name: span }).click();
+    if (span !== "Сегодня") await page.getByRole("button", { name: span }).click();
     await page.waitForTimeout(900);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(`${width} ${scheme}: вбок не едет, ошибок нет ${errors.join("; ")}`, over <= 0 && !errors.length);
-    check(`${width} ${scheme}: ключа в адресе нет`, !page.url().includes(KEY) && page.url().endsWith("/admin"));
-    const name = `admin-${width}-${scheme}${span === "Сутки" ? "" : `-${span.split(" ")[0]}`}`;
+    check(
+      `${width} ${scheme}: ключа в адресе нет`,
+      !page.url().includes(KEY) && /\/admin(#(week|month))?$/.test(page.url()),
+    );
+    const name = `admin-${width}-${scheme}${span === "Сегодня" ? "" : `-${span.split(" ")[0]}`}`;
     await page.screenshot({ path: `${shots}/${name}-top.png` });
     await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
     return page;
@@ -762,7 +1098,7 @@ async function look() {
 }
 
 try {
-  await (part === "look" ? look() : part === "bare" ? bare() : flow());
+  await ({ look, bare, days }[part] ?? flow)();
 } finally {
   await browser.close();
   await voice.stop(true);

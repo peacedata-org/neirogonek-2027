@@ -56,6 +56,7 @@ $("maker").onsubmit = async (e) => {
   const mine = {
     ...(old ?? { tag, sum: [0, 0, 0, 0], days: data.links.starts.map(() => [0, 0, 0, 0]) }),
     name: campaign.value.trim(),
+    at: Date.now(),
   };
   const rest = <T extends TagLine>(list: T[]) => list.filter((x) => x.tag !== tag);
   open = tag;
@@ -249,7 +250,9 @@ function line(x: TagLine & { name?: string }, own: boolean, most: number, starts
       "div",
       "more",
       "",
-      days.length ? make("div", "scroll", "", table) : none("По этой ссылке ещё никто не пришёл"),
+      days.length
+        ? make("div", "scroll", "", table)
+        : none(data!.view.past ? "В эти дни по ссылке никто не приходил" : "По этой ссылке ещё никто не пришёл"),
       own ? act("Убрать из списка", "drop", x.tag, sure === x.tag ? "Точно убрать" : "Убрать из списка") : "",
     ),
   );
@@ -307,7 +310,13 @@ function places(lines: TagLine[]) {
             ),
           ),
         ]
-      : [none("За этот срок по ссылкам никто не приходил. Первый переход появится здесь сразу")]),
+      : [
+          none(
+            data!.view.past
+              ? "В эти сутки по ссылкам никто не приходил"
+              : "За этот срок по ссылкам никто не приходил. Первый переход появится здесь сразу",
+          ),
+        ]),
   );
 }
 /** Меньше стольких переходов доля ничего не значит: один человек меняет её на десятки процентов */
@@ -400,13 +409,17 @@ export function drawLinks(d: AdminData) {
   const most = Math.max(1, ...every.map((x) => x.sum[0]!));
   // Самые живые сверху, новая без чисел стоит среди таких же, но подсвечена
   const best = [...own].sort((a, b) => b.sum[0]! - a.sum[0]! || b.sum[2]! - a.sum[2]!);
+  // Ссылки из списка, которых в те сутки ещё не было: их нули ни о чём не говорят.
+  // Ссылку можно завести заново, поэтому смотрим и на прежние переходы
+  const fresh = best.filter((x) => d.view.past && x.at >= d.view.to && !x.days.some((n) => n.some(Boolean)));
+  const there = best.filter((x) => !fresh.includes(x));
   const head = make(
     "li",
     "link heads",
     "",
     make("span", "", "Ссылка"),
     make("div", "path", "", ...["Перешли", "Открыли эфир", "Включили", "Телефон"].map((h) => make("span", "", h))),
-    make("span", "", `${starts.length} дней`),
+    make("span", "", d.view.past ? `14 дней по ${date(d.view.from)}` : `${starts.length} дней`),
     "",
   );
   const list = (lines: typeof every, mine: boolean) =>
@@ -415,7 +428,10 @@ export function drawLinks(d: AdminData) {
   put(
     "links",
     ...(own.length
-      ? [make("h3", "", "Ваши ссылки"), list(best, true)]
+      ? [
+          ...(there.length ? [make("h3", "", "Ваши ссылки"), list(there, true)] : []),
+          ...(fresh.length ? [make("h3", "", "Ваши ссылки, в эти сутки их ещё не было"), list(fresh, true)] : []),
+        ]
       : [
           make(
             "p",

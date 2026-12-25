@@ -28,8 +28,10 @@ function shelf() {
       for (const m of list) marks.set(m.id, { ...m });
     },
     mark: (id: string) => marks.get(id) ?? null,
-    read: (span: number, from: number, prefix = "") =>
-      rows.filter((r) => r.span === span && r.at >= from && r.name.startsWith(prefix)),
+    read: (span: number, from: number, prefix = "", to = Infinity) =>
+      rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
+    first: () =>
+      rows.filter((r) => r.span === SPAN.day).reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
   };
 }
 const sum = (p: Pulse, name: string, span: 0 | 1 | 2 = SPAN.day) =>

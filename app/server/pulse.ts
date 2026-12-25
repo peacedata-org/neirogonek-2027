@@ -1,17 +1,17 @@
 /** Пульс сервиса: счётчики в памяти, раз в минуту уходят в базу пачкой. Сбой здесь никогда не доходит до эфира. */
 import { createHash } from "node:crypto";
+import { DAY, dayOf, HOUR, MINUTE } from "../day.ts";
 import type { Kind } from "./device.ts";
 
-export const MINUTE = 60_000;
-export const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
-/** Сутки эфира начинаются в шесть утра по Москве: новогодняя ночь остаётся одним днём */
-const SHIFT = -3 * HOUR;
-export const dayOf = (at: number) => Math.floor((at + SHIFT) / DAY) * DAY - SHIFT;
+export { DAY, dayOf, HOUR, MINUTE };
 
 /** Как мелко храним число: по минутам, по часам, по дням */
 export const SPAN = { minute: 0, hour: 1, day: 2 } as const;
 export type Span = (typeof SPAN)[keyof typeof SPAN];
+/** Сколько живут минуты, часы и дни */
+export const KEEP = { [SPAN.minute]: 2 * DAY, [SPAN.hour]: 40 * DAY, [SPAN.day]: 400 * DAY } as const;
+/** Верхней границы нет */
+const EVER = Number.MAX_SAFE_INTEGER;
 /** Число: сумма, сколько раз записано, наибольшее */
 export type Cell = { sum: number; n: number; max: number };
 export type Row = Cell & { span: Span; at: number; name: string };
@@ -22,7 +22,10 @@ const TAGGED = ["open", "on", "pair"];
 export type Store = {
   add(rows: Row[], marks: Mark[]): void;
   mark(id: string): Mark | null;
-  read(span: Span, from: number, prefix?: string): Row[];
+  /** С from и до to, само to уже не входит */
+  read(span: Span, from: number, prefix?: string, to?: number): Row[];
+  /** Начало первых суток, о которых есть числа */
+  first(): number | null;
 };
 
 /** Номер комнаты открывает вечер, поэтому наружу и в базу уходит только необратимый отпечаток */
@@ -167,17 +170,28 @@ export class Pulse {
     for (const [id, m] of this.marks) if (this.clock() - m.seen > HOUR && m.steps) this.marks.delete(id);
   };
 
-  /** Числа за срок вместе с теми, что ещё не в базе */
-  read(span: Span, from: number, prefix = "") {
+  /** Начало первых суток, о которых есть числа. null: чисел ещё нет */
+  first() {
+    let first: number | null = null;
+    try {
+      first = this.store?.first() ?? null;
+    } catch (e) {
+      this.trouble = e instanceof Error ? e.message : String(e);
+    }
+    for (const r of this.cells.values()) if (r.span === SPAN.day && r.at < (first ?? EVER)) first = r.at;
+    return first;
+  }
+  /** Числа за срок вместе с теми, что ещё не в базе. Само to в срок уже не входит */
+  read(span: Span, from: number, prefix = "", to = EVER) {
     let rows: Row[] = [];
     try {
-      rows = this.store?.read(span, from, prefix) ?? [];
+      rows = this.store?.read(span, from, prefix, to) ?? [];
     } catch (e) {
       this.trouble = e instanceof Error ? e.message : String(e);
     }
     const all = new Map(rows.map((r) => [`${r.at} ${r.name}`, { ...r }]));
     for (const r of this.cells.values()) {
-      if (r.span !== span || r.at < from || !r.name.startsWith(prefix)) continue;
+      if (r.span !== span || r.at < from || r.at >= to || !r.name.startsWith(prefix)) continue;
       const key = `${r.at} ${r.name}`;
       const old = all.get(key);
       if (old) Object.assign(old, { sum: old.sum + r.sum, n: old.n + r.n, max: Math.max(old.max, r.max) });

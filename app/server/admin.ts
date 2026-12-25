@@ -1,14 +1,15 @@
 /** Страница хозяина. Нет ADMIN_KEY в окружении: страницы нет. Отдаёт только числа: войти отсюда в чужой вечер нельзя. */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Server, ServerWebSocket } from "bun";
-import type { AdminData, Bars, Named } from "../shared.ts";
+import type { AdminData } from "../shared.ts";
 import type { Brain } from "./brain.ts";
 import { signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
 import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
-import { DAY, dayOf, HOUR, LISTENED, MINUTE, pulse, type Row, SPAN } from "./pulse.ts";
+import { type Period, period, spanOf } from "./period.ts";
+import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
 import type { Voice } from "./voice.ts";
@@ -129,13 +130,16 @@ export class Admin {
     try {
       if (path === "/admin/links/drop") {
         tags.drop(word("tag"));
+        this.done.clear();
         return answer(204);
       }
       const page = word("page");
       if (path !== "/admin/links") return answer(404);
       const tag = Object.hasOwn(PLACES, page) ? make(page as Place, word("from"), word("campaign")) : null;
       if (!tag?.source) return answer(400);
-      return answer(tags.save(tag, word("campaign")) ? 204 : 409);
+      const saved = tags.save(tag, word("campaign"));
+      this.done.clear(); // список ссылок виден и в прошлых сутках
+      return answer(saved ? 204 : 409);
     } catch (e) {
       journal.note("warn", "Ссылки", e);
       return answer(503);
@@ -282,58 +286,28 @@ export class Admin {
     });
   }
 
+  /** Прошлые сутки почти не меняются: разве что вчерашний вечер включат сегодня, шаг ляжет на час, когда его открыли.
+   *  Поэтому пересчитываем их раз в минуту, а не каждую секунду */
+  private done = new Map<string, { at: number; period: Period }>();
+  private period(asked: string | null, now: number) {
+    const span = spanOf(asked, now);
+    const old = this.done.get(span.span);
+    if (span.past && old && now - old.at < MINUTE) return old.period;
+    const name = (id: string) =>
+      id === "link" ? "Клипы гостей по ссылке" : (this.names.get(id) ?? "Песня, которой больше нет");
+    const fresh = period(pulse, tags, span, now, name);
+    if (this.done.size > 40) this.done.clear();
+    if (span.past) this.done.set(span.span, { at: now, period: fresh });
+    return fresh;
+  }
+
   async data(span: string | null): Promise<AdminData> {
     const { rooms, voice, links, brain, started } = this.world;
     const now = Date.now();
     const census = await rooms.census();
-    const days = span === "month" ? 30 : span === "week" ? 7 : 1;
-    const from = dayOf(now) - (days - 1) * DAY;
-    // Одни сутки показываем по часам, дальше по дням
-    const step = days === 1 ? HOUR : DAY;
-    const rows = pulse.read(days === 1 ? SPAN.hour : SPAN.day, from);
-    const daily = days === 1 ? pulse.read(SPAN.day, from) : rows;
-    const total = (name: string) => daily.filter((r) => r.name === name).reduce((s, r) => s + r.sum, 0);
-    const starts = Array.from({ length: Math.floor((now - from) / step) + 1 }, (_, i) => from + i * step);
-    const at = new Map<string, Row>(rows.map((r) => [`${r.at} ${r.name}`, r]));
-    /** Столбики: сумма за час или день. Пустые места тоже часть картины */
-    const bars = (...names: string[]): Bars =>
-      starts.map((t) => names.reduce((s, name) => s + (at.get(`${t} ${name}`)?.sum ?? 0), 0));
-    /** Пик за час или день, null: сервер тогда не работал */
-    const peak = (name: string) => starts.map((t) => at.get(`${t} ${name}`)?.max ?? null);
-    const mean = (name: string) =>
-      starts.map((t) => {
-        const r = at.get(`${t} ${name}`);
-        return r ? r.sum / r.n : null;
-      });
-    const top = (prefix: string) =>
-      daily.reduce((map, r) => {
-        if (r.name.startsWith(prefix))
-          map.set(r.name.slice(prefix.length), (map.get(r.name.slice(prefix.length)) ?? 0) + r.sum);
-        return map;
-      }, new Map<string, number>());
-
-    const [played, ordered, skipped, broken] = [top("song:"), top("order:"), top("skip:"), top("broken:")];
-    const name = (id: string) =>
-      id === "link" ? "Клипы гостей по ссылке" : (this.names.get(id) ?? "Песня, которой больше нет");
-    const songs = [...new Set([...played.keys(), ...ordered.keys()])].map((id): AdminData["songs"][number] => ({
-      name: name(id),
-      played: played.get(id) ?? 0,
-      ordered: ordered.get(id) ?? 0,
-      skipped: skipped.get(id) ?? 0,
-    }));
-    const [games, done] = [top("game:"), top("done:")];
-    const ways = (kind: string) =>
-      ["open", "pair", "on", ...LISTENED.map(String)].map((x) => total(`way:${x}:${kind}`));
-    const at0 = (key: string) => pulse.now.get(key) ?? null;
-    const service = (key: string) => ({
-      ok: total(`${key}:ok`),
-      bad: total(`${key}:bad`),
-      ms: at0(`${key}:ms`),
-      streak: pulse.streak.get(key)?.bad ?? 0,
-    });
-    const why: Named[] = [...top("clip:why:")].sort((a, b) => b[1] - a[1]);
-    const tours = [...top("tour:")];
+    const p = this.period(span, now);
     return {
+      ...p,
       now,
       started,
       version: journal.version,
@@ -341,49 +315,11 @@ export class Admin {
       census,
       limit: STUDIO.evenings,
       sockets: this.world.sockets(),
-      step,
-      starts,
-      land: bars("land:tv", "land:pc", "land:phone"),
-      opened: bars("way:open:tv", "way:open:pc", "way:open:phone"),
-      peak: peak("rooms"),
-      evenings: Math.max(0, ...peak("evenings").map((x) => x ?? 0)),
-      refused: total("full"),
-      refusedDemo: total("full:demo"),
-      landed: total("land:tv") + total("land:pc") + total("land:phone"),
-      ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
-      minutes: total("minutes"),
-      songs,
-      broken: [...broken]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([id, n]) => [name(id), n]),
-      games: [...games].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
-      tour: tours.map(([key, n]) => [key, n]),
-      asks: total("ask"),
-      links: tags.report(from),
-      machine: {
-        cpu: at0("cpu"),
-        memory: at0("memory"),
-        own: at0("own"),
-        disk: at0("disk"),
-        free: at0("disk:free"),
-        rate: at0("sent:rate"),
-        lag: at0("lag"),
-        answer: at0("answer"),
-        whole: wholeNet(),
-        sent: total("sent"),
-        drops: total("drop:screen"),
-        dropsRemote: total("drop:remote"),
-        cpuLine: mean("cpu"),
-        memoryLine: peak("memory"),
-        rateLine: mean("sent:rate"),
-        answerLine: mean("answer"),
-        dropBars: bars("drop:screen"),
-      },
-      voice: { ...service("voice"), queue: voice.waiting },
-      brain: { ...service("brain"), awake: brain.awake },
-      sms: { ...this.world.sms.report(), sent: total("sms"), refused: total("sms:no") },
-      clip: { ...service("clip"), queue: links.busy, why },
+      machine: { ...p.machine, whole: wholeNet() },
+      voice: { ...p.voice, queue: voice.waiting },
+      brain: { ...p.brain, awake: brain.awake },
+      sms: { ...this.world.sms.report(), ...p.sms },
+      clip: { ...p.clip, queue: links.busy },
       saved: pulse.saved,
     };
   }

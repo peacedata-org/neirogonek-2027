@@ -66,13 +66,14 @@ export class Tags {
     return key;
   }
 
-  /** Числа по меткам за срок и линия по суткам: за сутки линии нет, поэтому она не короче двух недель */
-  report(from: number) {
-    const today = dayOf(this.clock());
-    const start = Math.min(dayOf(from), today - 13 * DAY);
-    const starts = Array.from({ length: Math.round((today - start) / DAY) + 1 }, (_, i) => start + i * DAY);
+  /** Числа по меткам за срок и линия по суткам: за сутки линии нет, поэтому она не короче двух недель.
+   *  Срок в прошлом: линия кончается вместе с ним */
+  report(from: number, to = Number.MAX_SAFE_INTEGER) {
+    const last = Math.min(dayOf(this.clock()), dayOf(to - 1));
+    const start = Math.min(dayOf(from), last - 13 * DAY);
+    const starts = Array.from({ length: Math.round((last - start) / DAY) + 1 }, (_, i) => start + i * DAY);
     const found = new Map<string, Map<number, number[]>>();
-    for (const r of this.pulse.read(SPAN.day, start, "tag:")) {
+    for (const r of this.pulse.read(SPAN.day, start, "tag:", to)) {
       const { step, key } = split(r.name);
       const i = (STEPS as readonly string[]).indexOf(step);
       if (i < 0) continue;
@@ -95,7 +96,7 @@ export class Tags {
     strangers.sort((a, b) => weight(b) - weight(a) || (a.tag < b.tag ? -1 : 1));
     return {
       starts,
-      own: this.all().map((x) => ({ ...line(x.tag), name: x.name })),
+      own: this.all().map((x) => ({ ...line(x.tag), name: x.name, at: x.at })),
       others: strangers.slice(0, 30),
       hidden: Math.max(0, strangers.length - 30),
     };

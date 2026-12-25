@@ -8,9 +8,28 @@
 <header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="leave" type="button">Выйти</button></header>
 <section id="signs" aria-live="polite"></section>
 <section class="now card"><h2>Сейчас</h2><div id="now"></div></section>
-<div id="filter"><div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сутки</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div><p id="since"></p></div>
+<div id="filter"><div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сегодня</button><button data-span="yesterday" type="button">Вчера</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div>
+<div id="days" role="group" aria-label="Одни сутки"><button id="back" type="button" aria-label="На день назад"></button><input id="date" type="date" aria-label="Открыть сутки по дате"><button id="forth" type="button" aria-label="На день вперёд"></button></div>
+<div id="since" aria-live="polite"></div></div>
+<section id="void" class="card" hidden></section>
 <div id="scope">
-<section class="card wide"><h2>Гости</h2><div id="guests"></div></section>
+<section class="card wide"><h2>Гости</h2><div id="guests"><div id="guests-sum"></div><p id="count">Здесь вкладки и вечера, а не люди. IP-адреса и клики в счёт не идут.</p>
+<details id="what"><summary>Что значат числа и почему не сходятся</summary><div><dl>
+<dt>Пришли на лендинг</dt><dd>Открыли главную страницу сайта. Одна вкладка считается один раз, сколько её ни обновляй. Закрыли и открыли заново или зашли с телефона: это ещё один приход.</dd>
+<dt>Открыли эфир</dt><dd>На экране появился новый вечер. Эфир ещё могли не включить. Один вечер считается один раз.</dd>
+<dt>Подключили пульт, в «Ссылках» это «Телефон»</dt><dd>К вечеру подключился хотя бы один телефон. Сколько их было, здесь не видно. Когда весь эфир идёт на самом телефоне, пульт уже в нём, и этот шаг не считаем.</dd>
+<dt>Включили эфир</dt><dd>Нажали кнопку, и эфир пошёл.</dd>
+<dt>Слушали 5 минут, 30 минут, час</dt><dd>Столько эфир шёл без паузы, в сумме за весь вечер. Смотрел ли кто-нибудь на экран, мы не знаем.</dd>
+<dt>Телевизор, компьютер, телефон</dt><dd>На чём вечер открыли в первый раз. Узнаём по браузеру и иногда ошибаемся: планшет может попасть к телевизорам или компьютерам.</dd></dl>
+<div><h3>Чего мы не знаем</h3><p>Сколько было разных людей. Гостей не помечаем: ни номера, ни cookie. IP нужен только для защиты от спама, в эти числа он не попадает. Один человек с телефоном и компьютером это два прихода, а семья у телевизора это один вечер.</p>
+<h3>Почему числа не сходятся</h3><ul>
+<li>Эфир открывают и мимо лендинга: по прямому адресу или из закладок. Поэтому «Открыли» бывает больше, чем «Пришли».</li>
+<li>На компьютере кнопка «Включить эфир» на лендинге запускает пробу прямо там. Это ещё не вечер.</li>
+<li>Телевизор помнит свой вечер. Включили его и на другой день: новых «Открыли» и «Включили» не будет, это видно в «Слушали всего» и «Пик вечеров».</li>
+<li>Шаги вечера стоят на том часе, когда его открыли. Вечер открыли вчера, а включили сегодня: прибавится ко вчерашним суткам. Поэтому числа за вчера ещё могут чуть подрасти.</li>
+<li>Роботов и наши проверки не считаем. Ваши собственные заходы считаем.</li>
+<li>Яндекс Метрика смотрит только на лендинг и узнаёт гостей по своей cookie. У неё другой счёт, и часть гостей её блокирует.</li></ul></div></div></details>
+<div id="guests-plot"></div></div></section>
 <section class="card wide"><h2>Ссылки</h2>
 <form id="maker"><label>Куда ведёт<select id="place"></select></label><label>Где разместите<input id="from" maxlength="40" required autocomplete="off" placeholder="Например, Телеграм"></label><label>Кампания, если нужна<input id="campaign" maxlength="60" autocomplete="off" placeholder="Например, предпраздничный пост"></label><button>Сделать ссылку</button><div id="sources" role="group" aria-label="Готовые варианты"></div><p id="oops" role="alert"></p></form>
 <div id="ready" hidden></div><div id="compare"></div><div id="links"></div><div id="spark" class="tip" hidden></div><details id="how"><summary>Как считаем и чего посчитать нельзя</summary><p>Эфир засчитан ссылке, если её открыли в том же браузере или на телефоне, который потом стал пультом, не раньше чем за неделю до эфира.</p><p>Нельзя посчитать, когда ссылку увидели на телефоне, на телевизоре набрали адрес руками, а пульт подключили другим телефоном. Поэтому настоящих эфиров чуть больше.</p><p>Проценты считаем от переходов. Эфир и телефон записаны на те сутки, когда эфир открыли. Один гость может включить несколько эфиров. Для ссылки на /m телефон значит второй телефон.</p></details></section>
@@ -23,7 +42,7 @@
 <section class="card wide"><h2>Сервер</h2><div id="machine"></div></section>
 </div>
 <section class="card"><h2>СМС-чат</h2><div id="sms"></div></section>
-<section class="card"><h2>Журнал</h2><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div></section>
+<section class="card"><h2>Журнал</h2><p class="none">Записи за последние 30 дней, от выбранного срока не зависят</p><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div></section>
 </main>
 <noscript>Нужен JavaScript</noscript>
 <script type="module" src="./admin.ts"></script></body></html>

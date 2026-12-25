@@ -17,6 +17,8 @@ export type Plot = {
   open?: boolean;
   /** Верх оси, если он известен заранее: 1 для долей */
   top?: number;
+  /** Нажали на столбик или на Enter, когда он выбран стрелками */
+  pick?: (i: number) => void;
 };
 
 const NS = "http://www.w3.org/2000/svg";
@@ -67,17 +69,24 @@ export class Chart {
       this.wide = this.box.clientWidth;
       this.draw();
     }).observe(this.box);
-    const point = (e: PointerEvent) => {
+    const under = (e: MouseEvent) => {
       const { left, width } = this.box.getBoundingClientRect();
       const n = this.plot?.names.length ?? 0;
-      const at = Math.floor(((e.clientX - left - this.gutter) / (width - this.gutter)) * n);
-      this.show(Math.max(0, Math.min(this.till(), at)));
+      return Math.floor(((e.clientX - left - this.gutter) / (width - this.gutter)) * n);
     };
+    const point = (e: PointerEvent) => this.show(Math.max(0, Math.min(this.till(), under(e))));
+    const pick = (i: number | null) => {
+      if (i === null || i < 0 || i > this.till() || !this.plot?.pick) return;
+      this.show(null); // подсказка была про эти сутки, а на графике сейчас станут часы
+      this.plot.pick(i);
+    };
+    this.box.onclick = (e) => pick(under(e));
     this.box.onpointermove = this.box.onpointerdown = point;
     this.box.onpointerleave = this.box.onblur = () => this.show(null);
     this.box.onfocus = () => this.box.matches(":focus-visible") && this.show(this.till());
     this.box.onkeydown = (e) => {
       const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (e.key === "Enter") pick(this.at);
       if (!d || !this.plot) return;
       e.preventDefault();
       this.show(Math.max(0, Math.min(this.till(), (this.at ?? this.till() + 1) + d)));
@@ -89,6 +98,7 @@ export class Chart {
     if (print === this.print) return;
     this.print = print;
     this.plot = plot;
+    this.box.classList.toggle("pick", !!plot.pick);
     this.draw();
   }
   private show(at: number | null) {
@@ -104,7 +114,7 @@ export class Chart {
     const n = p.names.length;
     const till = this.till();
     const max = Math.max(0, ...p.series.flatMap((s) => s.values.map((v) => v ?? 0)));
-    this.box.setAttribute("aria-label", p.about);
+    this.box.setAttribute("aria-label", `${p.about}${p.pick ? ". Стрелки выбирают сутки, Enter открывает" : ""}`);
     // Предел далеко: ось по данным, а о пределе говорит подпись
     const cap = p.limit && max > p.limit.value * 0.4 ? p.limit.value : 0;
     const top = p.top ?? nice(Math.max(max, cap));
@@ -140,7 +150,7 @@ export class Chart {
         svg(
           "text",
           { class: "tick quiet", x: left + (w - left) / 2, y: HEAD + h / 2, "text-anchor": "middle" },
-          "Пока пусто",
+          p.open ? "Пока пусто" : "Пусто",
         ),
       );
     const lit = this.at !== null && this.at <= till ? this.at : null;

@@ -2,10 +2,8 @@
 import { Database } from "bun:sqlite";
 import type { Entry, Shelf } from "./journal.ts";
 import type { Link, LinkShelf } from "./tags.ts";
-import { DAY, HOUR, type Mark, type Row, SPAN, type Span, type Store } from "./pulse.ts";
+import { DAY, HOUR, KEEP, type Mark, type Row, SPAN, type Span, type Store } from "./pulse.ts";
 
-/** Сколько живут минуты, часы и дни */
-const KEEP = { [SPAN.minute]: 2 * DAY, [SPAN.hour]: 40 * DAY, [SPAN.day]: 400 * DAY } as const;
 /** Комната живёт трое суток, дольше помнить её незачем */
 const MARKS = 4 * DAY;
 const LOGS = { days: 30, rows: 1000 };
@@ -84,12 +82,19 @@ export class Shelves implements Store, Shelf, LinkShelf {
       )
       .get(id);
   }
-  read(span: Span, from: number, prefix = "") {
+  read(span: Span, from: number, prefix = "", to = Number.MAX_SAFE_INTEGER) {
     return this.db
-      .query<Row, [number, number, string, string]>(
-        "SELECT * FROM pulse_cells WHERE span = ? AND at >= ? AND name >= ? AND name < ? ORDER BY at",
+      .query<Row, [number, number, number, string, string]>(
+        "SELECT * FROM pulse_cells WHERE span = ? AND at >= ? AND at < ? AND name >= ? AND name < ? ORDER BY at",
       )
-      .all(span, from, prefix, `${prefix}\u{10ffff}`);
+      .all(span, from, to, prefix, `${prefix}\u{10ffff}`);
+  }
+  first() {
+    return (
+      this.db
+        .query<{ at: number | null }, [number]>("SELECT min(at) AS at FROM pulse_cells WHERE span = ?")
+        .get(SPAN.day)?.at ?? null
+    );
   }
 
   put(list: Entry[]) {
