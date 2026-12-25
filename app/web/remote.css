@@ -2169,40 +2169,6 @@ form.code input:first-child {
     }
   }
 }
-#loud {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 64px;
-  margin-bottom: 8px;
-  padding: 8px 16px;
-  text-align: left;
-  background: #d8231c;
-  color: #fff;
-}
-#loud[aria-pressed="true"] {
-  background: #0a7d3a;
-}
-#loud span {
-  flex: 1;
-}
-#loud b {
-  display: block;
-  font-size: 18px;
-}
-#loud small {
-  color: inherit;
-  font-size: 13px;
-  font-weight: 400;
-}
-.demo #screen [data-a="qr"],
-.demo #screen [data-a="mute"] {
-  display: none;
-}
-.demo .pad {
-  margin: 10px auto;
-}
 .aim {
   box-shadow: 0 0 0 4px #ff5a00;
 }
@@ -2214,44 +2180,5 @@ form.code input:first-child {
     to {
       box-shadow: 0 0 0 10px #ff5a0080;
     }
-  }
-}
-@media (min-height: 860px) {
-  .demo .pad {
-    margin: 34px auto;
-  }
-}
-/* Половинка экрана на телефоне: главное без прокрутки, звук живёт на ручке шторки */
-@media (max-height: 640px) {
-  .demo #now,
-  .demo #loud {
-    display: none;
-  }
-  .demo #screen .pad {
-    width: 214px;
-    height: 214px;
-    margin: 8px auto;
-  }
-  .demo .pad button {
-    width: 66px;
-    height: 66px;
-  }
-  .demo .pad [data-a="up"],
-  .demo .pad [data-a="down"] {
-    left: 74px;
-  }
-  .demo .pad [data-a="left"],
-  .demo .pad [data-a="right"] {
-    top: 74px;
-  }
-  .demo .pad .ok {
-    left: 66px;
-    top: 66px;
-    width: 82px;
-    height: 82px;
-    font-size: 17px;
-  }
-  .demo .pad small {
-    font-size: 10px;
   }
 }

@@ -43,7 +43,7 @@ setInterval(() => {
 // Голос. На странице Аркадий говорит облачком, вслух только по кнопке. Сам себя в эфире он не перебивает
 
 const voice = new Audio();
-/** Звук эфира. Включён сразу, выключают его на пульте */
+/** Звук эфира. Включён сразу, а дальше его ведёт пульт: «Без звука» молчит и страница */
 let on = true;
 /** Проба: телевизор и пульт */
 let tv: HTMLIFrameElement | null = null;
@@ -54,7 +54,7 @@ let airing = false;
 /** Аркадия попросили прочитать отзыв: эфир на это время без звука */
 let reading = false;
 /** Громкость эфира при листании не меняется */
-const balance = () => tv?.contentWindow?.postMessage(on && !reading ? 1 : 0, location.origin);
+const balance = () => tv?.contentWindow?.postMessage(reading ? 0 : 1, location.origin);
 voice.onended =
   voice.onpause =
   voice.onerror =
@@ -77,12 +77,9 @@ function setSound(to: boolean) {
   on = to;
   $("sound").ariaPressed = String(on);
   $("sound").querySelector("span")!.textContent = on ? "Звук есть" : "Звук";
-  phone?.contentWindow?.postMessage(on, location.origin);
   if (!on) voice.pause();
-  balance();
 }
-const flip = () => setSound(!on);
-$("sound").onclick = flip;
+$("sound").onclick = () => phone?.contentWindow?.postMessage("mute", location.origin);
 // Живая проба: у телевизора и пульта общая комната, настоящий пульт гостя она не трогает.
 // На телефоне её нет: там «Включить эфир» сразу ведёт в настоящий вечер на /m
 
@@ -248,7 +245,6 @@ function wake() {
   };
   pult.onload = () => {
     phone = pult;
-    phone.contentWindow!.postMessage(on, location.origin);
     reach?.();
     tell();
     setTimeout(() => document.body.classList.add("live"), 500);
@@ -258,7 +254,7 @@ function wake() {
   const fit = () => {
     const { clientWidth: w, clientHeight: h } = $("phone");
     // Сбоку помещаются все кнопки сразу, в шторке кнопки остаются крупными
-    const scale = Math.min(1, w / 390, wide.matches ? h / 740 : 1);
+    const scale = Math.min(1, w / 390, wide.matches ? h / 890 : 1);
     pult.style.cssText = `width:${w / scale}px;height:${h / scale}px;transform:scale(${scale})`;
   };
   new ResizeObserver(fit).observe($("phone"));
@@ -289,7 +285,7 @@ addEventListener("message", (e) => {
   }
   if (!phone || e.source !== phone.contentWindow) return;
   if (typeof e.data === "number") pair.phones(e.data);
-  if (e.data === "sound") flip();
+  if (e.data === "loud" || e.data === "hush") setSound(e.data === "loud");
   if (e.data === "goes" || e.data === "stands") {
     const goes = e.data === "goes";
     if (goes && !airing) voice.pause();

@@ -14,8 +14,6 @@ export type Stop = {
   loud?: boolean;
   /** Нажимать не обязательно: показали, рассказали, «Понятно» */
   look?: boolean;
-  /** На лендинге этой кнопки нет */
-  real?: boolean;
   /** Кнопка пульта от телевизора: когда эфир идёт на самом телефоне, её нет */
   tv?: boolean;
   /** Продолжение прошлого шага: номер у них общий */
@@ -42,7 +40,6 @@ const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop
   ...more,
 });
 const player = { player: true, tv: true };
-const real = { real: true };
 
 export const TOUR: Stop[] = [
   { at: "#start, .pad .ok, #begin", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },
@@ -68,9 +65,8 @@ export const TOUR: Stop[] = [
     at: "#ask button:not(#whisper)",
     text: "Вопрос уже написан. Нажмите «Сказать»",
     page: "host",
-    // Он ответит вслух на весь вечер. На лендинге не спрашиваем: там эфир для показа
+    // Он ответит вслух на весь вечер.
     loud: true,
-    real: true,
     look: true,
     prep() {
       const field = $<HTMLInputElement>("text");
@@ -84,20 +80,19 @@ export const TOUR: Stop[] = [
     text: "Аркадий говорит с экрана, а точный ответ появится здесь",
     page: "host",
     loud: true,
-    real: true,
     look: true,
     here: away,
   },
   screen("#vol", "Ведите пальцем: громкость", (p, old) => p.vol !== old.vol),
-  screen("#screen [data-a=mute]", "«Без звука»: если зазвонил телефон", (p) => p.mute, real),
-  screen("#screen [data-a=mute]", "Поговорили? Верните звук", (p, old) => old.mute && !p.mute, real),
+  screen("#screen [data-a=mute]", "«Без звука»: если зазвонил телефон", (p) => p.mute),
+  screen("#screen [data-a=mute]", "Поговорили? Верните звук", (p, old) => old.mute && !p.mute),
   screen("#screen .side [data-a=menu]", "«Меню»: игры и передачи", (p) => p.mode === "menu", { tv: true }),
   screen(go("studio"), "«Студия»: Аркадий без песен", (p) => p.mode === "studio"),
   screen(go("rest"), "«Мы едим»: тише, в эфире кошка Соня", (p) => p.mode === "rest"),
   screen(go("tv"), "«На ТВ»: эфир молчит, пока смотрите обычный канал", (p) => p.mode === "tv"),
   screen(go("clip"), "«Клип»: и снова песни", (p, old) => old.mode === "tv" && p.mode === "clip"),
-  screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, { real: true, tv: true }),
-  screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, { real: true, tv: true }),
+  screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, { tv: true }),
+  screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, { tv: true }),
   { at: ".dock [data-t=music]", text: "«Музыка»: все песни и очередь", here: shown("music") },
   {
     at: "#lists [data-l=all]",
@@ -178,7 +173,6 @@ export const QUICK: Stop[] = [
     done: (p) => p.qr,
     loud: true,
     tv: true,
-    ...real,
   },
   {
     at: "#home [data-a=qr]",
@@ -187,7 +181,6 @@ export const QUICK: Stop[] = [
     done: (p, old) => old.qr && !p.qr,
     loud: true,
     tv: true,
-    ...real,
     ...part,
   },
 ];

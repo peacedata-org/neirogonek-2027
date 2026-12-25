@@ -146,11 +146,12 @@ async function site() {
   await page.locator("#start").click();
   await frame.locator("#lesson.now").waitFor();
   await page.locator("body.on").waitFor();
-  check("на лендинге пять шагов, эфир уже включён", (await card(frame)) === "Шаг 1 из 5");
+  check("на лендинге шесть шагов, эфир уже включён", (await card(frame)) === "Шаг 1 из 6");
   const path = await walk(page, frame, "site");
   if (process.env.STEPS) console.log(path.join("\n"));
-  check(`сайт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Не нашли кнопку"));
-  check("память гостя не тронута", (await page.evaluate(() => localStorage.getItem("taught"))) === null);
+  check(`сайт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Все зашли"));
+  const kept = await page.evaluate(() => ["remote", "solo", "room"].some((k) => localStorage.getItem(k)));
+  check("вечера гостя не тронуты", !kept);
 }
 await Promise.all([home(), site(), whole()].map((x) => x.catch((e: Error) => check(e.message.split("\n")[0]!, false))));
 await browser.close();

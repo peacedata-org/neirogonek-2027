@@ -6,7 +6,7 @@ import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, HEART, icon, playFace } from "./dom.ts";
 import { visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
-import { BEGIN, LEGENDS } from "./legend.ts";
+import { BEGIN } from "./legend.ts";
 import { paths } from "./paths.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { live } from "./live.ts";
@@ -29,9 +29,9 @@ let songs = new Map<string, Brief>();
 let tab: Tab = "up";
 
 // Код комнаты из QR запоминаем, чтобы пульт открывался и без него
-/** Эфир для показа, который идёт на лендинге. Свой вечер телефон из-за него не забывает */
+/** Эфир, который идёт на лендинге. Пульт у него тот же, только свой домашний вечер телефон из-за него не забывает */
 const trial = location.hash.startsWith("#demo-");
-/** Пульт нарисован прямо на лендинге. Телефон, наведённый на код оттуда, это обычный пульт */
+/** Пульт стоит прямо на лендинге: рядом телевизор и рассказ, под который он показывает свои кнопки */
 const demo = trial && parent !== window;
 const given = location.hash.slice(trial ? 6 : 1);
 /** Весь вечер на одном телефоне: эфир сверху, пульт под ним. Всё, чем он отличается, лежит в phone.ts */
@@ -95,12 +95,11 @@ function drawAway(p: View, old: View | null) {
   // «На ТВ» смотрят обычный канал, страница и должна быть закрыта. Эфир на этом же телефоне следит за собой сам
   $("away").hidden = !noTv || solo || demo || (p.on && p.mode === "tv");
   if ($("away").hidden) return;
-  const code = p.code
-    ? ` Другой телевизор попросит код ${p.code.slice(0, 3)} ${p.code.slice(3)} и пароль ${p.pin}.`
-    : "";
+  const pass = p.code ? `код ${p.code.slice(0, 3)} ${p.code.slice(3)} и пароль ${p.pin}` : "";
+  const code = pass && ` Другой телевизор попросит ${pass}.`;
   if (trial) put("away", 0, "Эфир на компьютере закрыт");
   const text = trial
-    ? `Откройте там ${location.host} и нажмите «Продолжить эфир». А свой вечер начните на телевизоре: ${location.host}/tv.`
+    ? `Нажмите там «Продолжить эфир». Или откройте на телевизоре ${location.host}/tv и наберите ${pass}.`
     : `Откройте на нём ${location.host}/tv, и ${p.on ? "эфир продолжится" : "можно начинать"}.${code}`;
   if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
 }
@@ -283,8 +282,7 @@ function ask(text: string) {
   aid.hide();
 }
 /** Спросили, где что нажать: точный ответ и дорога к кнопке */
-const WAYS = demo ? LEGENDS : paths(solo);
-if (trial) for (const x of ["evening", "texting", "midnight"]) delete WAYS[x]; // у пробы этого нет
+const WAYS = paths(solo);
 const aid = mountAid(
   $("reply"),
   (x) => !!WAYS[x],
@@ -357,8 +355,6 @@ $("forget").onclick = async () => {
 // СМС-чат
 
 const answered = mountTexting((sms) => post({ sms }) || (lost(), false));
-// На лендинге эфир для показа: в общую строку оттуда не пишут, кода и пароля у него нет
-if (trial) $("texts").hidden = $("smsOn").hidden = $("evening").hidden = true;
 
 // Настроение
 
@@ -479,10 +475,10 @@ function drawOwn(own: Own[], asked: Asked[]) {
 // Передачи: каждая часть рисует себя сама
 
 /** По этому коду сервер узнаёт телефон, чтобы не показать чужую тайную миссию */
-let me = demo ? "" : (localStorage.getItem("me") ?? "");
+let me = localStorage.getItem("me") ?? "";
 if (!me) {
   me = crypto.getRandomValues(new Uint8Array(8)).reduce((t, x) => t + x.toString(16).padStart(2, "0"), "");
-  if (!demo) localStorage.setItem("me", me);
+  localStorage.setItem("me", me);
 }
 const part = (name: PartName, mount: typeof mountNews) => {
   const draw = mount($(name), (data) => {
@@ -855,7 +851,7 @@ function toButtons(p: View, old: View | null) {
   if (!own && now === airing(old) && !anew) return;
   wished = 0;
   if (!$("screen").hidden) return;
-  const free = !($("home").hidden && $("learn").hidden) && (demo || !(tour.length || legend));
+  const free = !($("home").hidden && $("learn").hidden) && !tour.length && (demo || !legend);
   if (own || free) {
     open("screen");
     return freshen();
@@ -895,6 +891,8 @@ function show(p: View) {
   // Эфир уже идёт: нужен пульт, а не список игр
   if (!old && p.on) open("screen");
   teach(p, old);
+  // «Без звука» молчит и Аркадий на самой странице
+  if (demo && old?.mute !== p.mute) parent.postMessage(p.mute ? "hush" : "loud", location.origin);
   // Прошлая проба стоит на паузе: эфир считается начатым, когда она пойдёт
   if (demo && p.on && !p.paused && !aired) {
     aired = true;
@@ -1020,7 +1018,7 @@ let tip = "";
 function tipFor(page: string) {
   const key = `tip-${page}`;
   // «Мы едим» и «На ТВ» на телефоне без телевизора называются иначе
-  const fits = NOTES[page] && !demo && !tour.length && !legend && S?.on && !(solo && page === "screen");
+  const fits = NOTES[page] && !tour.length && !legend && S?.on && !(solo && page === "screen");
   tip = fits && !localStorage.getItem(key) ? page : "";
   if (tip) localStorage.setItem(key, "1");
   lesson();
@@ -1030,7 +1028,7 @@ function startTour(list = TOUR, whole = true) {
   tip = "";
   ready = null;
   learned.clear();
-  tour = list.filter((x) => (whole || !x.loud) && !(demo && x.real) && !(solo && x.tv));
+  tour = list.filter((x) => (whole || !x.loud) && !(solo && x.tv));
   // Проходят из «Ещё», когда эфир уже идёт, а кнопки «Включить эфир» больше нет
   // На лендинге эфир включили большой кнопкой ещё до пульта: считаем с песни
   if (demo || (solo && S?.on)) tour = tour.filter((x) => !x.at.startsWith("#start"));
@@ -1038,14 +1036,12 @@ function startTour(list = TOUR, whole = true) {
   open(demo || S?.on ? "screen" : "home");
   lesson();
 }
-/** Дома туториал предлагаем один раз. На лендинге память гостя не трогаем */
+/** Туториал предлагаем один раз. С лендинга его не считаем */
 function endTour(text = "") {
   tour = [];
   bye = text ? Date.now() + 5000 : 0;
-  if (!demo) {
-    localStorage.setItem("taught", "1");
-    tourEnd(!!text);
-  }
+  localStorage.setItem("taught", "1");
+  if (!demo) tourEnd(!!text);
   if (text) hint("Готово", [], -1, text);
   lesson();
 }
@@ -1114,7 +1110,7 @@ function lesson() {
   const box = $("lesson");
   box.hidden = !about && !tour.length && !tip && Date.now() > bye;
   box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
-  (box.lastElementChild as HTMLElement).hidden = about ? demo : !tour.length;
+  (box.lastElementChild as HTMLElement).hidden = !about && !tour.length;
   $("got").hidden = true;
   box.classList.toggle("tip", !!tip && !about && !tour.length);
   if (about) {
@@ -1183,8 +1179,8 @@ function lesson() {
 function teach(p: View, old: View | null) {
   // Первый телефон вечера проходит все семь шагов, гость посреди эфира только то, что не мешает остальным
   // Эфир на самом телефоне: пульт виден весь сразу, туториал ждёт в «Ещё»
-  // Вернулись в начатую пробу: семь шагов уже видели
-  if (!old && !solo && (demo ? !p.on : !localStorage.getItem("taught"))) return startTour(QUICK, demo || !p.on);
+  // Вернулись в начатый эфир лендинга: эти шаги уже видели
+  if (!old && !solo && !(demo && p.on) && !localStorage.getItem("taught")) return startTour(QUICK, !p.on);
   for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
   lesson();
 }
@@ -1221,49 +1217,32 @@ mountLearn($("learn"), (key) => {
   learn(key);
 });
 $("tour").onclick = () => startTour();
-setInterval(() => (demo || legend || tour.length || bye || tip) && lesson(), 300);
+setInterval(() => (legend || tour.length || bye || tip) && lesson(), 300);
 // Дома нажали то, на что показывала рука, и это был последний шаг: подсказка больше не нужна
 addEventListener("click", (e) => {
-  if (!demo && legend && last && aim?.contains(e.target as Node)) setTimeout(learn, 1500, "");
+  if (legend && last && aim?.contains(e.target as Node)) setTimeout(learn, 1500, "");
 });
 if (demo) {
   // Полоса прокрутки на пульте ни к чему: листают колесом и пальцем
   document.documentElement.style.scrollbarWidth = "none";
-  document.body.classList.add("demo");
   open("screen");
-  const loud = document.createElement("button");
-  loud.id = "loud";
-  loud.innerHTML = `${icon("M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8M20 5c4 4 4 10 0 14")}<span><b></b><small>Песни и голос Аркадия</small></span><i class="sw"></i>`;
-  const draw = (on: boolean) => {
-    loud.ariaPressed = String(on);
-    loud.querySelector("b")!.textContent = on ? "Звук включён" : "Включить звук";
-  };
-  draw(true);
-  // До первого нажатия браузер звук не пускает: честно предупреждаем
-  const note = loud.querySelector("small")!;
-  loud.onclick = () => parent.postMessage("sound", location.origin);
+  // С лендинга приходит пауза, звук или раздел, который сейчас читают
   onmessage = (e: MessageEvent<unknown>) => {
-    if (e.origin !== location.origin) return;
-    if (typeof e.data === "boolean") return draw(e.data);
-    if (typeof e.data !== "string") return;
-    if (e.data === "play") return act("play");
+    if (e.origin !== location.origin || typeof e.data !== "string") return;
+    if (e.data === "play" || e.data === "mute") return act(e.data);
     legend = e.data;
     lesson();
   };
-  $("screen").prepend(loud);
   // Пульт пробы нажимали последним: клавиши эфира всё равно работают
   addEventListener("keydown", (e: KeyboardEvent) => {
     if (!(e.target as Element).closest("input:not([type=range]), textarea"))
       parent.postMessage({ key: e.key, code: e.code }, location.origin);
   });
-  setInterval(() => {
-    const quiet = loud.ariaPressed === "true" && navigator.userActivation?.hasBeenActive === false;
-    note.textContent = quiet ? "Зазвучит с первого нажатия" : "Песни и голос Аркадия";
-  }, 300);
 }
 
 /** Телефон переходит в другой вечер */
 function enter(id: string) {
+  if (demo) return top!.location.assign(`/remote#${id}`); // на лендинге остаётся его эфир
   localStorage.setItem(solo ? "solo" : "remote", id);
   clean();
   location.reload();

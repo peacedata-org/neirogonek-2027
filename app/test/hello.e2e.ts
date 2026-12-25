@@ -96,9 +96,6 @@ async function pairs(page: Page, name: string) {
   await phone.locator("#vol").fill("35");
   await page.waitForTimeout(600);
   check(`${name}: громкость с телефона`, (await side.locator("#vol").inputValue()) === "35");
-  const extra = phone.locator("#texts, #smsOn, #evening, #eve-remote, #eve-tile, #size");
-  const hidden = await extra.evaluateAll((all) => all.length === 6 && all.every((e) => (e as HTMLElement).hidden));
-  check(`${name}: чего у пробы нет, того нет и на телефоне`, hidden);
   await phone.reload();
   await phone.locator("#screen").waitFor();
   check(`${name}: обновили телефон, он в том же эфире`, (await song(phone)) === (await song(side)));
@@ -297,7 +294,8 @@ await Promise.all(
       check(`${name}: на паузе телевизор не уходит с экрана`, !(await stays(page)).length);
       await page.locator("#go").click();
       await stop("#program");
-      check(`${name}: маленький телевизор на месте`, await page.locator(".set.small").isVisible());
+      const small = page.locator(".set.small").waitFor();
+      check(`${name}: маленький телевизор на месте`, await small.then(() => true).catch(() => false));
       if (shots) await page.screenshot({ path: `${shots}/hello-mini.png` });
       await page.waitForTimeout(500);
       const a = await drag(page, "#move", -300, 150);
@@ -314,11 +312,12 @@ await Promise.all(
       check(`${name}: в эфире Аркадий со страницы молчит`, !(await say()).length);
       await page.locator("#read").click();
       check(`${name}: отзыв читает, только когда попросили`, (await say()).length === 1);
-      await remote.locator("#loud").click();
-      await page.waitForTimeout(300);
+      await remote.locator(".dock [data-t=screen]").click();
+      await remote.locator("#screen [data-a=mute]").click();
+      await page.waitForTimeout(500);
       check(
         `${name}: звук выключается на пульте`,
-        (await remote.locator("#loud").getAttribute("aria-pressed")) === "false",
+        (await page.locator("#sound").getAttribute("aria-pressed")) === "false",
       );
     }
     await page.locator("#off").click();

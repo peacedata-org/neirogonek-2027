@@ -100,7 +100,16 @@ const STAGES: Record<Stage, string> = {
 };
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
-type Known = { code: string; pin: string; who: string; at: number; on: boolean; tvs: number };
+type Known = {
+  code: string;
+  pin: string;
+  who: string;
+  at: number;
+  on: boolean;
+  tvs: number;
+  /** Идёт на лендинге для показа. В остальном вечер как вечер, но в счёт не идёт и сам никому не предлагается */
+  demo: boolean;
+};
 
 /** Беда в одной комнате не должна ронять эфир остальным: пишем в журнал и живём дальше */
 function safely(where: string, work: () => void) {
@@ -148,9 +157,10 @@ export class Rooms {
     this.sweep();
     for (const f of readdirSync(dir)) {
       try {
-        const { code, pin, who = "", on } = JSON.parse(readFileSync(`${dir}/${f}`, "utf8")) as Partial<Known>;
+        const { code, pin, who = "", on, demo } = JSON.parse(readFileSync(`${dir}/${f}`, "utf8")) as Partial<Known>;
         const at = statSync(`${dir}/${f}`).mtimeMs;
-        if (code && pin) this.known.set(f.replace(/\.json$/, ""), { code, pin, who, at, on: !!on, tvs: 0 });
+        if (code && pin)
+          this.known.set(f.replace(/\.json$/, ""), { code, pin, who, at, on: !!on, tvs: 0, demo: !!demo });
       } catch {
         // битый файл не мешает остальным вечерам
       }
@@ -181,22 +191,22 @@ export class Rooms {
   has = (id: string) => this.known.has(id);
   /** Дома продолжаем последний вечер, если его экран закрыт. Комнаты, где уже идёт эфир на другом экране, не трогаем */
   latest() {
-    const free = [...this.known].filter(([, k]) => k.on && !k.tvs);
+    const free = [...this.known].filter(([, k]) => k.on && !k.tvs && !k.demo);
     return free.sort((a, b) => b[1].at - a[1].at)[0]?.[0] ?? null;
   }
   /** С этого адреса сегодня уже был эфир. За одним адресом бывают разные семьи, поэтому сам вечер не выдаём */
   seen(ip: string) {
     const who = this.print(ip);
-    return [...this.known.values()].some((k) => k.who === who && k.on && Date.now() - k.at < 24 * 3600_000);
+    return [...this.known.values()].some((k) => k.who === who && k.on && !k.demo && Date.now() - k.at < 24 * 3600_000);
   }
-  private remember(id: string, ip: string) {
+  private remember(id: string, ip: string, demo: boolean) {
     const old = this.known.get(id);
     if (old) return old;
     const digits = (n: number) => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** n).padStart(n, "0");
     const taken = new Set([...this.known.values()].map((k) => k.code));
     let code = digits(6);
     while (taken.has(code)) code = digits(6);
-    const fresh = { code, pin: digits(4), who: this.print(ip), at: Date.now(), on: false, tvs: 0 };
+    const fresh = { code, pin: digits(4), who: this.print(ip), at: Date.now(), on: false, tvs: 0, demo };
     this.known.set(id, fresh);
     return fresh;
   }
@@ -208,10 +218,9 @@ export class Rooms {
     const { facts = [], parts, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
-    // Пробам на лендинге код не нужен. Настоящий вечер пробой не назовёшь: свой код он не потеряет
-    const known = demo && !this.known.has(id) ? null : this.remember(id, ip);
+    const known = this.remember(id, ip, !!demo);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
-    const watch = new Watch(id, !known);
+    const watch = new Watch(id, known.demo);
     return new Room(
       id,
       show,
@@ -234,7 +243,7 @@ export class Rooms {
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
   private fits({ room, tv, demo, ip }: Client) {
     if (this.rooms.size >= MAX) return false;
-    if (!tv || this.known.get(room)?.on) return true;
+    if (!tv || (!demo && this.known.get(room)?.on)) return true;
     const { taken, unlit } = seats(this.seating(), ip);
     return taken < (demo ? STUDIO.demos : STUDIO.evenings) && (demo || unlit < STUDIO.unlit);
   }
@@ -351,7 +360,7 @@ class Room {
     private links: Links,
     private trivia: Trivia,
     saved: Partial<Record<PartName, unknown>> | undefined,
-    private known: Known | null,
+    private known: Known,
     private has: (id: string) => boolean,
     private watch: Watch,
     private midnight: Midnight,
@@ -397,7 +406,7 @@ class Room {
     const doing = !on ? "wait" : paused ? "pause" : mode;
     // На /m пульт в том же телефоне, что и эфир: вторым устройством его не считаем
     const remotes = all.filter((c) => !c.tv && !c.solo).length;
-    return { demo: !this.known, doing, screens, remotes, heard: on && !paused };
+    return { demo: this.known.demo, doing, screens, remotes, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */
   minute() {
@@ -417,7 +426,9 @@ class Room {
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
-    const { tv, kind, solo, robot, tag } = ws.data;
+    const { tv, kind, solo, robot, tag, demo } = ws.data;
+    // Пробу продолжили на своём телевизоре: теперь это настоящий вечер
+    if (tv && !demo) this.known.demo = this.watch.demo = false;
     if (tv) this.watch.opened(kind, robot);
     else if (!solo) this.watch.paired(robot);
     if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
@@ -444,7 +455,7 @@ class Room {
   }
 
   private count() {
-    if (this.known) this.known.tvs = [...this.clients].filter((c) => c.data.tv).length;
+    this.known.tvs = [...this.clients].filter((c) => c.data.tv).length;
   }
 
   receive(ws: Socket, text: string) {
@@ -456,9 +467,7 @@ class Room {
     }
     if (typeof m !== "object" || m === null) return;
     if ("do" in m && m.do) {
-      if (this.known && (this.eveOn || m.do.a === "drill" || m.do.x === "off")) {
-        if (this.eveDo(m.do)) return;
-      }
+      if ((this.eveOn || m.do.a === "drill" || m.do.x === "off") && this.eveDo(m.do)) return;
       const before = this.show.script;
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
@@ -499,8 +508,7 @@ class Room {
       void this.ask(m.ask.trim().slice(0, 300), ws.data.me, m.solo === true);
       return;
     } else if ("sms" in m && m.sms) {
-      // С лендинга не пишем: там эфир для показа
-      if (this.known && !ws.data.tv) void this.texted(ws, m.sms);
+      if (!ws.data.tv) void this.texted(ws, m.sms);
       return;
     } else if ("whisper" in m && typeof m.whisper === "string") {
       if (!this.remember([m.whisper.replace(/\s+/g, " ").trim().slice(0, WHISPER)])) return;
@@ -592,7 +600,7 @@ class Room {
 
   /** Раз в секунду: пора ли начинать, кончилось ли, не появилась ли запись. */
   tick() {
-    if (!this.known || this.empty) return;
+    if (this.empty) return;
     const now = Date.now();
     const { show } = this;
     const { on, mode } = show.s;
@@ -914,8 +922,7 @@ class Room {
     () => 300,
   );
   private save() {
-    const { known } = this;
-    if (known) Object.assign(known, { at: Date.now(), on: this.show.s.on });
+    Object.assign(this.known, { at: Date.now(), on: this.show.s.on });
     this.disk.ask();
   }
   finish() {
@@ -927,9 +934,10 @@ class Room {
     safely("Файл вечера", () =>
       writeJson(this.file, {
         ...this.show.s,
-        code: known?.code,
-        pin: known?.pin,
-        who: known?.who,
+        code: known.code,
+        pin: known.pin,
+        who: known.who,
+        demo: known.demo,
         facts: this.facts,
         parts: this.saved(),
       }),
@@ -975,7 +983,7 @@ class Room {
     const full = sizes.length ? sizes.includes(true) : undefined;
     const { say } = this.show.s;
     const voice = say ? this.voice.ready(say) : null;
-    const midnight = this.known ? this.eve() : undefined;
+    const midnight = this.eve();
     this.eveSeen = JSON.stringify(midnight);
     const view = {
       ...this.show.view(),
@@ -990,7 +998,7 @@ class Room {
     const mine = this.show.s.mine.map(({ id, artist, title }) => ({ id, artist, title, state: "ready" as const }));
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
-    const state = { ...view, zone, code: this.known?.code, pin: this.known?.pin };
+    const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
     // Общее для всех собираем один раз, своё у телефона только «parts»
     let screen = "";
     let phone = "";

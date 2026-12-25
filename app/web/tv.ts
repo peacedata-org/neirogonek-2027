@@ -61,6 +61,9 @@ let tillUntil = 0;
 /** Комната этого телевизора. Кто знает её код, тот и держит пульт. */
 /** Проба на лендинге получает готовый код и настоящую комнату гостя не трогает */
 const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
+/** Что разворачиваем во весь экран: страницу, а у пробы телевизор лендинга вокруг неё */
+const whole = (demo && parent.document.getElementById("screen")) || document.documentElement;
+const filled = () => !!whole.ownerDocument.fullscreenElement;
 /** Эфир прямо на телефоне: страница встроена в пульт, всё мобильное лежит в solo.ts */
 const inPhone = /^#solo-([\w-]{16})$/.exec(location.hash)?.[1];
 let phone: Solo | undefined;
@@ -205,10 +208,10 @@ const WIDE = TILES.length + 2;
 const bubble = makeBubble();
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}${demo ? "&demo" : "&sms"}${inPhone ? "&via=m" : ""}${sized() ? `&full=${document.fullscreenElement ? 1 : 0}` : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms${demo ? "&demo" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}`,
   (m) => {
     if (m.type === "move") {
-      if (!inPhone) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
+      if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
     } else if (m.type === "progress") follow(m);
     else if (m.type === "sms") bubble.news(m);
     else if (m.type === "full") full();
@@ -229,6 +232,7 @@ if (demo) {
   $("full").style.display = $("again2").style.display = "none";
   $("ways").remove();
   $("enter").remove();
+  $("code").querySelector("small")!.remove(); // другой вечер откроют на своём телевизоре
 } else {
   for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
 }
@@ -253,7 +257,7 @@ function warn(text = "") {
 
 // Плеер
 
-/** Громкость пробы на лендинге: 0 звук выключен, 1 полный */
+/** Громкость эфира на лендинге: 0, пока страница вслух читает отзыв */
 let far = 1;
 if (demo)
   onmessage = (e) => {
@@ -1218,9 +1222,8 @@ function idle() {
 }
 let seconds = 0;
 /** СМС-чат живёт поверх клипа и в студии, в играх и передачах молчит, уступает место отсчёту под часами.
- *  Лендинг показывает эфир без чужих сообщений */
+ */
 const smsFree = () =>
-  !demo &&
   !!S &&
   S.on &&
   S.sms &&
@@ -1282,7 +1285,7 @@ second();
 type Full = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
 async function fullscreen() {
   if (!canFull()) return;
-  const e = document.documentElement as Full;
+  const e = whole as Full;
   try {
     await (e.requestFullscreen ?? e.webkitRequestFullscreen)?.call(e);
   } catch {
@@ -1291,22 +1294,18 @@ async function fullscreen() {
 }
 /** TV Bro на просьбу о полном экране открывает в своём плеере один клип: ни кода, ни Аркадия, ни меню */
 function canFull() {
-  return (
-    !("TVBro" in window) &&
-    document.fullscreenEnabled !== false &&
-    !!(document.documentElement as Full).requestFullscreen
-  );
+  return !("TVBro" in window) && whole.ownerDocument.fullscreenEnabled !== false && !!whole.requestFullscreen;
 }
 function sizeChanged() {
-  const on = !!document.fullscreenElement;
+  const on = filled();
   document.body.classList.toggle("wide", on || !canFull());
   write($("wide"), `${on ? "Выйти из полноэкранного режима" : "На весь экран"}${pc ? " (F)" : ""}`);
   if (on && pc) hud("F: выйти из полноэкранного режима", 4000);
   if (sized()) post({ full: on });
 }
-/** Можно ли разворачивать этот экран с телефона. У пробы и у эфира в телефоне своя рамка */
+/** Можно ли разворачивать этот экран с телефона. У эфира в самом телефоне своя рамка */
 function sized() {
-  return !demo && !inPhone && canFull();
+  return !inPhone && canFull();
 }
 function grant(e: Event) {
   if (Date.now() > wanted || !e.isTrusted || (e as KeyboardEvent).key === "Escape") return;
@@ -1321,17 +1320,18 @@ addEventListener("keydown", grant, true);
 addEventListener("click", grant, true);
 /** Кнопка в меню и на пульте. С телефона браузер телевизора войти в полный экран не даёт, только выйти:
  *  просим одно нажатие. was: что видел телефон, экраны могут быть развёрнуты вразнобой */
-async function toggleFull(here: boolean, was = !!document.fullscreenElement) {
+async function toggleFull(here: boolean, was = filled()) {
   wanted = 0;
-  if (was) return void (document.fullscreenElement && document.exitFullscreen());
-  if (document.fullscreenElement) return;
+  if (was) return void (filled() && whole.ownerDocument.exitFullscreen());
+  if (filled()) return;
   if (!canFull()) return hud("Этот браузер не умеет на весь экран", 5000);
   await fullscreen();
-  if (document.fullscreenElement || here) return;
-  hud(pc ? "На весь экран: нажмите любую клавишу" : "На весь экран: нажмите ОК на пульте телевизора", 15_000);
+  if (filled() || here) return;
+  const how = pc ? "нажмите любую клавишу" : demo ? "нажмите на телевизор" : "нажмите ОК на пульте телевизора";
+  hud(`На весь экран: ${how}`, 15_000);
   wanted = Date.now() + 15_000;
 }
-document.onfullscreenchange = sizeChanged;
+whole.ownerDocument.addEventListener("fullscreenchange", sizeChanged);
 sizeChanged();
 for (const id of ["big", "full"])
   $(id).onclick = (e) => {
@@ -1477,7 +1477,7 @@ onkeydown = (e) => {
   if (e.code === "KeyF" && !e.repeat) {
     // На лендинге весь экран занимает не рамка, а телевизор вокруг неё
     if (demo) return parent.postMessage({ key: e.key, code: e.code }, location.origin);
-    return void (document.fullscreenElement ? document.exitFullscreen() : fullscreen());
+    return void (filled() ? document.exitFullscreen() : fullscreen());
   }
   if (eve.scene) {
     const a = KEYS[e.key] ?? LETTERS[e.code];

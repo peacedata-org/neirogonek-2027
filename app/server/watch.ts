@@ -23,7 +23,8 @@ export class Watch {
   private human = false;
   constructor(
     private room: string,
-    private demo: boolean,
+    /** Эфир для показа на лендинге */
+    public demo: boolean,
   ) {}
 
   private get off() {
