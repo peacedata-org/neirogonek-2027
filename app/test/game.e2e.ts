@@ -27,6 +27,15 @@ try {
   tv.on("pageerror", (e) => errors.push(e.message));
   const sent: string[] = [];
   tv.on("websocket", (ws) => ws.on("framereceived", (f) => sent.push(String(f.payload))));
+  await tv.addInitScript(() => {
+    const sounds: HTMLAudioElement[] = ((window as unknown as { sounds: HTMLAudioElement[] }).sounds = []);
+    const Real = Audio;
+    window.Audio = function () {
+      const a = new Real();
+      sounds.push(a);
+      return a;
+    } as unknown as typeof Audio;
+  });
   await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(600);
   const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
@@ -80,6 +89,12 @@ try {
   const auto = () => document.querySelector("#game")!.className.startsWith("ask");
   check("вопрос открылся сам", await tv.waitForFunction(auto, null, { timeout: 35_000 }).then(() => true));
   if (shots) await r.screenshot({ path: `${shots}/game-remote.png` });
+  /** Громкость отдельных источников, которые сейчас ведут песню */
+  const songs = () =>
+    tv.evaluate(() => {
+      const all = (window as unknown as { sounds: HTMLAudioElement[] }).sounds;
+      return all.filter((a) => !a.paused && a.currentTime > 0 && a.src.includes("/tune/")).map((a) => a.volume);
+    });
   let was = 0;
   for (let i = 0; i < 10; i++) {
     const q = g.list[i]!;
@@ -132,6 +147,12 @@ try {
     });
     const v = await video();
     if (q.ask) check(`${i + 1} немой клип идёт без звука`, !v.paused && v.volume < 0.01);
+    if (q.ask)
+      check(
+        `${i + 1} под немым клипом тихо звучит песня эфира`,
+        (await songs()).some((x) => x > 0),
+      );
+    else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
     if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}a.png` });
     if (i % 2) await r.click("#open");

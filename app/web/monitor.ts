@@ -1,15 +1,21 @@
-/** Монитор за спиной Аркадия, пока главное видео занято отрывком из вопроса: песня идёт дальше, только немая.
- *  Второе видео есть лишь эти секунды. Не тянет телевизор два клипа сразу: на мониторе остаётся стоп-кадр */
+/** Монитор за спиной Аркадия, пока главное видео занято отрывком из вопроса: песня идёт дальше.
+ *  Второе видео есть лишь эти секунды и всегда немое. Не тянет телевизор два клипа сразу: на мониторе заставка.
+ *  Немой отрывок звук песни не перебивает: её ведёт отдельный источник звука */
 type Song = { clip: string };
 type Playing = HTMLVideoElement & { getVideoPlaybackQuality?: () => VideoPlaybackQuality };
 
-export function makeMonitor(main: Playing, url: (clip: string) => string) {
+/** Заставка вместо чёрного прямоугольника */
+export const holder = (text: string) =>
+  `<div class="hold"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#zero"/></svg>${text}</div>`;
+
+export function makeMonitor(main: Playing, url: (clip: string) => string, sound: HTMLAudioElement) {
   const box = document.createElement("div");
   box.id = "back";
   const still = document.createElement("canvas");
   still.width = 512;
   still.height = 288;
   box.appendChild(still);
+  box.insertAdjacentHTML("beforeend", holder("Музыка не кончается"));
   document.getElementById("clip")!.insertAdjacentElement("afterend", box);
 
   let clip = "";
@@ -24,6 +30,20 @@ export function makeMonitor(main: Playing, url: (clip: string) => string) {
   /** За кем и с какого момента следим */
   let mark = { at: 0, time: 0, total: 0, dropped: 0 };
 
+  /** Звук песни сейчас ведёт отдельный источник */
+  let sings = false;
+  /** С какой секунды песни начинается его запись */
+  let base = 0;
+  const heard = () => base + sound.currentTime;
+  function hushSong() {
+    if (!sings) return;
+    if (sound.currentTime) from = heard();
+    sings = false;
+    sound.pause();
+    sound.removeAttribute("src");
+    sound.load();
+  }
+
   function drop() {
     if (!small) return;
     small.removeAttribute("src");
@@ -33,10 +53,11 @@ export function makeMonitor(main: Playing, url: (clip: string) => string) {
   }
   function clear() {
     drop();
+    hushSong();
     clip = "";
     box.classList.remove("on");
   }
-  /** Последний кадр: он виден, пока немой клип не пошёл, и вместо него на слабом телевизоре */
+  /** Последний кадр: он виден, пока немой клип не пошёл */
   function shoot(v: HTMLVideoElement) {
     const c = still.getContext("2d");
     if (!c || !v.videoWidth) return;
@@ -52,9 +73,11 @@ export function makeMonitor(main: Playing, url: (clip: string) => string) {
     mark = { at: Date.now(), time: main.currentTime, total, dropped };
   };
   function giveUp() {
-    falls++;
+    // Декодер в телевизоре один: пробовать ещё раз незачем
+    falls += small && small.error && small.error.code === 3 ? 2 : 1;
     weak = true;
-    if (small && small.readyState > 1) shoot(small);
+    box.classList.add("dull");
+    if (small && small.currentTime > from) from = small.currentTime;
     drop();
   }
   function start() {
@@ -62,10 +85,13 @@ export function makeMonitor(main: Playing, url: (clip: string) => string) {
     small = v;
     v.muted = true;
     v.setAttribute("playsinline", "");
-    v.onplaying = () => v.classList.add("on");
+    v.onplaying = () => {
+      v.classList.add("on");
+      box.classList.remove("dull");
+    };
     v.onerror = () => small === v && giveUp();
     v.src = url(clip);
-    v.currentTime = from;
+    v.currentTime = sings ? heard() : from;
     box.appendChild(v);
     measure();
   }
@@ -78,19 +104,41 @@ export function makeMonitor(main: Playing, url: (clip: string) => string) {
       closing = undefined;
       left = 0;
       drop();
+      hushSong();
       clip = song.clip;
       weak = falls > 1;
       from = at;
       still.getContext("2d")?.clearRect(0, 0, still.width, still.height);
       if (live) shoot(main);
+      box.classList.toggle("dull", weak || !live);
       box.classList.add("on");
     },
     /** Где песня сейчас. Главное видео подхватит её отсюда */
-    at: (song: Song) => (clip === song.clip ? (small && small.readyState > 0 ? small.currentTime : from) : null),
+    at(song: Song) {
+      if (clip !== song.clip) return null;
+      return sings && sound.currentTime ? heard() : small && small.readyState > 0 ? small.currentTime : from;
+    },
+    /** Немой отрывок: песня звучит с этой громкостью. 0: отрывок звучит сам, песня стихает */
+    sing(want: number) {
+      if (!clip || left || want <= 0) {
+        if (!sings) return;
+        sound.volume *= 0.55;
+        return void (sound.volume < 0.02 && hushSong());
+      }
+      if (!sings) {
+        sings = true;
+        base = Math.floor(small && small.readyState > 0 ? small.currentTime : from);
+        sound.src = `/tune/${clip}/${base}`; // не сам клип: он отнял бы у отрывка единственный видеодекодер
+        sound.volume = 0.02;
+      }
+      if (sound.paused && !sound.ended && !sound.error) sound.play().catch(() => {});
+      sound.volume = Math.min(1, sound.volume + (want - sound.volume) * 0.2);
+    },
     /** Отрывок кончился. Сразу не убираем: главному видео нужно время на первый кадр */
     leave() {
       if (!clip || left) return;
       if (small && small.readyState > 0) from = small.currentTime;
+      hushSong(); // место звука точнее места картинки
       if (small && small.readyState > 1) shoot(small);
       drop();
       left = Date.now();

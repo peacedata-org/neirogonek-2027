@@ -14,7 +14,7 @@ import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { pieceAt, reading } from "./pieces.ts";
-import { makeMonitor } from "./monitor.ts";
+import { holder, makeMonitor } from "./monitor.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
@@ -425,7 +425,8 @@ function open(clip: string) {
   playing = clip;
   video.src = address(clip);
 }
-const monitor = makeMonitor(video, address);
+const monitor = makeMonitor(video, address, source());
+$("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
 function drawMonitor(p: View) {
   // На телефоне стоя отрывок закрывает весь кадр, монитора не видно
@@ -1171,6 +1172,12 @@ function step() {
   const want = target();
   if (Math.abs(video.volume - want) > 0.004)
     video.volume = Math.min(1, video.volume + (want - video.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
+  // Пока отрывок грузится, на доске заставка
+  const cut = !!m && S.mode === "game" && !eve.scene;
+  tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2));
+  // Немой отрывок музыку не перебивает. На телефоне громкостью ведает solo.ts, там одного источника хватит
+  const sings = cut && m.mute && loaded < 0 && !inPhone && S.on && !S.paused && !moment.on;
+  monitor.sing(sings ? master() * S.song.gain * 0.3 * (ducked ? 0.2 : 1) : 0);
   monitor.step(
     loaded < 0 && S.on && !S.paused && !moment.on && !eve.scene,
     loaded > 0 && !fresh && !video.seeking && video.readyState > 2,

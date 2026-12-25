@@ -7,6 +7,7 @@ const INDEXNOW = "aeac03027cecc7f2cf606a2d9f5f86d7";
 // Эфир и пульт в robots.txt не закрываем: иначе робот не увидит на них noindex
 const robots = `User-agent: *
 Disallow: /clip/
+Disallow: /tune/
 Disallow: /words/
 Disallow: /voice/
 Disallow: /live

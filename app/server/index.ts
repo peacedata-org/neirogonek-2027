@@ -1,5 +1,6 @@
 /** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
 import { ROOT } from "./root.ts";
+import { tune } from "./tune.ts";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
@@ -285,6 +286,14 @@ const server = Bun.serve<Client>({
     if (toon) {
       const file = `${ROOT}/web/guide/${toon[1]}.mp4`;
       return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
+    }
+    const hum = /^\/tune\/([\w-]{11})\/(\d{1,5})$/.exec(path);
+    if (hum) {
+      const own = `${DATA}/clips/${hum[1]}.mp4`;
+      const from = existsSync(own) ? own : links.file(hum[1]!, "ready.mp4");
+      if (!from || !existsSync(from)) return fail(404);
+      const headers = { "Content-Type": "audio/mp4", "Cache-Control": "private, max-age=3600" };
+      return tune(from, Number(hum[2])).then((audio) => (audio ? new Response(audio, { headers }) : fail(503)));
     }
     const m = /^\/(clip|words)\/([\w-]{11})$/.exec(path);
     const ours = m && (m[1] === "clip" ? `${DATA}/clips/${m[2]}.mp4` : `${DATA}/karaoke/${m[2]}.json`);
