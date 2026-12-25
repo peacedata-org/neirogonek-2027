@@ -537,13 +537,17 @@ details.card > summary + * {
 .part:first-child {
   border: 0;
 }
-summary {
-  cursor: pointer;
+summary,
+.flat {
   min-height: 44px;
   display: flex;
   align-items: center;
 }
-summary::before {
+summary {
+  cursor: pointer;
+}
+summary::before,
+.flat::before {
   content: "";
   width: 8px;
   height: 8px;
@@ -555,12 +559,31 @@ summary::before {
 [open] > summary::before {
   transform: rotate(45deg);
 }
-.part > summary {
+.part > summary,
+.flat {
   font-weight: 700;
 }
-.part > summary b {
+.part > summary b,
+.flat b,
+#helpers h3 b {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+/* Внутри одни нули: раскрывать нечего */
+.flat::before,
+.nil > summary::before {
+  visibility: hidden;
+}
+.nil > summary {
+  cursor: default;
+}
+.flat b {
+  color: var(--dim);
+  font-weight: 400;
+}
+#helpers h3 {
+  display: flex;
+  gap: 12px;
 }
 .part > .rows,
 .part > .none {

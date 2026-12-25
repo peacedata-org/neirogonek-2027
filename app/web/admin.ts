@@ -2,6 +2,7 @@
 import "./admin.css";
 import { DAY, dateOf, dayFrom, dayOf, MINUTE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
+import type { Kind } from "../server/errors.ts";
 import type { Entry } from "../server/journal.ts";
 import { GUIDE, TILES } from "../tiles.ts";
 import { Chart, make, rows } from "./chart.ts";
@@ -323,11 +324,16 @@ const sheet = (heads: string[], lines: [string | Node, ...string[]][], name = ""
   );
 const add = (all: number[]) => all.reduce((x, y) => x + y, 0);
 
-/** Главное число свёрнутого раздела: видно, стоит ли открывать */
-export function key(id: string, text: string, mood = "") {
-  const e = $(`f-${id}`).querySelector(".key")!;
+/** Главное число свёрнутого раздела: видно, стоит ли открывать. Когда внутри одни нули, раздел не раскрывается */
+export function key(id: string, text: string, mood = "", nil = false) {
+  const card = $(`f-${id}`) as HTMLDetailsElement;
+  const e = card.querySelector(".key")!;
   e.className = `key ${mood}`.trim();
   if (e.textContent !== text) e.textContent = text;
+  if (card.classList.contains("nil") === nil) return;
+  card.classList.toggle("nil", nil);
+  card.querySelector("summary")!.tabIndex = nil ? -1 : 0;
+  card.open = !nil && unfolded(card.id);
 }
 /** На телефоне разделы сначала свёрнуты, на большом экране открыты. Что поменял хозяин, помним */
 const FOLDS = "folds";
@@ -338,9 +344,11 @@ const folds = (() => {
     return {};
   }
 })();
+const unfolded = (id: string) => folds[id] ?? matchMedia("(min-width: 760px)").matches;
 for (const e of all("details.card") as NodeListOf<HTMLDetailsElement>) {
-  e.open = folds[e.id] ?? matchMedia("(min-width: 760px)").matches;
-  e.querySelector("summary")!.onclick = () => {
+  e.open = unfolded(e.id);
+  e.querySelector("summary")!.onclick = (click) => {
+    if (e.classList.contains("nil")) return click.preventDefault();
     folds[e.id] = !e.open;
     try {
       localStorage.setItem(FOLDS, JSON.stringify(folds));
@@ -364,22 +372,26 @@ const DOING: Record<string, string> = {
 };
 const PLAYS: Record<string, string> = { own: "Вопросы от своих", guide: GUIDE };
 for (const t of TILES) if (t.game ?? t.story) PLAYS[(t.game ?? t.story)!] = t.name;
-const WHY: Record<string, string> = {
-  bot: "YouTube просит проверку",
-  age: "18+",
-  private: "Закрытый ролик",
-  geo: "Недоступен в стране сервера",
-  gone: "Удалён",
-  blocked: "Убран по жалобе",
-  long: "Длиннее 3 часов",
-  busy: "Уже качались два длинных",
-  heavy: "Слишком тяжёлый",
-  live: "Прямой эфир",
-  format: "Не тот формат",
-  slow: "Площадка не ответила",
-  queue: "Очередь полна",
-  full: "Нет места",
-  other: "Другое",
+/** Почему не вышла песня по ссылке гостя. Смысл тот же, что в подсказке самому гостю */
+const WHY: Record<Kind, string> = {
+  bot: "YouTube принял нас за робота",
+  age: "Ролик 18+",
+  private: "Ролик только для своих",
+  geo: "Ролик закрыт в нашей стране",
+  gone: "Ролик удалён или закрыт",
+  blocked: "Закрыл правообладатель",
+  long: "Ролик длиннее 3 часов",
+  heavy: "Ролик слишком тяжёлый",
+  live: "Прямой эфир или премьера",
+  list: "Канал или плейлист вместо ролика",
+  link: "Не ролик",
+  short: "Короткая ссылка",
+  format: "Телевизор такое видео не покажет",
+  slow: "Сайт с роликом не ответил",
+  busy: "Уже качались два длинных видео",
+  queue: "Очередь была полна",
+  full: "На сервере кончилось место",
+  other: "Другая причина",
 };
 
 /** «24 декабря». Давнюю дату без года не узнать */
@@ -524,25 +536,23 @@ function draw(d: AdminData) {
   // Новые вечера: каждый шаг складывается из телевизоров, компьютеров и телефонов
   const ways = [d.ways.tv, d.ways.pc, d.ways.phone];
   const opened = add(ways.map((w) => w[0]!));
-  key("ways", num(opened));
+  key("ways", num(opened), "", !opened);
   put(
     "ways",
-    opened
-      ? sheet(
-          ["", "Всего", "ТВ", "ПК", "Телефон"],
-          (
-            [
-              ["Открыли", 0],
-              ["Включили", 2],
-              ["5 минут", 3],
-              ["30 минут", 4],
-              ["Час", 5],
-              ["С пультом", 1],
-            ] as const
-          ).map(([name, i]) => [name, num(add(ways.map((w) => w[i]!))), ...ways.map((w) => num(w[i]!))]),
-          "five",
-        )
-      : none(past ? "Не было" : "Пока нет"),
+    sheet(
+      ["", "Всего", "ТВ", "ПК", "Телефон"],
+      (
+        [
+          ["Открыли", 0],
+          ["Включили", 2],
+          ["5 минут", 3],
+          ["30 минут", 4],
+          ["Час", 5],
+          ["С пультом", 1],
+        ] as const
+      ).map(([name, i]) => [name, num(add(ways.map((w) => w[i]!))), ...ways.map((w) => num(w[i]!))]),
+      "five",
+    ),
   );
 
   room("studio", "sum", "#peak");
@@ -550,6 +560,7 @@ function draw(d: AdminData) {
     "studio",
     d.refused ? `не пустили ${num(d.refused)}` : `пик ${num(d.crowd)} из ${num(d.limit)}`,
     d.refused ? "bad" : "",
+    !d.refused && !d.crowd,
   );
   put(
     "studio-sum",
@@ -569,51 +580,34 @@ function draw(d: AdminData) {
     limit: { name: "Предел", value: d.limit },
   });
 
-  // Песни
-  const TOP = 5;
-  const top = (title: string, of: (s: AdminData["songs"][number]) => number, open = false) => {
-    const all = d.songs.filter(of).sort((a, b) => of(b) - of(a));
-    return part(
-      title,
-      add(all.map(of)),
-      rows(all.slice(0, TOP).map((s) => ({ name: s.name, part: of(s) / of(all[0]!), value: num(of(s)) }))),
-      open,
-    );
-  };
-  const skips = d.songs
-    .filter((s) => s.played >= 5 && s.skipped)
-    .sort((a, b) => b.skipped / b.played - a.skipped / a.played);
+  // Песни. Пропуск песни, которую начали до шести утра, лёг уже на эти сутки: показов у неё не меньше, чем пропусков
+  const songs = (of: (s: AdminData["songs"][number]) => number) => d.songs.map((s) => ({ name: s.name, n: of(s) }));
   const played = add(d.songs.map((s) => s.played));
-  key("songs", `сыграли ${num(played)}`);
-  keepOpen(
-    "songs",
-    top("Звучали", (s) => s.played, true),
-    top("Заказывали", (s) => s.ordered),
-    part(
-      "Пропускали",
-      add(d.songs.map((s) => s.skipped)),
-      rows(
-        skips.slice(0, TOP).map((s) => ({
-          name: s.name,
-          part: s.skipped / s.played,
-          value: `${num(Math.min(s.skipped, s.played))} из ${num(s.played)}`,
-        })),
-        "long",
-      ),
+  const lists = [
+    ranked(
+      "Звучали",
+      songs((s) => s.played),
+      true,
     ),
-    ...(d.broken.length
-      ? [
-          part(
-            "Не открылись",
-            add(d.broken.map(([, n]) => n)),
-            rows(d.broken.slice(0, TOP).map(([name, n]) => ({ name, part: n / d.broken[0]![1], value: num(n) }))),
-          ),
-        ]
-      : []),
-  );
+    ranked(
+      "Заказывали",
+      songs((s) => s.ordered),
+    ),
+    ranked(
+      "Пропускали",
+      d.songs.map((s) => ({ name: s.name, n: s.skipped, of: Math.max(s.played, s.skipped) })),
+    ),
+    ranked(
+      "Не открылись",
+      d.broken.map(([name, n]) => ({ name, n })),
+    ),
+  ];
+  key("songs", `сыграли ${num(played)}`, "", !lists.some((x) => x.matches("details")));
+  keepOpen("songs", ...lists);
 
   // Игры
-  key("games", `сыграли ${num(add(d.games.map((g) => g.n)))}`);
+  const plays = add(d.games.map((g) => g.n));
+  key("games", !plays && d.asks ? `вопросов ${num(d.asks)}` : `сыграли ${num(plays)}`, "", !plays && !d.asks);
   put(
     "games",
     ...(d.games.length
@@ -623,7 +617,7 @@ function draw(d: AdminData) {
             d.games.map((g) => [PLAYS[g.id] ?? g.id, num(g.n), num(Math.min(g.done, g.n))]),
           ),
         ]
-      : [none(past ? "Никто не играл" : "Пока никто не играл")]),
+      : []),
     split([{ name: "Вопросы Аркадию", n: d.asks }]),
   );
 
@@ -638,21 +632,21 @@ function draw(d: AdminData) {
   const began = Math.max(tour("start"), done + known);
   const shownQuits = quits.slice(0, TOP);
   const others = began - done - add(shownQuits.map((s) => s.n));
-  key("tour", began ? `прошли ${num(done)} из ${num(began)}` : "0");
+  key("tour", began ? `прошли ${num(done)} из ${num(began)}` : "0", "", !began);
   put(
     "tour",
-    ...(began
+    stats(stat("Начали", num(began)), stat("До конца", num(done)), stat("Бросили", num(began - done))),
+    ...(began > done
       ? [
-          stats(stat("Начали", num(began)), stat("До конца", num(done)), stat("Бросили", num(began - done))),
           rows(
             [...shownQuits, ...(others ? [{ name: "Остальные", n: others }] : [])].map((s) => ({
               name: s.name,
-              part: s.n / Math.max(1, began - done),
+              part: s.n / (began - done),
               value: num(s.n),
             })),
           ),
         ]
-      : [none(past ? "Не проходили" : "Пока не проходили")]),
+      : []),
   );
 
   // Помощники. Прошлые сутки: что отвечает сейчас, к ним не относится, судим по их сбоям
@@ -661,7 +655,7 @@ function draw(d: AdminData) {
     [
       ["Голос", d.voice, d.voice.bad, d.voice.queue],
       ["Нейросеть", d.brain, d.brain.bad, 0],
-      ["Клипы по ссылке", d.clip, refusals, d.clip.queue],
+      ["Песни по ссылкам гостей", d.clip, refusals, d.clip.queue],
     ] as const
   ).map(([name, s, bad, queue]) => {
     const asleep = !past && s === d.brain && !d.brain.awake;
@@ -699,7 +693,10 @@ function draw(d: AdminData) {
       ]),
     ),
     ...(refusals
-      ? [make("h3", "", "Почему клипы не вышли"), split(d.clip.why.map(([k, n]) => ({ name: WHY[k] ?? k, n })))]
+      ? [
+          make("h3", "", "Песни по ссылкам гостей не вышли", make("b", "", num(refusals))),
+          split(d.clip.why.map(([k, n]) => ({ name: WHY[k as Kind] ?? WHY.other, n }))),
+        ]
       : []),
   );
 
@@ -749,7 +746,6 @@ function draw(d: AdminData) {
         ),
   );
   const plots = $("machine-plots");
-  $("machine-more").hidden = !hours;
   const plot = (
     id: string,
     title: string,
@@ -757,7 +753,9 @@ function draw(d: AdminData) {
   ) => {
     const box = chart(id);
     if (!box.root.isConnected) plots.append(make("div", "", "", make("h3", "", title), box.root));
-    if (hours) box.set({ ...x, ...p });
+    const full = hours && p.series.some((s) => s.values.some(Boolean));
+    box.root.parentElement!.hidden = !full;
+    if (full) box.set({ ...x, ...p });
   };
   plot("#load", "Процессор и память", {
     about: "Загрузка процессора и памяти по времени",
@@ -787,28 +785,42 @@ function draw(d: AdminData) {
     format: num,
     series: [{ name: "Обрывы", color: ORANGE, values: m.dropBars }],
   });
+  $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
 }
-/** Свёрнутый список со своим итогом */
+/** Свёрнутый список со своим итогом. С нулём раскрывать нечего, это просто строка */
 export function part(title: string, total: number, inside: Node, open = false) {
-  const e = make(
-    "details",
-    "part",
-    "",
-    make("summary", "", "", make("span", "", title), make("b", "", num(total))),
-    inside,
-  );
-  (e as HTMLDetailsElement).open = open;
+  const head = [make("span", "", title), make("b", "", num(total))];
+  if (!total) return make("div", "part", "", make("p", "flat", "", ...head));
+  const e = make("details", "part", "", make("summary", "", "", ...head), inside) as HTMLDetailsElement;
+  e.open = open;
   return e;
 }
 /** Обновление не должно захлопывать раскрытое */
 export function keepOpen(id: string, ...list: HTMLElement[]) {
+  const name = (o: HTMLElement) => o.querySelector("summary span")?.textContent;
   const old = [...$(id).querySelectorAll("details")];
-  for (const e of list as HTMLDetailsElement[]) {
-    const name = (o: HTMLElement) => o.querySelector("summary span")!.textContent;
+  for (const e of list) {
     const was = old.find((o) => name(o) === name(e));
-    if (was) e.open = was.open;
+    if (was && e instanceof HTMLDetailsElement) e.open = was.open;
   }
   put(id, ...list);
+}
+const TOP = 5;
+/** Самые частые сверху, остаток одной строкой: вместе они дают число в заголовке. of: из скольких */
+function ranked(title: string, list: { name: string; n: number; of?: number }[], open = false) {
+  const all = [...list].sort((a, b) => b.n - a.n || (a.of ?? 0) - (b.of ?? 0));
+  const some = all.filter((x) => x.n).length;
+  // Ради одной песни строку «Остальные» не заводим
+  const cut = some > TOP + 1 ? TOP : some;
+  const tail = all.slice(cut);
+  const value = (n: number, of?: number) => (of === undefined ? num(n) : `${num(n)} из ${num(of)}`);
+  const lines = all.slice(0, cut).map((x) => ({ name: x.name, part: x.n / all[0]!.n, value: value(x.n, x.of) }));
+  // Без полоски: остаток больше любой песни и сбил бы шкалу
+  if (some > cut) {
+    const of = tail[0]!.of === undefined ? undefined : add(tail.map((x) => x.of!));
+    lines.push({ name: "Остальные", part: 0, value: value(add(tail.map((x) => x.n)), of) });
+  }
+  return part(title, add(all.map((x) => x.n)), rows(lines), open);
 }
 
 // СМС-чат

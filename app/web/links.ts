@@ -260,12 +260,13 @@ function bySource(lines: TagLine[]) {
   return [...sums].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).filter(([, v]) => v[0] || v[1]);
 }
 /** Площадки рядом: сколько перешли и сколько включили эфир, одна шкала на всех */
-function places(lines: TagLine[]) {
-  const list = bySource(lines);
+function places(list: ReturnType<typeof bySource>, small: number[]) {
   const TOP = 7;
-  const tail = list.splice(list.length > TOP + 1 ? TOP : list.length);
-  if (tail.length)
-    list.push([`Остальные, ${tail.length}`, tail.reduce((s, [, v]) => [s[0] + v[0], s[1] + v[1]], [0, 0])]);
+  // Мелкие метки сервер прислал одной строкой, без них сумма не сошлась бы с «Всего»
+  const tail = list.slice(list.length > TOP + 1 ? TOP : list.length);
+  const rest = tail.reduce<[number, number]>((s, [, v]) => [s[0] + v[0], s[1] + v[1]], [small[0]!, small[2]!]);
+  list = list.slice(0, list.length - tail.length);
+  if (rest[0] || rest[1]) list.push(["Остальные", rest]);
   const most = Math.max(1, ...list.map(([, v]) => Math.max(...v)));
   const bar = (v: number, color: string) => {
     const i = make("i");
@@ -410,5 +411,5 @@ export function drawLinks(d: AdminData) {
       : []),
   );
   const sites = bySource(every);
-  keepOpen("compare", ...(sites.length > 1 ? [part("По площадкам", sites.length, places(every))] : []));
+  keepOpen("compare", ...(sites.length > 1 ? [part("По площадкам", sum[0]!, places(sites, tail))] : []));
 }

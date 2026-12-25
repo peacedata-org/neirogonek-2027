@@ -123,6 +123,18 @@ describe("прошлые сутки", () => {
     expect(d.crowd).toBe(7);
   });
 
+  it("пропуск песни, начатой до шести утра, не теряется, и список «не открылись» не обрезан", () => {
+    const w = two();
+    w.p.tally("skip:a");
+    for (let i = 0; i < 12; i++) w.p.tally(`broken:${i}`);
+    const d = w.look("day");
+    expect(d.songs).toEqual([
+      { name: "b", played: 1, ordered: 0, skipped: 0 },
+      { name: "a", played: 0, ordered: 0, skipped: 1 },
+    ]);
+    expect(d.broken).toHaveLength(12);
+  });
+
   it("час, когда сервер не работал, это пропуск, а не ноль", () => {
     const d = two().look("2026-12-24");
     expect([d.guests[5], d.watched[5], d.peak[5], d.machine.dropBars[5]]).toEqual([null, null, null, null]);

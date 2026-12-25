@@ -32,13 +32,17 @@ export class Fail extends Error {
   }
 }
 
-/** Порядок важен: «Video unavailable. Not available in your country» это страна, а не удаление. */
+/** Порядок важен: YouTube начинает с «Video unavailable» почти любой отказ, поэтому удаление ищем последним.
+ *  Страна раньше правообладателя: закрытое только в стране сервера может открыться у помощника */
 const SIGNS: [Kind, RegExp][] = [
   ["bot", /not a bot/i],
   ["format", /requested format is not available|DRM protected/i],
   ["age", /confirm your age|age[- ]?(restricted|verification|gate)|inappropriate for some|18\+/i],
-  ["blocked", /rightholder|copyright|правообладател/i],
-  ["geo", /(not (made this video )?available|blocked) (in|from) your|geo.?restrict|в вашей стране|вашем регионе/i],
+  [
+    "geo",
+    /(not (made this video )?available|blocked( it)?) (in|from) your|geo.?restrict|в вашей стране|вашем регионе/i,
+  ],
+  ["blocked", /rightholder|copyright|claimed content|правообладател/i],
   [
     "private",
     /private|registered users|log ?in|sign in|access denied|access to this video is restricted|members[- ]only|join this channel|premium|paid|subscri|по подписке|доступ (ограничен|запрещ)/i,

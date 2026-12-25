@@ -82,6 +82,40 @@ const columns = (page: Page) =>
 /** of: сколько чеков должно быть. У нуля вечеров слагаемых нет */
 const adds = (list: { total: number; parts: number[] }[], of = 3) =>
   list.length === of && list.every((x) => x.total === x.parts.reduce((a, b) => a + b, 0));
+/** Раскрываем всё, что раскрывается. С числом внутри строки, и вместе они дают его, с нулём не раскрывается */
+async function unfolded(page: Page, name: string) {
+  const list = await page.evaluate(async () => {
+    const heads = "#scope details.card > summary, #scope .part > summary, #scope .flat";
+    for (const e of document.querySelectorAll<HTMLElement>(heads))
+      if (!e.closest("details")?.open || e.matches(".flat, .nil > *")) e.click();
+    await new Promise((ok) => setTimeout(ok, 100));
+    const n = (e: Element) => Number(e.textContent!.replace(/ из .*/, "").replace(/\D/g, ""));
+    const parts = [...document.querySelectorAll<HTMLElement>("#scope .part")].filter((e) => e.checkVisibility());
+    const cards = [...document.querySelectorAll<HTMLDetailsElement>("#scope details.card")];
+    return [
+      ...parts.map((e) => {
+        const [title, total] = e.querySelectorAll("summary *, .flat *");
+        // «Графики» без числа: внутри хотя бы один график
+        if (!title) return { name: "Графики", good: !!e.querySelector("#machine-plots > :not([hidden])"), nil: false };
+        const lines = [...e.querySelectorAll(".rows b, .places .one:first-child b")].map(n);
+        const sum = lines.reduce((a, b) => a + b, 0);
+        const good = n(total!)
+          ? e.matches("[open]") && lines.every(Boolean) && sum === n(total!)
+          : !e.matches("details");
+        return { name: `${title.textContent} ${n(total!)}`, good, nil: !n(total!) };
+      }),
+      ...cards.map((e) => {
+        const nil = e.matches(".nil");
+        const inside = [...e.children].slice(1).some((x) => (x as HTMLElement).innerText.trim());
+        return { name: e.querySelector("h2")!.textContent!, good: nil ? !e.open : e.open && inside, nil };
+      }),
+    ];
+  });
+  const bad = list.filter((x) => !x.good).map((x) => x.name);
+  const nil = list.filter((x) => x.nil).map((x) => x.name);
+  check(`${name}: ${list.length} разделов, пустых нет, строки дают число сверху ${bad.join("; ")}`, !bad.length);
+  return nil.join();
+}
 const enter = (key: string, ip = "5.5.5.5", origin = base) =>
   fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
 
@@ -620,6 +654,11 @@ async function bare() {
       const [now, who] = await Promise.all([bills(page, "#now"), bills(page, "#guests-sum")]);
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 2) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
+      const nil = await unfolded(page, `${name} ${width}`);
+      check(
+        `${name} ${width}: с нулём не раскрываются ${nil}`,
+        nil === "Новые вечера,Студия,Песни,Игры и передачи,Туториал",
+      );
       await page.context().close();
     }
   };
@@ -681,6 +720,7 @@ async function inventSongs(put: ReturnType<typeof invent>["put"], now: number) {
         1,
         1,
       );
+      if (k % 9 === 0) put.run(2, day, `broken:${songs[(k * 37) % songs.length]!.id}`, 1 + (k % 4), 1, 1);
       if (k % 3 === 0) put.run(2, day, `order:${songs[(k * 37) % songs.length]!.id}`, Math.round(n / 3), 1, 1);
       if (!k) {
         put.run(2, day, "song:link", 41, 1, 1);
@@ -740,6 +780,28 @@ async function days() {
   const day = (ago: number) => today - ago * DAY;
   // Тихий день, день, когда сервер лежал, и день, у которого часы уже удалены
   const [QUIET, DOWN, OLD] = [3, 5, 45];
+  // День, когда песен много, а каждая звучала раз-другой. Одну начали до шести утра, а пропустили после
+  const THIN = 8;
+  const songs = ((await (await fetch(`${base}/songs`)).json()) as { id: string }[]).map((s) => s.id);
+  db.query(
+    "DELETE FROM pulse_cells WHERE span = 2 AND at = ? AND (name = 'ask' OR name LIKE '%:%' AND name NOT LIKE 'who:%' AND name NOT LIKE 'way:%')",
+  ).run(day(THIN));
+  for (const [k, id] of songs.slice(0, 40).entries()) {
+    const n = 1 + (k % 3);
+    put.run(2, day(THIN), `song:${id}`, n, n, 1);
+    if (k % 4) put.run(2, day(THIN), `skip:${id}`, 1 + (k % n), 1, 1);
+    if (k < 7) put.run(2, day(THIN), `order:${id}`, 1, 1, 1);
+    if (k < 12) put.run(2, day(THIN), `broken:${id}`, 1, 1, 1);
+  }
+  put.run(2, day(THIN), `skip:${songs[50]!}`, 1, 1, 1);
+  for (const [name, n] of [
+    ["clip:ok", 4],
+    ["clip:why:blocked", 2],
+    ["clip:why:gone", 1],
+    ["tour:1:start", 3],
+    ["tour:1:done", 3],
+  ] as const)
+    put.run(2, day(THIN), name, n, 1, 1);
   db.query("DELETE FROM pulse_cells WHERE at >= ? AND at < ? AND name NOT IN ('cpu', 'memory', 'rooms')").run(
     day(QUIET),
     day(QUIET - 1),
@@ -880,6 +942,53 @@ async function days() {
     const { x, y, width, height } = (await box.boundingBox())!;
     const gutter = await box.evaluate((e) => Number(e.querySelector("line")!.getAttribute("x1")));
     return [x + gutter + ((n + 0.5) * (width - gutter)) / of, y + height / 2] as const;
+  };
+  /** Раскрытые разделы: полный день, жиденький, тихий, неделя и месяц */
+  const inside = async () => {
+    const page = await open(1440, "light");
+    const go = async (hash: string, head: string) => {
+      await page.evaluate((h) => (location.hash = h), hash);
+      await page.waitForFunction((x) => document.querySelector("#since h2")?.textContent?.includes(x), head);
+    };
+    check("сегодня с нулём разделов нет", (await unfolded(page, "сегодня")) === "");
+    await go(dateOf(day(THIN)), long(day(THIN)));
+    const nil = await unfolded(page, "песни по разу-другому");
+    check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи");
+    const lines = await page
+      .locator("#songs .part")
+      .evaluateAll((all) =>
+        all.map((e) =>
+          [...e.querySelectorAll("li")].map((x) => [...x.querySelectorAll(".name, b")].map((y) => y.textContent!)),
+        ),
+      );
+    const [, , skips, broken] = lines;
+    const pairs = skips!.map(([, v]) => v!.split(" из ").map(Number) as [number, number]);
+    check(
+      `пропуски: ${pairs.map((x) => x.join(" из ")).join(", ")}, чаще всего сверху, при равенстве большая доля`,
+      pairs.length === 6 &&
+        skips![5]![0] === "Остальные" &&
+        pairs.slice(0, 5).every(([n, of], i, all) => {
+          const up = all[i - 1];
+          return n <= of && (!up || up[0] > n || (up[0] === n && up[1] <= of));
+        }),
+    );
+    check("не открылись двенадцать: пять песен и ещё семь", broken!.length === 6 && broken![5]![1] === "7");
+    const guests = (await page.locator("#helpers").innerText()).replace(/\s+/g, " ");
+    check(
+      "песни по ссылкам: вышло 4, не вышло 3, и видно почему",
+      /Песни по ссылкам гостей без сбоев 4 3 Песни по ссылкам гостей не вышли 3 Закрыл правообладатель 2 Ролик удалён или закрыт 1$/.test(
+        guests,
+      ),
+    );
+    await shot(page, "day-thin-light");
+    await go(dateOf(day(QUIET)), long(day(QUIET)));
+    const quiet = await unfolded(page, "тихий день");
+    check(`в тихий день не раскрываются: ${quiet}`, quiet.endsWith("Песни,Игры и передачи,Туториал"));
+    await go("week", "С ");
+    check("из тихого дня в неделю: всё снова раскрыто", (await unfolded(page, "7 дней")) === "");
+    await go("month", long(dayOf(now) - 29 * DAY));
+    check("30 дней: пустых нет", (await unfolded(page, "30 дней")) === "");
+    await page.context().close();
   };
   const desk = async () => {
     const page = await open(1280, "light");
@@ -1078,7 +1187,14 @@ async function days() {
     }
     await phone.context().close();
   };
-  await Promise.all([desk(), other(320, "light"), other(390, "dark"), other(390, "light"), other(1280, "dark")]);
+  await Promise.all([
+    inside(),
+    desk(),
+    other(320, "light"),
+    other(390, "dark"),
+    other(390, "light"),
+    other(1280, "dark"),
+  ]);
   db.close();
 }
 

@@ -293,7 +293,7 @@ export class Admin {
     const old = this.done.get(span.span);
     if (span.past && old && now - old.at < MINUTE) return old.period;
     const name = (id: string) =>
-      id === "link" ? "Клипы гостей по ссылке" : (this.names.get(id) ?? "Песня, которой больше нет");
+      id === "link" ? "Песни по ссылкам гостей" : (this.names.get(id) ?? "Песня, которой больше нет");
     const fresh = period(pulse, tags, span, now, name);
     if (this.done.size > 40) this.done.clear();
     if (span.past) this.done.set(span.span, { at: now, period: fresh });

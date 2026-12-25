@@ -70,6 +70,15 @@ describe("ошибки гостю", () => {
       "private",
     ],
     ["ERROR: [vk] 1_2: Video 1_2 has been removed from public access due to rightholder complaint.", "blocked"],
+    ["ERROR: [youtube] Video unavailable. It was blocked due to the claimed content by SME.", "blocked"],
+    [
+      "ERROR: [youtube] x: Video unavailable. This video contains content from SME, who has blocked it on copyright grounds",
+      "blocked",
+    ],
+    [
+      "ERROR: [youtube] x: Video unavailable. This video contains content from SME, who has blocked it in your country on copyright grounds",
+      "geo",
+    ],
     ["ERROR: [youtube] x: This live event will begin in 2 days.", "live"],
     ["ERROR: [youtube] x: Video unavailable", "gone"],
     ["ERROR: [vk] 1_2: Unable to download webpage: The read operation timed out", "slow"],

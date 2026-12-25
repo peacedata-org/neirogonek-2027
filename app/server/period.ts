@@ -186,15 +186,13 @@ export function period(
     refusedDemo: total("full:demo"),
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
     minutes: total("minutes"),
-    songs: [...new Set([...played.keys(), ...ordered.keys()])].map((id) => ({
+    songs: [...new Set([...played.keys(), ...ordered.keys(), ...skipped.keys()])].map((id) => ({
       name: name(id),
       played: played.get(id) ?? 0,
       ordered: ordered.get(id) ?? 0,
       skipped: skipped.get(id) ?? 0,
     })),
-    broken: down(top("broken:"))
-      .slice(0, 10)
-      .map(([id, n]): Named => [name(id), n]),
+    broken: down(top("broken:")).map(([id, n]): Named => [name(id), n]),
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
     tour: [...top("tour:")],
     asks: total("ask"),
