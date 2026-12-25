@@ -16,7 +16,18 @@ const EVER = Number.MAX_SAFE_INTEGER;
 export type Cell = { sum: number; n: number; max: number };
 export type Row = Cell & { span: Span; at: number; name: string };
 /** Вечер помним, только чтобы не посчитать его дважды */
-export type Mark = { id: string; at: number; seen: number; kind: Kind; steps: string; minutes: number; tag?: string };
+export type Mark = {
+  id: string;
+  at: number;
+  seen: number;
+  kind: Kind;
+  steps: string;
+  minutes: number;
+  tag?: string;
+  /** Последние сутки, когда эфир шёл, и сколько минут именно в них */
+  day?: number;
+  today?: number;
+};
 /** Эти шаги считаем и по метке ссылки */
 const TAGGED = ["open", "on", "pair"];
 export type Store = {
@@ -24,8 +35,8 @@ export type Store = {
   mark(id: string): Mark | null;
   /** С from и до to, само to уже не входит */
   read(span: Span, from: number, prefix?: string, to?: number): Row[];
-  /** Начало первых суток, о которых есть числа */
-  first(): number | null;
+  /** Начало первых суток, о которых есть числа. prefix: только такие */
+  first(prefix?: string): number | null;
 };
 
 /** Номер комнаты открывает вечер, поэтому наружу и в базу уходит только необратимый отпечаток */
@@ -33,6 +44,9 @@ export const shortRoom = (room: string) => createHash("sha256").update(`комн
 
 /** Сколько минут слушали */
 export const LISTENED = [5, 30, 60];
+/** До скольких минут вечер досмотрели за эти сутки. Лесенка вместо среднего: один телевизор,
+ *  забытый на ночь, даёт 900 минут, и среднее врёт. По ней видно, до чего дошла половина */
+export const WATCHED = [1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360];
 const NAMES = 5000; // разных чисел за минуту: дальше кто-то балуется
 const guard =
   <A extends unknown[]>(work: (...a: A) => void) =>
@@ -48,6 +62,7 @@ export class Pulse {
   private cells = new Map<string, Row>();
   private marks = new Map<string, Mark>();
   private dirty = new Set<string>();
+  private firsts = new Map<string, number>();
   private store: Store | null = null;
   /** Почему база не пишется. Пусто: всё хорошо */
   trouble = "";
@@ -136,12 +151,19 @@ export class Pulse {
     const steps = mark.steps.split(" ");
     if (steps.includes("open")) for (const x of steps) this.credit(mark, x);
   });
-  /** Ещё минуту слушали этот вечер */
+  /** Ещё минуту слушали этот вечер. Каждые сутки, когда он шёл, считаем заново:
+   *  телевизор помнит свой вечер, и на другой день иначе его было бы не видно */
   listened = guard((room: string) => {
     const mark = this.known(shortRoom(room));
     if (!mark) return;
     mark.minutes++;
-    mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
+    const now = this.clock();
+    mark.seen = now; // эфир идёт сутками без обрывов: отпечаток не должен устареть
+    const day = dayOf(now);
+    if (mark.day !== day) Object.assign(mark, { day, today: 0 });
+    const today = (mark.today = (mark.today ?? 0) + 1);
+    if (WATCHED.includes(today)) this.count(`seen:${today}:${mark.kind}`);
+    if (today === 1 && dayOf(mark.at) < day) this.count(`back:${mark.kind}`);
     this.count("minutes");
     this.dirty.add(mark.id);
     if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));
@@ -171,14 +193,19 @@ export class Pulse {
   };
 
   /** Начало первых суток, о которых есть числа. null: чисел ещё нет */
-  first() {
+  first(prefix = "") {
+    const old = this.firsts.get(prefix);
+    if (old !== undefined) return old;
     let first: number | null = null;
     try {
-      first = this.store?.first() ?? null;
+      first = this.store?.first(prefix) ?? null;
     } catch (e) {
       this.trouble = e instanceof Error ? e.message : String(e);
     }
-    for (const r of this.cells.values()) if (r.span === SPAN.day && r.at < (first ?? EVER)) first = r.at;
+    for (const r of this.cells.values())
+      if (r.span === SPAN.day && r.at < (first ?? EVER) && r.name.startsWith(prefix)) first = r.at;
+    // Искать по именам долго, а начало счёта уже не сдвинется
+    if (prefix && first !== null) this.firsts.set(prefix, first);
     return first;
   }
   /** Числа за срок вместе с теми, что ещё не в базе. Само to в срок уже не входит */

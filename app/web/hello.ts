@@ -7,11 +7,12 @@ import mamaSay from "./hello/say-mama.mp3";
 import calmLogo from "./brand/logo-still.svg?url";
 import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
-import { came } from "./beat.ts";
+import "./beat.ts";
 import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
+import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
 import { snowfall } from "./snowfall.ts";
 import { toons } from "./toons.ts";
@@ -608,7 +609,7 @@ if (pocket) {
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
-came();
+visit("guest");
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e) => {

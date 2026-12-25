@@ -199,7 +199,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const tv = url.searchParams.get("as") === "tv";
   const agent = req.headers.get("user-agent") ?? "";
   const via = url.searchParams.get("via") ?? "";
-  const kind = kindOf(agent, via);
+  const kind = kindOf(agent, via, url.searchParams.has("touch"));
   const raw = url.searchParams.get("tag");
   const ago = Number(url.searchParams.get("ago") ?? NaN);
   const zone = tv ? clockAt(url.searchParams.get("zone"), Number(url.searchParams.get("clock")), host) : undefined;

@@ -3,10 +3,12 @@ export type Kind = "tv" | "pc" | "phone";
 
 const TV = /smart-?tv|tizen|web0s|webos|bravia|mitv|mibox|(google|android) ?tv|hbbtv|netcast|vidaa|crkey|\baft[a-z]/i;
 
-/** via: страница сама говорит, что эфир идёт внутри телефона (/m) */
-export function kindOf(agent: string, via = ""): Kind {
+/** via: страница сама говорит, что эфир идёт внутри телефона (/m).
+ *  touch: у неё сенсорный экран. Планшет по строке браузера не узнать: iPad называет себя Маком, Android молчит */
+export function kindOf(agent: string, via = "", touch = false): Kind {
   if (via === "m") return "phone";
   if (TV.test(agent)) return "tv";
+  if (touch && /android|macintosh/i.test(agent)) return "phone"; // планшеты считаем вместе с телефонами
   if (/iphone|ipad|ipod|mobile/i.test(agent)) return "phone";
   if (/windows nt|macintosh|x11|cros/i.test(agent)) return "pc";
   return "tv"; // Android без слова Mobile: приставка или телевизор

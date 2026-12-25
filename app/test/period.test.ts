@@ -17,7 +17,10 @@ function world(start: string) {
     mark: () => null,
     read: (span, from, prefix = "", to = Infinity) =>
       rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
-    first: () => rows.reduce<number | null>((a, r) => (r.span === SPAN.day ? Math.min(a ?? r.at, r.at) : a), null),
+    first: (prefix = "") =>
+      rows
+        .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
+        .reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
   });
   const tags = new Tags(p, () => now);
   return {
@@ -141,7 +144,9 @@ describe("прошлые сутки", () => {
 
   it("сравнение с накануне: только у прошедших суток, неполные помечены", () => {
     const w = two();
-    expect(w.look("2026-12-24").before).toEqual({ landed: 7, opened: 1, on: 0, minutes: 0, partial: true });
+    expect(w.look("2026-12-24").before).toEqual(
+      Object.assign({ landed: 7, opened: 1, on: 0, minutes: 0, partial: true }, { people: null }),
+    );
     expect(w.look("day").before).toBe(null);
     expect(w.look("2026-12-23").before).toBe(null);
     w.at("2026-12-26T12:00");
@@ -211,5 +216,69 @@ describe("прошлые сутки", () => {
     expect(d.land).toEqual([1, null, 0]);
     expect(d.starts[2]! - d.starts[0]!).toBe(2 * HOUR);
     expect(world("2026-12-25T06:00").look("day").land).toEqual([0]);
+  });
+});
+
+describe("гости и просмотры", () => {
+  /** 24-го считали вкладки, 25-го в 15:00 начали считать гостей */
+  function three() {
+    const w = world("2026-12-24T12:00");
+    w.p.count("land:pc", 50);
+    w.at("2026-12-25T10:00");
+    w.p.count("land:pc", 8);
+    w.at("2026-12-25T15:20");
+    w.p.count("guest:phone", 4);
+    w.p.count("fresh:phone", 3);
+    w.at("2026-12-26T12:00");
+    w.p.count("guest:phone", 30);
+    w.p.count("guest:tv", 10);
+    w.p.count("fresh:phone", 20);
+    w.p.count("pult", 6);
+    for (const [n, x] of Object.entries({ 1: 10, 2: 9, 3: 8, 5: 6, 7: 5, 10: 4, 15: 1 })) w.p.count(`seen:${n}:tv`, x);
+    w.p.count("back:tv", 2);
+    w.at("2026-12-27T12:00");
+    w.p.count("guest:phone", 20);
+    w.p.count("fresh:phone", 5);
+    w.p.count("seen:1:pc", 4);
+    w.at("2026-12-28T12:00");
+    w.p.count("guest:phone", 1);
+    return w;
+  }
+
+  it("сутки: гости, вернувшиеся, от пяти минут, до скольких дошла половина", () => {
+    const d = three().look("2026-12-26");
+    expect(d.people).toMatchObject({ stale: false, since: null, days: 1, guests: 40, fresh: 20 });
+    expect(d.people.kinds).toEqual({ tv: 10, pc: 0, phone: 30 });
+    expect(d.people).toMatchObject({ watched: 10, back: 2, stayed: 6, pults: 6, half: 7 });
+    expect([d.guests[6], d.stayed[6], d.guests[0]]).toEqual([40, 6, null]);
+  });
+
+  it("сутки до нового счёта: прежние числа, ложных нулей нет", () => {
+    const d = three().look("2026-12-24");
+    expect([d.people.stale, d.landed]).toEqual([true, 50]);
+    expect(three().look("2026-12-25").before?.people).toBe(null);
+  });
+
+  it("сутки, когда счёт сменился: видно, с какого часа", () => {
+    const d = three().look("2026-12-25");
+    expect(d.people).toMatchObject({ stale: false, guests: 4, since: { at: msk("2026-12-25T15:00") } });
+    expect([d.guests[4], d.guests[9]]).toEqual([null, 4]);
+    expect(three().look("2026-12-26").before).toMatchObject({ people: { guests: 4 }, partial: true });
+    expect(three().look("2026-12-27").before).toMatchObject({ people: { guests: 40, stayed: 6 }, partial: false });
+  });
+
+  it("7 дней: среднее за полные сутки, складываем только тех, кто впервые", () => {
+    const { people, guests } = three().look("week");
+    // 26-го и 27-го. 25-е неполное, 28-е ещё идёт
+    expect(people).toMatchObject({ days: 2, guests: 30, watched: 7, stayed: 3, pults: 3, fresh: 28 });
+    expect(people.since?.day).toBe(msk("2026-12-25T06:00"));
+    expect(guests).toEqual([null, null, null, 4, 40, 20, 1]);
+  });
+
+  it("полных суток ещё нет: берём то, что есть. Пустая база это нули нового счёта", () => {
+    const w = world("2026-12-25T12:00");
+    expect(w.look("day").people).toMatchObject({ stale: false, since: null, guests: 0, half: 0 });
+    w.p.count("guest:pc", 6);
+    expect(w.look("week").people).toMatchObject({ days: 1, guests: 6 });
   });
 });

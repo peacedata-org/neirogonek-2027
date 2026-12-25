@@ -273,10 +273,43 @@ export type AdminData = {
     began: number | null;
   };
   /** Сутки до прошедших. partial: статистика тогда только началась, сутки неполные */
-  before: { landed: number; opened: number; on: number; minutes: number; partial: boolean } | null;
+  before: {
+    landed: number;
+    opened: number;
+    on: number;
+    minutes: number;
+    /** null: накануне считали ещё по-старому */
+    people: { guests: number; watched: number; stayed: number; pults: number } | null;
+    partial: boolean;
+  } | null;
+  /** Кто был в эти сутки. За 7 и 30 дней это среднее за сутки: разных гостей по дням не сложить */
+  people: {
+    /** Тогда считали ещё вкладки лендинга и открытые вечера, чисел ниже нет */
+    stale: boolean;
+    /** Новый счёт начался внутри этого срока: в какие сутки и с какого часа */
+    since: { day: number; at: number | null } | null;
+    /** За сколько суток среднее */
+    days: number;
+    /** Разные браузеры и на чём они */
+    guests: number;
+    kinds: { tv: number; pc: number; phone: number };
+    /** Впервые у нас. Их складывать можно, поэтому это всегда сумма */
+    fresh: number;
+    /** Вечера, где эфир шёл в эти сутки хотя бы минуту, сколько из них открыты раньше, и от пяти минут */
+    watched: number;
+    back: number;
+    stayed: number;
+    /** Разные телефоны, которые были пультом */
+    pults: number;
+    /** До скольких минут дошла половина вечеров */
+    half: number;
+  };
+  guests: Lines;
+  stayed: Lines;
   /** Длина столбика, мс, и начало каждого. Пусто: часов за эти сутки уже нет, остались итоги */
   step: number;
   starts: number[];
+  /** Вкладки лендинга: так считали до гостей */
   land: Lines;
   opened: Lines;
   peak: Lines;

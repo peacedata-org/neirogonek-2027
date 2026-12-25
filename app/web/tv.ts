@@ -11,6 +11,7 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
+import { visit } from "./visit.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
@@ -24,6 +25,7 @@ import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
+visit("guest");
 const tv = $("tv");
 const video = $<HTMLVideoElement>("v");
 let S: View | null = null;

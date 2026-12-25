@@ -12,6 +12,8 @@ const PAGES: Record<string, string | undefined> = {
 };
 /** Страницу открыла программа: наши проверки и чужие роботы. В счёт не идёт */
 export const robot = navigator.webdriver === true;
+/** Планшет по строке браузера не отличить от телевизора и компьютера, выдаёт его экран под несколько пальцев */
+export const touch = navigator.maxTouchPoints > 1;
 
 try {
   const page = PAGES[location.pathname];
@@ -38,6 +40,7 @@ try {
 export function trace() {
   let more = location.pathname === "/m" ? "&via=m" : "";
   if (robot) more += "&robot";
+  if (touch) more += "&touch";
   try {
     const m = /^(\d+) (.+)$/.exec(localStorage.getItem("tag") ?? "");
     const ago = m ? Date.now() - Number(m[1]) : WEEK;

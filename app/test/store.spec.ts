@@ -43,6 +43,16 @@ test("числа складываются, переживают перезапу
     expect(s.read(SPAN.hour, 0, "rooms")[0]).toMatchObject({ sum: 11, max: 6 });
     expect(s.read(SPAN.day, 0, "way:open:tv")[0]).toMatchObject({ sum: 1 });
     expect(s.list()).toMatchObject([{ n: 2, first: at, last: at + 1 }]);
+    // Минуты последних суток переживают перезапуск
+    const p = new Pulse(() => at);
+    p.open(s);
+    for (let i = 0; i < 4; i++) p.listened("комната");
+    p.flush();
+    const q = new Pulse(() => at);
+    q.open(s);
+    for (let i = 0; i < 4; i++) q.listened("комната");
+    expect(["seen:1:tv", "seen:5:tv", "seen:7:tv"].map((x) => q.read(SPAN.day, 0, x)[0]?.sum)).toEqual([1, 1, 1]);
+    expect([s.first("seen:"), s.first("такого нет")]).toEqual([dayOf(at), null]);
   } finally {
     rmSync(dir, { recursive: true });
   }

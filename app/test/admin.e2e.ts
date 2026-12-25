@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE } from "../day.ts";
+import { WATCHED } from "../server/pulse.ts";
 import type { AdminData } from "../shared.ts";
 
 const part = process.argv[2] ?? "flow";
@@ -86,6 +87,7 @@ function invent() {
     Object.assign(day, { sum: day.sum + avg * 360, n: day.n + 360, max: Math.max(day.max, max) });
   };
   const first = dayOf(now) - 29 * DAY;
+  const turn = dayOf(now) - 20 * DAY + 8 * HOUR;
   for (let at = first; at <= now; at += HOUR) {
     const grow = 0.25 + (0.75 * (at - first)) / (30 * DAY);
     const c = crowd(at) * grow;
@@ -95,7 +97,12 @@ function invent() {
       ["pc", 120],
       ["tv", 14],
     ] as const)
-      add(at, `land:${k}`, r(n));
+      // Сначала считали вкладки, гостей начали двадцать дней назад в два часа дня
+      if (at < turn) add(at, `land:${k}`, r(n));
+      else {
+        add(at, `guest:${k}`, r(n));
+        add(at, `fresh:${k}`, r(n * 0.7));
+      }
     for (const [k, n] of [
       ["tv", 42],
       ["pc", 31],
@@ -104,6 +111,13 @@ function invent() {
       ["open", "pair", "on", "5", "30", "60"].forEach((s, i) =>
         add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22][i]!)),
       );
+    if (at >= turn) {
+      for (const [k, n] of Object.entries({ tv: 60, pc: 22, phone: 44 })) {
+        WATCHED.forEach((m, i) => add(at, `seen:${m}:${k}`, r(n * 0.88 ** i)));
+        add(at, `back:${k}`, r(n * 0.2));
+      }
+      add(at, "pult", r(150));
+    }
     add(at, "minutes", r(3400));
     add(at, "ask", r(60));
     add(at, "drop:screen", r(5));
@@ -235,8 +249,9 @@ async function flow() {
   ws.send(JSON.stringify({ whisper: "СЕКРЕТ-НА-УХО" }));
   await wait(500);
   let d = await numbers();
-  check("гость лендинга посчитан один раз, хотя страницу обновили", d.landed === 1);
+  check("три браузера это три гостя, хотя страницу обновили", d.people.guests === 3 && d.people.kinds.pc === 3);
   check("вечер компьютера: открыли, пульт, включили", d.ways.pc.slice(0, 3).join() === "1,1,1" && !d.ways.tv[0]);
+  check("все впервые, пульт один", d.people.fresh === 3 && d.people.pults === 1 && !d.people.stale);
   check("проба на лендинге в вечера не попала", d.census.rooms === 1 && d.census.demos === 1);
   check("видно, чем заняты: игра", d.census.doing.game === 1 && d.games.some((g) => g.id === "reviews" && g.n === 1));
   check("песни звучали, одну пропустили", d.songs.length === 2 && d.songs.filter((s) => s.skipped === 1).length === 1);
@@ -263,7 +278,7 @@ async function flow() {
 
   await marks(own.headers.Cookie, numbers);
   d = await numbers();
-  const kept = d.links;
+  const [kept, came] = [d.links, JSON.stringify(d.people)];
 
   // Перезапуск: числа на месте, внезапная смерть замечена
   server.kill(15);
@@ -284,7 +299,7 @@ async function flow() {
   d = await numbers();
   check(
     "после выкладки числа на месте, вход тоже",
-    d.landed === 3 && d.ways.pc[2] === 2 && !d.signs.some((s) => s.what.includes("внезапно")),
+    JSON.stringify(d.people) === came && d.ways.pc[2] === 2 && !d.signs.some((s) => s.what.includes("внезапно")),
   );
   check("ссылки и их числа пережили выкладку", JSON.stringify(d.links) === JSON.stringify(kept));
   server.kill(9);
@@ -410,7 +425,7 @@ async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
   const after = await numbers();
   check(
     "открыла программа: ни гостя, ни вечера, ни песен",
-    after.landed === now.landed &&
+    after.people.guests === now.people.guests &&
       JSON.stringify(after.ways) === JSON.stringify(now.ways) &&
       after.songs.reduce((s, x) => s + x.played, 0) === now.songs.reduce((s, x) => s + x.played, 0) &&
       !JSON.stringify(after.links).includes("robot"),
@@ -639,8 +654,8 @@ async function days() {
     [2, day(QUIET)],
   ] as const)
     for (const [name, n] of [
-      ["land:phone", 2],
-      ["land:pc", 1],
+      ["guest:phone", 2],
+      ["guest:pc", 1],
       ["way:open:tv", 1],
     ] as const)
       put.run(span, at, name, n, 1, 1);
@@ -661,7 +676,7 @@ async function days() {
       )
       .get(day(ago), name)!.n;
   const text = (x: number) => Math.round(x).toLocaleString("ru");
-  const landed = (ago: number) => text(sum("land:%", ago));
+  const came = (ago: number) => text(sum("guest:%", ago));
 
   const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
   const ask = async (span: string) =>
@@ -772,15 +787,15 @@ async function days() {
     await on(page, day(1));
     check(
       "«Вчера» в одно нажатие",
-      (await title(page)) === `Вчера, ${long(day(1))}` && (await first(page)) === landed(1),
+      (await title(page)) === `Вчера, ${long(day(1))}` && (await first(page)) === came(1),
     );
     check(
       "у сравнения число за накануне",
-      (await page.locator("#guests-sum").innerText()).includes(`накануне\u00a0${landed(2)}`),
+      (await page.locator("#guests-sum").innerText()).includes(`накануне\u00a0${came(2)}`),
     );
     const scope = await page.locator("#scope").innerText();
     check(
-      "живых показаний среди вчерашних чисел нет",
+      `живых показаний среди вчерашних чисел нет ${/.{20}(Подключений|Работает с|в очереди|последний за|Не отвечает|ещё идёт|считаем\b).{20}/i.exec(scope)?.[0] ?? ""}`,
       !/Подключений|Работает с|в очереди|последний за|Не отвечает|ещё идёт|считаем\b/i.test(scope) &&
         scope.includes("Отдали за сутки"),
     );
@@ -800,7 +815,10 @@ async function days() {
     await shot(page, "day-full-light");
     await page.locator("#what > summary").click();
     await page.waitForTimeout(2300);
-    check("пояснение раскрыто и обновление его не захлопнуло", await page.getByText("Чего мы не знаем").isVisible());
+    check(
+      "пояснение раскрыто и обновление его не захлопнуло",
+      await page.getByText("Как узнаём разных гостей").isVisible(),
+    );
     await shot(page, "what-light");
     await page.locator("#what > summary").click();
 
@@ -808,7 +826,7 @@ async function days() {
     const [back, forth] = [page.locator("#back"), page.locator("#forth")];
     await back.click();
     await on(page, day(2));
-    check("на день назад", (await first(page)) === landed(2));
+    check("на день назад", (await first(page)) === came(2));
     await back.focus();
     await page.keyboard.press("Enter");
     await on(page, day(QUIET));
@@ -832,7 +850,7 @@ async function days() {
     await on(page, day(10));
     check(
       "дата из календаря",
-      (await first(page)) === landed(10) && (await page.locator('#span [aria-pressed="true"]').count()) === 0,
+      (await first(page)) === came(10) && (await page.locator('#span [aria-pressed="true"]').count()) === 0,
     );
     await field.fill(dateOf(today + 4 * DAY));
     await field.blur();
@@ -848,7 +866,7 @@ async function days() {
     await on(page, day(7));
     check(
       "нажали на столбик: открылись эти сутки",
-      (await first(page)) === landed(7) && (await page.locator(".tip:visible").count()) === 0,
+      (await first(page)) === came(7) && (await page.locator(".tip:visible").count()) === 0,
     );
     await page.goBack();
     await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
@@ -866,6 +884,25 @@ async function days() {
       [day(1), day(2)].some((x) => byKey.endsWith(long(x))),
     );
     check("в часовом графике нажимать нечего", (await page.locator(".plot.pick").count()) === 0);
+
+    // Счёт сменился двадцать дней назад
+    const guests = page.locator("#guests-sum");
+    await page.goto(`${base}/admin#${dateOf(day(21))}`);
+    await on(page, day(21));
+    check(
+      "сутки до нового счёта: прежние слова и пометка",
+      (await guests.innerText()).includes("Пришли на лендинг") &&
+        (await page.locator("#count").innerText()).includes("по-старому") &&
+        !(await page.locator("#what").isVisible()),
+    );
+    await shot(page, "day-stale-light");
+    await page.goto(`${base}/admin#${dateOf(day(20))}`);
+    await on(page, day(20));
+    check(
+      "сутки, когда счёт сменился: написано, с какого часа",
+      (await guests.innerText()).includes("Гости") &&
+        /Так считаем с \d+ \S+, 14:00/.test(await page.locator("#count").innerText()),
+    );
 
     // Дни, о которых знаем не всё
     await page.goto(`${base}/admin#${dateOf(day(DOWN))}`);
@@ -923,7 +960,7 @@ async function days() {
       await shot(phone, `month-${scheme}`);
       await phone.touchscreen.tap(...(await column(phone, 29 - 7, 30)));
       await on(phone, day(7));
-      check(`${width} ${scheme}: столбик под пальцем открыл сутки`, (await first(phone)) === landed(7));
+      check(`${width} ${scheme}: столбик под пальцем открыл сутки`, (await first(phone)) === came(7));
     }
     await phone.context().close();
   };
@@ -1053,7 +1090,7 @@ async function look() {
     sizes.length >= 4 && bytes < sizes[0]! * 2,
   );
   await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
-  check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Открыли эфир"));
+  check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Остались от 5 минут"));
   await wide.screenshot({ path: `${shots}/admin-hover.png` });
   await wide.locator("#peak .plot").focus();
   await wide.keyboard.press("ArrowLeft");

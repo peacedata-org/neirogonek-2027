@@ -372,6 +372,88 @@ function drawSpan({ view, before, starts, now }: AdminData) {
   for (const h of all("#scope h2")) h.dataset.when = past ? date(from) : "";
 }
 
+/** Кто был. До нового счёта были только вкладки и открытые вечера: те сутки показываем прежними словами */
+function drawGuests(
+  d: AdminData,
+  spent: (n: number) => string,
+  both: (...notes: string[]) => string,
+  eve: (n: number | undefined) => string,
+) {
+  const p = d.people;
+  const was = d.before?.people ?? undefined;
+  room("guests-plot", "#guests");
+  const refused = stat(
+    "Отказы «Студия полна»",
+    num(d.refused),
+    d.refusedDemo ? `и ${many(d.refusedDemo, "проба", "пробы", "проб")} на лендинге` : "",
+    d.refused ? "bad" : "",
+  );
+  $("what").hidden = p.stale;
+  if (p.stale) {
+    const [opened, began] = [0, 2].map((i) => d.ways.tv[i]! + d.ways.pc[i]! + d.ways.phone[i]!) as [number, number];
+    put(
+      "guests-sum",
+      stats(
+        stat("Пришли на лендинг", num(d.landed), eve(d.before?.landed) || "вкладки, не люди"),
+        stat("Открыли эфир", num(opened), eve(d.before?.opened) || "новые вечера"),
+        stat("Включили эфир", num(began), both(opened ? `${share(began, opened)} открывших` : "", eve(d.before?.on))),
+        refused,
+      ),
+    );
+    $("count").textContent =
+      "Тогда считали ещё по-старому: каждую вкладку лендинга и вечера, открытые в этот день. Разных гостей и тех, кто вернулся, не видно.";
+    return;
+  }
+  const mean = d.view.to - d.view.from > DAY;
+  const day = mean ? " за день" : "";
+  const term = `${(d.view.to - d.view.from) / DAY} дней`;
+  const back = Math.round(p.back);
+  put(
+    "guests-sum",
+    stats(
+      stat(`Гости${day}`, num(p.guests), both(`впервые ${num(p.fresh)}${mean ? ` за ${term}` : ""}`, eve(was?.guests))),
+      stat(
+        `Смотрели${day}`,
+        num(p.watched),
+        both(
+          "от минуты",
+          back ? `${many(back, "вернулся", "вернулись", "вернулись")} с прошлых дней` : "",
+          eve(was?.watched),
+        ),
+      ),
+      stat(
+        `Остались${day}`,
+        num(p.stayed),
+        both(p.watched ? `от 5 минут, ${share(p.stayed, p.watched)} смотревших` : "от 5 минут", eve(was?.stayed)),
+      ),
+      stat(`Пульты${day}`, num(p.pults), both("разные телефоны", eve(was?.pults))),
+      stat("Половина смотрела", p.half ? `от ${spent(p.half)}` : "нет данных", `всего ${spent(d.minutes)}`),
+      refused,
+    ),
+  );
+  const on = (["phone", "pc", "tv"] as const).flatMap((k) => {
+    const n = Math.round(p.kinds[k]);
+    const words: Record<typeof k, [string, string, string]> = {
+      phone: ["телефон", "телефона", "телефонов"],
+      pc: ["компьютер", "компьютера", "компьютеров"],
+      tv: ["телевизор", "телевизора", "телевизоров"],
+    };
+    return n ? [many(n, ...words[k])] : [];
+  });
+  $("count").textContent = [
+    on.length ? `Гости: ${on.join(", ")}.` : "",
+    mean
+      ? `Это среднее за сутки${p.days > 1 ? `, взяли ${many(p.days, "полный день", "полных дня", "полных дней")}` : ""}.`
+      : "",
+    p.since
+      ? `Так считаем с ${date(p.since.day)}${p.since.at === null ? "" : `, ${clock(p.since.at)}`}, раньше были вкладки лендинга и открытые вечера.`
+      : "",
+    "Гость это браузер, а не человек. IP-адреса и клики в счёт не идут.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function draw(d: AdminData) {
   const c = d.census;
   const { past } = d.view;
@@ -427,32 +509,22 @@ function draw(d: AdminData) {
   );
 
   // Гости
-  const opened = d.ways.tv[0]! + d.ways.pc[0]! + d.ways.phone[0]!;
-  const began = d.ways.tv[2]! + d.ways.pc[2]! + d.ways.phone[2]!;
-  room("guests-plot", "#guests");
-  put(
-    "guests-sum",
-    stats(
-      stat("Пришли на лендинг", num(d.landed), eve(d.before?.landed) || "вкладки, не люди"),
-      stat("Открыли эфир", num(opened), eve(d.before?.opened) || "новые вечера"),
-      stat("Включили эфир", num(began), both(opened ? `${share(began, opened)} открывших` : "", eve(d.before?.on))),
-      stat(
-        "Отказы «Студия полна»",
-        num(d.refused),
-        d.refusedDemo ? `и ${many(d.refusedDemo, "проба", "пробы", "проб")} на лендинге` : "",
-        d.refused ? "bad" : "",
-      ),
-    ),
-  );
+  const spent = (n: number) => (n < 120 ? `${num(n)} мин` : `${num(n / 60)} ч`);
+  drawGuests(d, spent, both, eve);
   plotted("#guests", {
     ...x,
-    about: "Гости лендинга и открытые вечера по времени",
+    about: d.people.stale ? "Вкладки лендинга и открытые вечера по времени" : "Гости и вечера от пяти минут по времени",
     kind: "bars",
     format: num,
-    series: [
-      { name: "Пришли на лендинг", color: BLUE, values: d.land },
-      { name: "Открыли эфир", color: ORANGE, values: d.opened },
-    ],
+    series: d.people.stale
+      ? [
+          { name: "Пришли на лендинг", color: BLUE, values: d.land },
+          { name: "Открыли эфир", color: ORANGE, values: d.opened },
+        ]
+      : [
+          { name: "Гости", color: BLUE, values: d.guests },
+          { name: "Остались от 5 минут", color: ORANGE, values: d.stayed },
+        ],
   });
 
   drawLinks(d);
@@ -479,7 +551,6 @@ function draw(d: AdminData) {
   put("ways", way("Телевизор", d.ways.tv), way("Компьютер", d.ways.pc), way("Телефон", d.ways.phone, 1));
 
   room("peak", "sum", "#peak");
-  const spent = (n: number) => (n < 120 ? `${num(n)} мин` : `${num(n / 60)} ч`);
   put(
     "peak-sum",
     stats(

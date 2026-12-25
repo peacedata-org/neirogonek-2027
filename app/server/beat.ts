@@ -1,5 +1,6 @@
 /** Короткие вести со страниц: пришёл гость, метка ссылки, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
-import { browserOf, isBot, kindOf } from "./device.ts";
+import { DAY, dateOf, dayFrom, dayOf } from "../day.ts";
+import { browserOf, isBot, type Kind, kindOf } from "./device.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
 import { pulse } from "./pulse.ts";
@@ -23,13 +24,30 @@ const PAGES: Record<string, string> = {
 };
 const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "телефон" };
 
-/** false: такое не принимаем */
-export function hear(x: unknown, agent: string, ip: string) {
+/** Разные гости без номеров: браузер сам помнит дату прошлого захода и называет её. Сегодняшняя: уже посчитан.
+ *  was: дата, «бывал» (заходил, когда дат ещё не помнили) или пусто, если у нас впервые.
+ *  В ответ сегодняшняя дата и сколько миллисекунд она продлится: часам телевизора верить нельзя */
+export function visit(who: "guest" | "pult", was: string, kind: Kind, now = Date.now()) {
+  const day = dayOf(now);
+  const today = dateOf(day);
+  if (was !== today) {
+    pulse.count(who === "guest" ? `guest:${kind}` : "pult");
+    if (who === "guest" && !was) pulse.count(`fresh:${kind}`);
+  }
+  return `${today} ${day + DAY - now}`;
+}
+
+/** false: такое не принимаем. Строка: это ответ странице */
+export function hear(x: unknown, agent: string, ip: string): boolean | string {
   if (typeof x !== "object" || x === null || isBot(agent)) return false;
-  const { come, tour, of, fail, at, page, tag } = x as Record<string, unknown>;
-  const kind = kindOf(agent);
-  if (come === 1) pulse.count(`land:${kind}`);
-  else if (typeof tag === "string") {
+  const { here, was, touch, tour, of, fail, at, page, tag } = x as Record<string, unknown>;
+  const kind = kindOf(agent, "", touch === true);
+  if (here !== undefined) {
+    if (here !== "guest" && here !== "pult") return false;
+    if (typeof was !== "string" || (was && was !== "бывал" && dayFrom(was) === null)) return false;
+    return visit(here, was, kind);
+  }
+  if (typeof tag === "string") {
     const name = tags.admit(tag);
     if (!name) return false;
     pulse.tally(`tag:come:${name}`);
@@ -57,7 +75,9 @@ export async function beat(req: Request, ip: string) {
   const text = await req.text().catch(() => "");
   if (text.length > HEAVY) return answer(413);
   try {
-    return answer(hear(JSON.parse(text), req.headers.get("user-agent") ?? "", ip) ? 204 : 400);
+    const said = hear(JSON.parse(text), req.headers.get("user-agent") ?? "", ip);
+    if (typeof said === "string") return new Response(said, { headers: { "Cache-Control": "no-store" } });
+    return answer(said ? 204 : 400);
   } catch {
     return answer(400);
   }

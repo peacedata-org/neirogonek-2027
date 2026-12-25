@@ -1,7 +1,7 @@
 /** Числа страницы хозяина за срок: любые сутки, 7 или 30 дней. Что творится прямо сейчас, добавляет admin.ts */
 import { DAY, dateOf, dayFrom, dayOf, HOUR } from "../day.ts";
 import type { AdminData, Lines, Named } from "../shared.ts";
-import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
+import { KEEP, LISTENED, type Pulse, type Row, SPAN, WATCHED } from "./pulse.ts";
 import type { Tags } from "./tags.ts";
 
 const KINDS = ["tv", "pc", "phone"] as const;
@@ -66,17 +66,67 @@ export function period(
   /** Самые первые сутки начали считать не с утра: с какого часа. Часов уже нет: не знаем, null */
   const first = pulse.first();
   const start = (day: number) => (day === first ? (hourly(day)[0]?.at ?? null) : day);
+  const each = (key: string) => KINDS.map((k) => `${key}:${k}`);
+  const landed = each("land").reduce((s, key) => s + total(key), 0);
+
+  /** Гостей и просмотры по суткам считаем не с первого дня. Раньше были вкладки лендинга и вечера, открытые в эти сутки */
+  const turn = pulse.first("guest:");
+  const stale = (end: number) => (turn === null ? landed > 0 : end <= turn);
+  /** С какого часа суток turn пошёл новый счёт. Часов уже нет: не знаем, null */
+  const turned = () => hourly(turn!).find((r) => r.name.startsWith("guest:"))?.at ?? null;
+  const people = (): AdminData["people"] => {
+    // 7 и 30 дней: одного гостя в разные дни не узнать, поэтому не сумма, а среднее за полные сутки
+    const known = starts.filter((t) => single || (alive.has(t) && t >= (turn ?? 0)));
+    const full = known.filter((t) => t > (turn ?? 0) && t < now - DAY);
+    const days = single ? null : full.length ? full : known;
+    const among = days && new Set(days);
+    const mean = (keys: string[]) => {
+      const sum = daily.reduce((s, r) => s + (keys.includes(r.name) && (!among || among.has(r.at)) ? r.sum : 0), 0);
+      return sum / Math.max(1, days?.length ?? 1);
+    };
+    const begun = each("seen:1").reduce((s, key) => s + total(key), 0);
+    const reached = (n: number) => each(`seen:${n}`).reduce((s, key) => s + total(key), 0) * 2 >= begun;
+    return {
+      stale: stale(to),
+      since: turn !== null && turn >= from && turn < to && turned() !== turn ? { day: turn, at: turned() } : null,
+      days: days?.length ?? 1,
+      guests: mean(each("guest")),
+      kinds: { tv: mean(["guest:tv"]), pc: mean(["guest:pc"]), phone: mean(["guest:phone"]) },
+      fresh: each("fresh").reduce((s, key) => s + total(key), 0),
+      watched: mean(each("seen:1")),
+      back: mean(each("back")),
+      stayed: mean(each("seen:5")),
+      pults: mean(["pult"]),
+      half: begun ? WATCHED.reduce((last, n) => (reached(n) ? n : last), 1) : 0,
+    };
+  };
+  /** Час или сутки до нового счёта: не ноль, а пропуск */
+  const later = (line: Lines) => {
+    const edge = turn === null ? null : ((single && turn === from ? turned() : turn) ?? turn);
+    return line.map((v, i) => (edge !== null && starts[i]! < edge ? null : v));
+  };
+
   /** Сравнивать есть с чем, только когда и те, и другие сутки кончились */
   const compare = (): AdminData["before"] => {
     const was = past ? pulse.read(SPAN.day, from - DAY, "", from) : [];
     const sum = (...keys: string[]) => was.reduce((s, r) => s + (keys.includes(r.name) ? r.sum : 0), 0);
     if (!was.length) return null;
+    const old = stale(from);
     return {
-      landed: sum(...KINDS.map((k) => `land:${k}`)),
-      opened: sum(...KINDS.map((k) => `way:open:${k}`)),
-      on: sum(...KINDS.map((k) => `way:on:${k}`)),
+      landed: sum(...each("land")),
+      opened: sum(...each("way:open")),
+      on: sum(...each("way:on")),
       minutes: sum("minutes"),
-      partial: start(from - DAY) !== from - DAY,
+      // Счёт с тех пор сменился: сравнивать гостей не с чем
+      people: old
+        ? null
+        : {
+            guests: sum(...each("guest")),
+            watched: sum(...each("seen:1")),
+            stayed: sum(...each("seen:5")),
+            pults: sum("pult"),
+          },
+      partial: start(from - DAY) !== from - DAY || (turn === from - DAY && turned() !== turn),
     };
   };
 
@@ -97,14 +147,17 @@ export function period(
     before: compare(),
     step,
     starts,
-    land: bars(...KINDS.map((k) => `land:${k}`)),
-    opened: bars(...KINDS.map((k) => `way:open:${k}`)),
+    people: people(),
+    guests: later(bars(...each("guest"))),
+    stayed: later(bars(...each("seen:5"))),
+    land: bars(...each("land")),
+    opened: bars(...each("way:open")),
     peak: peak("rooms"),
     crowd: most("rooms"),
     evenings: most("evenings"),
     refused: total("full"),
     refusedDemo: total("full:demo"),
-    landed: KINDS.reduce((s, k) => s + total(`land:${k}`), 0),
+    landed,
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
     minutes: total("minutes"),
     songs: [...new Set([...played.keys(), ...ordered.keys()])].map((id) => ({

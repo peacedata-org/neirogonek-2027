@@ -28,6 +28,8 @@ export class Shelves implements Store, Shelf, LinkShelf {
         first INTEGER, last INTEGER, version TEXT) WITHOUT ROWID;
       -- Метка вечера лежит отдельно: прежние таблицы не меняются, и прежний код с этой базой тоже работает
       CREATE TABLE IF NOT EXISTS pulse_tags (id TEXT PRIMARY KEY, tag TEXT) WITHOUT ROWID;
+      -- И минуты последних суток тоже: по ним видно вечера, к которым вернулись на другой день
+      CREATE TABLE IF NOT EXISTS pulse_today (id TEXT PRIMARY KEY, day INTEGER, today INTEGER) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS pulse_links (tag TEXT PRIMARY KEY, name TEXT, at INTEGER) WITHOUT ROWID;`);
     const { page_size: page } = this.db.query<{ page_size: number }, []>("PRAGMA page_size").get()!;
     this.db.exec(`PRAGMA max_page_count = ${Math.ceil(this.size.hard / page)}`);
@@ -47,9 +49,11 @@ export class Shelves implements Store, Shelf, LinkShelf {
       for (const r of rows) cell.run(r.span, r.at, r.name, r.sum, r.n, r.max);
       const mark = this.db.query("INSERT OR REPLACE INTO pulse_marks VALUES (?, ?, ?, ?, ?, ?)");
       const tag = this.db.query("INSERT OR REPLACE INTO pulse_tags VALUES (?, ?)");
+      const today = this.db.query("INSERT OR REPLACE INTO pulse_today VALUES (?, ?, ?)");
       for (const m of marks) {
         mark.run(m.id, m.at, m.seen, m.kind, m.steps, m.minutes);
         if (m.tag) tag.run(m.id, m.tag);
+        if (m.day) today.run(m.id, m.day, m.today ?? 0);
       }
     })();
     if (this.clock() - this.swept > HOUR) this.sweep();
@@ -60,7 +64,8 @@ export class Shelves implements Store, Shelf, LinkShelf {
     const old = this.db.query("DELETE FROM pulse_cells WHERE span = ? AND at < ?");
     for (const span of [SPAN.minute, SPAN.hour, SPAN.day]) old.run(span, now - KEEP[span]);
     this.db.query("DELETE FROM pulse_marks WHERE seen < ?").run(now - MARKS);
-    this.db.exec("DELETE FROM pulse_tags WHERE id NOT IN (SELECT id FROM pulse_marks)");
+    for (const table of ["pulse_tags", "pulse_today"])
+      this.db.exec(`DELETE FROM ${table} WHERE id NOT IN (SELECT id FROM pulse_marks)`);
     this.db.query("DELETE FROM pulse_log WHERE last < ?").run(now - LOGS.days * DAY);
     this.db
       .query("DELETE FROM pulse_log WHERE key NOT IN (SELECT key FROM pulse_log ORDER BY last DESC LIMIT ?)")
@@ -78,7 +83,8 @@ export class Shelves implements Store, Shelf, LinkShelf {
   mark(id: string) {
     return this.db
       .query<Mark, [string]>(
-        "SELECT m.*, t.tag FROM pulse_marks m LEFT JOIN pulse_tags t ON t.id = m.id WHERE m.id = ?",
+        `SELECT m.*, t.tag, d.day, d.today FROM pulse_marks m LEFT JOIN pulse_tags t ON t.id = m.id
+        LEFT JOIN pulse_today d ON d.id = m.id WHERE m.id = ?`,
       )
       .get(id);
   }
@@ -89,11 +95,13 @@ export class Shelves implements Store, Shelf, LinkShelf {
       )
       .all(span, from, to, prefix, `${prefix}\u{10ffff}`);
   }
-  first() {
+  first(prefix = "") {
     return (
       this.db
-        .query<{ at: number | null }, [number]>("SELECT min(at) AS at FROM pulse_cells WHERE span = ?")
-        .get(SPAN.day)?.at ?? null
+        .query<{ at: number }, [number, string, string]>(
+          "SELECT at FROM pulse_cells WHERE span = ? AND name >= ? AND name < ? ORDER BY at LIMIT 1",
+        )
+        .get(SPAN.day, prefix, `${prefix}\u{10ffff}`)?.at ?? null
     );
   }
 

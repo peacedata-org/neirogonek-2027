@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { same, ticket, valid } from "../server/admin.ts";
-import { hear } from "../server/beat.ts";
+import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
 import { signs, type Vitals } from "../server/health.ts";
 import { clean, Journal } from "../server/journal.ts";
@@ -30,8 +30,10 @@ function shelf() {
     mark: (id: string) => marks.get(id) ?? null,
     read: (span: number, from: number, prefix = "", to = Infinity) =>
       rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
-    first: () =>
-      rows.filter((r) => r.span === SPAN.day).reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
+    first: (prefix = "") =>
+      rows
+        .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
+        .reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
   };
 }
 const sum = (p: Pulse, name: string, span: 0 | 1 | 2 = SPAN.day) =>
@@ -86,6 +88,31 @@ describe("счётчики", () => {
     p.step(ROOM, "open", "tv");
     for (let i = 0; i < 31; i++) p.listened(ROOM);
     expect([sum(p, "way:5:tv"), sum(p, "way:30:tv"), sum(p, "way:60:tv"), sum(p, "minutes")]).toEqual([1, 1, 0, 31]);
+  });
+
+  it("телевизор вернулся на другой день: он снова в счёте, а новым вечером не стал", () => {
+    let now = Date.UTC(2026, 11, 31, 20); // 23:00
+    const base = shelf();
+    let p = new Pulse(() => now);
+    p.open(base);
+    const watch = (minutes: number) => {
+      for (let i = 0; i < minutes; i++, now += MINUTE) p.listened(ROOM);
+    };
+    const days = (name: string) => p.read(SPAN.day, 0, name).map((r) => r.sum);
+    p.step(ROOM, "open", "tv");
+    watch(3);
+    p.flush();
+    // Выкладка посреди вечера: те же сутки второй раз не считаем
+    p = new Pulse(() => now);
+    p.open(base);
+    watch(4);
+    expect([days("seen:1:tv"), days("seen:5:tv"), days("back:tv")]).toEqual([[1], [1], []]);
+    now = Date.UTC(2027, 0, 1, 2, 59); // 5:59, новогодние сутки ещё идут
+    watch(1);
+    expect(days("seen:1:tv")).toEqual([1]);
+    watch(5); // а это уже 6:00
+    expect([days("seen:1:tv"), days("seen:5:tv"), days("back:tv")]).toEqual([[1, 1], [1, 1], [1]]);
+    expect(days("way:open:tv")).toEqual([1]);
   });
 
   it("база не пишется: числа ждут в памяти и доходят потом, ошибок наружу нет", () => {
@@ -251,21 +278,53 @@ describe("вести со страниц", () => {
     ]);
   });
   it("принимает только знакомое", () => {
-    expect(hear({ come: 1 }, PC, "1")).toBe(true);
     expect(hear({ tour: "quit", at: 5, of: 28 }, PC, "1")).toBe(true);
     for (const x of [
       null,
       5,
       {},
-      { come: 2 },
+      { come: 1 },
+      { here: "guest" },
+      { here: "все", was: "" },
+      { here: "guest", was: "вчера" },
+      { here: "guest", was: "2026-02-31" },
       { tour: "x", of: 5 },
       { tour: "quit", of: 5 },
       { tour: "start", of: 1e9 },
       { fail: "x", page: "constructor" },
     ])
       expect(hear(x, PC, "1")).toBe(false);
-    expect(hear({ come: 1 }, "Googlebot/2.1", "1")).toBe(false);
-    expect(hear({ come: 1 }, PC.replace("Chrome", "HeadlessChrome"), "1")).toBe(false);
+    expect(hear({ here: "guest", was: "" }, "Googlebot/2.1", "1")).toBe(false);
+    expect(hear({ here: "guest", was: "" }, PC.replace("Chrome", "HeadlessChrome"), "1")).toBe(false);
+    expect(hear({ here: "guest", was: "" }, PC, "1")).toMatch(/^\d{4}-\d\d-\d\d \d+$/);
+  });
+  it("один гость за сутки один раз, впервые только однажды", () => {
+    // 5:59 и 6:00 по Москве далёкого дня: в общем счётчике больше никого нет
+    const at = Date.UTC(2030, 0, 1, 2, 59);
+    const [guests, fresh, pults] = ["guest:pc", "fresh:pc", "pult"].map((x) => () => sum(pulse, x)) as [
+      () => number,
+      () => number,
+      () => number,
+    ];
+    const was = [guests(), fresh(), pults()];
+    const plus = () => [guests() - was[0]!, fresh() - was[1]!, pults() - was[2]!];
+    expect(visit("guest", "", "pc", at)).toBe(`2029-12-31 ${MINUTE}`);
+    expect(plus()).toEqual([1, 1, 0]);
+    visit("guest", "2029-12-31", "pc", at);
+    expect(plus()).toEqual([1, 1, 0]);
+    expect(visit("guest", "2029-12-31", "pc", at + MINUTE)).toBe(`2030-01-01 ${DAY}`);
+    expect(plus()).toEqual([2, 1, 0]);
+    visit("guest", "бывал", "pc", at); // заходил, когда дат ещё не помнили
+    visit("pult", "", "phone", at);
+    visit("pult", "2029-12-31", "phone", at);
+    expect(plus()).toEqual([3, 1, 1]);
+  });
+  it("планшет узнаём по экрану, телевизор с ним не путаем", () => {
+    const TAB = "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36";
+    const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15";
+    expect([TAB, IPAD].map((x) => kindOf(x, "", true))).toEqual(["phone", "phone"]);
+    expect([TAB, IPAD].map((x) => kindOf(x))).toEqual(["tv", "pc"]);
+    expect([TV, PC].map((x) => kindOf(x, "", true))).toEqual(["tv", "pc"]);
   });
 });
 

@@ -3,6 +3,7 @@ import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } fro
 import { mountAid } from "./aid.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, HEART, icon, playFace } from "./dom.ts";
+import { visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN, LEGENDS } from "./legend.ts";
 import { paths } from "./paths.ts";
@@ -18,6 +19,8 @@ import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
 import { TILES } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
+
+visit("guest");
 
 type Tab = "up" | "all" | "hist";
 let S: View | null = null;
@@ -855,6 +858,7 @@ let aired = false;
 function show(p: View) {
   const old = S;
   S = p;
+  if (!solo) visit("pult"); // на /m пульт в том же телефоне, что и эфир
   setZone(p.zone);
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
