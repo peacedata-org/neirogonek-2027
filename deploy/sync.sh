@@ -64,8 +64,8 @@ if [ -n "$(git tag --points-at origin/main 'v*')" ] && [ "$(cd "$stage/tools/pla
 else
   deploy/push.sh
 fi
-# Слова песен приложение читает при запуске, а при прежнем коде контейнер не меняется: приехали новые, перезапускаем
-fresh() { echo "up=\$(docker inspect -f '{{.State.StartedAt}}' $1) && [ -n \"\$(find '$2/karaoke' -name '*.json' -newerct \"\$up\" -print -quit)\" ] && docker restart $1 >/dev/null && echo '   Новые слова песен, перезапустил'"; }
+# Слова песен и версии клипов приложение читает при запуске, а при прежнем коде контейнер не меняется: приехали новые, перезапускаем
+fresh() { echo "up=\$(docker inspect -f '{{.State.StartedAt}}' $1) && [ -n \"\$(find '$2/karaoke' '$2/clips' -name '*.*' -newerct \"\$up\" -print -quit)\" ] && docker restart $1 >/dev/null && echo '   Новые слова или клипы, перезапустил'"; }
 ssh neirogonek "$(fresh neirogonek-app-1 "${far#*:}")" || true
 
 echo "4. Код дома"

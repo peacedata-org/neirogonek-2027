@@ -30,7 +30,12 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const clips: string[] = [];
-  page.on("request", (r) => r.url().includes("/clip/") && clips.push(r.url().split("/clip/")[1]!));
+  const bare: string[] = [];
+  page.on("request", (r) => {
+    const [, clip, v] = /\/clip\/([^?]+)(\?v=[\w-]+)?$/.exec(r.url()) ?? [];
+    if (clip) clips.push(clip);
+    if (clip && !v && clip !== "opener") bare.push(clip);
+  });
   // Обрываем связь сами: живой сокет Playwright в offline не рвёт
   let cut = false;
   const views: View[] = [];
@@ -146,6 +151,7 @@ try {
     now.next.map((s) => s.title),
     views.slice(-4).map((v) => [v.n, v.song.title]),
   ]);
+  check("в адресе каждого клипа версия файла", !bare.length, bare);
   check("ошибок на странице нет", !errors.length, errors);
   phone.close();
 } finally {

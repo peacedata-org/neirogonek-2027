@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import type { Line, Song } from "../shared.ts";
 import { explain, Fail, type Kind } from "./errors.ts";
-import { readJson, writeJson } from "./files.ts";
+import { readJson, version, writeJson } from "./files.ts";
 import { fixKeyframes } from "./keyframes.ts";
 import { gainOf, loudness } from "./songs.ts";
 import { run } from "./spawn.ts";
@@ -305,6 +305,7 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
     shift: 0,
     words: lines.length > 0,
     gain: gainOf(await loudness(file, signal, long ? 600 : undefined)),
+    v: version(file),
   };
   signal.throwIfAborted();
   writeJson(`${folder}/song.json`, song);

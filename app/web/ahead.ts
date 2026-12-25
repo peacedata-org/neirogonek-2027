@@ -15,6 +15,14 @@ let rest = 0;
 /** Эти клипы в запас не влезли, пойдут из сети */
 const huge = new Set<string>();
 
+/** Версии файлов с сервера. Клип заменили: адрес другой, и старая копия из памяти браузера не встретится с новыми словами */
+const versions: Record<string, string> = {};
+export function note(list: ({ clip: string; v?: string } | null | undefined)[]) {
+  for (const x of list) if (x && x.v) versions[x.clip] = x.v;
+}
+export const address = (clip: string, path = `/clip/${clip}`) =>
+  versions[clip] ? `${path}?v=${versions[clip]}` : path;
+
 export const ready = (clip: string): Ready | undefined => kept.get(clip);
 
 export async function lyrics(song: Song): Promise<Line[]> {
@@ -46,7 +54,7 @@ async function fetchClip(song: Song, playing: string[]) {
   const stop = new AbortController();
   busy = { clip, stop };
   try {
-    const r = await fetch(`/clip/${clip}`, { signal: stop.signal });
+    const r = await fetch(address(clip), { signal: stop.signal });
     if (!r.ok) throw new Error(String(r.status));
     let size = Number(r.headers.get("content-length"));
     kept.forEach((x, k) => playing.includes(k) || (size += x.size));

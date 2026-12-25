@@ -1,6 +1,6 @@
 /** Запись к полуночи и голос Аркадия на телевизоре заранее. Каждый телевизор качает в своё случайное время, чтобы не прийти к серверу всем вместе. */
 import { type Eve, type Plan, type Rec } from "../../server/parts/midnight-plan.ts";
-import { reserve } from "../ahead.ts";
+import { address, reserve } from "../ahead.ts";
 
 const MINUTE = 60_000;
 /** Кончить закачку хотим за это время до начала */
@@ -44,7 +44,7 @@ export function makeStore(calm: () => boolean) {
     if (blob && blob.size === rec.size && asked === rec.id) keep(rec, blob);
   }
   async function load(rec: Rec) {
-    const r = await fetch(`/clip/${rec.id}`);
+    const r = await fetch(address(rec.id));
     const blob = r.ok ? await r.blob() : null;
     if (!blob || blob.size !== rec.size) throw new Error("запись пришла не целиком");
     if (asked !== rec.id) return;

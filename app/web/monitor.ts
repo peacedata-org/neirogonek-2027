@@ -1,6 +1,8 @@
 /** Монитор за спиной Аркадия, пока главное видео занято отрывком из вопроса: песня идёт дальше.
  *  Второе видео есть лишь эти секунды и всегда немое. Не тянет телевизор два клипа сразу: на мониторе заставка.
  *  Немой отрывок звук песни не перебивает: её ведёт отдельный источник звука */
+import { address } from "./ahead.ts";
+
 type Song = { clip: string };
 type Playing = HTMLVideoElement & { getVideoPlaybackQuality?: () => VideoPlaybackQuality };
 
@@ -128,7 +130,7 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
       if (!sings) {
         sings = true;
         base = Math.floor(small && small.readyState > 0 ? small.currentTime : from);
-        sound.src = `/tune/${clip}/${base}`; // не сам клип: он отнял бы у отрывка единственный видеодекодер
+        sound.src = address(clip, `/tune/${clip}/${base}`); // не сам клип: он отнял бы у отрывка единственный видеодекодер
         sound.volume = 0.02;
       }
       if (sound.paused && !sound.ended && !sound.error) sound.play().catch(() => {});

@@ -73,14 +73,19 @@ export function chorus(lines: Line[]): [Line, Line] | null {
   return best;
 }
 
-/** scene: отрывок из фильма, если он лежит в data/clips */
-export function makeQuiz(songs: Song[], words: Map<string, Line[]>, scene = (_film: string) => false): Quiz {
+/** scene: версия отрывка из фильма, если он лежит в data/clips */
+export function makeQuiz(
+  songs: Song[],
+  words: Map<string, Line[]>,
+  scene = (_film: string): string | null => null,
+): Quiz {
   const named = (s: Song) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
   const media = (s: Song, at: number, mute = false): Media => ({
     clip: s.clip,
     at: Math.max(0, at),
     gain: s.gain,
     mute,
+    v: s.v,
   });
   /** Узнаваемое место песни */
   const best = (s: Song) => {
@@ -151,7 +156,8 @@ export function makeQuiz(songs: Song[], words: Map<string, Line[]>, scene = (_fi
   ];
   const reviews = riddles("Угадайте покупку", REVIEWS);
   const movies = riddles("Угадайте фильм", MOVIES).map((q): Question => {
-    return scene(q.answer) ? { ...q, open: { clip: sceneId(q.answer), at: 0, gain: 1, mute: false } } : q;
+    const v = scene(q.answer);
+    return v ? { ...q, open: { clip: sceneId(q.answer), at: 0, gain: 1, mute: false, v } } : q;
   });
   const art = ART.map(({ file, text, answer, note }): Question => {
     return {

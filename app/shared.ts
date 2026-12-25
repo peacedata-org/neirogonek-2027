@@ -17,6 +17,8 @@ export type Song = Brief & {
   shift: number;
   words: boolean;
   gain: number;
+  /** Версия файла клипа, часть его адреса */
+  v?: string;
   /** Вместо клипа неподвижная картинка */
   still?: boolean;
   /** Под что песня подходит: язык и настроения */
@@ -35,7 +37,7 @@ export type Tuning = {
   adult: { count: number; on: boolean };
 };
 /** Отрывок клипа для вопроса */
-export type Media = { clip: string; at: number; gain: number; mute: boolean };
+export type Media = { clip: string; at: number; gain: number; mute: boolean; v?: string };
 export type Game = {
   name: GameName;
   kind: string;
@@ -133,7 +135,7 @@ export type Own = { id: string; text: string };
 export type View = State & {
   type: "state";
   /** moved: на сколько секунд гости сдвинули слова этой песни, это часть shift */
-  song: Brief & Pick<Song, "clip" | "gain" | "words" | "shift"> & { moved: number };
+  song: Brief & Pick<Song, "clip" | "v" | "gain" | "words" | "shift"> & { moved: number };
   next: View["song"][];
   up: string[];
   hist: [id: string, time: string][];

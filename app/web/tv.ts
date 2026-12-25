@@ -4,7 +4,7 @@ import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
-import { forget, lyrics, ready, stock } from "./ahead.ts";
+import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
 import { PANEL, TILES } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -377,7 +377,7 @@ video.onerror = () => {
       if (cue !== was) return;
       if (S && video.src.startsWith("blob:")) {
         forget(playing);
-        video.src = `/clip/${playing}`;
+        video.src = address(playing);
       } else video.load();
       video.currentTime = at;
       run();
@@ -429,12 +429,13 @@ let leaving = false;
 let fresh = false;
 /** Клип, который сейчас стоит в видео */
 let playing = "";
-const address = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? `/clip/${clip}`;
+/** Из запаса, а если его нет, из сети */
+const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(clip);
 function open(clip: string) {
   playing = clip;
-  video.src = address(clip);
+  video.src = urlOf(clip);
 }
-const monitor = makeMonitor(video, address, source());
+const monitor = makeMonitor(video, urlOf, source());
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
 function drawMonitor(p: View) {
@@ -859,6 +860,8 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  const film = p.midnight && p.midnight.rec;
+  note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;

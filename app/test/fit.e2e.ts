@@ -18,10 +18,18 @@ const full = existsSync(`${real}/clips`) && existsSync(`${real}/karaoke`);
 
 /** Песен нет: хватит названий, на которые ссылаются рубрики */
 const bare = [...new Set([...OFFICIAL, ...BROKEN, ...REBUS].map(([title]) => title))].map((title): Song => ({
-  ...{ id: title, artist: "Исполнитель с длинным именем", title, year: null, group: null, must: false },
-  ...{ clip: "нет", shift: 0, words: false, gain: 1 },
+  id: title,
+  artist: "Исполнитель с длинным именем",
+  title,
+  year: null,
+  group: null,
+  must: false,
+  clip: "нет",
+  shift: 0,
+  words: false,
+  gain: 1,
 }));
-const quiz = full ? (await library(real)).quiz : makeQuiz(bare, new Map(), () => true);
+const quiz = full ? (await library(real)).quiz : makeQuiz(bare, new Map(), () => "1");
 
 type Card = { game: ReturnType<typeof viewGame>; name: string };
 const cards: Card[] = [];

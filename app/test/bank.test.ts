@@ -6,7 +6,7 @@ import { Show } from "../server/show.ts";
 import type { GameName, Song, Tile } from "../shared.ts";
 
 const film = MOVIES[0]![0];
-const quiz = makeQuiz([], new Map(), (name) => name === film);
+const quiz = makeQuiz([], new Map(), (name) => (name === film ? "1" : null));
 
 /** Слова ответа, по которым его узнают: без коротких и без окончаний */
 const roots = (text: string) => (text.toLowerCase().match(/[а-яё]{4,}/g) ?? []).map((w) => w.slice(0, 5));

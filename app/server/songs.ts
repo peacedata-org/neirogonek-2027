@@ -3,7 +3,7 @@ import { ROOT } from "./root.ts";
 import { existsSync } from "node:fs";
 import type { Song } from "../shared.ts";
 import { fixKeyframes } from "./keyframes.ts";
-import { readJson, writeJson } from "./files.ts";
+import { readJson, version, writeJson } from "./files.ts";
 import type { Tags } from "./taste.ts";
 import { run } from "./spawn.ts";
 
@@ -116,6 +116,9 @@ export async function loadSongs(data: string): Promise<Song[]> {
     writeJson(`${data}/still.json`, still);
     writeJson(`${data}/keyframes.json`, fixed);
   }
-  for (const s of songs) s.still = still[s.clip];
+  for (const s of songs) {
+    s.still = still[s.clip];
+    s.v = version(`${data}/clips/${s.clip}.mp4`); // после починки: она меняет файл
+  }
   return songs;
 }
