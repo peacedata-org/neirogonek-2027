@@ -34,7 +34,8 @@ it("файл клипа заменили, и версия другая", () => {
   const short = version(file);
   utimesSync(file, 2000, 2000);
   expect(new Set([was, short, version(file)]).size).toBe(3);
-  expect(was).toMatch(/^[\w-]+$/);
+  // Ровно так пишет ETag Caddy 2.11, иначе он не узнает версию из адреса: наносекунды и размер в системе 36
+  expect(was).toBe(`${(1000n * 10n ** 9n).toString(36)}-${Buffer.byteLength("прежний клип").toString(36)}`);
   rmSync(dir, { recursive: true });
 });
 

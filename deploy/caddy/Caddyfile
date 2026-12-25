@@ -1,0 +1,56 @@
+(app) {
+	reverse_proxy 127.0.0.1:2028
+}
+
+neirogonek.dorblustudio.ru {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security max-age=31536000
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-Via
+	}
+
+	# Клипы эфира отдаёт сам Caddy, клипы гостей по ссылке знает только приложение.
+	# Две проверки в одном @clip не ставим: их порядок Caddy каждый запуск выбирает случайно, и номер клипа бывает ещё пустым
+	@clip path_regexp id ^/clip/([\w-]{11})$
+	handle @clip {
+		root * /clips
+		@ours file /{re.id.1}.mp4
+		handle @ours {
+			rewrite * /{re.id.1}.mp4
+			# Версия в адресе (version в app/server/files.ts) та же, что ETag у Caddy. Совпала: браузер хранит клип месяц.
+			# Не совпала: файл только что заменили, отдаём новый, но под старым адресом не закрепляем
+			@version query v=*
+			handle @version {
+				header Cache-Control "public, max-age=2592000"
+				request_header If-Match "\"{query.v}\""
+				intercept {
+					@other status 412
+					handle_response @other {
+						request_header -If-Match
+						header Cache-Control no-cache
+						file_server
+					}
+				}
+				file_server
+			}
+			handle {
+				header Cache-Control "public, max-age=86400"
+				file_server
+			}
+		}
+		handle {
+			import app
+		}
+	}
+	handle {
+		import app
+	}
+	handle_errors {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Аркадий вышел за мандаринами. Сейчас вернётся." {err.status_code}
+	}
+}

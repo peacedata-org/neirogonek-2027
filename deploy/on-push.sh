@@ -29,4 +29,4 @@ case $(TZ=Europe/Moscow date +%m-%d_%H) in
   exit
   ;;
 esac
-if deploy/sync.sh; then tell "Выложено на сервер и дома"; else tell "Не выложилось, смотри data/deploy.log"; fi
+if deploy/sync.sh; then tell "Выложено на сервер и дома"; else tell "Выложилось не всё, смотри data/deploy.log"; fi

@@ -67,6 +67,20 @@ fi
 # Слова песен и версии клипов приложение читает при запуске, а при прежнем коде контейнер не меняется: приехали новые, перезапускаем
 fresh() { echo "up=\$(docker inspect -f '{{.State.StartedAt}}' $1) && [ -n \"\$(find '$2/karaoke' '$2/clips' -name '*.*' -newerct \"\$up\" -print -quit)\" ] && docker restart $1 >/dev/null && echo '   Новые слова или клипы, перезапустил'"; }
 ssh neirogonek "$(fresh neirogonek-app-1 "${far#*:}")" || true
+# Клипы эфира отдаёт сам Caddy: через приложение в наплыв гостей пульт отвечал бы до секунды дольше.
+# Хранить клип месяц разрешает только Caddy и только если узнал и файл, и версию из адреса. У приложения сутки
+clip=$(STAGE=$stage bun -e '
+  const { version } = await import(`${process.env.STAGE}/app/server/files.ts`);
+  const [file] = (await Bun.file(`${process.env.SHOW_DATA}/server/files`).text()).split("\n");
+  console.log(`${file.slice(0, -4).replace("clips", "clip")}?v=${version(`${process.env.SHOW_DATA}/${file}`)}`);
+')
+bad=0
+if curl -fsSI --retry 5 --retry-delay 2 --retry-all-errors "https://neirogonek.dorblustudio.ru/$clip" | grep -qi "^cache-control:.*max-age=2592000"; then
+  echo "   Клипы отдаёт Caddy"
+else
+  bad=1
+  echo "   ПЛОХО: клипы отдаёт приложение, а не Caddy. Смотри @clip в deploy/caddy/Caddyfile, проверка: curl -I https://neirogonek.dorblustudio.ru/$clip"
+fi
 
 echo "4. Код дома"
 # Если образ не изменился, контейнер продолжает работать как был
@@ -79,7 +93,7 @@ curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --noproxy '*' -o /dev/nu
 echo "5. Реплики Аркадия"
 flock -u 9
 exec 8>"$near/server/.voice.lock"
-flock -n 8 || { echo "   Уже озвучиваются, новые допишем в следующий раз"; exit; }
+flock -n 8 || { echo "   Уже озвучиваются, новые допишем в следующий раз"; exit $bad; }
 docker compose -f deploy/home.yaml up -d voice stt 2>&1 | grep -iE "error|recreated" || true
 voice=http://127.0.0.1:2033
 if curl -fsS --retry 20 --retry-delay 3 --retry-all-errors --noproxy '*' "$voice/health" -o /dev/null 2>/dev/null; then
@@ -91,3 +105,4 @@ fi
 
 echo "6. Сверка копий"
 deploy/check.py "$near" || echo "   Есть файлы без целой копии, смотри выше"
+exit $bad
