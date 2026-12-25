@@ -1,5 +1,5 @@
 /** Короткие вести со страниц: пришёл гость, метка ссылки, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
-import { DAY, dateOf, dayFrom, dayOf } from "../day.ts";
+import { DAY, dateOf, dayFrom, dayOf, PLACE } from "../day.ts";
 import { browserOf, isBot, type Kind, kindOf } from "./device.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
@@ -24,16 +24,23 @@ const PAGES: Record<string, string> = {
 };
 const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "телефон" };
 
-/** Разные гости без номеров: браузер сам помнит дату прошлого захода и называет её. Сегодняшняя: уже посчитан.
- *  was: дата, «бывал» (заходил, когда дат ещё не помнили) или пусто, если у нас впервые.
+/** Разные гости без номеров: браузер сам помнит, когда был у нас и какое место занял, и называет это.
+ *  was: «дата место», просто дата или «бывал» (заходил, когда мест ещё не помнили) или пусто, если у нас впервые.
+ *  Гость за сутки один раз и на одном месте: сел выше, с прежнего места уходит. Поэтому смотрели + пульты + заглянули = гости.
  *  В ответ сегодняшняя дата и сколько миллисекунд она продлится: часам телевизора верить нельзя */
-export function visit(who: "guest" | "pult", was: string, kind: Kind, now = Date.now()) {
+export function visit(place: number, was: string, kind: Kind, now = Date.now()) {
   const day = dayOf(now);
   const today = dateOf(day);
-  if (was !== today) {
-    pulse.count(who === "guest" ? `guest:${kind}` : "pult");
-    if (who === "guest" && !was) pulse.count(`fresh:${kind}`);
+  const [date, seat] = was.split(" ");
+  const old = date === today && seat ? Number(seat) : -1;
+  if (old < 0) {
+    pulse.count(`who:guest:${kind}`);
+    if (!was) pulse.count("who:fresh");
   }
+  if (place === PLACE.pult && old < PLACE.pult) pulse.count("who:pult");
+  if (place >= PLACE.saw && old === PLACE.pult) pulse.count("who:pult", -1);
+  if (place >= PLACE.saw && old < PLACE.saw) pulse.count("who:saw");
+  if (place >= PLACE.stayed && old < PLACE.stayed) pulse.count("who:stayed");
   return `${today} ${day + DAY - now}`;
 }
 
@@ -43,9 +50,10 @@ export function hear(x: unknown, agent: string, ip: string): boolean | string {
   const { here, was, touch, tour, of, fail, at, page, tag } = x as Record<string, unknown>;
   const kind = kindOf(agent, "", touch === true);
   if (here !== undefined) {
-    if (here !== "guest" && here !== "pult") return false;
-    if (typeof was !== "string" || (was && was !== "бывал" && dayFrom(was) === null)) return false;
-    return visit(here, was, kind);
+    if (!Object.values(PLACE).some((x) => x === here) || typeof was !== "string") return false;
+    const [, date] = /^(\S+)( [0-3])?$/.exec(was) ?? [];
+    if (was && was !== "бывал" && (!date || dayFrom(date) === null)) return false;
+    return visit(here as number, was, kind);
   }
   if (typeof tag === "string") {
     const name = tags.admit(tag);

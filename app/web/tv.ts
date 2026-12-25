@@ -11,7 +11,7 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { visit } from "./visit.ts";
+import { visit, watching } from "./visit.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
@@ -25,7 +25,7 @@ import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
-visit("guest");
+visit();
 const tv = $("tv");
 const video = $<HTMLVideoElement>("v");
 let S: View | null = null;
@@ -1228,6 +1228,7 @@ const smsFree = () =>
   !eve.scene &&
   Date.now() > tillUntil;
 function second() {
+  watching(!!S && S.on && !S.paused);
   if (moment.on) return bubble.step(false);
   seconds++;
   tick();

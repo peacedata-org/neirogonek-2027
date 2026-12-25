@@ -271,6 +271,18 @@ header h1 {
   font-size: 26px;
   line-height: 1.2;
 }
+/* Гости = смотрели + пульты + заглянули */
+.sums .stat:nth-child(-n + 4) b::before {
+  color: var(--dim);
+  font-weight: 400;
+}
+.sums .stat:nth-child(2) b::before {
+  content: "= ";
+}
+.sums .stat:nth-child(3) b::before,
+.sums .stat:nth-child(4) b::before {
+  content: "+ ";
+}
 .stat.warn b {
   color: var(--warn);
 }
@@ -402,35 +414,9 @@ header h1 {
   display: grid;
   gap: 18px;
 }
-/* Что значат числа. Свёрнуто, чтобы на телефоне не отодвигать график */
 #count {
   color: var(--dim);
   font-size: 14px;
-}
-#what {
-  margin: -14px 0 0;
-  font-size: 15px;
-}
-#what dl {
-  margin: 4px 0 0;
-}
-#what dt {
-  font-weight: 700;
-}
-#what dd {
-  margin: 0 0 12px;
-}
-#what h3 {
-  margin: 4px 0 6px;
-}
-#what p {
-  margin-bottom: 20px;
-}
-#what ul {
-  display: grid;
-  gap: 8px;
-  padding-left: 18px;
-  list-style: disc;
 }
 .way {
   display: grid;
@@ -1084,12 +1070,6 @@ em {
   #since {
     flex-basis: 100%;
   }
-  #what > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 56px;
-    margin-bottom: 12px;
-  }
   #maker {
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     align-items: end;
@@ -1151,15 +1131,80 @@ em {
   }
 }
 /* СМС-чат */
-#sms h3 {
-  margin-top: 14px;
-}
 #sms .turn {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+  margin-bottom: 14px;
 }
-#sms .log p {
+.talks {
+  display: grid;
+  gap: 14px;
+}
+.talk {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.talk h3 {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--line);
+}
+.talk.air h3 {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.talk.refused h3 {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.talk h3 i {
+  font-style: normal;
+  font-weight: 400;
+}
+.talk ol {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-height: 380px;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+.talk .none {
+  padding: 14px;
+}
+.talk li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--card);
+}
+.talk.gone li {
+  opacity: 0.72;
+}
+.talk li b {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.talk li p {
+  grid-column: 1 / -1;
   overflow-wrap: anywhere;
+}
+.talk li small {
+  color: var(--dim);
+}
+@media (min-width: 900px) {
+  .talks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

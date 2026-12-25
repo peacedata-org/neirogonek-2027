@@ -318,7 +318,7 @@ export class Admin {
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },
       brain: { ...p.brain, awake: brain.awake },
-      sms: { ...this.world.sms.report(), ...p.sms },
+      sms: this.world.sms.report(),
       clip: { ...p.clip, queue: links.busy },
       saved: pulse.saved,
     };

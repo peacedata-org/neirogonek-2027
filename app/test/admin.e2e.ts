@@ -2,11 +2,10 @@
  *  Запуск: bun test/admin.e2e.ts flow, и так же look, days и bare, у них вторым словом папка для снимков. Можно рядом: порты с 2106 по 2109.
  *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, days: прошлые сутки, bare: почти пустая страница. Клипы из HOME_DATA */
 import { Database } from "bun:sqlite";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE } from "../day.ts";
-import { WATCHED } from "../server/pulse.ts";
 import type { AdminData } from "../shared.ts";
 
 const part = process.argv[2] ?? "flow";
@@ -100,8 +99,8 @@ function invent() {
       // Сначала считали вкладки, гостей начали двадцать дней назад в два часа дня
       if (at < turn) add(at, `land:${k}`, r(n));
       else {
-        add(at, `guest:${k}`, r(n));
-        add(at, `fresh:${k}`, r(n * 0.7));
+        add(at, `who:guest:${k}`, r(n));
+        add(at, "who:fresh", r(n * 0.7));
       }
     for (const [k, n] of [
       ["tv", 42],
@@ -112,11 +111,9 @@ function invent() {
         add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22][i]!)),
       );
     if (at >= turn) {
-      for (const [k, n] of Object.entries({ tv: 60, pc: 22, phone: 44 })) {
-        WATCHED.forEach((m, i) => add(at, `seen:${m}:${k}`, r(n * 0.88 ** i)));
-        add(at, `back:${k}`, r(n * 0.2));
-      }
-      add(at, "pult", r(150));
+      add(at, "who:saw", r(126));
+      add(at, "who:stayed", r(82));
+      add(at, "who:pult", r(150));
     }
     add(at, "minutes", r(3400));
     add(at, "ask", r(60));
@@ -171,6 +168,20 @@ function invent() {
         if (v) put.run(2, day, `tag:${s}:${tag}`, v, v, 1);
     }
   }
+  // СМС-чат: свежее, отходившее своё, убранное и не прошедшее
+  const texts = ["С Новым годом, мои хорошие!", "Мама, оливье без горошка это не оливье", "Привет Самаре от Тольятти"];
+  const line = (i: number, ago: number, why: string | null) => ({
+    id: `sms-${i}`,
+    name: ["Лена", "Дядя Коля", "Гость"][i % 3],
+    text: `${texts[i % 3]} ${i}`,
+    key: String(i),
+    at: Date.now() - ago,
+    why,
+  });
+  const list = Array.from({ length: 24 }, (_, i) =>
+    line(i, (24 - i) * 40 * MINUTE, i === 20 ? "убрано хозяином" : i % 6 === 3 ? "mean" : null),
+  );
+  writeFileSync(`${data}/sms.json`, JSON.stringify({ on: true, list }));
   const ids = (JSON.parse(readFileSync(`${import.meta.dir}/../../tools/playlist/playlist.json`, "utf8")) as unknown[])
     .length;
   return { db, put, now, ids };
@@ -514,7 +525,9 @@ async function maker(page: Page) {
       await new Promise((ok) => requestAnimationFrame(ok));
       for (const e of document.querySelectorAll("#desk button, #desk input, #desk select, .poster")) {
         const r = e.getBoundingClientRect();
-        if (!r.width || r.top < 0 || r.bottom > innerHeight) continue;
+        const list = e.closest(".talk ol")?.getBoundingClientRect(); // в окне чата своя прокрутка
+        if (!r.width || r.top < 0 || r.bottom > innerHeight || (list && (r.top < list.top || r.bottom > list.bottom)))
+          continue;
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (!top || !(e.contains(top) || top.contains(e))) bad.push(`${e.className || e.id || e.textContent}`);
       }
@@ -654,8 +667,8 @@ async function days() {
     [2, day(QUIET)],
   ] as const)
     for (const [name, n] of [
-      ["guest:phone", 2],
-      ["guest:pc", 1],
+      ["who:guest:phone", 2],
+      ["who:guest:pc", 1],
       ["way:open:tv", 1],
     ] as const)
       put.run(span, at, name, n, 1, 1);
@@ -676,7 +689,7 @@ async function days() {
       )
       .get(day(ago), name)!.n;
   const text = (x: number) => Math.round(x).toLocaleString("ru");
-  const came = (ago: number) => text(sum("guest:%", ago));
+  const came = (ago: number) => text(sum("who:guest:%", ago));
 
   const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
   const ask = async (span: string) =>
@@ -749,7 +762,7 @@ async function days() {
     const width = page.viewportSize()!.width;
     const bad = await page.evaluate(() => ({
       over: document.documentElement.scrollWidth - innerWidth,
-      small: [...document.querySelectorAll("#filter button, #filter input, #what > summary")].filter(
+      small: [...document.querySelectorAll("#filter button, #filter input")].filter(
         (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
       ).length,
       cut: [...document.querySelectorAll<HTMLElement>("#filter button, .stat, #since")]
@@ -800,11 +813,10 @@ async function days() {
         scope.includes("Отдали за сутки"),
     );
     check(
-      "у каждого раздела стоит дата, у СМС-чата написано, за что числа",
-      (await page
+      "у каждого раздела стоит дата",
+      await page
         .locator("#scope h2")
-        .evaluateAll((all) => all.every((h) => getComputedStyle(h, "::after").content.length > 4))) &&
-        (await page.locator("#sms .stat small").first().innerText()).startsWith("за "),
+        .evaluateAll((all) => all.every((h) => getComputedStyle(h, "::after").content.length > 4)),
     );
     await page.reload();
     await page.locator("#since h2").waitFor();
@@ -813,14 +825,20 @@ async function days() {
       (await title(page)) === `Вчера, ${long(day(1))}` && page.url().endsWith(`#${dateOf(day(1))}`),
     );
     await shot(page, "day-full-light");
-    await page.locator("#what > summary").click();
-    await page.waitForTimeout(2300);
-    check(
-      "пояснение раскрыто и обновление его не захлопнуло",
-      await page.getByText("Как узнаём разных гостей").isVisible(),
-    );
-    await shot(page, "what-light");
-    await page.locator("#what > summary").click();
+    const sums = async () => {
+      const [all, ...parts] = (await page.locator(".sums .stat b").allInnerTexts()).map((x) =>
+        Number(x.replace(/\D/g, "")),
+      );
+      const on = (await page.locator("#count").innerText()).match(/\d[\d\s]*(?= (телефон|компьютер|телевизор))/g)!;
+      const add = (list: number[]) => list.reduce((x, y) => x + y, 0);
+      return all! > 0 && all === add(parts.slice(0, 3)) && all === add(on.map((x) => Number(x.replace(/\D/g, ""))));
+    };
+    check("гости = смотрели + пульты + заглянули = телефоны + компьютеры + телевизоры", await sums());
+    await page.getByRole("button", { name: "7 дней" }).click();
+    await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
+    check("и в среднем за неделю тоже", await sums());
+    await page.getByRole("button", { name: "Вчера" }).click();
+    await on(page, day(1));
 
     // Листаем
     const [back, forth] = [page.locator("#back"), page.locator("#forth")];
@@ -892,8 +910,7 @@ async function days() {
     check(
       "сутки до нового счёта: прежние слова и пометка",
       (await guests.innerText()).includes("Пришли на лендинг") &&
-        (await page.locator("#count").innerText()).includes("по-старому") &&
-        !(await page.locator("#what").isVisible()),
+        (await page.locator("#count").innerText()).includes("по-старому"),
     );
     await shot(page, "day-stale-light");
     await page.goto(`${base}/admin#${dateOf(day(20))}`);
@@ -901,7 +918,7 @@ async function days() {
     check(
       "сутки, когда счёт сменился: написано, с какого часа",
       (await guests.innerText()).includes("Гости") &&
-        /Так считаем с \d+ \S+, 14:00/.test(await page.locator("#count").innerText()),
+        /Считаем с \d+ \S+, 14:00/.test(await page.locator("#count").innerText()),
     );
 
     // Дни, о которых знаем не всё
@@ -952,9 +969,6 @@ async function days() {
       await phone.locator("#back").tap();
       await on(phone, day(QUIET));
       await shot(phone, `day-quiet-${scheme}`);
-      await phone.locator("#what > summary").tap();
-      await shot(phone, `what-${scheme}`);
-      await phone.locator("#what > summary").tap();
       await phone.getByRole("button", { name: "30 дней" }).tap();
       await phone.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
       await shot(phone, `month-${scheme}`);
@@ -1090,11 +1104,23 @@ async function look() {
     sizes.length >= 4 && bytes < sizes[0]! * 2,
   );
   await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
-  check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Остались от 5 минут"));
+  check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Смотрели"));
   await wide.screenshot({ path: `${shots}/admin-hover.png` });
   await wide.locator("#peak .plot").focus();
   await wide.keyboard.press("ArrowLeft");
   check("и с клавиатуры", await wide.locator("#peak .tip").isVisible());
+  const box = (name: string) => wide.locator(`.talk.${name} li`);
+  const [air, gone, refused] = [await box("air").count(), await box("gone").count(), await box("refused").count()];
+  check(`чат: в эфире ${air}, ушли ${gone}, не прошли ${refused}`, air === 6 && gone === 14 && refused === 4);
+  check("видно, сколько ещё в эфире", /ещё \d+ (мин|ч)/.test(await box("air").first().innerText()));
+  await wide.locator(".card", { has: wide.locator("#sms") }).screenshot({ path: `${shots}/sms-light.png` });
+  const first = (await box("air").first().locator("p").innerText()).trim();
+  await box("air").first().getByRole("button", { name: "Убрать" }).click();
+  await wide.waitForFunction(() => document.querySelectorAll(".talk.air li").length === 5, null, { timeout: 4000 });
+  check(
+    "убрали: переехало в «Уже ушли»",
+    (await wide.locator(".talk.gone li", { hasText: first }).innerText()).includes("убрали вы"),
+  );
   await wide.locator("#q").fill("replaceall");
   await wide.waitForTimeout(700);
   check("поиск по журналу", (await wide.locator(".log li").count()) === 1);

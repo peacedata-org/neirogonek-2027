@@ -30,7 +30,9 @@ test("не прошло: причина видна, на экраны ничег
   const { x, news } = chat(async () => "mean");
   expect(await x.send("", "вы все плохие", "p1", "ip")).toMatchObject({ ok: false, refused: true });
   expect(news).toEqual([]);
-  expect(x.report().list[0]).toMatchObject({ name: "Гость", why: expect.stringContaining("недобро") });
+  const { air, gone, refused } = x.report();
+  expect([air.n, gone.n, refused.n]).toEqual([0, 0, 1]);
+  expect(refused.list[0]).toMatchObject({ name: "Гость", note: expect.stringContaining("недобро") });
 });
 
 test("модератор молчит: сообщение не выходит, и это не отказ", async () => {
@@ -69,6 +71,23 @@ test("экран получает последние, старое уходит"
   expect(x.air().list.at(-1)!.text).toBe(`привет номер ${ROUND + 4}`);
   clock.now += FRESH + 1;
   expect(x.air().list).toEqual([]);
+});
+
+test("хозяин видит, что ещё в эфире, а что уже нет", async () => {
+  const { x, clock } = chat();
+  const look = () => {
+    const r = x.report();
+    return [r.air.n, r.gone.n, r.gone.list[0]?.note];
+  };
+  for (let i = 0; i <= ROUND; i++) await x.send("", `привет номер ${i}`, `p${i}`, `ip${i}`);
+  expect(look()).toEqual([ROUND, 1, "вытеснили новые"]);
+  const last = x.report().air.list[0]!;
+  expect(last.text).toBe(`привет номер ${ROUND}`);
+  x.drop(last.id);
+  expect(look()).toEqual([ROUND, 1, "убрали вы"]); // место занял вытесненный
+  clock.now += FRESH;
+  expect(look()).toEqual([0, ROUND + 1, "убрали вы"]);
+  expect(x.report().gone.list[1]!.note).toBe("своё отходило");
 });
 
 test("хозяин убирает сообщение и выключает строку", async () => {

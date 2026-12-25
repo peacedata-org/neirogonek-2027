@@ -609,7 +609,7 @@ if (pocket) {
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
-visit("guest");
+visit();
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e) => {

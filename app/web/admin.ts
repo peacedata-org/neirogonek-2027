@@ -1,6 +1,6 @@
 /** Страница хозяина: сервер сам присылает изменившиеся числа, до раза в секунду. Скрытая вкладка связь закрывает. */
 import "./admin.css";
-import { DAY, dateOf, dayFrom, dayOf } from "../day.ts";
+import { DAY, dateOf, dayFrom, dayOf, MINUTE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
 import type { Entry } from "../server/journal.ts";
 import { GUIDE, TILES } from "../tiles.ts";
@@ -373,22 +373,11 @@ function drawSpan({ view, before, starts, now }: AdminData) {
 }
 
 /** Кто был. До нового счёта были только вкладки и открытые вечера: те сутки показываем прежними словами */
-function drawGuests(
-  d: AdminData,
-  spent: (n: number) => string,
-  both: (...notes: string[]) => string,
-  eve: (n: number | undefined) => string,
-) {
+function drawGuests(d: AdminData, both: (...notes: string[]) => string, eve: (n: number | undefined) => string) {
   const p = d.people;
   const was = d.before?.people ?? undefined;
   room("guests-plot", "#guests");
-  const refused = stat(
-    "Отказы «Студия полна»",
-    num(d.refused),
-    d.refusedDemo ? `и ${many(d.refusedDemo, "проба", "пробы", "проб")} на лендинге` : "",
-    d.refused ? "bad" : "",
-  );
-  $("what").hidden = p.stale;
+  const refused = d.refused ? [stat("Студия полна", num(d.refused), "не пустили", "bad")] : [];
   if (p.stale) {
     const [opened, began] = [0, 2].map((i) => d.ways.tv[i]! + d.ways.pc[i]! + d.ways.phone[i]!) as [number, number];
     put(
@@ -397,42 +386,26 @@ function drawGuests(
         stat("Пришли на лендинг", num(d.landed), eve(d.before?.landed) || "вкладки, не люди"),
         stat("Открыли эфир", num(opened), eve(d.before?.opened) || "новые вечера"),
         stat("Включили эфир", num(began), both(opened ? `${share(began, opened)} открывших` : "", eve(d.before?.on))),
-        refused,
+        ...refused,
       ),
     );
-    $("count").textContent =
-      "Тогда считали ещё по-старому: каждую вкладку лендинга и вечера, открытые в этот день. Разных гостей и тех, кто вернулся, не видно.";
+    $("count").textContent = "Тогда считали по-старому: вкладки и вечера, а не гостей.";
     return;
   }
   const mean = d.view.to - d.view.from > DAY;
-  const day = mean ? " за день" : "";
-  const term = `${(d.view.to - d.view.from) / DAY} дней`;
-  const back = Math.round(p.back);
   put(
     "guests-sum",
     stats(
-      stat(`Гости${day}`, num(p.guests), both(`впервые ${num(p.fresh)}${mean ? ` за ${term}` : ""}`, eve(was?.guests))),
-      stat(
-        `Смотрели${day}`,
-        num(p.watched),
-        both(
-          "от минуты",
-          back ? `${many(back, "вернулся", "вернулись", "вернулись")} с прошлых дней` : "",
-          eve(was?.watched),
-        ),
-      ),
-      stat(
-        `Остались${day}`,
-        num(p.stayed),
-        both(p.watched ? `от 5 минут, ${share(p.stayed, p.watched)} смотревших` : "от 5 минут", eve(was?.stayed)),
-      ),
-      stat(`Пульты${day}`, num(p.pults), both("разные телефоны", eve(was?.pults))),
-      stat("Половина смотрела", p.half ? `от ${spent(p.half)}` : "нет данных", `всего ${spent(d.minutes)}`),
-      refused,
+      stat(mean ? "Гости за день" : "Гости", num(p.guests), both(`впервые ${num(p.fresh)}`, eve(was?.guests))),
+      stat("Смотрели", num(p.watched), both(`${num(p.stayed)} от 5 минут`, eve(was?.watched))),
+      stat("Держали пульт", num(p.pults), eve(was?.pults)),
+      stat("Заглянули", num(p.looked), "эфир не включали"),
+      ...refused,
     ),
   );
+  $("guests-sum").firstElementChild!.classList.add("sums");
   const on = (["phone", "pc", "tv"] as const).flatMap((k) => {
-    const n = Math.round(p.kinds[k]);
+    const n = p.kinds[k];
     const words: Record<typeof k, [string, string, string]> = {
       phone: ["телефон", "телефона", "телефонов"],
       pc: ["компьютер", "компьютера", "компьютеров"],
@@ -441,14 +414,9 @@ function drawGuests(
     return n ? [many(n, ...words[k])] : [];
   });
   $("count").textContent = [
-    on.length ? `Гости: ${on.join(", ")}.` : "",
-    mean
-      ? `Это среднее за сутки${p.days > 1 ? `, взяли ${many(p.days, "полный день", "полных дня", "полных дней")}` : ""}.`
-      : "",
-    p.since
-      ? `Так считаем с ${date(p.since.day)}${p.since.at === null ? "" : `, ${clock(p.since.at)}`}, раньше были вкладки лендинга и открытые вечера.`
-      : "",
-    "Гость это браузер, а не человек. IP-адреса и клики в счёт не идут.",
+    on.length ? `${on.join(", ")}.` : "",
+    mean && p.days > 1 ? `В среднем за ${many(p.days, "полный день", "полных дня", "полных дней")}.` : "",
+    p.since ? `Считаем с ${date(p.since.day)}${p.since.at === null ? "" : `, ${clock(p.since.at)}`}.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -510,10 +478,10 @@ function draw(d: AdminData) {
 
   // Гости
   const spent = (n: number) => (n < 120 ? `${num(n)} мин` : `${num(n / 60)} ч`);
-  drawGuests(d, spent, both, eve);
+  drawGuests(d, both, eve);
   plotted("#guests", {
     ...x,
-    about: d.people.stale ? "Вкладки лендинга и открытые вечера по времени" : "Гости и вечера от пяти минут по времени",
+    about: d.people.stale ? "Вкладки лендинга и открытые вечера по времени" : "Гости и те, кто смотрел, по времени",
     kind: "bars",
     format: num,
     series: d.people.stale
@@ -523,7 +491,7 @@ function draw(d: AdminData) {
         ]
       : [
           { name: "Гости", color: BLUE, values: d.guests },
-          { name: "Остались от 5 минут", color: ORANGE, values: d.stayed },
+          { name: "Смотрели", color: ORANGE, values: d.watched },
         ],
   });
 
@@ -802,46 +770,60 @@ function keepOpen(id: string, ...list: HTMLElement[]) {
 
 // СМС-чат
 
-function drawSms({ sms: { on, sent, refused, list }, view }: AdminData) {
-  const [days, term] = [(view.to - view.from) / DAY, view.past ? `за ${date(view.from)}` : "сегодня"];
-  const note = days > 1 ? `за ${days} дней` : term;
+/** Три окна: сообщение переезжает из первого во второе, когда своё отходило */
+function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
   const key = (text: string, data: Record<string, string>) => {
     const b = make("button", "quiet", text) as HTMLButtonElement;
     b.type = "button";
     for (const [k, v] of Object.entries(data)) b.setAttribute(`data-${k}`, v);
     return b;
   };
+  const left = (at: number) => {
+    const m = Math.max(1, Math.ceil((at + till - now) / MINUTE));
+    return m > 90 ? `ещё ${Math.round(m / 60)} ч` : `ещё ${m} мин`;
+  };
+  const talk = (name: string, mood: string, { n, list }: typeof air, empty: string) =>
+    make(
+      "div",
+      `talk ${mood}`,
+      "",
+      make("h3", "", `${name} `, make("i", "", num(n))),
+      list.length
+        ? make(
+            "ol",
+            "",
+            "",
+            ...list.map((x) =>
+              make(
+                "li",
+                "",
+                "",
+                make("b", "", x.name),
+                make("p", "", x.text),
+                make("small", "", `${day(x.at)}${clock(x.at)}, ${mood === "air" ? left(x.at) : x.note}`),
+                ...(mood === "air" ? [key("Убрать", { drop: x.id })] : []),
+              ),
+            ),
+          )
+        : none(empty),
+    );
+  const day = (at: number) => (dayOf(at) === dayOf(now) ? "" : `${date(at)}, `);
   put(
     "sms",
-    ...(view.empty
-      ? []
-      : [stats(stat("Вышло в эфир", num(sent), note), stat("Не прошло модерацию", num(refused), note))]),
     make(
       "p",
       "turn",
-      on ? "Чат сейчас идёт у всех зрителей " : "Чат сейчас выключен у всех, сообщения не принимаются ",
+      on ? "Идёт у всех зрителей " : "Выключен у всех, на экранах пусто ",
       key(on ? "Выключить" : "Включить", { on: String(!on) }),
     ),
-    make("h3", "", "Последние сообщения"),
-    list.length
-      ? make(
-          "ol",
-          "log",
-          "",
-          ...list.map((x) =>
-            make(
-              "li",
-              x.why ? "warn" : "info",
-              "",
-              make("em", "", x.why ? "Не вышло" : "В эфире"),
-              make("span", "from", x.name),
-              x.why ? make("b") : key("Убрать", { drop: x.id }),
-              make("p", "", x.text),
-              make("small", "", [`${date(x.at)}, ${clock(x.at)}`, ...(x.why ? [x.why] : [])].join(" · ")),
-            ),
-          ),
-        )
-      : none("Пока никто не писал"),
+    make(
+      "div",
+      "talks",
+      "",
+      talk(on ? "В эфире" : "Ждут включения", "air", air, "Пока никто не написал"),
+      talk("Уже ушли", "gone", gone, "Пусто"),
+      talk("Не прошли модерацию", "refused", refused, "Пусто"),
+    ),
   );
 }
 $("sms").onclick = async (e) => {

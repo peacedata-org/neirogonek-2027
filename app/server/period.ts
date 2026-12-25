@@ -1,7 +1,7 @@
 /** Числа страницы хозяина за срок: любые сутки, 7 или 30 дней. Что творится прямо сейчас, добавляет admin.ts */
 import { DAY, dateOf, dayFrom, dayOf, HOUR } from "../day.ts";
 import type { AdminData, Lines, Named } from "../shared.ts";
-import { KEEP, LISTENED, type Pulse, type Row, SPAN, WATCHED } from "./pulse.ts";
+import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { Tags } from "./tags.ts";
 
 const KINDS = ["tv", "pc", "phone"] as const;
@@ -70,10 +70,10 @@ export function period(
   const landed = each("land").reduce((s, key) => s + total(key), 0);
 
   /** Гостей и просмотры по суткам считаем не с первого дня. Раньше были вкладки лендинга и вечера, открытые в эти сутки */
-  const turn = pulse.first("guest:");
+  const turn = pulse.first("who:");
   const stale = (end: number) => (turn === null ? landed > 0 : end <= turn);
   /** С какого часа суток turn пошёл новый счёт. Часов уже нет: не знаем, null */
-  const turned = () => hourly(turn!).find((r) => r.name.startsWith("guest:"))?.at ?? null;
+  const turned = () => hourly(turn!).find((r) => r.name.startsWith("who:"))?.at ?? null;
   const people = (): AdminData["people"] => {
     // 7 и 30 дней: одного гостя в разные дни не узнать, поэтому не сумма, а среднее за полные сутки
     const known = starts.filter((t) => single || (alive.has(t) && t >= (turn ?? 0)));
@@ -84,20 +84,21 @@ export function period(
       const sum = daily.reduce((s, r) => s + (keys.includes(r.name) && (!among || among.has(r.at)) ? r.sum : 0), 0);
       return sum / Math.max(1, days?.length ?? 1);
     };
-    const begun = each("seen:1").reduce((s, key) => s + total(key), 0);
-    const reached = (n: number) => each(`seen:${n}`).reduce((s, key) => s + total(key), 0) * 2 >= begun;
+    // Гости это сумма устройств, а «заглянули» остаток: сходится и после округления
+    const [tv, pc, phone] = KINDS.map((k) => Math.round(mean([`who:guest:${k}`]))) as [number, number, number];
+    const guests = tv + pc + phone;
+    const [watched, pults] = [Math.round(mean(["who:saw"])), Math.round(mean(["who:pult"]))];
     return {
       stale: stale(to),
       since: turn !== null && turn >= from && turn < to && turned() !== turn ? { day: turn, at: turned() } : null,
       days: days?.length ?? 1,
-      guests: mean(each("guest")),
-      kinds: { tv: mean(["guest:tv"]), pc: mean(["guest:pc"]), phone: mean(["guest:phone"]) },
-      fresh: each("fresh").reduce((s, key) => s + total(key), 0),
-      watched: mean(each("seen:1")),
-      back: mean(each("back")),
-      stayed: mean(each("seen:5")),
-      pults: mean(["pult"]),
-      half: begun ? WATCHED.reduce((last, n) => (reached(n) ? n : last), 1) : 0,
+      guests,
+      kinds: { tv, pc, phone },
+      fresh: Math.round(mean(["who:fresh"])),
+      watched,
+      stayed: Math.round(mean(["who:stayed"])),
+      pults,
+      looked: Math.max(0, guests - watched - pults),
     };
   };
   /** Час или сутки до нового счёта: не ноль, а пропуск */
@@ -121,10 +122,9 @@ export function period(
       people: old
         ? null
         : {
-            guests: sum(...each("guest")),
-            watched: sum(...each("seen:1")),
-            stayed: sum(...each("seen:5")),
-            pults: sum("pult"),
+            guests: sum(...each("who:guest")),
+            watched: sum("who:saw"),
+            pults: sum("who:pult"),
           },
       partial: start(from - DAY) !== from - DAY || (turn === from - DAY && turned() !== turn),
     };
@@ -148,8 +148,8 @@ export function period(
     step,
     starts,
     people: people(),
-    guests: later(bars(...each("guest"))),
-    stayed: later(bars(...each("seen:5"))),
+    guests: later(bars(...each("who:guest"))),
+    watched: later(bars("who:saw")),
     land: bars(...each("land")),
     opened: bars(...each("way:open")),
     peak: peak("rooms"),
@@ -203,7 +203,6 @@ export function period(
     voice: service("voice"),
     brain: service("brain"),
     clip: { ...service("clip"), why: down(top("clip:why:")) },
-    sms: { sent: total("sms"), refused: total("sms:no") },
   };
 }
 export type Period = ReturnType<typeof period>;

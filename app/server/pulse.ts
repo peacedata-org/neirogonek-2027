@@ -24,9 +24,6 @@ export type Mark = {
   steps: string;
   minutes: number;
   tag?: string;
-  /** Последние сутки, когда эфир шёл, и сколько минут именно в них */
-  day?: number;
-  today?: number;
 };
 /** Эти шаги считаем и по метке ссылки */
 const TAGGED = ["open", "on", "pair"];
@@ -44,9 +41,6 @@ export const shortRoom = (room: string) => createHash("sha256").update(`комн
 
 /** Сколько минут слушали */
 export const LISTENED = [5, 30, 60];
-/** До скольких минут вечер досмотрели за эти сутки. Лесенка вместо среднего: один телевизор,
- *  забытый на ночь, даёт 900 минут, и среднее врёт. По ней видно, до чего дошла половина */
-export const WATCHED = [1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360];
 const NAMES = 5000; // разных чисел за минуту: дальше кто-то балуется
 const guard =
   <A extends unknown[]>(work: (...a: A) => void) =>
@@ -151,19 +145,12 @@ export class Pulse {
     const steps = mark.steps.split(" ");
     if (steps.includes("open")) for (const x of steps) this.credit(mark, x);
   });
-  /** Ещё минуту слушали этот вечер. Каждые сутки, когда он шёл, считаем заново:
-   *  телевизор помнит свой вечер, и на другой день иначе его было бы не видно */
+  /** Ещё минуту слушали этот вечер */
   listened = guard((room: string) => {
     const mark = this.known(shortRoom(room));
     if (!mark) return;
     mark.minutes++;
-    const now = this.clock();
-    mark.seen = now; // эфир идёт сутками без обрывов: отпечаток не должен устареть
-    const day = dayOf(now);
-    if (mark.day !== day) Object.assign(mark, { day, today: 0 });
-    const today = (mark.today = (mark.today ?? 0) + 1);
-    if (WATCHED.includes(today)) this.count(`seen:${today}:${mark.kind}`);
-    if (today === 1 && dayOf(mark.at) < day) this.count(`back:${mark.kind}`);
+    mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
     this.count("minutes");
     this.dirty.add(mark.id);
     if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));

@@ -171,8 +171,10 @@ export type Progress = { type: "progress"; n: number; pos: number; dur: number }
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
 /** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
 export type Sms = { type: "sms"; on: boolean; list: { id: string; name: string; text: string }[] };
-/** Сообщение глазами хозяина. why: почему не вышло, null: в эфире */
-export type SmsLine = Sms["list"][number] & { at: number; why: string | null };
+/** Сообщение глазами хозяина. note: почему его уже нет на экранах */
+export type SmsLine = Sms["list"][number] & { at: number; note: string };
+/** Окно хозяина: сколько всего и последние */
+type SmsBox = { n: number; list: SmsLine[] };
 /** Подсказка к ответу Аркадия о самом приложении. Приходит только тому телефону, с которого спросили */
 export type Help = { type: "help"; id: string; title: string; text: string; show?: string };
 export type FromServer =
@@ -279,7 +281,7 @@ export type AdminData = {
     on: number;
     minutes: number;
     /** null: накануне считали ещё по-старому */
-    people: { guests: number; watched: number; stayed: number; pults: number } | null;
+    people: { guests: number; watched: number; pults: number } | null;
     partial: boolean;
   } | null;
   /** Кто был в эти сутки. За 7 и 30 дней это среднее за сутки: разных гостей по дням не сложить */
@@ -290,22 +292,20 @@ export type AdminData = {
     since: { day: number; at: number | null } | null;
     /** За сколько суток среднее */
     days: number;
-    /** Разные браузеры и на чём они */
+    /** Разные браузеры. Это и сумма устройств, и сумма «смотрели», «пульты» и «заглянули» */
     guests: number;
     kinds: { tv: number; pc: number; phone: number };
-    /** Впервые у нас. Их складывать можно, поэтому это всегда сумма */
+    /** Впервые у нас */
     fresh: number;
-    /** Вечера, где эфир шёл в эти сутки хотя бы минуту, сколько из них открыты раньше, и от пяти минут */
+    /** Эфир шёл минуту и дольше, из них от пяти минут */
     watched: number;
-    back: number;
     stayed: number;
-    /** Разные телефоны, которые были пультом */
+    /** Управляли чужим экраном, а сами не смотрели */
     pults: number;
-    /** До скольких минут дошла половина вечеров */
-    half: number;
+    looked: number;
   };
   guests: Lines;
-  stayed: Lines;
+  watched: Lines;
   /** Длина столбика, мс, и начало каждого. Пусто: часов за эти сутки уже нет, остались итоги */
   step: number;
   starts: number[];
@@ -354,7 +354,8 @@ export type AdminData = {
   };
   voice: Service & { queue: number };
   brain: Service & { awake: boolean };
-  sms: { on: boolean; sent: number; refused: number; list: SmsLine[] };
+  /** Что в СМС-чате сейчас, что уже ушло и что не прошло. till: сколько сообщение живёт на экранах, мс */
+  sms: { on: boolean; till: number; air: SmsBox; gone: SmsBox; refused: SmsBox };
   clip: Service & { queue: number; why: Named[] };
   /** Когда числа последний раз ушли в базу */
   saved: number;

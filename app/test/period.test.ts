@@ -227,30 +227,31 @@ describe("гости и просмотры", () => {
     w.at("2026-12-25T10:00");
     w.p.count("land:pc", 8);
     w.at("2026-12-25T15:20");
-    w.p.count("guest:phone", 4);
-    w.p.count("fresh:phone", 3);
+    w.p.count("who:guest:phone", 4);
+    w.p.count("who:fresh", 3);
     w.at("2026-12-26T12:00");
-    w.p.count("guest:phone", 30);
-    w.p.count("guest:tv", 10);
-    w.p.count("fresh:phone", 20);
-    w.p.count("pult", 6);
-    for (const [n, x] of Object.entries({ 1: 10, 2: 9, 3: 8, 5: 6, 7: 5, 10: 4, 15: 1 })) w.p.count(`seen:${n}:tv`, x);
-    w.p.count("back:tv", 2);
+    w.p.count("who:guest:phone", 30);
+    w.p.count("who:guest:tv", 10);
+    w.p.count("who:fresh", 20);
+    w.p.count("who:pult", 7);
+    w.p.count("who:pult", -1); // взял пульт, а потом сам сел смотреть
+    w.p.count("who:saw", 10);
+    w.p.count("who:stayed", 6);
     w.at("2026-12-27T12:00");
-    w.p.count("guest:phone", 20);
-    w.p.count("fresh:phone", 5);
-    w.p.count("seen:1:pc", 4);
+    w.p.count("who:guest:phone", 21);
+    w.p.count("who:fresh", 5);
+    w.p.count("who:saw", 5);
     w.at("2026-12-28T12:00");
-    w.p.count("guest:phone", 1);
+    w.p.count("who:guest:phone", 1);
     return w;
   }
 
-  it("сутки: гости, вернувшиеся, от пяти минут, до скольких дошла половина", () => {
+  it("сутки: гости это смотрели, пульты и заглянули", () => {
     const d = three().look("2026-12-26");
     expect(d.people).toMatchObject({ stale: false, since: null, days: 1, guests: 40, fresh: 20 });
     expect(d.people.kinds).toEqual({ tv: 10, pc: 0, phone: 30 });
-    expect(d.people).toMatchObject({ watched: 10, back: 2, stayed: 6, pults: 6, half: 7 });
-    expect([d.guests[6], d.stayed[6], d.guests[0]]).toEqual([40, 6, null]);
+    expect(d.people).toMatchObject({ watched: 10, stayed: 6, pults: 6, looked: 24 });
+    expect([d.guests[6], d.watched[6], d.guests[0]]).toEqual([40, 10, null]);
   });
 
   it("сутки до нового счёта: прежние числа, ложных нулей нет", () => {
@@ -264,21 +265,22 @@ describe("гости и просмотры", () => {
     expect(d.people).toMatchObject({ stale: false, guests: 4, since: { at: msk("2026-12-25T15:00") } });
     expect([d.guests[4], d.guests[9]]).toEqual([null, 4]);
     expect(three().look("2026-12-26").before).toMatchObject({ people: { guests: 4 }, partial: true });
-    expect(three().look("2026-12-27").before).toMatchObject({ people: { guests: 40, stayed: 6 }, partial: false });
+    expect(three().look("2026-12-27").before).toMatchObject({ people: { guests: 40, watched: 10 }, partial: false });
   });
 
-  it("7 дней: среднее за полные сутки, складываем только тех, кто впервые", () => {
+  it("7 дней: среднее за полные сутки, и оно тоже сходится", () => {
     const { people, guests } = three().look("week");
     // 26-го и 27-го. 25-е неполное, 28-е ещё идёт
-    expect(people).toMatchObject({ days: 2, guests: 30, watched: 7, stayed: 3, pults: 3, fresh: 28 });
+    expect(people).toMatchObject({ days: 2, kinds: { tv: 5, pc: 0, phone: 26 }, fresh: 13 });
+    expect(people).toMatchObject({ guests: 31, watched: 8, pults: 3, looked: 20 });
     expect(people.since?.day).toBe(msk("2026-12-25T06:00"));
-    expect(guests).toEqual([null, null, null, 4, 40, 20, 1]);
+    expect(guests).toEqual([null, null, null, 4, 40, 21, 1]);
   });
 
   it("полных суток ещё нет: берём то, что есть. Пустая база это нули нового счёта", () => {
     const w = world("2026-12-25T12:00");
-    expect(w.look("day").people).toMatchObject({ stale: false, since: null, guests: 0, half: 0 });
-    w.p.count("guest:pc", 6);
+    expect(w.look("day").people).toMatchObject({ stale: false, since: null, guests: 0, looked: 0 });
+    w.p.count("who:guest:pc", 6);
     expect(w.look("week").people).toMatchObject({ days: 1, guests: 6 });
   });
 });

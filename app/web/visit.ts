@@ -1,7 +1,10 @@
-/** Разные гости за сутки без номеров и cookie. Браузер сам помнит дату прошлого захода и называет её серверу.
- *  Сервер видит: сегодня уже был, был раньше или впервые. Кто именно, не знает. Стоит одну посылку на открытие страницы */
+/** Разные гости за сутки без номеров и cookie. Браузер сам помнит, когда был у нас и кем: «дата место минуты», и называет это серверу.
+ *  Место одно, самое высокое за сутки, поэтому числа сходятся: гости = смотрели + пульты + заглянули.
+ *  Стоит одну посылку на открытие страницы и две за весь эфир */
+import { PLACE } from "../day.ts";
 import { robot, touch } from "./tag.ts";
 
+const KEY = "here";
 /** Был тут раньше, чем мы начали помнить даты: что-то из нашего в памяти уже лежит. Смотрим, пока страница своего не записала */
 const known = (() => {
   try {
@@ -10,42 +13,92 @@ const known = (() => {
     return false;
   }
 })();
-const KEY = { guest: "here", pult: "here-pult" };
-const told: string[] = [];
+/** Память закрыта: помним, пока открыта страница */
+let mine = "";
+function recall() {
+  let x = mine;
+  try {
+    x = localStorage.getItem(KEY) ?? mine;
+  } catch {
+    // закрыта
+  }
+  const [date = "", place, minutes] = x.split(" ");
+  return { date, place: Number(place ?? -1), minutes: Number(minutes ?? 0) };
+}
+function keep(date: string, place: number, minutes: number) {
+  mine = `${date} ${place} ${minutes}`;
+  try {
+    localStorage.setItem(KEY, mine);
+  } catch {
+    // закрыта
+  }
+}
 
-export function visit(who: keyof typeof KEY) {
-  // Эфир на лендинге и на /m это та же страница, а не второй гость
-  if (robot || top !== self || told.indexOf(who) >= 0) return;
-  told.push(who);
-  const tell = async () => {
-    let was = "";
-    try {
-      was = localStorage.getItem(KEY[who]) ?? "";
-    } catch {
-      // памяти нет: каждый раз как новый
-    }
-    const body = JSON.stringify({ here: who, was: was || (known ? "бывал" : ""), touch });
-    const said = await fetch("/beat", { method: "POST", body, keepalive: true })
-      .then((r) => (r.ok ? r.text() : ""))
-      .catch(() => "");
-    const [, today, left] = /^(\S+) (\d+)$/.exec(said) ?? [];
-    if (!today) return;
-    try {
-      localStorage.setItem(KEY[who], today);
-    } catch {
-      // запомнить негде
-    }
-    setTimeout(next, Number(left));
+/** Сегодняшняя дата и когда она кончится: говорит сервер, часам телевизора верить нельзя */
+let today = "";
+let over = 0;
+const ended = () => !!today && Date.now() >= over;
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Кто эта страница сама по себе. Эфир в рамке лендинга или /m не отдельный гость, он говорит только о минутах */
+let role: number | null = null;
+
+async function tell(place: number, minutes = 0) {
+  if (ended()) today = "";
+  const was = recall();
+  if (was.date && was.date === today && was.place >= place) return;
+  const old = was.date ? `${was.date}${was.place < 0 ? "" : ` ${was.place}`}` : known ? "бывал" : "";
+  const said = await fetch("/beat", {
+    method: "POST",
+    body: JSON.stringify({ here: place, was: old, touch }),
+    keepalive: true,
+  })
+    .then((r) => (r.ok ? r.text() : ""))
+    .catch(() => "");
+  const [, date, left] = /^(\S+) (\d+)$/.exec(said) ?? [];
+  if (!date) return;
+  today = date;
+  over = Date.now() + Number(left);
+  const now = recall();
+  const same = now.date === date;
+  keep(date, same ? Math.max(now.place, place) : place, same ? now.minutes : minutes);
+  clearTimeout(timer);
+  if (role !== null) timer = setTimeout(next, Number(left));
+}
+/** Сутки сменились, а страница открыта. Сама по себе она не гость: ждём, пока её тронут или откроют снова */
+function next() {
+  const signs = ["pointerdown", "keydown", "visibilitychange"];
+  const come = () => {
+    if (document.hidden) return;
+    for (const x of signs) document.removeEventListener(x, come, true);
+    say(role!);
   };
-  /** Сутки сменились, а страница открыта. Сама по себе она не гость: ждём, пока её тронут или откроют снова */
-  const next = () => {
-    const signs = ["pointerdown", "keydown", "visibilitychange"];
-    const come = () => {
-      if (document.hidden) return;
-      for (const x of signs) document.removeEventListener(x, come, true);
-      void tell();
-    };
-    for (const x of signs) document.addEventListener(x, come, true);
-  };
-  void tell();
+  for (const x of signs) document.addEventListener(x, come, true);
+}
+/** По очереди: вторая посылка должна знать, что ответили на первую */
+let line = Promise.resolve();
+const say = (place: number, minutes?: number) => void (line = line.then(() => tell(place, minutes)));
+
+/** Страницу открыли, или телефон стал пультом */
+export function visit(place: number = PLACE.looked) {
+  if (robot || top !== self || (role !== null && role >= place)) return;
+  role = place;
+  say(place);
+}
+
+let watched = 0;
+let last = 0;
+/** Зовут раз в секунду. on: эфир идёт, не на паузе. Скрытой странице браузер даёт часы раз в минуту, поэтому меряем, а не считаем */
+export function watching(on: boolean) {
+  if (robot) return;
+  const now = Date.now();
+  if (on && last) watched += Math.max(0, Math.min(now - last, 70_000));
+  last = on ? now : 0;
+  if (watched < 60_000) return;
+  watched -= 60_000;
+  const was = recall();
+  const fresh = ended();
+  const minutes = fresh ? 1 : was.minutes + 1;
+  const place = minutes >= 5 ? PLACE.stayed : PLACE.saw;
+  if (!fresh && was.date) keep(was.date, was.place, minutes);
+  if (fresh || was.place < place) say(place, minutes);
 }

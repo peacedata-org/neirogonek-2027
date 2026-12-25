@@ -4,7 +4,7 @@ import { arrows, telly } from "./arrows.ts";
 import { $, all } from "./dom.ts";
 import { visit } from "./visit.ts";
 
-visit("guest");
+visit();
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const articles = [...all("article")];
 const title = (a: HTMLElement) => a.querySelector("h3")!.firstChild!.textContent!;

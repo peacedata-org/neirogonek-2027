@@ -1,11 +1,10 @@
 /** СМС-чат: один на всех, кто смотрит клипы. */
-import type { FromServer, Sms, SmsLine } from "../shared.ts";
+import type { AdminData, FromServer, Sms, SmsLine } from "../shared.ts";
 import { readFileSync } from "node:fs";
 import { writeJson } from "./files.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
 import { type Judge, LATER, NAME, NOBODY, quick, TEXT, tidy, type Why, WHY } from "./moderator.ts";
-import { pulse } from "./pulse.ts";
 
 const HOUR = 3600_000;
 /** Столько часов сообщение ходит по экранам, и столько штук помнит каждый экран */
@@ -14,7 +13,8 @@ export const ROUND = 40;
 const KEEP = 3 * 24 * HOUR;
 const SHELF = 500;
 
-type Kept = SmsLine & { key: string };
+type Kept = Sms["list"][number] & { at: number; why: string | null; key: string };
+const DROPPED = "убрано хозяином";
 export type Answer = Extract<FromServer, { type: "sent" }>;
 
 export class SmsChat {
@@ -96,7 +96,6 @@ export class SmsChat {
     if (!this.on) return later("off");
     if (why === "ok" && same()) return refuse("again");
     const ok = why === "ok";
-    pulse.count(ok ? "sms" : "sms:no");
     this.list.push({ id: crypto.randomUUID(), name, text, key, at: this.now(), why: why === "ok" ? null : why });
     if (this.list.length > SHELF) this.list.shift();
     if (!ok) {
@@ -109,25 +108,38 @@ export class SmsChat {
 
   // Хозяину
 
-  /** Последние сообщения, новые сверху */
-  report() {
-    const list = this.list.slice(-40).reverse();
+  /** Три окна, новые сверху: что на экранах сейчас, что уже ушло и что не пропустил модератор */
+  report(): AdminData["sms"] {
+    const now = this.now();
+    const fresh = (x: Kept) => x.why === null && now - x.at < FRESH;
+    const air = new Set(this.list.filter(fresh).slice(-ROUND));
+    const passed = (x: Kept) => x.why === null || x.why === DROPPED;
+    const show = (list: Kept[], note: (x: Kept) => string) => ({
+      n: list.length,
+      list: list
+        .slice(-ROUND)
+        .reverse()
+        .map((x): SmsLine => ({ id: x.id, name: x.name, text: x.text, at: x.at, note: note(x) })),
+    });
     return {
       on: this.on,
-      list: list.map(({ id, name, text, at, why }) => ({
-        id,
-        name,
-        text,
-        at,
-        why: why && why in WHY ? WHY[why as Why] : why,
-      })),
+      till: FRESH,
+      air: show([...air], () => ""),
+      gone: show(
+        this.list.filter((x) => passed(x) && !air.has(x)),
+        (x) => (x.why ? "убрали вы" : fresh(x) ? "вытеснили новые" : "своё отходило"),
+      ),
+      refused: show(
+        this.list.filter((x) => !passed(x)),
+        (x) => (x.why! in WHY ? WHY[x.why as Why] : x.why!),
+      ),
     };
   }
   /** Убрать с экранов. Уже едущее исчезнет сразу */
   drop(id: string) {
     const x = this.list.find((x) => x.id === id && x.why === null);
     if (!x) return;
-    x.why = "убрано хозяином";
+    x.why = DROPPED;
     this.changed();
   }
   turn(on: boolean) {

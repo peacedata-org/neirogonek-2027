@@ -12,3 +12,6 @@ export function dayFrom(date: string) {
   const at = /^\d{4}-\d\d-\d\d$/.test(date) ? Date.parse(`${date}T06:00:00+03:00`) : NaN;
   return !Number.isNaN(at) && dateOf(at) === date ? at : null; // 31 февраля браузеры понимают по-разному
 }
+
+/** Кем браузер был в эти сутки. Место одно, самое высокое: заглянул, держал пульт, смотрел от минуты, смотрел от пяти */
+export const PLACE = { looked: 0, pult: 1, saw: 2, stayed: 3 } as const;
