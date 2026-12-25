@@ -1351,6 +1351,11 @@ body {
 .film #game.answer #ask {
   margin-top: 0.3rem;
 }
+.film #game.icons.answer #ask {
+  margin-top: 0;
+  font-size: 3.4rem;
+  line-height: 1.2;
+}
 .film #game.wordy.answer #ask,
 .film #game.react #ask {
   display: none;

@@ -79,8 +79,9 @@ function put({ game: g }: Card) {
   const long = g.name === "own" && g.text.length > 90;
   const dense = (g.answer || "").length > 90 || (g.note || "").length > 215;
   const wordy = !g.big && g.text.length > 100;
+  const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
   const box = $("game");
-  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}`;
+  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}`;
   box.querySelector("header b")!.textContent = g.kind;
   box.querySelector("header span")!.textContent = "Оливье 1 : 1 Шуба";
   $("ask").textContent = g.text;

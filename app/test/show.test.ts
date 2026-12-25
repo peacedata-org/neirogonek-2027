@@ -321,7 +321,7 @@ describe("игра", () => {
   it("берёт припев, не повторяет вопросы и помнит недоигранное", () => {
     const s = play(0);
     const next = s.s.game!.list.find((q) => q.kind === "Продолжи песню")!;
-    expect([next.text.slice(0, 6), next.answer.slice(0, 5)]).toEqual(["припев", "ответ"]);
+    expect([next.text.slice(0, 6), next.answer.slice(0, 5)]).toEqual(["Припев", "ответ"]);
     const first = s.s.game!.list.map((q) => q.id);
     ready(s);
     if (s.s.game!.phase === "title") s.do({ a: "ok" });

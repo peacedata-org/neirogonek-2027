@@ -108,9 +108,12 @@ export function makeQuiz(songs: Song[], words: Map<string, Line[]>, scene = (_fi
     const pair = s.words && !NO_CONTINUE.includes(s.title) && chorus(words.get(s.clip) ?? []);
     if (!pair) return [];
     const kind = "Продолжи песню";
-    const text = `${pair[0].text.replace(/[\s,.:;–—-]+$/, "")}…`;
+    const line = (x: Line) => x.text.replace(/ [-–] /g, " — ").replace(/[\s,.:;–—-]+$/, "");
+    const text = `${line(pair[0]).replace(/^./, (c) => c.toUpperCase())}…`.replace(/([!?])…$/, "$1..");
     const at = pair[0].start + s.shift - 0.7;
-    return [{ id: `${kind}:${s.id}`, kind, text, big: true, answer: pair[1].text, note: named(s), open: media(s, at) }];
+    return [
+      { id: `${kind}:${s.id}`, kind, text, big: true, answer: line(pair[1]), note: named(s), open: media(s, at) },
+    ];
   });
   const silent = songs.flatMap((s): Question[] => {
     if (s.still) return [];
@@ -247,11 +250,14 @@ const HIT = [
   (a: string) => `${a}. Засчитано. Соперники делают вид, что тоже знали.`,
   (a: string) => `Верно, это ${a}. Я бы поаплодировал, но держу карточки.`,
 ];
+/** У каждой песни своя пара запасных реплик, иначе все битвы вечера звучат одинаково */
+const own = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0);
 /** Реплика об исходе: team = -1, если не угадал никто, 2, если угадали обе команды. */
 export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
   const q = g.list[g.i]!;
   const answer = (q.kind === "Продолжи песню" ? q.note! : q.answer).replace(/[.!?]+$/, "");
-  const text = q.react?.[team < 0 ? "none" : "hit"] ?? (team < 0 ? NONE : HIT)[g.i % NONE.length]!(answer);
+  const text =
+    q.react?.[team < 0 ? "none" : "hit"] ?? (team < 0 ? NONE : HIT)[(own(q.id) + g.i) % NONE.length]!(answer);
   if (team === 2) return `Угадали все, по очку обеим командам. ${text}`;
   return team === -1 ? text : `Очко команде «${TEAMS[team]}». ${text}`;
 }

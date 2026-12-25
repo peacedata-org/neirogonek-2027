@@ -1024,7 +1024,9 @@ function drawGame(g: Game | null) {
   const long = g.name === "own" && g.text.length > 90;
   // Пять исполнителей и ремикс в названии: под клипом столько крупно не поместить
   const dense = (g.answer || "").length > 90 || (g.note || "").length > 215;
-  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}`;
+  // Ребус под клип не ужимаем: из одних значков, с дивана мелкие не разобрать
+  const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
+  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Правила строчками, заставка с эмблемой
