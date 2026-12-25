@@ -68,5 +68,6 @@ export function grow(change: () => void) {
     parents.set(e, shift);
     e.animate([{ transform: `translate(${shift.x - up.x}px, ${shift.y - up.y}px)` }, { transform: "none" }], move);
   }
-  for (const e of all("#go, #full")) e.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], move);
+  for (const e of all("#go, #full, #pair"))
+    e.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], move);
 }

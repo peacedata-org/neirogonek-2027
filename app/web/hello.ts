@@ -14,6 +14,7 @@ import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
 import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
+import { pairing } from "./pair.ts";
 import { snowfall } from "./snowfall.ts";
 import { toons } from "./toons.ts";
 
@@ -276,13 +277,18 @@ function untease() {
   teaser.load();
 }
 const turn = drum($("go"));
+const pair = pairing(() => tv?.contentDocument?.querySelector(".qr")?.innerHTML ?? "");
 addEventListener("message", (e) => {
   if (e.origin !== location.origin) return;
   // Мест нет: на экране объявление, кнопка его не закрывает
   const press = e.data as { key?: unknown; code?: unknown } | null;
   if (press && typeof press === "object") return void hot(String(press.key), String(press.code));
-  if (tv && e.source === tv.contentWindow) document.body.classList.toggle("full", e.data === "full");
+  if (tv && e.source === tv.contentWindow) {
+    if (/^https?:/.test(String(e.data))) pair.link(String(e.data));
+    else document.body.classList.toggle("full", e.data === "full");
+  }
   if (!phone || e.source !== phone.contentWindow) return;
+  if (typeof e.data === "number") pair.phones(e.data);
   if (e.data === "sound") flip();
   if (e.data === "goes" || e.data === "stands") {
     const goes = e.data === "goes";
@@ -319,7 +325,7 @@ function hot(key: string, code: string) {
   return true;
 }
 addEventListener("keydown", (e: KeyboardEvent) => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
   // На кнопке пробел её нажимает, а в поле это просто пробел
   if ((e.target as Element).closest?.("input, textarea, button, a, summary")) {
     if (e.code !== "KeyF" || (e.target as Element).closest("input, textarea")) return;

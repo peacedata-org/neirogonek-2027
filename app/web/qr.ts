@@ -105,6 +105,10 @@ function code(url: string, look: Look, x0: number, y0: number, side: number) {
   return `<path fill="${dots}" d="${d}"/>${eyes}${inlay(mark, f(at[0]), f(at[1]), f(logo), f(logo))}`;
 }
 
+/** Один код на светлом поле, без открытки вокруг */
+export const plate = (url: string, look: Look) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 760" aria-hidden="true"><rect width="760" height="760" rx="52" fill="${LOOKS[look].field}"/>${code(url, look, 0, 0, 760)}</svg>`;
+
 const snow = (seed: number, n: number, color: string) => {
   let a = seed;
   const next = () => (a = (a * 16807) % 2147483647) / 2147483647;

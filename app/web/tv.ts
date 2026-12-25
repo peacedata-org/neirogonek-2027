@@ -797,6 +797,7 @@ let link = "";
 function drawLink(next: string) {
   if (next === link) return;
   link = next;
+  if (demo) parent.postMessage(link, location.origin); // лендинг рисует из него свой код
   const q = qrcode(0, "M");
   q.addData(link);
   q.make();
@@ -923,7 +924,7 @@ function show(p: View) {
     change();
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) video.currentTime = p.pos;
   run();
-  drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${room}`);
+  drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
   $("board").classList.toggle("on", tease || (studio && (!p.on || p.card !== null)));
   $("hello").classList.toggle("on", !p.on);

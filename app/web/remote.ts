@@ -29,8 +29,11 @@ let songs = new Map<string, Brief>();
 let tab: Tab = "up";
 
 // Код комнаты из QR запоминаем, чтобы пульт открывался и без него
-const demo = location.hash.startsWith("#demo-");
-const given = location.hash.slice(demo ? 6 : 1);
+/** Эфир для показа, который идёт на лендинге. Свой вечер телефон из-за него не забывает */
+const trial = location.hash.startsWith("#demo-");
+/** Пульт нарисован прямо на лендинге. Телефон, наведённый на код оттуда, это обычный пульт */
+const demo = trial && parent !== window;
+const given = location.hash.slice(trial ? 6 : 1);
 /** Весь вечер на одном телефоне: эфир сверху, пульт под ним. Всё, чем он отличается, лежит в phone.ts */
 const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
@@ -38,9 +41,11 @@ const hurry = solo && given === "play";
 if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
 let phone: Phone | undefined;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
-const before = demo || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
-if (given && !demo && !solo) localStorage.setItem("remote", given);
-history.replaceState(null, "", solo ? "/m" : "/remote");
+const before = trial || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
+if (given && !trial && !solo) localStorage.setItem("remote", given);
+/** Код комнаты уходит из адреса. У телефона на пробе остаётся: обновил страницу и вернулся туда же */
+const clean = () => history.replaceState(null, "", solo ? "/m" : "/remote");
+if (demo || !trial) clean();
 /** Свой вечер телефон запоминает, только когда эфир начался */
 const own = () =>
   localStorage.getItem("solo") ??
@@ -93,7 +98,10 @@ function drawAway(p: View, old: View | null) {
   const code = p.code
     ? ` Другой телевизор попросит код ${p.code.slice(0, 3)} ${p.code.slice(3)} и пароль ${p.pin}.`
     : "";
-  const text = `Откройте на нём ${location.host}/tv, и ${p.on ? "эфир продолжится" : "можно начинать"}.${code}`;
+  if (trial) put("away", 0, "Эфир на компьютере закрыт");
+  const text = trial
+    ? `Откройте там ${location.host} и нажмите «Продолжить эфир». А свой вечер начните на телевизоре: ${location.host}/tv.`
+    : `Откройте на нём ${location.host}/tv, и ${p.on ? "эфир продолжится" : "можно начинать"}.${code}`;
   if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
 }
 
@@ -276,6 +284,7 @@ function ask(text: string) {
 }
 /** Спросили, где что нажать: точный ответ и дорога к кнопке */
 const WAYS = demo ? LEGENDS : paths(solo);
+if (trial) for (const x of ["evening", "texting", "midnight"]) delete WAYS[x]; // у пробы этого нет
 const aid = mountAid(
   $("reply"),
   (x) => !!WAYS[x],
@@ -348,7 +357,8 @@ $("forget").onclick = async () => {
 // СМС-чат
 
 const answered = mountTexting((sms) => post({ sms }) || (lost(), false));
-if (demo) $("texts").hidden = $("smsOn").hidden = true; // на лендинге эфир для показа, в общую строку оттуда не пишут
+// На лендинге эфир для показа: в общую строку оттуда не пишут, кода и пароля у него нет
+if (trial) $("texts").hidden = $("smsOn").hidden = $("evening").hidden = true;
 
 // Настроение
 
@@ -754,7 +764,7 @@ const SHRINK = "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5";
 /** На паузе пульт заперт: случайное касание ничего не перелистнёт. Остаются «Продолжить» и громкость */
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
 function status(p: View) {
-  if (!$("away").hidden) return "Телевизор не подключён";
+  if (!$("away").hidden) return trial ? "Эфир закрыт" : "Телевизор не подключён";
   if (!p.on) return "Нажмите «Окей», чтобы начать";
   if (midnightOn(p)) return "Полночь, пульт отдыхает";
   if (p.mode === "tv") return "Эфир ждёт";
@@ -859,7 +869,7 @@ let aired = false;
 function show(p: View) {
   const old = S;
   S = p;
-  if (!solo) visit(PLACE.pult); // на /m пульт в том же телефоне, что и эфир
+  if (!solo && !trial) visit(PLACE.pult); // на /m пульт в том же телефоне, что и эфир, а пробы не считаем
   setZone(p.zone);
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
@@ -890,6 +900,8 @@ function show(p: View) {
     aired = true;
     parent.postMessage("on", location.origin);
   }
+  // Сколько настоящих телефонов подключилось к пробе: сам этот пульт не в счёт
+  if (demo && old?.remotes !== p.remotes) parent.postMessage(p.remotes - 1, location.origin);
   // Кнопка в шапке лендинга меняет надпись вместе с эфиром
   if (demo && p.on && (!old?.on || old.paused !== p.paused))
     parent.postMessage(p.paused ? "stands" : "goes", location.origin);
@@ -1253,6 +1265,7 @@ if (demo) {
 /** Телефон переходит в другой вечер */
 function enter(id: string) {
   localStorage.setItem(solo ? "solo" : "remote", id);
+  clean();
   location.reload();
 }
 for (const form of all("form.code")) {
@@ -1266,7 +1279,7 @@ for (const form of all("form.code")) {
     const x = await fetch("/evening", { method: "POST", body })
       .then((r) => r.json() as Promise<Entry>)
       .catch((): Entry => ({ room: null, say: "Нет связи" }));
-    if (x.room) return !S || S.on || !post({ move: x.room }) ? enter(x.room) : undefined;
+    if (x.room) return trial || !S || S.on || !post({ move: x.room }) ? enter(x.room) : undefined;
     pin!.value = "";
     note.textContent = `${x.say ?? ""}${x.minutes ? ` Осталось ждать: ${x.minutes} мин` : ""}`;
     if (x.voice) void new Audio(`/voice/${x.voice}`).play().catch(() => {});
@@ -1305,7 +1318,7 @@ async function start() {
     ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? "&demo" : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново

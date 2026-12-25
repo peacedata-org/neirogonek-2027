@@ -208,10 +208,10 @@ export class Rooms {
     const { facts = [], parts, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
-    // Пробам на лендинге код не нужен
-    const known = demo ? null : this.remember(id, ip);
+    // Пробам на лендинге код не нужен. Настоящий вечер пробой не назовёшь: свой код он не потеряет
+    const known = demo && !this.known.has(id) ? null : this.remember(id, ip);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
-    const watch = new Watch(id, !!demo);
+    const watch = new Watch(id, !known);
     return new Room(
       id,
       show,

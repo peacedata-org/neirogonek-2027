@@ -20,6 +20,95 @@ async function drag(page: Page, at: string, dx: number, dy: number) {
   const now = (await page.locator("#screen").boundingBox())!;
   return { dx: Math.round(now.x - was.x), dy: Math.round(now.y - was.y), ...now };
 }
+/** «Подключить пульт»: настоящий телефон читает код с экрана и ведёт эфир лендинга, а свой вечер не забывает */
+async function pairs(page: Page, name: string) {
+  const tv = page.frameLocator("#screen iframe");
+  const side = page.frameLocator("#phone iframe");
+  const window = page.locator("dialog.pairing");
+  const focused = () => page.evaluate(() => document.activeElement?.id);
+  const open = async () => {
+    await page.locator("#pair").click();
+    await window.locator(".code.on > svg").waitFor();
+  };
+  const row = await Promise.all(["#go", "#full", "#pair"].map(async (at) => (await page.locator(at).boundingBox())!));
+  check(
+    `${name}: «Подключить пульт» в ряду с соседями`,
+    row.every((b) => b.y === row[0]!.y && b.height === 56),
+  );
+  for (const [how, shut] of [
+    ["крестик", () => window.getByLabel("Закрыть").click()],
+    ["Esc", () => page.keyboard.press("Escape")],
+    ["щелчок мимо", () => page.mouse.click(20, 450)],
+  ] as const) {
+    await open();
+    await shut();
+    check(`${name}: ${how} закрывает окно, фокус на кнопке`, !(await window.count()) && (await focused()) === "pair");
+  }
+  await open();
+  await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: `${shots}/hello-pair.png` });
+  const png = await window.locator(".plate").screenshot();
+  const zbar = Bun.spawnSync(["zbarimg", "-q", "--raw", "-"], { stdin: png });
+  const url = zbar.stdout.toString().trim();
+  check(`${name}: код читается: ${url.replace(/[\w-]{16}$/, "…")}`, /\/remote#demo-[\w-]{16}$/.test(url));
+  const time = () => tv.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime);
+  const t = await time();
+  await page.keyboard.press("f");
+  await page.waitForTimeout(500);
+  const still = await page.evaluate(() => !document.fullscreenElement);
+  check(`${name}: под окном эфир идёт, клавиши молчат`, (await time()) !== t && still);
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const mine = { remote: "мой-телевизор", solo: "мой-телефон", room: "мой-экран", taught: "1" };
+  await context.addInitScript((x) => sessionStorage.length || Object.assign(localStorage, x), mine);
+  const phone = await context.newPage();
+  phone.setDefaultTimeout(9000);
+  phone.on("pageerror", (e) => check(`телефон, ошибка: ${e.message}`, false));
+  await phone.goto(url);
+  await phone.locator("#screen").waitFor();
+  await window.getByText("Пульт подключён").waitFor();
+  await page.waitForTimeout(500);
+  const face = (at: string) => window.locator(at).evaluate((e) => getComputedStyle(e).opacity);
+  check(`${name}: вместо кода галочка`, (await face(".yes")) === "1" && (await face(".code")) === "0");
+  if (shots) await page.screenshot({ path: `${shots}/hello-paired.png` });
+  await window.waitFor({ state: "detached" });
+  check(`${name}: телефон подключился, окно сказало об этом и ушло`, (await focused()) === "pair");
+  await phone.waitForTimeout(600);
+  if (shots) await phone.screenshot({ path: `${shots}/hello-pair-phone.png` });
+
+  const frozen = tv.locator("#tv.off");
+  await phone.locator(".pad .ok").click();
+  await frozen.waitFor({ state: "attached" });
+  await page.waitForTimeout(900); // надпись на кнопке проворачивается
+  check(`${name}: пауза с телефона`, (await page.locator("#go").innerText()).trim() === "Включить эфир");
+  await side.locator(".pad .ok").click();
+  await frozen.waitFor({ state: "detached" });
+  await phone.locator(".pad .ok[data-face*=Пауза]").waitFor();
+  check(`${name}: пульт сбоку жив, телефон его видит`, true);
+  const song = (at: { locator: Page["locator"] }) => at.locator("#now b").innerText();
+  const was = await song(phone);
+  await phone.locator(".pad [data-a=right]").click();
+  await phone.waitForTimeout(300);
+  await phone.locator(".pad [data-a=right]").click();
+  await page.waitForTimeout(1500);
+  const now = await song(phone);
+  check(`${name}: «дальше» с телефона сменило песню`, now !== was && now === (await song(side)));
+  await phone.locator("#vol").fill("35");
+  await page.waitForTimeout(600);
+  check(`${name}: громкость с телефона`, (await side.locator("#vol").inputValue()) === "35");
+  const extra = phone.locator("#texts, #smsOn, #evening, #eve-remote, #eve-tile, #size");
+  const hidden = await extra.evaluateAll((all) => all.length === 6 && all.every((e) => (e as HTMLElement).hidden));
+  check(`${name}: чего у пробы нет, того нет и на телефоне`, hidden);
+  await phone.reload();
+  await phone.locator("#screen").waitFor();
+  check(`${name}: обновили телефон, он в том же эфире`, (await song(phone)) === (await song(side)));
+  const kept = await phone.evaluate(
+    (x) => Object.keys(x).every((k) => localStorage.getItem(k) === x[k as "room"]),
+    mine,
+  );
+  check(`${name}: свой вечер телефон не забыл`, kept);
+  await context.close();
+}
 /** Листаем сверху вниз: телевизор целиком на экране на каждом шаге и вверху */
 async function stays(page: Page) {
   return page.evaluate(async () => {
@@ -191,6 +280,7 @@ await Promise.all(
         (await says()) === "Эфир на паузу" && !(await tv.locator("#tv.off").count()),
       );
     }
+    await pairs(page, name);
     await remote.locator("#screen [data-a=menu]").click();
     await page.waitForTimeout(1200);
     check(`${name}: меню открылось`, (await tv.locator("#tv").getAttribute("data-m")) === "menu");
