@@ -12,9 +12,9 @@ const quiz = makeQuiz([], new Map(), (name) => name === film);
 const roots = (text: string) => (text.toLowerCase().match(/[а-яё]{4,}/g) ?? []).map((w) => w.slice(0, 5));
 
 describe("банк вопросов", () => {
-  it("фильмов 160, отзывов 80, рубрики битвы большие, повторов нет", () => {
+  it("фильмов 160, отзывов 80, в рубриках битвы по сотне, повторов нет", () => {
     expect([MOVIES.length, REVIEWS.length]).toEqual([160, 80]);
-    for (const list of [OFFICIAL, BROKEN, REBUS]) expect(list.length).toBeGreaterThanOrEqual(36);
+    for (const list of [OFFICIAL, BROKEN, REBUS]) expect(list.length).toBeGreaterThanOrEqual(100);
     for (const list of [MOVIES, REVIEWS, OFFICIAL, BROKEN, REBUS]) {
       expect(new Set(list.map(([answer]) => answer)).size).toBe(list.length);
       expect(new Set(list.map(([, text]) => text)).size).toBe(list.length);
