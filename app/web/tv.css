@@ -1225,7 +1225,7 @@ body {
 /* В игре с клипом он занимает доску, вопрос сжимается над ним, ответ под ним */
 [data-m="game"].film #clip {
   z-index: 4;
-  transform: translate(9.95rem, 13.9rem) scale(0.467);
+  transform: translate(9.95rem, 12.5rem) scale(0.467);
 }
 [data-m="game"] #clip {
   transition: none;
@@ -1243,13 +1243,37 @@ body {
   font-size: 1.75rem;
   line-height: 1.25;
 }
+/* Над клипом две строки вопроса, под ним ответ и шутка. Длинный вопрос к ответу уже прочитан: уступает место */
+[data-m="game"].film #game.answer,
+[data-m="game"].film #game.react {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4rem;
+}
+.film #game.answer p,
+.film #game.react p {
+  position: static;
+}
+.film #game.answer #ask {
+  margin-top: 0.3rem;
+}
+.film #game.wordy.answer #ask,
+.film #game.react #ask {
+  display: none;
+}
+.film #game.answer #ans,
+.film #game.react #note {
+  margin-top: auto;
+}
 .film #ans {
-  bottom: 5.9rem;
   font-size: 2.6rem;
 }
+.film #game.dense #ans {
+  font-size: 1.8rem;
+}
 .film #note {
-  bottom: 3.6rem;
-  font-size: 1.7rem;
+  font-size: 1.9rem;
+  line-height: 1.25;
 }
 [data-m="game"] #sub,
 [data-m="story"] #sub {
@@ -1739,8 +1763,10 @@ body {
   line-height: 1.25;
 }
 .film #game.react #note {
-  bottom: 4.2rem;
-  font-size: 2.1rem;
+  font-size: 2rem;
+}
+.film #game.react.dense #note {
+  font-size: 1.6rem;
 }
 /* Возврат на главную и выбор экрана, только до начала эфира */
 #ways {

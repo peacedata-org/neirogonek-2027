@@ -1,7 +1,8 @@
 /** Всё, из чего собирается эфир: песни, слова к ним и вопросы игр. */
+import { existsSync } from "node:fs";
 import type { Line } from "../shared.ts";
 import { readJson } from "./files.ts";
-import { makeQuiz } from "./game.ts";
+import { makeQuiz, sceneId } from "./game.ts";
 import { loadSongs, loadTags } from "./songs.ts";
 import { tagsOf } from "./taste.ts";
 
@@ -16,5 +17,5 @@ export async function library(data: string) {
   for (const s of songs) Object.assign(s, { tags: tagsOf(s, tags, words.get(s.clip)), adult: !!tags[s.id]?.adult });
   // Песни 18+ в игры не берём: играют и дети
   const calm = songs.filter((s) => !s.adult);
-  return { songs, quiz: makeQuiz(calm, words) };
+  return { songs, quiz: makeQuiz(calm, words, (film) => existsSync(`${data}/clips/${sceneId(film)}.mp4`)) };
 }

@@ -1,4 +1,5 @@
 /** Игры-викторины: вопрос на экране, команды совещаются, ведущий открывает ответ и отдаёт очко. */
+import { createHash } from "node:crypto";
 import type { Game, GameName, Line, Media, Song } from "../shared.ts";
 import { ART } from "./art.ts";
 import { readable } from "./voice.ts";
@@ -34,6 +35,9 @@ export type Saved = {
   react?: string;
 };
 type Random = () => number;
+
+/** Имя отрывка из фильма: 11 знаков, как у остальных клипов. Ответа не выдаёт */
+export const sceneId = (film: string) => createHash("sha256").update(`кино ${film}`).digest("base64url").slice(0, 11);
 /** Собирает вопросы. `used`: то, что эта компания уже видела. */
 export type Quiz = (name: GameName, used: string[], random: Random) => Question[];
 
@@ -69,7 +73,8 @@ export function chorus(lines: Line[]): [Line, Line] | null {
   return best;
 }
 
-export function makeQuiz(songs: Song[], words: Map<string, Line[]>): Quiz {
+/** scene: отрывок из фильма, если он лежит в data/clips */
+export function makeQuiz(songs: Song[], words: Map<string, Line[]>, scene = (_film: string) => false): Quiz {
   const named = (s: Song) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
   const media = (s: Song, at: number, mute = false): Media => ({
     clip: s.clip,
@@ -103,7 +108,7 @@ export function makeQuiz(songs: Song[], words: Map<string, Line[]>): Quiz {
     const pair = s.words && !NO_CONTINUE.includes(s.title) && chorus(words.get(s.clip) ?? []);
     if (!pair) return [];
     const kind = "Продолжи песню";
-    const text = `${pair[0].text.replace(/[\s,.]+$/, "")}…`;
+    const text = `${pair[0].text.replace(/[\s,.:;–—-]+$/, "")}…`;
     const at = pair[0].start + s.shift - 0.7;
     return [{ id: `${kind}:${s.id}`, kind, text, big: true, answer: pair[1].text, note: named(s), open: media(s, at) }];
   });
@@ -142,7 +147,9 @@ export function makeQuiz(songs: Song[], words: Map<string, Line[]>): Quiz {
     about("Переводчик сломался", BROKEN),
   ];
   const reviews = riddles("Угадайте покупку", REVIEWS);
-  const movies = riddles("Угадайте фильм", MOVIES);
+  const movies = riddles("Угадайте фильм", MOVIES).map((q): Question => {
+    return scene(q.answer) ? { ...q, open: { clip: sceneId(q.answer), at: 0, gain: 1, mute: false } } : q;
+  });
   const art = ART.map(({ file, text, answer, note }): Question => {
     return {
       id: `art:${file}`,
@@ -156,13 +163,16 @@ export function makeQuiz(songs: Song[], words: Map<string, Line[]>): Quiz {
   });
 
   return (name, used, random) => {
-    const seen = new Set(used);
+    /** Когда вопрос здесь звучал: чем больше, тем позже. -1: ещё не звучал */
+    const seen = new Map(used.map((id, i) => [id, i]));
+    const at = (q: Question) => seen.get(q.id) ?? -1;
     const take = (list: Question[], n: number, skip = new Set<string>()) => {
       const mixed = shuffled(
         list.filter((q) => !skip.has(q.answer) && !skip.has(q.note ?? "")),
         random,
       );
-      return [...mixed.filter((q) => !seen.has(q.id)), ...mixed.filter((q) => seen.has(q.id))].slice(0, n);
+      // Сначала новые, а кончились: самые давние
+      return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
@@ -252,7 +262,8 @@ export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   if (!q) return null;
   if (phase === "end") return verdict(g);
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
-  if (phase === "answer") return q.open ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  if (phase === "answer")
+    return q.open && RUBRICS[q.kind] ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
   if (phase === "react") return g.react ?? null;
   if (phase === "title") return RUBRICS[q.kind]?.say ?? null;
   return announce(q, g.list[i - 1]?.kind !== q.kind);

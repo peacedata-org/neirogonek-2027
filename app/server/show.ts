@@ -46,6 +46,8 @@ type Saved = State & {
 };
 /** Куда вернуться после «Особого момента» и какую песню включить на «Да» */
 type Back = { mode: Mode; story: Saved["story"]; song: string | null };
+/** Сколько вопросов помнит комната. Во всех играх вместе их меньше, так что забывать приходится только свои */
+const USED = 1500;
 /** Песни по обе стороны перебивки */
 export type Between = { prev: Song; next: Song };
 type Random = () => number;
@@ -371,7 +373,9 @@ export class Show {
       const list = name === "own" ? s.own.map((q) => ({ ...q, kind })) : this.quiz(name, s.used, this.random);
       if (!list.length) return false;
       s.game = { name, list, i: 0, phase: "rules", score: [0, 0] };
-      s.used = [...s.used, ...list.map((q) => q.id)].slice(-300);
+      // Повтор уходит в конец, иначе он снова окажется самым давним
+      const ids = new Set(list.map((q) => q.id));
+      s.used = [...s.used.filter((id) => !ids.has(id)), ...ids].slice(-USED);
     }
     this.go("game");
     return true;

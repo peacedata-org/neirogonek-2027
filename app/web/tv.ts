@@ -1010,7 +1010,9 @@ function drawGame(g: Game | null) {
   const box = $("game");
   // Свой вопрос бывает длинным: мельче, иначе он ляжет на ответ
   const long = g.name === "own" && g.text.length > 90;
-  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}`;
+  // Пять исполнителей и ремикс в названии: под клипом столько крупно не поместить
+  const dense = (g.answer || "").length > 90 || (g.note || "").length > 215;
+  box.className = `${g.phase}${g.big ? " big" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Правила строчками, заставка с эмблемой
