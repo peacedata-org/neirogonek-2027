@@ -259,8 +259,8 @@ function step() {
     write($("count").querySelector("b")!, `${left}`);
     $("count").classList.toggle("hot", left <= 5);
   }
-  const aim = talking ? 0.05 : 0.16;
-  music.volume = Math.max(0, Math.min(1, music.volume + Math.max(-0.02, Math.min(0.008, aim - music.volume))));
+  const aim = talking ? 0.1 : 0.4; // голос около -14 LUFS, музыка записана на -20
+  music.volume = Math.max(0, Math.min(1, music.volume + Math.max(-0.05, Math.min(0.02, aim - music.volume))));
 }
 
 // ---------- Музыка: по кругу, без неё эфир тоже идёт
