@@ -30,6 +30,7 @@ export default defineConfig({
         help: "web/help.html",
         admin: "web/admin.html",
         privacy: "web/privacy.html",
+        vitrina: "web/vitrina.html",
       },
     },
   },

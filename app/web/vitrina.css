@@ -1,0 +1,647 @@
+@font-face {
+  font-family: "Dela";
+  src: url("./hello/dela-400-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Dela";
+  src: url("./hello/dela-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
+}
+@font-face {
+  font-family: "PT Sans";
+  font-weight: 700;
+  src: url("./hello/pt-700-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "PT Sans";
+  font-weight: 700;
+  src: url("./hello/pt-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
+}
+:root {
+  --night: #0b1c3a;
+  --gold: #f3c465;
+  --cream: #fff3d9;
+  --ink: #2b1a12;
+}
+* {
+  box-sizing: border-box;
+}
+/* Всё меряем в rem: 100rem это ширина кадра 9:16, то есть 1rem это 10,8 точки стрима */
+html {
+  font-size: 1vw;
+  font-size: min(1vw, 0.5625vh);
+}
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #061127;
+  overflow: hidden;
+  color: var(--cream);
+  font:
+    700 4rem/1.3 "PT Sans",
+    "Noto Sans",
+    "Noto Color Emoji",
+    sans-serif;
+}
+#v {
+  position: relative;
+  width: 100rem;
+  height: 177.777rem;
+  overflow: hidden;
+  background: var(--night);
+}
+#v > * {
+  position: absolute;
+}
+p,
+h1 {
+  margin: 0;
+}
+.full {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Снег начинается за телевизором: рядом с вывеской хлопья читались бы как точки в словах */
+#snow {
+  left: 0;
+  top: 34rem;
+  width: 100rem;
+  height: 95rem;
+  overflow: hidden;
+}
+#snow i {
+  position: absolute;
+  top: -40rem;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--flakes) 0 0/40rem 40rem;
+  animation: fall 20s steps(300) infinite;
+}
+#snow i + i {
+  background-position: 11rem 0;
+  background-size: 20rem 20rem;
+  opacity: 0.6;
+  animation-duration: 40s;
+  animation-timing-function: steps(600);
+}
+@keyframes fall {
+  to {
+    transform: translate3d(0, 40rem, 0);
+  }
+}
+
+/* Вывеска. Выше неё 12% кадра закрывает профиль площадки */
+#brand {
+  left: 6rem;
+  right: 6.8rem;
+  top: 21.3rem;
+  height: 9.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#brand img {
+  width: 42rem;
+  height: 10.1rem;
+}
+#brand p {
+  width: 34rem;
+  font-size: 3.2rem;
+  line-height: 1.15;
+  text-align: right;
+}
+
+/* Большой телевизор студии */
+#screen {
+  left: 5.4rem;
+  top: 35rem;
+  width: 87.4rem;
+  height: 58.3rem;
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+#garland {
+  left: 2.6rem;
+  top: 31.4rem;
+  width: 93.6rem;
+  height: 6.35rem;
+}
+#rubric {
+  left: 0;
+  right: 0;
+  top: 32rem;
+  text-align: center;
+  transition: opacity 0.3s;
+}
+#rubric b {
+  display: inline-block;
+  max-width: 76rem;
+  padding: 0.5rem 3rem 0.7rem;
+  border-radius: 1.2rem;
+  background: var(--gold);
+  border: 0.35rem solid #a8741e;
+  color: var(--ink);
+  font-size: 3.7rem;
+  line-height: 1.15;
+}
+[data-look="title"] #rubric,
+[data-look="wait"] #rubric {
+  opacity: 0;
+}
+.slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding: 5.4rem 3.4rem 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #17255c;
+  overflow: hidden;
+  animation: show 0.45s both;
+}
+.slide:first-child {
+  animation: none;
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+/* Кегль и картину подбирает fit() в vitrina.ts: --k для букв, --p для картины. Мельче 3.2rem буквы не бывают */
+.in {
+  position: relative;
+  width: 100%;
+}
+.in > * + * {
+  margin-top: 1.8rem;
+}
+.in h1,
+.in p,
+.in strong {
+  text-wrap: balance;
+}
+.in h1 {
+  font:
+    400 6.4rem/1.2 "Dela",
+    "PT Sans",
+    sans-serif;
+  font-size: max(3.6rem, calc(6.4rem * var(--k, 1)));
+  color: var(--gold);
+}
+.in p {
+  font-size: 5.6rem;
+  font-size: max(3.2rem, calc(5.6rem * var(--k, 1)));
+  line-height: 1.27;
+}
+.in img {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  width: min(100%, calc(47rem * var(--p, 1) * var(--r, 1)));
+  height: auto;
+  border-radius: 0.5rem;
+}
+.broken h1,
+.broken p {
+  overflow-wrap: break-word;
+}
+/* Вопрос под картиной: картина главная */
+.pic p {
+  font-size: max(3.2rem, calc(4.8rem * var(--k, 1)));
+}
+.pic h1 {
+  font-size: max(3.6rem, calc(5.4rem * var(--k, 1)));
+}
+.pic .in > * + * {
+  margin-top: 1.3rem;
+}
+/* Ребус */
+.big {
+  background: #3a2470;
+}
+.big .emo {
+  font-size: max(3.2rem, calc(20rem * var(--k, 1)));
+  line-height: 1.25;
+}
+.big .words {
+  font-size: max(3.2rem, calc(10rem * var(--k, 1)));
+}
+.big h1 {
+  font-size: max(3.6rem, calc(5.2rem * var(--k, 1)));
+}
+/* Новость */
+.news {
+  background: #12397c;
+}
+.news .in {
+  text-align: left;
+}
+.news h1::after {
+  content: "";
+  display: block;
+  width: 14rem;
+  height: 0.7rem;
+  margin-top: 1.4rem;
+  border-radius: 0.4rem;
+  background: #e52320;
+}
+.news .after {
+  font-size: max(3.2rem, calc(4.4rem * var(--k, 1)));
+  color: #a9cbff;
+}
+.news p,
+.letter p {
+  text-wrap: pretty;
+}
+/* Письмо: бумага, марка и полоска авиапочты */
+.letter {
+  background: #fff3d9;
+  color: var(--ink);
+  padding: 6.6rem 5rem 4rem;
+}
+.letter .in {
+  text-align: left;
+}
+.letter h1 {
+  color: #a3213f;
+}
+.letter::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.7rem;
+  background: repeating-linear-gradient(
+    115deg,
+    #c3222f 0 4rem,
+    #fff3d9 4rem 6rem,
+    #0b52bd 6rem 10rem,
+    #fff3d9 10rem 12rem
+  );
+}
+.letter .stamp {
+  float: right;
+  width: 13rem;
+  height: 13.4rem;
+  margin: 0 -1rem 0.6rem 2rem;
+}
+/* Праздничные экраны: лучи крутятся целым слоем */
+.title,
+.wait,
+.promo {
+  background: #1d4a9a;
+}
+.answer {
+  background: #8f1d3a;
+}
+.rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 116rem;
+  height: 116rem;
+  margin: -58rem 0 0 -58rem;
+  animation: turn 60s steps(900) infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.title h1 {
+  font-size: max(4rem, calc(10rem * var(--k, 1)));
+  line-height: 1.12;
+}
+.title p {
+  font-size: max(3.2rem, calc(5rem * var(--k, 1)));
+}
+.zero {
+  display: block;
+  width: calc(17rem * var(--p, 1));
+  height: calc(17rem * var(--p, 1));
+  margin: 0 auto;
+}
+.answer .in {
+  animation: pop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.72);
+  }
+}
+.in .label {
+  font-size: 3.4rem;
+  line-height: 1.2;
+  color: #ffd9c2;
+}
+.answer h1 {
+  font-size: max(3.6rem, calc(8.4rem * var(--k, 1)));
+}
+.answer p {
+  font-size: max(3.2rem, calc(4.8rem * var(--k, 1)));
+}
+.answer.pic img {
+  width: min(100%, calc(38rem * var(--p, 1) * var(--r, 1)));
+}
+.answer.pic h1 {
+  font-size: max(3.6rem, calc(7rem * var(--k, 1)));
+}
+.answer.pic p {
+  font-size: max(3.2rem, calc(3.9rem * var(--k, 1)));
+}
+.answer.pic .label {
+  display: none;
+}
+.in .artist {
+  color: #ffd9c2;
+}
+.letter .artist {
+  color: #7a4a3a;
+}
+.in .site {
+  display: inline-block;
+  padding: 0.8rem 2.4rem 1rem;
+  border-radius: 1.4rem;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 4.2rem;
+}
+
+/* Реплика ведущего и отсчёт стоят на одном месте, слева от него */
+#bubble,
+#count {
+  left: 4.4rem;
+  top: 98rem;
+  width: 52rem;
+  height: 21.6rem;
+  z-index: 2;
+  opacity: 0;
+  transform: scale(0.92);
+  transform-origin: 100% 60%;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.says #bubble,
+.counts #count {
+  opacity: 1;
+  transform: none;
+}
+#bubble {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.4rem 2.6rem;
+  border-radius: 3.4rem;
+  background: var(--cream);
+  color: var(--ink);
+  text-align: center;
+}
+#bubble p {
+  width: 100%;
+  font-size: max(3.2rem, calc(4.4rem * var(--k, 1)));
+  line-height: 1.22;
+  text-wrap: balance;
+}
+#bubble svg {
+  position: absolute;
+  left: 51.6rem;
+  top: 8.4rem;
+  width: 6rem;
+  height: 6rem;
+}
+#count {
+  border-radius: 3.4rem;
+  background: var(--night);
+  border: 0.5rem solid var(--gold);
+}
+#count > * {
+  position: absolute;
+}
+#count b {
+  left: 1.2rem;
+  top: 0.8rem;
+  width: 18.6rem;
+  text-align: center;
+  font:
+    400 12rem/1.35 "Dela",
+    "PT Sans",
+    sans-serif;
+  letter-spacing: -0.04em;
+  color: var(--gold);
+}
+#count.hot b {
+  color: #ff8a73;
+}
+#count p {
+  left: 21rem;
+  right: 1.6rem;
+  top: 3.4rem;
+  font-size: 5rem;
+  line-height: 1.15;
+}
+#count small {
+  left: 21rem;
+  right: 1.6rem;
+  top: 5.3rem;
+  font-size: 3.2rem;
+  line-height: 1.16;
+}
+#count.note p {
+  top: 1.1rem;
+  font-size: 3.25rem;
+  color: var(--gold);
+}
+#count i {
+  left: 2.4rem;
+  right: 2.4rem;
+  bottom: 1.7rem;
+  height: 1.8rem;
+  border-radius: 0.9rem;
+  background: #2a4580;
+  overflow: hidden;
+}
+#count u {
+  display: block;
+  height: 100%;
+  border-radius: 0.9rem;
+  background: var(--gold);
+  transform-origin: 0 50%;
+}
+
+/* Аркадий за столом */
+#host {
+  left: 56.5rem;
+  top: 87.8rem;
+  width: 33.4rem;
+  height: 42.24rem;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+#desk {
+  left: 42.6rem;
+  top: 115.6rem;
+  width: 61.1rem;
+  height: 34.6rem;
+}
+.eye,
+.mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.blink .eye {
+  transform: scaleY(0.08);
+}
+.look .pup {
+  transform: translate(-6px, -4px);
+}
+.counts .pup {
+  transform: translate(5px, -6px);
+}
+.talk .brows,
+.counts .brows,
+.party .brows {
+  transform: translateY(-6px);
+}
+.mouth {
+  transform-origin: 50% 0;
+  transform: scaleY(0.12);
+}
+.open .mouth {
+  transform: scaleY(0.95);
+}
+.talk #host {
+  animation: nod 1.3s infinite alternate ease-in-out;
+}
+@keyframes nod {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+
+/* Низ кадра: на TikTok его закрывает чат, на других площадках он виден */
+#tree,
+.lights {
+  left: -3rem;
+  top: 119.6rem;
+  width: 30.6rem;
+  height: 57.93rem;
+}
+.lights.a,
+.tw .lights.b {
+  opacity: 0;
+}
+.tw .lights.a {
+  opacity: 1;
+}
+.pets {
+  top: 141rem;
+  width: 40rem;
+  height: 36.4rem;
+}
+#cats {
+  left: 27rem;
+}
+#dogs {
+  left: 62rem;
+}
+.party .pets {
+  animation: hop 0.5s 5 cubic-bezier(0.3, 0, 0.6, 1);
+}
+.party #dogs {
+  animation-delay: 0.2s;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-1.8rem);
+  }
+}
+#site {
+  display: none;
+  left: 48rem;
+  width: 50rem;
+  top: 135.6rem;
+  text-align: center;
+  font-size: 3.4rem;
+  line-height: 5rem;
+  border-radius: 1rem;
+  background: var(--night);
+}
+.with-site #site {
+  display: block;
+}
+.with-site .star {
+  display: none;
+}
+
+/* Конфетти: три готовых листа падают один раз */
+#party {
+  left: 0;
+  top: 12rem;
+  width: 100rem;
+  height: 120rem;
+  pointer-events: none;
+}
+#party svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.party #party svg {
+  animation: drop 3.2s cubic-bezier(0.2, 0.5, 0.6, 1) both;
+}
+.party #party svg:nth-child(2) {
+  animation-duration: 4.2s;
+}
+.party #party svg:nth-child(3) {
+  animation-duration: 5.2s;
+}
+@keyframes drop {
+  from {
+    transform: translateY(-95rem);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(30rem) rotate(4deg);
+    opacity: 0;
+  }
+}
+#sound {
+  display: none;
+  left: 10rem;
+  right: 10rem;
+  top: 58rem;
+  padding: 2.4rem 2rem 2.8rem;
+  border: 0.5rem solid #a8741e;
+  border-radius: 3rem;
+  background: var(--gold);
+  color: var(--ink);
+  font: inherit;
+  font-size: 4.8rem;
+  cursor: pointer;
+}
+.mute #sound {
+  display: block;
+}

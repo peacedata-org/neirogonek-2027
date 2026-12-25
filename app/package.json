@@ -7,6 +7,7 @@
     "dev": "vp dev",
     "build": "vp build --logLevel warn",
     "start": "bun server/index.ts",
+    "vitrina": "vp build --logLevel warn && bun server/vitrina.ts",
     "check": "vp check",
     "test": "vp test run",
     "test:e2e": "bun test/e2e.ts"
