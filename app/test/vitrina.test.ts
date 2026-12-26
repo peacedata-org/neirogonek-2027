@@ -66,14 +66,18 @@ describe("витрина", () => {
     const { rebus, official, reviews, movies } = pools;
     const answers = new Set<string>();
     for (const { frames } of long.scenes) {
-      const found = frames.filter((f) => f.look === "answer");
-      const early = frames.filter((f) => ["title", "ask", "count"].includes(f.look));
-      for (const f of found) {
+      const cover = frames.filter((f) => f.look === "title");
+      // Ответ сверяем с заставкой и своей загадкой. С соседней нельзя: в ней двери открываются вверх, а рядом фильм «Вверх»
+      let early = [...cover];
+      for (const f of frames) {
+        if (f.look === "ask" || f.look === "count") early.push(f);
+        if (f.look !== "answer") continue;
         answers.add(f.title!);
         for (const e of early) {
           expect(plain(words(e))).not.toContain(plain(f.title!));
           expect(e.title).toBeUndefined();
         }
+        early = [...cover];
       }
     }
     expect(answers).toEqual(new Set([rebus, official, reviews, movies].flat().map((r) => r.answer)));
