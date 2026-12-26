@@ -26,16 +26,19 @@ services:
     logging:
       options: { max-size: 10m, max-file: "3" }
   voice:
+    image: neirogonek-home-komik
     build: ../tools/voice
     restart: unless-stopped
     init: true
-    # Только этот компьютер, серверу порт открывает tailscale serve. 2031 оставлен голосу, который запускает app/start.sh
+    # Только этот компьютер, серверу порт открывает tailscale serve
     ports: ["127.0.0.1:2033:2031"]
-    # Та же папка с моделью, что и у запуска без Docker
-    volumes: ["../cache/tts/hf:/models"]
+    environment:
+      STT_URL: http://stt:8000
+    # Модель и сам голос, их список в tools/voice/README.md
+    volumes: ["../cache/tts/komik:/models:ro"]
     devices: ["nvidia.com/gpu=all"]
     read_only: true
-    tmpfs: ["/tmp:exec"]
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 8g

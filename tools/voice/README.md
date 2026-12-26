@@ -1,51 +1,31 @@
 # Голос Аркадия
 
-`serve.py` держит [Libra-TTS](https://huggingface.co/Ekam/Libra-TTS) на видеокарте и озвучивает реплики многих гостей одновременно. Его запускает `app/start.sh`.
+`serve.py` держит на видеокарте [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) и читает реплики голосом «Комика»: молодой весёлый радиодиджей. Голос придуман моделью по описанию, живого прототипа у него нет.
 
-## Установка
-
-Нужны видеокарта NVIDIA, `ffmpeg` и `uv`. Из корня проекта:
-
-```bash
-uv venv --python 3.12 cache/tts/lb
-env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
-  uv pip install --python cache/tts/lb/bin/python --torch-backend cu126 -r tools/voice/requirements.txt
-```
-
-Модель (около 1 ГБ) сама скачается при первом запуске в `cache/tts/hf`, в git она не попадает. Версии пакетов и модели закреплены. `tokenizers` новее 0.22 не ставить: с 0.23 модель не работает.
+Каждую реплику модель читает несколько раз, сервис оставляет лучший дубль: похож на себя, не пищит и не басит, не тянет. Гостю два дубля, записи впрок до десяти, и слова сверяет распознавание. Потом из записи убираются вдохи, идёт радийная обработка (`RADIO` в `sound.py`) и громкость −16 LUFS.
 
 ## Запуск
 
-Отдельным сервисом в Docker, поднимается сам после перезагрузки: `docker compose -f deploy/home.yaml up -d --build`. Папка с моделью у обоих способов общая. Без Docker:
+Нужны видеокарта NVIDIA (3,5 ГБ памяти), Docker и nvidia-container-toolkit. Поднимается сам после перезагрузки: `docker compose -f deploy/home.yaml up -d --build voice`. Первая сборка идёт минут десять: движок [qwentts.cpp](https://github.com/ServeurpersoCom/qwentts.cpp) собирается под карту, поколение задаёт `ARCH` в `Dockerfile`.
+
+Папка `cache/tts/komik`, в git её нет:
+
+- `qwen-talker-1.7b-base-Q8_0.gguf` и `qwen-tokenizer-12hz-Q8_0.gguf`: [модель для движка](https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF);
+- `voxceleb_resnet34_LM.onnx`: [узнаёт диктора](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM);
+- `arkady.spk`, `arkady.rvq`, `arkady.txt`: тембр, образец подачи и его слова; `arkady.npy`: средний отпечаток голоса, с ним сверяются дубли. Копия в `data/docs/voices-2026-12-26/golos`.
 
 ```bash
-ARKADY_VOICE=znatok cache/tts/lb/bin/python tools/voice/serve.py
+curl --noproxy '*' 127.0.0.1:2033/speak -d '{"text": "Добрый вечер! Да, это я."}' -o arkady.mp3
+curl --noproxy '*' 127.0.0.1:2033/health    # {"ready": true, "waiting": 0, "voice": "komik"}
 ```
 
-`ARKADY_VOICE` выбирает голос по умолчанию: `maestro`, `znatok`, `teatr`, `patriarch`, `rasskazchik`, `baron`, `diktor`. Они описаны в начале `serve.py`. Порт меняет `ARKADY_VOICE_PORT`, обычно 2031.
+- `"careful": true`: запись впрок. Уступает живым гостям, в журнал пишет, что услышало распознавание.
+- Ответ: mp3, 24 кГц, 64 кбит/с, около −16 LUFS.
+- Ошибки: 400 плохой запрос, 413 текст длиннее 600 знаков, 503 голос ещё грузится или уже ждут 40 реплик, 500 не получилось.
+- `ARKADY_SEATS`: сколько дублей считается одновременно, по умолчанию 2. Больше мест, больше видеопамяти.
 
-```bash
-curl --noproxy '*' 127.0.0.1:2031/speak -d '{"text": "<sigh> Добрый вечер. Да, это я."}' -o arkady.mp3
-curl --noproxy '*' 127.0.0.1:2031/health    # {"ready": true, "waiting": 0, "voice": "znatok"}
-```
-
-- `voice` и `style` можно не указывать. Манеры: `wry`, `documentary`, `dramatic`, `serious`, `calm`, `warm`, `cheerful`, `excited`, `sad`, `tender`, `whispering`, `frightened`.
-- Ответ: mp3, 24 кГц, громкость около −16 LUFS.
-- Ошибки: 400 плохой запрос, 413 текст длиннее 600 знаков, 503 модель ещё грузится или уже ждут 40 реплик, 500 не получилось озвучить.
-
-`ARKADY_TEMPO` ускоряет речь без изменения высоты голоса, по умолчанию 1.2. Сайт читает ту же переменную: по ней он отличает новые записи от старых.
-
-## Вздохи, смешки, паузы
-
-Метка пишется прямо в тексте, там, где звук нужен: `<sigh> Я готовился целый день. <short pause> Вчера. <chuckle>`
-
-- Для Аркадия: `<sigh>` вздох, `<chuckle>` смешок, `<laugh>` смех, `<tsk>` цоканье, `<breath>` вдох, `<exhales>` выдох, `<short pause>`, `<long pause>`.
-- Ещё есть: `<giggle>`, `<snicker>`, `<gasp>`, `<heavy breath>`, `<phew>`, `<cough>`, `<sneeze>`, `<yawn>`, `<sob>`, `<cry>`, `<whimper>`, `<groan>`, `<shout>`.
-- Незнакомые метки сервис выбрасывает, вслух их не читает. Хватает одной-двух на реплику.
-- `<throat-clearing>` не использовать: в начале фразы голос читает её вслух по-английски. Проверено распознаванием, остальные метки для Аркадия чистые.
-- Паузу делает и точка: «Вчера. С обеда.»
+Меток вздохов и смеха этот голос не знает, настроение даёт сам текст: восклицания и короткие фразы. Чтение названий подсказывает `app/server/spoken.ts`. Сменили голос или обработку: меняем метку `NAME` в `app/server/voice.ts`, иначе сайт возьмёт старые записи.
 
 ## Лицензии
 
-- Libra-TTS, код и модель: Apache 2.0, публичный сайт разрешён.
-- Прежний Piper `ruslan` убран: его данные CC BY-NC-SA 4.0, только некоммерческое использование.
+Qwen3-TTS: Apache 2.0. qwentts.cpp: MIT. WeSpeaker VoxCeleb: CC BY 4.0. Публичный сайт разрешён.

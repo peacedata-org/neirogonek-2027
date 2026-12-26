@@ -9,10 +9,10 @@ RUN git init -q . && git remote add origin https://github.com/ServeurpersoCom/qw
   && git submodule update -q --init --recursive --depth 1
 # Память под реплику до 1024 шагов вместо 4096: наши короткие, а видеокарта общая
 RUN sed -i 's/head_dim, 4096, pt->max_batch/head_dim, 1024, pt->max_batch/' src/pipeline-tts.cpp && grep -q 'head_dim, 1024, pt->max_batch' src/pipeline-tts.cpp
-RUN cmake -B out -DGGML_CUDA=ON -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -B out -DGGML_CUDA=ON -DGGML_CUDA_NCCL=OFF -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc -DCMAKE_CUDA_ARCHITECTURES=$ARCH \
   -DCMAKE_EXE_LINKER_FLAGS="-L/usr/local/cuda/lib64/stubs -lcuda" -DCMAKE_SHARED_LINKER_FLAGS="-L/usr/local/cuda/lib64/stubs -lcuda" >/dev/null \
-  && cmake --build out --target tts-server -j8 && (cmake --build out -j8 >/dev/null || true)
+  && cmake --build out -j6
 RUN mkdir /engine && cp -P out/tts-server $(find out -name '*.so*') /engine/ \
   && cp -PL /usr/local/cuda/lib64/libcudart.so.12 /usr/local/cuda/lib64/libcublas.so.12 /usr/local/cuda/lib64/libcublasLt.so.12 /engine/
 

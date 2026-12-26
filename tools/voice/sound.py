@@ -47,13 +47,15 @@ def clean(x):
         # Короткое без тишины рядом это «ш» или «с», не вдох
         if j - i >= 28 or (j - i >= 12 and still >= 3) or (i == 0 and j - i >= 5):
             a, b = i + (10 if i else 0), j - (9 if j < n else 0)
-            if b > a and not (db[a:b].max() > ref - 14 and i):
+            if i == 0 and still < 3:
+                b = j - 18  # тишины перед словом нет: это может быть глухое «с» или «ш», не режем вплотную
+            if b > a and not db[a:b].max() > ref - 14:
                 g[a:b] = 0
         i = j
     k = np.repeat(g, STEP)
     k = np.concatenate([k, np.full(len(x) - len(k), k[-1])])
     s = np.hanning(960)
-    y = x * np.convolve(k, s / s.sum(), "same")
+    y = x * np.convolve(k, s / s.sum(), "same")[: len(x)]
     z = np.array([np.abs(y[q * STEP:q * STEP + STEP]).max() < 1e-3 for q in range(n)])
     out, i = [], 0
     while i < n:

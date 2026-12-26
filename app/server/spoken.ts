@@ -69,7 +69,7 @@ const FIND = new RegExp(
   HINTS.map(
     ([x]) =>
       (/^\p{L}|^\d/u.test(x) ? `(?<![\\p{L}\\d])${plain(x)}` : plain(x)) +
-      (/[\p{L}\d]$/u.test(x) ? "(?![\\p{L}\\d])" : ""),
+      (/[\p{L}\d.]$/u.test(x) ? "(?![\\p{L}\\d])" : ""),
   ).join("|"),
   "gu",
 );
