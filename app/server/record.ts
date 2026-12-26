@@ -6,12 +6,13 @@ import { phrases } from "./phrases.ts";
 import { Voice } from "./voice.ts";
 
 const DATA = process.env.SHOW_DATA ?? `${ROOT}/../data`;
-const KEPT = `${DATA}/phrases`;
+/** Другую папку берём, когда готовим новый голос, а в эфире ещё звучит прежний */
+const KEPT = process.env.SHOW_PHRASES ?? `${DATA}/phrases`;
 /** Место в очереди голоса оставляем живым гостям */
-const TOGETHER = 12;
+const TOGETHER = 6;
 
 mkdirSync(KEPT, { recursive: true });
-const voice = new Voice(`${DATA}/voice`);
+const voice = new Voice(`${DATA}/voice`, KEPT);
 const { quiz, songs } = await library(DATA);
 const list = phrases(quiz, songs);
 const todo = list.filter((x) => !existsSync(`${KEPT}/${voice.name(x)}.mp3`));
@@ -21,8 +22,8 @@ if (process.argv.includes("--count")) process.exit();
 let done = 0;
 let failed = 0;
 const worker = async () => {
-  for (let x = todo.pop(); x; x = todo.pop()) {
-    const name = await voice.say(x);
+  for (let x = todo.shift(); x; x = todo.shift()) {
+    const name = await voice.say(x, true);
     if (name) copyFileSync(`${DATA}/voice/${name}.mp3`, `${KEPT}/${name}.mp3`);
     else if (++failed > 20) return;
     if (++done % 200 === 0) console.log(`Озвучено: ${done}`);
