@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Эфирная · Нейрогонёк</title>
+    <link rel="icon" href="/web/brand/icon.svg" />
+    <link rel="stylesheet" href="/editor.css" />
+    <script>
+      if (location.pathname === "/view") document.documentElement.className = "viewer";
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 38" class="mark">
+          <path d="M12 2l8 7L31 1" stroke="#f4f3fc" fill="none" stroke-width="2.7" />
+          <path fill="#ed6fa4" d="M4 13l36-5 2 26-35 4z" />
+          <rect fill="#dafa60" x="1" y="8" width="38" height="26" rx="5" />
+          <rect x="5" y="12" width="25" height="18" rx="3" fill="#17181a" />
+          <path d="M17 12l2 7 8 2-8 2-2 7-2-7-8-2 8-2z" fill="#fff" />
+          <path stroke="#151515" stroke-width="3" d="M32 16h4m-4 6h4" />
+        </svg>
+        <b>Эфирная</b><span>Нейрогонёк</span>
+      </div>
+      <div id="devices" class="seg">
+        <button data-device="tv" data-i="tv">ТВ</button><button data-device="pc" data-i="pc">Компьютер</button
+        ><button data-device="phone" data-i="phone">Телефон</button>
+      </div>
+      <div class="row end">
+        <span id="save" role="status">Подключение</span
+        ><button id="watch" data-i="play" class="primary">Просмотр</button>
+      </div>
+    </header>
+    <div id="workspace">
+      <aside id="left">
+        <div class="head">
+          <strong>Сцены</strong><small id="count"></small
+          ><button aria-label="Закрыть" class="mobile" data-close data-i="close"></button>
+        </div>
+        <div class="search">
+          <i data-i="search"></i
+          ><input
+            id="query"
+            type="search"
+            placeholder="Найти сцену или слой"
+            autocomplete="off"
+            aria-label="Поиск"
+          /><kbd>/</kbd>
+        </div>
+        <nav id="tree"></nav>
+        <button id="monitor" data-i="cast">Открыть на устройстве</button>
+      </aside>
+      <main>
+        <div class="bar">
+          <button data-open="left" class="mobile" data-i="catalog" title="Сцены"></button>
+          <div class="row title"><b id="code"></b><span id="title"></span></div>
+          <button id="undo" data-i="undo" title="Отменить · Ctrl Z"></button
+          ><button id="redo" data-i="redo" title="Повторить · Ctrl Shift Z"></button> <em></em
+          ><button id="rotate" data-i="rotate" title="Повернуть телефон" hidden></button>
+          <button id="guides" data-i="bounds" title="Безопасная зона · G"></button>
+          <button id="snap" data-i="magnet" title="Привязка к центру и краям"></button>
+          <button id="compare" data-i="image" title="Удерживай для сравнения с картой">Эталон</button>
+          <button data-open="right" class="mobile" data-i="layers" title="Слои и свойства"></button>
+        </div>
+        <section id="canvas">
+          <div id="page">
+            <div id="frame"></div>
+            <div id="safe" hidden></div>
+            <div id="xline" hidden></div>
+            <div id="yline" hidden></div>
+            <div id="hover" hidden></div>
+            <div id="box" hidden>
+              <span id="boxtitle"></span><i data-h="nw"></i><i data-h="ne"></i><i data-h="se"></i><i data-h="sw"></i>
+            </div>
+          </div>
+          <img id="reference" alt="Исходный кадр из карты" hidden />
+          <div id="loading">Собираю кадр…</div>
+        </section>
+        <div class="foot">
+          <div class="row">
+            <button id="animate" data-i="play" title="Движение в кадре">Анимация</button><span id="resolution"></span>
+          </div>
+          <div class="row">
+            <button id="less" data-i="minus" title="Уменьшить"></button><button id="zoom" title="Вписать"></button
+            ><button id="more" data-i="plus" title="Увеличить"></button
+            ><button id="fit" data-i="fit" title="Вписать в окно"></button>
+          </div>
+        </div>
+        <section id="reel">
+          <div class="row">
+            <strong id="reelTitle">Варианты фона</strong>
+            <div id="switches"></div>
+          </div>
+          <div id="takes"></div>
+        </section>
+      </main>
+      <aside id="right">
+        <div class="head">
+          <strong>Слои</strong><small id="nlayers"></small
+          ><button data-i="close" class="mobile" data-close title="Закрыть"></button>
+        </div>
+        <div id="layers"></div>
+        <section id="props">
+          <div class="head">
+            <strong id="name">Параметры</strong><button id="reset" data-i="reset" title="Сбросить слой"></button>
+          </div>
+          <div id="fields">
+            <div class="pair">
+              <label>X<input type="number" step="1" id="x" aria-label="Сдвиг по X" /><span>px</span></label
+              ><label>Y<input type="number" step="1" id="y" aria-label="Сдвиг по Y" /><span>px</span></label>
+            </div>
+            <div class="row sizing">
+              <label for="scale">Масштаб</label
+              ><label class="percent"
+                ><input type="number" id="scale" min="10" max="450" step="1" aria-label="Масштаб в процентах" />%</label
+              >
+            </div>
+            <input type="range" min="10" max="450" id="slider" aria-label="Масштаб" />
+            <div class="row align" id="align"></div>
+            <div id="type" hidden>
+              <div class="row"><span>Текст</span><input type="color" id="color" title="Цвет текста" /></div>
+              <textarea id="caption" rows="2" placeholder="Текст в кадре"></textarea>
+            </div>
+            <p id="tip">Тяни слой за середину, меняй размер за угол. Стрелки сдвигают на 1 px, с Shift — на 10.</p>
+          </div>
+        </section>
+        <footer>
+          <button id="export" data-i="download">Скачать правки</button
+          ><button id="resetScene" data-i="reset" title="Сбросить сцену"></button>
+        </footer>
+      </aside>
+    </div>
+    <div id="shade" hidden></div>
+    <dialog id="display">
+      <div class="head">
+        <strong>Просмотр на устройстве</strong><button data-i="close" data-close title="Закрыть"></button>
+      </div>
+      <p>Открой на телевизоре или телефоне в этой сети. Кадр меняется вместе с редактором.</p>
+      <div id="qr"></div>
+      <a id="url" target="_blank" rel="noopener"></a>
+      <div class="row">
+        <button id="copy" data-i="copy">Скопировать</button
+        ><a id="tab" class="primary" data-i="play" target="_blank" rel="noopener" href="/view">Открыть здесь</a>
+      </div>
+    </dialog>
+    <script type="module" src="/editor.js"></script>
+  </body>
+</html>

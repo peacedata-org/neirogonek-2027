@@ -1,0 +1,156 @@
+import { watch, existsSync, writeFileSync, renameSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { networkInterfaces } from "node:os";
+import { transformWithOxc } from "../../app/node_modules/vite-plus";
+import { CHANNELS } from "../../app/web/channels.ts";
+import { TOWER } from "../../app/web/parts/tower.ts";
+import { TILES, PANEL } from "../../app/tiles.ts";
+import qrcode from "../../app/node_modules/qrcode-generator";
+
+const dir = import.meta.dir,
+  root = resolve(dir, "../.."),
+  web = join(root, "app/web"),
+  cache = join(root, "cache/air-studio");
+const port = Number(process.env.AIR_PORT || 2988);
+const file = join(cache, port === 2988 ? "draft.json" : "draft-" + port + ".json");
+const draft = existsSync(file) ? await Bun.file(file).json() : { scene: "K1", device: "tv", take: 14, edits: {} };
+const ip = Object.values(networkInterfaces())
+  .flat()
+  .find((x) => x?.family === "IPv4" && /^192\.168\./.test(x.address))?.address;
+const STANDBY = await Bun.file(join(web, "standby.svg")).text();
+const menu =
+  "export const {CHANNELS,TILES,PANEL,TOWER,STANDBY}=" + JSON.stringify({ CHANNELS, TILES, PANEL, TOWER, STANDBY });
+const raw = (s: string) => Bun.file(join(web, s)).text();
+const optional = async (name: string) => (existsSync(join(cache, name)) ? Bun.file(join(cache, name)).text() : "");
+async function frame(remote: boolean, solo: boolean) {
+  const css = remote
+    ? ["phone", "parts/party", "parts/news", "parts/midnight-remote", "parts/moment-remote"]
+    : ["parts/midnight", "parts/moment", ...(solo ? ["solo"] : [])];
+  const links = css.map((s) => '<link rel="stylesheet" href="/web/' + s + '.css">').join("");
+  let html = (await raw(remote ? "p.html" : "index.html"))
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replaceAll('href="./', 'href="/web/')
+    .replaceAll('src="./', 'src="/web/')
+    .replace(
+      "</head>",
+      links +
+        "<style>*,*::before,*::after{transition:none!important}html:not(.running) *,html:not(.running) *::before,html:not(.running) *::after{animation-play-state:paused!important}html{scrollbar-width:none}::-webkit-scrollbar{display:none}</style></head>",
+    );
+  if (remote)
+    html = html
+      .replace('<div id="off">', '<div id="off">' + (await optional("tuning.html")))
+      .replace("</head>", "<style>" + (await optional("tuning.css")) + "</style></head>");
+  else html = html.replace("</body>", '<script type="module" src="/clock.js"></script></body>');
+  return html;
+}
+let clock = "";
+async function clockJs() {
+  if (!clock) {
+    const res = await Bun.build({ entrypoints: [join(dir, "clock.ts")], target: "browser", minify: true });
+    if (!res.success) throw new Error(res.logs.join("\n"));
+    clock = await res.outputs[0]!.text();
+  }
+  return clock;
+}
+const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+const text = (s: string, type = "text/javascript") =>
+  new Response(s, { headers: { ...headers, "Content-Type": type + ";charset=utf-8" } });
+const missing = () => new Response("Не найдено", { status: 404 });
+const asset = (s: string) => (existsSync(s) ? new Response(Bun.file(s), { headers }) : missing());
+async function script(path: string, source: string) {
+  const result = await transformWithOxc(source, path, { target: "chrome79" });
+  return text(result.code);
+}
+const sockets = new Set<any>();
+function notify(msg: object, except?: unknown) {
+  const body = JSON.stringify(msg);
+  for (const ws of sockets) if (ws !== except) ws.send(body);
+}
+const local = ["127.0.0.1:" + port, "localhost:" + port];
+const allowed = [...local, ip + ":" + port];
+function listen(hostname: string) {
+  return Bun.serve<{ editor: boolean }>({
+    hostname,
+    port,
+    development: false,
+    async fetch(req, server) {
+      const url = new URL(req.url),
+        p = url.pathname;
+      if (!allowed.includes(url.host) || req.method !== "GET") return missing();
+      const editor = hostname === "127.0.0.1" && local.includes(url.host);
+      if (p === "/sync") {
+        if (req.headers.get("origin") !== url.origin) return missing();
+        if (server.upgrade(req, { data: { editor: editor && url.searchParams.has("edit") } })) return;
+        return missing();
+      }
+      if (p === "/" && !editor) return Response.redirect(url.origin + "/view");
+      if (p === "/" || p === "/view") return asset(join(dir, "index.html"));
+      if (/^\/[a-z-]+\.(js|css)$/.test(p) && existsSync(join(dir, p))) {
+        const path = join(dir, p);
+        return p.endsWith(".js") ? script(path, await Bun.file(path).text()) : asset(path);
+      }
+      if (p === "/menu.js") return text(menu);
+      if (p === "/qr.svg" && editor) {
+        const qr = qrcode(0, "M");
+        qr.addData("http://" + (ip || "127.0.0.1") + ":" + port + "/view");
+        qr.make();
+        return text(qr.createSvgTag({ scalable: true }), "image/svg+xml");
+      }
+      if (p === "/clock.js") return script(p, await clockJs());
+      if (p === "/scenes.json") return asset(join(cache, "scenes.json"));
+      if (p === "/frame/tv" || p === "/frame/remote")
+        return text(await frame(p.endsWith("remote"), url.searchParams.has("solo")), "text/html");
+      if (/^\/web\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(css|webp|svg|woff2|jpg|png)$/.test(p))
+        return asset(join(web, p.slice(5)));
+      if (/^\/img\/[a-z0-9]+\.webp$/.test(p)) return asset(join(cache, p));
+      if (/^\/take(14|10|20|2)\.webp$/.test(p)) return asset(join(cache, p));
+      return missing();
+    },
+    websocket: {
+      idleTimeout: 0,
+      maxPayloadLength: 300000,
+      open(ws) {
+        sockets.add(ws);
+        ws.send(
+          JSON.stringify({
+            type: "init",
+            draft,
+            editor: ws.data.editor,
+            viewer: "http://" + (ip || "127.0.0.1") + ":" + port + "/view",
+          }),
+        );
+      },
+      close(ws) {
+        sockets.delete(ws);
+      },
+      message(ws, body) {
+        if (!ws.data.editor) return;
+        try {
+          const msg = JSON.parse(String(body));
+          if (msg.type === "ping") return;
+          if (!["preview", "save"].includes(msg.type) || !msg.draft || typeof msg.draft.edits !== "object") return;
+          if (msg.type === "save") {
+            writeFileSync(file + ".tmp", JSON.stringify(msg.draft, null, 2));
+            renameSync(file + ".tmp", file);
+            Object.assign(draft, msg.draft);
+            ws.send(JSON.stringify({ type: "saved", seq: msg.seq }));
+          }
+          notify({ type: msg.type, draft: msg.draft }, ws);
+        } catch {
+          ws.send(JSON.stringify({ type: "failure" }));
+        }
+      },
+    },
+  });
+}
+listen("127.0.0.1");
+if (ip) listen(ip);
+console.log("Редактор: http://127.0.0.1:" + port + "  Монитор: http://" + (ip || "127.0.0.1") + ":" + port + "/view");
+let timer: ReturnType<typeof setTimeout>;
+for (const path of [dir, web])
+  watch(path, { recursive: true }, (_, n) => {
+    if (!n || !/\.(css|html|js|ts|svg|webp)$/.test(n)) return;
+    clock = "";
+    clearTimeout(timer);
+    timer = setTimeout(() => notify({ type: "reload" }), 160);
+  });
