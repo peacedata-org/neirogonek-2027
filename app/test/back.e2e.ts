@@ -98,12 +98,20 @@ try {
   check("окошка больше нет", !(await pult.locator(".sure").count()));
   await tab("screen");
   same("на «Пульте» просит нажать ещё раз", await press(pult), "/remote screen ещё раз?");
-  await pult.screenshot({ path: `${process.argv[3] ?? tmpdir()}/back-pult.png` });
+  await pult.screenshot({ path: `${process.argv[2] ?? tmpdir()}/back-pult.png` });
   await pult.waitForTimeout(3300);
   check("передумали: просьба уходит сама", !(await pult.locator("#leave:not(:empty)").count()));
   same("и снова просит, а не закрывает", await press(pult), "/remote screen ещё раз?");
   await tab("screen");
   check("нажали на пульт: просьба уходит сразу", !(await pult.locator("#leave:not(:empty)").count()));
+  await press(pult);
+  await pult.waitForTimeout(1500);
+  await pult.evaluate(() => history.forward());
+  await pult.waitForTimeout(200);
+  await press(pult);
+  await pult.waitForTimeout(1900);
+  check("просьба держится свои три секунды", (await pult.locator("#leave:not(:empty)").count()) === 1);
+  await tab("screen");
   await pult.reload();
   await pult.locator("#screen").waitFor();
   same("после обновления страницы держит без касаний", await press(pult), "/remote screen ещё раз?");
@@ -115,7 +123,7 @@ try {
   await solo.locator(".dock [data-t=guests]").tap();
   same("эфир на телефоне: с вкладки на «Пульт»", await press(solo), "/m screen");
   same("и просит нажать ещё раз", await press(solo), "/m screen ещё раз?");
-  await solo.screenshot({ path: `${process.argv[3] ?? tmpdir()}/back-solo.png` });
+  await solo.screenshot({ path: `${process.argv[2] ?? tmpdir()}/back-solo.png` });
 } finally {
   await browser.close();
   server.kill();

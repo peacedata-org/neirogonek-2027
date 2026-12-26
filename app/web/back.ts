@@ -20,7 +20,8 @@ export function holdBack(close: () => boolean, text: string) {
   }
   /** Ступеньку браузер засчитывает, только если её поставили внутри нажатия: до первого касания «Назад» просто уходит.
    *  Вернуться на готовую через forward() можно и без касания */
-  function step() {
+  function step(e: Event) {
+    if (!e.isTrusted) return; // нажал сам пульт, а не палец
     calm();
     if (kept() || navigator.userActivation?.isActive === false) return;
     history.pushState({ ...history.state, guard: true }, "");
@@ -30,7 +31,8 @@ export function holdBack(close: () => boolean, text: string) {
   addEventListener("popstate", () => {
     const was = on;
     on = kept();
-    if (on || !was) return;
+    if (on) return calm(); // вернулись на ступеньку: сами или кнопкой «Вперёд»
+    if (!was) return;
     if (close()) return history.forward();
     note.textContent = text;
     timer = setTimeout(() => {

@@ -224,7 +224,7 @@ function open(page: string) {
   for (const p of PAGES) $(p).hidden = p !== page;
   // У СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
   if (document.querySelector(`[data-t=${page}]`))
-    for (const b of all("[data-t]")) b.ariaSelected = String(b.dataset.t === page);
+    for (const b of all("[data-t]")) b.setAttribute("aria-selected", String(b.dataset.t === page)); // ariaSelected знают не все
   if (page === "screen") invite("");
   scrollTo(0, 0);
 }
@@ -1250,6 +1250,9 @@ if (demo) {
 
 /** «Назад» закрывает верхнее окошко, потом страницу, потом вкладку. true: было что закрыть */
 function closeTop() {
+  // Нижняя запись истории могла запомнить прошлый вечер: обновят страницу на ней, и вернётся он
+  if (!trial && location.hash) clean();
+  if (!trial && !solo && room) saveRoom("remote", room);
   if (!$("off").hidden) return false; // заслонка поверх всего: что под ней, не видно
   const sheet = document.querySelector<HTMLDialogElement>("dialog[open]");
   if (sheet) {
@@ -1272,11 +1275,13 @@ function closeTop() {
   // Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
   const tab = document.querySelector<HTMLElement>(".dock [aria-selected=true]")!.dataset.t!;
   if (page === tab && (page === "screen" || (page === "home" && !S?.on))) return false;
-  open(page !== tab ? tab : S?.on ? "screen" : "home");
+  const to = page !== tab ? tab : S?.on ? "screen" : "home";
+  open(to);
+  tipFor(to); // подсказка прошлой вкладки уходит вместе с ней
   return true;
 }
 // На лендинге «Назад» принадлежит самому лендингу
-if (!demo) holdBack(closeTop, `Ещё раз «Назад», и ${solo ? "эфир" : "пульт"} закроется`);
+if (!demo) holdBack(closeTop, `Закрыть ${solo ? "эфир" : "пульт"}? Нажмите «Назад» на телефоне ещё раз`);
 
 /** Телефон переходит в другой вечер */
 function enter(id: string) {
