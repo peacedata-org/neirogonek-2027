@@ -67,10 +67,13 @@ export function makeBubble() {
   }
 
   return {
-    news({ list: fresh }: Sms) {
+    news({ on, list: fresh }: Sms) {
       list = fresh;
-      for (const id of [...seen.keys()]) if (id && !fresh.some((f) => f.id === id)) seen.delete(id);
-      for (const id of [...own]) if (!fresh.some((f) => f.id === id)) own.delete(id);
+      // Чат выключили у всех: список пуст, но что уже показали, помним. Иначе после включения всё пошло бы заново
+      if (on) {
+        for (const id of [...seen.keys()]) if (id && !fresh.some((f) => f.id === id)) seen.delete(id);
+        for (const id of [...own]) if (!fresh.some((f) => f.id === id)) own.delete(id);
+      }
       // Хозяин убрал сообщение: с экрана оно пропадает сразу
       if (live && live.line.id && !fresh.some((f) => f.id === live!.line.id)) close(Date.now());
     },

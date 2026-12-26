@@ -80,3 +80,14 @@ test("обычное три раза, со звёздочкой и дальше,
   expect(times("обычное")).toBe(3);
   expect(times("избранное")).toBe(5);
 });
+
+test("чат выключили у всех и включили: показанное трижды не выходит снова", () => {
+  const b = makeBubble();
+  const list = [line("обычное")];
+  b.news({ type: "sms", on: true, list });
+  expect(run(b, 20 * 60).filter((x) => x === "обычное")).toHaveLength(3);
+  b.news({ type: "sms", on: false, list: [] });
+  run(b, 5);
+  b.news({ type: "sms", on: true, list });
+  expect(run(b, 20 * 60)).not.toContain("обычное");
+});
