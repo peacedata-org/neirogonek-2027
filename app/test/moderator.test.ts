@@ -79,12 +79,16 @@ test("чистим невидимое и длинное", () => {
 test("пропускаем только точное ok", () => {
   expect(verdictOf('{"verdict":"ok"}')).toBe("ok");
   expect(verdictOf('{"verdict":"mean"}')).toBe("mean");
+  // Что рядом с именем, модель пишет для себя, решает только verdict
+  expect(verdictOf('{"near":"место","verdict":"ok"}')).toBe("ok");
+  expect(verdictOf('{"near":"ok","verdict":"private"}')).toBe("private");
   for (const x of [
     "ok",
     "",
     '{"verdict":"OK!"}',
     '{"verdict":"constructor"}',
     '{"verdict":["ok"]}',
+    '{"near":"ok"}',
     "Сообщение хорошее",
   ])
     expect(verdictOf(x)).toBe("hack");

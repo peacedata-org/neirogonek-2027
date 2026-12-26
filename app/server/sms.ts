@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { writeJson } from "./files.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
-import { type Judge, LATER, NAME, NOBODY, quick, TEXT, tidy, type Why, WHY } from "./moderator.ts";
+import { BRIEF, type Judge, LATER, NAME, NOBODY, quick, TEXT, tidy, type Why, WHY } from "./moderator.ts";
 
 const HOUR = 3600_000;
 /** Столько часов сообщение ходит по экранам, и столько штук помнит каждый экран */
@@ -16,6 +16,18 @@ const SHELF = 500;
 type Kept = Sms["list"][number] & { at: number; why: string | null; key: string };
 const DROPPED = "убрано хозяином";
 export type Answer = Extract<FromServer, { type: "sent" }>;
+
+/** Та же подпись, тот же текст и та же причина: одна строка со счётчиком. Время и место в списке у неё от последнего раза */
+function folded(list: Kept[]) {
+  const rows = new Map<string, Kept & { times: number }>();
+  for (const x of list) {
+    const id = JSON.stringify([x.name, x.text, x.why]);
+    const times = (rows.get(id)?.times ?? 0) + 1;
+    rows.delete(id);
+    rows.set(id, { ...x, times });
+  }
+  return [...rows.values()];
+}
 
 export class SmsChat {
   private list: Kept[] = [];
@@ -109,19 +121,20 @@ export class SmsChat {
   // Хозяину
 
   /** Три окна, новые сверху: что на экранах сейчас, что уже ушло и что не пропустил модератор.
-   *  У ушедшего без пометки просто кончилось время */
+   *  У ушедшего без пометки просто кончилось время. Одинаковые отказы стоят одной строкой, n считает их все */
   report(): AdminData["sms"] {
     const now = this.now();
     const fresh = (x: Kept) => x.why === null && now - x.at < FRESH;
     const air = new Set(this.list.filter(fresh).slice(-ROUND));
     const passed = (x: Kept) => x.why === null || x.why === DROPPED;
-    const show = (list: Kept[], note: (x: Kept) => string) => ({
+    const show = (list: (Kept & { times?: number })[], note: (x: Kept) => string) => ({
       n: list.length,
       list: list
         .slice(-ROUND)
         .reverse()
-        .map((x): SmsLine => ({ id: x.id, name: x.name, text: x.text, at: x.at, note: note(x) })),
+        .map((x): SmsLine => ({ id: x.id, name: x.name, text: x.text, at: x.at, note: note(x), times: x.times })),
     });
+    const refused = this.list.filter((x) => !passed(x));
     return {
       on: this.on,
       till: FRESH,
@@ -130,11 +143,11 @@ export class SmsChat {
         this.list.filter((x) => passed(x) && !air.has(x)),
         (x) => (x.why ? "убрали вы" : fresh(x) ? "вытеснили новые" : ""),
       ),
-      refused: show(
-        this.list.filter((x) => !passed(x)),
+      refused: {
         // Гостю ещё и советуем, как быть, хозяину хватит причины
-        (x) => (x.why! in WHY ? WHY[x.why as Why] : x.why!).split(".")[0]!,
-      ),
+        ...show(folded(refused), (x) => BRIEF[x.why as Why] ?? (WHY[x.why as Why] ?? x.why!).split(".")[0]!),
+        n: refused.length,
+      },
     };
   }
   /** Убрать с экранов. Уже едущее исчезнет сразу */

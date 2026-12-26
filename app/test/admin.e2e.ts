@@ -247,6 +247,11 @@ function invent() {
   const list = Array.from({ length: 24 }, (_, i) =>
     line(i, (24 - i) * 40 * MINUTE, i === 20 ? "убрано хозяином" : i % 6 === 3 ? "mean" : null),
   );
+  // Один и тот же отказ трижды, вперемешку с чужими, и сорок пять разных позавчера: в окно все не влезут
+  for (const i of [50, 51, 52])
+    list.push({ ...line(i, (53 - i) * 70 * MINUTE, "private"), name: "Рита Киров", text: "Привет коту" });
+  for (let i = 100; i < 145; i++) list.push(line(i, (48 * 60 - i) * MINUTE, "link"));
+  list.sort((a, b) => a.at - b.at);
   writeFileSync(`${data}/sms.json`, JSON.stringify({ on: true, list }));
   const ids = (JSON.parse(readFileSync(`${import.meta.dir}/../../tools/playlist/playlist.json`, "utf8")) as unknown[])
     .length;
@@ -1339,7 +1344,20 @@ async function look() {
   check("и с клавиатуры", await wide.locator("#studio .tip").isVisible());
   const box = (name: string) => wide.locator(`.talk.${name} li`);
   const [air, gone, refused] = [await box("air").count(), await box("gone").count(), await box("refused").count()];
-  check(`чат: в эфире ${air}, ушли ${gone}, не прошли ${refused}`, air === 6 && gone === 14 && refused === 4);
+  check(`чат: в эфире ${air}, ушли ${gone}, не прошли ${refused}`, air === 6 && gone === 14 && refused === 41);
+  const twice = wide.locator(".talk.refused li", { hasText: "Привет коту" });
+  check(
+    "одинаковые отказы одной строкой со счётчиком",
+    (await twice.count()) === 1 && /^Рита Киров\s×3/.test(await twice.innerText()),
+  );
+  const parts = await wide
+    .locator(".talk.refused li b")
+    .evaluateAll((all) => all.map((e) => Number(/×(\d+)$/.exec(e.textContent!)?.[1] ?? 1)));
+  const total = Number(await wide.locator(".talk.refused h3 i").innerText());
+  check(
+    `«Не прошли»: строки вместе дают ${total}`,
+    total === 52 && parts.reduce((a, b) => a + b, 0) === total && parts.at(-1) === 10,
+  );
   check("видно, сколько ещё в эфире", /ещё \d+ (мин|ч)/.test(await box("air").first().innerText()));
   const chat = (page: Page) => page.locator("section.card", { has: page.locator("#sms") });
   await chat(wide).screenshot({ path: `${shots}/sms-light.png` });

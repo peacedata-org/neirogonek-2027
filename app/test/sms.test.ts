@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { expect, test } from "vite-plus/test";
-import type { Judge } from "../server/moderator.ts";
+import type { Judge, Why } from "../server/moderator.ts";
 import { FRESH, ROUND, SmsChat } from "../server/sms.ts";
 
 const fresh = () => `${mkdtempSync(`${tmpdir()}/sms-`)}/sms.json`;
@@ -33,6 +33,49 @@ test("не прошло: причина видна, на экраны ничег
   const { air, gone, refused } = x.report();
   expect([air.n, gone.n, refused.n]).toEqual([0, 0, 1]);
   expect(refused.list[0]).toMatchObject({ name: "Гость", note: "звучит недобро" });
+});
+
+test("одинаковые отказы хозяин видит одной строкой, и числа сходятся", async () => {
+  const { x, clock } = chat(async (_, text) => (text.includes("сосед") ? "mean" : "private"));
+  const say = async (name: string, text: string) => {
+    clock.now += 60_000;
+    await x.send(name, text, "p1", "ip");
+  };
+  await say("Рита Киров", "Привет коту");
+  await say("Гость", "соседи плохие");
+  await say("Рита Киров", "Привет коту");
+  await say("Рита, Киров", "Привет коту"); // запятая тут и решает, поэтому это другая строка
+  await say("Рита Киров", "Привет коту");
+  await say("Рита Киров", "Привет собаке");
+  const look = () => x.report().refused.list.map((l) => [l.name, l.text, l.times]);
+  expect(look()).toEqual([
+    ["Рита Киров", "Привет собаке", 1],
+    ["Рита Киров", "Привет коту", 3],
+    ["Рита, Киров", "Привет коту", 1],
+    ["Гость", "соседи плохие", 1],
+  ]);
+  const { n, list } = x.report().refused;
+  expect(n).toBe(6);
+  expect(list[1]).toMatchObject({ at: clock.now - 60_000, note: "телефон, адрес или фамилия" });
+});
+
+test("причина другая: строка другая. Строк много: в числе всё равно все отказы", async () => {
+  let why: Why = "mean";
+  const { x } = chat(async () => why);
+  await x.send("", "одно и то же", "p", "ip");
+  why = "rude";
+  await x.send("", "одно и то же", "p", "ip");
+  expect(x.report().refused.list.map((l) => l.note)).toEqual(["мат или грубость", "звучит недобро"]);
+  for (let i = 0; i < ROUND; i++) await x.send("", `слово ${i}`, `p${i}`, "ip");
+  expect(x.report().refused.n).toBe(ROUND + 2);
+  expect(x.report().refused.list).toHaveLength(ROUND);
+});
+
+test("гостю причина прежняя, короткая только у хозяина", async () => {
+  const { x } = chat(async () => "private");
+  expect(await x.send("", "звоните мне", "p1", "ip")).toMatchObject({
+    say: "телефоны, адреса и фамилии в эфир не берём",
+  });
 });
 
 test("модератор молчит: сообщение не выходит, и это не отказ", async () => {

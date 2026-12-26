@@ -845,6 +845,9 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
     ["gone", "Уже ушли", gone],
     ["refused", "Не прошли", refused],
   ] as const;
+  const times = (n: number) => (n > 1 ? `\u00a0×${num(n)}` : "");
+  /** Отказы, которым не хватило строк: с ними строки складываются в число из заголовка */
+  const rest = refused.n - refused.list.reduce((n, x) => n + (x.times ?? 1), 0);
   const talk = ([mood, name, { n, list }]: (typeof windows)[number]) =>
     make(
       "div",
@@ -861,7 +864,7 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
                 "li",
                 "",
                 "",
-                make("b", "", x.name),
+                make("b", "", x.name + times(x.times ?? 1)),
                 make(
                   "small",
                   "",
@@ -873,6 +876,9 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
                 ...(mood === "air" ? [button("Убрать", "quiet", { drop: x.id })] : []),
               ),
             ),
+            ...(mood === "refused" && rest > 0
+              ? [make("li", "", "", make("b", "", `Остальные\u00a0×${num(rest)}`))]
+              : []),
           )
         : none("Пусто"),
     );

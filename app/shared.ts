@@ -173,9 +173,9 @@ export type Progress = { type: "progress"; n: number; pos: number; dur: number }
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
 /** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
 export type Sms = { type: "sms"; on: boolean; list: { id: string; name: string; text: string }[] };
-/** Сообщение глазами хозяина. note: почему его уже нет на экранах */
-export type SmsLine = Sms["list"][number] & { at: number; note: string };
-/** Окно хозяина: сколько всего и последние */
+/** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке */
+export type SmsLine = Sms["list"][number] & { at: number; note: string; times?: number };
+/** Окно хозяина: сколько всего сообщений и последние строки */
 type SmsBox = { n: number; list: SmsLine[] };
 /** Подсказка к ответу Аркадия о самом приложении. Приходит только тому телефону, с которого спросили */
 export type Help = { type: "help"; id: string; title: string; text: string; show?: string };
