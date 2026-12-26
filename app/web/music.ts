@@ -1,9 +1,10 @@
 /** Песни на «Музыке»: поле для поиска и ссылок, очередь, весь список и полоска внизу с ответом на нажатие. */
 import type { Asked, Brief, Listed, ToServer, View } from "../shared.ts";
+import { clipFrom } from "../sites.ts";
 import { $, all, HEART, icon } from "./dom.ts";
 import { moodArt, MOODS } from "./moods.ts";
 import { word } from "./plural.ts";
-import { linkOf, search } from "./search.ts";
+import { linkOf, search, warm } from "./search.ts";
 
 type Tools = {
   act: (a: string, x?: string | number) => void;
@@ -275,7 +276,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   }
   /** Что стало с клипами с прошлого раза. Первый раз только запоминаем */
   let known: Map<string, string> | null = null;
-  function hear(asked: Asked[]) {
+  function hear(asked: Asked[], had: string[]) {
     const was = known;
     known = new Map(asked.map((x) => [x.id, x.state]));
     let more = false;
@@ -284,10 +285,13 @@ export function mountMusic({ act, post, lost }: Tools) {
         songs.set(x.id, { id: x.id, artist: x.artist, title: x.title, moods: [] });
         more = true;
       }
-      if (!was || !x.mine || was.get(x.id) === x.state) continue;
-      if (x.state === "ready")
+      // Ролик из нашего каталога готов сразу, поэтому смотрим и на то, что он встал в заказы
+      const placed = x.state === "ready" && now.orders.includes(x.id) && !had.includes(x.id);
+      if (!was || !x.mine || (was.get(x.id) === x.state && !placed)) continue;
+      if (x.state === "ready" && x.id === S?.song.id) say(`${called(x.id)} уже играет`);
+      else if (x.state === "ready")
         say(
-          () => where(x.id, true) || `${called(x.id)} готов`,
+          () => where(x.id, x.id.startsWith("link:")) || `${called(x.id)} готов`,
           "Сейчас",
           () => right(x.id),
           9000,
@@ -545,7 +549,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     box.hidden = !link;
     if (!link) return;
     const ok = "site" in link;
-    box.children[0]!.textContent = ok ? `Клип с ${link.site}` : "Этот сайт не подойдёт";
+    box.children[0]!.textContent = ok ? clipFrom(link.site) : "Этот сайт не подойдёт";
     box.children[1]!.textContent = ok
       ? "Скачаем и поставим в очередь, обычно это минута"
       : "Берём клипы с YouTube, VK Видео, Rutube и OK";
@@ -631,12 +635,14 @@ export function mountMusic({ act, post, lost }: Tools) {
       sort();
       drawChips();
       draw();
+      setTimeout(warm, 0, sorted);
     },
     show(p: View, gone: boolean) {
       S = p;
       noTv = gone;
+      const had = now.orders;
       trust(p);
-      hear(p.asked ?? []);
+      hear(p.asked ?? [], had);
       draw();
     },
     /** «Назад» на телефоне: закрывает поиск */

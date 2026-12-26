@@ -18,7 +18,7 @@ async function evening() {
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
   const room = await tv.evaluate(() => localStorage.getItem("room"));
-  return async (size = { width: 390, height: 844 }, fake?: (v: View) => void) => {
+  const open = async (size = { width: 390, height: 844 }, fake?: (v: View) => void) => {
     const more = { viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
     const c = await browser.newContext(more);
     await c.addInitScript(() => localStorage.setItem("taught", "1"));
@@ -39,8 +39,13 @@ async function evening() {
     if (await p.evaluate(() => scrollY)) check("открыли «Музыку» первый раз: страница с начала", false);
     return p;
   };
+  /** Ссылка на ролик, который сейчас на экране: он у нас есть, качать из сети нечего */
+  const link = async () => {
+    const src = (await tv.locator("video").first().getAttribute("src"))!;
+    return `https://youtu.be/${src.split("/").pop()!.split("?")[0]}`;
+  };
+  return { open, link };
 }
-type Phone = Awaited<ReturnType<Awaited<ReturnType<typeof evening>>>>;
 const nap = (p: Page, ms = 500) => p.waitForTimeout(ms);
 const top = (p: Page, at: string) =>
   p
@@ -65,7 +70,7 @@ async function order(p: Page, s: Listed) {
 
 /** Поле, список под ним, фильтры, ссылки и место на странице. Окно низкое: остальное заняла клавиатура */
 async function search() {
-  const open = await evening();
+  const { open, link } = await evening();
   const p = await open();
   await p.locator(".dock [data-t=home]").tap();
   await p.locator("#start").tap();
@@ -119,6 +124,16 @@ async function search() {
   const names = await p.locator("#list .row").allInnerTexts();
   check("буквы оставляют нужные песни", names.length > 0 && names.length < 60 && names.join().includes(some.artist));
   check("поле не уехало", (await top(p, "#find")) < 16 && (await under()) >= Math.min(5, names.length));
+  for (const [text, artist] of [
+    ["абба", "ABBA"],
+    ["ruki vverh", "Руки Вверх"],
+    ["fuf", "Ага"],
+  ] as const) {
+    if (!songs.some((s) => s.artist.toLowerCase().startsWith(artist.toLowerCase()))) continue;
+    await find(p, text);
+    const got = await p.locator("#list .row").first().innerText();
+    check(`«${text}» находит ${artist}`, got.toLowerCase().includes(artist.toLowerCase()), got);
+  }
   await p.locator("#clear").tap();
   check(
     "свой крестик стирает, а поиск открыт",
@@ -144,9 +159,7 @@ async function search() {
     (await p.locator("#link").innerText()).includes("Rutube") && !(await p.locator("#link button").isVisible()),
   );
   check("списка под карточкой нет", !(await p.locator("#list .row").count()));
-  // Этот ролик у нас уже есть: качать из сети нечего
-  const src = (await p.context().browser()!.contexts()[0]!.pages()[0]!.locator("video").first().getAttribute("src"))!;
-  await find(p, `Послушай https://youtu.be/${src.split("/").pop()!.split("?")[0]}`);
+  await find(p, `Послушай ${await link()}`);
   check("ссылка: вместо списка карточка", (await p.locator("#link b").innerText()) === "Клип с YouTube");
   await p.screenshot({ path: `${shots}/music-link.png` });
   await p.locator("#find").press("Enter");
@@ -155,6 +168,7 @@ async function search() {
     "Ввод добавляет, и открывается очередь",
     !(await finding(p)) && (await p.locator("#lists [data-l=up][aria-selected=true]").count()) === 1,
   );
+  check("а этот ролик и так играет", (await strip(p)).endsWith("уже играет"), await strip(p));
 
   // Место в списке
   await p.locator("#lists [data-l=all]").tap();
@@ -228,7 +242,7 @@ async function search() {
 
 /** Одна песня на двух телефонах: чей заказ, кто может отменить, «Сейчас» и «Вернуть» */
 async function orders() {
-  const open = await evening();
+  const { open } = await evening();
   const [a, b] = [await open(), await open()];
   await a.locator(".dock [data-t=home]").tap();
   await a.locator("#start").tap();
@@ -331,12 +345,12 @@ async function orders() {
 
 /** Клип по ссылке глазами того, кто его добавил, и соседа. Качать из сети нечего: ответ сервера дописываем сами */
 async function clips() {
-  const open = await evening();
+  const { open, link } = await evening();
   const wait: Asked = { id: "link:1", artist: "", title: "Клип с YouTube", state: "wait", note: "Скачиваю" };
   let mine: Asked[] = [{ ...wait, mine: true }];
   const own = await open(undefined, (v) => (v.asked = [...(v.asked ?? []), ...mine]));
   const other = await open(undefined, (v) => (v.asked = [...(v.asked ?? []), wait]));
-  const clip = (p: Phone) => p.locator("#list .clip");
+  const clip = (p: Page) => p.locator("#list .clip");
   check(
     "клип качается: название и шаг",
     (await clip(own).innerText()) === "Клип с YouTube\nСкачиваю",
@@ -354,6 +368,44 @@ async function clips() {
   await nap(own);
   check("готов: говорим автору", (await strip(own)).startsWith("«Наш выпускной» готов"), await strip(own));
   check("соседу ничего", (await strip(other)).endsWith("пораньше"), await strip(other));
+
+  // То же с настоящим сервером, без подмены ответа
+  const [guest, near] = [await open(), await open()];
+  const send = async (link: string) => {
+    await find(guest, link);
+    await guest.locator("#find").press("Enter");
+    await nap(guest, 700);
+  };
+  await send("https://www.youtube.com/@abba");
+  check("канал: причина на полоске", (await strip(guest)).includes("Это канал или плейлист"), await strip(guest));
+  check("и строкой в очереди", (await guest.locator("#list .clip.fail").count()) === 1);
+  check("сосед отказа не видит", !(await near.locator("#list .clip.fail").count()) && !(await strip(near)));
+  await guest.screenshot({ path: `${shots}/music-refused.png` });
+  await guest.locator("#list .clip.fail .side").tap();
+  await nap(guest);
+  check("прочитали и убрали", !(await guest.locator("#list .clip.fail").count()));
+
+  // Ролик, который у нас уже есть. Включаем эфир, запоминаем клип и уходим с него
+  await guest.locator(".dock [data-t=home]").tap();
+  await guest.locator("#start").tap();
+  await guest.locator(".dock [data-t=music]").tap();
+  await nap(guest, 900);
+  const title = await guest.locator("#where").innerText();
+  const ours = await link();
+  await guest.locator("[data-a=next]").first().tap();
+  await nap(guest, 900);
+  await send(ours);
+  check("наш ролик: сразу следующий", (await strip(guest)) === `«${title}» следующая`, await strip(guest));
+  const first = guest.locator("#list .row.q").first();
+  check("и это свой заказ", (await first.innerText()).includes("Ваш заказ"), await first.innerText());
+  await first.locator(".side").tap();
+  await nap(guest);
+  await send(ours);
+  check(
+    "убрали и прислали снова: опять в очереди",
+    (await strip(guest)) === `«${title}» следующая`,
+    await strip(guest),
+  );
 }
 const done = await Promise.allSettled([search(), orders(), clips()]);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
