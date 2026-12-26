@@ -75,7 +75,7 @@ try {
   await back("правила");
   const dock = r.locator(".dock [data-t=screen]");
   check("на пульте отмечено, что идёт игра", (await dock.getAttribute("class")) === "airing");
-  check("сначала правила", g.phase === "rules" && (await tv.locator("#ask").innerText()).includes("Оливье"));
+  check("сначала правила", g.phase === "rules" && (await tv.locator("#intro").innerText()).includes("Оливье"));
   if (shots) await tv.screenshot({ path: `${shots}/game-rules.png` });
   if (shots) await r.screenshot({ path: `${shots}/game-remote-rules.png` });
   await r.click("#repeat");
@@ -244,6 +244,12 @@ try {
   await tv.keyboard.press("ArrowRight");
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(500);
+  check("правила второй игры на экране", await tv.locator("#game.rules").isVisible());
+  await tv.keyboard.press("Escape");
+  await tv.waitForTimeout(300);
+  check("ушли с правил в меню: карточки правил нет", !(await tv.locator("#game").isVisible()));
+  await tv.keyboard.press("Enter");
+  await tv.waitForTimeout(300);
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(500);
   await tv.waitForFunction(() => document.querySelector("#tv")!.classList.contains("talk"), null, { timeout: 15_000 });

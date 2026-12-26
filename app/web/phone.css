@@ -265,12 +265,6 @@ html.pinned {
   font-size: 40px;
   text-align: center;
 }
-#read.rules h2 {
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: pre-line;
-}
 .solo #play {
   margin-top: 0;
 }

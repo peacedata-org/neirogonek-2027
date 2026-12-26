@@ -45,6 +45,8 @@ export type Game = {
   big: boolean;
   answer: string | null;
   note: string | null;
+  /** Правила просили повторить, и в note ворчит Аркадий */
+  again?: boolean;
   step: number;
   total: number;
   /** rules: Аркадий объясняет правила и ждёт, пока все будут готовы. title: заставка рубрики, вопрос откроется сам. react: говорит об исходе вопроса */

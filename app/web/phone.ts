@@ -304,17 +304,18 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     const c = p.mode === "story" && p.story?.name !== "moment" ? p.story?.slide : null;
     read.hidden = !g && !c;
     read.classList.toggle("large", !!g?.big && g.phase !== "rules");
-    // В вопросах и правилах сказано «от телевизора», а его тут нет
-    const home = (x?: string | null) =>
-      (x ?? "").replaceAll("от телевизора", "от телефона").replaceAll("«Окей»", "«Дальше»");
+    // Что угадываем и за что очко, команды перед ними пишем сами
+    const rules = g?.phase === "rules" ? g.text.split("\n") : null;
+    const home = (x?: string | null) => (x ?? "").replaceAll("«Окей»", "«Дальше»");
     const lines: [string, string | null | undefined][] = g
       ? g.phase === "end"
         ? [["h2", g.score[0] === g.score[1] ? "Ничья!" : `Победа: ${g.teams[g.score[0] > g.score[1] ? 0 : 1]}`]]
         : [
             // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
             ["strong", g.phase === "react" ? "" : g.answer],
-            [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(g.text)],
-            ["p", g.phase === "rules" ? "" : home(g.note)],
+            ["p", rules && `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»`],
+            [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(rules ? rules[0] : g.text)],
+            ["p", rules ? rules[1] : home(g.note)],
           ]
       : c
         ? [
@@ -329,7 +330,6 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     read.dataset.key = key;
     if (!$("screen").hidden) scrollTo(0, 0); // новый вопрос читают с начала
     read.replaceChildren(...lines.filter(([, x]) => x).map(([tag, x]) => make(tag as "p", "", x!)));
-    read.classList.toggle("rules", g?.phase === "rules");
   }
 
   const ready = new Promise<void>((ok) =>

@@ -966,7 +966,7 @@ function show(p: View) {
   if (g) {
     $("ptext").textContent =
       g.phase === "rules"
-        ? `${g.kind}. Аркадий объясняет правила`
+        ? `${g.kind}. Аркадий объясняет\u00a0правила`
         : g.phase === "title"
           ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"

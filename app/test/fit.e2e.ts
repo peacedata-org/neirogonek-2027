@@ -8,6 +8,7 @@ import { makeQuiz, type Question, reaction, type Saved, viewGame } from "../serv
 import { library } from "../server/library.ts";
 import { BROKEN, OFFICIAL, REBUS } from "../server/questions.ts";
 import type { GameName, Song } from "../shared.ts";
+import { intro } from "../web/intro.ts";
 import { PORT } from "./port.ts";
 
 /** Сколько страниц снимают разом */
@@ -32,7 +33,7 @@ const bare = [...new Set([...OFFICIAL, ...BROKEN, ...REBUS].map(([title]) => tit
 }));
 const quiz = full ? (await library(real)).quiz : makeQuiz(bare, new Map(), () => "1");
 
-type Card = { game: ReturnType<typeof viewGame>; name: string };
+type Card = { game: ReturnType<typeof viewGame>; name: string; intro?: string };
 const cards: Card[] = [];
 const frame = (name: GameName, q: Question, phase: Saved["phase"], react?: string) => {
   const g: Saved = { name, list: [q], i: 0, phase, score: [1, 1], react };
@@ -64,6 +65,14 @@ const own = { id: "", kind: "Вопрос от своих", text: "Кто из �
 frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "ask");
 frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "answer");
 
+// Правила всех игр, в первый раз и на бис: ворчит Аркадий по-разному
+for (const name of ["battle", "reviews", "movies", "art", "own"] as const)
+  for (const again of [0, 1, 2, 3]) {
+    const list = [{ id: "", kind: "", text: "", answer: "" }];
+    const game = viewGame({ name, list, i: 0, phase: "rules", score: [0, 0], again });
+    cards.push({ game, name: `rules ${again}: ${game.kind}`, intro: intro(game) });
+  }
+
 const data = mkdtempSync(`${tmpdir()}/fit-`);
 for (const f of ["clips", "karaoke"])
   if (full) symlinkSync(`${real}/${f}`, `${data}/${f}`);
@@ -78,7 +87,7 @@ for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bu
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 
 /** Ставит кадр игры на страницу так же, как drawGame в web/tv.ts, и возвращает, что в нём не так */
-function put({ game: g }: Card) {
+function put({ game: g, intro }: Card) {
   const $ = (id: string) => document.getElementById(id)!;
   const tv = $("tv");
   tv.classList.remove("idle", "art", "empty");
@@ -91,22 +100,31 @@ function put({ game: g }: Card) {
   const wordy = !g.big && g.text.length > 100;
   const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
   const box = $("game");
-  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}`;
+  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
   box.querySelector("header b")!.textContent = g.kind;
   box.querySelector("header span")!.textContent = "Оливье 1 : 1 Шуба";
-  $("ask").textContent = g.text;
-  $("ans").textContent = g.answer ?? "";
+  $("intro").innerHTML = intro ?? "";
+  const [text, point] = intro ? g.text.split("\n") : [g.text];
+  $("ask").textContent = text!;
+  $("ans").textContent = point ?? g.answer ?? "";
   $("note").textContent = g.note ?? "";
   const foot = box.querySelector("footer")!;
   foot.textContent = { ask: "Вопрос 3 из 8. На телефоне: «Показать ответ»", react: "На телефоне: «Дальше»" }[
     g.phase as "ask"
   ];
   if (g.phase === "answer") foot.textContent = "Какая команда угадала? Отметьте на телефоне";
+  if (intro) foot.textContent = "На телефоне: «Мы готовы» или «Повторить правила»";
   const video = $("clip");
   video.style.background = "#3b4658";
-  const seen = [box.querySelector("header")!, $("ask"), g.media ? video : null, $("ans"), $("note"), foot].filter(
-    (e): e is HTMLElement => !!e && (e as HTMLElement).offsetHeight > 0 && (e === video || !!e.textContent),
-  );
+  const seen = [
+    box.querySelector("header")!,
+    $("intro"),
+    $("ask"),
+    g.media ? video : null,
+    $("ans"),
+    $("note"),
+    foot,
+  ].filter((e): e is HTMLElement => !!e && (e as HTMLElement).offsetHeight > 0 && (e === video || !!e.textContent));
   const boxes = seen.map((e) => e.getBoundingClientRect());
   const room = box.getBoundingClientRect();
   const bad: string[] = [];
@@ -114,7 +132,10 @@ function put({ game: g }: Card) {
     if (i && b.top < boxes[i - 1]!.bottom - 1) bad.push(`#${seen[i]!.id || "низ"} на #${seen[i - 1]!.id || "шапке"}`);
     if (b.left < room.left || b.right > room.right || b.bottom > room.bottom) bad.push(`#${seen[i]!.id} за краем`);
   });
-  for (const e of seen) if (e !== video && e.scrollWidth > e.clientWidth + 1) bad.push(`#${e.id} шире места`);
+  // Хвостик ворчания торчит за край плашки нарочно
+  for (const e of seen)
+    if (e !== video && !(g.again && e.id === "note") && e.scrollWidth > e.clientWidth + 1)
+      bad.push(`#${e.id} шире места`);
   return bad;
 }
 

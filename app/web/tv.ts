@@ -2,6 +2,7 @@ import qrcode from "qrcode-generator";
 import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
+import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
@@ -1100,10 +1101,10 @@ function drawGame(g: Game | null) {
   const dense = (g.answer || "").length > 90 || (g.note || "").length > 215;
   // Ребус под клип не ужимаем: из одних значков, с дивана мелкие не разобрать
   const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
-  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}`;
+  box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
-  // Правила строчками, заставка с эмблемой
+  // Заставка рубрики с эмблемой
   const top = $("emblem");
   const emblem = g.phase === "title" ? EMBLEMS[g.kind] || "" : "";
   if (top.dataset.kind !== (emblem && g.kind)) {
@@ -1111,8 +1112,16 @@ function drawGame(g: Game | null) {
     top.innerHTML = emblem && `<svg viewBox="-4 -8 208 150">${emblem}</svg><b></b>`;
     if (emblem) top.lastElementChild!.textContent = g.kind;
   }
-  write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : g.text);
-  write($("ans"), g.answer ?? "");
+  // Перед игрой накрываем стол: кто где сидит, видно без слов
+  const start = g.phase === "rules" ? g.name : "";
+  if ($("intro").dataset.name !== start) {
+    $("intro").dataset.name = start;
+    $("intro").innerHTML = start && intro(g);
+  }
+  // В правилах две строки: что угадываем и за что очко
+  const [text, point] = start ? g.text.split("\n") : [g.text];
+  write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
+  write($("ans"), point ?? g.answer ?? "");
   write($("note"), g.note ?? "");
   // Подсказываем те кнопки, что сейчас в руках: на телефоне они называются по-своему
   const phone = !!S && S.remotes > 0;

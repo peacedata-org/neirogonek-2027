@@ -219,6 +219,7 @@ export function viewGame(g: Saved): Game {
             : open
               ? (q.note ?? null)
               : null,
+    again: g.phase === "rules" && !!g.again,
     step: g.i,
     total: g.list.length,
     phase: g.phase,
