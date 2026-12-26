@@ -20,7 +20,19 @@
 <details class="card wide" id="f-links"><summary><h2>Ссылки</h2><b class="key"></b></summary>
 <details id="new"><summary>Новая ссылка</summary><form id="maker"><label>Куда ведёт<select id="place"></select></label><label>Где разместите<input id="from" maxlength="40" required autocomplete="off" placeholder="Например, Телеграм"></label><label>Кампания, если нужна<input id="campaign" maxlength="60" autocomplete="off" placeholder="Например, предпраздничный пост"></label><button>Сделать ссылку</button><div id="sources" role="group" aria-label="Готовые варианты"></div></form></details>
 <p id="oops" role="alert"></p><div id="ready" hidden></div><div id="links"></div><div id="compare"></div><div id="spark" class="tip" hidden></div></details>
-<details class="card" id="f-songs"><summary><h2>Песни</h2><b class="key"></b></summary><div id="songs"></div></details>
+<details class="card" id="f-songs"><summary><h2>Песни</h2><b class="key"></b></summary>
+<div id="openings"></div><div id="songs"></div>
+<details id="catalog"><summary>Все песни <b id="song-count"></b></summary>
+<div class="song-tools">
+<input type="search" id="song-query" aria-label="Найти песню" placeholder="Исполнитель или песня">
+<select id="song-sort" aria-label="Порядок песен">
+<option value="played">Больше показов</option><option value="high">Чаще пропускали, %</option><option value="low">Реже пропускали, %</option>
+<option value="never">Без пропусков</option><option value="later">Чаще откладывали</option><option value="ordered">Больше заказов</option>
+</select>
+<select id="song-min" aria-label="Минимум показов"><option value="0">Все</option><option value="5">От 5 показов</option><option value="10">От 10 показов</option><option value="30">От 30 показов</option></select>
+</div>
+<div id="song-list"></div><button id="song-more" type="button" hidden>Ещё песни</button>
+</details></details>
 <details class="card" id="f-games"><summary><h2>Игры и передачи</h2><b class="key"></b></summary><div id="games"></div></details>
 <details class="card" id="f-tour"><summary><h2>Туториал</h2><b class="key"></b></summary><div id="tour"></div></details>
 <details class="card" id="f-helpers"><summary><h2>Помощники</h2><b class="key"></b></summary><div id="helpers"></div></details>

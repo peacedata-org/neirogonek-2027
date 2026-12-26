@@ -28,6 +28,7 @@ export class Shelves implements Store, Shelf, LinkShelf {
         first INTEGER, last INTEGER, version TEXT) WITHOUT ROWID;
       -- Метка вечера лежит отдельно: прежние таблицы не меняются, и прежний код с этой базой тоже работает
       CREATE TABLE IF NOT EXISTS pulse_tags (id TEXT PRIMARY KEY, tag TEXT) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS pulse_starts (id TEXT PRIMARY KEY, firstSong TEXT, firstAt INTEGER, firstN INTEGER) WITHOUT ROWID;
       -- Прожила полдня 25 декабря, пока просмотры считали по вечерам
       DROP TABLE IF EXISTS pulse_today;
       CREATE TABLE IF NOT EXISTS pulse_links (tag TEXT PRIMARY KEY, name TEXT, at INTEGER) WITHOUT ROWID;`);
@@ -49,9 +50,11 @@ export class Shelves implements Store, Shelf, LinkShelf {
       for (const r of rows) cell.run(r.span, r.at, r.name, r.sum, r.n, r.max);
       const mark = this.db.query("INSERT OR REPLACE INTO pulse_marks VALUES (?, ?, ?, ?, ?, ?)");
       const tag = this.db.query("INSERT OR REPLACE INTO pulse_tags VALUES (?, ?)");
+      const start = this.db.query("INSERT OR REPLACE INTO pulse_starts VALUES (?, ?, ?, ?)");
       for (const m of marks) {
         mark.run(m.id, m.at, m.seen, m.kind, m.steps, m.minutes);
         if (m.tag) tag.run(m.id, m.tag);
+        if (m.firstSong) start.run(m.id, m.firstSong, m.firstAt!, m.firstN!);
       }
     })();
     if (this.clock() - this.swept > HOUR) this.sweep();
@@ -63,6 +66,7 @@ export class Shelves implements Store, Shelf, LinkShelf {
     for (const span of [SPAN.minute, SPAN.hour, SPAN.day]) old.run(span, now - KEEP[span]);
     this.db.query("DELETE FROM pulse_marks WHERE seen < ?").run(now - MARKS);
     this.db.exec("DELETE FROM pulse_tags WHERE id NOT IN (SELECT id FROM pulse_marks)");
+    this.db.exec("DELETE FROM pulse_starts WHERE id NOT IN (SELECT id FROM pulse_marks)");
     this.db.query("DELETE FROM pulse_log WHERE last < ?").run(now - LOGS.days * DAY);
     this.db
       .query("DELETE FROM pulse_log WHERE key NOT IN (SELECT key FROM pulse_log ORDER BY last DESC LIMIT ?)")
@@ -80,7 +84,8 @@ export class Shelves implements Store, Shelf, LinkShelf {
   mark(id: string) {
     return this.db
       .query<Mark, [string]>(
-        "SELECT m.*, t.tag FROM pulse_marks m LEFT JOIN pulse_tags t ON t.id = m.id WHERE m.id = ?",
+        `SELECT m.*, t.tag, s.firstSong, s.firstAt, s.firstN FROM pulse_marks m
+         LEFT JOIN pulse_tags t ON t.id = m.id LEFT JOIN pulse_starts s ON s.id = m.id WHERE m.id = ?`,
       )
       .get(id);
   }

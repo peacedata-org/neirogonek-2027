@@ -173,6 +173,26 @@ describe("наблюдатель за эфиром", () => {
     expect(JSON.stringify(pulse.read(SPAN.day, 0))).not.toContain("секрет");
   });
 
+  it("конец клипа без последнего отчёта о позиции не пропуск, свайп и отмена считаются отдельно", () => {
+    const show = new Show(
+      SONGS.map((s) => ({ ...s, id: "end-" + s.id })),
+      TILES,
+    );
+    const w = new Watch("вечер-с-концом", false);
+    w.see(show);
+    show.do({ a: "ok" });
+    w.see(show);
+    const first = show.cur.id;
+    const next = show.s.order[1]!;
+    w.did({ a: "later", x: next });
+    w.did({ a: "recall", x: next });
+    show.report({ n: show.s.n, ended: true });
+    w.see(show, true);
+    expect([got(`firstEnd:${first}`), got(`skip:${first}`), got(`later:${next}`), got(`recall:${next}`)]).toEqual([
+      1, 0, 1, 1,
+    ]);
+  });
+
   it("проба на лендинге и «Особый момент» в счёт не идут", () => {
     const before = all("song:") + all("game:");
     const show = new Show(SONGS, TILES);

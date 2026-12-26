@@ -24,6 +24,9 @@ export type Mark = {
   steps: string;
   minutes: number;
   tag?: string;
+  firstSong?: string;
+  firstAt?: number;
+  firstN?: number;
 };
 /** Эти шаги считаем и по метке ссылки */
 const TAGGED = ["open", "on", "pair"];
@@ -92,7 +95,9 @@ export class Pulse {
     this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]),
   );
   /** Событие, у которого много имён (песни, шаги туториала): только по дням */
-  tally = guard((name: string) => this.spread(name, { sum: 1, n: 1, max: 1 }, this.clock(), [SPAN.day]));
+  tally = guard((name: string, at: number = this.clock()) =>
+    this.spread(name, { sum: 1, n: 1, max: 1 }, at, [SPAN.day]),
+  );
   /** Показание: сколько комнат, памяти, миллисекунд */
   gauge = guard((name: string, value: number) => {
     if (!Number.isFinite(value)) return;
@@ -145,6 +150,28 @@ export class Pulse {
     const steps = mark.steps.split(" ");
     if (steps.includes("open")) for (const x of steps) this.credit(mark, x);
   });
+  /** Первая песня и её исходы идут на день включения, даже если вечер перешёл через шесть утра. */
+  started = guard((room: string, song: string, n: number, at: number = this.clock()) => {
+    const mark = this.known(shortRoom(room));
+    if (!mark || mark.firstSong) return;
+    Object.assign(mark, { firstSong: song, firstN: n, firstAt: at });
+    this.dirty.add(mark.id);
+    this.tally(`first:${song}`, at);
+  });
+  /** null — экран сообщил о конце клипа; число — позиция, на которой его пропустили. */
+  songLeft = guard((room: string, song: string, n: number, pos: number | null, at?: number) => {
+    const mark = this.known(shortRoom(room));
+    const first = mark?.firstN === n && mark.firstSong === song;
+    if (pos !== null) this.tally(`skip:${song}`, first ? mark.firstAt : at);
+    if (!first) return;
+    if (pos === null) this.tally(`firstEnd:${song}`, mark.firstAt);
+    else {
+      this.tally(`firstSkip:${song}`, mark.firstAt);
+      if (pos < 30) this.tally(`firstEarly:${song}`, mark.firstAt);
+    }
+    mark.firstN = 0;
+    this.dirty.add(mark.id);
+  });
   /** Ещё минуту слушали этот вечер */
   listened = guard((room: string) => {
     const mark = this.known(shortRoom(room));
@@ -152,6 +179,7 @@ export class Pulse {
     mark.minutes++;
     mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
     this.count("minutes");
+    if (mark.minutes === 5 && mark.firstSong) this.tally(`stayed:${mark.firstSong}`, mark.firstAt);
     this.dirty.add(mark.id);
     if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));
   });
