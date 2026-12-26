@@ -159,12 +159,13 @@ export class Pulse {
     this.tally(`first:${song}`, at);
   });
   /** null — экран сообщил о конце клипа; число — позиция, на которой его пропустили. */
-  songLeft = guard((room: string, song: string, n: number, pos: number | null, at?: number) => {
+  songLeft = guard((room: string, song: string, n: number, pos: number | null | "lesson", at?: number) => {
     const mark = this.known(shortRoom(room));
     const first = mark?.firstN === n && mark.firstSong === song;
-    if (pos !== null) this.tally(`skip:${song}`, first ? mark.firstAt : at);
+    if (pos !== null) this.tally(`${pos === "lesson" ? "lessonSkip" : "skip"}:${song}`, first ? mark.firstAt : at);
     if (!first) return;
     if (pos === null) this.tally(`firstEnd:${song}`, mark.firstAt);
+    else if (pos === "lesson") this.tally(`firstLesson:${song}`, mark.firstAt);
     else {
       this.tally(`firstSkip:${song}`, mark.firstAt);
       if (pos < 30) this.tally(`firstEarly:${song}`, mark.firstAt);

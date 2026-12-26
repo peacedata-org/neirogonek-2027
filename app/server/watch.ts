@@ -36,15 +36,15 @@ export class Watch {
     return this.demo || this.robot;
   }
   /** Зовут после каждой перемены. Ничего не меняет и не бросает ошибок */
-  see(show: Show, ended = false) {
+  see(show: Show, cause?: "ended" | "lesson") {
     if (this.off) return;
     try {
-      this.compare(show, ended);
+      this.compare(show, cause);
     } catch {
       // без счёта вечер всё равно идёт
     }
   }
-  private compare(show: Show, ended: boolean) {
+  private compare(show: Show, cause?: "ended" | "lesson") {
     const { on, n, i, pos, dur, game } = show.s;
     // «Особый момент» это тайна, его не считаем совсем
     const story = show.s.story?.name === "moment" ? this.was?.story : show.s.story;
@@ -63,10 +63,10 @@ export class Watch {
       if (!was.on) pulse.started(this.room, named(now.song), n, at);
       const forward = i > was.i || (i === 0 && was.i > 0);
       if (was.on && !this.broken) {
-        if (ended) pulse.songLeft(this.room, named(was.song), was.n, null);
+        if (cause === "ended") pulse.songLeft(this.room, named(was.song), was.n, null);
         // dur = 0: клип ещё не успел загрузиться, а его уже сменили
         else if (forward && was.song !== now.song && (was.dur - was.pos > END || !was.dur))
-          pulse.songLeft(this.room, named(was.song), was.n, was.pos, this.playedAt);
+          pulse.songLeft(this.room, named(was.song), was.n, cause === "lesson" ? "lesson" : was.pos, this.playedAt);
       }
       this.playedAt = at;
       this.broken = false;
@@ -85,9 +85,9 @@ export class Watch {
     if (left && !story && left.slides && left.i >= left.slides.length - 1) pulse.tally(`done:${left.name}`);
   }
 
-  did({ a, x }: Command) {
+  did({ a, x, lesson }: Command) {
     if (this.off || typeof x !== "string") return;
-    if (a === "add" || a === "playNow") pulse.tally(`order:${named(x)}`);
+    if (a === "add" || a === "playNow") pulse.tally(`${lesson === true ? "lessonOrder" : "order"}:${named(x)}`);
     if (a === "later" || a === "recall") pulse.tally(`${a}:${named(x)}`);
   }
   /** Клип не открылся на экране. Экран пробует снова и каждый раз говорит об этом: вечер всё ещё стоит, а сбой один */

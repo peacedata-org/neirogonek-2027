@@ -34,6 +34,17 @@ const start = (saved = {}) => new Show(SONGS, TILES, saved, seeded(1));
 const complete = (s: Show) => new Set(s.s.order).size === 60 && s.s.order.length === 60;
 
 describe("порядок", () => {
+  it("отложенные вручную играют позже, но по заказу сразу идут следующими", () => {
+    const ids = ["Земфира — Прогулка", "Земфира — Ромашки"];
+    const list = SONGS.map((s, i) => ({ ...s, id: ids[i] ?? s.id, group: "ru", artist: i < 2 ? "Земфира" : s.artist }));
+    for (let i = 0; i < 20; i++) {
+      const order = makeOrder(list, seeded(i), 20);
+      for (const id of ids) expect(order.indexOf(id)).toBeGreaterThan(45);
+    }
+    const show = new Show(list, TILES, {}, seeded(8));
+    show.do({ a: "add", x: ids[0]! });
+    expect(show.view().up[0]).toBe(ids[0]);
+  });
   it("берёт все песни и разводит одного исполнителя", () => {
     for (let seed = 0; seed < 30; seed++) {
       const order = makeOrder(SONGS, seeded(seed));

@@ -189,10 +189,34 @@ describe("наблюдатель за эфиром", () => {
     w.did({ a: "later", x: next });
     w.did({ a: "recall", x: next });
     show.report({ n: show.s.n, ended: true });
-    w.see(show, true);
+    w.see(show, "ended");
     expect([got(`firstEnd:${first}`), got(`skip:${first}`), got(`later:${next}`), got(`recall:${next}`)]).toEqual([
       1, 0, 1, 1,
     ]);
+  });
+
+  it("учебный заказ и смена первой песни не портят статистику выбора", () => {
+    const show = new Show(
+      SONGS.map((s) => ({ ...s, id: "tutorial-" + s.id })),
+      TILES,
+    );
+    const w = new Watch("учебный-вечер", false);
+    w.see(show);
+    show.do({ a: "ok" });
+    w.see(show);
+    const first = show.cur.id;
+    const next = show.s.order[4]!;
+    const order = { a: "add", x: next, lesson: true };
+    show.do(order);
+    w.did(order);
+    w.see(show, "lesson");
+    show.do({ a: "next" });
+    w.see(show, "lesson");
+    expect([got(`order:${next}`), got(`skip:${first}`), got(`firstSkip:${first}`)]).toEqual([0, 0, 0]);
+    expect([got(`lessonOrder:${next}`), got(`lessonSkip:${first}`), got(`firstLesson:${first}`)]).toEqual([1, 1, 1]);
+    show.do({ a: "next" });
+    w.see(show);
+    expect(got(`skip:${next}`)).toBe(1);
   });
 
   it("проба на лендинге и «Особый момент» в счёт не идут", () => {

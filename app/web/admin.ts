@@ -618,7 +618,7 @@ function draw(d: AdminData) {
     ),
     ranked(
       "Пропускали",
-      d.songs.map((s) => ({ name: s.name, n: s.skipped, of: Math.max(s.played, s.skipped) })),
+      d.songs.map((s) => ({ name: s.name, n: s.skipped, of: Math.max(s.played - s.lessonSkips, s.skipped) })),
     ),
     ranked(
       "Не открылись",
@@ -626,6 +626,20 @@ function draw(d: AdminData) {
     ),
   ];
   const starts = add(d.openings.map((s) => s.played));
+  if (d.songs.some((s) => s.lessonOrders))
+    lists.push(
+      ranked(
+        "Заказы в уроке",
+        songs((s) => s.lessonOrders),
+      ),
+    );
+  if (d.songs.some((s) => s.lessonSkips))
+    lists.push(
+      ranked(
+        "Переключили в уроке",
+        songs((s) => s.lessonSkips),
+      ),
+    );
   key("songs", `сыграли ${num(played)}`, "", !starts && !d.songs.length && !d.broken.length);
   keepOpen("songs", ...lists);
   drawSongs(d, starts);
@@ -896,11 +910,12 @@ function drawSongs(d: AdminData, starts: number) {
       track(
         s.name,
         metric("Вечера", num(s.played)),
-        metric("Пропустили", ratio(s.skipped, s.played)),
+        metric("Пропустили", ratio(s.skipped, s.played - s.lessonSkips)),
         metric("Из них до 30 с", num(s.early)),
-        metric("Без пропуска", num(s.played - s.skipped)),
+        metric("Без пропуска", num(s.played - s.skipped - s.lessonSkips)),
         metric("Клип до конца", ratio(s.ended, s.played)),
         metric("Остались 5 мин", ratio(s.stayed, s.played), "stayed"),
+        ...(s.lessonSkips ? [metric("Сменили в уроке", num(s.lessonSkips))] : []),
       ),
     );
     put("openings", ...(starts ? [head, ...rows] : []));
@@ -917,13 +932,15 @@ function drawCatalog() {
   const q = normalize(searchSong.value.trim());
   const sort = sortSong.value;
   const min = Number(minSong.value);
-  const list = tracks.filter(
-    (s) =>
-      s.played >= min &&
-      (!q || normalize(s.name).includes(q)) &&
-      (sort !== "never" || (s.played && !s.skipped)) &&
-      ((sort !== "high" && sort !== "low") || (s.played && s.played >= s.skipped)),
-  );
+  const list = tracks
+    .map((s) => ({ ...s, played: Math.max(0, s.played - s.lessonSkips) }))
+    .filter(
+      (s) =>
+        s.played >= min &&
+        (!q || normalize(s.name).includes(q)) &&
+        (sort !== "never" || (s.played && !s.skipped)) &&
+        ((sort !== "high" && sort !== "low") || (s.played && s.played >= s.skipped)),
+    );
   list.sort((a, b) => {
     if (sort === "high" || sort === "low") {
       const diff = b.skipped / b.played - a.skipped / a.played;
@@ -937,12 +954,15 @@ function drawCatalog() {
     .map((s) =>
       track(
         s.name,
-        metric("Показы", num(s.played)),
+        metric(s.lessonSkips ? "Без учебных смен" : "Показы", num(s.played)),
         metric("Пропустили", ratio(s.skipped, s.played)),
         metric("Без пропуска", s.played && s.played >= s.skipped ? num(s.played - s.skipped) : "—"),
         metric("Заказали", num(s.ordered)),
         metric("Отложили", num(s.later)),
         metric("Вернули", num(s.recalled)),
+        ...(s.lessonOrders || s.lessonSkips
+          ? [metric("Заказ в уроке", num(s.lessonOrders)), metric("Смена в уроке", num(s.lessonSkips))]
+          : []),
       ),
     );
   put(

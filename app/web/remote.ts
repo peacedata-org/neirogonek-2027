@@ -118,7 +118,13 @@ const STARTS = ["tile", "own", "guide"];
 function act(a: string, x?: string | number) {
   navigator.vibrate?.(12);
   if (STARTS.includes(a)) wished = Date.now();
-  if (!post({ do: { a, x } })) lost();
+  // Отмечаем только те действия, к которым сейчас ведёт рука урока.
+  const lesson =
+    !!tour.length &&
+    !legend &&
+    (((a === "add" || a === "playNow") && aim?.matches("#list .row button")) ||
+      (a === "right" && aim?.matches(".pad [data-a=right]")));
+  if (!post({ do: { a, x, lesson: lesson || undefined } })) lost();
 }
 
 for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);

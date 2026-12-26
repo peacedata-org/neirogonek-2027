@@ -491,7 +491,7 @@ class Room {
       const wasOn = this.show.s.on;
       if (!command || !this.show.do(command)) return;
       this.watch.did(command);
-      this.publish();
+      this.publish(undefined, command.lesson === true ? "lesson" : undefined);
       void this.compose();
       this.rehearse();
       if (!wasOn) void this.introduce();
@@ -519,7 +519,7 @@ class Room {
           if (news) this.parts.news.aired(news, hhmm(this.show.zone));
           for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
         }
-        this.publish(undefined, m.tv.ended);
+        this.publish(undefined, m.tv.ended ? "ended" : undefined);
       } else {
         this.progress();
         void this.prepare();
@@ -991,8 +991,8 @@ class Room {
   private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
 
   /** only: код телефона, если новость касается только его */
-  private publish(only?: string, ended = false) {
-    this.watch.see(this.show, ended);
+  private publish(only?: string, cause?: "ended" | "lesson") {
+    this.watch.see(this.show, cause);
     this.arm();
     if (!only) this.to = "all";
     else if (this.to !== "all") this.to.add(only);

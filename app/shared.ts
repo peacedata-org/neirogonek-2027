@@ -199,7 +199,7 @@ export type FromServer =
   | { type: "full" }
   | { type: "move"; room: string };
 
-export type Command = { a: string; x?: string | number };
+export type Command = { a: string; x?: string | number; lesson?: boolean };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
 export type Report = {
@@ -338,8 +338,25 @@ export type AdminData = {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
   ways: Record<"tv" | "pc" | "phone", number[]>;
   minutes: number;
-  songs: { name: string; played: number; ordered: number; skipped: number; later: number; recalled: number }[];
-  openings: { name: string; played: number; skipped: number; early: number; ended: number; stayed: number }[];
+  songs: {
+    name: string;
+    played: number;
+    ordered: number;
+    skipped: number;
+    later: number;
+    recalled: number;
+    lessonOrders: number;
+    lessonSkips: number;
+  }[];
+  openings: {
+    name: string;
+    played: number;
+    skipped: number;
+    early: number;
+    ended: number;
+    stayed: number;
+    lessonSkips: number;
+  }[];
   broken: Named[];
   games: { id: string; n: number; done: number }[];
   tour: Named[];

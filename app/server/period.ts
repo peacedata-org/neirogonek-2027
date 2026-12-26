@@ -161,7 +161,10 @@ export function period(
   const [played, ordered, skipped, done] = [top("song:"), top("order:"), top("skip:"), top("done:")];
   const [later, recalled] = [top("later:"), top("recall:")];
   const [firstSkip, early, ended, stayed] = [top("firstSkip:"), top("firstEarly:"), top("firstEnd:"), top("stayed:")];
-  const songIds = new Set([played, ordered, skipped, later, recalled].flatMap((m) => [...m.keys()]));
+  const [lessonOrders, lessonSkips, firstLesson] = [top("lessonOrder:"), top("lessonSkip:"), top("firstLesson:")];
+  const songIds = new Set(
+    [played, ordered, skipped, later, recalled, lessonOrders, lessonSkips].flatMap((m) => [...m.keys()]),
+  );
   const ways = (kind: string) => ["open", "pair", "on", ...LISTENED.map(String)].map((x) => total(`way:${x}:${kind}`));
   // Показания «сейчас» к прошлым суткам не относятся
   const last = (key: string) => (past ? null : (pulse.now.get(key) ?? null));
@@ -196,6 +199,8 @@ export function period(
       skipped: skipped.get(id) ?? 0,
       later: later.get(id) ?? 0,
       recalled: recalled.get(id) ?? 0,
+      lessonOrders: lessonOrders.get(id) ?? 0,
+      lessonSkips: lessonSkips.get(id) ?? 0,
     })),
     openings: down(top("first:")).map(([id, played]) => ({
       name: name(id),
@@ -204,6 +209,7 @@ export function period(
       early: early.get(id) ?? 0,
       ended: ended.get(id) ?? 0,
       stayed: stayed.get(id) ?? 0,
+      lessonSkips: firstLesson.get(id) ?? 0,
     })),
     broken: down(top("broken:")).map(([id, n]): Named => [name(id), n]),
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
