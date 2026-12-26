@@ -1,4 +1,5 @@
 /** Пульт: сообщение в СМС-чат. Ответ модератора остаётся под полем, отклонённый текст можно поправить. */
+import { save, stored } from "./storage.ts";
 import type { FromServer, ToServer } from "../shared.ts";
 import { $ } from "./dom.ts";
 
@@ -31,7 +32,7 @@ export function mountTexting(send: (sms: Letter) => boolean) {
     count();
   };
 
-  name.value = localStorage.getItem("sms-name") ?? "";
+  name.value = stored("sms-name") ?? "";
   text.oninput = count;
   // Перенос строки в чате не нужен, Enter отправляет
   text.onkeydown = (e) => {
@@ -42,7 +43,7 @@ export function mountTexting(send: (sms: Letter) => boolean) {
   form.onsubmit = (e) => {
     e.preventDefault();
     if (waiting || !text.value.trim()) return;
-    localStorage.setItem("sms-name", name.value.trim());
+    save("sms-name", name.value.trim());
     if (!send({ name: name.value, text: text.value })) return;
     say("Модератор читает…");
     waiting = setTimeout(() => {

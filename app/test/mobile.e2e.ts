@@ -70,9 +70,15 @@ const room = (page: Page) => page.evaluate(() => localStorage.getItem("solo")!);
 const evening = async (page: Page) =>
   (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as { paused: boolean; mode: string };
 /** Телевизор входит в вечер по коду и паролю с телефона */
-async function callTv(page: Page) {
+async function callTv(page: Page, readOnly = false) {
   const [code, pin] = await page.evaluate(() => ["code", "pin"].map((x) => document.getElementById(x)!.textContent!));
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  if (readOnly)
+    await tv.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Нет места", "QuotaExceededError");
+      };
+    });
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#hello .codes:not(:empty)").waitFor();
   for (const d of code!.replace(/\D/g, "") + pin) await tv.keyboard.press(d);
@@ -375,7 +381,32 @@ async function landing() {
   );
 }
 
-const parts = { evening1, games, guests, scan, iphone, hasty, landing };
+async function withoutStorage() {
+  const page = await phone(390, 780);
+  await page.addInitScript(() => {
+    for (const key of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException("Нет доступа", "SecurityError");
+        },
+      });
+  });
+  await page.goto(`${base}/`);
+  await page.tap("#start");
+  await page.waitForURL("**/m");
+  await page.locator("#air iframe").waitFor();
+  await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 0.5, null, { timeout: 20_000 });
+  check("без хранилища: эфир пошёл с лендинга", !(await look(page)).paused);
+  const tv = await callTv(page, true);
+  await page.locator("#joined button").first().tap();
+  await page.waitForURL("**/remote");
+  await page.locator("#lesson button:last-child").tap();
+  await page.locator("#hold").tap();
+  await tv.locator("#tv.off").waitFor({ state: "attached", timeout: 8000 });
+  check("без хранилища: телефон стал пультом и поставил телевизор на паузу", true);
+}
+
+const parts = { evening1, games, guests, scan, iphone, hasty, landing, withoutStorage };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
