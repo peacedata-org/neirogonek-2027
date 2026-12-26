@@ -224,11 +224,11 @@ describe("наблюдатель за эфиром", () => {
 
   it("перепись сходится: вечера и пробы это занятые места, занятия это вечера", () => {
     const x = census([
-      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, heard: true },
-      { demo: false, doing: "wait", screens: ["phone"], remotes: 0, heard: false },
-      { demo: false, doing: "pause", screens: [], remotes: 1, heard: false },
-      { demo: false, doing: "wait", screens: [], remotes: 0, heard: false },
-      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, heard: true },
+      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: ["phone", "phone"], heard: true },
+      { demo: false, doing: "wait", screens: ["phone"], remotes: [], heard: false },
+      { demo: false, doing: "pause", screens: [], remotes: ["pc"], heard: false },
+      { demo: false, doing: "wait", screens: [], remotes: [], heard: false },
+      { demo: true, doing: "clip", screens: ["pc"], remotes: ["phone"], heard: true },
     ]);
     expect(x).toEqual({
       taken: 5,
@@ -239,8 +239,22 @@ describe("наблюдатель за эфиром", () => {
       phone: 1,
       remotes: 3,
       doing: { clip: 1, wait: 1, off: 2 },
+      people: {
+        all: 8,
+        from: { hello: 1, air: 3, pult: 4 },
+        kinds: { tv: 1, pc: 3, phone: 4 },
+        doing: { clip: 3, wait: 1, pult: 4 },
+      },
     });
-    expect(Object.values(x.doing).reduce((a, b) => a + b)).toBe(x.rooms);
+    const add = (parts: Record<string, number>) => Object.values(parts).reduce((a, b) => a + b, 0);
+    expect(add(x.doing)).toBe(x.rooms);
+    for (const parts of [x.people.from, x.people.kinds, x.people.doing]) expect(add(parts)).toBe(x.people.all);
+    expect(census([]).people).toEqual({
+      all: 0,
+      from: { hello: 0, air: 0, pult: 0 },
+      kinds: { tv: 0, pc: 0, phone: 0 },
+      doing: {},
+    });
   });
 });
 

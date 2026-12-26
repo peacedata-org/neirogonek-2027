@@ -1339,7 +1339,7 @@ async function start() {
     ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? "&demo" : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново

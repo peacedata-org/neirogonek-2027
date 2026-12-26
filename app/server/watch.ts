@@ -117,14 +117,19 @@ export class Watch {
   }
 }
 
-/** Что сейчас происходит в одной комнате. remotes: без пульта того же телефона, где идёт эфир */
-export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: number; heard: boolean };
+/** Что сейчас происходит в одной комнате. remotes: с чего управляют, без пульта на том же устройстве, где идёт эфир */
+export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: Kind[]; heard: boolean };
 /** Перепись комнат, которые держат место (holds в limits.ts), поэтому числа сходятся по построению:
- *  вечера + пробы = занято, занятия = вечера, экраны по видам = все экраны. */
+ *  вечера + пробы = занято, занятия = вечера, экраны по видам = все экраны. Человек это экран или пульт в руках. */
 export function census(list: Glance[]) {
   const real = list.filter((x) => !x.demo);
   const screens = real.flatMap((x) => x.screens);
   const doing: Record<string, number> = {};
+  const [hello, pults] = [list.filter((x) => x.demo).flatMap((x) => x.screens), list.flatMap((x) => x.remotes)];
+  const everyone = [...hello, ...screens, ...pults];
+  const kind = (k: Kind) => everyone.filter((x) => x === k).length;
+  const busy: Record<string, number> = pults.length ? { pult: pults.length } : {};
+  for (const x of list) if (x.screens.length) busy[x.doing] = (busy[x.doing] ?? 0) + x.screens.length;
   for (const x of real) {
     // Остался только пульт, или все только что ушли: комната ждёт их ещё минуту
     const what = x.screens.length ? x.doing : "off";
@@ -137,8 +142,14 @@ export function census(list: Glance[]) {
     tv: screens.filter((x) => x === "tv").length,
     pc: screens.filter((x) => x === "pc").length,
     phone: screens.filter((x) => x === "phone").length,
-    remotes: real.reduce((sum, x) => sum + x.remotes, 0),
+    remotes: real.reduce((sum, x) => sum + x.remotes.length, 0),
     doing,
+    people: {
+      all: everyone.length,
+      from: { hello: hello.length, air: screens.length, pult: pults.length },
+      kinds: { tv: kind("tv"), pc: kind("pc"), phone: kind("phone") },
+      doing: busy,
+    },
   };
 }
 export type Census = ReturnType<typeof census>;

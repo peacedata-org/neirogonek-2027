@@ -9,6 +9,7 @@ import { Chart, make, rows } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { fails } from "./fail.ts";
 import { drawLinks } from "./links.ts";
+import { freshen } from "./online.ts";
 import { QUICK } from "./tour.ts";
 
 fails();
@@ -35,8 +36,11 @@ const ROLE = { main: "основная", spare: "запасная", sms: "СМС
 const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "…" : f(x));
 /** Одно, два, пять */
 export function many(n: number, one: string, two: string, five: string) {
+  return `${num(n)} ${word(n, one, two, five)}`;
+}
+function word(n: number, one: string, two: string, five: string) {
   const [a, b] = [Math.round(n) % 10, Math.round(n) % 100];
-  return `${num(n)} ${a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 10 || b > 20) ? two : five}`;
+  return a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 10 || b > 20) ? two : five;
 }
 // Сервер, гости и сутки живут по Москве, где бы ни был хозяин
 const when = (at: number, how: Intl.DateTimeFormatOptions) =>
@@ -369,7 +373,7 @@ const DOING: Record<string, string> = {
   tv: "Обычный канал",
   pause: "Пауза",
   wait: "Не включили",
-  off: "Экран закрыт",
+  pult: "Держат пульт",
 };
 const PLAYS: Record<string, string> = { own: "Вопросы от своих", guide: GUIDE };
 for (const t of TILES) if (t.game ?? t.story) PLAYS[(t.game ?? t.story)!] = t.name;
@@ -436,29 +440,45 @@ function drawSpan({ view, starts, step, now }: AdminData) {
   for (const h of all("#scope h2")) h.dataset.when = past ? date(from) : "";
 }
 
-/** Всё считаем занятыми местами, поэтому слагаемые под каждым числом сходятся с ним и друг с другом */
+/** Одно число и три его деления: каждое складывается ровно в него. Рядом отдельный чек, места */
 function drawNow({ census: c, limit }: AdminData) {
   const free = Math.max(0, limit - c.taken);
+  const { all: people, from, kinds, doing } = c.people;
+  const part = (name: string, parts: Part[]) => make("div", "cut", "", make("h3", "", name), split(parts));
+  const seats = sum("Места", c.taken + free, [
+    { name: "Вечера", n: c.rooms },
+    { name: "Лендинг", n: c.demos },
+    { name: "Свободно", n: free, mood: c.taken >= limit * 0.85 ? "warn" : "" },
+  ]);
+  seats.classList.add("seats");
   put(
     "now",
-    sum(
-      "Вечера",
-      c.rooms,
-      Object.entries(c.doing)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, n]) => ({ name: DOING[k] ?? k, n })),
+    make(
+      "p",
+      "total",
+      "",
+      make("b", "", num(people)),
+      make("span", "", word(people, "человек", "человека", "человек")),
     ),
-    sum("Экраны", c.tv + c.pc + c.phone, [
-      { name: "Телевизоры", n: c.tv },
-      { name: "Компьютеры", n: c.pc },
-      { name: "Телефоны", n: c.phone },
+    part("Откуда", [
+      { name: "Лендинг", n: from.hello },
+      { name: "Эфир", n: from.air },
+      { name: "Пульты", n: from.pult },
     ]),
-    sum("Места", c.taken + free, [
-      { name: "Вечера", n: c.rooms },
-      { name: "Лендинг", n: c.demos },
-      { name: "Свободно", n: free, mood: c.taken >= limit * 0.85 ? "warn" : "" },
+    part("С чего", [
+      { name: "Телевизоры", n: kinds.tv },
+      { name: "Компьютеры", n: kinds.pc },
+      { name: "Телефоны", n: kinds.phone },
     ]),
-    sum("Пульты", c.remotes),
+    part(
+      "Что делают",
+      people
+        ? Object.entries(doing)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, n]) => ({ name: DOING[k] ?? k, n }))
+        : [{ name: "Никого", n: 0 }],
+    ),
+    seats,
   );
 }
 
@@ -518,6 +538,7 @@ function draw(d: AdminData) {
   const both = (...notes: string[]) => notes.filter(Boolean).join(", ");
   drawSpan(d);
   drawNow(d);
+  freshen();
   drawGuests(d);
   plotted("#guests", {
     ...x,

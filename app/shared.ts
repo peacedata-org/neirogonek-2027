@@ -246,6 +246,15 @@ export type Named = [name: string, n: number];
 type Service = { ok: number; bad: number; ms: number | null; streak: number };
 /** Среднее и пик */
 type Range = [mean: number, max: number] | null;
+/** Деление графика «Сколько людей»: начало, разом всего, на лендинге, в эфире, с пультом, и сколько пришло */
+export type Moment = [
+  at: number,
+  all: number | null,
+  hello: number | null,
+  air: number | null,
+  pult: number | null,
+  came: number,
+];
 /** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, начала суток в links.starts */
 export type TagLine = { tag: string; sum: number[]; days: number[][] };
 /** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
@@ -265,6 +274,13 @@ export type AdminData = {
     phone: number;
     remotes: number;
     doing: Record<string, number>;
+    /** Все, кто сейчас с нами, вместе с лендингом. Откуда, с чего и что делают: каждое в сумме даёт all */
+    people: {
+      all: number;
+      from: { hello: number; air: number; pult: number };
+      kinds: Record<"tv" | "pc" | "phone", number>;
+      doing: Record<string, number>;
+    };
   };
   limit: number;
   /** За какой срок всё, что ниже. То, что творится прямо сейчас, от него не зависит */

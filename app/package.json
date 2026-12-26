@@ -12,6 +12,7 @@
     "test": "bun test/run.ts"
   },
   "dependencies": {
+    "lightweight-charts": "5.4.0",
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {

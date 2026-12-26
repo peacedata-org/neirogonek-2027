@@ -70,6 +70,8 @@ export type Client = {
   kind: Kind;
   /** Страница /m: эфир и пульт в одном телефоне */
   solo?: boolean;
+  /** Пульт, нарисованный на лендинге рядом с пробой: это тот же человек */
+  inside?: boolean;
   /** Страницу открыла программа */
   robot?: boolean;
   /** Метка ссылки и сколько секунд назад по ней пришли */
@@ -404,8 +406,8 @@ class Room {
     const all = [...this.clients].map((c) => c.data);
     const screens = all.filter((c) => c.tv).map((c) => c.kind);
     const doing = !on ? "wait" : paused ? "pause" : mode;
-    // На /m пульт в том же телефоне, что и эфир: вторым устройством его не считаем
-    const remotes = all.filter((c) => !c.tv && !c.solo).length;
+    // На /m и на лендинге пульт там же, где эфир: вторым устройством его не считаем
+    const remotes = all.filter((c) => !c.tv && !c.solo && !c.inside).map((c) => c.kind);
     return { demo: this.known.demo, doing, screens, remotes, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */

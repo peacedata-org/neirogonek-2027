@@ -226,6 +226,8 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
+      // Страница, открытая до обновления, про inside молчит. Почти все такие пульты нарисованы на лендинге
+      inside: !tv && url.searchParams.has("demo") && url.searchParams.get("inside") !== "0",
       robot: url.searchParams.has("robot") || isBot(agent),
       tag: raw && ago >= 0 ? { raw, ago } : undefined,
     },

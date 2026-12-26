@@ -9,6 +9,7 @@ import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
 import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
+import { online } from "./online.ts";
 import { type Period, period, spanOf } from "./period.ts";
 import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
@@ -118,6 +119,11 @@ export class Admin {
     if (req.method !== "GET") return answer(405);
     if (!valid(key, cookieOf(req))) return answer(401);
     if (path === "/admin/data") return Response.json(await this.data(url.searchParams.get("span")), { headers: HEAD });
+    if (path === "/admin/online") {
+      const [step, since] = ["step", "since"].map((x) => Number(url.searchParams.get(x)) || 0) as [number, number];
+      const list = online(pulse, step, since, Date.now());
+      return list ? Response.json(list, { headers: HEAD }) : answer(400);
+    }
     if (path === "/admin/journal") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 100);
       return Response.json(journal.list({ q, level: url.searchParams.get("level") ?? "" }), { headers: HEAD });

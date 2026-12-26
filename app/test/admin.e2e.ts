@@ -61,7 +61,8 @@ const browser = await chromium.launch({
   args: [...args, ...human],
   env: { ...(process.env as Record<string, string>), LANGUAGE: "ru" },
 });
-/** Чеки на странице: под каждым числом слагаемые, и вместе они дают ровно его. «Из них» в сумму не идёт */
+/** Чеки на странице: под каждым числом слагаемые, и вместе они дают ровно его. «Из них» в сумму не идёт.
+ *  В «Сейчас» их четыре: три деления одного числа людей и отдельно места */
 const bills = (page: Page, block: string) =>
   page.locator(block).evaluate((box) => {
     const n = (e: Element | null) => Number((e?.textContent ?? "").replace(/\D/g, ""));
@@ -79,7 +80,7 @@ const columns = (page: Page) =>
       sums.forEach((_, i) => (sums[i]! += Number(row.children[i + 1]!.textContent!.replace(/\D/g, ""))));
     return sums.join();
   });
-/** of: сколько чеков должно быть. У нуля вечеров слагаемых нет */
+/** of: сколько чеков должно быть */
 const adds = (list: { total: number; parts: number[] }[], of = 3) =>
   list.length === of && list.every((x) => x.total === x.parts.reduce((a, b) => a + b, 0));
 /** Раскрываем всё, что раскрывается. С числом внутри строки, и вместе они дают его, с нулём не раскрывается */
@@ -119,15 +120,38 @@ async function unfolded(page: Page, name: string) {
 const enter = (key: string, ip = "5.5.5.5", origin = base) =>
   fetch(`${base}/admin/enter`, { method: "POST", body: key, headers: { Origin: origin, "X-Forwarded-For": ip } });
 
+/** Столько минут назад сервер на десять минут пропадал: на графике там дыра */
+const HOLE = [70, 60] as const;
 /** Выдуманная неделя: вечером людно, ночью пусто */
 function invent() {
   const db = new Database(`${data}/show.db`);
+  db.run("BEGIN"); // одной записью, иначе диск ждём минутами
   const put = db.query("INSERT OR REPLACE INTO pulse_cells VALUES (?, ?, ?, ?, ?, ?)");
   const now = Date.now();
   const crowd = (at: number) => {
     const h = (new Date(at).getUTCHours() + 3) % 24;
     return Math.exp(-(((h < 6 ? h + 24 : h) - 21) ** 2) / 14) * (0.75 + 0.25 * Math.sin(at / 7e6));
   };
+  /** Люди: всего, лендинг, эфир, пульты */
+  const crew = (c: number) => {
+    const [hello, air, pult] = [Math.round(44 * c), Math.round(130 * c), Math.round(76 * c)];
+    return [
+      ["all", hello + air + pult] as const,
+      ["hello", hello] as const,
+      ["air", air] as const,
+      ["pult", pult] as const,
+    ];
+  };
+  const minute = now - (now % MINUTE);
+  for (let ago = 2 * 24 * 60 - 1; ago > 1; ago--) {
+    if (ago <= HOLE[0] && ago > HOLE[1]) continue;
+    const at = minute - ago * MINUTE;
+    const c = 0.1 + crowd(at) * (0.9 + 0.1 * Math.sin(ago / 3));
+    for (const [k, n] of crew(c)) put.run(0, at, `now:${k}`, n * 6, 6, n);
+    put.run(0, at, "rooms", 90 * 6, 6, 90);
+    put.run(0, at, "evenings", 80 * 6, 6, 80);
+    put.run(0, at, "who:guest:phone", Math.round(8 * c), 1, 1);
+  }
   const total: Record<string, Record<number, number>> = {};
   const add = (at: number, name: string, n: number) => {
     put.run(1, at, name, n, 1, n);
@@ -192,6 +216,8 @@ function invent() {
     add(at, "brain:bad", r(2));
     gauge(at, "rooms", 118 * c, Math.round(141 * c));
     gauge(at, "evenings", 84 * c, Math.round(97 * c));
+    // Людей считаем третьи сутки, раньше только комнаты
+    if (at > now - 2 * DAY) for (const [k, n] of crew(c)) gauge(at, `now:${k}`, n * 0.8, n);
     gauge(at, "disk", 0.41, 0.42);
     gauge(at, "cpu", 0.06 + 0.42 * c, 0.1 + 0.5 * c);
     gauge(at, "memory", 0.38 + 0.2 * c, 0.41 + 0.22 * c);
@@ -235,6 +261,7 @@ function invent() {
         if (v) put.run(2, day, `tag:${s}:${tag}`, v, v, 1);
     }
   }
+  db.run("COMMIT");
   // СМС-чат: свежее, отходившее своё, убранное и не прошедшее
   const texts = ["С Новым годом, мои хорошие!", "Мама, оливье без горошка это не оливье", "Привет Самаре от Тольятти"];
   const line = (i: number, ago: number, why: string | null) => ({
@@ -634,10 +661,31 @@ async function maker(page: Page) {
   check(`${size}: убрали со второго нажатия, код тоже спрятан`, !(await page.locator("#ready").isVisible()));
 }
 
+/** Страница и всё, что она может подгрузить */
+async function weigh(path: string) {
+  const seen = new Set<string>();
+  const list = [path];
+  let all = "";
+  for (let x = list.pop(); x; x = list.pop()) {
+    if (seen.has(x)) continue;
+    seen.add(x);
+    const text = await (await fetch(base + x)).text();
+    all += text;
+    for (const [, name] of text.matchAll(/["'(/]([\w-]+\.js)\b/g)) list.push(`/assets/${name}`);
+  }
+  return { files: seen.size, chart: /lightweight.charts/i.test(all) };
+}
+
 /** Почти пустая страница: первый день, одна ссылка, три гостя */
 async function bare() {
   const server = await serve({ ADMIN_KEY: KEY, SHOW_IDLE: "2500" });
   servers.push(server);
+  const own = await weigh("/admin");
+  check("библиотека графиков есть на /admin", own.chart && own.files > 2);
+  for (const path of ["/", "/tv", "/pc", "/m", "/remote", "/help"]) {
+    const x = await weigh(path);
+    check(`${path}: файлов ${x.files}, библиотеки графиков нет`, !x.chart && x.files > 1);
+  }
   const cookie = (await enter(KEY)).headers.get("set-cookie")!.split(";")[0]!;
   const agent = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0";
   const post = (path: string, body: unknown) =>
@@ -662,7 +710,7 @@ async function bare() {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       check(`${name} ${width}: без ошибок и сдвига ${errors.join()}`, over <= 0 && !errors.length);
       const [now, who] = await Promise.all([bills(page, "#now"), bills(page, "#guests-sum")]);
-      check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 2) && adds(who) && who[0]!.total === guests);
+      check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
       check(
@@ -1220,6 +1268,141 @@ async function days() {
   db.close();
 }
 
+/** График «Сколько людей»: деления, числа под указателем, дыра, прокрутка и сбои */
+async function graph(page: Page) {
+  const card = page.locator("#online");
+  const plot = page.locator("#online-plot");
+  const steps = { "1м": MINUTE, "5м": 5 * MINUTE, "15м": 15 * MINUTE, "1ч": HOUR, "1д": DAY };
+  await page.evaluate(() => scrollTo(0, 0));
+  await plot.scrollIntoViewIfNeeded();
+  const box = (await plot.boundingBox())!;
+  /** Легенда, когда указатель стоит на этой доле ширины */
+  const at = async (part: number) => {
+    await page.mouse.move(box.x + box.width * part, box.y + 60);
+    await page.waitForTimeout(80);
+    return page.locator("#online-legend").evaluate((e) => ({
+      time: e.querySelector("time")!.textContent!,
+      nums: [...e.querySelectorAll("b")].map((b) =>
+        b.textContent === "–" ? null : Number(b.textContent!.replace(/\D/g, "")),
+      ),
+    }));
+  };
+  /** Подпись времени, посчитанная без страницы */
+  const label = (t: number, step: number) =>
+    new Date(t).toLocaleString("ru", {
+      timeZone: "Europe/Moscow",
+      day: "numeric",
+      month: "short",
+      ...(step === DAY ? {} : { hour: "2-digit", minute: "2-digit" }),
+    });
+  const ask = (step: number) =>
+    page.evaluate((x) => fetch(`/admin/online?step=${x}&since=0`).then((r) => r.json()), step) as Promise<
+      (number | null)[][]
+    >;
+  const press = async (name: string) => {
+    const come = page.waitForResponse((r) => r.url().includes("/admin/online"));
+    await card.getByRole("button", { name, exact: true }).click();
+    await come;
+    await page.waitForTimeout(150);
+  };
+  /** Что под указателем, то и на сервере. Последние деления ещё растут, поэтому смотрим левее */
+  const right = async (step: number, part = 0.5) => {
+    const [seen, list] = [await at(part), await ask(step)];
+    const row = list.find((x) => label(x[0]!, step) === seen.time);
+    return { ok: !!row && row.slice(1).join() === seen.nums.join(), seen };
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    await press(name);
+    const { ok, seen } = await right(step);
+    check(`график ${name}: ${seen.time}, ${seen.nums.join(" ")}, как на сервере`, ok);
+    check(
+      `график ${name}: нажата одна кнопка`,
+      (await page.locator('#steps [aria-pressed="true"]').allInnerTexts()).join() === name,
+    );
+    await page.mouse.move(0, 0);
+    await card.screenshot({ path: `${shots}/online-${step / MINUTE}.png` });
+  }
+  const days = await ask(DAY);
+  check(
+    "сутки с шести утра, все тридцать, о пультах до счёта прочерк",
+    days.length === 30 && days.every((x) => x[0] === dayOf(x[0]!)) && days[3]![4] === null && days.at(-1)![4] !== null,
+  );
+
+  // Дыра. Видно 120 минут, и две свободные справа
+  await press("1м");
+  const width =
+    box.width -
+    (await page
+      .locator("#online-plot td:last-child canvas")
+      .first()
+      .evaluate((e) => e.clientWidth));
+  const hole = await at(((120 - (HOLE[0] + HOLE[1]) / 2) / 122) * (width / box.width));
+  check(
+    `сервер молчал: ${hole.time}, прочерки, а не нули`,
+    hole.nums.length === 5 && hole.nums.every((x) => x === null),
+  );
+
+  // Колесо листает страницу, пока по графику не нажали
+  const before = await at(0.3);
+  const top = () => page.evaluate(() => scrollY);
+  const was = await top();
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(300);
+  const moved = (await top()) - was;
+  await page.mouse.wheel(0, -40);
+  await page.waitForTimeout(300);
+  check(`колесо листает страницу: ${moved}`, moved > 0 && (await at(0.3)).time === before.time);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.wheel(0, 240);
+  await page.waitForTimeout(300);
+  check(
+    "нажали: колесо отдаляет график, страница стоит",
+    (await top()) === was && (await at(0.3)).time !== before.time,
+  );
+
+  // Долистали до прошлого: свежий хвост места не сбивает
+  await press("1м");
+  const start = await at(0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + 60, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(900); // график ещё катится по инерции
+  const old = await at(0.3);
+  await page.waitForResponse((r) => /\/admin\/online\?step=60000&since=[1-9]/.test(r.url()), { timeout: 25_000 });
+  await page.waitForTimeout(200);
+  const still = await page.locator("#online-legend time").innerText();
+  check(
+    `утащили с ${start.time} на ${old.time}, хвост пришёл, место то же`,
+    old.time !== start.time && still === old.time && (await right(MINUTE, 0.31)).ok,
+  );
+
+  // Медленный ответ не переспрашиваем, неудачу повторяем сами, и старые числа с новыми не смешиваются
+  let calls = 0;
+  await page.route("**/admin/online*", async (r) => {
+    calls++;
+    if (calls === 1) await wait(2500);
+    await (calls === 1 ? r.fulfill({ status: 503 }) : r.continue());
+  });
+  await card.getByRole("button", { name: "1ч", exact: true }).click();
+  await wait(2300);
+  check(`ответа ждём, второй раз не спрашиваем: ${calls}`, calls === 1);
+  await page.waitForResponse((r) => r.url().includes("/admin/online") && r.ok(), { timeout: 8000 });
+  await page.waitForTimeout(200);
+  check("после сбоя график собрался сам", calls === 2 && (await right(HOUR)).ok);
+  await page.unroute("**/admin/online*");
+  check(
+    "ссылка и подпись TradingView на месте",
+    (await card.locator("#tv-attr-logo").isVisible()) &&
+      (await card.locator("small").innerText()).startsWith("TradingView Lightweight Charts™"),
+  );
+  await page.reload();
+  await page.locator("#online-legend time").waitFor();
+  check("после обновления деление то же", (await page.locator('#steps [aria-pressed="true"]').innerText()) === "1ч");
+  await press("5м");
+  await page.mouse.move(0, 0);
+}
+
 /** Вид страницы. База заполнена, живых комнат 46 */
 async function look() {
   let server = await serve({ ADMIN_KEY: KEY });
@@ -1256,12 +1439,15 @@ async function look() {
     "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1",
   ];
   const live: WebSocket[] = [];
+  // Девять проб на лендинге. Пульт рядом с пробой не второй человек, и у страницы, открытой до обновления, тоже.
+  // А телефон, который навели на код с лендинга, человек
+  const beside = (i: number) => ({ 37: "&inside=0", 38: "" })[i] ?? "&inside=1";
   for (let i = 0; i < 46; i++) {
     const id = `room${String(i).padStart(12, "0")}`;
     const join = (tv2: boolean) =>
       new Promise<WebSocket>((ok) => {
         const s = new WebSocket(
-          `ws://localhost:${PORT}/live?room=${id}${tv2 ? `&as=tv${i % 5 > 2 ? "&via=m" : ""}` : ""}${i > 36 ? "&demo" : ""}`,
+          `ws://localhost:${PORT}/live?room=${id}${tv2 ? `&as=tv${i % 5 > 2 ? "&via=m" : ""}` : ""}${i > 36 ? `&demo${tv2 ? "" : beside(i)}` : ""}`,
           {
             headers: { "User-Agent": agents[i % 3]!, "X-Forwarded-For": `10.1.${i}.2` },
           } as unknown as string[],
@@ -1313,19 +1499,29 @@ async function look() {
     return page;
   };
   const wide = await open(1440, "light");
+  await wide.locator("section.card", { has: wide.locator("#now") }).screenshot({ path: `${shots}/now-1440-light.png` });
+  await wide.locator("#online").screenshot({ path: `${shots}/online-1440-light.png` });
+  const level = await wide
+    .locator("#now .parts")
+    .evaluateAll((all) => new Set(all.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  check("четыре чека стоят на одной линии", level === 1);
   const top = (await wide.locator("#signs").innerText()).trim();
   check(`всё хорошо одной строкой: ${top}`, top === "Всё хорошо");
-  const [evenings, screens, seats] = await bills(wide, "#now");
+  const sums = await bills(wide, "#now");
+  const [from, kinds, doing, seats] = sums;
   check(
-    `«Сейчас» сходится: ${[evenings, screens, seats].map((x) => `${x!.total} = ${x!.parts.join(" + ")}`).join(", ")}`,
-    adds(await bills(wide, "#now")) &&
-      evenings!.total === 37 &&
-      screens!.total === 37 &&
+    `«Сейчас» сходится: ${sums.map((x) => `${x.total} = ${x.parts.join(" + ")}`).join(", ")}`,
+    adds(sums, 4) &&
+      from!.parts.join() === "9,37,38" &&
+      [from, kinds, doing].every((x) => x!.total === 84) &&
+      kinds!.parts.length === 3 &&
+      kinds!.parts.every(Boolean) &&
+      doing!.parts[0] === 38 && // держат пульт
       seats!.parts.join() === "37,9,254" &&
       seats!.total === 300,
   );
   check("пояснений под числами нет", !/[.!?]/.test(await wide.locator("#now").innerText()));
-  // Живая связь: новый вечер появляется сам, страница ничего не спрашивает
+  // Живая связь: новый вечер появляется сам. Страница спрашивает только хвост графика, раз в двадцать секунд
   const asked: string[] = [];
   wide.on("request", (r) => asked.push(r.url()));
   check("горит «живая связь»", (await wide.locator("#fresh.live").count()) === 1);
@@ -1334,12 +1530,12 @@ async function look() {
   } as unknown as string[]);
   live.push(extra);
   const since = Date.now();
-  await wide.waitForFunction(() => document.querySelector("#now .sum > b")!.textContent === "38", null, {
+  await wide.waitForFunction(() => document.querySelector("#now .total b")!.textContent === "85", null, {
     timeout: 5000,
   });
-  check("и с новым вечером сходится", adds(await bills(wide, "#now")));
+  const more = await bills(wide, "#now");
+  check("и с новым вечером сходится", adds(more, 4) && more[0]!.parts.join() === "9,38,38" && more[3]!.parts[0] === 38);
   check(`новый вечер на странице через ${((Date.now() - since) / 1000).toFixed(1)} с`, Date.now() - since < 2500);
-  check("страница при этом сама ничего не спрашивала", !asked.length);
   const jar = (await wide.context().cookies(`${base}/admin`)).map((c) => `${c.name}=${c.value}`).join("; ");
   const wire = new WebSocket(`ws://localhost:${PORT}/admin/live`, {
     headers: { Origin: base, Cookie: jar },
@@ -1353,6 +1549,12 @@ async function look() {
     `дальше летит только изменившееся: сначала ${sizes[0]} знаков, потом ${bytes} за ${sizes.length - 1} раза`,
     sizes.length >= 4 && bytes < sizes[0]! * 2,
   );
+  const tails = asked.filter((x) => /\/admin\/online\?step=\d+&since=[1-9]\d+$/.test(x));
+  check(
+    `страница сама спрашивала только хвост графика, раз: ${tails.length}`,
+    asked.length === tails.length && tails.length <= 1 + (Date.now() - since) / 20_000,
+  );
+  await graph(wide);
   await wide.locator("#guests .plot").hover({ position: { x: 700, y: 80 } });
   check("подсказка под мышкой", (await wide.locator("#guests .tip").innerText()).includes("Смотрели"));
   await wide.screenshot({ path: `${shots}/admin-hover.png` });
@@ -1406,6 +1608,8 @@ async function look() {
   await maker(wide);
   await maker(await open(390, "light", "7 дней"));
   const night = await open(390, "dark", "30 дней");
+  await night.locator("section.card", { has: night.locator("#now") }).screenshot({ path: `${shots}/now-390-dark.png` });
+  await night.locator("#online").screenshot({ path: `${shots}/online-390-dark.png` });
   await night.locator("#f-links").screenshot({ path: `${shots}/links-390-dark-30.png` });
   const narrow = await open(360, "dark");
   const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
