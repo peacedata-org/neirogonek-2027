@@ -1,6 +1,9 @@
 /** Игры-викторины: вопрос на экране, команды совещаются, ведущий открывает ответ и отдаёт очко. */
 import { createHash } from "node:crypto";
 import type { Game, GameName, Line, Media, Song } from "../shared.ts";
+import { framePools } from "./frames.ts";
+import { potterRounds } from "./potter.ts";
+import { decks, faceCards, finals } from "./table.ts";
 import { ART } from "./art.ts";
 import { readable } from "./voice.ts";
 import { REACTIONS } from "./reactions.ts";
@@ -10,12 +13,17 @@ import { BROKEN, MOVIES, NO_CONTINUE, OFFICIAL, REBUS, REVIEWS } from "./questio
 export type Question = {
   id: string;
   kind: string;
+  topic?: string;
   text: string;
   /** Крупный текст, который Аркадий не читает вслух */
   big?: boolean;
   answer: string;
   note?: string;
   picture?: string;
+  /** Полный кадр остаётся на сервере до раскрытия. */
+  reveal?: string;
+  /** Беззвучное задание актёрам до показа вариантов. */
+  pose?: string;
   /** Что играет, пока думают, и что после ответа */
   ask?: Media;
   open?: Media;
@@ -33,6 +41,8 @@ export type Saved = {
   again?: number;
   /** Что Аркадий говорит об исходе вопроса */
   react?: string;
+  /** В «Кто из нас?» ноль — сигнал показать на гостя. */
+  count?: number;
 };
 type Random = () => number;
 
@@ -183,6 +193,20 @@ export function makeQuiz(
       // Сначала новые, а кончились: самые давние
       return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
+    if (name === "faces") return shuffled(faceCards(random), random);
+    if (name === "potter")
+      return potterRounds.flatMap((pools) =>
+        shuffled(
+          pools.flatMap((pool) => take(pool, 1)),
+          random,
+        ),
+      );
+    if (name === "frame") {
+      const { movies, cartoons, other } = framePools;
+      return shuffled([...take(movies, 3), ...take(cartoons, 3), ...take(other, 4)], random);
+    }
+    if (name === "world" || name === "percent" || name === "fib") return take(decks[name], 10);
+    if (Object.hasOwn(decks, name)) return shuffled(decks[name as keyof typeof decks], random);
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
     const out: Question[] = [];
@@ -200,25 +224,49 @@ export function makeQuiz(
 /** То, что можно показать. Ответ до раскрытия никуда не отправляем. */
 export function viewGame(g: Saved): Game {
   const q = g.list[g.i]!;
+  const final = finals[g.name];
+  const pose = g.phase === "pose";
+  const finish = g.phase === "end" && final;
   const open = g.phase === "answer" || g.phase === "react";
+  const picture = open ? q.reveal : null;
   const rules =
     g.phase === "rules" ? RULES[g.name] : g.phase === "title" ? { ...RUBRICS[q.kind]!, title: q.kind } : null;
   return {
     name: g.name,
-    kind: rules?.title ?? q.kind,
-    text: rules?.text ?? q.text,
+    ...(!rules && g.phase !== "end" && q.topic ? { topic: q.topic } : {}),
+    ...(g.count !== undefined ? { cue: g.count ? String(g.count) : COUNTDOWN[0] } : {}),
+    ...(g.name in decks && !final ? { singlePoint: true } : {}),
+    ...(final
+      ? {
+          casual: true,
+          nextLabel: pose ? "Показать варианты" : g.name === "faces" && g.phase === "ask" ? "Показать ответ" : "Дальше",
+        }
+      : {}),
+    kind:
+      rules?.title ??
+      (pose ? "Покажите только лицом" : g.name === "faces" && g.phase === "ask" ? "Можно смотреть!" : q.kind),
+    text:
+      finish ||
+      rules?.text ||
+      (pose
+        ? q.pose!
+        : g.name === "who" && open
+          ? "Кому досталось больше всего голосов? Вам присваивается звание…"
+          : q.text),
     big: !rules && !!q.big,
     answer: open ? q.answer : null,
     note:
-      g.phase === "title"
-        ? null
-        : rules
-          ? rulesNote(g.again ?? 0)
-          : g.phase === "react"
-            ? readable(g.react ?? "")
-            : open
-              ? (q.note ?? null)
-              : null,
+      finish && g.name === "fingers"
+        ? "Звание получает тот, кто загнул больше всех пальцев"
+        : g.phase === "title"
+          ? null
+          : rules
+            ? rulesNote(g.again ?? 0)
+            : g.phase === "react"
+              ? readable(g.react ?? "")
+              : open
+                ? (q.note ?? null)
+                : null,
     again: g.phase === "rules" && !!g.again,
     step: g.i,
     total: g.list.length,
@@ -226,7 +274,7 @@ export function viewGame(g: Saved): Game {
     score: g.score,
     teams: TEAMS,
     media: (g.phase === "end" || rules ? null : open ? q.open : q.ask) ?? null,
-    picture: g.phase === "end" || rules ? null : (q.picture ?? null),
+    picture: g.phase === "end" || rules ? null : (picture ?? q.picture ?? null),
     soon: (g.phase !== "end" && g.list[g.phase === "rules" ? 0 : g.i + 1]?.picture) || null,
   };
 }
@@ -239,8 +287,8 @@ function announce(q: Question, first: boolean): string {
 }
 
 /** Новая рубрика открывается заставкой с правилами, остальные вопросы идут сразу. */
-export const opening = (g: Pick<Saved, "list">, i: number): "title" | "ask" =>
-  RUBRICS[g.list[i]!.kind] && g.list[i - 1]?.kind !== g.list[i]!.kind ? "title" : "ask";
+export const opening = (g: Pick<Saved, "list" | "name">, i: number): "title" | "ask" | "pose" =>
+  g.name === "faces" ? "pose" : RUBRICS[g.list[i]!.kind] && g.list[i - 1]?.kind !== g.list[i]!.kind ? "title" : "ask";
 
 /** Запас на случай, если реплики к вопросу нет: песни эфира и вопросы от своих. */
 const NONE = [
@@ -262,6 +310,11 @@ const own = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0)
 /** Реплика об исходе: team = -1, если не угадал никто, 2, если угадали обе команды. */
 export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
   const q = g.list[g.i]!;
+  if (g.name in decks) {
+    if (team === -1) return "Счёт остаётся прежним.";
+    if (team === 2) return "По очку обеим командам!";
+    return `Очко команде «${TEAMS[team]}»!`;
+  }
   const answer = (q.kind === "Продолжи песню" ? q.note! : q.answer).replace(/[.!?]+$/, "");
   const text =
     q.react?.[team < 0 ? "none" : "hit"] ?? (team < 0 ? NONE : HIT)[(own(q.id) + g.i) % NONE.length]!(answer);
@@ -269,11 +322,21 @@ export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
   return team === -1 ? text : `Очко команде «${TEAMS[team]}». ${text}`;
 }
 
+export const COUNTDOWN = ["Показывайте!", "Один!", "Два!", "Три!"];
+
 /** Что Аркадий читает вслух на этом шаге. Музыкальные ответы не читает: за него звучит песня. */
 export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   const q = g.list[i];
   if (!q) return null;
-  if (phase === "end") return verdict(g);
+  if (phase === "end") return finals[g.name] ?? verdict(g);
+  if (phase === "pose") return null;
+  if (phase === "ask" && g.name === "faces") return "Можно повернуться! Какой вариант вам показывают?";
+  if (phase === "ask" && g.name === "fingers") return "Загните палец, если вы " + q.text;
+  if (g.name === "who" && phase === "ask" && i === g.i && g.count !== undefined) return COUNTDOWN[g.count]!;
+  if (g.name === "who" && phase === "answer")
+    return `Кому досталось больше всего голосов? Вам присваивается звание «${q.answer}»!`;
+  if (phase === "ask" && g.name === "minority") return q.text + ". Три, два, один!";
+  if (phase === "ask" && g.name === "percent") return q.text + " Первыми отвечают " + TEAMS[i % 2] + ".";
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
   if (phase === "answer")
     return q.open && RUBRICS[q.kind] ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();

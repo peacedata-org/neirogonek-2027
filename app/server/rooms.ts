@@ -15,7 +15,8 @@ import {
 import { TILES } from "../tiles.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
-import { type Quiz, reaction, speech } from "./game.ts";
+import { finals } from "./table.ts";
+import { COUNTDOWN, type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
@@ -770,17 +771,31 @@ class Room {
   private arm() {
     const { slide, script } = this.show;
     const { story, game, mode, paused, on, say } = this.show.s;
-    const place = slide
-      ? `${story!.name}${story!.i}`
-      : mode === "game" && game && ["react", "title", "end"].includes(game.phase)
-        ? `${game.phase}${game.i}`
-        : "";
+    const voting = mode === "game" && game?.name === "who" && game.phase === "ask";
+    const place = voting
+      ? `who:${game.i}:${game.count ?? "question"}`
+      : slide
+        ? `${story!.name}${story!.i}`
+        : mode === "game" && game && ["react", "title", "end"].includes(game.phase)
+          ? `${game.phase}${game.i}`
+          : "";
     // Слова есть, но ещё не звучат: ждём, пока подготовится голос
-    const key = !place || paused || this.eveOn || !on || (script && !say && this.turn.key !== place) ? "" : place;
+    const key =
+      !place || paused || this.eveOn || !on || (!voting && script && !say && this.turn.key !== place) ? "" : place;
     if (key === this.turn.key) return;
     clearTimeout(this.turn.timer);
     this.turn = { key };
     if (!key || slide?.stay === 0) return;
+    // Даже при недоступном голосе цифры меняются каждую секунду.
+    if (voting) {
+      const seconds =
+        game.count === undefined
+          ? Math.max(5, (this.voice.seconds(script!) ?? script!.length / 14) + 2)
+          : game.count === 0
+            ? 2.5
+            : 1;
+      return this.turnAfter(key, seconds);
+    }
     // На телевизоре реплика начинается чуть позже, и после неё нужна пауза
     const talk = script ? (this.voice.seconds(script) ?? 3 + script.length / 15) + 2.6 : 0;
     const read = slide ? Math.max(6, 4 + `${slide.title}${slide.text ?? ""}`.length / 14) : 0;
@@ -788,7 +803,7 @@ class Room {
   }
   private turnAfter(key: string, seconds: number) {
     this.turn.timer = setTimeout(() => {
-      if (this.turn.key !== key || this.eveOn || !this.show.do({ a: "ok" })) return;
+      if (this.turn.key !== key || this.eveOn || !this.show.autoAdvance()) return;
       this.publish();
       this.save();
       void this.compose(); // после «Особого момента» могла вернуться несобранная передача
@@ -820,8 +835,10 @@ class Room {
     const { game: g, mode } = this.show.s;
     if (!g || mode !== "game" || g.phase === "end") return;
     const { phase, i } = g;
-    const lines =
-      phase === "answer"
+    if (g.name === "who" && phase === "rules") for (const word of COUNTDOWN) void this.voice.say(word);
+    const lines = finals[g.name]
+      ? [speech(g, i, "ask"), speech(g, i, "answer"), speech(g, i + 1, "ask"), speech(g, i, "end")]
+      : phase === "answer"
         ? ([-1, 0, 1, 2] as const).map((team) => reaction(g, team))
         : phase === "ask"
           ? [speech(g, i, "answer")]

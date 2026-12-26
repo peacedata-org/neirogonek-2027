@@ -2,7 +2,21 @@
 import type { Choice, Eve } from "./server/parts/midnight-plan.ts";
 
 export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
-export type GameName = "battle" | "reviews" | "movies" | "own" | "art";
+export type GameName =
+  | "battle"
+  | "reviews"
+  | "movies"
+  | "own"
+  | "art"
+  | "frame"
+  | "world"
+  | "percent"
+  | "fib"
+  | "potter"
+  | "minority"
+  | "who"
+  | "fingers"
+  | "faces";
 /** Передачи: Аркадий ведёт, кадры сменяются сами */
 export type StoryName = "news" | "missions" | "awards" | "moment" | "guide";
 export type PartName = "news" | "party" | "moment" | "guide";
@@ -40,7 +54,15 @@ export type Tuning = {
 export type Media = { clip: string; at: number; gain: number; mute: boolean; v?: string };
 export type Game = {
   name: GameName;
+  /** Игры за столом без командного счёта. */
+  casual?: boolean;
+  /** При ничьей счёт не меняется. */
+  singlePoint?: boolean;
+  nextLabel?: string;
+  /** Общий для всех экранов сигнал в «Кто из нас?» */
+  cue?: string;
   kind: string;
+  topic?: string;
   text: string;
   big: boolean;
   answer: string | null;
@@ -50,7 +72,7 @@ export type Game = {
   step: number;
   total: number;
   /** rules: Аркадий объясняет правила и ждёт, пока все будут готовы. title: заставка рубрики, вопрос откроется сам. react: говорит об исходе вопроса */
-  phase: "rules" | "title" | "ask" | "answer" | "react" | "end";
+  phase: "rules" | "title" | "pose" | "ask" | "answer" | "react" | "end";
   score: [number, number];
   teams: [string, string];
   media: Media | null;

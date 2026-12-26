@@ -827,6 +827,13 @@ input::placeholder {
   display: flex;
   align-items: flex-end;
 }
+#ptext.cue {
+  font-size: 1.6em;
+  font-weight: 700;
+  justify-content: center;
+  align-items: center;
+  min-height: 1.875em;
+}
 #play.fresh {
   pointer-events: none;
 }
@@ -2005,6 +2012,12 @@ form.code input:first-child {
 }
 #play #who {
   grid-template-columns: repeat(4, 1fr);
+}
+#play #who.single {
+  grid-template-columns: repeat(3, 1fr);
+}
+#who.single [data-x="2"] {
+  display: none;
 }
 #who button {
   padding: 6px 2px;

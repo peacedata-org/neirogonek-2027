@@ -1,0 +1,163 @@
+/** Девять игр за столом. Меню пультом и мышью, переходы с телевизора и телефона, размеры карточек. */
+import { chromium } from "playwright-core";
+import { base, shots } from "./site.ts";
+import { makeQuiz } from "../server/game.ts";
+import { menuPage, TILES } from "../tiles.ts";
+import { strict as assert } from "node:assert";
+const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
+const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const remote = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const errors: string[] = [];
+for (const page of [tv, remote]) {
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (e) => errors.push(e.message));
+}
+async function card(id: string, phase: string) {
+  await tv.locator("#game." + phase).waitFor();
+  if (await tv.locator("#pic").isVisible())
+    await tv.waitForFunction(() => !!document.querySelector<HTMLImageElement>("#pic")!.naturalWidth);
+  if (id.startsWith("potter") && phase !== "rules") {
+    assert.match(await tv.innerText("#topic"), /^(Кино|Книги|Сериал HBO|Съёмки)$/);
+    assert.ok(await tv.isVisible("#topic"));
+    assert.equal((await tv.innerText("#game header b")).split(" · ").length, 2);
+  } else assert.equal(await tv.isVisible("#topic"), false);
+  await tv.waitForTimeout(70);
+  await tv.screenshot({ path: shots + "/" + id + "-" + phase + ".jpg" });
+  const issue = await tv.evaluate(() => {
+    const box = document.querySelector("#game")!.getBoundingClientRect();
+    const seen = [
+      ...document.querySelectorAll<HTMLElement>("#game header,#topic,#pic,#ask,#ans,#note,#game footer"),
+    ].filter((e) => e.offsetHeight);
+    for (const [i, e] of seen.entries()) {
+      const r = e.getBoundingClientRect();
+      if (r.bottom > box.bottom + 1 || e.scrollWidth > e.clientWidth + 2) return e.id + " за рамкой";
+      for (const other of seen.slice(i + 1)) {
+        const b = other.getBoundingClientRect();
+        if (
+          Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 &&
+          Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1
+        )
+          return e.id + " поверх " + other.id;
+      }
+    }
+    return "";
+  });
+  if (issue) errors.push(id + " " + phase + " " + issue);
+}
+async function vote(key: string) {
+  assert.equal(await remote.isVisible("#open"), false);
+  for (const cue of ["3", "2", "1", "Показывайте!"]) {
+    await tv.locator("#ans", { hasText: cue }).waitFor({ timeout: 10000 });
+    await remote.locator("#ptext", { hasText: cue }).waitFor();
+    if (key === "who") {
+      await card(key + "-cue-" + cue, "ask");
+      if (cue === "3") {
+        await tv.keyboard.press("Space");
+        await tv.waitForTimeout(1250);
+        assert.equal(await tv.innerText("#ans"), "3");
+        await tv.keyboard.press("Space");
+      }
+    }
+  }
+}
+try {
+  await tv.goto(base + "/tv?new");
+  await tv.waitForFunction(() => localStorage.getItem("room"));
+  const room = await tv.evaluate(() => localStorage.getItem("room"));
+  await remote.addInitScript(() => localStorage.setItem("taught", "1"));
+  await remote.goto(base + "/remote#" + room);
+  await remote.locator("#start").click();
+  await tv.waitForTimeout(4700);
+  await tv.keyboard.press("Escape");
+  await tv.locator("#menu").waitFor();
+  for (let i = 0; i < 3; i++) await tv.keyboard.press("ArrowDown");
+  await tv.locator(".tile.on").filter({ hasText: "Что за кадром?" }).waitFor();
+  assert.equal(await tv.locator(".tile:visible").count(), 5);
+  await tv.waitForTimeout(400);
+  await tv.screenshot({ path: shots + "/menu.jpg" });
+  await tv.click("#menuPage");
+  await tv.locator(".tile.on").filter({ hasText: "Не как все" }).waitFor();
+  assert.equal(await tv.locator(".tile:visible").count(), 4);
+  await tv.waitForTimeout(380);
+  await tv.screenshot({ path: shots + "/casual.jpg" });
+  await tv.click("#menuPage");
+  await tv.locator(".tile.on").filter({ hasText: "Музыкальная битва" }).waitFor();
+  await tv.click("#menuPage");
+  for (const [k, t] of TILES.entries()) {
+    if (k < 9) continue;
+    const id = t.game!;
+    if (id === "minority") await tv.click("#menuPage");
+    if (id === "faces") {
+      await remote.click(".dock [data-t=home]");
+      await remote.click('[data-air="faces"]');
+    } else await tv.locator(".tile").filter({ hasText: t.name }).click();
+    await card(id, "rules");
+    await remote.click("#open");
+    if (id === "faces") {
+      await card(id, "pose");
+      await remote.click("#open");
+    }
+    await card(id, "ask");
+    if (id === "frame") {
+      await remote.screenshot({ path: shots + "/frame-phone.jpg" });
+      assert.match(await tv.innerText("#ask"), /\?\n1\. /);
+      assert.equal(await tv.innerText("#ans"), "");
+      assert.equal(await remote.innerText("#open"), "Показать ответ");
+      await remote.click("#open");
+    }
+    if (id === "minority" || id === "fingers") {
+      const count = makeQuiz([], new Map())(id, [], Math.random).length;
+      for (let i = 1; i < count; i++) {
+        await tv.keyboard.press("Enter");
+        await tv
+          .locator("#game header span")
+          .filter({ hasText: `${i + 1} / ${count}` })
+          .waitFor();
+        await card(id + "-" + i, "ask");
+      }
+      if (id === "fingers") {
+        await remote.click("#fist");
+        await card(id, "end");
+        assert.match(await tv.innerText("#ask"), /Человек, который умеет жить/);
+      } else {
+        await remote.click("#open");
+        await card(id, "end");
+      }
+    } else {
+      if (id === "who") await vote(id);
+      else if (id !== "frame") await tv.keyboard.press("Enter");
+      await card(id, "answer");
+      if (id === "frame") assert.ok(await tv.innerText("#ans"));
+      assert.equal(await remote.isVisible("#who"), menuPage(k) === 1);
+      if (menuPage(k) === 1) {
+        await tv.keyboard.press("ArrowLeft");
+        await card(id, "react");
+      }
+    }
+    if (menuPage(k) === 1 || id === "who" || id === "faces") {
+      const total = makeQuiz([], new Map())(id, [], Math.random).length;
+      for (let i = 1; i < total; i++) {
+        await tv.keyboard.press("Enter");
+        const key = id + "-" + i;
+        if (id === "faces") {
+          await card(key, "pose");
+          await tv.keyboard.press("Enter");
+        }
+        await card(key, "ask");
+        if (id === "who") await vote(key);
+        else await tv.keyboard.press("Enter");
+        await card(key, "answer");
+        if (menuPage(k) === 1) {
+          await tv.keyboard.press("Enter");
+          await card(key, "react");
+        }
+      }
+    }
+    await tv.keyboard.press("Escape");
+    await tv.locator("#menu").waitFor();
+    console.log("ok", t.name);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

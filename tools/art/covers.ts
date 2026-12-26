@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { chromium } from "../../app/node_modules/playwright-core";
 import { TILES } from "../../app/tiles.ts";
-import { CHANNELS } from "../../app/web/channels.ts";
+import { CHANNELS, PARTY_COLORS } from "../../app/web/channels.ts";
 
 const web = `${import.meta.dir}/../../app/web`;
 const out = process.argv[2] ?? `${web}/cover`;
@@ -39,6 +39,9 @@ const CARDS: Record<string, Card> = {
     art: `<rect x="26" y="12" width="136" height="88" rx="12" fill="#fff"/><rect x="35" y="21" width="118" height="70" rx="6" fill="#0b1c3a"/><path d="M76 38v36l32-18z" fill="#ffd86b" stroke="#ffd86b" stroke-width="5" stroke-linejoin="round"/><rect x="128" y="50" width="48" height="76" rx="11" fill="#ff7a3c" stroke="#0a5bd0" stroke-width="7"/><circle cx="152" cy="80" r="13" fill="#fff"/><path d="M143 108h18" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
   },
 };
+PARTY_COLORS.forEach((color,i)=>{
+ CARDS[TILES[9+i]!.game!] = {x:100,y:47,wide:152,ground:fill(color)};
+});
 /** Снежинки на одних и тех же местах при каждом запуске */
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -139,8 +139,10 @@ export function mount(all: Tv) {
   function drawWall(p: View) {
     const g = p.mode === "game" ? p.game : null;
     const s = p.mode === "story" ? p.story : null;
-    const k = TILES.findIndex((x) => (g ? g.phase === "rules" && x.game === g.name : !!s && x.story === s.name));
-    const key = k >= 0 ? `${k}` : g ? JSON.stringify([g.kind, g.phase === "end", g.score, g.teams]) : "";
+    const k = TILES.findIndex((x) =>
+      g ? (g.phase === "rules" || g.casual) && x.game === g.name : !!s && x.story === s.name,
+    );
+    const key = k >= 0 ? `${k}` : g ? JSON.stringify([g.kind, g.topic, g.phase === "end", g.score, g.teams]) : "";
     if (key === drawn) return;
     drawn = key;
     wall.className = key && "on";
@@ -153,7 +155,7 @@ export function mount(all: Tv) {
         : "";
     if (art || !g) return;
     const end = g.phase === "end";
-    wall.firstElementChild!.textContent = end ? "Итоги" : g.kind;
+    wall.firstElementChild!.textContent = end ? "Итоги" : g.topic ? `${g.kind} · ${g.topic}` : g.kind;
     const score = wall.querySelectorAll("strong");
     const names = wall.querySelectorAll("small");
     for (const i of [0, 1] as const) {

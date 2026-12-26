@@ -814,7 +814,7 @@ function drawHome(p: View) {
   $("start").classList.toggle("first", !p.on);
   document.querySelector(".ok")!.classList.toggle("first", !p.on);
   const g = p.game;
-  $("score").textContent = g ? `${g.teams[0]} ${g.score[0]} : ${g.score[1]} ${g.teams[1]}` : "";
+  $("score").textContent = g && !g.casual ? `${g.teams[0]} ${g.score[0]} : ${g.score[1]} ${g.teams[1]}` : "";
   $("mine").hidden = !p.own?.length;
 }
 /** Карточка с обратным отсчётом: этапы вечера закрашиваются 31 декабря по часам. */
@@ -954,6 +954,7 @@ function show(p: View) {
   ))
     (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
   const g = p.mode === "game" ? p.game : null;
+  $("fist").hidden = !(g?.name === "fingers" && g.phase === "ask" && g.step >= 4);
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
@@ -975,22 +976,34 @@ function show(p: View) {
     $("who").hidden = true;
     $("stop").textContent = story.name === "guide" ? "Всё понятно, к музыке" : "Закончить передачу";
   }
+  $("ptext").classList.toggle("cue", !!g?.cue && !solo);
   // Кнопки сменились на том же месте
   if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) freshen();
   if (g) {
+    const kind = g.topic ? `${g.kind} · ${g.topic}` : g.kind;
+    const voting = g.name === "who" && g.phase === "ask";
     $("ptext").textContent =
-      g.phase === "rules"
-        ? `${g.kind}. Аркадий объясняет\u00a0правила`
-        : g.phase === "title"
-          ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
-          : g.phase === "end"
-            ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${solo ? "" : `${g.kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+      voting && !solo
+        ? (g.cue ?? "Выберите гостя и дождитесь отсчёта")
+        : g.casual && g.phase !== "rules"
+          ? g.phase === "end"
+            ? g.text
+            : `${kind} · ${g.step + 1} из ${g.total}`
+          : g.name === "percent" && g.phase === "ask"
+            ? `Вопрос ${g.step + 1} из ${g.total}. Сначала «${g.teams[g.step % 2]}»`
+            : g.phase === "rules"
+              ? `${g.kind}. Аркадий объясняет\u00a0правила`
+              : g.phase === "title"
+                ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
+                : g.phase === "end"
+                  ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
+                  : `${solo ? "" : `${kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
-    $("open").hidden = g.phase !== "ask" && !rules && !react;
-    $("open").textContent = rules ? "Мы готовы" : react ? "Дальше" : "Показать ответ";
-    $("who").hidden = g.phase !== "answer";
+    $("open").hidden = g.casual ? voting || g.phase === "end" : g.phase !== "ask" && !rules && !react;
+    $("open").textContent = rules ? "Мы готовы" : g.nextLabel ? g.nextLabel : react ? "Дальше" : "Показать ответ";
+    $("who").classList.toggle("single", !!g.singlePoint);
+    $("who").hidden = !!g.casual || g.phase !== "answer";
     for (const k of [0, 1] as const) {
       const small = document.createElement("small");
       small.textContent = "Команда";

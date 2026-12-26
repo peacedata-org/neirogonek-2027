@@ -1,9 +1,10 @@
+import { decks, finals } from "./table.ts";
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
-import { GUIDE, PANEL } from "../tiles.ts";
+import { GUIDE, MENU_PAGES, menuPage, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type {
   Command,
@@ -162,6 +163,30 @@ export class Show {
       say: null,
       order: [],
     };
+    // В сохранённом вечере могли остаться снятая с эфира игра или прежние карточки.
+    if (this.s.sel >= tiles.length + 3) this.s.sel = 0;
+    const g = this.s.game;
+    if (g && g.name !== "own" && !tiles.some((t) => t.game === g.name)) {
+      this.s.game = null;
+      if (this.s.mode === "game") this.s.mode = "menu";
+    } else if (g && Object.hasOwn(decks, g.name)) {
+      if (this.s.mode === "game") this.s.sel = tiles.findIndex((t) => t.game === g.name);
+      const current = new Map(decks[g.name as keyof typeof decks].map((q) => [q.id, q]));
+      const reserved = new Set(g.list.map((q) => q.id));
+      g.list = g.list.map((q, i) => {
+        const card = current.get(q.id);
+        if (card || g.name !== "frame") return card ?? q;
+        // У снятого вопроса больше нет ни фрагмента, ни полного кадра.
+        const genre = "genre" in q ? q.genre : "other";
+        const pool = decks.frame.filter((f) => f.genre === genre && !reserved.has(f.id));
+        const next =
+          pool.find((f) => !this.s.used.includes(f.id)) ?? pool[0] ?? decks.frame.find((f) => !reserved.has(f.id))!;
+        reserved.add(next.id);
+        this.s.used = [...this.s.used.filter((id) => id !== q.id && id !== next.id), next.id].slice(-USED);
+        if (i === g.i && g.phase === "answer") g.phase = "ask";
+        return next;
+      });
+    }
     const old = saved.order ?? [];
     const kept = old.filter((id) => this.songs.has(id));
     const known = new Set(kept);
@@ -483,6 +508,19 @@ export class Show {
     return true;
   }
 
+  /** Переход по таймеру комнаты. Пульт не может промотать общее голосование. */
+  autoAdvance(): boolean {
+    const { game: g, mode, paused, on } = this.s;
+    if (!on || paused) return false;
+    if (mode !== "game" || g?.name !== "who" || g.phase !== "ask") return this.do({ a: "ok" });
+    if (g.count === 0) {
+      delete g.count;
+      g.phase = "answer";
+    } else g.count = (g.count ?? 4) - 1;
+    this.quiet();
+    return true;
+  }
+
   private inGame(a: string, x?: string | number): boolean {
     const g = this.s.game;
     if (!g || this.s.mode !== "game") return false;
@@ -497,6 +535,20 @@ export class Show {
       if (a === "ok" || a === "open") g.phase = opening(g, g.i);
       else if (a === "left") g.again = (g.again ?? 0) + 1;
       else return false;
+      this.quiet();
+      return true;
+    }
+    if (finals[g.name]) {
+      if (g.name === "who" && g.phase === "ask") return false;
+      if (g.name === "fingers" && a === "up" && g.i >= 4) g.phase = "end";
+      else if (a !== "open" && a !== "ok") return false;
+      else if (g.phase === "pose") g.phase = "ask";
+      else if (g.phase === "ask" && g.name === "faces") g.phase = "answer";
+      else if (g.i + 1 === g.list.length) g.phase = "end";
+      else {
+        g.i++;
+        g.phase = opening(g, g.i);
+      }
       this.quiet();
       return true;
     }
@@ -515,6 +567,7 @@ export class Show {
     if (g.phase === "answer") {
       const team = { left: 0, right: 1, ok: -1, down: -1, up: 2, score: x }[a];
       if (team !== 0 && team !== 1 && team !== -1 && team !== 2) return false;
+      if (team === 2 && g.name in decks) return false;
       if (team === 0 || team === 2) g.score[0]++;
       if (team === 1 || team === 2) g.score[1]++;
       Object.assign(g, { phase: "react", react: reaction(g, team) });
@@ -604,21 +657,25 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        const last = this.tiles.length; // под плитками ещё ряд из трёх кнопок: урок, «Показать QR-код», «На весь экран»
-        const flat = a === "left" || a === "right";
-        // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
-        const edge = (a === "down" && s.sel >= last - 3) || (a === "up" && s.sel < 3);
-        if (s.sel >= last || edge) {
-          const col = s.sel < last ? s.sel % 3 : s.sel - last;
-          const next = flat ? col + (a === "right" ? 1 : -1) : col;
-          if (next < 0 || next > 2) return false;
-          Object.assign(s, { sel: flat || s.sel < last ? last + next : (a === "up" ? last - 3 : 0) + col, say: null });
-          return true;
+        // Каждый экран начинает новый ряд. В неполном ряду пропускаем пустое место в том же столбце.
+        const last = this.tiles.length;
+        const start = s.sel >= last ? last : MENU_PAGES[menuPage(s.sel)]!;
+        const col = (s.sel - start) % 3;
+        let k = s.sel;
+        if (a === "left" || a === "right") {
+          k += a === "left" ? -1 : 1;
+          const end = start === last ? last + 3 : (MENU_PAGES[menuPage(start) + 1] ?? last);
+          if (k < start || k >= end || (a === "left" ? col === 0 : col === 2)) return false;
+        } else {
+          const rows = MENU_PAGES.filter((i) => i < last).flatMap((i, page) => {
+            const row: number[] = [];
+            const end = Math.min(last, MENU_PAGES[page + 1] ?? last);
+            for (let at = i + col; at < end; at += 3) row.push(at);
+            return row;
+          });
+          rows.push(last + col);
+          k = rows[(rows.indexOf(s.sel) + (a === "down" ? 1 : -1) + rows.length) % rows.length]!;
         }
-        const d = { up: -3, down: 3, left: -1, right: 1 }[a];
-        const k = s.sel + d;
-        const sameRow = Math.floor(k / 3) === Math.floor(s.sel / 3);
-        if (k < 0 || k >= this.tiles.length || (Math.abs(d) === 1 && !sameRow)) return false;
         Object.assign(s, { sel: k, say: null });
         return true;
       }
@@ -652,6 +709,11 @@ export class Show {
         this.say(tile.line);
         return true;
       }
+      case "menuPage":
+        if (s.mode !== "menu" || this.tiles.length <= 9) return false;
+        s.sel = MENU_PAGES[menuPage(s.sel) + 1] ?? 0;
+        s.say = null;
+        return true;
       case "tile":
         // Телефон запускает плитку сразу, без стрелок
         if (typeof x !== "number" || !this.tiles[x]) return false;

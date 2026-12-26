@@ -2,14 +2,15 @@
 import { LESSONS } from "../lessons.ts";
 import type { GameName, Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
-import { type Question, type Quiz, reaction, type Saved, speech, verdict } from "./game.ts";
+import { COUNTDOWN, type Question, type Quiz, reaction, type Saved, speech, verdict } from "./game.ts";
+import { finals } from "./table.ts";
 import { GRUMBLES } from "./gate.ts";
 import { entrance, HELLOS, TIRED } from "./hello.ts";
 import { mail } from "./letters.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
 
-const GAMES: GameName[] = ["battle", "reviews", "movies", "art"];
+const GAMES: GameName[] = TILES.flatMap((t) => (t.game ? [t.game] : []));
 
 /** Играем, пока вопросы не кончатся. Место в игре важно: от него зависят запасные реплики. */
 function everyQuestion(quiz: Quiz, name: GameName) {
@@ -22,8 +23,9 @@ function everyQuestion(quiz: Quiz, name: GameName) {
       used.add(q.id);
       const first = list[i - 1]?.kind !== q.kind;
       // Без своих реплик вопрос звучит по-разному на соседних местах, запоминаем оба
-      for (const at of q.react || name !== "battle" ? [i] : [i - (i % 2), i - (i % 2) + 1])
-        found.set(q.react ? q.id : `${q.id} ${at}`, { q, i: at, first });
+      const positions =
+        name === "percent" ? [0, 1] : q.react || name !== "battle" ? [i] : [i - (i % 2), i - (i % 2) + 1];
+      for (const at of positions) found.set(q.react ? q.id : `${q.id} ${at}`, { q, i: at, first });
     });
     idle = found.size === before ? idle + 1 : 0;
   }
@@ -36,6 +38,7 @@ export function phrases(quiz: Quiz, songs: Song[] = []): string[] {
     HOST,
     JOY,
     ...EVE_LINES,
+    ...COUNTDOWN,
     ...HELLOS,
     ...TIRED,
     ...songs.map(entrance),
@@ -65,6 +68,10 @@ export function phrases(quiz: Quiz, songs: Song[] = []): string[] {
       if (!first && i) {
         list[i - 1] = q;
         out.push(speech(g, i, "ask"));
+      }
+      if (finals[g.name]) {
+        out.push(speech(g, i, "end"));
+        continue;
       }
       for (const team of [-1, 0, 1, 2] as const) out.push(reaction(g, team));
     }

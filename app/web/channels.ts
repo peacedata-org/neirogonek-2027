@@ -8,6 +8,19 @@ const star = (x: number, y: number, r: number) => {
   }
   return `M${p.join("L")}z`;
 };
+import { TILES } from "../tiles.ts";
+
+export const PARTY_COLORS = [
+  "#047364",
+  "#096d85",
+  "#1353ad",
+  "#49329b",
+  "#84304b",
+  "#007563",
+  "#a13462",
+  "#bb4e24",
+  "#3044a2",
+];
 export const CHANNELS: { art: string }[] = [
   {
     // Муз-ТВ: треугольники сошлись в поединке
@@ -45,4 +58,7 @@ export const CHANNELS: { art: string }[] = [
     // Домашний: дом, где наградят каждого
     art: `<path fill="#ff7a3c" d="M0 0h200v140H0z"/><path fill="#ff935c" d="M0 140L100 0l100 140z"/><path d="M52 46L100 8l48 38v50H52z" fill="#fff6ea"/><path d="M42 50L100 5l58 45" fill="none" stroke="#c23a1c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 40h32v16q0 17-16 20-16-3-16-20z" fill="#ffb81c"/><path d="M84 45H73q0 16 14 18M116 45h11q0 16-14 18" fill="none" stroke="#ffb81c" stroke-width="5"/><path d="M96 74h8v8h12v7H84v-7h12z" fill="#e0962a"/><path d="M100 64s-9-6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12z" fill="#e2323c"/>`,
   },
+  ...PARTY_COLORS.map((bg, i) => ({
+    art: `<path fill="${bg}" d="M0 0h200v140H0z"/><path fill="#fff" opacity=".1" d="M0 95L200 0v45L0 140z"/><path fill="#ffd663" d="${star(48, 27, 9)}${star(147, 66, 7)}"/><circle cx="100" cy="47" r="40" fill="#fff6de"/><g transform="translate(69 16) scale(2.58)"><path d="${TILES[9 + i]!.icon}" fill="none" stroke="${bg}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+  })),
 ];
