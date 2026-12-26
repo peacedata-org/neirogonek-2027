@@ -198,12 +198,13 @@ class Studio:
                 got += self.takes(text, 2, False, till)
         else:
             got = []
-            for n in (2, 2, 3, 3):
+            for i, n in enumerate((2, 2, 3, 3)):
                 if time.time() > till:
                     break
                 got += self.takes(text, n, True, till)
                 for t in sorted((t for t in got if t.good), key=lambda t: -t.mark):
-                    if t.listen(text) <= 0.08:
+                    # Со второго захода прощаем одно слово: имена распознавание часто слышит по-своему
+                    if t.listen(text) <= 0.08 or (i and t.miss * len(words(text)) < 1.1):
                         return t
             for t in got:
                 t.listen(text)
