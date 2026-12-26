@@ -205,6 +205,10 @@ try {
       "Аркадий вступает за несколько секунд до конца, песня ещё идёт",
       s.n === n && s.intro && (await playing()) && duration - (await time()) > 3,
     );
+    check(
+      "за Аркадием доигрывает клип без карточки следующей песни",
+      (await tv.locator('#tv[data-m="studio"] #clip video').isVisible()) && (await tv.locator("#board").isHidden()),
+    );
     for (let i = 0; i < 60 && (await state()).n === n; i++) await tv.waitForTimeout(200);
     await tv.waitForTimeout(800);
     await shot("between");

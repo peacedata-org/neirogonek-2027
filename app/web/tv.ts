@@ -55,8 +55,6 @@ let later = false;
 let entrance: (() => void) | null = null;
 /** За сколько секунд до конца песни вступает Аркадий */
 const EARLY = 8;
-/** Номер песни, под конец которой он заговорил: пока она идёт, показываем, что дальше */
-let teaser = 0;
 /** Когда в последний раз сообщали серверу, что песня кончается */
 let warned = 0;
 /** Браузер не даёт включить звук без нажатия */
@@ -1037,8 +1035,6 @@ function show(p: View) {
   // Пока идёт опенинг, готовую подводку к песне может сменить свежая
   const rewritten = opening === "on" && !!old && (old.say !== p.say || old.voice !== p.voice);
   const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn || rewritten : p.intro);
-  if (speak) teaser = p.intro && old && old.n === p.n ? p.n : 0;
-  const tease = p.intro && teaser === p.n && p.next.length > 0;
   const m = piece();
   const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
   drawMonitor(p);
@@ -1051,7 +1047,8 @@ function show(p: View) {
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
-  $("board").classList.toggle("on", tease || (studio && (!p.on || p.card !== null)));
+  // Между песнями за Аркадием доигрывает клип. Название следующей уже показали в углу.
+  $("board").classList.toggle("on", studio && (!p.on || p.card !== null));
   $("hello").classList.toggle("on", !p.on);
   const ready = p.remotes > 0 && !p.qr;
   $("hello").classList.toggle("ready", ready);
@@ -1085,14 +1082,10 @@ function show(p: View) {
   if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 
   const tile = p.card === null ? null : TILES[p.card];
-  $("card").classList.toggle("on", !!tile || tease);
+  $("card").classList.toggle("on", !!tile);
   if (tile) {
     const note = tile.action === "orders" ? "Откройте на пульте «Музыка» и выберите песню" : "Ещё репетируем";
     $("card").innerHTML = `${icon(tile.icon)}<span>${tile.name}</span><small>${note}</small>`;
-  } else if (tease) {
-    $("card").innerHTML = "<small>Дальше в эфире</small><span></span><small></small>";
-    child("card", 1).textContent = p.next[0]!.title;
-    child("card", 2).textContent = p.next[0]!.artist;
   }
   [...$("tiles").children].forEach((e, i) => e.classList.toggle("on", i === p.sel));
 
@@ -1385,17 +1378,22 @@ makeFlakes();
 video.volume = 0.02;
 setInterval(step, 80);
 setInterval(second, 1000);
-// Запас качаем, когда текущему клипу уже хватает данных. На лендинге не нужен
-if (!demo)
+// На телефоне и главной часто листают песни. Берём одну следующую со второй половины текущей.
+const oneAhead = !!(demo || inPhone);
+const saver = oneAhead && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+if (!saver)
   setInterval(() => {
+    if (!S?.on) return;
     // Пока идёт опенинг, первый клип вечера скачивается целиком: в студии он пойдёт сразу
-    if (opening === "on" && S && video.currentTime > 3 && video.readyState > 3) stock([], [S.song], true);
-    if (S && S.on && !leaving && playing)
-      stock(
-        [playing, S.song.clip],
-        phone ? phone.spare(S.next) : S.next,
-        video.readyState > 3 && (phone ? phone.calm() : video.currentTime > 4 || video.paused),
-      );
+    if (opening) {
+      if (!demo && opening === "on" && video.currentTime > 3 && video.readyState > 3) stock([], [S.song], true);
+      return;
+    }
+    if (leaving || !playing) return;
+    const calm = oneAhead
+      ? !document.hidden && !video.paused && loaded === S.n && video.currentTime > video.duration / 2
+      : video.currentTime > 4 || video.paused;
+    stock([playing, S.song.clip], oneAhead ? S.next.slice(0, 1) : S.next, video.readyState > 3 && calm);
   }, 1000);
 if (inPhone)
   void lazy(() => import("./solo.ts"), true).then((x) => {
