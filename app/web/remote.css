@@ -19,13 +19,17 @@
   --money: #207a38;
   --lift: #fff;
   --ink: #21201f;
-  --dim: #77736f;
+  --dim: #6f6b67;
+  --off: #8a8784; /* выключенный тумблер */
   --line: #e4e1dd;
   --gold: #ffdd00;
   --blue: #1f6bff;
   --sky: #cfe6ff;
   --sky-ink: #33506f;
   --red: #d8283c;
+  /* Куда прилипают вкладки списка и сколько места над ними занимает вырез экрана */
+  --up: 0px;
+  --notch: env(safe-area-inset-top, 0px);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -38,6 +42,7 @@
     --lift: #3a3d45;
     --ink: #f5f4f2;
     --dim: #a5a8b0;
+    --off: #7b7f89;
     --line: #3a3d45;
     --blue: #5b95ff;
     --sky: #223c63;
@@ -314,35 +319,6 @@ input::placeholder {
 }
 #more h1 {
   margin-bottom: 14px;
-}
-.look {
-  display: flex;
-  margin: 0 0 10px;
-  background: var(--tile);
-  border-radius: 30px;
-}
-.look button {
-  background: none;
-  border-radius: 30px;
-  min-height: 58px;
-}
-.look button:first-child {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  padding: 0 0 0 18px;
-}
-.look b {
-  flex: 1;
-  font-size: 18px;
-}
-.look button:last-child {
-  width: 62px;
-}
-.look .ic {
-  width: 26px;
-  height: 26px;
-  stroke-width: 2.2;
 }
 .deal {
   margin-top: 16px;
@@ -837,13 +813,13 @@ input::placeholder {
 /* Эфир: поездка */
 #trip {
   position: relative;
-  height: 312px;
+  height: 200px;
   margin: calc(-1 * max(12px, env(safe-area-inset-top))) -14px 0;
   overflow: hidden;
 }
 #map {
   width: 100%;
-  height: 330px;
+  height: 200px;
   display: block;
 }
 .m0 {
@@ -898,8 +874,8 @@ input::placeholder {
 }
 #eta {
   position: absolute;
-  right: 18px;
-  top: 128px;
+  right: 16px;
+  top: 52px;
   background: #21201f;
   color: #fff;
   border-radius: 14px;
@@ -911,16 +887,17 @@ input::placeholder {
   position: relative;
   background: var(--bg);
   border-radius: 28px 28px 0 0;
-  margin: -26px -14px 12px;
-  padding: 20px 16px 0;
+  margin: -26px -14px 10px;
+  padding: 16px 14px 0;
 }
 #song {
   color: var(--dim);
-  margin: 4px 0 8px;
+  margin: 2px 0 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Полоска в одну строку с кнопками, под ней время */
 #seek {
   display: grid;
   grid-template-columns: 58px 1fr 1fr 58px;
@@ -930,23 +907,31 @@ input::placeholder {
   font-variant-numeric: tabular-nums;
 }
 #seek button {
+  grid-row: 1 / 3;
   min-height: 44px;
   font-size: 14px;
   border-radius: 14px;
 }
+#seek [data-s="15"] {
+  grid-column: 4;
+}
 #seek span {
+  grid-area: 2 / 2;
+  margin-top: -4px;
   padding: 0 12px;
 }
 #seek span + span {
+  grid-column: 3;
   text-align: right;
 }
 #bar {
-  grid-column: 1/-1;
+  grid-area: 1 / 2 / 2 / 4;
   appearance: none;
   -webkit-appearance: none;
+  width: auto;
   min-height: 34px;
   padding: 0;
-  margin: 0;
+  margin: 0 12px;
   background: none;
   --p: 0%;
   touch-action: none;
@@ -981,7 +966,7 @@ input::placeholder {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 14px 0;
+  margin: 10px 0;
 }
 .who {
   flex: 1;
@@ -999,8 +984,8 @@ input::placeholder {
 #hush {
   flex: none;
   width: 84px;
-  min-height: 72px;
-  padding: 6px 4px;
+  min-height: 66px;
+  padding: 5px 4px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.15;
@@ -1037,7 +1022,7 @@ input::placeholder {
   gap: 8px;
 }
 .acts button {
-  min-height: 72px;
+  min-height: 66px;
   font-size: 12px;
   font-weight: 500;
 }
@@ -1053,23 +1038,124 @@ input::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   text-align: left;
   background: var(--sky);
   border-radius: 22px;
-  min-height: 78px;
-  padding: 10px 16px;
+  min-height: 66px;
+  padding: 6px 12px 6px 18px;
+}
+#tune > span:first-child {
+  min-width: 0;
 }
 #tune b {
   font-size: 18px;
   font-weight: 700;
 }
 #tune small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--sky-ink);
-  margin-top: 3px;
+  margin-top: 2px;
 }
-#tune .art {
-  width: 92px;
-  height: 56px;
+#tune .pics {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+#tune .pics svg {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+/* Одно поле и для поиска, и для ссылки */
+#finder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+#finder > .ic {
+  position: absolute;
+  left: 18px;
+  pointer-events: none;
+}
+#find {
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 54px;
+  border-radius: 28px;
+  background: var(--tile);
+  font-size: 17px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+#find:placeholder-shown {
+  padding-right: 14px;
+}
+@media (max-width: 345px) {
+  #find {
+    font-size: 16px;
+  }
+  #tune .pics svg:last-child {
+    display: none;
+  }
+}
+#find:focus-visible {
+  outline-offset: -3px;
+}
+#find::-webkit-search-cancel-button {
+  display: none;
+}
+#finder button {
+  position: absolute;
+  left: 2px;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  background: none;
+}
+#finder button .ic {
+  display: block;
+  margin: auto;
+}
+#finder #clear {
+  left: auto;
+  right: 2px;
+}
+#out {
+  display: none;
+}
+/* Ищут: поле у верхнего края, сразу под ним список, остальное уступает место */
+.finding main {
+  padding-top: 0;
+}
+.finding main > :not(#music):not(#strip),
+.finding #music > :not(#finder):not(#rack),
+.finding #lists,
+.finding .dock,
+.finding #hand,
+.finding #finder > .ic {
+  display: none !important;
+}
+.finding #finder {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  margin: 0 -14px;
+  padding: max(8px, env(safe-area-inset-top)) 14px 8px;
+  background: var(--bg);
+}
+.finding #out {
+  display: block;
+  left: 16px;
+}
+.finding #finder #clear {
+  right: 16px;
+}
+.finding #rack {
+  margin-top: 0;
 }
 /* СМС-чат */
 .sms-on .sms-logo {
@@ -1153,36 +1239,51 @@ input::placeholder {
 .opt span {
   flex: 1;
 }
-/* Сдвиг слов: минус, на сколько сдвинули, плюс */
+/* Слова: одна строка, внутри выключатель и сдвиг */
+#words summary {
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 24px;
+}
+#words summary small {
+  flex: 1;
+  text-align: right;
+}
+#words summary .ic + b {
+  flex: none;
+}
+#words[open] summary .ic:last-child {
+  transform: rotate(180deg);
+}
+#words .opt {
+  margin: 0;
+  padding: 4px 16px 10px;
+}
 #moved {
   display: grid;
-  grid-template-columns: 72px 1fr 72px;
+  grid-template-columns: 1fr minmax(76px, auto) 1fr;
   align-items: center;
-  border-radius: 20px;
-  background: var(--soft);
+  gap: 6px;
+  padding: 0 8px 8px;
 }
 #moved button {
-  display: grid;
-  place-items: center;
+  min-height: 48px;
+  padding: 4px 6px;
+  background: var(--bg);
+  font-size: 14px;
 }
 #moved p {
   margin: 0;
   text-align: center;
-}
-#moved b {
-  display: block;
-  font-size: 19px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-}
-#moved small {
-  color: var(--dim);
-  font-size: 13px;
 }
 .sw {
   width: 50px;
   height: 30px;
   border-radius: 20px;
-  background: var(--line);
+  background: var(--off);
   padding: 3px;
 }
 .sw::after {
@@ -1200,6 +1301,18 @@ input::placeholder {
 [aria-pressed="true"] .sw::after {
   transform: translateX(20px);
 }
+#rack {
+  margin-top: 10px;
+}
+/* Вкладки списка остаются сверху, пока листают */
+#lists {
+  position: sticky;
+  z-index: 2;
+  top: var(--up);
+  margin: 0 -14px;
+  padding: var(--notch) 14px 6px;
+  background: var(--bg);
+}
 .tabs {
   display: grid;
   grid-auto-flow: column;
@@ -1208,19 +1321,61 @@ input::placeholder {
   background: var(--soft);
   border-radius: 20px;
   padding: 4px;
-  margin: 18px 0 8px;
 }
 .tabs button {
   background: none;
   min-height: 46px;
+  padding: 6px 4px;
   border-radius: 16px;
   font-size: 15px;
 }
 .tabs [aria-selected="true"] {
-  background: var(--lift);
+  background: var(--ink);
+  color: var(--bg);
 }
-#mix {
-  width: 100%;
+/* Настроения: фильтр только для списка */
+#sift {
+  display: flex;
+  gap: 8px;
+  margin: 0 -14px;
+  padding: 2px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#sift::-webkit-scrollbar {
+  display: none;
+}
+#sift button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 14px 4px 8px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 500;
+}
+#sift svg {
+  width: 28px;
+  height: 28px;
+}
+/* Вставили ссылку: вместо списка карточка */
+#link {
+  margin: 6px 0;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--soft);
+}
+#link b {
+  font-size: 19px;
+}
+#link p {
+  margin-top: 4px;
+  color: var(--dim);
+}
+#link .go {
+  margin-top: 14px;
 }
 .add,
 #ask {
@@ -1235,39 +1390,94 @@ input::placeholder {
   color: #21201f;
   padding: 6px 16px;
 }
-#list,
 #facts,
-#owns,
-#asked {
+#owns {
   display: grid;
   gap: 4px;
 }
-/* Песни: слева сердечко, свайп вбок уносит в конец очереди */
+/* Песни: слева сердечко, справа «+», свайп вбок уносит в конец очереди */
 #list {
+  position: relative;
+  min-height: calc(100vh - 150px); /* вкладки списка не съезжают, когда песен мало */
   overflow-x: clip;
+}
+.finding #list {
+  min-height: 0;
+}
+#list h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.part h3 {
+  position: sticky;
+  z-index: 1;
+  top: calc(60px + var(--up) + var(--notch));
+  height: 34px;
+  padding: 8px 10px 0;
+  background: var(--bg);
+  color: var(--dim);
+}
+.finding .part h3 {
+  top: calc(64px + max(8px, env(safe-area-inset-top)));
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 0 0 10px;
+  color: var(--dim);
+}
+#mix {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 22px;
+  font-size: 15px;
 }
 .row {
   position: relative;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 54px;
   align-items: center;
+  min-height: 60px;
   touch-action: pan-y;
 }
 .row button {
   grid-row: 1;
   background: none;
 }
-.row button:first-child {
+.row button:first-child,
+.row > span {
   grid-column: 2;
   text-align: left;
   padding: 8px 6px;
   font-weight: 400;
 }
-.row .heart {
+.row button:first-child > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.row span > i {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+.row .heart,
+.row > i {
   grid-column: 1;
+  grid-row: 1;
   height: 100%;
   padding: 0;
   color: var(--dim);
+}
+.row > i {
+  display: grid;
 }
 .row .heart[aria-pressed="true"] {
   color: var(--red);
@@ -1275,8 +1485,35 @@ input::placeholder {
 .row .heart[aria-pressed="true"] path {
   fill: currentColor;
 }
+.row .side {
+  grid-column: 3;
+  padding: 0;
+}
 .row.q small {
   color: var(--ink);
+}
+/* Заказ: галочка серая. Свой: на жёлтом */
+.found .q .side,
+.all .q .side,
+.hist .q .side {
+  color: var(--dim);
+}
+.found .mine .side .ic,
+.all .mine .side .ic,
+.hist .mine .side .ic {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #21201f;
+  stroke-width: 2.6;
+}
+.clip small {
+  white-space: normal;
+}
+.clip.fail small {
+  color: var(--red);
 }
 #list .row::before,
 #list .row::after {
@@ -1298,29 +1535,41 @@ input::placeholder {
 #list .row.far::after {
   color: var(--gold);
 }
-#undo {
-  position: sticky;
-  z-index: 3;
-  bottom: 96px;
+/* Что вышло из нажатия и что можно сделать ещё */
+#strip {
+  position: fixed;
+  z-index: 5;
+  left: 14px;
+  right: 14px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  max-width: 412px;
+  margin: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 8px 0 0;
+  min-height: 60px;
   padding: 8px 8px 8px 16px;
   border-radius: 18px;
   background: #fff3d9;
   color: #21201f;
   font-size: 15px;
+  box-shadow: 0 0 0 1px #21201f1f;
 }
-#undo[hidden] {
-  display: none;
+#strip span {
+  overflow-wrap: anywhere;
 }
-#undo button {
+#strip button {
   flex: none;
+  min-height: 44px;
   padding: 8px 16px;
+  border-radius: 14px;
   background: #21201f;
   color: #fff;
+}
+.finding #strip,
+.finding #call {
+  bottom: calc(14px + var(--kb, 0px) + env(safe-area-inset-bottom));
 }
 .row b,
 .row small {
@@ -1338,9 +1587,6 @@ input::placeholder {
   margin: auto;
   width: 22px;
   height: 22px;
-}
-.row.on {
-  grid-template-columns: 44px minmax(0, 1fr);
 }
 .row.on b {
   color: var(--blue);

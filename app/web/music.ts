@@ -1,0 +1,651 @@
+/** Песни на «Музыке»: поле для поиска и ссылок, очередь, весь список и полоска внизу с ответом на нажатие. */
+import type { Asked, Brief, Listed, ToServer, View } from "../shared.ts";
+import { $, all, HEART, icon } from "./dom.ts";
+import { moodArt, MOODS } from "./moods.ts";
+import { word } from "./plural.ts";
+import { linkOf, search } from "./search.ts";
+
+type Tools = {
+  act: (a: string, x?: string | number) => void;
+  /** false: связи нет */
+  post: (m: ToServer) => boolean;
+  lost: () => void;
+};
+type Tab = "up" | "all" | "hist";
+/** Очередь глазами этого телефона. Нажали: меняем сразу, а ответ сервера всё поправит */
+type Queue = { up: string[]; q: number; loved: string[]; orders: string[] };
+
+const CROSS = "M6 6l12 12M18 6L6 18";
+const PLUS = "M12 5v14M5 12h14";
+const DONE = "M5 12.500l5 5L19 7.500";
+const LOAD = "M12 4v11M7 10.500l5 5 5-5M5 20h14";
+const NOWHERE = "Такой песни пока нет. Вставьте сюда ссылку на клип: YouTube, VK Видео, Rutube или OK";
+
+export function button(label: string, onclick?: () => void) {
+  const b = document.createElement("button");
+  b.ariaLabel = label;
+  if (onclick) b.onclick = onclick;
+  return b;
+}
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+/** Какая по счёту. male: клип, а не песня */
+function nth(k: number, male = false) {
+  const names = male
+    ? ["следующий", "второй", "третий", "четвёртый", "пятый"]
+    : ["следующая", "вторая", "третья", "четвёртая", "пятая"];
+  return `${names[k] ?? `${k + 1}-${male ? "й" : "я"}`}${k ? " в очереди" : ""}`;
+}
+/** Буква, под которой песня стоит в списке: по артисту, у клипа по ссылке по названию */
+function letter(s: Brief) {
+  const c = /[\p{L}\p{N}]/u.exec((s.artist || s.title).normalize("NFD"))?.[0].toUpperCase() ?? "#";
+  return /\d/.test(c) ? "0–9" : c;
+}
+
+export function mountMusic({ act, post, lost }: Tools) {
+  const page = $("music");
+  const list = $("list");
+  const lists = $("lists");
+  const field = $<HTMLInputElement>("find");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const songs = new Map<string, Listed>();
+  let sorted: Listed[] = [];
+  let S: View | null = null;
+  let now: Queue = { up: [], q: 0, loved: [], orders: [] };
+  let tab: Tab = "up";
+  let noTv = false;
+
+  // ——— Очередь ———
+
+  let late: ReturnType<typeof setTimeout> | undefined;
+  function trust(p: View) {
+    clearTimeout(late);
+    now = { up: p.up, q: p.q, loved: p.loved, orders: p.orders ?? [] };
+  }
+  /** Показываем нажатие сразу. Сервер не согласился и промолчал: возвращаем, как было */
+  function guess(change: Partial<Queue>) {
+    now = { ...now, ...change };
+    clearTimeout(late);
+    late = setTimeout(() => {
+      if (S) trust(S);
+      draw();
+    }, 2500);
+    draw();
+  }
+  /** Место среди заказов. -1: не заказана */
+  const spot = (id: string) => {
+    const k = now.up.indexOf(id);
+    return k < now.q ? k : -1;
+  };
+  const called = (id: string) => `«${songs.get(id)?.title ?? "Клип"}»`;
+  function where(id: string, male = false) {
+    const k = spot(id);
+    return k < 0 ? "" : `${called(id)}${male ? " готов," : ""} ${nth(k, male)}`;
+  }
+  const right = (id: string) => act("playNow", id);
+  const back = (id: string) => () => act("recall", id);
+
+  function order(id: string) {
+    act("add", id);
+    const rest = now.up.filter((x) => x !== id);
+    guess({ up: [...rest.slice(0, now.q), id, ...rest.slice(now.q)], q: now.q + 1, orders: [...now.orders, id] });
+    say(
+      () => where(id),
+      "Сейчас",
+      () => right(id),
+    );
+  }
+  function cancel(id: string) {
+    act("drop", id);
+    guess({ up: now.up.filter((x) => x !== id), q: now.q - 1, orders: now.orders.filter((x) => x !== id) });
+    say(`${called(id)} больше не в очереди`, "Вернуть", back(id));
+  }
+  /** Дважды подряд по песне это нетерпение, а не отмена заказа */
+  let tapped = { id: "", at: 0 };
+  function tap(id: string) {
+    if (tapped.id === id && Date.now() - tapped.at < 600) return;
+    tapped = { id, at: Date.now() };
+    if (id === S?.song.id) return say(`${called(id)} уже играет`);
+    const k = spot(id);
+    if (k < 0) order(id);
+    else if (shown() !== "up" && now.orders.includes(id)) cancel(id);
+    else
+      say(
+        () => where(id),
+        "Сейчас",
+        () => right(id),
+      );
+  }
+  function love(id: string) {
+    const on = now.loved.includes(id);
+    const was = S;
+    act("love", id);
+    guess({ loved: on ? now.loved.filter((x) => x !== id) : [...now.loved, id] });
+    if (on) return hush();
+    if (id === S?.song.id) return say(`${called(id)} уже играет`);
+    if (spot(id) >= 0)
+      return say(
+        () => where(id),
+        "Сейчас",
+        () => right(id),
+      );
+    say(() => {
+      // Ответ пришёл, а рядом песни нет: под нынешнее настроение сама она не заиграет
+      const far = S !== was && !now.up.includes(id);
+      return far ? `Под это настроение ${called(id)} не подходит. Заказать можно` : `${called(id)} сыграет пораньше`;
+    });
+  }
+
+  // ——— Полоска внизу: что вышло из нажатия и что можно сделать ещё ———
+
+  const strip = $("strip");
+  let line: string | (() => string) = "";
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  function hush() {
+    clearTimeout(quiet);
+    line = "";
+    strip.hidden = true;
+  }
+  /** Текст функцией живёт вместе с очередью. Вернула пустой: говорить больше не о чем */
+  function say(text: string | (() => string), label = "", go?: () => void, ms = 6000) {
+    const b = strip.lastElementChild as HTMLButtonElement;
+    line = text;
+    b.hidden = !label;
+    b.textContent = label;
+    b.onclick = () => {
+      hush();
+      go?.();
+    };
+    strip.hidden = false;
+    clearTimeout(quiet);
+    quiet = setTimeout(hush, ms);
+    drawStrip();
+  }
+  function drawStrip() {
+    if (strip.hidden) return;
+    const text = typeof line === "string" ? line : line();
+    const span = strip.firstElementChild!;
+    if (!text) hush();
+    else if (span.textContent !== text) span.textContent = text;
+  }
+
+  // ——— Строка песни ———
+
+  type Row = { box: HTMLElement; key: string };
+  /** Готовые строки не создаём заново, а поправляем: палец на песне не теряет её, когда заказал кто-то другой */
+  const rows = new Map<string, Row>();
+  function rowOf(song: Listed, time = "") {
+    const name = song.id + (time && ` ${time}`);
+    let row = rows.get(name);
+    if (!row) {
+      const box = make("div", "row");
+      box.dataset.id = song.id;
+      const main = button("");
+      const title = make("span");
+      title.append(make("b", "", song.title));
+      if (song.adult) title.append(make("i", "", "18+"));
+      main.append(title, make("small"));
+      const like = button("");
+      like.className = "heart";
+      like.innerHTML = icon(HEART);
+      const side = button("");
+      side.className = "side";
+      side.innerHTML = icon(PLUS);
+      box.append(main, like, side);
+      row = { box, key: "" };
+      rows.set(name, row);
+    }
+    drawRow(row, song, time);
+    return row.box;
+  }
+  function drawRow(row: Row, song: Listed, time: string) {
+    const up = shown() === "up";
+    const k = spot(song.id);
+    const on = S?.song.id === song.id && shown() !== "hist";
+    const mine = k >= 0 && now.orders.includes(song.id);
+    const loved = now.loved.includes(song.id);
+    const key = [on && (noTv ? "ждёт" : "играет"), k, mine, loved, up].join();
+    if (row.key === key) return;
+    row.key = key;
+    const [main, like, side] = row.box.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+    row.box.className = `row${on ? " on" : k >= 0 ? " q" : ""}${mine ? " mine" : ""}`;
+    const from = song.artist || "Клип по ссылке";
+    const turn = k ? `через ${k} ${word(k, "песню", "песни", "песен")}` : "следующая";
+    main.lastElementChild!.textContent = on
+      ? noTv
+        ? "Ждёт телевизор"
+        : "Сейчас играет"
+      : k < 0
+        ? (time && `${time}. `) + from
+        : up
+          ? (mine ? "Ваш заказ. " : "") + from
+          : mine
+            ? `Вы заказали, ${k ? "сыграет " : ""}${turn}`
+            : `Уже в очереди, ${turn}`;
+    main.ariaLabel = `${song.title}, ${main.lastElementChild!.textContent}`;
+    like.ariaLabel = `${loved ? "Убрать сердечко" : "Сыграть пораньше"}: ${song.title}`;
+    like.ariaPressed = String(loved);
+    side.hidden = on;
+    side.ariaLabel = `${k < 0 ? "Заказать" : up ? "Убрать из очереди" : mine ? "Отменить заказ" : "Уже в очереди"}: ${song.title}`;
+    side.querySelector("path")!.setAttribute("d", k < 0 ? PLUS : up ? CROSS : DONE);
+  }
+  list.addEventListener("click", (e) => {
+    const at = e.target as Element;
+    const id = at.closest<HTMLElement>(".row")?.dataset.id;
+    // Второе касание по полю не должно заказать песню, которая встала под палец
+    if (!id || !songs.has(id) || Date.now() - moved < 450) return;
+    if (at.closest(".heart")) love(id);
+    else if (at.closest(".side") && shown() === "up" && spot(id) >= 0) cancel(id);
+    else if (at.closest("button")) tap(id);
+  });
+
+  // ——— Клипы по ссылке ———
+
+  const clips = new Map<string, { box: HTMLElement; key: string }>();
+  /** Клип, который ещё качается или не вышел */
+  function clipRow(x: Asked) {
+    let row = clips.get(x.id);
+    const key = [x.title, x.note, x.state, x.mine].join();
+    if (row?.key === key) return row.box;
+    const box = row?.box ?? make("div");
+    box.className = `row clip${x.state === "fail" ? " fail" : ""}`;
+    const text = make("span");
+    text.append(make("b", "", x.title), make("small", "", x.note ?? ""));
+    const mark = make("i");
+    mark.innerHTML = icon(LOAD);
+    box.replaceChildren(text, mark);
+    if (x.mine || x.state === "fail") {
+      const b = button(`${x.state === "wait" ? "Не качать" : "Убрать"}: ${x.title}`, () => {
+        if (!post({ drop: x.id })) lost();
+      });
+      b.className = "side";
+      b.innerHTML = icon(CROSS);
+      box.append(b);
+    }
+    row = { box, key };
+    clips.set(x.id, row);
+    return box;
+  }
+  /** Что стало с клипами с прошлого раза. Первый раз только запоминаем */
+  let known: Map<string, string> | null = null;
+  function hear(asked: Asked[]) {
+    const was = known;
+    known = new Map(asked.map((x) => [x.id, x.state]));
+    let more = false;
+    for (const x of asked) {
+      if (x.state === "ready" && !songs.has(x.id)) {
+        songs.set(x.id, { id: x.id, artist: x.artist, title: x.title, moods: [] });
+        more = true;
+      }
+      if (!was || !x.mine || was.get(x.id) === x.state) continue;
+      if (x.state === "ready")
+        say(
+          () => where(x.id, true) || `${called(x.id)} готов`,
+          "Сейчас",
+          () => right(x.id),
+          9000,
+        );
+      if (x.state === "fail") say(`Клип не добавился. ${x.note ?? ""}`, "", undefined, 9000);
+    }
+    if (more) sort();
+  }
+
+  // ——— Списки ———
+
+  const { compare } = new Intl.Collator("ru");
+  function sort() {
+    const names = new Map([...songs.values()].map((s) => [s, `${letter(s) > "9" ? 1 : 0}${s.artist || s.title}`]));
+    sorted = [...names.keys()].sort((a, b) => compare(names.get(a)!, names.get(b)!) || compare(a.title, b.title));
+    spread = "";
+  }
+  let mood = "";
+  /** Что в списке сейчас: вкладка, найденное или весь список под пустым полем */
+  const shown = () => (finding ? (field.value.trim() ? "found" : "all") : tab);
+  /** Куски длинного списка. Пустой держит место, строки появляются, когда до него почти долистали */
+  type Part = { box: HTMLElement; songs: Listed[] };
+  let parts: Part[] = [];
+  const AHEAD = 700;
+  const LINE = 60;
+  const HEAD = 34;
+  function fill() {
+    if (!parts.length || !list.offsetParent) return;
+    const near = parts.filter((p) => {
+      const { top, bottom } = p.box.getBoundingClientRect();
+      return bottom > -AHEAD && top < innerHeight + AHEAD;
+    });
+    parts = parts.filter((p) => !near.includes(p));
+    for (const p of near) {
+      p.box.append(...p.songs.map((s) => rowOf(s)));
+      p.box.style.height = "";
+    }
+  }
+  addEventListener("scroll", fill, { passive: true });
+  function part(songs: Listed[], head = "") {
+    const box = make("div", "part");
+    if (head) box.append(make("h3", "", head));
+    box.style.height = `${songs.length * LINE + (head ? HEAD : 0)}px`;
+    parts.push({ box, songs });
+    return box;
+  }
+  function byLetter(songs: Listed[]) {
+    const out: [string, Listed[]][] = [];
+    for (const s of songs) {
+      const at = letter(s);
+      if (out.at(-1)?.[0] === at) out.at(-1)![1].push(s);
+      else out.push([at, [s]]);
+    }
+    return out.map(([at, songs]) => part(songs, at));
+  }
+  function byTens(songs: Listed[]) {
+    const out: HTMLElement[] = [];
+    for (let i = 0; i < songs.length; i += 20) out.push(part(songs.slice(i, i + 20)));
+    return out;
+  }
+
+  const heads = { asked: make("div", "head"), rest: make("div", "head") };
+  heads.asked.append(make("h3", "", "Заказали"));
+  const mix = button("Перемешать то, что дальше", () => act("shuffle"));
+  mix.id = "mix";
+  mix.textContent = "Перемешать";
+  heads.rest.append(make("h3", "", "Дальше сами"), mix);
+  function queue(p: View) {
+    const get = (ids: string[]) => ids.flatMap((id) => (songs.has(id) ? [rowOf(songs.get(id)!)] : []));
+    const asked = get(now.up.slice(0, now.q)).concat(
+      (p.asked ?? []).filter((x) => x.state !== "ready").map((x) => clipRow(x)),
+    );
+    const rest = get(now.up.slice(now.q));
+    return [
+      ...get([p.song.id]),
+      ...(asked.length ? [heads.asked, ...asked] : []),
+      ...(rest.length ? [heads.rest, ...rest] : []),
+    ];
+  }
+
+  /** Меняет только то, что поменялось: строка под пальцем остаётся той же */
+  function place(next: HTMLElement[]) {
+    const keep = new Set<Element>(next);
+    for (const e of [...list.children]) if (!keep.has(e)) e.remove();
+    let at = list.firstElementChild;
+    for (const e of next)
+      if (e === at) at = at.nextElementSibling;
+      else list.insertBefore(e, at);
+  }
+  /** Песня доиграла: очередь едет вверх, а не подменяется на глазах */
+  function slide(next: HTMLElement[]) {
+    if (next.length === list.children.length && next.every((e, k) => e === list.children[k])) return;
+    const smooth = drawn === "up" && !calm.matches;
+    const was = new Map(smooth ? ([...list.children] as HTMLElement[]).map((e) => [e, e.offsetTop]) : []);
+    place(next);
+    if (!was.size) return;
+    const to = next.map((e) => e.offsetTop);
+    next.forEach((e, k) => {
+      const from = was.get(e);
+      if (from === to[k]) return;
+      const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${from - to[k]!}px)` };
+      e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
+    });
+  }
+  let drawn = "";
+  /** По чему разложен длинный список. То же самое: только поправляем строки */
+  let spread = "";
+  function draw() {
+    drawStrip();
+    if (!S || held || page.hidden) return;
+    const p = S;
+    const at = shown();
+    const text = field.value.trim();
+    const link = finding ? linkOf(text) : null;
+    lists.querySelector("button")!.textContent = now.q ? `Очередь · ${now.q}` : "Очередь";
+    $("clear").hidden = !field.value;
+    $("sift").hidden = at !== "all";
+    drawLink(link);
+    let none = "";
+    if (link) place([]);
+    else if (at === "up") slide(queue(p));
+    else if (at === "hist") {
+      const hist = p.hist.flatMap(([id, time]) => (songs.has(id) ? [rowOf(songs.get(id)!, time)] : []));
+      place(hist);
+      if (!hist.length) none = "Здесь появятся сыгранные песни";
+    } else {
+      const key = [at, at === "all" ? mood : text, songs.size].join();
+      if (drawn !== at || key !== spread) {
+        const found = at === "found" ? search(sorted, text) : sorted.filter((s) => !mood || s.moods.includes(mood));
+        parts = [];
+        place(at === "found" ? byTens(found) : byLetter(found));
+        if (!found.length) none = at === "found" ? NOWHERE : "Таких песен пока нет";
+        spread = key;
+        fill();
+      } else {
+        none = $("tip").textContent;
+        for (const e of list.querySelectorAll<HTMLElement>(".row")) rowOf(songs.get(e.dataset.id!)!);
+      }
+    }
+    if (link || at === "up" || at === "hist") parts = [];
+    drawn = link ? "" : at;
+    list.className = at;
+    $("tip").textContent = none;
+    $("tip").hidden = !none;
+  }
+
+  // ——— Вкладки списка ———
+
+  const spots: Partial<Record<Tab, number>> = {};
+  /** Прокрутка, на которой вкладки прижимаются к верху */
+  const edge = () =>
+    Math.round($("rack").getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(lists).top || "0"));
+  function pick(next: Tab) {
+    const top = edge();
+    const deep = scrollY > top;
+    if (next !== tab) spots[tab] = scrollY;
+    tab = next;
+    for (const b of all("#lists [data-l]")) b.setAttribute("aria-selected", String(b.dataset.l === next));
+    draw();
+    // Список открыли, значит его и хотят видеть: поднимаем вкладки к верху. В туториале страницу ведёт рука
+    if (deep) scrollTo(0, Math.max(top, spots[next] ?? 0));
+    else if (!document.querySelector("#lesson:not([hidden])"))
+      scrollTo({ top, behavior: calm.matches ? "auto" : "smooth" });
+    fill();
+  }
+  for (const b of all("#lists [data-l]")) b.onclick = () => pick(b.dataset.l as Tab);
+
+  const chips = $("sift");
+  function drawChips() {
+    const has = new Set(sorted.flatMap((s) => s.moods));
+    const list = Object.entries(MOODS).filter(([key]) => has.has(key));
+    chips.replaceChildren(
+      ...list.map(([key, [title]]) => {
+        const b = document.createElement("button");
+        b.innerHTML = `${moodArt(key)}<span></span>`;
+        b.lastElementChild!.textContent = title;
+        b.ariaPressed = "false";
+        b.onclick = () => {
+          mood = mood === key ? "" : key;
+          for (const x of chips.children) x.ariaPressed = String(x === b && !!mood);
+          draw();
+          if (scrollY > edge() && !finding) scrollTo(0, edge());
+          if (finding) scrollTo(0, 0);
+          fill();
+        };
+        return b;
+      }),
+    );
+  }
+
+  // ——— Поле: поиск и ссылки ———
+
+  let finding = false;
+  /** Когда список встал на новое место: касания сразу после этого не считаем */
+  let moved = 0;
+  let before = 0;
+  const vv = window.visualViewport;
+  /** Клавиатура ложится поверх страницы: поднимаем над ней полоску */
+  function lift() {
+    const kb = finding && vv && vv.scale === 1 ? innerHeight - vv.height - vv.offsetTop : 0;
+    document.body.style.setProperty("--kb", `${Math.max(0, Math.round(kb))}px`);
+  }
+  vv?.addEventListener("resize", () => finding && lift());
+  function find() {
+    if (finding) return;
+    before = scrollY;
+    finding = true;
+    moved = Date.now();
+    hush();
+    document.body.classList.add("finding");
+    draw();
+    scrollTo(0, 0);
+    fill();
+  }
+  /** true: было из чего выходить */
+  function leave() {
+    if (!finding) return false;
+    finding = false;
+    moved = Date.now();
+    field.value = "";
+    field.blur();
+    document.body.classList.remove("finding");
+    lift();
+    hush();
+    draw();
+    scrollTo(0, before);
+    fill();
+    return true;
+  }
+  field.onfocus = find;
+  field.oninput = () => {
+    draw();
+    if (scrollY) scrollTo(0, 0);
+  };
+  field.onkeydown = (e) => {
+    if (e.key === "Escape") leave();
+  };
+  $("out").onclick = leave;
+  $("clear").onclick = () => {
+    field.value = "";
+    field.focus();
+    draw();
+  };
+  // Листают найденное: клавиатура больше не нужна, а места станет вдвое больше
+  list.addEventListener("touchmove", () => finding && field.blur(), { passive: true });
+  $<HTMLFormElement>("finder").onsubmit = (e) => {
+    e.preventDefault();
+    if (linkOf(field.value.trim())) add();
+    else field.blur();
+  };
+  function drawLink(link: ReturnType<typeof linkOf>) {
+    const box = $("link");
+    box.hidden = !link;
+    if (!link) return;
+    const ok = "site" in link;
+    box.children[0]!.textContent = ok ? `Клип с ${link.site}` : "Этот сайт не подойдёт";
+    box.children[1]!.textContent = ok
+      ? "Скачаем и поставим в очередь, обычно это минута"
+      : "Берём клипы с YouTube, VK Видео, Rutube и OK";
+    (box.children[2] as HTMLElement).hidden = !ok;
+  }
+  function add() {
+    const link = linkOf(field.value.trim());
+    if (!link || !("site" in link)) return;
+    if (!post({ link: field.value.trim() })) return lost();
+    leave();
+    pick("up");
+    scrollTo(0, edge()); // видно, как клип качается
+  }
+  ($("link").lastElementChild as HTMLElement).onclick = add;
+
+  // ——— Смахнули вбок: песня уходит в самый конец очереди ———
+
+  const FAR = 90;
+  /** Песню тянут пальцем: список под ним не перерисовываем */
+  let held: HTMLElement | null = null;
+  let grip: { row: HTMLElement; id: number; x: number; y: number } | null = null;
+  let swiped = 0;
+  const pull = (row: HTMLElement, by: number) => {
+    row.style.transform = by ? `translateX(${by}px)` : "";
+    row.classList.toggle("far", Math.abs(by) > FAR);
+  };
+  function release(gone: boolean) {
+    const row = held;
+    grip = null;
+    held = null;
+    if (!row) return;
+    swiped = Date.now();
+    const by = new DOMMatrix(getComputedStyle(row).transform).m41;
+    const to = gone && Math.abs(by) > FAR ? Math.sign(by) * innerWidth : 0;
+    const { id = "" } = row.dataset;
+    pull(row, 0);
+    const move = row.animate([{ transform: `translateX(${by}px)` }, { transform: `translateX(${to}px)` }], {
+      duration: calm.matches ? 0 : 180,
+      easing: "ease-out",
+      fill: to ? "forwards" : "none",
+    });
+    if (!to) return draw();
+    act("later", id);
+    say(`${called(id)} теперь в конце очереди`, "Вернуть", back(id));
+    // Строка ещё пригодится: убираем её из списка и возвращаем на место, а не оставляем за краем
+    void move.finished.then(() => {
+      guess({
+        up: now.up.filter((x) => x !== id),
+        q: now.q - (spot(id) < 0 ? 0 : 1),
+        loved: now.loved.filter((x) => x !== id),
+      });
+      move.cancel();
+    });
+  }
+  list.addEventListener("pointerdown", (e) => {
+    const row = (e.target as Element).closest<HTMLElement>(".row[data-id]");
+    if (shown() === "up" && row && !row.classList.contains("on") && e.isPrimary && !e.button)
+      grip = { row, id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!grip || e.pointerId !== grip.id) return;
+    const by = e.clientX - grip.x;
+    if (!held) {
+      const down = Math.abs(e.clientY - grip.y);
+      if (down > 12 && down > Math.abs(by)) grip = null;
+      if (!grip || Math.abs(by) < 12) return;
+      held = grip.row;
+      list.setPointerCapture(e.pointerId);
+    }
+    pull(held, by);
+  });
+  window.addEventListener("pointerup", (e) => e.pointerId === grip?.id && release(true));
+  window.addEventListener("pointercancel", (e) => e.pointerId === grip?.id && release(false));
+  // Палец отпустили на кнопке: это был свайп, а не нажатие
+  list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
+
+  let stay = 0;
+  return {
+    songs,
+    load(all: Listed[]) {
+      for (const s of all) songs.set(s.id, s);
+      sort();
+      drawChips();
+      draw();
+    },
+    show(p: View, gone: boolean) {
+      S = p;
+      noTv = gone;
+      trust(p);
+      hear(p.asked ?? []);
+      draw();
+    },
+    /** «Назад» на телефоне: закрывает поиск */
+    leave,
+    /** Вкладку пульта открыли: список там же, где его оставили */
+    open() {
+      draw();
+      scrollTo(0, stay);
+      fill();
+    },
+    /** Уходят на другую вкладку */
+    close() {
+      leave();
+      hush();
+      stay = scrollY;
+    },
+  };
+}

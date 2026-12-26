@@ -14,7 +14,8 @@ const SITES: [RegExp, string][] = [
   [/(^|\.)ok\.ru$/, "OK"],
 ];
 export function linkOf(text: string): { site: string } | { bad: true } | null {
-  const link = /https?:\/\/\S+/i.exec(text)?.[0] ?? (/^[\w-]+(\.[\w-]+)+\/\S+$/.test(text.trim()) ? `https://${text.trim()}` : "");
+  const link =
+    /https?:\/\/\S+/i.exec(text)?.[0] ?? (/^[\w-]+(\.[\w-]+)+\/\S+$/.test(text.trim()) ? `https://${text.trim()}` : "");
   if (!link || !URL.canParse(link)) return null;
   const { hostname } = new URL(link);
   const site = SITES.find(([at]) => at.test(hostname))?.[1];
