@@ -9,6 +9,7 @@ import { TILES } from "../tiles.ts";
 import { Admin } from "./admin.ts";
 import { beat } from "./beat.ts";
 import { Brain } from "./brain.ts";
+import { crew, patrol } from "./llm.ts";
 import { isBot, kindOf } from "./device.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS, opener } from "./hello.ts";
@@ -66,6 +67,7 @@ const rooms = new Rooms(
   sms,
 );
 const { crashed } = keep(DATA, rooms);
+patrol(env);
 const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);
 setInterval(() => gate.sweep(), 60_000).unref();
@@ -125,6 +127,7 @@ const admin = new Admin(process.env.ADMIN_KEY, {
   voice,
   links,
   brain,
+  models: crew(env),
   sms,
   crashed,
   songs: list,

@@ -1,6 +1,7 @@
 /** Модератор СМС-чата. Сначала быстрые правила, потом нейросеть. В эфир идут только слова самого зрителя:
  *  нейросеть выбирает одно слово из списка, поэтому уговорить её что-то написать на экранах нельзя. */
 import { journal } from "./journal.ts";
+import { ask } from "./llm.ts";
 import { pulse } from "./pulse.ts";
 
 export const NAME = 20;
@@ -141,22 +142,16 @@ export function moderator(env: Record<string, string>): Judge {
     if (!url || !key || used++ >= LIMIT) return null;
     const since = Date.now();
     try {
-      const r = await fetch(`${url}/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "curl/8" },
-        body: JSON.stringify({
-          model: env.LLM_MODERATOR || env.LLM_MODEL,
-          reasoning_effort: "low",
-          messages: [
-            { role: "system", content: RULES },
-            { role: "user", content: JSON.stringify({ name, text }) },
-          ],
-        }),
-        signal: AbortSignal.timeout(12_000),
-      });
-      if (!r.ok) throw new Error(`ответ ${r.status}`);
-      const body = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-      const verdict = verdictOf(body.choices?.[0]?.message?.content ?? "");
+      const verdict = await ask(
+        env,
+        env.LLM_MODERATOR || env.LLM_MODEL || "",
+        [
+          { role: "system", content: RULES },
+          { role: "user", content: JSON.stringify({ name, text }) },
+        ],
+        12_000,
+        verdictOf,
+      );
       pulse.service("moderator", true, Date.now() - since);
       return verdict;
     } catch (e) {

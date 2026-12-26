@@ -353,7 +353,7 @@ export type AdminData = {
     day: { cpu: Range; memory: Range; rate: Range; answer: Range; disk: Range } | null;
   };
   voice: Service & { queue: number };
-  brain: Service & { awake: boolean };
+  brain: Service & { awake: boolean; models: (Service & { name: string; roles: ("main" | "spare" | "sms")[] })[] };
   /** Что в СМС-чате сейчас, что уже ушло и что не прошло. till: сколько сообщение живёт на экранах, мс */
   sms: { on: boolean; till: number; air: SmsBox; gone: SmsBox; refused: SmsBox };
   clip: Service & { queue: number; why: Named[] };

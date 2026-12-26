@@ -31,6 +31,7 @@ const bits = (x: number) =>
   x * 8 >= 1e6
     ? `${((x * 8) / 1e6).toFixed(x * 8 < 1e7 ? 1 : 0).replace(".", ",")} Мбит/с`
     : `${Math.round((x * 8) / 1000)} кбит/с`;
+const ROLE = { main: "основная", spare: "запасная", sms: "СМС-чат" };
 const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "…" : f(x));
 /** Одно, два, пять */
 export function many(n: number, one: string, two: string, five: string) {
@@ -675,7 +676,8 @@ function draw(d: AdminData) {
     const wait = !past && queue ? `, ждут ${num(queue)}` : "";
     return { name, mood, word, line: [name, `${word}${wait}`, s.ok, bad] as const };
   });
-  const sick = helpers.filter((x) => x.mood === "warn");
+  const fallen = d.brain.models.filter((m) => !past && m.streak >= 3);
+  const sick = [...helpers.filter((x) => x.mood === "warn"), ...fallen];
   const lost = add(helpers.map((x) => x.line[3]));
   key(
     "helpers",
@@ -692,6 +694,30 @@ function draw(d: AdminData) {
         num(bad),
       ]),
     ),
+    ...(d.brain.models.length
+      ? [
+          make("h3", "", "Модели нейросети"),
+          sheet(
+            ["", "Вышло", "Не вышло"],
+            d.brain.models.map((m) => {
+              const down = fallen.includes(m);
+              const state = down ? "лежит" : m.ok || m.bad ? "работает" : "ещё не спрашивали";
+              const speed = m.ms !== null && !down ? `за ${ms(m.ms)}`.replace(/ /g, "\u00a0") : "";
+              const job = m.roles.map((r) => ROLE[r]).join(" и ") || "прежняя";
+              return [
+                make(
+                  "div",
+                  down ? "warn" : past ? (m.bad ? "warn" : "good") : m.ok || m.bad ? "good" : "idle",
+                  m.name,
+                  make("em", "", [job, past ? "" : state, speed].filter(Boolean).join(", ")),
+                ),
+                num(m.ok),
+                num(m.bad),
+              ];
+            }),
+          ),
+        ]
+      : []),
     ...(refusals
       ? [
           make("h3", "", "Песни по ссылкам гостей не вышли", make("b", "", num(refusals))),

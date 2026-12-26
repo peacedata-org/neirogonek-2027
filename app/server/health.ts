@@ -1,4 +1,5 @@
 import { MINUTE } from "../day.ts";
+import type { Role } from "./llm.ts";
 
 /** Одна строка для хозяина: всё хорошо или что сломалось и что с этим делать. Только правила, без сети и базы. */
 export type Vitals = {
@@ -16,6 +17,8 @@ export type Vitals = {
   /** Отказов подряд */
   voice: number;
   brain: number;
+  /** Модели нейросети: чем заняты и лежат ли */
+  models: { name: string; roles: Role[]; down: boolean }[];
   brainLimit: number;
   clip: number;
   /** YouTube просит подтвердить, что мы не робот */
@@ -145,12 +148,26 @@ export function signs(v: Vitals): Sign[] {
     "Голос не отвечает, Аркадий идёт субтитрами",
     "Проверьте, включён ли домашний компьютер и работает ли на нём контейнер voice",
   );
+  const host = v.models.filter((m) => m.roles.some((r) => r !== "sms"));
+  const mute = host.length > 0 && host.every((m) => m.down);
+  const spare = v.models.find((m) => m.roles.includes("spare"));
   say(
-    "warn",
-    v.brain >= 3,
+    mute ? "bad" : "warn",
+    mute || v.brain >= 3,
     "Нейросеть не отвечает, Аркадий говорит заготовками",
-    "Проверьте баланс и ключ у поставщика нейросети",
+    "Проверьте баланс и ключ у поставщика нейросети или поставьте другую модель в LLM_MODEL",
   );
+  for (const { name, roles, down } of mute ? [] : v.models)
+    say(
+      "warn",
+      down,
+      `Модель ${name} не отвечает`,
+      roles.includes("spare")
+        ? "Это запасная, эфир её не заметит. Долго не оживает: поставьте другую в LLM_FALLBACK"
+        : spare
+          ? `Вместо неё отвечает запасная ${spare.name}. Долго не оживает: поставьте другую в data/.env`
+          : "Запасной нет: задайте LLM_FALLBACK в data/.env",
+    );
   say(
     "warn",
     v.brainLimit > 0,

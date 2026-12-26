@@ -225,7 +225,13 @@ export function period(
         : null,
     },
     voice: service("voice"),
-    brain: service("brain"),
+    brain: {
+      ...service("brain"),
+      models: [...new Set([...top("llm:").keys()].map((x) => x.replace(/:\w+$/, "")))].map((name) => ({
+        name,
+        ...service(`llm:${name}`),
+      })),
+    },
     clip: { ...service("clip"), why: down(top("clip:why:")) },
   };
 }

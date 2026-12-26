@@ -351,6 +351,7 @@ const FINE: Vitals = {
   failed: 0,
   voice: 0,
   brain: 0,
+  models: [],
   brainLimit: 0,
   clip: 0,
   robot: false,
@@ -383,6 +384,26 @@ describe("строка здоровья", () => {
       { robot: true },
     ])
       expect(signs({ ...fine, ...one })).toHaveLength(1);
+  });
+});
+
+describe("модели нейросети", () => {
+  const crew = (main: boolean, spare: boolean, sms = false): Vitals["models"] => [
+    { name: "a", roles: ["main"], down: main },
+    { name: "b", roles: ["spare"], down: spare },
+    { name: "c", roles: ["sms"], down: sms },
+  ];
+  const look = (models: Vitals["models"]) => signs({ ...FINE, models }).map((s) => `${s.level} ${s.what}`);
+  it("одна лежит: видно какая. Лежат обе: пишем хозяину", () => {
+    expect(look(crew(false, false))).toEqual([]);
+    expect(look(crew(true, false))).toEqual(["warn Модель a не отвечает"]);
+    expect(look(crew(false, true))).toEqual(["warn Модель b не отвечает"]);
+    expect(look(crew(false, false, true))).toEqual(["warn Модель c не отвечает"]);
+    expect(look(crew(true, true))).toEqual(["bad Нейросеть не отвечает, Аркадий говорит заготовками"]);
+  });
+  it("модель одна и лежит: тоже пишем", () => {
+    const [one] = signs({ ...FINE, brain: 5, models: [{ name: "a", roles: ["main", "sms"], down: true }] });
+    expect(one!.level).toBe("bad");
   });
 });
 

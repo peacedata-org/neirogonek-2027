@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Server, ServerWebSocket } from "bun";
 import type { AdminData } from "../shared.ts";
 import type { Brain } from "./brain.ts";
+import { type crew, lies } from "./llm.ts";
 import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
@@ -57,6 +58,8 @@ type World = {
   voice: Voice;
   links: Links;
   brain: Brain;
+  /** Модели нейросети из настроек */
+  models: ReturnType<typeof crew>;
   sms: SmsChat;
   /** Подписи песен */
   songs: { id: string; artist: string; title: string }[];
@@ -272,6 +275,7 @@ export class Admin {
       failed: stalled.size,
       voice: bad("voice"),
       brain: bad("brain"),
+      models: this.world.models.map((m) => ({ ...m, down: lies(m.name) })),
       brainLimit: sum("brain:limit", 10),
       clip: bad("clip"),
       robot: this.world.links.robots,
@@ -306,6 +310,14 @@ export class Admin {
     const now = Date.now();
     const census = await rooms.census();
     const p = this.period(span, now);
+    // Сначала те, что в настройках, потом прежние, если в эти дни их ещё спрашивали
+    const asked = new Map(p.brain.models.map((m) => [m.name, m]));
+    const crew = this.world.models.filter((m) => !p.view.past || asked.has(m.name));
+    const none = { ok: 0, bad: 0, ms: null, streak: 0 };
+    const models = [
+      ...crew.map(({ name, roles }) => ({ ...none, ...asked.get(name), name, roles })),
+      ...p.brain.models.filter((m) => !crew.some((x) => x.name === m.name)).map((m) => ({ ...m, roles: [] })),
+    ];
     return {
       ...p,
       now,
@@ -316,7 +328,7 @@ export class Admin {
       limit: STUDIO.evenings,
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },
-      brain: { ...p.brain, awake: brain.awake },
+      brain: { ...p.brain, models, awake: brain.awake },
       sms: this.world.sms.report(),
       clip: { ...p.clip, queue: links.busy },
       saved: pulse.saved,
