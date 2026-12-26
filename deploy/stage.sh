@@ -4,6 +4,12 @@ set -eu
 cd "$(dirname "$0")/.."
 git fetch -q origin main
 git archive origin/main app deploy tools/voice | tar -x -C "$1"
+# Caddy отдаёт эти файлы и пока приложение перезапускается. Текст берём из той же версии, что и сервер.
+STAGE=$1 bun -e '
+  const { SEO } = await import(`${process.env.STAGE}/app/server/seo.ts`);
+  for (const path of ["/sitemap.xml", "/robots.txt", "/llms.txt"])
+    await Bun.write(`${process.env.STAGE}/deploy/caddy/seo${path}`, SEO[path].body);
+'
 # Последний коммит, который менял сам сайт: правка документов версию не меняет, и домашний эфир из-за неё не перезапускается
 git log -1 --format="%h %cs" origin/main -- app deploy/Dockerfile >"$1/app/version"
 mkdir -p "$1/tools/playlist"

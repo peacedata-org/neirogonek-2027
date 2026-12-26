@@ -13,6 +13,32 @@ neirogonek.dorblustudio.ru {
 		-Via
 	}
 
+	# Видно, дошёл ли запрос карты и что ответили. Без адресов, параметров и заголовков гостей.
+	log search {
+		format filter {
+			request delete
+			resp_headers delete
+		}
+	}
+	@skipLog not path /sitemap.xml /robots.txt /llms.txt
+	log_skip @skipLog
+	@search path /sitemap.xml /robots.txt /llms.txt
+	handle @search {
+		log_append file {path}
+		@google header_regexp User-Agent Googlebot|Google-InspectionTool
+		log_append @google google_agent true
+		header Cache-Control no-cache
+		header /sitemap.xml Content-Type "application/xml; charset=utf-8"
+		# В копии без stage.sh файлов может не быть. Тогда их по-прежнему отдаст приложение.
+		route {
+			file_server {
+				root /etc/caddy/seo
+				pass_thru
+			}
+			import app
+		}
+	}
+
 	# Клипы эфира отдаёт сам Caddy, клипы гостей по ссылке знает только приложение.
 	# Две проверки в одном @clip не ставим: их порядок Caddy каждый запуск выбирает случайно, и номер клипа бывает ещё пустым
 	@clip path_regexp id ^/clip/([\w-]{11})$
