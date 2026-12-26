@@ -31,7 +31,7 @@ type Saved = State & {
   taste: Taste;
   /** Отложенные свайпом: стоят в самом конце очереди */
   later: string[];
-  /** Чей заказ: код телефона по песне, пока она стоит в заказах. Чужие коды из Show наружу не выходят */
+  /** Чей заказ: код телефона по песне, пока она стоит в заказах или играет. Чужие коды из Show наружу не выходят */
   owners: Record<string, string>;
   /** Для какой части вечера сложена очередь */
   phase: Phase | null;
@@ -328,13 +328,28 @@ export class Show {
     }
     // Песня доиграла под голос ведущего: он договаривает уже поверх новой
     if (s.intro && !ended) this.quiet();
-    s.i = (s.i + d + s.order.length) % s.order.length;
-    s.q = d > 0 ? Math.max(0, s.q - 1) : 0;
+    if (d < 0 && s.q) this.stepBack();
+    else {
+      s.i = (s.i + d + s.order.length) % s.order.length;
+      s.q = Math.max(0, s.q - 1);
+    }
     if (d > 0) this.tune();
     this.wake(this.cur.id);
     this.away.delete(this.cur.id);
     this.settle();
     Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
+  }
+
+  /** «Назад», когда есть заказы: прерванная песня встаёт перед ними, а сами они остаются как были */
+  private stepBack() {
+    const s = this.s;
+    const { id } = this.cur;
+    this.remember(id);
+    this.turn = [id, ...this.turn.filter((x) => x !== id)];
+    // Перед первой песней стоит последняя. Заказы идут сразу за текущей, поэтому не мы к ней, а она к нам
+    if (s.i) s.i--;
+    else s.order = [s.order.at(-1)!, ...s.order.slice(0, -1)];
+    s.q = Math.min(s.q + 1, s.order.length - 1);
   }
 
   /** Ставит песню на место `to` после текущей и возвращает её прежнее расстояние от текущей. */
@@ -411,10 +426,11 @@ export class Show {
     this.move(id, to);
     if (who) this.s.owners[id] = who;
   }
-  /** Сыгранные и отменённые заказы уже ничьи */
+  /** Сыгранные и отменённые заказы уже ничьи. Тот, что играет, пока чей-то: «Назад» вернёт его в очередь */
   private settle() {
     const { owners } = this.s;
-    this.s.owners = Object.fromEntries(this.ordered.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
+    const live = [this.cur.id, ...this.ordered];
+    this.s.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
   }
   /** Песни очереди, которые заказал этот телефон */
   ordersOf = (who: string) => this.ordered.filter((id) => this.s.owners[id] === who);
