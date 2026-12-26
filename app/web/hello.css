@@ -139,64 +139,76 @@ img {
 section {
   padding: clamp(88px, 11vw, 170px) var(--pad);
 }
+/* Меню слева и переключатель справа набраны от одного размера --f, стоят на одной строке */
 .bar {
+  --f: min(38px, (100vw - var(--side)) * 0.0262);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  padding: 60px var(--pad) 10px;
+  padding: 66px var(--pad) 6px;
 }
-/* Шапка сидит на углу клавиши, не отнимая место у подписи. */
+/* Слова без подложки, шапка надета на первую букву, как усы и шары в логотипе */
 .hats {
   display: flex;
-  gap: 12px;
+  gap: calc(var(--f) * 0.95);
 }
 .hats a {
-  --rim: #526feb;
-  --hat: url("./hello/hat-1.svg");
   position: relative;
-  display: grid;
-  place-items: center;
-  background: white;
-  color: #09244d;
-  border: 3px solid var(--rim);
-  border-radius: 20px;
-  height: 49px;
-  padding: 0 17px;
+  padding: 9px 0;
+  color: #fff;
   font:
-    800 18px/1 "Golos",
+    900 var(--f) / 1 "Sofia",
     sans-serif;
+  text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
 }
-.hats a:nth-child(2) {
-  --rim: #2ecdc6;
-  --hat: url("./hello/hat-2.svg");
-}
-.hats a:nth-child(3) {
-  --rim: #ff9735;
-  --hat: url("./hello/hat-3.svg");
-}
-.hats a:nth-child(4) {
-  --rim: #6bd852;
-  --hat: url("./hello/hat-4.svg");
-}
-.hats a::after {
+.hats a::before {
   content: "";
   position: absolute;
-  z-index: 2;
-  width: 42px;
-  height: 45px;
-  left: -11px;
-  top: -20px;
-  background: var(--hat) center/contain no-repeat;
+  width: 1.32em;
+  height: 1.06em;
+  left: -0.42em;
+  top: calc(9px - 0.78em);
+  background: url("./hello/hat-1.svg") center / contain no-repeat;
+  transform: rotate(-12deg);
   pointer-events: none;
 }
-.hats a:hover::after {
-  transform: translateY(-2px) rotate(-6deg);
+.hats a:nth-child(2)::before {
+  background-image: url("./hello/hat-2.svg");
 }
-.hats a:active {
-  transform: translateY(2px);
+.hats a:nth-child(3)::before {
+  background-image: url("./hello/hat-3.svg");
+}
+.hats a:nth-child(4)::before {
+  background-image: url("./hello/hat-4.svg");
+}
+.hats a:hover::before {
+  transform: translateY(-0.14em) rotate(-20deg);
+}
+/* Черта маркером: под выбранным экраном и под тем, на что навели */
+.hats a::after,
+.ways a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffd45c;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.ways a::after {
+  bottom: calc(2px + var(--f) * 0.1);
+}
+.hats a:hover::after,
+.ways:not(.drag) a:hover::after,
+.ways:not(.drag) a[aria-current]::after,
+.ways a.aim::after {
+  transform: none;
 }
 .hats span + span {
   display: none;
@@ -229,8 +241,6 @@ section {
     box-shadow 0.14s;
 }
 /* Снежная шапка */
-.hats a::before,
-.ways::before,
 .key::before,
 .btn::before,
 .pairing .card::before {
@@ -244,17 +254,6 @@ section {
     50% 0 / 100% 100% no-repeat;
   transition: transform 0.2s;
   pointer-events: none;
-}
-.hats a::before,
-.ways::before {
-  z-index: 1;
-  left: 10px;
-  right: 10px;
-  top: -11px;
-  height: 21px;
-}
-.ways::before {
-  top: -8px;
 }
 .air::before {
   left: 0.85em;
@@ -373,66 +372,40 @@ section {
 .where[open] summary::after {
   transform: rotate(225deg);
 }
-/* Одна панель со снегом по всей длине. Подписи видны и без мыши. */
+/* Где смотреть: значки-наклейки с подписями, выбранный экран подчёркнут */
 .ways {
-  position: relative;
-  width: 368px;
-  max-width: 100%;
-  margin: 8px auto 0;
+  font:
+    900 calc(var(--f) * 0.52) / 1 "Sofia",
+    sans-serif;
+  text-transform: uppercase;
   touch-action: pan-y;
   user-select: none;
 }
-/* Снег лежит снаружи, подсветку крайних клавиш обрезает сама рамка. */
+/* Равные колонки: значки стоят через один и тот же шаг */
 .ways > div {
   display: grid;
-  grid-template-columns: 1fr 0.8fr 1.15fr 1.44fr;
-  overflow: hidden;
-  border-radius: 21px;
-  border: 3px solid #8fc8ff;
-  background: #f5faff;
+  grid-template-columns: repeat(4, minmax(4.9em, 1fr));
+  justify-items: center;
 }
-.bar .ways {
-  flex: 0 1 368px;
-  min-width: 0;
-  margin: 0;
+/* В шапке край последней подписи, а не колонки, совпадает с краем телевизора */
+.bar .ways > div {
+  grid-template-columns: repeat(4, 5.5em);
+  margin-right: -1.15em;
 }
 .ways a {
   position: relative;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 1px;
-  padding: 7px 0 5px;
-  color: #09244d;
-  font:
-    750 13px/1.1 "Golos",
-    sans-serif;
+  gap: 4px;
+  padding: 0 0 calc(9px + var(--f) * 0.1); /* подписи на одной строке с меню */
+  color: #fff;
   text-decoration: none;
   white-space: nowrap;
 }
-.ways a:first-child {
-  border-radius: 18px 0 0 18px;
-}
-.ways a:last-of-type {
-  border-radius: 0 18px 18px 0;
-}
-.ways a:focus-visible {
-  outline: 3px solid #123b70;
-  outline-offset: -3px;
-}
-.ways a + a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 20%;
-  height: 60%;
-  width: 1px;
-  background: #bed6ec;
-}
 .ways a::before {
   content: "";
-  width: 27px;
-  height: 27px;
+  width: 2em;
+  height: 1.8em;
   background: url("./hello/ways.svg") left center / 400% 100% no-repeat;
   transform-origin: 50% 80%;
 }
@@ -445,19 +418,16 @@ section {
 .ways a:last-of-type::before {
   background-position: right center;
 }
-.ways:not(.drag) a:hover,
-.ways a:focus,
-.ways a.aim {
-  background: #d3ebff;
-}
 .ways:not(.drag) a:hover::before,
 .ways a:focus::before,
 .ways a.aim::before {
   transform: translateY(-1px) rotate(-6deg) scale(1.08);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .hats a::before,
   .hats a::after,
-  .ways a::before {
+  .ways a::before,
+  .ways a::after {
     transition: transform 0.18s ease-out;
   }
 }
@@ -2619,22 +2589,10 @@ footer img {
   }
 }
 /* На узком экране и рядом с открытым пультом — короткие подписи. */
-@media (min-width: 761px) and (max-width: 860px) {
-  .bar .hats a {
-    padding: 0 8px;
-    font-size: 15px;
-  }
-  .bar .ways a {
-    font-size: 11.5px;
-  }
-}
-@media (max-width: 1150px) {
-  .hats a {
-    padding: 0 12px;
-    font-size: 16px;
-  }
-}
 @media (max-width: 1040px), (pointer: coarse) and (max-height: 500px) {
+  .bar {
+    --f: min(38px, (100vw - var(--side)) * 0.034);
+  }
   .hats span:first-child {
     display: none;
   }
@@ -2643,12 +2601,8 @@ footer img {
   }
 }
 @media (min-width: 1101px) and (max-width: 1500px) {
-  .on .hats a {
-    padding: 0 8px;
-    font-size: 15px;
-  }
-  .on .ways a {
-    font-size: 11.5px;
+  .on .bar {
+    --f: min(38px, (100vw - var(--side)) * 0.034);
   }
   .on .hats span:first-child {
     display: none;
@@ -2661,14 +2615,16 @@ footer img {
   .where {
     margin: 0;
   }
-  .where .ways a {
-    font-size: min(3.35vw, 13px);
+  .where .ways {
+    --f: min(8.2vw, 38px);
+    max-width: 540px;
+    margin: 8px auto 0;
   }
-  .hats a::before {
-    left: 7px;
-    right: 7px;
-    top: -8px;
-    height: 16px;
+  .where .ways a {
+    padding-bottom: 11px;
+  }
+  .where .ways a::after {
+    bottom: 3px;
   }
   .garland {
     height: 22px;
@@ -2677,29 +2633,17 @@ footer img {
   .garland i {
     display: none;
   }
+  /* Меню той же ширины, что логотип под ним */
   .bar {
+    --f: min(5.9vw, 35px);
     justify-content: center;
-    padding: 40px 3.5vw 3px;
+    padding: 46px 0 0;
+    margin-bottom: -6px;
   }
   .hats {
-    display: grid;
-    grid-template-columns: 30fr 19fr 25fr 26fr;
-    width: 100%;
-    max-width: 580px;
-    gap: min(2.2vw, 13px);
-  }
-  .hats a {
-    padding: 0;
-    height: clamp(38px, 9.75vw, 46px);
-    border-radius: 14px;
-    border-width: 2px;
-    font-size: min(3.77vw, 17px);
-  }
-  .hats a::after {
-    width: 30px;
-    height: 32px;
-    left: -8px;
-    top: -15px;
+    justify-content: space-between;
+    gap: 0;
+    width: min(89vw, 540px);
   }
   footer a {
     display: inline-block;
@@ -2775,10 +2719,6 @@ footer img {
 .telly .here {
   outline: 6px solid #fff;
   outline-offset: 4px;
-}
-.telly .ways .here {
-  outline: 4px solid #123b70;
-  outline-offset: -4px;
 }
 /* Из вопросов в справку */
 .faq .ask {
