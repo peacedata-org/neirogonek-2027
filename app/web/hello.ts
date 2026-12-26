@@ -15,6 +15,8 @@ import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
 import { here as present } from "./here.ts";
+import { keepPath } from "./back.ts";
+import { leap } from "./leap.ts";
 import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
 import { pairing } from "./pair.ts";
@@ -373,7 +375,9 @@ function raise() {
 $("start").onclick = () => {
   if (pocket || telly) {
     goal("air");
-    return location.assign(telly ? "/tv" : "/m#play");
+    if (telly) return location.assign("/tv");
+    if (!leap()) return location.assign("/m#play");
+    return void ($("start").lastChild!.textContent = "Включаю…");
   }
   goal("start");
   wake();
@@ -649,13 +653,18 @@ if (pocket) {
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
+keepPath();
 visit();
 present(fresh(), room);
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
-addEventListener("click", (e) => {
+addEventListener("click", (e: MouseEvent) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>("a");
-  if (a && /^\/(pc|tv|m)(#|$)/.test(a.getAttribute("href")!)) goal("air");
+  const to = a?.getAttribute("href") ?? "";
+  if (/^\/(pc|tv|m)(#|$)/.test(to)) goal("air");
+  // Ссылку просят открыть рядом: это обычный переход
+  const plain = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  if (to === "/m#play" && plain && leap()) e.preventDefault();
 });
 if (!telly)
   snowfall(

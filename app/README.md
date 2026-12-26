@@ -6,7 +6,7 @@
 
 - `web/index.html`, `web/tv.ts`: телевизор. `web/p.html`, `web/remote.ts`: пульт на телефоне
 - `web/back.ts`: «Назад» на телефоне закрывает окошко, страницу или вкладку, а с «Пульта» уходит только со второго раза. Проверка: `bun run test back`
-- `/m`, `web/phone.ts` и `web/solo.ts`: весь вечер на одном телефоне, эфир в рамке над пультом. Проверка: `bun run test mobile`
+- `/m`, `web/phone.ts` и `web/solo.ts`: весь вечер на одном телефоне, эфир в рамке над пультом. С главной в Firefox туда ведёт `web/leap.ts`: содержимое меняется на месте, без перехода, иначе пропадёт разрешение на звук. Проверка: `bun run test mobile`, часть её идёт в установленном Firefox
 - `server/show.ts`: логика эфира, `server/rooms.ts`: комнаты, `server/songs.ts`: список песен и громкость
 - `/help`: справка. Темы в `help.ts`, поиск и узнавание вопросов в `find.ts`, подсказка модели в `server/help.ts`, показы в `web/help/scenes.ts`, снимки телевизора делает `test/helpshots.ts`. Проверка: `bun run test help`. С настоящей моделью, тратит ключ: `bun run test help-live`
 - `test`: проверки, о них следующий раздел

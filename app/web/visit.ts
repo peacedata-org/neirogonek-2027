@@ -45,7 +45,7 @@ let role: number | null = null;
 async function tell(place: number, minutes = 0) {
   if (ended()) today = "";
   const was = recall();
-  if (was.date && was.date === today && was.place >= place) return;
+  if (was.date && was.date === today && was.place >= place) return wake();
   const old = was.date ? `${was.date}${was.place < 0 ? "" : ` ${was.place}`}` : known ? "бывал" : "";
   const said = await fetch("/beat", {
     method: "POST",
@@ -61,8 +61,11 @@ async function tell(place: number, minutes = 0) {
   const now = recall();
   const same = now.date === date;
   keep(date, same ? Math.max(now.place, place) : place, same ? now.minutes : minutes);
+  wake();
+}
+function wake() {
   clearTimeout(timer);
-  if (role !== null) timer = setTimeout(next, Number(left));
+  if (role !== null) timer = setTimeout(next, over - Date.now());
 }
 /** Сутки сменились, а страница открыта. Сама по себе она не гость: ждём, пока её тронут или откроют снова */
 function next() {
@@ -83,6 +86,11 @@ export function visit(place: number = PLACE.looked) {
   if (robot || top !== self || (role !== null && role >= place)) return;
   role = place;
   say(place);
+}
+
+/** Страницу сменили, не загружая заново (leap.ts): новая представится сама */
+export function leave() {
+  role = null;
 }
 
 let watched = 0;
