@@ -100,11 +100,12 @@ export async function loadSongs(data: string): Promise<Song[]> {
     const l = loud[s.clip];
     s.gain = gainOf(l ?? null);
   }
-  // К третьей секунде песни кино убирает свой звук. Проверяем только кандидатов на открытие вечера
+  // К третьей секунде песни кино убирает свой звук. Проверяем только кандидатов на открытие вечера.
+  // Замер сорвался: песню оставляем, иначе занятый сервер выбросил бы весь список
   if (existsSync(`${data}/opener.mp4`))
     for (const s of songs)
       if (FIRST.includes(s.id))
-        s.quietStart = ((await loudness(`${data}/clips/${s.clip}.mp4`, undefined, 3)) ?? -70) < -50;
+        s.quietStart = ((await loudness(`${data}/clips/${s.clip}.mp4`, undefined, 3)) ?? 0) < -50;
   // Новые клипы: чиним перемотку и узнаём, не картинка ли это
   const still = (await readJson<Record<string, boolean>>(`${data}/still.json`)) ?? {};
   const fixed = (await readJson<Record<string, number>>(`${data}/keyframes.json`)) ?? {};
