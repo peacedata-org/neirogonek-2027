@@ -28,21 +28,25 @@ export async function renew() {
 async function broken(file: string) {
   if (!(await renew())) complain(`Page did not load: ${file.split("/").pop()}`);
 }
-addEventListener(
-  "error",
-  (e) => e.target instanceof HTMLScriptElement && e.target.type === "module" && void broken(e.target.src),
-  true,
-);
-/** Стили самой страницы. Те, что придут с ленивой частью, она и повторит */
-const styles = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")];
-addEventListener("load", () => {
-  const lost = styles.find((x) => {
-    // Стили не дошли: Chrome и Safari не дают прочитать их правила, а в Firefox правил просто нет
-    try {
-      return !x.sheet!.cssRules.length;
-    } catch {
-      return true;
-    }
+/** Ещё раз зовёт leap.ts: он меняет страницу, не загружая её заново */
+export function guard() {
+  addEventListener(
+    "error",
+    (e) => e.target instanceof HTMLScriptElement && e.target.type === "module" && void broken(e.target.src),
+    true,
+  );
+  /** Стили самой страницы. Те, что придут с ленивой частью, она и повторит */
+  const styles = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")];
+  addEventListener("load", () => {
+    const lost = styles.find((x) => {
+      // Стили не дошли: Chrome и Safari не дают прочитать их правила, а в Firefox правил просто нет
+      try {
+        return !x.sheet!.cssRules.length;
+      } catch {
+        return true;
+      }
+    });
+    if (lost) void broken(lost.href);
   });
-  if (lost) void broken(lost.href);
-});
+}
+guard();

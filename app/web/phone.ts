@@ -128,6 +128,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     () => {
       if (unlocked || !screen()) return;
       unlocked = true;
+      asked = "";
       screen()!.unlock();
       drawVeil();
     },
@@ -137,6 +138,9 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   let wish = false;
   /** Звук разрешили ещё на лендинге: ждать касания здесь не нужно */
   let free = false;
+  /** Эфир попросили на лендинге. try: узнаём, пустит ли браузер звук, и включаем. ask: не пустил, и просим только звук:
+   *  вторая «Включить эфир» подряд выглядела так, будто первая не сработала */
+  let asked: "" | "try" | "ask" = hurry ? "try" : "";
   /** Браузер пустит звук без нажатия? iPhone обычно нет: тогда вечер не начинаем, а оставляем кнопку */
   async function allowed() {
     const { AudioContext } = frame.contentWindow as unknown as typeof globalThis;
@@ -168,15 +172,24 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     const need = !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
     const trouble = x?.trouble() ?? "";
-    $("begin").lastElementChild!.textContent = wish
+    const busy = wish || asked === "try";
+    $("begin").lastElementChild!.textContent = busy
       ? "Включаю…"
-      : !s?.on
-        ? "Включить эфир"
-        : trouble && !s.paused
-          ? "Включить снова"
-          : "Продолжить";
-    ($("begin") as HTMLButtonElement).disabled = !x || wish;
-    veil.lastElementChild!.textContent = trouble || (s?.on ? "" : "Со звуком. Без Wi-Fi около 300 МБ в час");
+      : asked && !trouble
+        ? "Включить звук"
+        : !s?.on
+          ? "Включить эфир"
+          : trouble && !s.paused
+            ? "Включить снова"
+            : "Продолжить";
+    ($("begin") as HTMLButtonElement).disabled = !x || busy;
+    veil.lastElementChild!.textContent =
+      trouble ||
+      (asked === "ask"
+        ? "Эфир готов. Этот телефон включает звук только по нажатию"
+        : s?.on
+          ? ""
+          : "Со звуком. Без Wi-Fi около 300 МБ в час");
   }
   drawVeil();
   setInterval(() => {
@@ -361,9 +374,12 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   await ready;
   document.body.classList.toggle("fixed", !!screen()?.fixed);
   $("small").hidden = !screen()?.small.can;
-  if (hurry && (await allowed())) {
-    free = true;
-    begin();
+  if (hurry) {
+    free = await allowed();
+    asked = free ? "try" : unlocked ? "" : "ask";
+    if (free) begin();
+    // Не включился: пусть нажмут сами
+    setTimeout(() => asked === "try" && (asked = ""), 6000);
     drawVeil();
   }
 
@@ -372,6 +388,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     tall: () => (lying.matches ? 0 : air.offsetHeight),
     show(p: View, old: View | null) {
       if (p.on) saveRoom("solo", room);
+      if (p.on && asked === "try") asked = "";
       has.hidden = p.on;
       joined.hidden = kept || p.tvs < 2;
       if (p.tvs < 2) kept = false;
