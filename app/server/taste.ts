@@ -1,5 +1,5 @@
 /** Настроение: какие песни подходят под то, что выбрала компания. */
-import type { Line, Song, Tuning } from "../shared.ts";
+import type { Line, Listed, Song, Tuning } from "../shared.ts";
 
 export type Taste = Record<string, number>;
 export type Tags = Record<string, { decade?: number; genres?: string[]; moods?: string[]; adult?: boolean }>;
@@ -43,6 +43,15 @@ export function tagsOf(song: Song, tags: Tags, lines?: Line[]): string[] | undef
     : share(song.title) > 0.5 || share(song.artist) > 0.5;
   return [ru ? RU : OTHER, ...(t.moods ?? []).map(mood)];
 }
+
+/** Песня для списка на пульте */
+export const listed = ({ id, artist, title, tags = [], adult }: Song): Listed => ({
+  id,
+  artist,
+  title,
+  moods: tags.filter((t) => t.startsWith(mood(""))),
+  ...(adult && { adult }),
+});
 
 const has = ({ tags }: Song, ...names: string[]) => names.some((x) => tags?.includes(mood(x)));
 const HARD = ["рок", "рэп"];

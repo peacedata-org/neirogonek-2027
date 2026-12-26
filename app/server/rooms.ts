@@ -11,6 +11,7 @@ import {
   type PartName,
   type Song,
   type ToServer,
+  type View,
 } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import type { Kind } from "./device.ts";
@@ -489,7 +490,7 @@ class Room {
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
       const wasOn = this.show.s.on;
-      if (!command || !this.show.do(command)) return;
+      if (!command || !this.show.do(command, me)) return;
       this.watch.did(command);
       this.publish(undefined, command.lesson === true ? "lesson" : undefined);
       void this.compose();
@@ -1024,7 +1025,7 @@ class Room {
     const asked: Asked[] = [...mine, ...this.asked];
     if (view.story && this.show.moment) view.story.help = !this.led;
     const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
-    // Общее для всех собираем один раз, своё у телефона только «parts»
+    // Общее для всех собираем один раз, своё у телефона только заказы и «parts»
     let screen = "";
     let phone = "";
     for (const ws of this.clients) {
@@ -1042,7 +1043,8 @@ class Room {
         tuning: this.show.tuning,
       } satisfies FromServer).slice(0, -1);
       const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
-      ws.send(`${phone},"parts":${JSON.stringify(parts)}}`);
+      const own = { orders: this.show.ordersOf(me), parts } satisfies Partial<View>;
+      ws.send(`${phone},${JSON.stringify(own).slice(1)}`);
     }
   }
 }

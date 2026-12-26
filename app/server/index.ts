@@ -28,6 +28,7 @@ import { shelve } from "./shelf.ts";
 import { keep } from "./sentry.ts";
 import { moderator } from "./moderator.ts";
 import { SmsChat } from "./sms.ts";
+import { listed } from "./taste.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
@@ -41,7 +42,7 @@ shelf();
 setInterval(shelf, DAY).unref();
 opener.ready = existsSync(`${DATA}/opener.mp4`);
 const { songs, quiz } = await library(DATA);
-const list = songs.map(({ id, artist, title }) => ({ id, artist, title }));
+const list = songs.map(listed);
 const secrets = Bun.file(`${DATA}/.env`);
 const env = Object.fromEntries(
   ((await secrets.exists()) ? await secrets.text() : "")
