@@ -1,5 +1,5 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
-import { FIRST, LATER } from "./first.ts";
+import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
@@ -74,7 +74,7 @@ const SOON = 5;
  *  С часом начала песни ещё и берутся с полок этого времени: за столом семейные, после полуночи танцы.
  *  `before`: что прозвучит перед ними, того же исполнителя сразу следом не ставим. */
 export function makeOrder(songs: Song[], random: Random = Math.random, hour?: number, before: Song[] = []): string[] {
-  const back = (song: Song) => (hour !== undefined && (rough(song) || LATER.has(song.id)) ? 1 : 0);
+  const back = (song: Song) => (hour !== undefined && (rough(song) || LATER_ARTISTS.has(song.artist)) ? 1 : 0);
   const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) + back(song) }));
   for (const group of new Set(songs.map((s) => s.group))) {
     const part = slots.filter((x) => x.song.group === group).sort((a, b) => a.at - b.at);

@@ -130,7 +130,7 @@ const admin = new Admin(process.env.ADMIN_KEY, {
   models: crew(env),
   sms,
   crashed,
-  songs: list,
+  songs,
   page: `${DIST}/admin.html`,
   started: Date.now(),
 });

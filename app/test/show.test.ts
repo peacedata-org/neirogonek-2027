@@ -35,8 +35,14 @@ const complete = (s: Show) => new Set(s.s.order).size === 60 && s.s.order.length
 
 describe("порядок", () => {
   it("отложенные вручную играют позже, но по заказу сразу идут следующими", () => {
-    const ids = ["Земфира — Прогулка", "Земфира — Ромашки"];
-    const list = SONGS.map((s, i) => ({ ...s, id: ids[i] ?? s.id, group: "ru", artist: i < 2 ? "Земфира" : s.artist }));
+    const ids = ["Земфира — Прогулка", "Комбинация — American Boy"];
+    const list = SONGS.map((s, i) => ({
+      ...s,
+      id: ids[i] ?? s.id,
+      must: !!ids[i] || s.must,
+      group: "ru",
+      artist: ids[i]?.split(" — ")[0] ?? s.artist,
+    }));
     for (let i = 0; i < 20; i++) {
       const order = makeOrder(list, seeded(i), 20);
       for (const id of ids) expect(order.indexOf(id)).toBeGreaterThan(45);
@@ -63,7 +69,7 @@ describe("первая песня нового вечера", () => {
     clip: `first${i}`,
     tags: ["язык:ru", "настр:хором"],
   }));
-  // У каждого из семи исполнителей в эфире много и других песен: вторая могла бы оказаться его же
+  // У каждого исполнителя в эфире много и других песен: вторая могла бы оказаться его же
   const more = FIRST.flatMap((id, i) =>
     Array.from({ length: 12 }, (_, k) => ({ ...opening[i]!, id: `ещё ${i} ${k}`, clip: `more${i}-${k}` })),
   );
@@ -72,7 +78,7 @@ describe("первая песня нового вечера", () => {
 
   it("всегда из списка, за много вечеров поровну встречаются все", () => {
     const met = new Map<string, number>();
-    for (let seed = 0; seed < 700; seed++) {
+    for (let seed = 0; seed < FIRST.length * 100; seed++) {
       const s = evening(seed * 7919);
       met.set(s.cur.id, (met.get(s.cur.id) ?? 0) + 1);
       expect(s.s.order.length).toBe(songs.length);
@@ -82,7 +88,7 @@ describe("первая песня нового вечера", () => {
     expect([...met.keys()].toSorted()).toEqual(FIRST.toSorted());
     for (const n of met.values()) expect(n).toBeGreaterThan(60);
   });
-  it("остальные шесть вперёд не лезут: стоят в обычном порядке", () => {
+  it("остальные вперёд не лезут: стоят в обычном порядке", () => {
     let ahead = 0;
     for (let seed = 0; seed < 100; seed++)
       ahead += evening(seed * 7919)

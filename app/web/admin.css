@@ -658,64 +658,6 @@ summary::before,
 .part > .none {
   padding: 4px 0 18px;
 }
-#openings:not(:empty) {
-  margin-bottom: 12px;
-}
-#openings h3,
-#catalog summary {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 700;
-}
-#catalog summary {
-  border-top: 1px solid var(--line);
-}
-#catalog:not([open]) > :not(summary) {
-  display: none;
-}
-#song-count {
-  margin-left: auto;
-}
-.song-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.song-tools > * {
-  min-width: 0;
-  flex: auto;
-}
-.song-tools input {
-  flex-basis: 100%;
-}
-.track {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.track dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 6px 0 0;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.track dt {
-  font-size: 13px;
-  color: var(--dim);
-}
-.track dd {
-  margin: 0;
-  font-weight: 600;
-}
-.track .stayed dd {
-  color: var(--good);
-}
-#song-more {
-  width: 100%;
-  margin-top: 10px;
-}
 /* Те же числа для чтения вслух, глазам хватает подсказки на графике */
 .aloud {
   position: absolute;

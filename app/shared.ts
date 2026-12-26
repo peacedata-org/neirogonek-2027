@@ -257,6 +257,8 @@ export type Moment = [
 ];
 /** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, начала суток в links.starts */
 export type TagLine = { tag: string; sum: number[]; days: number[][] };
+export type AdminTrack = Brief & { cover: string; adult: boolean; first: boolean; delayed: boolean };
+export type SongDay = { at: number; played: number; skipped: number; lessonSkips: number };
 /** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
 export type AdminData = {
   now: number;
@@ -338,6 +340,7 @@ export type AdminData = {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
   ways: Record<"tv" | "pc" | "phone", number[]>;
   minutes: number;
+  songDays: SongDay[];
   songs: {
     name: string;
     played: number;

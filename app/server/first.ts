@@ -8,7 +8,9 @@ export const FIRST = [
   "ABBA — Money, Money, Money",
   "Монеточка — Нет монет",
   "a-ha — Take On Me",
+  "Леприконсы — Хали-гали, паратрупер",
+  "The Hatters — Танцы",
 ];
 
 /** В обычной очереди звучат позже. Заказ, сердечко и выбранное настроение важнее. */
-export const LATER = new Set(["Земфира — Прогулка", "Земфира — Ромашки"]);
+export const LATER_ARTISTS = new Set(["Земфира", "Комбинация"]);

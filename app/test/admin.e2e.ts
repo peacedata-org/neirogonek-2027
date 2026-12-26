@@ -14,7 +14,7 @@ const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[3] ?? "/tmp/shots/admin";
 mkdirSync(shots, { recursive: true });
 const data = mkdtempSync(`${tmpdir()}/admin-`);
-for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["clips", "karaoke", "covers"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
 const KEY = crypto.randomUUID();
 // Голос понарошку: иначе страница честно жаловалась бы, что он молчит
@@ -306,7 +306,9 @@ async function flow() {
   );
   check(
     "числа без входа не отдаёт",
-    (await fetch(`${base}/admin/data`)).status === 401 && (await fetch(`${base}/admin/journal`)).status === 401,
+    (await fetch(`${base}/admin/data`)).status === 401 &&
+      (await fetch(`${base}/admin/music`)).status === 401 &&
+      (await fetch(`${base}/admin/journal`)).status === 401,
   );
   const knock = (headers: Record<string, string>) =>
     fetch(`${base}/admin/live`, { headers: { Upgrade: "websocket", Connection: "Upgrade", ...headers } });
@@ -953,8 +955,10 @@ async function days() {
     if (k < 12) put.run(2, day(THIN), `broken:${id}`, 1, 1, 1);
   }
   put.run(2, day(THIN), `skip:${songs[50]!}`, 1, 1, 1);
-  put.run(2, day(THIN), `first:${songs[2]!}`, 2, 2, 1);
-  put.run(2, day(THIN), `stayed:${songs[2]!}`, 1, 1, 1);
+  // У этой песни два старта, один ранний пропуск и один вечер от пяти минут.
+  const opening = "Верка Сердючка — Новогодняя";
+  put.run(2, day(THIN), "first:" + opening, 2, 2, 1);
+  for (const name of ["stayed", "firstSkip", "firstEarly"]) put.run(2, day(THIN), name + ":" + opening, 1, 1, 1);
   for (const [name, n] of [
     ["clip:ok", 4],
     ["clip:why:blocked", 2],
@@ -1134,16 +1138,76 @@ async function days() {
         }),
     );
     check("не открылись двенадцать: пять песен и ещё семь", broken!.length === 6 && broken![5]![1] === "7");
-    check("из двух остался один", (await page.locator("#openings .stayed dd").innerText()) === "1 · 50%");
-    await page.locator("#catalog summary").click();
-    await page.locator("#song-more").click();
+    await page.locator("#catalog > summary").click();
     const tracks = page.locator("#song-list .track");
-    check("все песни, даже редкие", (await tracks.count()) === 41);
-    await page.selectOption("#song-sort", "never");
+    await tracks.first().waitFor();
+    await page.locator("[data-music=stay]").click();
+    check("из двух остался один", (await tracks.locator(".song-rate b").innerText()) === "50%");
+    await page.locator("[data-music=all]").click();
+    await page.locator("#song-more").click();
+    check("все песни, даже не звучавшие", (await tracks.count()) === 50);
+    await page.locator("[data-rate=high]").click();
+    check("сверху все пропущенные", (await tracks.first().locator(".song-rate b").innerText()) === "100%");
+    await page.locator("[data-rate=low]").click();
+    check("сверху ни разу не пропущенные", (await tracks.first().locator(".song-rate b").innerText()) === "0%");
+    await page.locator("#song-filters").click();
+    await page.selectOption("#song-group", "never");
     check("только песни без пропусков", (await tracks.count()) === 10);
     await page.selectOption("#song-min", "5");
     check("отсекаем маленькую выборку", (await tracks.count()) === 0);
-    await page.locator("#catalog summary").click();
+    await page.locator("[data-music=first]").click();
+    check("первыми идут девять песен", (await tracks.count()) === 9);
+    check(
+      "на старте половина пропустила, без остальных показов",
+      (await tracks.first().locator(".song-rate b").innerText()) === "50%",
+    );
+    await page.locator("#music").screenshot({ path: shots + "/music-start.png" });
+    await page.locator("#song-post").click();
+    await page.locator("#music-save[href]").waitFor();
+    await page.locator("#music-modal").screenshot({ path: shots + "/music-top.png" });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-music=all]").click();
+    const mobile = await open(360, "light", "#" + dateOf(day(THIN)));
+    await mobile.locator("#f-songs > summary").tap();
+    await mobile.locator("#catalog > summary").tap();
+    await mobile.locator("#song-list .track").first().waitFor();
+
+    await mobile.locator("#music").scrollIntoViewIfNeeded();
+    await mobile.locator("#music").evaluate((e) => e.scrollIntoView());
+    await shot(mobile, "music", false);
+    await mobile.locator("#song-list .track").first().tap();
+    await mobile.locator("#music-modal").screenshot({ path: shots + "/music-track.png" });
+    await mobile.locator("#music-detail button").click();
+    await mobile.locator("#music-save[href]").waitFor();
+    check(
+      "пост 1080 × 1350",
+      await mobile
+        .locator("#music-image")
+        .evaluate((e) => e instanceof HTMLCanvasElement && e.width === 1080 && e.height === 1350),
+    );
+    await mobile.locator("[data-ratio='9']").click();
+    await mobile.locator("#music-save[href]").waitFor();
+    check(
+      "история 1080 × 1920",
+      await mobile
+        .locator("#music-image")
+        .evaluate((e) => e instanceof HTMLCanvasElement && e.width === 1080 && e.height === 1920),
+    );
+    await mobile.locator("#music-modal").screenshot({ path: shots + "/music-post.png" });
+    await mobile.keyboard.press("Escape");
+    for (const mode of ["first", "stay"]) {
+      await mobile.locator("[data-music=" + mode + "]").tap();
+      await mobile.locator("#music").evaluate((e) => e.scrollIntoView());
+      await shot(mobile, "music-" + mode, false);
+    }
+    await mobile.locator("[data-music=all]").tap();
+    await mobile.locator("[data-span=month]").tap();
+    await mobile.waitForFunction(() => location.hash === "#month" && !!document.querySelector(".song-bars"));
+    await mobile.locator("#song-list .track").first().tap();
+    await mobile.locator(".song-daily div").first().waitFor();
+    check("разбивка на 30 дней и шапка", (await mobile.locator(".song-daily div").count()) === 31);
+    await mobile.context().close();
+    await page.locator("#catalog > summary").click();
     const guests = (await page.locator("#helpers").innerText()).replace(/\s+/g, " ");
     check(
       "песни по ссылкам: вышло 4, не вышло 3, и видно почему",
