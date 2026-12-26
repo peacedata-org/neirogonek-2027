@@ -13,6 +13,7 @@ import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { visit, watching } from "./visit.ts";
+import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
@@ -1341,14 +1342,14 @@ if (!demo)
       );
   }, 1000);
 if (inPhone)
-  void import("./solo.ts").then((x) => {
+  void lazy(() => import("./solo.ts"), true).then((x) => {
     const trouble = () => (minor() ? "" : halted);
     phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, skip, trouble, again });
     if (S) phone.show(S);
   });
 // У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
 if (!telly)
-  void import("./lock.ts").then((x) => {
+  void lazy(() => import("./lock.ts")).then((x) => {
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
     drawLock = x.mount({ video, state: () => S, run, act, skip, busy });
   });

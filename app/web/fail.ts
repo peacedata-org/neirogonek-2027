@@ -24,15 +24,16 @@ export function complain(fail: string, at = "", from = page()) {
   sent.push(fail + at);
   send({ fail: fail.slice(0, 400), at, page: from });
 }
+/** Обещание, которое не сбылось */
+export function report(x: unknown) {
+  const place = x instanceof Error ? /([\w.-]+\.js:\d+:\d+)/.exec(x.stack ?? "") : null;
+  complain(x instanceof Error ? `${x.name}: ${x.message}` : String(x), place ? place[1]! : "");
+}
 export function fails() {
   window.addEventListener("error", (e) => {
     // Без имени файла: чужое расширение или картинка, к нам не относится
     if (e.message && e.filename)
       complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
   });
-  window.addEventListener("unhandledrejection", (e) => {
-    const x = e.reason as unknown;
-    const place = x instanceof Error ? /([\w.-]+\.js:\d+:\d+)/.exec(x.stack ?? "") : null;
-    complain(x instanceof Error ? `${x.name}: ${x.message}` : String(x), place ? place[1]! : "");
-  });
+  window.addEventListener("unhandledrejection", (e) => report(e.reason));
 }

@@ -12,6 +12,19 @@ export default defineConfig({
       name: "help",
       transformIndexHtml: { order: "pre", handler: (html) => renderHelp(html) },
     },
+    {
+      // Первым на каждой странице: заметит, если остальное не дошло
+      name: "guard",
+      transformIndexHtml: {
+        order: "post",
+        handler(html, { bundle }) {
+          const guard = Object.values(bundle ?? {}).find((x) => x.type === "chunk" && x.name === "guard");
+          return (
+            guard && html.replace('<script type="module"', `<script type="module" src="/${guard.fileName}"></script>$&`)
+          );
+        },
+      },
+    },
   ],
   // Для правки страниц на лету: рядом должен работать bun run start
   server: { proxy: { "/songs": server, "/clip": server, "/words": server, "/live": { target: server, ws: true } } },
@@ -21,6 +34,8 @@ export default defineConfig({
     target: "chrome79", // встроенные браузеры старых телевизоров
     // WebView в старых приложениях не понимает #RRGGBBAA: для Chrome 61 сборка сама пишет rgba()
     cssTarget: "chrome61",
+    // Safari: предзагрузка сорвалась один раз, и файл не открывается, сколько страницу ни обновляй, помогает только новая вкладка
+    modulePreload: false,
     reportCompressedSize: false,
     rolldownOptions: {
       input: {
@@ -31,6 +46,7 @@ export default defineConfig({
         admin: "web/admin.html",
         privacy: "web/privacy.html",
         vitrina: "web/vitrina.html",
+        guard: "web/guard.ts",
       },
     },
   },

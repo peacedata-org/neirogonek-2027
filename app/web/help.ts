@@ -2,6 +2,7 @@
 import { near, score, tokens } from "../find.ts";
 import { arrows, telly } from "./arrows.ts";
 import { $, all } from "./dom.ts";
+import { lazy } from "./lazy.ts";
 import { visit } from "./visit.ts";
 
 visit();
@@ -179,7 +180,7 @@ if ("IntersectionObserver" in window) {
       for (const { target, isIntersecting } of list) {
         if (!isIntersecting) continue;
         seen.unobserve(target);
-        void import("./help/scenes.ts").then((x) => x.mount(target as HTMLElement));
+        void lazy(() => import("./help/scenes.ts")).then((x) => x.mount(target as HTMLElement));
       }
     },
     { rootMargin: "500px" },

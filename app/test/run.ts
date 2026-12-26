@@ -46,6 +46,7 @@ Object.assign(CHECKS, {
   "sms-live": { file: "sms-live.ts", args: () => [], aside: "тратит ключ модели" },
   load: { file: "load.ts", args: () => [], aside: "мерит процессор и память" },
   flood: { file: "flood.ts", args: () => [], aside: "мерит ответ под нагрузкой" },
+  caddy: { file: "caddy.e2e.ts", args: () => [], aside: "нужен Docker" },
 } satisfies Record<string, Check>);
 const NAMES = Object.keys(CHECKS).sort();
 

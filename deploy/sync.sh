@@ -26,7 +26,7 @@ last=$(ls -1d "$near"/server/20* 2>/dev/null | tail -1)
 new=$near/server/$(date +%Y-%m-%d_%H-%M-%S)
 # Незаконченная копия носит другое имя, за готовую её не примем. Что не изменилось, второй раз места не занимает
 rm -rf "$near/server/part"
-rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/covers --exclude=/karaoke --exclude=/voice --exclude=/phrases \
+rsync -a ${last:+--link-dest="$last"} --exclude=/clips --exclude=/covers --exclude=/karaoke --exclude=/voice --exclude=/phrases --exclude=/assets \
   --exclude='/links/*/' --exclude='/show.db*' --exclude=/salt "$far/" "$near/server/part/"
 mv "$near/server/part" "$new"
 deploy/thin.sh "$near/server"

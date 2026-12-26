@@ -3,6 +3,7 @@ import { ROOT } from "./root.ts";
 import { tune } from "./tune.ts";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
+import { DAY } from "../day.ts";
 import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { Admin } from "./admin.ts";
@@ -22,6 +23,7 @@ import { type Client, Rooms } from "./rooms.ts";
 import { Midnight } from "./midnight.ts";
 import { trueZone } from "./parts/midnight-plan.ts";
 import { SEO } from "./seo.ts";
+import { shelve } from "./shelf.ts";
 import { keep } from "./sentry.ts";
 import { moderator } from "./moderator.ts";
 import { SmsChat } from "./sms.ts";
@@ -32,6 +34,10 @@ const DATA = process.env.SHOW_DATA ?? `${ROOT}/../data`;
 const DIST = process.env.SHOW_DIST ?? `${ROOT}/dist`;
 const PORT = Number(process.env.SHOW_PORT ?? 2028);
 
+// При запуске и раз в сутки: по дате файла на полке видно, когда он был в эфире в последний раз
+const shelf = () => shelve(`${DIST}/assets`, `${DATA}/assets`);
+shelf();
+setInterval(shelf, DAY).unref();
 opener.ready = existsSync(`${DATA}/opener.mp4`);
 const { songs, quiz } = await library(DATA);
 const list = songs.map(({ id, artist, title }) => ({ id, artist, title }));
@@ -261,10 +267,13 @@ const server = Bun.serve<Client>({
     }
     if (path === "/live") return live(req, url, srv, ip);
     if (path === "/songs") return Response.json(list, { headers: { ...NO_STORE, "X-Robots-Tag": "noindex" } });
-    if (/^\/assets\/[\w.-]+$/.test(path) && existsSync(DIST + path))
-      return new Response(Bun.file(DIST + path), {
+    if (/^\/assets\/[\w.-]+$/.test(path)) {
+      const from = [DIST, DATA].find((dir) => existsSync(dir + path));
+      if (!from) return fail(404);
+      return new Response(Bun.file(from + path), {
         headers: { "Cache-Control": "public, max-age=31536000, immutable" },
       });
+    }
     const art = /^\/art\/([\w-]+\.webp)$/.exec(path);
     if (art) {
       const file = `${ROOT}/web/art/${art[1]}`;

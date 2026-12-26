@@ -1,5 +1,16 @@
 (app) {
-	reverse_proxy 127.0.0.1:2028
+	# Живая связь после выкладки возвращается сама и вразнобой (web/live.ts). Ждала бы здесь, пришла бы одной волной
+	@live path /live
+	handle @live {
+		reverse_proxy 127.0.0.1:2028
+	}
+	# При выкладке приложения нет пару секунд. Гость подождёт их вместе с Caddy и ошибки не увидит
+	handle {
+		reverse_proxy 127.0.0.1:2028 {
+			lb_try_duration 10s
+			lb_try_interval 100ms
+		}
+	}
 }
 
 neirogonek.dorblustudio.ru {
@@ -77,6 +88,8 @@ neirogonek.dorblustudio.ru {
 	}
 	handle_errors {
 		header Content-Type "text/plain; charset=utf-8"
+		# «Сейчас вернётся» это правда: страница откроется снова сама
+		header Refresh 5
 		respond "Аркадий вышел за мандаринами. Сейчас вернётся." {err.status_code}
 	}
 }

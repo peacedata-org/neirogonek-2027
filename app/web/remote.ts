@@ -9,6 +9,7 @@ import { CHANNELS } from "./channels.ts";
 import { BEGIN } from "./legend.ts";
 import { paths } from "./paths.ts";
 import { follow, mountLearn } from "./learn.ts";
+import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
 import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
 import { moodArt, MOODS } from "./moods.ts";
@@ -40,6 +41,8 @@ const solo = location.pathname === "/m";
 const hurry = solo && given === "play";
 if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
 let phone: Phone | undefined;
+/** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
+const coming = solo ? lazy(() => import("./phone.ts"), true) : null;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
 const before = trial || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
 if (given && !trial && !solo) localStorage.setItem("remote", given);
@@ -1291,9 +1294,9 @@ async function start() {
     return setTimeout(start, 2000);
   }
   songs = new Map(((await r.json()) as Brief[]).map((s) => [s.id, s]));
-  if (solo && !phone)
+  if (coming && !phone)
     phone = await (
-      await import("./phone.ts")
+      await coming
     ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
