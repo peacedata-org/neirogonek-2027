@@ -71,6 +71,22 @@ test("молчат обе: ошибка в срок, а не вечное ожи
   expect(asked.length).toBe(2);
 });
 
+test("запасных две: идём по списку, упавшие в конце", async () => {
+  const [a, b, c] = [`main${turn}`, `spare${turn}`, `third${turn}`];
+  const all = { ...env(), LLM_FALLBACK: `${b}, ${c}` };
+  const go = () => ask(all, a, [], 200, (text) => text);
+  ways = { [a]: 503, [b]: 503, [c]: "третья" };
+  expect([await go(), await go()]).toEqual(["третья", "третья"]);
+  expect(names()).toEqual(["main", "spare", "third", "third"]);
+  expect(crew({ ...all, LLM_MODEL: a }).map((m) => m.roles[0])).toEqual(["main", "spare", "spare"]);
+});
+
+test("основная и первая запасная молчат: третья успевает в срок", async () => {
+  const [a, b, c] = [`main${turn}`, `spare${turn}`, `third${turn}`];
+  ways = { [a]: null, [b]: null, [c]: "третья" };
+  expect(await ask({ ...env(), LLM_FALLBACK: `${b},${c}` }, a, [], 300, (text) => text)).toBe("третья");
+});
+
 test("кто чем занят: одна модель может быть в двух ролях", () => {
   const base = { LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODEL: "a" };
   expect(crew({ ...base, LLM_FALLBACK: "b" })).toEqual([

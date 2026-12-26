@@ -150,7 +150,7 @@ export function signs(v: Vitals): Sign[] {
   );
   const host = v.models.filter((m) => m.roles.some((r) => r !== "sms"));
   const mute = host.length > 0 && host.every((m) => m.down);
-  const spare = v.models.find((m) => m.roles.includes("spare"));
+  const spare = v.models.find((m) => m.roles.includes("spare") && !m.down);
   say(
     mute ? "bad" : "warn",
     mute || v.brain >= 3,
@@ -163,10 +163,10 @@ export function signs(v: Vitals): Sign[] {
       down,
       `Модель ${name} не отвечает`,
       roles.includes("spare")
-        ? "Это запасная, эфир её не заметит. Долго не оживает: поставьте другую в LLM_FALLBACK"
+        ? "Это запасная, эфир этого не заметит. Долго не оживает: поставьте другую в LLM_FALLBACK"
         : spare
           ? `Вместо неё отвечает запасная ${spare.name}. Долго не оживает: поставьте другую в data/.env`
-          : "Запасной нет: задайте LLM_FALLBACK в data/.env",
+          : "Живой запасной нет: задайте LLM_FALLBACK в data/.env",
     );
   say(
     "warn",

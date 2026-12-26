@@ -1,5 +1,5 @@
-/** Запрос к нейросети с запасной моделью LLM_FALLBACK. Основная отказала: сразу спрашиваем запасную.
- *  Основная тянет: через 40% срока зовём запасную вдогонку и берём, кто ответит первым.
+/** Запрос к нейросети с запасными моделями из LLM_FALLBACK, через запятую. Модель отказала: сразу спрашиваем следующую.
+ *  Модель тянет: через треть срока зовём следующую вдогонку и берём, кто ответит первым.
  *  Здесь же видно, какая модель жива: счётчики `llm:ИМЯ` читает страница хозяина. */
 import { MINUTE } from "../day.ts";
 import { journal } from "./journal.ts";
@@ -8,7 +8,12 @@ import { pulse } from "./pulse.ts";
 type Env = Record<string, string | undefined>;
 export type Message = { role: "system" | "user" | "assistant"; content: string };
 
-const HEAD = 0.4; // какую часть срока основная отвечает одна
+const HEAD = 0.35; // какую часть срока ждём модель, прежде чем звать следующую
+const spares = (env: Env) =>
+  (env.LLM_FALLBACK ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
 /** Отказавшую модель минуту не спрашиваем первой */
 const tired = new Map<string, number>();
 const resting = (name: string) => (tired.get(name) ?? 0) > Date.now();
@@ -65,9 +70,9 @@ export function ask<T>(
   wait: number,
   read: (text: string) => T,
 ): Promise<T> {
-  const spare = env.LLM_FALLBACK;
-  const line = spare && spare !== model ? [model, spare] : [model];
-  if (resting(model) && !resting(line.at(-1)!)) line.reverse();
+  const all = [...new Set([model, ...spares(env)])];
+  // Недавно отказавшие идут в конец, остальные по порядку из настроек
+  const line = [...all.filter((x) => !resting(x)), ...all.filter(resting)];
   const over = new AbortController();
   const signal = AbortSignal.any([over.signal, AbortSignal.timeout(wait)]);
 
@@ -75,16 +80,19 @@ export function ask<T>(
     let next = 0;
     let left = line.length;
     let trouble: unknown;
+    let timer: ReturnType<typeof setTimeout>;
     const go = () => {
       const name = line[next++];
-      if (!name) return;
+      if (name === undefined) return;
+      clearTimeout(timer);
+      timer = setTimeout(go, wait * HEAD);
       request(env, name, messages, signal, read, over.signal).then(
         (answer) => {
           if (over.signal.aborted) return;
           clearTimeout(timer);
           over.abort();
-          // Первая не успела даже с форой: минуту начинаем не с неё
-          if (name !== line[0] && !resting(line[0]!)) rest(line[0]!, "отвечает долго");
+          // Кого спросили раньше, а он всё думает: минуту начинаем не с него
+          for (const slow of line.slice(0, line.indexOf(name))) if (!resting(slow)) rest(slow, "отвечает долго");
           done(answer);
         },
         (e) => {
@@ -96,7 +104,6 @@ export function ask<T>(
         },
       );
     };
-    const timer = setTimeout(go, wait * HEAD);
     go();
   });
 }
@@ -107,7 +114,7 @@ export function crew(env: Env): { name: string; roles: Role[] }[] {
   if (!env.LLM_BASE_URL || !env.LLM_API_KEY) return [];
   const jobs: [Role, string | undefined][] = [
     ["main", env.LLM_MODEL],
-    ["spare", env.LLM_FALLBACK],
+    ...spares(env).map((name): [Role, string] => ["spare", name]),
     ["sms", env.LLM_MODERATOR || env.LLM_MODEL],
   ];
   const all = new Map<string, Role[]>();
@@ -132,7 +139,7 @@ export function probe(env: Env, now = Date.now()) {
 }
 /** Без запасной модели сами не спрашиваем: переключаться не на кого, хватит запросов гостей */
 export function patrol(env: Env) {
-  if (!env.LLM_FALLBACK) return;
+  if (!spares(env).length) return;
   void probe(env);
   setInterval(() => void probe(env), MINUTE).unref();
 }
