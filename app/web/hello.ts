@@ -6,6 +6,7 @@ import off3 from "./hello/off3.mp3";
 import off4 from "./hello/off4.mp3";
 import mamaSay from "./hello/say-mama.mp3";
 import calmLogo from "./brand/logo-still.svg?url";
+import { ways } from "./ways.ts";
 import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
 import "./beat.ts";
@@ -13,6 +14,7 @@ import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
+import { here as present } from "./here.ts";
 import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
 import { pairing } from "./pair.ts";
@@ -85,7 +87,9 @@ $("sound").onclick = () => phone?.contentWindow?.postMessage("mute", location.or
 // На телефоне её нет: там «Включить эфир» сразу ведёт в настоящий вечер на /m
 
 /** Телефон в руках. То же условие в hello.css */
-const pocket = !telly && matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)").matches;
+const compact = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)");
+const pocket = !telly && compact.matches;
+ways(compact);
 
 const remote = $("remote");
 /** Пульт сбоку. То же условие в hello.css */
@@ -187,6 +191,21 @@ addEventListener("scroll", place, { passive: true });
 addEventListener("resize", place);
 new ResizeObserver(place).observe(stage);
 rope();
+
+// Имя и значок меняются, когда строка прозрачна. Без движения остаётся «телевизоре».
+const device = document.querySelector<HTMLElement>(".device")!;
+const screens = [
+  ["tv", "телевизоре"],
+  ["tablet", "планшете"],
+  ["phone", "телефоне"],
+] as const;
+let current = 0;
+device.onanimationiteration = () => {
+  current = (current + 1) % screens.length;
+  const [kind, name] = screens[current]!;
+  device.dataset.screen = kind;
+  device.querySelector("span")!.textContent = name;
+};
 /** Маленький телевизор таскают мышкой или пальцем за любое место, даже за кнопку */
 let hold: { x: number; y: number; moved: boolean } | null = null;
 let dragged = false;
@@ -233,9 +252,10 @@ function fresh() {
     .replace(/\+/g, "-")
     .replace(/\//g, "_");
 }
+/** Комната пробы. На телефоне и телевизоре пробы не бывает */
+const room = pocket || telly ? "" : kept || fresh();
 function wake() {
   if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
-  const room = kept || fresh();
   begun = () => save("demo", `${room} ${Date.now()}`);
   const pult = frame(`/remote#demo-${room}`, "Пульт");
   tv = frame(`/tv#demo-${room}`, "Телевизор");
@@ -441,7 +461,7 @@ function about(e: HTMLElement) {
     $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
 }
 
-// Программа: открыта одна передача. Подарки сложены ёлкой, картинка рядом
+// Программа: открыта одна передача. Перчатка указывает на выбранный подарок.
 
 const program = $("program");
 let opened = program.querySelector<HTMLElement>("article.open")!;
@@ -450,19 +470,32 @@ const subject = (e: Element) => (e === program ? opened : (e as HTMLElement));
 const gifts = [...program.querySelectorAll<HTMLElement>("article")];
 const track = $("track");
 const pin = $("pin");
+const pick = pin.querySelector<HTMLElement>(".pick")!;
 function unwrap(a: HTMLElement) {
   if (a === opened) return;
+  const before = !telly && !still.matches ? pick.getBoundingClientRect() : null;
   for (const x of [opened, a]) {
     x.classList.toggle("open", x === a);
     x.querySelector("button")!.ariaExpanded = String(x === a);
   }
-  gifts.forEach((x, k) => x.classList.toggle("up", k < gifts.indexOf(a)));
+  a.querySelector("h3 button")!.append(pick);
+  if (before) {
+    const after = pick.getBoundingClientRect();
+    pick.animate(
+      [
+        { transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` },
+        { transform: "translateX(-22%) rotate(-12deg)", offset: 0.65 },
+        { transform: "none" },
+      ],
+      { duration: 280, easing: "ease-out" },
+    );
+  }
   opened = here = a;
   about(a);
   clearTimeout(later);
   later = setTimeout(catchUp, 250);
 }
-/** Ёлка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране она едет как обычно */
+/** Стопка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране её листают как обычно. */
 const travel = () => (getComputedStyle(pin).position === "sticky" ? track.offsetHeight - pin.offsetHeight : 0);
 /** Нажали на коробку: пока страница доезжает до неё, остальные не открываем */
 let going = 0;
@@ -481,7 +514,11 @@ addEventListener(
 gifts.forEach((a, k) => {
   a.querySelector("button")!.onclick = () => {
     unwrap(a);
-    if (!travel()) return;
+    if (!travel()) {
+      // На коротком телефоне за нижними подарками прокручивают дальше ролика.
+      if (!telly && compact.matches && track.getBoundingClientRect().top < 0) track.scrollIntoView({ block: "start" });
+      return;
+    }
     going = performance.now() + 900;
     const box = track.getBoundingClientRect();
     const all = box.height - pin.getBoundingClientRect().height;
@@ -606,13 +643,14 @@ for (const e of all(parts)) {
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
 // Мандарин в логотипе дышит, и ради него слабый процессор перерисовывает картинку без остановки
 if (telly) for (const e of document.querySelectorAll<HTMLImageElement>('img[src*="logo-dark"]')) e.src = calmLogo;
-if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
+if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('.btn[href="/pc"]')) a.href = "/tv";
 if (pocket) {
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"], .note li a')) a.href = "/m#play";
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.btn[href="/pc"], .note li a')) a.href = "/m#play";
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
 visit();
+present(fresh(), room);
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e) => {

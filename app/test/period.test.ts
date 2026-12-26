@@ -15,8 +15,10 @@ function world(start: string) {
   p.open({
     add: (more) => void rows.push(...more.map((r) => ({ ...r }))),
     mark: () => null,
-    read: (span, from, prefix = "", to = Infinity) =>
-      rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
+    read: (span, from, prefix: string | string[] = "", to = Infinity) =>
+      rows.filter(
+        (r) => r.span === span && r.at >= from && r.at < to && [prefix].flat().some((x) => r.name.startsWith(x)),
+      ),
     first: (prefix = "") =>
       rows
         .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
@@ -129,8 +131,8 @@ describe("прошлые сутки", () => {
     for (let i = 0; i < 12; i++) w.p.tally(`broken:${i}`);
     const d = w.look("day");
     expect(d.songs).toEqual([
-      { name: "b", played: 1, ordered: 0, skipped: 0, later: 0, recalled: 0 },
-      { name: "a", played: 0, ordered: 0, skipped: 1, later: 0, recalled: 0 },
+      { name: "b", played: 1, ordered: 0, skipped: 0, later: 0, recalled: 0, lessonOrders: 0, lessonSkips: 0 },
+      { name: "a", played: 0, ordered: 0, skipped: 1, later: 0, recalled: 0, lessonOrders: 0, lessonSkips: 0 },
     ]);
     expect(d.broken).toHaveLength(12);
   });
@@ -146,7 +148,7 @@ describe("прошлые сутки", () => {
     for (let i = 0; i < 6; i++) p.listened("room");
     expect(w.look("day").openings).toEqual([]);
     expect(w.look("2026-12-24").openings).toEqual([
-      { name: "a", played: 1, skipped: 1, early: 1, ended: 0, stayed: 1 },
+      { name: "a", played: 1, skipped: 1, early: 1, ended: 0, stayed: 1, lessonSkips: 0 },
     ]);
     expect(w.look("week").songs[0]?.skipped).toBe(2);
   });

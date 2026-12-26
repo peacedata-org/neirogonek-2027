@@ -10,6 +10,10 @@ const HOUR = 3600_000;
 /** Столько часов сообщение ходит по экранам, и столько штук помнит каждый экран */
 export const FRESH = 6 * HOUR;
 export const ROUND = 40;
+/** Отмеченные звёздочкой не устаревают, но место в сорока занимают. Гостям его должно хватать */
+export const STARS = 10;
+/** Подпись хозяина. Гость тоже может так подписаться, но цвет на экране даёт только boss */
+const BOSS = "Админ";
 const KEEP = 3 * 24 * HOUR;
 const SHELF = 500;
 
@@ -58,9 +62,15 @@ export class SmsChat {
   }
 
   private sweep() {
-    this.list = this.list.filter((x) => this.now() - x.at < KEEP).slice(-SHELF);
+    this.list = this.list.filter((x) => x.star || this.now() - x.at < KEEP);
+    this.trim();
     this.phones.sweep();
     this.homes.sweep();
+  }
+  /** Лишнее старое убираем, отмеченное звёздочкой не трогаем */
+  private trim() {
+    let extra = this.list.length - SHELF;
+    if (extra > 0) this.list = this.list.filter((x) => x.star || extra-- <= 0);
   }
   private save() {
     try {
@@ -74,13 +84,31 @@ export class SmsChat {
     this.tell(this.air());
   }
 
-  /** Что идёт на экранах: свежее в конце */
+  private fresh = (x: Kept) => x.why === null && (!!x.star || this.now() - x.at < FRESH);
+  private get stars() {
+    return this.list.filter((x) => x.star).length;
+  }
+  /** Все отмеченные и последние из остальных, вместе не больше ROUND. По порядку, свежее в конце */
+  private round(): Kept[] {
+    const good = this.list.filter(this.fresh);
+    let extra = good.length - ROUND;
+    return good.filter((x) => x.star || extra-- <= 0);
+  }
+
+  /** Что идёт на экранах */
   air(): Sms {
-    const good = this.list.filter((x) => x.why === null && this.now() - x.at < FRESH);
     return {
       type: "sms",
       on: this.on,
-      list: this.on ? good.slice(-ROUND).map(({ id, name, text }) => ({ id, name, text })) : [],
+      list: this.on
+        ? this.round().map(({ id, name, text, star, boss }) => ({
+            id,
+            name,
+            text,
+            ...(star && { star }),
+            ...(boss && { boss }),
+          }))
+        : [],
     };
   }
 
@@ -95,9 +123,10 @@ export class SmsChat {
     const refuse = (why: Why): Answer => ({ type: "sent", ok: false, say: WHY[why], refused: true });
     if (!key) return refuse("empty");
     if (this.busy.has(me) || !this.phones.ok(me) || !this.homes.ok(ip)) return later("often");
-    const same = () => this.list.some((x) => x.why === null && x.key === key && this.now() - x.at < FRESH);
+    const same = () => this.list.some((x) => x.key === key && this.fresh(x));
     if (same()) return refuse("again");
     this.busy.add(me);
+    const at = this.now(); // модератор отвечает не по порядку, а разговор идёт по порядку
     let why: Why | "ok" | null = quick(name, text);
     try {
       why ??= await this.judge(name, text);
@@ -108,14 +137,16 @@ export class SmsChat {
     if (!this.on) return later("off");
     if (why === "ok" && same()) return refuse("again");
     const ok = why === "ok";
-    this.list.push({ id: crypto.randomUUID(), name, text, key, at: this.now(), why: why === "ok" ? null : why });
-    if (this.list.length > SHELF) this.list.shift();
+    const id = crypto.randomUUID();
+    const after = this.list.findLastIndex((x) => x.at <= at) + 1;
+    this.list.splice(after, 0, { id, name, text, key, at, why: why === "ok" ? null : why });
+    this.trim();
     if (!ok) {
       this.save();
       return refuse(why as Why);
     }
     this.changed();
-    return { type: "sent", ok: true, say: "Прошло модерацию. Смотрите под часами, пока идёт клип" };
+    return { type: "sent", ok: true, say: "Прошло модерацию. Смотрите под часами, пока идёт клип", id };
   }
 
   // Хозяину
@@ -123,25 +154,29 @@ export class SmsChat {
   /** Три окна, новые сверху: что на экранах сейчас, что уже ушло и что не пропустил модератор.
    *  У ушедшего без пометки просто кончилось время. Одинаковые отказы стоят одной строкой, n считает их все */
   report(): AdminData["sms"] {
-    const now = this.now();
-    const fresh = (x: Kept) => x.why === null && now - x.at < FRESH;
-    const air = new Set(this.list.filter(fresh).slice(-ROUND));
+    const air = new Set(this.round());
     const passed = (x: Kept) => x.why === null || x.why === DROPPED;
     const show = (list: (Kept & { times?: number })[], note: (x: Kept) => string) => ({
       n: list.length,
       list: list
         .slice(-ROUND)
         .reverse()
-        .map((x): SmsLine => ({ id: x.id, name: x.name, text: x.text, at: x.at, note: note(x), times: x.times })),
+        .map(({ id, name, text, at, star, boss, times, ...x }): SmsLine => {
+          const line = { id, name, text, at, star, boss, times };
+          return { ...line, note: note({ ...x, ...line }), can: x.why === null };
+        }),
     });
     const refused = this.list.filter((x) => !passed(x));
     return {
       on: this.on,
       till: FRESH,
+      round: ROUND,
+      stars: this.stars,
+      most: STARS,
       air: show([...air], () => ""),
       gone: show(
         this.list.filter((x) => passed(x) && !air.has(x)),
-        (x) => (x.why ? "убрали вы" : fresh(x) ? "вытеснили новые" : ""),
+        (x) => (x.why ? "убрали вы" : this.fresh(x) ? "вытеснили новые" : ""),
       ),
       refused: {
         // Гостю ещё и советуем, как быть, хозяину хватит причины
@@ -155,7 +190,28 @@ export class SmsChat {
     const x = this.list.find((x) => x.id === id && x.why === null);
     if (!x) return;
     x.why = DROPPED;
+    delete x.star;
     this.changed();
+  }
+  /** Звёздочка: сообщение не устаревает, а ушедшее возвращается. false: отмечать больше некуда или нечего */
+  star(id: string, on: boolean) {
+    const x = this.list.find((x) => x.id === id && x.why === null);
+    if (!x || (on && !x.star && this.stars >= STARS)) return false;
+    if (on) x.star = true;
+    else delete x.star;
+    this.changed();
+    return true;
+  }
+  /** Сообщение от хозяина: без модератора и сразу со звёздочкой, если есть место. false: пусто или такое уже идёт */
+  say(raw: unknown) {
+    const text = tidy(raw, TEXT);
+    const key = `!${text.toLowerCase()}`; // у гостей ключ с такого знака не начинается
+    if (!/[\p{L}\d]/u.test(text) || this.list.some((x) => x.key === key && this.fresh(x))) return false;
+    const star = this.stars < STARS && { star: true as const };
+    this.list.push({ id: crypto.randomUUID(), name: BOSS, text, key, at: this.now(), why: null, boss: true, ...star });
+    this.trim();
+    this.changed();
+    return true;
   }
   turn(on: boolean) {
     this.on = on;

@@ -1,6 +1,6 @@
 /** Числа страницы хозяина за срок: любые сутки, 7 или 30 дней. Что творится прямо сейчас, добавляет admin.ts */
 import { DAY, dateOf, dayFrom, dayOf, HOUR } from "../day.ts";
-import type { AdminData, Lines, Named } from "../shared.ts";
+import type { AdminData, Lines, Named, SongDay } from "../shared.ts";
 import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { Tags } from "./tags.ts";
 
@@ -15,6 +15,23 @@ export function spanOf(asked: string | null, now: number) {
   const past = !long && day < today;
   const from = long ? today - (long - 1) * DAY : past ? day : today;
   return { span: long ? asked! : past ? dateOf(day) : "day", from, to: past ? day + DAY : today + DAY, past };
+}
+
+/** Общий график и разбивка одного клипа. Нет записей за весь день — оставляем пробел. */
+export function songDays(rows: Row[], id?: string): SongDay[] {
+  const days = new Map<number, SongDay>();
+  for (const { at, name, sum } of rows) {
+    let d = days.get(at);
+    if (!d) {
+      d = { at, played: 0, skipped: 0, lessonSkips: 0 };
+      days.set(at, d);
+    }
+    if (id !== undefined && name.slice(name.indexOf(":") + 1) !== id) continue;
+    if (name.startsWith("song:")) d.played += sum;
+    if (name.startsWith("skip:")) d.skipped += sum;
+    if (name.startsWith("lessonSkip:")) d.lessonSkips += sum;
+  }
+  return [...days.values()];
 }
 
 export function period(
@@ -161,7 +178,10 @@ export function period(
   const [played, ordered, skipped, done] = [top("song:"), top("order:"), top("skip:"), top("done:")];
   const [later, recalled] = [top("later:"), top("recall:")];
   const [firstSkip, early, ended, stayed] = [top("firstSkip:"), top("firstEarly:"), top("firstEnd:"), top("stayed:")];
-  const songIds = new Set([played, ordered, skipped, later, recalled].flatMap((m) => [...m.keys()]));
+  const [lessonOrders, lessonSkips, firstLesson] = [top("lessonOrder:"), top("lessonSkip:"), top("firstLesson:")];
+  const songIds = new Set(
+    [played, ordered, skipped, later, recalled, lessonOrders, lessonSkips].flatMap((m) => [...m.keys()]),
+  );
   const ways = (kind: string) => ["open", "pair", "on", ...LISTENED.map(String)].map((x) => total(`way:${x}:${kind}`));
   // Показания «сейчас» к прошлым суткам не относятся
   const last = (key: string) => (past ? null : (pulse.now.get(key) ?? null));
@@ -189,6 +209,7 @@ export function period(
     refusedDemo: total("full:demo"),
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
     minutes: total("minutes"),
+    songDays: songDays(daily),
     songs: [...songIds].map((id) => ({
       name: name(id),
       played: played.get(id) ?? 0,
@@ -196,6 +217,8 @@ export function period(
       skipped: skipped.get(id) ?? 0,
       later: later.get(id) ?? 0,
       recalled: recalled.get(id) ?? 0,
+      lessonOrders: lessonOrders.get(id) ?? 0,
+      lessonSkips: lessonSkips.get(id) ?? 0,
     })),
     openings: down(top("first:")).map(([id, played]) => ({
       name: name(id),
@@ -204,6 +227,7 @@ export function period(
       early: early.get(id) ?? 0,
       ended: ended.get(id) ?? 0,
       stayed: stayed.get(id) ?? 0,
+      lessonSkips: firstLesson.get(id) ?? 0,
     })),
     broken: down(top("broken:")).map(([id, n]): Named => [name(id), n]),
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),

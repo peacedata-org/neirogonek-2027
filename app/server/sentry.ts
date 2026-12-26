@@ -71,6 +71,9 @@ export function keep(data: string, rooms: Rooms) {
     pulse.gauge("rooms", x.taken);
     pulse.gauge("evenings", x.rooms);
     pulse.gauge("remotes", x.remotes);
+    // Люди вместе с лендингом, для графика
+    pulse.gauge("now:all", x.people.all);
+    for (const [k, n] of Object.entries(x.people.from)) pulse.gauge(`now:${k}`, n);
   };
   setInterval(() => void look().catch(() => {}), 10_000).unref();
   setInterval(() => {

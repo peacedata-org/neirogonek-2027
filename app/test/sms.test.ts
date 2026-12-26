@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { expect, test } from "vite-plus/test";
 import type { Judge, Why } from "../server/moderator.ts";
-import { FRESH, ROUND, SmsChat } from "../server/sms.ts";
+import { FRESH, ROUND, SmsChat, STARS } from "../server/sms.ts";
 
 const fresh = () => `${mkdtempSync(`${tmpdir()}/sms-`)}/sms.json`;
 function chat(judge: Judge = async () => "ok", file = fresh()) {
@@ -143,4 +143,67 @@ test("хозяин убирает сообщение и выключает ст�
   expect(x.air()).toMatchObject({ on: false, list: [] });
   expect(await x.send("", "третье слово", "p3", "ip")).toMatchObject({ ok: false });
   expect((JSON.parse(readFileSync(file, "utf8")) as { on: boolean }).on).toBe(false);
+});
+
+test("звёздочка: не устаревает, не вытесняется, ушедшее возвращает", async () => {
+  const { x, clock, file } = chat();
+  await x.send("Лена", "вопрос всем", "p", "ip");
+  const { id } = x.air().list[0]!;
+  expect(x.star(id, true)).toBe(true);
+  for (let i = 0; i < ROUND + 5; i++) await x.send("", `привет номер ${i}`, `p${i}`, `ip${i}`);
+  expect(x.air().list).toHaveLength(ROUND);
+  expect(x.air().list[0]).toMatchObject({ text: "вопрос всем", star: true });
+  expect(x.report()).toMatchObject({ stars: 1, round: ROUND, air: { n: ROUND } });
+  clock.now += 30 * 24 * 3600_000;
+  const again = new SmsChat(
+    file,
+    async () => "ok",
+    () => clock.now,
+  );
+  expect(again.air().list.map((l) => l.text)).toEqual(["вопрос всем"]);
+  again.star(id, false);
+  expect(again.air().list).toEqual([]);
+  again.star(id, true);
+  expect(again.air().list).toHaveLength(1);
+  again.drop(id);
+  expect([again.air().list.length, again.report().stars, again.star(id, true)]).toEqual([0, 0, false]);
+});
+
+test("звёздочек не больше предела", async () => {
+  const { x } = chat();
+  for (let i = 0; i <= STARS; i++) await x.send("", `привет номер ${i}`, `p${i}`, `ip${i}`);
+  expect(
+    x
+      .air()
+      .list.map((l) => x.star(l.id, true))
+      .filter(Boolean),
+  ).toHaveLength(STARS);
+  expect(x.say("места для звёздочки нет")).toBe(true);
+  expect(x.air().list.at(-1)).toMatchObject({ boss: true });
+  expect(x.air().list.at(-1)!.star).toBeUndefined();
+});
+
+test("хозяина отличает метка, а не подпись", async () => {
+  const { x } = chat();
+  await x.send("Админ", "я тут главный", "p", "ip");
+  await x.send("Хозяин", "Где встречаете?", "p2", "ip");
+  expect(x.say("Где встречаете?")).toBe(true);
+  expect(x.say("где встречаете?")).toBe(false);
+  expect(x.say(" !? ")).toBe(false);
+  const [guest, , boss] = x.air().list;
+  expect(guest!.boss).toBeUndefined();
+  expect(boss).toMatchObject({ name: "Админ", boss: true, star: true });
+});
+
+test("порядок как писали, даже если модератор ответил не по порядку", async () => {
+  let slow = () => {};
+  const { x, clock } = chat((_, text) =>
+    text.includes("раньше") ? new Promise((ok) => (slow = () => ok("ok"))) : Promise.resolve("ok"),
+  );
+  const first = x.send("", "написали раньше", "p1", "ip");
+  clock.now += 1000;
+  await x.send("", "написали позже", "p2", "ip");
+  slow();
+  await first;
+  expect(x.air().list.map((l) => l.text)).toEqual(["написали раньше", "написали позже"]);
 });

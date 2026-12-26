@@ -23,8 +23,9 @@ const REACH = 130;
 const OVER = 40;
 const UNDER = 44;
 
-/** Кнопки с нарисованной снежной шапкой: .key::before в hello.css */
-const CAPPED = ".key, .btn";
+/** На переключателе одна шапка на все режимы, у меню — на каждой кнопке своя. */
+const MENU = ".hats a, .ways";
+const CAPPED = `.key, .btn, ${MENU}`;
 /** Во сколько раз холст плотнее точек страницы */
 const FINE = 2;
 let cover: HTMLImageElement | undefined;
@@ -201,9 +202,10 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
     if (speed > 1.5)
       for (const on of document.querySelectorAll<HTMLElement>(CAPPED)) {
         const box = on.getBoundingClientRect();
+        if (!box.width || pointer.x < box.left - 8 || pointer.x > box.right + 8) continue;
         const k = box.width / on.offsetWidth || 1;
-        if (pointer.y < box.top - 20 * k || pointer.y > box.top + 18 * k) continue;
-        if (pointer.x < box.left - 8 || pointer.x > box.right + 8) continue;
+        // По меню обычно проводят на уровне надписей, чуть ниже самого снега.
+        if (pointer.y < box.top - 20 * k || pointer.y > (on.matches(MENU) ? box.bottom : box.top + 18 * k)) continue;
         const own = caps.get(on) ?? cap(on);
         if (!own) continue;
         caps.set(on, own);
@@ -277,9 +279,7 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
       const before = f.y;
       f.x += f.vx + Math.sin(f.way) * 0.35;
       f.y += f.vy + 0.35 + f.r * 0.24;
-      if (f.x < -8) f.x = w + 6;
-      else if (f.x > w + 8) f.x = -6;
-      let gone = f.y > h + 8;
+      let gone = f.y > h + 8 || f.x < -8 || f.x > w + 8;
       heaps.forEach((heap, n) => {
         const box = boxes[n]!;
         const k = box.width / heap.on.offsetWidth || 1;

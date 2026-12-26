@@ -1,7 +1,8 @@
 /** Страница хозяина. Нет ADMIN_KEY в окружении: страницы нет. Отдаёт только числа: войти отсюда в чужой вечер нельзя. */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Server, ServerWebSocket } from "bun";
-import type { AdminData } from "../shared.ts";
+import type { AdminData, AdminTrack, Song } from "../shared.ts";
+import { FIRST, LATER_ARTISTS } from "./first.ts";
 import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
 import { Homes, signs } from "./health.ts";
@@ -9,7 +10,8 @@ import { journal } from "./journal.ts";
 import { Limit, STUDIO } from "./limits.ts";
 import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
-import { type Period, period, spanOf } from "./period.ts";
+import { online } from "./online.ts";
+import { type Period, period, songDays, spanOf } from "./period.ts";
 import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
@@ -62,7 +64,7 @@ type World = {
   models: ReturnType<typeof crew>;
   sms: SmsChat;
   /** Подписи песен */
-  songs: { id: string; artist: string; title: string }[];
+  songs: Song[];
   page: string;
   started: number;
   crashed: boolean;
@@ -118,6 +120,31 @@ export class Admin {
     if (req.method !== "GET") return answer(405);
     if (!valid(key, cookieOf(req))) return answer(401);
     if (path === "/admin/data") return Response.json(await this.data(url.searchParams.get("span")), { headers: HEAD });
+    if (path === "/admin/music") {
+      // Тяжёлый каталог нужен только при открытии списка. Не возим его в ежесекундных обновлениях.
+      const id = url.searchParams.get("track");
+      if (id === null) {
+        const catalog = this.world.songs.map(({ id, artist, title, adult, clip }): AdminTrack => ({
+          id,
+          artist,
+          title,
+          adult: !!adult,
+          cover: adult ? "" : clip,
+          first: FIRST.includes(id),
+          delayed: LATER_ARTISTS.has(artist),
+        }));
+        return Response.json(catalog, { headers: HEAD });
+      }
+      if (id !== "link" && !this.names.has(id)) return answer(404);
+      const { from, to } = spanOf(url.searchParams.get("span"), Date.now());
+      const rows = pulse.read(SPAN.day, from, ["song:" + id, "skip:" + id, "lessonSkip:" + id], to);
+      return Response.json(songDays(rows, id), { headers: HEAD });
+    }
+    if (path === "/admin/online") {
+      const [step, since] = ["step", "since"].map((x) => Number(url.searchParams.get(x)) || 0) as [number, number];
+      const list = online(pulse, step, since, Date.now());
+      return list ? Response.json(list, { headers: HEAD }) : answer(400);
+    }
     if (path === "/admin/journal") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 100);
       return Response.json(journal.list({ q, level: url.searchParams.get("level") ?? "" }), { headers: HEAD });
@@ -149,13 +176,17 @@ export class Admin {
     }
   }
 
-  /** Убрать сообщение с экранов или выключить СМС-чат целиком */
+  /** Убрать сообщение с экранов, отметить звёздочкой, написать самому или выключить СМС-чат целиком */
   private async sms(req: Request) {
-    const x = (await req.json().catch(() => null)) as { drop?: unknown; on?: unknown } | null;
-    if (typeof x?.drop === "string") this.world.sms.drop(x.drop);
-    else if (typeof x?.on === "boolean") this.world.sms.turn(x.on);
-    else return new Response(null, { status: 400, headers: HEAD });
-    return new Response(null, { status: 204, headers: HEAD });
+    const x = (await req.json().catch(() => null)) as Record<"drop" | "star" | "keep" | "say" | "on", unknown> | null;
+    const { sms } = this.world;
+    const answer = (status: number) => new Response(null, { status, headers: HEAD });
+    if (typeof x?.say === "string") return answer(sms.say(x.say) ? 204 : 409);
+    if (typeof x?.star === "string") return answer(sms.star(x.star, x.keep === true) ? 204 : 409);
+    if (typeof x?.drop === "string") sms.drop(x.drop);
+    else if (typeof x?.on === "boolean") sms.turn(x.on);
+    else return answer(400);
+    return answer(204);
   }
 
   // Живая связь: раз в секунду страница получает только то, что изменилось

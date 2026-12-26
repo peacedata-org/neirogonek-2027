@@ -89,12 +89,14 @@ export class Shelves implements Store, Shelf, LinkShelf {
       )
       .get(id);
   }
-  read(span: Span, from: number, prefix = "", to = Number.MAX_SAFE_INTEGER) {
+  read(span: Span, from: number, prefix: string | string[] = "", to = Number.MAX_SAFE_INTEGER) {
+    const starts = [prefix].flat();
+    const names = starts.map(() => "name >= ? AND name < ?").join(" OR ");
     return this.db
-      .query<Row, [number, number, number, string, string]>(
-        "SELECT * FROM pulse_cells WHERE span = ? AND at >= ? AND at < ? AND name >= ? AND name < ? ORDER BY at",
+      .query<Row, [number, number, number, ...string[]]>(
+        `SELECT * FROM pulse_cells WHERE span = ? AND at >= ? AND at < ? AND (${names}) ORDER BY at`,
       )
-      .all(span, from, to, prefix, `${prefix}\u{10ffff}`);
+      .all(span, from, to, ...starts.flatMap((x) => [x, `${x}\u{10ffff}`]));
   }
   first(prefix = "") {
     return (

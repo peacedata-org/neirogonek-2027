@@ -13,7 +13,7 @@ function place(e: Element) {
 export function grow(change: () => void) {
   const hero = document.querySelector<HTMLElement>(".hero")!;
   const stage = document.querySelector<HTMLElement>(".stage")!;
-  const texts = [...all(".pitch > p, .toys, .rope")].map((e) => ({
+  const texts = [...all(".pitch h1, .pitch > p, .toys, .rope")].map((e) => ({
     e: e as HTMLElement,
     at: place(e),
   }));
@@ -22,7 +22,7 @@ export function grow(change: () => void) {
     at: place(document.querySelector(".hero .logo")!),
   };
   // Эти остаются на странице и просто переезжают
-  const stay = [...all(".bar > :not(.garland), .bar .key:not(.ways)")].map((e) => ({ e, at: place(e) }));
+  const stay = [...all(".bar > :not(.garland), .hats a")].map((e) => ({ e, at: place(e) }));
   const was = place(stage);
   // Надписи в новой раскладке скрыты, поэтому уезжают их копии
   const ghosts = [logo, ...texts].map(({ e, at }) => {

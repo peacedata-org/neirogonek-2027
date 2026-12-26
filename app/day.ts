@@ -3,6 +3,10 @@ export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 const SHIFT = -3 * HOUR;
+/** Сколько живут минуты, часы и сутки в базе */
+export const LIVES = { minute: 2 * DAY, hour: 40 * DAY, day: 400 * DAY } as const;
+/** То же для деления графика. Деления мельче часа собираем из минут */
+export const lives = (step: number) => (step < HOUR ? LIVES.minute : step < DAY ? LIVES.hour : LIVES.day);
 /** Когда начались сутки, в которые попало это время */
 export const dayOf = (at: number) => Math.floor((at + SHIFT) / DAY) * DAY - SHIFT;
 /** Имя суток это дата, когда они начались: «2026-12-24» */

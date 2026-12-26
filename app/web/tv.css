@@ -867,6 +867,15 @@ body {
 #sms b {
   color: #d9bd7c;
 }
+/* Пишет хозяин. Плашку подписью не подделать */
+#sms .boss {
+  display: inline-block;
+  margin-right: 0.6rem;
+  padding: 0 0.7rem;
+  color: #fff;
+  background: #c9263a;
+  border-radius: 0.6rem;
+}
 /* Внизу пошли слова песни: приподнимаемся над ними */
 .sung #now {
   transform: translateY(-9.5rem);

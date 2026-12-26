@@ -7,7 +7,7 @@ import { Homes, signs, type Vitals } from "../server/health.ts";
 import { clean, Journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
-import { census, Watch } from "../server/watch.ts";
+import { census, type Glance, Watch } from "../server/watch.ts";
 import type { Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { nice } from "../web/chart.ts";
@@ -29,8 +29,10 @@ function shelf() {
       for (const m of list) marks.set(m.id, { ...m });
     },
     mark: (id: string) => marks.get(id) ?? null,
-    read: (span: number, from: number, prefix = "", to = Infinity) =>
-      rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
+    read: (span: number, from: number, prefix: string | string[] = "", to = Infinity) =>
+      rows.filter(
+        (r) => r.span === span && r.at >= from && r.at < to && [prefix].flat().some((x) => r.name.startsWith(x)),
+      ),
     first: (prefix = "") =>
       rows
         .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
@@ -187,10 +189,34 @@ describe("наблюдатель за эфиром", () => {
     w.did({ a: "later", x: next });
     w.did({ a: "recall", x: next });
     show.report({ n: show.s.n, ended: true });
-    w.see(show, true);
+    w.see(show, "ended");
     expect([got(`firstEnd:${first}`), got(`skip:${first}`), got(`later:${next}`), got(`recall:${next}`)]).toEqual([
       1, 0, 1, 1,
     ]);
+  });
+
+  it("учебный заказ и смена первой песни не портят статистику выбора", () => {
+    const show = new Show(
+      SONGS.map((s) => ({ ...s, id: "tutorial-" + s.id })),
+      TILES,
+    );
+    const w = new Watch("учебный-вечер", false);
+    w.see(show);
+    show.do({ a: "ok" });
+    w.see(show);
+    const first = show.cur.id;
+    const next = show.s.order[4]!;
+    const order = { a: "add", x: next, lesson: true };
+    show.do(order);
+    w.did(order);
+    w.see(show, "lesson");
+    show.do({ a: "next" });
+    w.see(show, "lesson");
+    expect([got(`order:${next}`), got(`skip:${first}`), got(`firstSkip:${first}`)]).toEqual([0, 0, 0]);
+    expect([got(`lessonOrder:${next}`), got(`lessonSkip:${first}`), got(`firstLesson:${first}`)]).toEqual([1, 1, 1]);
+    show.do({ a: "next" });
+    w.see(show);
+    expect(got(`skip:${next}`)).toBe(1);
   });
 
   it("проба на лендинге и «Особый момент» в счёт не идут", () => {
@@ -223,12 +249,14 @@ describe("наблюдатель за эфиром", () => {
   });
 
   it("перепись сходится: вечера и пробы это занятые места, занятия это вечера", () => {
+    /** За всеми экранами и пультами люди */
+    const look = (x: Omit<Glance, "people">): Glance => ({ ...x, people: { screens: x.screens, remotes: x.remotes } });
     const x = census([
-      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: 2, heard: true },
-      { demo: false, doing: "wait", screens: ["phone"], remotes: 0, heard: false },
-      { demo: false, doing: "pause", screens: [], remotes: 1, heard: false },
-      { demo: false, doing: "wait", screens: [], remotes: 0, heard: false },
-      { demo: true, doing: "clip", screens: ["pc"], remotes: 1, heard: true },
+      look({ demo: false, doing: "clip", screens: ["tv", "pc"], remotes: ["phone", "phone"], heard: true }),
+      look({ demo: false, doing: "wait", screens: ["phone"], remotes: [], heard: false }),
+      look({ demo: false, doing: "pause", screens: [], remotes: ["pc"], heard: false }),
+      look({ demo: false, doing: "wait", screens: [], remotes: [], heard: false }),
+      look({ demo: true, doing: "clip", screens: ["pc"], remotes: ["phone"], heard: true }),
     ]);
     expect(x).toEqual({
       taken: 5,
@@ -239,8 +267,22 @@ describe("наблюдатель за эфиром", () => {
       phone: 1,
       remotes: 3,
       doing: { clip: 1, wait: 1, off: 2 },
+      people: {
+        all: 8,
+        from: { hello: 1, air: 3, pult: 4 },
+        kinds: { tv: 1, pc: 3, phone: 4 },
+        doing: { clip: 3, wait: 1, pult: 4 },
+      },
     });
-    expect(Object.values(x.doing).reduce((a, b) => a + b)).toBe(x.rooms);
+    const add = (parts: Record<string, number>) => Object.values(parts).reduce((a, b) => a + b, 0);
+    expect(add(x.doing)).toBe(x.rooms);
+    for (const parts of [x.people.from, x.people.kinds, x.people.doing]) expect(add(parts)).toBe(x.people.all);
+    expect(census([]).people).toEqual({
+      all: 0,
+      from: { hello: 0, air: 0, pult: 0 },
+      kinds: { tv: 0, pc: 0, phone: 0 },
+      doing: {},
+    });
   });
 });
 

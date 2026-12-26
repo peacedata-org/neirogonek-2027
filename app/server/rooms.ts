@@ -50,6 +50,7 @@ import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
+import { readers } from "./readers.ts";
 import { census, type Glance, Watch } from "./watch.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
@@ -70,6 +71,10 @@ export type Client = {
   kind: Kind;
   /** Страница /m: эфир и пульт в одном телефоне */
   solo?: boolean;
+  /** Пульт, нарисованный на лендинге рядом с пробой: это тот же человек */
+  inside?: boolean;
+  /** Экран пробы на лендинге, который сам говорит «я здесь» (readers.ts). Страница, открытая до обновления, этого не умеет */
+  told?: boolean;
   /** Страницу открыла программа */
   robot?: boolean;
   /** Метка ссылки и сколько секунд назад по ней пришли */
@@ -250,14 +255,19 @@ export class Rooms {
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
+    /** Комнаты, где экран посчитан */
+    const shown = new Set<string>();
     const all = await Promise.all(
       [...this.rooms].map(async ([id, x]) => {
         const room = await x.catch(() => null);
         const door = this.doors.get(id);
-        return room && door && holds({ ...door, on: room.lit }) ? [room.glance()] : [];
+        if (!room || !door || !holds({ ...door, on: room.lit })) return [];
+        const look = room.glance();
+        if (look.people.screens.length) shown.add(id);
+        return [look];
       }),
     );
-    return census(all.flat());
+    return census(all.flat(), readers.kinds(shown));
   }
   /** Раз в минуту: кто слушал эфир */
   async minute() {
@@ -402,11 +412,18 @@ class Room {
   glance(): Glance {
     const { on, mode, paused } = this.show.s;
     const all = [...this.clients].map((c) => c.data);
-    const screens = all.filter((c) => c.tv).map((c) => c.kind);
+    const { demo } = this.known;
+    const tvs = all.filter((c) => c.tv);
     const doing = !on ? "wait" : paused ? "pause" : mode;
-    // На /m пульт в том же телефоне, что и эфир: вторым устройством его не считаем
-    const remotes = all.filter((c) => !c.tv && !c.solo).length;
-    return { demo: this.known.demo, doing, screens, remotes, heard: on && !paused };
+    // На /m и на лендинге пульт там же, где эфир: вторым устройством его не считаем
+    const pults = all.filter((c) => !c.tv && !c.solo && !c.inside);
+    const kinds = (list: Client[]) => list.map((c) => c.kind);
+    // Программа не человек. Экран пробы, которую не нажали, тоже: лендинг сам скажет, смотрят на него или свернули
+    const people = {
+      screens: kinds(tvs.filter((c) => !c.robot && !(demo && !on && c.told))),
+      remotes: kinds(pults.filter((c) => !c.robot)),
+    };
+    return { demo, doing, screens: kinds(tvs), remotes: kinds(pults), people, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */
   minute() {
@@ -474,7 +491,7 @@ class Room {
       const wasOn = this.show.s.on;
       if (!command || !this.show.do(command)) return;
       this.watch.did(command);
-      this.publish();
+      this.publish(undefined, command.lesson === true ? "lesson" : undefined);
       void this.compose();
       this.rehearse();
       if (!wasOn) void this.introduce();
@@ -502,7 +519,7 @@ class Room {
           if (news) this.parts.news.aired(news, hhmm(this.show.zone));
           for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
         }
-        this.publish(undefined, m.tv.ended);
+        this.publish(undefined, m.tv.ended ? "ended" : undefined);
       } else {
         this.progress();
         void this.prepare();
@@ -673,6 +690,9 @@ class Room {
   private async texted(ws: Socket, { name, text }: { name: unknown; text: unknown }) {
     const answer = await this.sms.send(name, text, ws.data.me, ws.data.ip);
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(answer satisfies FromServer));
+    if (!answer.id) return;
+    const mine = JSON.stringify({ type: "mine", id: answer.id } satisfies FromServer);
+    for (const c of this.clients) if (c.data.tv) c.send(mine);
   }
 
   /** Клип по ссылке: показываем на пульте, как идут дела, и ставим в очередь. */
@@ -971,8 +991,8 @@ class Room {
   private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
 
   /** only: код телефона, если новость касается только его */
-  private publish(only?: string, ended = false) {
-    this.watch.see(this.show, ended);
+  private publish(only?: string, cause?: "ended" | "lesson") {
+    this.watch.see(this.show, cause);
     this.arm();
     if (!only) this.to = "all";
     else if (this.to !== "all") this.to.add(only);

@@ -118,7 +118,13 @@ const STARTS = ["tile", "own", "guide"];
 function act(a: string, x?: string | number) {
   navigator.vibrate?.(12);
   if (STARTS.includes(a)) wished = Date.now();
-  if (!post({ do: { a, x } })) lost();
+  // Отмечаем только те действия, к которым сейчас ведёт рука урока.
+  const lesson =
+    !!tour.length &&
+    !legend &&
+    (((a === "add" || a === "playNow") && aim?.matches("#list .row button")) ||
+      (a === "right" && aim?.matches(".pad [data-a=right]")));
+  if (!post({ do: { a, x, lesson: lesson || undefined } })) lost();
 }
 
 for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);
@@ -1339,7 +1345,7 @@ async function start() {
     ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
   post = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? "&demo" : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново
@@ -1348,7 +1354,7 @@ async function start() {
       if (m.type === "state") return show(m);
       if (m.type === "help") return aid.show(m);
       if (m.type === "sent") return answered(m);
-      if (m.type === "sms") return;
+      if (m.type === "sms" || m.type === "mine") return;
       if (m.type === "full" || S?.n !== m.n) return;
       Object.assign(S, { pos: m.pos, dur: m.dur });
       heard = performance.now();

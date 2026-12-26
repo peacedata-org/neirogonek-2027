@@ -174,9 +174,12 @@ export type Progress = { type: "progress"; n: number; pos: number; dur: number }
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
 /** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
-export type Sms = { type: "sms"; on: boolean; list: { id: string; name: string; text: string }[] };
-/** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке */
-export type SmsLine = Sms["list"][number] & { at: number; note: string; times?: number };
+export type Sms = { type: "sms"; on: boolean; list: SmsNote[] };
+/** star: хозяин отметил звёздочкой, не устаревает. boss: написал сам хозяин, подделать нельзя */
+type SmsNote = { id: string; name: string; text: string; star?: true; boss?: true };
+/** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке.
+ *  can: можно ли отметить звёздочкой */
+export type SmsLine = SmsNote & { at: number; note: string; times?: number; can?: boolean };
 /** Окно хозяина: сколько всего сообщений и последние строки */
 type SmsBox = { n: number; list: SmsLine[] };
 /** Подсказка к ответу Аркадия о самом приложении. Приходит только тому телефону, с которого спросили */
@@ -187,14 +190,16 @@ export type FromServer =
   | Progress
   | Sms
   /** Ответ модератора. refused: не прошло, say: причина */
-  | { type: "sent"; ok: boolean; say: string; refused?: boolean }
+  | { type: "sent"; ok: boolean; say: string; refused?: boolean; id?: string }
+  /** Телевизору: это сообщение написали в этой комнате, его показываем раньше чужих */
+  | { type: "mine"; id: string }
   /** now: время сервера, по нему телевизор поправляет свои часы */
   | { type: "ping"; now: number }
   | { type: "gone" }
   | { type: "full" }
   | { type: "move"; room: string };
 
-export type Command = { a: string; x?: string | number };
+export type Command = { a: string; x?: string | number; lesson?: boolean };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
 export type Report = {
@@ -241,8 +246,19 @@ export type Named = [name: string, n: number];
 type Service = { ok: number; bad: number; ms: number | null; streak: number };
 /** Среднее и пик */
 type Range = [mean: number, max: number] | null;
+/** Деление графика «Сколько людей»: начало, разом всего, на лендинге, в эфире, с пультом, и сколько пришло */
+export type Moment = [
+  at: number,
+  all: number | null,
+  hello: number | null,
+  air: number | null,
+  pult: number | null,
+  came: number,
+];
 /** Числа одной метки: переходы, открыли эфир, включили, подключили телефон. days: то же по суткам, начала суток в links.starts */
 export type TagLine = { tag: string; sum: number[]; days: number[][] };
+export type AdminTrack = Brief & { cover: string; adult: boolean; first: boolean; delayed: boolean };
+export type SongDay = { at: number; played: number; skipped: number; lessonSkips: number };
 /** Всё, что видит хозяин на /admin. Только числа: ни комнат, ни гостей */
 export type AdminData = {
   now: number;
@@ -260,6 +276,13 @@ export type AdminData = {
     phone: number;
     remotes: number;
     doing: Record<string, number>;
+    /** Все, кто сейчас с нами, вместе с лендингом. Откуда, с чего и что делают: каждое в сумме даёт all */
+    people: {
+      all: number;
+      from: { hello: number; air: number; pult: number };
+      kinds: Record<"tv" | "pc" | "phone", number>;
+      doing: Record<string, number>;
+    };
   };
   limit: number;
   /** За какой срок всё, что ниже. То, что творится прямо сейчас, от него не зависит */
@@ -317,8 +340,26 @@ export type AdminData = {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
   ways: Record<"tv" | "pc" | "phone", number[]>;
   minutes: number;
-  songs: { name: string; played: number; ordered: number; skipped: number; later: number; recalled: number }[];
-  openings: { name: string; played: number; skipped: number; early: number; ended: number; stayed: number }[];
+  songDays: SongDay[];
+  songs: {
+    name: string;
+    played: number;
+    ordered: number;
+    skipped: number;
+    later: number;
+    recalled: number;
+    lessonOrders: number;
+    lessonSkips: number;
+  }[];
+  openings: {
+    name: string;
+    played: number;
+    skipped: number;
+    early: number;
+    ended: number;
+    stayed: number;
+    lessonSkips: number;
+  }[];
   broken: Named[];
   games: { id: string; n: number; done: number }[];
   tour: Named[];
@@ -356,7 +397,17 @@ export type AdminData = {
   voice: Service & { queue: number };
   brain: Service & { awake: boolean; models: (Service & { name: string; roles: ("main" | "spare" | "sms")[] })[] };
   /** Что в СМС-чате сейчас, что уже ушло и что не прошло. till: сколько сообщение живёт на экранах, мс */
-  sms: { on: boolean; till: number; air: SmsBox; gone: SmsBox; refused: SmsBox };
+  sms: {
+    on: boolean;
+    till: number;
+    /** Сколько сообщений помнит экран, сколько отмечено звёздочкой и сколько можно */
+    round: number;
+    stars: number;
+    most: number;
+    air: SmsBox;
+    gone: SmsBox;
+    refused: SmsBox;
+  };
   clip: Service & { queue: number; why: Named[] };
   /** Когда числа последний раз ушли в базу */
   saved: number;

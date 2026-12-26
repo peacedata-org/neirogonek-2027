@@ -218,6 +218,7 @@ header h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px 24px;
 }
+.cut h3,
 .sum h3 {
   color: var(--dim);
   font-size: 14px;
@@ -229,6 +230,74 @@ header h1 {
   font-size: 38px;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+}
+/* Заголовок с числом стоит на одной строке с соседними */
+.seats {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.seats .parts {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.seats h3,
+.seats > b {
+  display: inline;
+  margin-right: 6px;
+  font-size: 14px;
+  line-height: inherit;
+}
+#online {
+  position: relative;
+}
+#steps {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+#steps button {
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+#steps [aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+}
+#online-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-height: 20px;
+  margin-bottom: 6px;
+  color: var(--dim);
+  font-size: 14px;
+}
+#online-legend b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#online-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+#online-plot {
+  height: 320px;
+}
+/* Строка из лицензии графика, убирать нельзя */
+#online > small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+#online > small a {
+  color: inherit;
 }
 .parts li {
   display: flex;
@@ -588,64 +657,6 @@ summary::before,
 .part > .rows,
 .part > .none {
   padding: 4px 0 18px;
-}
-#openings:not(:empty) {
-  margin-bottom: 12px;
-}
-#openings h3,
-#catalog summary {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 700;
-}
-#catalog summary {
-  border-top: 1px solid var(--line);
-}
-#catalog:not([open]) > :not(summary) {
-  display: none;
-}
-#song-count {
-  margin-left: auto;
-}
-.song-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.song-tools > * {
-  min-width: 0;
-  flex: auto;
-}
-.song-tools input {
-  flex-basis: 100%;
-}
-.track {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.track dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 6px 0 0;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.track dt {
-  font-size: 13px;
-  color: var(--dim);
-}
-.track dd {
-  margin: 0;
-  font-weight: 600;
-}
-.track .stayed dd {
-  color: var(--good);
-}
-#song-more {
-  width: 100%;
-  margin-top: 10px;
 }
 /* Те же числа для чтения вслух, глазам хватает подсказки на графике */
 .aloud {
@@ -1208,8 +1219,16 @@ em {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   #now {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 28px 48px;
+    grid-template-columns: 180px repeat(4, minmax(0, 1fr));
+    gap: 28px 40px;
+  }
+  #steps {
+    position: absolute;
+    top: 11px;
+    right: 14px;
+  }
+  #online-plot {
+    height: 380px;
   }
   #guests-sum {
     grid-template-columns: 180px repeat(3, minmax(0, 1fr));
@@ -1417,16 +1436,60 @@ em {
   gap: 6px;
 }
 .talk.air li {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   padding: 7px 4px 7px 12px;
   border: 0;
   border-radius: 4px 14px 14px 14px;
   background: var(--card);
 }
-.talk.air li button {
-  grid-area: 1 / 3 / 3;
+.talk.air li .quiet {
+  grid-area: 1 / 4 / 3;
   align-self: center;
   padding: 0 10px;
+}
+.talk.gone li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.talk li button.star {
+  grid-area: 1 / 3 / 3;
+  align-self: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 22px;
+}
+.talk li .star[aria-pressed="true"] {
+  color: var(--warn);
+}
+.talk li .star:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.talk .count {
+  padding: 10px 14px 0;
+  font-size: 14px;
+}
+.talk li .boss {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #c9263a;
+  color: #fff;
+}
+#word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 14px;
+}
+#word p {
+  grid-column: 1 / 3;
+  color: var(--dim);
+  font-size: 14px;
+}
+#word p:empty {
+  display: none;
 }
 .talk.air small {
   color: var(--good);

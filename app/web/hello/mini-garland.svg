@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="22">
+  <svg viewBox="0 0 195 22" preserveAspectRatio="none">
+    <path fill="none" stroke="#031943" stroke-width="1.8" stroke-linejoin="round" d="M0 1q48.75 14 97.5 0q48.75 14 97.5 0"/>
+  </svg>
+  <defs>
+    <g id="lamp">
+      <rect x="-1.6" y="-.6" width="3.2" height="3.6" rx=".2" fill="#c69f55"/>
+      <path d="M0 2.5Q6 7 0 14Q-6 7 0 2.5Z"/>
+      <path fill="none" stroke="#fff8cf" stroke-width=".8" stroke-linecap="round" d="M-1 6Q-2 7-1 9"/>
+    </g>
+  </defs>
+  <use xlink:href="#lamp" x="6.25%" y="4.06" fill="#ffd05b"/>
+  <use xlink:href="#lamp" x="18.75%" y="7.56" fill="#ff645f"/>
+  <use xlink:href="#lamp" x="31.25%" y="7.56" fill="#7dccff"/>
+  <use xlink:href="#lamp" x="43.75%" y="4.06" fill="#98df74"/>
+  <use xlink:href="#lamp" x="56.25%" y="4.06" fill="#ff9c4a"/>
+  <use xlink:href="#lamp" x="68.75%" y="7.56" fill="#9ac8ff"/>
+  <use xlink:href="#lamp" x="81.25%" y="7.56" fill="#ff6969"/>
+  <use xlink:href="#lamp" x="93.75%" y="4.06" fill="#ffd05b"/>
+</svg>

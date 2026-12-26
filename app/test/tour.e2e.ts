@@ -68,7 +68,7 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
 /** Сколько шагов обещает карточка */
 const card = (at: Page | Frame) => at.locator("#lesson strong").innerText();
 /** Телевизор и телефоны к нему */
-async function evening() {
+async function evening(steps?: string[]) {
   const tv = await browser.newPage({ viewport: { width: 960, height: 540 } });
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
@@ -77,6 +77,14 @@ async function evening() {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
     if (taught) await context.addInitScript(() => localStorage.setItem("taught", "1"));
     const page = await context.newPage();
+    if (steps)
+      page.on("websocket", (ws) =>
+        ws.on("framesent", ({ payload }) => {
+          if (!String(payload).startsWith("{")) return;
+          const cmd = (JSON.parse(String(payload)) as { do?: { a: string; lesson?: boolean } }).do;
+          if (cmd?.lesson) steps.push(cmd.a);
+        }),
+      );
     page.setDefaultTimeout(8000);
     page.on("pageerror", (e) => check(e.message, false));
     await page.goto(link);
@@ -98,10 +106,15 @@ async function whole() {
   check(`полный: пройдены все кнопки (${path.length})`, path.length >= 31);
 }
 async function home() {
-  const phone = await evening();
+  const steps: string[] = [];
+  const phone = await evening(steps);
   const first = await phone();
   check("на первом телефоне семь шагов", (await card(first)) === "Шаг 1 из 7");
   const path = await walk(first, first, "phone");
+  check(
+    "только заказ и смена по подсказке отмечены как учебные",
+    steps.includes("add") && steps.includes("right") && steps.every((x) => x === "add" || x === "right"),
+  );
   if (process.env.STEPS) console.log(path.join("\n"));
   check(`пульт: дошли до конца (${path.length})`, path.at(-1)!.startsWith("Все зашли"));
   const said = path.findIndex((x) => x.includes("«Сказать»"));
