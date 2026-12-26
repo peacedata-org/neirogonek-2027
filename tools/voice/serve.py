@@ -109,7 +109,10 @@ def missed(text, heard):
     # Границы слов не важны: «Нейрогонёк» распознаётся как «не роганек»
     near = lambda x: x in b or any(difflib.SequenceMatcher(None, x, b[i:i + len(x)]).ratio() > 0.7 for i in range(max(1, len(b) - len(x) + 1)))
     extra = max(0, len(re.findall(r"\w+", heard)) - len(re.findall(r"\w+", text)) - max(2, len(re.findall(r"[A-Za-z]+", text)) // 2))
-    return (sum(not near(x) for x in a) + extra) / len(a)
+    # Русскую подсказку оно может узнать и записать по-своему: «Фифти Сент» как 50 Cent
+    foreign = lambda t: len(re.findall(r"[A-Za-z]+|\d+", t))
+    lost = max(0, sum(not near(x) for x in a) - max(0, foreign(heard) - foreign(text)))
+    return (lost + extra) / len(a)
 
 
 def hear(x):
