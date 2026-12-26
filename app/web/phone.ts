@@ -1,5 +1,6 @@
 /** Весь вечер на одном телефоне: сверху эфир, под ним тот же пульт.
  *  Эфир это обычная страница телевизора в рамке, поэтому логика у них одна. Здесь только то, чего нет у пульта от телевизора. */
+import { saveRoom } from "./storage.ts";
 import "./phone.css";
 import qrcode from "qrcode-generator";
 import type { View } from "../shared.ts";
@@ -354,7 +355,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     /** Сколько места сверху занимает кадр */
     tall: () => (lying.matches ? 0 : air.offsetHeight),
     show(p: View, old: View | null) {
-      if (p.on) localStorage.setItem("solo", room);
+      if (p.on) saveRoom("solo", room);
       has.hidden = p.on;
       joined.hidden = kept || p.tvs < 2;
       if (p.tvs < 2) kept = false;

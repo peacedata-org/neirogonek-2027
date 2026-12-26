@@ -1,3 +1,4 @@
+import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
@@ -44,18 +45,20 @@ let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
 const coming = solo ? lazy(() => import("./phone.ts"), true) : null;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
-const before = trial || solo ? [] : [localStorage.getItem("solo"), localStorage.getItem("remote")];
-if (given && !trial && !solo) localStorage.setItem("remote", given);
+const before = trial || solo ? [] : [stored("solo"), stored("remote")];
 /** Код комнаты уходит из адреса. У телефона на пробе остаётся: обновил страницу и вернулся туда же */
 const clean = () => history.replaceState(null, "", solo ? "/m" : "/remote");
-if (demo || !trial) clean();
 /** Свой вечер телефон запоминает, только когда эфир начался */
 const own = () =>
-  localStorage.getItem("solo") ??
+  takeRoom("solo") ??
+  stored("solo") ??
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))))
     .replaceAll("+", "-")
     .replaceAll("/", "_");
-const room = solo ? own() : given || (localStorage.getItem("remote") ?? "");
+const room = solo ? own() : given || (takeRoom("remote") ?? stored("remote") ?? "");
+
+if (demo || (!trial && (location.hash || location.search))) clean();
+if (given && !trial && !solo) saveRoom("remote", given);
 
 const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
 const put = (id: string, k: number, text: string) => ($(id).children[k]!.textContent = text);
@@ -478,10 +481,10 @@ function drawOwn(own: Own[], asked: Asked[]) {
 // Передачи: каждая часть рисует себя сама
 
 /** По этому коду сервер узнаёт телефон, чтобы не показать чужую тайную миссию */
-let me = localStorage.getItem("me") ?? "";
+let me = stored("me") ?? "";
 if (!me) {
   me = crypto.getRandomValues(new Uint8Array(8)).reduce((t, x) => t + x.toString(16).padStart(2, "0"), "");
-  localStorage.setItem("me", me);
+  save("me", me);
 }
 const part = (name: PartName, mount: typeof mountNews) => {
   const draw = mount($(name), (data) => {
@@ -1001,8 +1004,8 @@ function show(p: View) {
   }
   phone?.show(p, old);
   // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия
-  if (!old && sessionStorage.getItem("moved")) {
-    sessionStorage.removeItem("moved");
+  if (!old && stored("moved", "sessionStorage")) {
+    save("moved", null, "sessionStorage");
     if (p.on && p.paused) act("play");
   }
 }
@@ -1018,12 +1021,13 @@ let bye = 0;
 let quick = false;
 /** Вкладка, о которой сейчас подсказка */
 let tip = "";
+const shownTips = new Set<string>();
 function tipFor(page: string) {
   const key = `tip-${page}`;
   // «Мы едим» и «На ТВ» на телефоне без телевизора называются иначе
   const fits = NOTES[page] && !tour.length && !legend && S?.on && !(solo && page === "screen");
-  tip = fits && !localStorage.getItem(key) ? page : "";
-  if (tip) localStorage.setItem(key, "1");
+  tip = fits && !shownTips.has(page) && !stored(key) ? page : "";
+  if (tip && !save(key, "1")) shownTips.add(page);
   lesson();
 }
 function startTour(list = TOUR, whole = true) {
@@ -1043,7 +1047,7 @@ function startTour(list = TOUR, whole = true) {
 function endTour(text = "") {
   tour = [];
   bye = text ? Date.now() + 5000 : 0;
-  localStorage.setItem("taught", "1");
+  save("taught", "1");
   if (!demo) tourEnd(!!text);
   if (text) hint("Готово", [], -1, text);
   lesson();
@@ -1183,7 +1187,7 @@ function teach(p: View, old: View | null) {
   // Первый телефон вечера проходит все семь шагов, гость посреди эфира только то, что не мешает остальным
   // Эфир на самом телефоне: пульт виден весь сразу, туториал ждёт в «Ещё»
   // Вернулись в начатый эфир лендинга: эти шаги уже видели
-  if (!old && !solo && !(demo && p.on) && !localStorage.getItem("taught")) return startTour(QUICK, !p.on);
+  if (!old && !solo && !(demo && p.on) && !stored("taught")) return startTour(QUICK, !p.on);
   for (const x of tour) if (x.done?.(p, old ?? p)) learned.add(x);
   lesson();
 }
@@ -1246,9 +1250,8 @@ if (demo) {
 /** Телефон переходит в другой вечер */
 function enter(id: string) {
   if (demo) return top!.location.assign(`/remote#${id}`); // на лендинге остаётся его эфир
-  localStorage.setItem(solo ? "solo" : "remote", id);
   clean();
-  location.reload();
+  reloadRoom(solo ? "solo" : "remote", id);
 }
 for (const form of all("form.code")) {
   const [code, pin] = form.querySelectorAll("input");
@@ -1277,7 +1280,7 @@ async function offer() {
     if (!x.room) continue;
     if (!S?.on) $("resume").hidden = false;
     $("again").onclick = () => {
-      sessionStorage.setItem("moved", "1");
+      save("moved", "1", "sessionStorage");
       post({ move: id });
     };
     $("anew").onclick = () => ($("resume").hidden = true);

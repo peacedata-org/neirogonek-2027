@@ -1,4 +1,5 @@
 /** Лендинг: живая проба из настоящих телевизора и пульта, Аркадий с репликами. */
+import { save, stored } from "./storage.ts";
 import off1 from "./hello/off1.mp3";
 import off2 from "./hello/off2.mp3";
 import off3 from "./hello/off3.mp3";
@@ -222,7 +223,7 @@ screen.addEventListener(
 /** Проба, которую здесь уже смотрели: вернулись или обновили страницу, и она продолжится с той же песни.
  *  Столько же сервер хранит её файл */
 const DAYS = 3 * 24 * 3600_000;
-const [saved = "", at] = (localStorage.getItem("demo") ?? "").split(" ");
+const [saved = "", at] = (stored("demo") ?? "").split(" ");
 const kept = /^[\w-]{16}$/.test(saved) && Date.now() - Number(at) < DAYS ? saved : "";
 if (kept && !pocket && !telly) $("start").lastChild!.textContent = "Продолжить эфир";
 let begun = () => {};
@@ -235,7 +236,7 @@ function fresh() {
 function wake() {
   if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
   const room = kept || fresh();
-  begun = () => localStorage.setItem("demo", `${room} ${Date.now()}`);
+  begun = () => save("demo", `${room} ${Date.now()}`);
   const pult = frame(`/remote#demo-${room}`, "Пульт");
   tv = frame(`/tv#demo-${room}`, "Телевизор");
   // Пульт пускают только в готовую комнату, а заводит её телевизор

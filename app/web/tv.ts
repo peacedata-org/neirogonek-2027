@@ -1,3 +1,4 @@
+import { reloadRoom, save, stored, takeRoom } from "./storage.ts";
 import qrcode from "qrcode-generator";
 import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
@@ -76,8 +77,8 @@ let drawLock: (() => void) | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 if (anew) history.replaceState(null, "", location.pathname);
-else spoiled = !!localStorage.getItem("opener"); // кино показываем один раз на браузер, дальше сразу песня
-let room = demo ?? inPhone ?? (anew ? "" : (localStorage.getItem("room") ?? ""));
+else spoiled = !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
+let room = demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
 if (!/^[\w-]{16}$/.test(room)) {
@@ -85,7 +86,7 @@ if (!/^[\w-]{16}$/.test(room)) {
   room = btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_");
-  localStorage.setItem("room", room);
+  save("room", room);
   if (!anew)
     fetch("/evening")
       .then((r) => r.json())
@@ -98,8 +99,7 @@ if (!/^[\w-]{16}$/.test(room)) {
 }
 /** Продолжаем другой вечер */
 function moveTo(id: string) {
-  localStorage.setItem("room", id);
-  location.reload();
+  reloadRoom("room", id);
 }
 /** Код вечера и пароль набирают цифрами на пульте телевизора или клавиатуре: шесть и четыре */
 let typed = "";
@@ -797,7 +797,7 @@ function roll() {
 /** Телевизор включается: щелчок, полоска, картинка. Сама анимация в tv.css */
 function lightUp() {
   if (opening !== "on") return;
-  localStorage.setItem("opener", "1");
+  save("opener", "1");
   tv.classList.add("lit");
   if (!video.muted) sound("power", master());
   setTimeout(() => tv.classList.remove("power", "lit"), 800);
