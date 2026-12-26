@@ -31,6 +31,8 @@ type Saved = State & {
   taste: Taste;
   /** Отложенные свайпом: стоят в самом конце очереди */
   later: string[];
+  /** Чей заказ: код телефона по песне, пока она стоит в заказах. Чужие коды из Show наружу не выходят */
+  owners: Record<string, string>;
   /** Для какой части вечера сложена очередь */
   phase: Phase | null;
   game: SavedGame | null;
@@ -150,6 +152,7 @@ export class Show {
       mine: [],
       loved: [],
       later: [],
+      owners: {},
       eve: null,
       eveOff: 0,
       zoneFix: null,
@@ -173,7 +176,9 @@ export class Show {
       ),
     ];
     const cur = this.s.order.indexOf(old[this.s.i] ?? "");
-    if (cur >= 0) this.s.i = cur;
+    // Заказанный клип мог устареть, тогда заказов стало меньше
+    const q = old.slice(this.s.i + 1, this.s.i + 1 + this.s.q).filter((id) => known.has(id)).length;
+    if (cur >= 0) Object.assign(this.s, { i: cur, q });
     else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
@@ -181,6 +186,8 @@ export class Show {
     if (first) this.s.order = [first, ...this.s.order.filter((id) => id !== first)];
     // Песни добавились: очередь складываем заново, иначе новые стояли бы в самом конце
     this.tune(kept.length < this.s.order.length);
+    this.turn = this.ordered;
+    this.settle();
   }
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
@@ -254,6 +261,7 @@ export class Show {
       taste: _t,
       phase: _h,
       later: _l,
+      owners: _w,
       eveOff: _e,
       zoneFix: _z,
       game,
@@ -324,6 +332,8 @@ export class Show {
     s.q = d > 0 ? Math.max(0, s.q - 1) : 0;
     if (d > 0) this.tune();
     this.wake(this.cur.id);
+    this.away.delete(this.cur.id);
+    this.settle();
     Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
   }
 
@@ -343,24 +353,26 @@ export class Show {
     return [...this.songs.values()].find((s) => s.clip === clip);
   }
 
-  /** Клип по ссылке: встаёт в конец заказов. */
-  addSong(song: Song) {
+  /** Клип по ссылке: встаёт в конец заказов. who: чей телефон его прислал */
+  addSong(song: Song, who?: string) {
     const s = this.s;
     if (!this.songs.has(song.id)) {
       this.songs.set(song.id, song);
       s.mine = [...s.mine, song];
       s.order.push(song.id);
     }
-    this.do({ a: "add", x: song.id });
+    this.do({ a: "add", x: song.id }, who);
   }
 
   /** Песню снова ждут: она больше не отложена */
   private wake(id: string) {
     const { s } = this;
-    if (s.later.includes(id)) s.later = s.later.filter((k) => k !== id);
+    if (!s.later.includes(id)) return;
+    s.later = s.later.filter((k) => k !== id);
+    this.away.delete(id);
   }
-  /** Откуда свайпом унесли песню: пригодится для «Вернуть» */
-  private away = new Map<string, { far: number; ordered: boolean; loved: boolean }>();
+  /** Песни, которые унесли свайпом, и отменённые заказы: пригодится для «Вернуть» */
+  private away = new Map<string, { far: number; ordered: boolean; loved: boolean; owner?: string }>();
 
   /** Сердечко: песня встаёт сразу за заказами и прежними любимыми. Место уже сыгранной не меняем */
   private love(id: string) {
@@ -378,11 +390,34 @@ export class Show {
 
   /** Где песня стояла до заказа: отменят, и она туда вернётся. Сыгранной место в самом конце */
   private place = new Map<string, number>();
+  private remember(id: string) {
+    const at = this.s.order.indexOf(id);
+    this.place.set(id, at > this.s.i ? at : Infinity);
+  }
 
   private queued(id: string) {
     const far = this.s.order.indexOf(id) - this.s.i;
     return far > 0 && far <= this.s.q;
   }
+  private get ordered() {
+    const { order, i, q } = this.s;
+    return order.slice(i + 1, i + 1 + q);
+  }
+  /** Заказы в том порядке, в каком их делали, вместе с отменёнными. Очередь идёт в нём же, поэтому по нему видно,
+   *  куда вернуть отменённый, даже если песни за это время сменились */
+  private turn: string[];
+  private order(id: string, to: number, who?: string) {
+    this.s.q++;
+    this.move(id, to);
+    if (who) this.s.owners[id] = who;
+  }
+  /** Сыгранные и отменённые заказы уже ничьи */
+  private settle() {
+    const { owners } = this.s;
+    this.s.owners = Object.fromEntries(this.ordered.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
+  }
+  /** Песни очереди, которые заказал этот телефон */
+  ordersOf = (who: string) => this.ordered.filter((id) => this.s.owners[id] === who);
 
   /** Начинает игру или возвращается в недоигранную. */
   private play(name: SavedGame["name"]): boolean {
@@ -591,8 +626,8 @@ export class Show {
     return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
   }
 
-  /** Одна команда пульта. true, если что-то поменялось. */
-  do({ a, x }: Command): boolean {
+  /** Одна команда пульта. true, если что-то поменялось. who: код телефона, с которого она пришла */
+  do({ a, x }: Command, who?: string): boolean {
     const s = this.s;
     const other = typeof x === "string" && this.songs.has(x) && x !== this.cur.id ? x : null;
     switch (a) {
@@ -731,9 +766,10 @@ export class Show {
       case "add":
         if (!other || this.queued(other)) return false;
         this.wake(other);
-        this.place.set(other, s.order.indexOf(other) > s.i ? s.order.indexOf(other) : Infinity);
-        s.q++;
-        this.move(other, s.q);
+        this.away.delete(other);
+        this.remember(other);
+        this.turn = [...this.turn.filter((id) => id !== other), other];
+        this.order(other, s.q + 1, who);
         return true;
       case "playNow":
         if (!other) return false;
@@ -748,31 +784,36 @@ export class Show {
         const far = other ? s.order.indexOf(other) - s.i : 0;
         if (!other || far < 1) return false;
         const ordered = this.queued(other);
-        this.away.set(other, { far, ordered, loved: s.loved.includes(other) });
+        this.away.set(other, { far, ordered, loved: s.loved.includes(other), owner: s.owners[other] });
         if (ordered) s.q--;
         s.loved = s.loved.filter((id) => id !== other);
         s.later = [...s.later.filter((id) => id !== other), other];
         this.move(other, s.order.length);
+        this.settle();
         this.tune();
         return true;
       }
       case "recall": {
-        const was = other && s.later.includes(other) ? this.away.get(other) : undefined;
+        const was = other ? this.away.get(other) : undefined;
         if (!other || !was) return false;
         this.away.delete(other);
         this.wake(other);
         if (was.loved) s.loved = [...s.loved, other];
-        const to = was.ordered ? Math.min(was.far, s.q + 1) : Math.max(was.far, s.q + 1);
-        if (was.ordered) s.q++;
-        this.move(other, to);
+        if (was.ordered) {
+          const before = this.turn.slice(0, this.turn.indexOf(other)).filter((id) => this.queued(id));
+          if (!this.place.has(other)) this.remember(other);
+          this.order(other, before.length + 1, was.owner);
+        } else this.move(other, Math.max(was.far, s.q + 1));
         return true;
       }
       case "drop":
         if (!other || !this.queued(other)) return false;
+        this.away.set(other, { far: 0, ordered: true, loved: false, owner: s.owners[other] });
         s.q--;
         // Отменили, значит скоро не ждут, даже если песня и без заказа была бы следующей
         this.move(other, Math.max(s.q + 10, (this.place.get(other) ?? 0) - s.i));
         this.place.delete(other);
+        this.settle();
         this.tune();
         return true;
       case "shuffle": {

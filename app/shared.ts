@@ -9,8 +9,6 @@ export type PartName = "news" | "party" | "moment" | "guide";
 /** Кадры «Особого момента», рисует их web/parts/moment-frame.ts */
 export type MomentKind = "dark" | "host" | "name" | "words" | "ask" | "yes";
 export type Brief = { id: string; artist: string; title: string };
-/** Песня в списке пульта: ответ /songs. moods: ключи вида «настр:танцы», как в tuning.pills */
-export type Listed = Brief & { moods: string[]; adult?: true };
 export type Song = Brief & {
   year: number | null;
   group: string | null;
@@ -131,7 +129,9 @@ export type State = {
 /** Что Аркадий запомнил о компании в этой комнате */
 export type Fact = { id: string; text: string };
 
-/** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона, отказ приходит только ему */
+/** Песня в списке пульта, ответ /songs. moods: ключи вида «настр:танцы», как в Tuning.pills */
+export type Listed = Brief & { moods: string[]; adult?: true };
+/** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона. fail приходит только ему */
 export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string; mine?: true };
 /** Свой вопрос. Ответ на пульты не отправляем: с них смотрят и игроки */
 export type Own = { id: string; text: string };
@@ -160,7 +160,7 @@ export type View = State & {
   facts?: Fact[];
   own?: Own[];
   asked?: Asked[];
-  /** Песни очереди, которые заказал этот телефон */
+  /** Песни очереди, которые заказал этот телефон. У каждого телефона свои */
   orders?: string[];
   tuning?: Tuning;
   parts?: Partial<Record<PartName, unknown>>;

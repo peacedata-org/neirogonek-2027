@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { MOODS, type Tags } from "../server/taste.ts";
+import { listed, MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { parseAnswer } from "../server/brain.ts";
@@ -196,6 +196,125 @@ describe("музыка", () => {
     s.do({ a: "drop", x: first });
     expect(s.s.order.at(-1)).toBe(first);
     expect(complete(s)).toBe(true);
+  });
+
+  describe("чей заказ", () => {
+    const four = () => {
+      const s = start();
+      const ids = [30, 35, 40, 45].map((k) => s.s.order[k]!) as [string, string, string, string];
+      for (const [k, x] of ids.entries()) s.do({ a: "add", x }, k % 2 ? "Боря" : "Аня");
+      return { s, ids };
+    };
+    const queue = (s: Show) => s.view().up.slice(0, s.s.q);
+
+    it("у каждого телефона только свои, чужой второй раз заказать не может", () => {
+      const { s, ids } = four();
+      const [a, b, c, d] = ids;
+      expect([s.ordersOf("Аня"), s.ordersOf("Боря"), s.ordersOf("Вера")]).toEqual([[a, c], [b, d], []]);
+      expect(s.do({ a: "add", x: a }, "Боря")).toBe(false);
+      expect(s.ordersOf("Боря")).toEqual([b, d]);
+      expect(JSON.stringify(s.view())).not.toMatch(/Аня|Боря|owners/);
+    });
+    it("сыгранный, отменённый и отложенный заказ уже ничей", () => {
+      const { s, ids } = four();
+      const [a, b, c, d] = ids;
+      s.do({ a: "next" });
+      expect([s.cur.id, s.ordersOf("Аня")]).toEqual([a, [c]]);
+      s.do({ a: "drop", x: c }, "Боря"); // отменить может любой телефон
+      s.do({ a: "later", x: d });
+      expect(s.s.owners).toEqual({ [b]: "Боря" });
+      s.do({ a: "playNow", x: b });
+      expect([s.cur.id, s.s.owners]).toEqual([b, {}]);
+      expect(complete(s)).toBe(true);
+    });
+    it("клип по ссылке тоже чей-то", () => {
+      const { s } = four();
+      const clip = { ...SONGS[0]!, id: "link:x", clip: "x" };
+      s.addSong(clip, "Вера");
+      expect([queue(s).at(-1), s.ordersOf("Вера")]).toEqual(["link:x", ["link:x"]]);
+    });
+    it("хозяин и очередь переживают перезапуск, старые вечера открываются", () => {
+      const { s, ids } = four();
+      const saved = JSON.parse(JSON.stringify(s.s)) as typeof s.s;
+      expect(start(saved).ordersOf("Аня")).toEqual([ids[0], ids[2]]);
+      const { owners: _, ...old } = saved;
+      const before = start(old);
+      expect([queue(before), before.ordersOf("Аня"), before.s.owners]).toEqual([ids, [], {}]);
+      // Заказанный клип исчез: заказов меньше, чужая песня заказом не притворяется
+      const fewer = new Show(
+        SONGS.filter((x) => x.id !== ids[1]),
+        TILES,
+        saved,
+      );
+      expect([queue(fewer), fewer.ordersOf("Боря")]).toEqual([[ids[0], ids[2], ids[3]], [ids[3]]]);
+    });
+
+    it("«Вернуть» ставит отменённый на прежнее место и прежнему хозяину", () => {
+      const { s, ids } = four();
+      const was = [...s.s.order];
+      for (const x of ids) {
+        s.do({ a: "drop", x }, "Вера");
+        expect(queue(s)).toEqual(ids.filter((id) => id !== x));
+        expect(s.do({ a: "recall", x }, "Вера")).toBe(true);
+        expect([s.s.order, s.ordersOf("Аня"), s.ordersOf("Боря")]).toEqual([was, [ids[0], ids[2]], [ids[1], ids[3]]]);
+      }
+      expect(s.do({ a: "recall", x: ids[0] })).toBe(false);
+      // Вернули и снова отменили: песня там же, где стояла до заказа
+      s.do({ a: "drop", x: ids[3] });
+      expect(s.s.order.indexOf(ids[3])).toBe(45);
+    });
+    it("в каком порядке ни возвращай, очередь прежняя", () => {
+      for (const [first, second] of [
+        [0, 1],
+        [1, 0],
+      ] as const)
+        for (const [back, last] of [
+          [0, 1],
+          [1, 0],
+        ] as const) {
+          const { s, ids } = four();
+          for (const k of [first, second]) s.do({ a: "drop", x: ids[k] });
+          for (const k of [back, last]) s.do({ a: "recall", x: ids[k] });
+          expect(queue(s)).toEqual(ids);
+        }
+    });
+    it("пока отменяли, песня сменилась, заказы сыграли или пришли новые", () => {
+      const { s, ids } = four();
+      const [a, b, c, d] = ids;
+      const e = s.s.order[50]!;
+      s.do({ a: "drop", x: c });
+      s.do({ a: "next" });
+      s.do({ a: "add", x: e }, "Вера");
+      s.do({ a: "recall", x: c });
+      expect([s.cur.id, queue(s)]).toEqual([a, [b, c, d, e]]);
+      s.do({ a: "drop", x: d });
+      for (let i = 0; i < 3; i++) s.do({ a: "next" });
+      expect([s.cur.id, s.s.q]).toEqual([e, 0]);
+      s.do({ a: "recall", x: d });
+      expect([queue(s), s.ordersOf("Боря")]).toEqual([[d], [d]]);
+      expect(complete(s)).toBe(true);
+    });
+    it("заказали заново или уже сыграла: возвращать нечего", () => {
+      const { s, ids } = four();
+      const [a, , c] = ids;
+      s.do({ a: "drop", x: a });
+      s.do({ a: "add", x: a }, "Боря");
+      expect([s.do({ a: "recall", x: a }), s.ordersOf("Боря").at(-1)]).toEqual([false, a]);
+      s.do({ a: "drop", x: c });
+      s.do({ a: "playNow", x: c });
+      s.do({ a: "next" });
+      expect(s.do({ a: "recall", x: c })).toBe(false);
+    });
+    it("смахнутый заказ возвращается хозяину", () => {
+      const { s, ids } = four();
+      s.do({ a: "later", x: ids[1] });
+      s.do({ a: "next" });
+      s.do({ a: "recall", x: ids[1] });
+      expect([queue(s), s.ordersOf("Боря")]).toEqual([
+        [ids[1], ids[2], ids[3]],
+        [ids[1], ids[3]],
+      ]);
+    });
   });
 
   it("перематывает в пределах песни", () => {
@@ -750,6 +869,13 @@ describe("настройка плейлиста", () => {
     }
     expect(heard.size).toBeGreaterThanOrEqual(fit - 1);
     expect(complete(s)).toBe(true);
+  });
+  it("песня для списка: только настроения и метка 18+", () => {
+    const { id, artist, title } = SONGS[0]!;
+    const song = { ...SONGS[0]!, tags: ["язык:ru", "настр:рок", "настр:танцы"] };
+    expect(listed({ ...song, adult: false })).toEqual({ id, artist, title, moods: ["настр:рок", "настр:танцы"] });
+    expect(listed({ ...SONGS[0]!, adult: true })).toEqual({ id, artist, title, moods: [], adult: true });
+    expect(new Show([song], TILES).tuning.pills.map((p) => p.key)).toEqual(expect.arrayContaining(listed(song).moods));
   });
   it("настроения складываются, язык и «без рока» сужают", () => {
     const s = make();
