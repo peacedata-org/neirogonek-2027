@@ -300,10 +300,10 @@ async function games() {
   await page.tap(".dock [data-t=music]");
   await wait(300);
   const at = (x: string) => page.locator(x).evaluate((e) => Math.round(e.getBoundingClientRect().top));
-  const air = await page.locator("#air").evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
+  const under = await page.locator("#air").evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
   check(
     "«Музыка» начинается с поля сразу под кадром",
-    (await at("#find")) - air < 20 && !(await page.locator("#trip").isVisible()),
+    Math.abs((await at("#find")) - under - 10) < 4 && !(await page.locator("#trip").isVisible()),
   );
   await page.screenshot({ path: `${shots}/mobile-music.png` });
   await page.tap("#find");

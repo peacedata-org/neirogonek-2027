@@ -36,6 +36,7 @@ async function evening() {
     await p.goto(`${base}/remote#${room}`);
     await p.locator(".dock [data-t=music]").tap();
     await p.locator("#list .row").first().waitFor();
+    if (await p.evaluate(() => scrollY)) check("открыли «Музыку» первый раз: страница с начала", false);
     return p;
   };
 }

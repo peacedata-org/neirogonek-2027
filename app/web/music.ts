@@ -621,7 +621,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
 
   /** Где стояла страница и где на ней начинался список: над ним могла появиться карточка */
-  let stay = { y: 0, from: 0 };
+  let stay = { y: 0, from: 1 };
   return {
     songs,
     load(all: Listed[]) {

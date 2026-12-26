@@ -101,6 +101,10 @@ class Pult {
     (this.$("#find") as HTMLInputElement).value = text;
     this.$("#clear").hidden = !text;
   }
+  /** На этом шаге нажимать нечего, а показать надо то, что ниже */
+  scroll(selector: string) {
+    this.$(".scroll").scrollTop = this.$(selector).offsetTop - 8;
+  }
   strip(text: string, label = "Сейчас") {
     this.$("#strip").hidden = false;
     this.text("#strip span", text);
@@ -396,7 +400,8 @@ const SCENES: Record<string, Step[]> = {
       tv: "clip",
       make: (p) => (
         p.list([[0, "Сейчас играет"], [2, "Ваш заказ. Гирлянда"], [1], [3], [4]]),
-        p.strip("«Ёлки-моталки» готов, следующий")
+        p.strip("«Ёлки-моталки» готов, следующий"),
+        p.scroll("#rack")
       ),
     },
   ],
@@ -457,7 +462,11 @@ const SCENES: Record<string, Step[]> = {
     {
       text: "Каждое нажатие сдвигает слова на чуть-чуть",
       tv: "words",
-      make: (p) => (p.text("#moved p", "0,2 с раньше"), p.text("#words summary small", "сдвинуты на 0,2 с")),
+      make: (p) => (
+        p.text("#moved p", "0,2 с раньше"),
+        p.text("#words summary small", "сдвинуты на 0,2 с"),
+        p.scroll("#finder")
+      ),
     },
   ],
   game: [
@@ -687,7 +696,7 @@ async function load() {
 }
 const FRAME = `:host{display:block}.body{position:relative;width:100%;height:100%;overflow:hidden;font-size:16px;line-height:1.3;text-align:left}
 .scroll{height:100%;overflow:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}main{min-height:0;padding-bottom:92px}
-.dock,#off,#hand,#strip{position:absolute}#list{min-height:0}#hand{z-index:20;left:-6px}.aim{outline:4px solid #ff6a00!important;outline-offset:2px}
+.dock,#off,#hand,#strip{position:absolute}#list{min-height:0}.body.finding #hand:not([hidden]){display:block!important}#hand{z-index:20;left:-6px}.aim{outline:4px solid #ff6a00!important;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html = "") => {

@@ -1,10 +1,10 @@
 /** Снимает экраны настоящего пульта для мультиков лендинга. Изменился пульт — запустите ещё раз.
- *  Запуск: bun test/phones.ts http://адрес-тестового-сервера */
+ *  Запуск: bun test/phones.ts http://адрес-тестового-сервера [songs,host] */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 
-const [base = "http://127.0.0.1:2077"] = process.argv.slice(2);
+const [base = "http://127.0.0.1:2077", only = "remote,songs,host,moment"] = process.argv.slice(2);
 const out = new URL("../web/hello", import.meta.url).pathname;
 const dir = await mkdtemp(`${tmpdir()}/phones-`);
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
@@ -19,6 +19,7 @@ try {
   await phone.waitForTimeout(1200);
   const tab = (name: string) => phone.locator(`.dock [data-t=${name}]`).click();
   const shoot = async (name: string) => {
+    if (!only.split(",").includes(name)) return;
     await phone.waitForTimeout(500);
     await phone.screenshot({ path: `${dir}/${name}.png` });
     await Bun.$`magick ${dir}/${name}.png -quality 74 ${out}/ph-${name}.webp`;
@@ -39,6 +40,7 @@ try {
 
   await tab("music");
   await phone.locator("#lists [data-l=all]").click();
+  await phone.waitForTimeout(900); // список доезжает до верха
   await phone.evaluate(() => {
     const songs = [
       ["Тает салат", "Группа «Майонез»"],
@@ -47,21 +49,26 @@ try {
       ["Оливье, вернись", "Ложка и вилка"],
       ["Шуба-дуба", "Селёдка-бэнд"],
       ["Снег по колено", "Валенки"],
+      ["Бой посуды", "Дежурные по кухне"],
+      ["Гирлянда моргает", "Старая розетка"],
+      ["Ещё по чаю", "Соседи снизу"],
     ];
     const rows = [...document.querySelectorAll<HTMLElement>("#list .row:not(.on)")];
     document.querySelector("#list")!.replaceChildren(...rows.slice(0, songs.length));
     songs.forEach(([title, who], i) => {
       rows[i]!.querySelector("b")!.textContent = title!;
       rows[i]!.querySelector("small")!.textContent = who!;
+      rows[i]!.querySelector("span > i")?.remove();
     });
-    document.querySelector("#lists")!.scrollIntoView({ block: "start" });
+    // Вкладки липнут к самому краю, а на снимке им нужен воздух
+    document.querySelector("#rack")!.scrollIntoView({ block: "start" });
     scrollBy(0, -14);
   });
   await shoot("songs");
 
   await tab("home");
   await phone.evaluate(() => scrollTo(0, 0));
-  await phone.locator("[data-open=host]").last().click();
+  await phone.locator("#home [data-open=host]").last().click();
   await phone.locator("#text").fill("Вера печёт пирог. Напомни!");
   // Реплика в одну строку: пальцы в мультике стоят по местам кнопок
   await phone.evaluate(() => {

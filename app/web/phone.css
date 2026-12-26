@@ -313,6 +313,9 @@ html.pinned {
   display: none;
 }
 /* Ищут песню: поле встаёт на место кадра, а эфир играет дальше за краем */
+.finding.solo main {
+  padding-top: 0;
+}
 .finding #air {
   margin-bottom: calc(-1 * (var(--air) + var(--top)));
   transform: translateY(-100%);
