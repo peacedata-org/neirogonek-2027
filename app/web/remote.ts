@@ -558,6 +558,7 @@ setInterval(drawTime, 500);
 // Громкость
 
 const vol = $<HTMLInputElement>("vol");
+const silent = (p: View) => p.mute || p.vol === 0;
 let volAt = 0;
 let volLate: ReturnType<typeof setTimeout> | undefined;
 function drawVol(v: number) {
@@ -718,7 +719,7 @@ function show(p: View) {
   if (!old && p.on) open("screen");
   teach(p, old);
   // «Без звука» молчит и Аркадий на самой странице
-  if (demo && old?.mute !== p.mute) parent.postMessage(p.mute ? "hush" : "loud", location.origin);
+  if (demo && (!old || silent(old) !== silent(p))) parent.postMessage(silent(p) ? "hush" : "loud", location.origin);
   // Прошлая проба стоит на паузе: эфир считается начатым, когда она пойдёт
   if (demo && p.on && !p.paused && !aired) {
     aired = true;

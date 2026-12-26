@@ -1,4 +1,4 @@
-/** Эфир внутри телефона: разрешение на звук, громкость на iPhone, подписи, экономия трафика.
+/** Эфир внутри телефона: разрешение на звук, громкость на iPhone, подписи.
  *  Телевизор этот файл не скачивает: его берёт только страница с адресом «#solo-…» */
 import "./solo.css";
 import type { View } from "../shared.ts";
@@ -231,8 +231,6 @@ export function mount(all: Tv) {
     trouble,
   };
   Object.assign(window, { screenApi: screen });
-  /** Включён режим экономии: следующий клип заранее не качаем */
-  const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let ready = false;
   return {
     idle: () => idle,
@@ -243,8 +241,5 @@ export function mount(all: Tv) {
       if (small.on() && !plain(p)) void small.set(false).catch(() => {});
       drawWall(p);
     },
-    /** В запасе один клип вместо двух, и берём его со второй половины песни: листают часто, трафик жалко */
-    spare: (next: View["song"][]) => (saver ? [] : next.slice(0, 1)),
-    calm: () => !document.hidden && video.currentTime > video.duration / 2,
   };
 }

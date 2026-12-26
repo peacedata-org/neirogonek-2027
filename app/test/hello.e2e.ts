@@ -85,6 +85,16 @@ async function pairs(page: Page, name: string) {
   await frozen.waitFor({ state: "detached" });
   await phone.locator(".pad .ok[data-face*=Пауза]").waitFor();
   check(`${name}: пульт сбоку жив, телефон его видит`, true);
+  const volume = () => tv.locator("#v").evaluate((v: HTMLVideoElement) => v.volume);
+  await side.locator("#vol").fill("0");
+  await tv.locator("#vol.on", { hasText: "Громкость 0" }).waitFor();
+  check(`${name}: на нуле клип сразу молчит`, (await volume()) === 0);
+  await page.locator('#sound[aria-pressed="false"]').waitFor({ state: "attached" });
+  await page.locator("#read").evaluate((e: HTMLElement) => e.click());
+  check(
+    `${name}: при нуле Аркадий не читает отзыв`,
+    await page.evaluate(() => !(window as unknown as { said: string[] }).said.length),
+  );
   const song = (at: { locator: Page["locator"] }) => at.locator("#now b").innerText();
   const was = await song(phone);
   await phone.locator(".pad [data-a=right]").click();
@@ -93,9 +103,10 @@ async function pairs(page: Page, name: string) {
   await page.waitForTimeout(1500);
   const now = await song(phone);
   check(`${name}: «дальше» с телефона сменило песню`, now !== was && now === (await song(side)));
+  check(`${name}: новая песня тоже без звука`, (await volume()) === 0);
   await phone.locator("#vol").fill("35");
   await page.waitForTimeout(600);
-  check(`${name}: громкость с телефона`, (await side.locator("#vol").inputValue()) === "35");
+  check(`${name}: громкость с телефона`, (await side.locator("#vol").inputValue()) === "35" && (await volume()) > 0);
   await phone.reload();
   await phone.locator("#screen").waitFor();
   check(`${name}: обновили телефон, он в том же эфире`, (await song(phone)) === (await song(side)));
@@ -317,7 +328,8 @@ await Promise.all(
       await page.waitForTimeout(500);
       check(
         `${name}: звук выключается на пульте`,
-        (await page.locator("#sound").getAttribute("aria-pressed")) === "false",
+        (await page.locator("#sound").getAttribute("aria-pressed")) === "false" &&
+          (await tv.locator("#v").evaluate((v: HTMLVideoElement) => v.volume)) === 0,
       );
     }
     await page.locator("#off").click();

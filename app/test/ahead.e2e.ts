@@ -154,6 +154,32 @@ try {
   check("в адресе каждого клипа версия файла", !bare.length, bare);
   check("ошибок на странице нет", !errors.length, errors);
   phone.close();
+
+  // На главной запас нужен только тому, кто включил эфир и слушает, а не листает песни.
+  const saved: string[] = [];
+  page.on("requestfinished", (r) => {
+    if (r.resourceType() === "fetch" && r.url().includes("/clip/")) saved.push(r.url());
+  });
+  await page.goto(base);
+  await page.locator("body.live").waitFor();
+  await page.locator("#start").click();
+  const air = page.frameLocator("#screen iframe").locator("#v");
+  const progress = () =>
+    air.evaluate((v: HTMLVideoElement) => ({ at: v.currentTime, buffered: v.src.startsWith("blob:"), on: !v.paused }));
+  check("главная: эфир пошёл", await until(async () => (await progress()).at > 1));
+  check("главная: в начале запас не качаем", !saved.length);
+  await air.evaluate((v: HTMLVideoElement) => (v.currentTime = v.duration * 0.6));
+  check("главная: следующая песня загрузилась заранее", await until(() => saved.length > 0));
+  await page.waitForTimeout(1500);
+  check("главная: в запасе только один клип", saved.length === 1);
+  await air.evaluate((v: HTMLVideoElement) => (v.currentTime = v.duration - 1));
+  check(
+    "главная: при смене песни заиграл клип из запаса",
+    await until(async () => {
+      const v = await progress();
+      return v.on && v.buffered && v.at > 0.3;
+    }),
+  );
 } finally {
   await browser.close();
   server.kill();
