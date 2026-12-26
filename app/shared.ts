@@ -17,6 +17,8 @@ export type Song = Brief & {
   shift: number;
   words: boolean;
   gain: number;
+  /** В начале клипа тишина: под лампу проектора не годится */
+  quietStart?: boolean;
   /** Версия файла клипа, часть его адреса */
   v?: string;
   /** Вместо клипа неподвижная картинка */

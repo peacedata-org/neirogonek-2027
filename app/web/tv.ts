@@ -50,6 +50,8 @@ let opening: "" | "armed" | "on" = "";
 let spoiled = false;
 /** Кино идёт в уже начатом вечере, слов Аркадия после него может и не быть */
 let joined = false;
+/** Когда началась песня на соседнем экране: он сообщает о ней, пока у нас ещё кино */
+let beside = 0;
 /** Телефон открыл вечер, который стоит на паузе: кино начнётся вместе с ним */
 let later = false;
 /** Что Аркадий скажет, когда опенинг доедет до студии и за спиной пойдёт клип */
@@ -358,6 +360,7 @@ function behind(p: View) {
 }
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
+  if (joined && n === S?.n) beside = Date.now() / 1000 - pos;
   if (
     !S ||
     n !== S.n ||
@@ -476,7 +479,10 @@ function again(sure = false) {
   return true;
 }
 addEventListener("online", () => again(true));
-document.addEventListener("visibilitychange", () => document.hidden || again(true));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) again(true);
+  if (!inPhone && opening === "on") run();
+});
 setInterval(() => player.paused || report(), 5000);
 /** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
 function nearEnd() {
@@ -488,8 +494,12 @@ function nearEnd() {
 }
 
 function run() {
+  if (phone?.idle() || (opening === "on" && (S?.paused || (!inPhone && document.hidden)))) {
+    if (opening) prelude.pause();
+    else prelude.drop();
+    return player.pause();
+  }
   if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
-  if (phone?.idle()) return player.pause();
   if (moment.on) return; // песня стихает и замирает сама, в step()
   if (eve.scene && eve.scene !== "film") return; // и здесь тоже
   if (S?.on && S.mode === "tv" && !S.paused && !player.paused) return; // тоже стихает сама
@@ -601,7 +611,7 @@ async function load(p: View) {
   const pos = monitor.at(p.song) ?? p.pos;
   const kept = ready(p.song.clip);
   // Песня уже звучит с середины кино: клип продолжит её, а не начнёт заново
-  if (prelude.at(p.song.clip) !== null) prelude.open(player, !!kept);
+  if (prelude.at(p.song.clip) !== null) prelude.open(player, !!kept, telly);
   else if (first && pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
@@ -663,6 +673,7 @@ function duck(on: boolean) {
 function hush() {
   entrance = null;
   clearTimeout(talking);
+  talking = undefined; // запоздалый playing в enter() не должен вернуть отменённое приветствие
   frozen = false;
   voice.pause();
   tv.classList.remove("talk", "open");
@@ -693,11 +704,14 @@ function speak() {
       blocked = true;
       warn(ASK_SOUND);
     }
-    clearTimeout(talking);
-    spoken = false;
-    lineAt = Date.now();
-    talking = setTimeout(finishTalk, reading(line) * 1000);
+    readInstead();
   });
+}
+function readInstead() {
+  clearTimeout(talking);
+  spoken = false;
+  lineAt = Date.now();
+  talking = setTimeout(finishTalk, reading(line) * 1000);
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
 function finishTalk() {
@@ -738,16 +752,22 @@ function say(p: View) {
   );
 }
 
-/** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом.
- *  Голоса нет, он запрещён или ещё грузится: части сменяются по времени чтения */
+/** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */
 function subtitle(text: string, done: number) {
   // Соня лежит у самого низа: ей оставляем одну строчку
   write(child("sub", 0), pieceAt(text, done, stage() === "rest" ? 56 : 78));
 }
 function follows() {
   if (frozen) lineAt = Date.now();
-  const heard = spoken && voice.currentTime > 0 && voice.duration > 0;
-  const done = heard ? voice.currentTime / voice.duration : (Date.now() - lineAt) / 1000 / reading(line);
+  // Пока запись едет, держим первую строчку. Слишком поздно: дочитают сами, с начала уже не повторяем
+  if (spoken && !voice.currentTime && !voice.paused) {
+    tv.classList.remove("open");
+    if (Date.now() - lineAt > 3000) {
+      voice.pause();
+      readInstead();
+    }
+  }
+  const done = spoken ? voice.currentTime / voice.duration || 0 : (Date.now() - lineAt) / 1000 / reading(line);
   subtitle(line, done);
 }
 
@@ -831,12 +851,12 @@ function playOpener() {
   // Темно, пока кино не тронулось: вспышка и первый кадр приходят вместе
   video.addEventListener("playing", lightUp, { once: true });
   video.volume = master();
-  roll();
+  run();
   patience();
 }
 /** Интернет не тянет: лучше заставка, чем чёрный экран. Телефон, который ждёт касания, не торопим */
 function patience() {
-  setTimeout(() => opening === "on" && !(inPhone && blocked) && video.currentTime < 0.2 && noOpener(), 6000);
+  setTimeout(() => opening === "on" && !video.paused && video.currentTime < 0.2 && noOpener(), 6000);
 }
 /** Страницу открыли посреди вечера: тоже начинаем с кино. Студия на пару секунд, и песня идёт с того же места */
 function rejoin() {
@@ -869,7 +889,9 @@ function lightUp() {
 }
 /** Какой песне вступить ещё в кино. Пусто: она идёт не с начала, или это iPhone, он тихо не умеет */
 const early = () =>
-  !S || (S.pos > 3 && !prelude.on()) || moment.on || (inPhone && (!phone || phone.fixed)) ? "" : S.song.clip;
+  !S || (joined && S.tvs > 1) || (S.pos > 3 && !prelude.on()) || moment.on || (inPhone && (!phone || phone.fixed))
+    ? ""
+    : S.song.clip;
 /** Кино кончилось, а песня из него и дальше в эфире */
 const continues = () =>
   !!S &&
@@ -880,6 +902,8 @@ const continues = () =>
   !(moment.on || eve.scene || ident || halted || silence() || (phone && phone.idle()));
 /** Освобождает видео. Песню поставит тот, кто позвал */
 function dropOpener() {
+  if (S && beside && S.tvs > 1) S.pos = Date.now() / 1000 - beside;
+  beside = 0;
   opening = "";
   joined = false;
   cue = "";
@@ -890,7 +914,8 @@ function dropOpener() {
 /** Кино идёт: пропускаем. Больше пропускать нечего: false */
 function skip() {
   if (opening !== "on" || blocked) return false;
-  closeOpener();
+  if (S?.paused) act("play");
+  else closeOpener();
   return true;
 }
 function closeOpener() {
@@ -1000,6 +1025,10 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  if (old && old.n !== p.n) {
+    beside = 0;
+    prelude.drop();
+  }
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
@@ -1056,7 +1085,7 @@ function show(p: View) {
       if (opening) dropOpener();
       playIdent();
     }
-  } else if (opening === "on" && (p.mode !== "clip" || p.paused || (!p.say && !joined) || (old && old.n !== p.n))) {
+  } else if (opening === "on" && (p.mode !== "clip" || (!p.say && !joined) || (old && old.n !== p.n))) {
     // С пульта нажали что-то другое: кино уступает
     dropOpener();
     enter();
@@ -1081,6 +1110,7 @@ function show(p: View) {
     player.currentTime = p.pos;
   }
   if (old && p.on && !p.paused && (!old.on || old.paused || old.mode !== p.mode)) again(true);
+  if (p.paused && !opening) prelude.drop(); // клип уже встал на место песни, на паузе не даём ей уйти вперёд
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
@@ -1344,7 +1374,8 @@ function step() {
   let now = false;
   if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
   else if (prelude.on()) [want, now] = prelude.hand(player, want, continues());
-  if (Math.abs(player.volume - want) > 0.004)
+  if (S.mute && player.volume) player.volume = 0;
+  else if (now || Math.abs(player.volume - want) > 0.004)
     // Страницу с погасшим экраном браузер будит раз в секунду: плавно не выйдет
     player.volume =
       now || player !== video
@@ -1691,10 +1722,13 @@ onkeydown = (e) => {
       return void act("qr");
     }
   }
-  // Любая кнопка, кроме громкости, пропускает опенинг. Если звук ждал нажатия, первая его включает
+  // Любая кнопка, кроме громкости и паузы, пропускает опенинг. Если звук ждал нажатия, первая его включает
   if (opening === "on" && !/^(vp|vm|mute)$/.test(KEYS[e.key] ?? LETTERS[e.code] ?? "")) {
     e.preventDefault();
-    if (!e.repeat && !unblock()) closeOpener();
+    if (!e.repeat && !unblock()) {
+      if (KEYS[e.key] === "play") act("play");
+      else if (!S?.paused || e.key === "Enter") skip();
+    }
     return;
   }
   const wasBlocked = unblock();

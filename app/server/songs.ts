@@ -6,6 +6,7 @@ import { fixKeyframes } from "./keyframes.ts";
 import { readJson, version, writeJson } from "./files.ts";
 import type { Tags } from "./taste.ts";
 import { run } from "./spawn.ts";
+import { FIRST } from "./first.ts";
 
 const LIST = `${ROOT}/../tools/playlist`;
 const TARGET = -16; // LUFS, до этой громкости приглушаем громкие клипы
@@ -99,6 +100,11 @@ export async function loadSongs(data: string): Promise<Song[]> {
     const l = loud[s.clip];
     s.gain = gainOf(l ?? null);
   }
+  // К третьей секунде песни кино убирает свой звук. Проверяем только кандидатов на открытие вечера
+  if (existsSync(`${data}/opener.mp4`))
+    for (const s of songs)
+      if (FIRST.includes(s.id))
+        s.quietStart = ((await loudness(`${data}/clips/${s.clip}.mp4`, undefined, 3)) ?? -70) < -50;
   // Новые клипы: чиним перемотку и узнаём, не картинка ли это
   const still = (await readJson<Record<string, boolean>>(`${data}/still.json`)) ?? {};
   const fixed = (await readJson<Record<string, number>>(`${data}/keyframes.json`)) ?? {};
