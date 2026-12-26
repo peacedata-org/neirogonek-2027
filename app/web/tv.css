@@ -114,6 +114,8 @@ button:focus-visible {
 }
 .still #full,
 .still #again2,
+.opener #full,
+.opener #again2,
 .idle #again2,
 [data-m="menu"] #again2,
 .wide #full {
@@ -617,6 +619,15 @@ body {
 }
 .wait #still {
   display: grid;
+}
+/* Песню сменили прямо в кино: студии с подводкой не будет, клип ждём на весь экран */
+[data-m="clip"].wait:not(.opener) #still {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  z-index: 5;
 }
 #still svg {
   width: 11.6rem;

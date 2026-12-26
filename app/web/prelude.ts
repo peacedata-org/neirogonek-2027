@@ -11,7 +11,7 @@ const part = (t: number, from: number, long: number) => Math.max(0, Math.min(1, 
 /** Какая доля обычной громкости песни звучит под кино */
 const rise = (t: number) => 0.3 * part(t, LAMP, 2.5) + 0.2 * part(t, ZOOM, 2.6);
 
-export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
+export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement, run: () => void) {
   let clip = "";
   /** В этом кино уже пробовали */
   let tried = false;
@@ -22,9 +22,17 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
   let from = 0;
   let since = 0;
   let started = 0;
+  let travel = 0;
+  let matches = 0;
+  let ahead = false;
   let chased = false;
   let runner: HTMLMediaElement = film;
 
+  function release() {
+    if (!ahead) return;
+    ahead = false;
+    run();
+  }
   function drop() {
     if (!clip) return;
     runner.playbackRate = 1;
@@ -32,6 +40,7 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
     sound.pause();
     sound.removeAttribute("src");
     sound.load();
+    release();
   }
   sound.onerror = drop;
   const at = (x: string) => (x === clip && sound.currentTime ? sound.currentTime : null);
@@ -40,12 +49,51 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
     started = sound.currentTime;
     from = player.currentTime = started + lead;
     player.volume = Math.min(level, 0.001);
-    since = share = 0;
+    since = matches = share = 0;
+  }
+
+  /** Пока клип не слышно, подтягиваем его к песне */
+  function sync(player: HTMLMediaElement) {
+    if (ahead) {
+      if (sound.currentTime >= player.currentTime - 0.04) release();
+      return;
+    }
+    // Загрузить заголовок клипа нужно один раз: во вторую перемотку это ожидание не входит
+    if (!player.readyState) started = sound.currentTime;
+    if (player.paused || player.seeking || player.readyState < 3 || player.currentTime <= from) {
+      since = matches = 0;
+      return;
+    }
+    // Первые полсекунды часы Xiaomi врут. Время самой перемотки запоминаем до этой выдержки.
+    const now = performance.now();
+    if (!since) {
+      since = now;
+      travel = sound.currentTime - started;
+    }
+    if (now - since < 500) return;
+    const late = sound.currentTime - player.currentTime;
+    const apart = Math.abs(late);
+    if (late > 0.8 && !chased) {
+      // Телевизор может искать кадр несколько секунд. Второй раз оставляем столько же с небольшим запасом
+      chased = true;
+      meet(player, Math.min(4.2, travel + 0.2));
+    } else if (late < -0.3) {
+      ahead = true;
+      since = matches = 0;
+      player.pause();
+    } else {
+      // Подхватываем только после трёх совпадений подряд
+      const close = apart < 0.025 || (apart < 0.1 && (sound.readyState < 3 || now - since > 4000));
+      matches = close ? matches + 1 : 0;
+      if (matches >= 3) share = 0.25;
+    }
+    player.playbackRate = matches || !since ? 1 : 1 + Math.max(-0.3, Math.min(0.2, late * 4));
   }
 
   return {
     drop,
     pause: () => sound.pause(),
+    waiting: () => ahead,
     at,
     on: () => !!clip,
     start() {
@@ -84,6 +132,10 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
     },
     /** Песня в клипе. quick: он уже скачан целиком */
     open: (player: HTMLMediaElement, quick: boolean, slow: boolean) => {
+      if (sound.paused) {
+        player.currentTime = sound.currentTime; // пауза между последним кадром и открытием клипа
+        return drop();
+      }
       chased = false;
       meet(player, slow ? 0.8 : quick ? 0.15 : 0.5);
     },
@@ -99,22 +151,8 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
         if (level < 0.01 || sound.paused) drop();
         return [want, false];
       }
-      // Загрузить заголовок клипа нужно один раз: во вторую перемотку это ожидание не входит
-      if (!player.readyState) started = sound.currentTime;
-      const going = !player.paused && !player.seeking && player.readyState > 2 && player.currentTime > from;
-      if (!going) since = 0;
-      if (going && !share) {
-        since ||= Date.now();
-        const late = sound.currentTime - player.currentTime;
-        const apart = Math.abs(late);
-        // Телевизор может искать кадр несколько секунд. Второй раз оставляем столько же с небольшим запасом
-        if (late > 0.8 && !chased) {
-          chased = true;
-          meet(player, Math.min(4.2, sound.currentTime - started + 0.2));
-        } else if (apart < 0.025 || (apart < 0.1 && (sound.readyState < 3 || Date.now() - since > 4000))) share = 0.25;
-        // Клип пока не слышно: подтягиваем его скоростью
-        player.playbackRate = share || !since ? 1 : 1 + Math.max(-0.3, Math.min(0.2, late * 4));
-      } else if (share) share += 0.25;
+      if (share) share += 0.25;
+      else sync(player);
       sound.volume = level * Math.max(0, 1 - share);
       if (share >= 1) drop();
       // При полном нуле Chrome выключает вывод звука и в момент подхвата заводит его заново

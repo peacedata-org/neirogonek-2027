@@ -330,7 +330,7 @@ const eve = makeEve(tv, {
 
 function finish() {
   if (opening) return closeOpener();
-  if (loaded < 0) return;
+  if (loaded <= 0) return;
   // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
   if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
   const n = loaded;
@@ -504,6 +504,7 @@ function run() {
     return player.pause();
   }
   if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
+  if (!loaded || prelude.waiting()) return; // ещё последний кадр кино или клип ждёт песню
   if (moment.on) return; // песня стихает и замирает сама, в step()
   if (eve.scene && eve.scene !== "film") return; // и здесь тоже
   if (S?.on && S.mode === "tv" && !S.paused && !player.paused) return; // тоже стихает сама
@@ -572,7 +573,7 @@ function unlisten() {
   phone?.silent();
 }
 const monitor = makeMonitor(video, urlOf, source());
-const prelude = makePrelude(video, source());
+const prelude = makePrelude(video, source(), run);
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
 function drawMonitor(p: View) {
@@ -585,6 +586,19 @@ function drawMonitor(p: View) {
 function change() {
   if (opening) return; // песня встанет, когда он кончится
   const now = cue;
+  if (!loaded && tv.classList.contains("wait")) {
+    // Сначала телевизор должен нарисовать студию. Сменим src сразу — последний кадр кино почернеет на весь экран.
+    video.pause();
+    const put = () => {
+      clearTimeout(timer);
+      if (loaded || opening || cue !== now) return;
+      void load(S!);
+      run();
+    };
+    const timer = setTimeout(put, 200); // в скрытой вкладке кадров нет
+    requestAnimationFrame(() => requestAnimationFrame(put));
+    return;
+  }
   leaving = loaded > 0 && !piece() && !player.paused && !player.ended && player.volume > 0.03;
   if (!leaving) return void load(S!);
   setTimeout(() => {
@@ -916,18 +930,18 @@ function dropOpener() {
   tv.classList.remove("opener", "power", "lit");
 }
 /** Кино идёт: пропускаем. Больше пропускать нечего: false */
-function skip() {
+function skip(ok = true) {
   if (opening !== "on" || blocked) return false;
   if (S?.paused) act("play");
-  else closeOpener();
+  // Пока телевизор разгорался, могли нажать ОК ещё раз. «Вперёд» работает сразу.
+  else if (!ok || video.currentTime >= 2.5) closeOpener();
   return true;
 }
 function closeOpener() {
   if (opening !== "on") return;
   dropOpener();
   cue = `song${S!.n}`;
-  void load(S!);
-  run();
+  change();
   enter();
 }
 /** Клип за спиной пошёл, теперь слово Аркадию. Не пошёл за три секунды: говорит без него */
@@ -1114,7 +1128,10 @@ function show(p: View) {
     player.currentTime = p.pos;
   }
   if (old && p.on && !p.paused && (!old.on || old.paused || old.mode !== p.mode)) again(true);
-  if (p.paused && !opening) prelude.drop(); // клип уже встал на место песни, на паузе не даём ей уйти вперёд
+  if (p.paused && !opening) {
+    if (loaded) prelude.drop();
+    else prelude.pause(); // ещё последний кадр: место песни понадобится при открытии клипа
+  }
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
@@ -1374,7 +1391,7 @@ function step() {
   if (!S) return;
   if (player.readyState > 1) fresh = false;
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
-  if (tv.classList.contains("wait") && !opening && moving() && !tv.classList.contains("swap"))
+  if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
     tv.classList.remove("wait");
   if (opening === "on" && video.currentTime > 0 && tv.matches(".power:not(.lit)")) lightUp();
   const m = piece();
@@ -1382,7 +1399,7 @@ function step() {
   let want = target();
   let now = false;
   if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
-  else if (prelude.on()) [want, now] = prelude.hand(player, want, continues());
+  else if (prelude.on() && loaded) [want, now] = prelude.hand(player, want, continues());
   if (S.mute && player.volume) player.volume = 0;
   else if (now || Math.abs(player.volume - want) > 0.004)
     // Страницу с погасшим экраном браузер будит раз в секунду: плавно не выйдет
@@ -1488,7 +1505,7 @@ if (inPhone)
 if (!telly)
   void lazy(() => import("./lock.ts")).then((x) => {
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
-    drawLock = x.mount({ video, player: () => player, state: () => S, run, act, skip, busy });
+    drawLock = x.mount({ video, player: () => player, state: () => S, run, act, skip: () => skip(false), busy });
   });
 second();
 
@@ -1753,7 +1770,7 @@ onkeydown = (e) => {
     e.preventDefault();
     if (!e.repeat && !unblock()) {
       if (KEYS[e.key] === "play") act("play");
-      else if (!S?.paused || e.key === "Enter") skip();
+      else if (!S?.paused || e.key === "Enter") skip(e.key === "Enter");
     }
     return;
   }

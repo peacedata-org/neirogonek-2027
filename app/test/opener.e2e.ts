@@ -199,11 +199,28 @@ async function whole() {
   check("опенинг загружен ещё до начала", (await log()).at(-1)!.src === "opener" && !(await log()).at(-1)!.on);
   await press(tv);
   check("пошёл на весь экран", await until((x) => x.opener && x.on && x.at > 0.3));
+  await tv.evaluate(() => {
+    const tv = document.getElementById("tv")!;
+    const watch = new MutationObserver(() => {
+      if (tv.classList.contains("opener")) return;
+      watch.disconnect();
+      requestAnimationFrame(() => {
+        const v = document.querySelector("video")!;
+        tv.dataset.joint = String(v.src.includes("opener") && v.offsetWidth > v.getBoundingClientRect().width);
+      });
+    });
+    watch.observe(tv, { attributes: true, attributeFilter: ["class"] });
+  });
   check("видео одно", (await tv.locator("video").count()) === 1);
   const box = await tv.locator("#clip").boundingBox();
   check("занимает весь кадр", !!box && box.width > 1279 && box.height > 719, box);
   check("телевизор включается", !!(await log()).find((x) => x.power));
   check("включился меньше чем за секунду", await until((x) => !x.power, 1500));
+  await tv.mouse.move(640, 380);
+  check(
+    "даже под курсором в кино нет кнопок QR и полного экрана",
+    !(await tv.locator("#again2:visible, #full:visible").count()),
+  );
   check(
     "логотип и часы поверх кино",
     await tv.evaluate(() =>
@@ -220,6 +237,7 @@ async function whole() {
   check("кончился студией", await until((x) => !x.opener && x.m === "studio"));
   await shot("2-studio");
   check("Аркадий заговорил", await until((x) => x.talk));
+  check("студия успела появиться до замены кино", (await tv.locator("#tv").getAttribute("data-joint")) === "true");
   await shot("3-talk");
   const said = p.seen.view!.say;
   check(
@@ -278,7 +296,8 @@ async function start(name: string, at: [number, number], ready: boolean, userAge
     (await log()).at(-1),
   );
   await Bun.sleep(700);
-  check(`${what}: кино идёт дальше`, (await log()).at(-1)!.opener && !(await tv.locator("#tv.off").count()));
+  if (userAgent) await tv.mouse.click(...at);
+  check(`${what}: кино идёт дальше`, await tv.locator("#tv.opener:not(.off)").isVisible());
   check(`${what}: без ошибок`, !errors.length, errors);
 }
 /** Кнопки стартового экрана по щелчку делают своё, а не начинают вечер */
@@ -315,7 +334,8 @@ async function hold() {
   const p = await phone();
   await press(tv);
   await until((x) => x.opener && x.at > 0.3);
-  await press(tv);
+  await press(tv, "MediaTrackNext");
+  check("«Вперёд» пропускает даже в первую секунду", await until((x) => !x.opener, 1500));
   check("говорит с движением рта", await until((x) => x.talk && x.open, 8000));
   p.send("play");
   await tv.locator("#tv.off").waitFor();
@@ -335,9 +355,11 @@ async function skip() {
   await Bun.sleep(200);
   check("громкость опенинг не обрывает", (await log()).at(-1)!.opener);
   await press(tv);
+  check("повторный ОК при включении не пропускает кино", await until((x) => x.opener && x.at > 2.6, 3500));
+  await press(tv);
   check(
     "ОК пропускает, вечер идёт",
-    (await until((x) => !x.opener && x.src === "clip" && x.on, 3000)) && (await until((x) => x.talk, 4000)),
+    (await until((x) => !x.opener && x.src === "clip" && x.on, 1000)) && (await until((x) => x.talk, 4000)),
   );
 }
 /** Лампа проектора: песня тихо вступает в кино, и клип подхватывает её с того же места */
@@ -371,7 +393,7 @@ async function lamp() {
   check("позывные кино уступают песне", film(10.8).vol > 0.3 && film(11.8).vol < 0.03, [film(10.8), film(11.8)]);
 
   const end = all.findIndex((x, i) => i > 0 && all[i - 1]!.opener && !x.opener);
-  const both = all.slice(end).filter((x) => x.song.on && x.on && x.vol > 0.02);
+  const both = all.slice(end).filter((x) => x.src === "clip" && x.song.on && x.on && x.vol > 0.02);
   const apart = Math.max(...both.map((x) => Math.abs(x.song.at - x.at)));
   const last = all.findIndex((x, i) => i > end && !x.song.on);
   const took = all[last]!;
@@ -500,6 +522,21 @@ async function seek(ms: number) {
   check(name, await until((x) => x.src === "clip" && x.on && !x.song.on && x.vol > 0.05, 15_000));
   const hand = (await log()).filter((x) => x.src === "clip" && x.song.on);
   const together = hand.filter((x) => x.vol > 0.001);
+  const moving = hand.slice(hand.findIndex((x) => !x.rate) + 1).find((x) => x.on && x.rate);
+  const adjusted = hand.find((x) => moving && x.t > moving.t && (!x.on || x.rate !== 1 || x.vol > 0.001));
+  check(`${name}: подождали, пока можно верить часам`, !!moving && !!adjusted && adjusted.t - moving.t >= 460, {
+    moving,
+    adjusted,
+  });
+  if (ms === 300)
+    check(
+      "клип вырвался вперёд и подождал песню на паузе",
+      hand.some((x) => moving && x.t > moving.t && !x.on && x.at - x.song.at > 0.15 && x.rate === 1),
+    );
+  if (ms === 2000) {
+    const lead = Math.max(...hand.filter((x) => !x.rate).map((x) => x.at - x.song.at));
+    check("во вторую перемотку не вошли полсекунды сверки", lead > 1.9 && lead < 2.6, lead);
+  }
   const apart = Math.max(...together.map((x) => Math.abs(x.at - x.song.at)));
   check(`${name}: до стыка без эха, на стыке в лад`, hand.some((x) => !x.rate) && together.length > 0 && apart < 0.1, {
     apart,
@@ -517,6 +554,11 @@ async function cut(
   await press(tv);
   check(`${name}: песня звучит в кино`, await until((x) => x.opener && x.at > 10 && x.song.on));
   const was = (await log()).at(-1)!;
+  if (then === "new")
+    await tv.route(/\/clip\/[\w-]{11}/, async (r) => {
+      await Bun.sleep(450);
+      await r.continue();
+    });
   await does(tv, p.send);
   if (name === "пауза") {
     check("кино и песня встали", await until((x) => x.opener && !x.on && !x.song.on, 2000));
@@ -531,6 +573,15 @@ async function cut(
     );
   }
   await until((x) => !x.opener, 6000);
+  if (then === "new") {
+    check(
+      "до первого кадра другой песни заставка закрывает весь экран",
+      await tv.evaluate(() => {
+        const e = document.getElementById("still")!;
+        return e.offsetWidth === document.getElementById("tv")!.offsetWidth && document.elementFromPoint(10, 10) === e;
+      }),
+    );
+  }
   if (then === "stops") {
     await Bun.sleep(1200);
     const x = (await log()).at(-1)!;
@@ -597,7 +648,7 @@ async function again() {
   await forget();
   await tv.reload();
   await Bun.sleep(500);
-  await until((x) => x.opener && x.at > 0.3, 6000);
+  await until((x) => x.opener && x.at > 2.6, 6000);
   await press(tv);
   check("ОК пропускает кино и здесь", await until((x) => !x.opener && x.m === "clip" && x.on, 5000));
   await forget();
@@ -767,6 +818,11 @@ async function mobile() {
   await page.locator("#begin", { hasText: "Продолжить" }).tap();
   await shows("телефон: кино посреди вечера, если его не видели");
   await page.locator("#tap").tap();
+  check("телефон: раннее касание не пропускает кино", (await look()).opener);
+  const air = page.frames().find((f) => f.url().includes("#solo-"))!;
+  await air.waitForFunction(() => document.querySelector("video")!.currentTime >= 2.6, null, { timeout: 4000 });
+  await page.locator("#tap").tap();
+  check("телефон: касание после разгона завершает кино сразу", !(await look()).opener);
   await Bun.sleep(3500);
   const x = await look();
   check("телефон: касание пропускает, песня идёт дальше", !x.opener && x.on && !x.muted && x.at > was - 6, { was, x });
