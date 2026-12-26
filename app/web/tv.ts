@@ -979,7 +979,7 @@ function show(p: View) {
   openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
   if (old && old.sms !== p.sms) bubble.step(!moment.on && smsFree(), true); // переключили с пульта: на экране видно сразу
-  // Игру, полночь и «Особый момент» на слух не ведём: возвращаем видео
+  // Игру и передачу на слух не ведём: возвращаем видео
   if (p.mode === "game" || p.mode === "story" || p.mode === "menu") unlisten();
   const was = moment.on;
   if (moment.show(p)) {
@@ -995,7 +995,7 @@ function show(p: View) {
   eve.show(p);
   if (night !== eve.scene) gentleUntil = Date.now() + 4000;
   if (eve.scene) {
-    unlisten();
+    listen(null); // паузы у полуночи нет, просить о ней незачем
     if (opening) dropOpener();
     return drawEve(p, old);
   }
