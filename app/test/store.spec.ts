@@ -133,8 +133,14 @@ test("старая база принимает метки, запуск повт
       if (!i) t.save({ page: "tv", source: "vk", medium: "social", campaign: "" }, " Пост ");
       p.step("комната", "open", "pc");
       p.tagged("комната", t.admit("tv|vk|social|"), at);
+      if (!i) p.started("комната", "песня", 1);
       if (i) p.step("комната", "on");
+      if (i === 1) p.songLeft("комната", "песня", 1, 15);
+      for (let j = 0; j < 3; j++) p.listened("комната");
       p.flush();
+      expect(s.read(SPAN.day, 0, "first:песня")[0]?.sum).toBe(1);
+      expect(s.read(SPAN.day, 0, "firstEarly:песня")[0]?.sum ?? 0).toBe(i ? 1 : 0);
+      expect(s.read(SPAN.day, 0, "stayed:песня")[0]?.sum ?? 0).toBe(i ? 1 : 0);
       expect(t.report(0).own).toMatchObject([{ tag: "tv|vk|social|", name: "Пост", sum: [0, 1, i ? 1 : 0, 0] }]);
       expect(s.mark("a")).toMatchObject({ steps: "open" });
       s.close();

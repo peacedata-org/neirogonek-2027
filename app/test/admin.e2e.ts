@@ -342,6 +342,10 @@ async function flow() {
   check("видно, чем заняты: игра", d.census.doing.game === 1 && d.games.some((g) => g.id === "reviews" && g.n === 1));
   check("песни звучали, одну пропустили", d.songs.length === 2 && d.songs.filter((s) => s.skipped === 1).length === 1);
   check(
+    "первую пропустили до 30 секунд",
+    d.openings.length === 1 && d.openings[0]?.early === 1 && d.openings[0]?.played === 1,
+  );
+  check(
     "туториал: начат и брошен",
     d.tour.some(([k]) => k.endsWith(":start")) && d.tour.some(([k]) => /^\d+:\d+$/.test(k)),
   );
@@ -800,6 +804,8 @@ async function days() {
     if (k < 12) put.run(2, day(THIN), `broken:${id}`, 1, 1, 1);
   }
   put.run(2, day(THIN), `skip:${songs[50]!}`, 1, 1, 1);
+  put.run(2, day(THIN), `first:${songs[2]!}`, 2, 2, 1);
+  put.run(2, day(THIN), `stayed:${songs[2]!}`, 1, 1, 1);
   for (const [name, n] of [
     ["clip:ok", 4],
     ["clip:why:blocked", 2],
@@ -979,6 +985,16 @@ async function days() {
         }),
     );
     check("не открылись двенадцать: пять песен и ещё семь", broken!.length === 6 && broken![5]![1] === "7");
+    check("из двух остался один", (await page.locator("#openings .stayed dd").innerText()) === "1 · 50%");
+    await page.locator("#catalog summary").click();
+    await page.locator("#song-more").click();
+    const tracks = page.locator("#song-list .track");
+    check("все песни, даже редкие", (await tracks.count()) === 41);
+    await page.selectOption("#song-sort", "never");
+    check("только песни без пропусков", (await tracks.count()) === 10);
+    await page.selectOption("#song-min", "5");
+    check("отсекаем маленькую выборку", (await tracks.count()) === 0);
+    await page.locator("#catalog summary").click();
     const guests = (await page.locator("#helpers").innerText()).replace(/\s+/g, " ");
     check(
       "песни по ссылкам: вышло 4, не вышло 3, и видно почему",

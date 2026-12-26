@@ -502,7 +502,7 @@ class Room {
           if (news) this.parts.news.aired(news, hhmm(this.show.zone));
           for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
         }
-        this.publish();
+        this.publish(undefined, m.tv.ended);
       } else {
         this.progress();
         void this.prepare();
@@ -971,8 +971,8 @@ class Room {
   private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
 
   /** only: код телефона, если новость касается только его */
-  private publish(only?: string) {
-    this.watch.see(this.show);
+  private publish(only?: string, ended = false) {
+    this.watch.see(this.show, ended);
     this.arm();
     if (!only) this.to = "all";
     else if (this.to !== "all") this.to.add(only);

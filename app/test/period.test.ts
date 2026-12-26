@@ -129,10 +129,26 @@ describe("прошлые сутки", () => {
     for (let i = 0; i < 12; i++) w.p.tally(`broken:${i}`);
     const d = w.look("day");
     expect(d.songs).toEqual([
-      { name: "b", played: 1, ordered: 0, skipped: 0 },
-      { name: "a", played: 0, ordered: 0, skipped: 1 },
+      { name: "b", played: 1, ordered: 0, skipped: 0, later: 0, recalled: 0 },
+      { name: "a", played: 0, ordered: 0, skipped: 1, later: 0, recalled: 0 },
     ]);
     expect(d.broken).toHaveLength(12);
+  });
+
+  it("первую пропустили и остались: оба события относятся к суткам старта, повтор той же песни не в счёт", () => {
+    const w = world("2026-12-25T05:59");
+    const p = w.p;
+    p.step("room", "open");
+    p.started("room", "a", 1);
+    w.at("2026-12-25T06:01");
+    p.songLeft("room", "a", 1, 29);
+    p.songLeft("room", "a", 3, 5);
+    for (let i = 0; i < 6; i++) p.listened("room");
+    expect(w.look("day").openings).toEqual([]);
+    expect(w.look("2026-12-24").openings).toEqual([
+      { name: "a", played: 1, skipped: 1, early: 1, ended: 0, stayed: 1 },
+    ]);
+    expect(w.look("week").songs[0]?.skipped).toBe(2);
   });
 
   it("час, когда сервер не работал, это пропуск, а не ноль", () => {

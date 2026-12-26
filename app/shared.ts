@@ -317,7 +317,8 @@ export type AdminData = {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
   ways: Record<"tv" | "pc" | "phone", number[]>;
   minutes: number;
-  songs: { name: string; played: number; ordered: number; skipped: number }[];
+  songs: { name: string; played: number; ordered: number; skipped: number; later: number; recalled: number }[];
+  openings: { name: string; played: number; skipped: number; early: number; ended: number; stayed: number }[];
   broken: Named[];
   games: { id: string; n: number; done: number }[];
   tour: Named[];

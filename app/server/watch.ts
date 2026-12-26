@@ -20,6 +20,7 @@ type Story = Show["s"]["story"] | undefined;
 
 export class Watch {
   private was: Look | null = null;
+  private playedAt?: number;
   private over = "";
   private broken = false;
   /** Экран открыла программа, наша проверка или чужой робот: в счёт не идёт */
@@ -35,15 +36,15 @@ export class Watch {
     return this.demo || this.robot;
   }
   /** Зовут после каждой перемены. Ничего не меняет и не бросает ошибок */
-  see(show: Show) {
+  see(show: Show, ended = false) {
     if (this.off) return;
     try {
-      this.compare(show);
+      this.compare(show, ended);
     } catch {
       // без счёта вечер всё равно идёт
     }
   }
-  private compare(show: Show) {
+  private compare(show: Show, ended: boolean) {
     const { on, n, i, pos, dur, game } = show.s;
     // «Особый момент» это тайна, его не считаем совсем
     const story = show.s.story?.name === "moment" ? this.was?.story : show.s.story;
@@ -57,12 +58,17 @@ export class Watch {
     }
     if (on && !was.on) pulse.step(this.room, "on");
     if (on && (n !== was.n || !was.on)) {
-      pulse.tally(`song:${named(now.song)}`);
+      const at = Date.now();
+      pulse.tally(`song:${named(now.song)}`, at);
+      if (!was.on) pulse.started(this.room, named(now.song), n, at);
       const forward = i > was.i || (i === 0 && was.i > 0);
-      if (was.on && forward && was.song !== now.song && !this.broken) {
+      if (was.on && !this.broken) {
+        if (ended) pulse.songLeft(this.room, named(was.song), was.n, null);
         // dur = 0: клип ещё не успел загрузиться, а его уже сменили
-        if (was.dur - was.pos > END || !was.dur) pulse.tally(`skip:${named(was.song)}`);
+        else if (forward && was.song !== now.song && (was.dur - was.pos > END || !was.dur))
+          pulse.songLeft(this.room, named(was.song), was.n, was.pos, this.playedAt);
       }
+      this.playedAt = at;
       this.broken = false;
     }
     if (game && game !== was.game) {
@@ -80,7 +86,9 @@ export class Watch {
   }
 
   did({ a, x }: Command) {
-    if (!this.off && (a === "add" || a === "playNow") && typeof x === "string") pulse.tally(`order:${named(x)}`);
+    if (this.off || typeof x !== "string") return;
+    if (a === "add" || a === "playNow") pulse.tally(`order:${named(x)}`);
+    if (a === "later" || a === "recall") pulse.tally(`${a}:${named(x)}`);
   }
   /** Клип не открылся на экране. Экран пробует снова и каждый раз говорит об этом: вечер всё ещё стоит, а сбой один */
   fail(show: Show) {

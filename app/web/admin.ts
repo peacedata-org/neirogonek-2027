@@ -603,8 +603,10 @@ function draw(d: AdminData) {
       d.broken.map(([name, n]) => ({ name, n })),
     ),
   ];
-  key("songs", `сыграли ${num(played)}`, "", !lists.some((x) => x.matches("details")));
+  const starts = add(d.openings.map((s) => s.played));
+  key("songs", `сыграли ${num(played)}`, "", !starts && !d.songs.length && !d.broken.length);
   keepOpen("songs", ...lists);
+  drawSongs(d, starts);
 
   // Игры
   const plays = add(d.games.map((g) => g.n));
@@ -848,6 +850,98 @@ function ranked(title: string, list: { name: string; n: number; of?: number }[],
   }
   return part(title, add(all.map((x) => x.n)), rows(lines), open);
 }
+
+// Песни. Раскрытый список обновляем только при новых числах, чтобы не перебирать весь эфир каждую секунду.
+const catalog = $<HTMLDetailsElement>("catalog");
+const searchSong = $<HTMLInputElement>("song-query");
+const sortSong = $<HTMLSelectElement>("song-sort");
+const minSong = $<HTMLSelectElement>("song-min");
+const pageSize = 25;
+let limit = pageSize;
+let tracks: AdminData["songs"] | undefined;
+let openings: AdminData["openings"] | undefined;
+const metric = (title: string, value: string, style = "") =>
+  make("div", style, "", make("dt", "", title), make("dd", "", value));
+const ratio = (n: number, of: number) => (of && n <= of ? `${num(n)} · ${percent(n / of)}` : num(n));
+function track(name: string, ...cells: HTMLElement[]) {
+  return make("div", "track", "", make("b", "", name), make("dl", "", "", ...cells));
+}
+function drawSongs(d: AdminData, starts: number) {
+  if (openings !== d.openings) {
+    openings = d.openings;
+    const head = make("h3", "", "Первая песня", make("b", "", many(starts, "вечер", "вечера", "вечеров")));
+    const rows = openings.map((s) =>
+      track(
+        s.name,
+        metric("Вечера", num(s.played)),
+        metric("Пропустили", ratio(s.skipped, s.played)),
+        metric("Из них до 30 с", num(s.early)),
+        metric("Без пропуска", num(s.played - s.skipped)),
+        metric("Клип до конца", ratio(s.ended, s.played)),
+        metric("Остались 5 мин", ratio(s.stayed, s.played), "stayed"),
+      ),
+    );
+    put("openings", ...(starts ? [head, ...rows] : []));
+  }
+  if (tracks === d.songs) return;
+  tracks = d.songs;
+  catalog.hidden = !tracks.length;
+  $("song-count").textContent = num(tracks.length);
+  drawCatalog();
+}
+function drawCatalog() {
+  if (!tracks || !catalog.open) return;
+  const normalize = (s: string) => s.toLowerCase().replace(/ё/g, "е");
+  const q = normalize(searchSong.value.trim());
+  const sort = sortSong.value;
+  const min = Number(minSong.value);
+  const list = tracks.filter(
+    (s) =>
+      s.played >= min &&
+      (!q || normalize(s.name).includes(q)) &&
+      (sort !== "never" || (s.played && !s.skipped)) &&
+      ((sort !== "high" && sort !== "low") || (s.played && s.played >= s.skipped)),
+  );
+  list.sort((a, b) => {
+    if (sort === "high" || sort === "low") {
+      const diff = b.skipped / b.played - a.skipped / a.played;
+      if (diff) return sort === "high" ? diff : -diff;
+    }
+    if ((sort === "later" || sort === "ordered") && a[sort] !== b[sort]) return b[sort] - a[sort];
+    return b.played - a.played || a.name.localeCompare(b.name, "ru");
+  });
+  const lines = list
+    .slice(0, limit)
+    .map((s) =>
+      track(
+        s.name,
+        metric("Показы", num(s.played)),
+        metric("Пропустили", ratio(s.skipped, s.played)),
+        metric("Без пропуска", s.played && s.played >= s.skipped ? num(s.played - s.skipped) : "—"),
+        metric("Заказали", num(s.ordered)),
+        metric("Отложили", num(s.later)),
+        metric("Вернули", num(s.recalled)),
+      ),
+    );
+  put(
+    "song-list",
+    make("small", "", list.length ? `Показано ${num(lines.length)} из ${num(list.length)}` : "Нет таких песен"),
+    ...lines,
+  );
+  $("song-more").hidden = limit >= list.length;
+}
+catalog.ontoggle = drawCatalog;
+searchSong.oninput =
+  sortSong.onchange =
+  minSong.onchange =
+    () => {
+      limit = pageSize;
+      drawCatalog();
+    };
+$("song-more").onclick = () => {
+  limit += pageSize;
+  drawCatalog();
+};
 
 // СМС-чат
 
