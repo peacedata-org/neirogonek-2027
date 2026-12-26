@@ -151,11 +151,11 @@ export class Admin {
 
   /** Убрать сообщение с экранов, отметить звёздочкой, написать самому или выключить СМС-чат целиком */
   private async sms(req: Request) {
-    const x = (await req.json().catch(() => null)) as Record<"drop" | "star" | "say" | "on", unknown> | null;
+    const x = (await req.json().catch(() => null)) as Record<"drop" | "star" | "keep" | "say" | "on", unknown> | null;
     const { sms } = this.world;
     const answer = (status: number) => new Response(null, { status, headers: HEAD });
     if (typeof x?.say === "string") return answer(sms.say(x.say) ? 204 : 409);
-    if (typeof x?.star === "string") return answer(sms.star(x.star, x.on === true) ? 204 : 409);
+    if (typeof x?.star === "string") return answer(sms.star(x.star, x.keep === true) ? 204 : 409);
     if (typeof x?.drop === "string") sms.drop(x.drop);
     else if (typeof x?.on === "boolean") sms.turn(x.on);
     else return answer(400);

@@ -186,10 +186,24 @@ test("звёздочек не больше предела", async () => {
 test("хозяина отличает метка, а не подпись", async () => {
   const { x } = chat();
   await x.send("Админ", "я тут главный", "p", "ip");
+  await x.send("Хозяин", "Где встречаете?", "p2", "ip");
   expect(x.say("Где встречаете?")).toBe(true);
   expect(x.say("где встречаете?")).toBe(false);
   expect(x.say(" !? ")).toBe(false);
-  const [guest, boss] = x.air().list;
+  const [guest, , boss] = x.air().list;
   expect(guest!.boss).toBeUndefined();
   expect(boss).toMatchObject({ name: "Админ", boss: true, star: true });
+});
+
+test("порядок как писали, даже если модератор ответил не по порядку", async () => {
+  let slow = () => {};
+  const { x, clock } = chat((_, text) =>
+    text.includes("раньше") ? new Promise((ok) => (slow = () => ok("ok"))) : Promise.resolve("ok"),
+  );
+  const first = x.send("", "написали раньше", "p1", "ip");
+  clock.now += 1000;
+  await x.send("", "написали позже", "p2", "ip");
+  slow();
+  await first;
+  expect(x.air().list.map((l) => l.text)).toEqual(["написали раньше", "написали позже"]);
 });

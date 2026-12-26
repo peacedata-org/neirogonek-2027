@@ -1046,7 +1046,7 @@ $("sms").onclick = async (e) => {
     return drawSms(last!);
   }
   b.disabled = true;
-  await toSms(drop ? { drop } : star ? { star, on: b.ariaPressed !== "true" } : { on: on === "true" });
+  await toSms(drop ? { drop } : star ? { star, keep: b.ariaPressed !== "true" } : { on: on === "true" });
   b.disabled = false; // сама страница обновится через секунду
 };
 const toSms = (what: object) =>

@@ -126,6 +126,7 @@ export class SmsChat {
     const same = () => this.list.some((x) => x.key === key && this.fresh(x));
     if (same()) return refuse("again");
     this.busy.add(me);
+    const at = this.now(); // модератор отвечает не по порядку, а разговор идёт по порядку
     let why: Why | "ok" | null = quick(name, text);
     try {
       why ??= await this.judge(name, text);
@@ -137,7 +138,8 @@ export class SmsChat {
     if (why === "ok" && same()) return refuse("again");
     const ok = why === "ok";
     const id = crypto.randomUUID();
-    this.list.push({ id, name, text, key, at: this.now(), why: why === "ok" ? null : why });
+    const after = this.list.findLastIndex((x) => x.at <= at) + 1;
+    this.list.splice(after, 0, { id, name, text, key, at, why: why === "ok" ? null : why });
     this.trim();
     if (!ok) {
       this.save();
@@ -203,7 +205,7 @@ export class SmsChat {
   /** Сообщение от хозяина: без модератора и сразу со звёздочкой, если есть место. false: пусто или такое уже идёт */
   say(raw: unknown) {
     const text = tidy(raw, TEXT);
-    const key = `хозяин:${text.toLowerCase()}`;
+    const key = `!${text.toLowerCase()}`; // у гостей ключ с такого знака не начинается
     if (!/[\p{L}\d]/u.test(text) || this.list.some((x) => x.key === key && this.fresh(x))) return false;
     const star = this.stars < STARS && { star: true as const };
     this.list.push({ id: crypto.randomUUID(), name: BOSS, text, key, at: this.now(), why: null, boss: true, ...star });

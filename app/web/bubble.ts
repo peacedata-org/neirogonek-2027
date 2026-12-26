@@ -86,6 +86,7 @@ export function makeBubble() {
           // Недочитанное покажем ещё раз
           const was = seen.get(live.line.id)!;
           if (now < live.till) seen.set(live.line.id, { n: was.n - 1, at: 0 });
+          else own.delete(live.line.id);
           close(now);
         }
         ready = now + DELAY;
