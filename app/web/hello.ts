@@ -6,6 +6,7 @@ import off3 from "./hello/off3.mp3";
 import off4 from "./hello/off4.mp3";
 import mamaSay from "./hello/say-mama.mp3";
 import calmLogo from "./brand/logo-still.svg?url";
+import { ways } from "./ways.ts";
 import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
 import "./beat.ts";
@@ -86,7 +87,9 @@ $("sound").onclick = () => phone?.contentWindow?.postMessage("mute", location.or
 // На телефоне её нет: там «Включить эфир» сразу ведёт в настоящий вечер на /m
 
 /** Телефон в руках. То же условие в hello.css */
-const pocket = !telly && matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)").matches;
+const compact = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 500px)");
+const pocket = !telly && compact.matches;
+ways(compact);
 
 const remote = $("remote");
 /** Пульт сбоку. То же условие в hello.css */
@@ -188,6 +191,21 @@ addEventListener("scroll", place, { passive: true });
 addEventListener("resize", place);
 new ResizeObserver(place).observe(stage);
 rope();
+
+// Имя и значок меняются, когда строка прозрачна. Без движения остаётся «телевизоре».
+const device = document.querySelector<HTMLElement>(".device")!;
+const screens = [
+  ["tv", "телевизоре"],
+  ["tablet", "планшете"],
+  ["phone", "телефоне"],
+] as const;
+let current = 0;
+device.onanimationiteration = () => {
+  current = (current + 1) % screens.length;
+  const [kind, name] = screens[current]!;
+  device.dataset.screen = kind;
+  device.querySelector("span")!.textContent = name;
+};
 /** Маленький телевизор таскают мышкой или пальцем за любое место, даже за кнопку */
 let hold: { x: number; y: number; moved: boolean } | null = null;
 let dragged = false;
@@ -608,9 +626,9 @@ for (const e of all(parts)) {
 // Лендинг открыли прямо на телевизоре: кнопки ведут в эфир для телевизора
 // Мандарин в логотипе дышит, и ради него слабый процессор перерисовывает картинку без остановки
 if (telly) for (const e of document.querySelectorAll<HTMLImageElement>('img[src*="logo-dark"]')) e.src = calmLogo;
-if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"]')) a.href = "/tv";
+if (telly) for (const a of document.querySelectorAll<HTMLAnchorElement>('.btn[href="/pc"]')) a.href = "/tv";
 if (pocket) {
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="/pc"], .note li a')) a.href = "/m#play";
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.btn[href="/pc"], .note li a')) a.href = "/m#play";
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
