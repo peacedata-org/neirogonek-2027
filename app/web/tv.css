@@ -75,7 +75,8 @@ button:focus-visible {
   stroke-linejoin: round;
 }
 #first,
-#again {
+#again,
+#big.off {
   --lip: #0f7f70;
   background: #2cc4b0;
   color: #04211d;
@@ -115,9 +116,7 @@ button:focus-visible {
 .still #again2,
 .idle #again2,
 [data-m="menu"] #again2,
-.wide #full,
-.wide #big,
-.idle #full {
+.wide #full {
   display: none;
 }
 body {
@@ -521,6 +520,11 @@ body {
 .wait #clip {
   transition: none;
 }
+/* Клип ждём за #still. Чёрная заслонка под ним уже открыта, иначе она таяла бы после него на виду */
+.wait #clip::after {
+  opacity: 0;
+  transition: none;
+}
 /* Логотип и часы в опенинге те же, что в эфире: телевизор включился, канал уже идёт */
 .opener #logo,
 .opener #clock {
@@ -685,6 +689,24 @@ body {
 }
 #hello small {
   display: block;
+}
+/* Текст и клавиши стоят от низа доски: сколько бы строк ни было, «Начать вечер» лежит в самом центре экрана.
+   Там в браузере телевизора появляется курсор, и ОК нажимает то, что под ним */
+#hello > div + div {
+  position: absolute;
+  left: 25.7rem;
+  right: 2rem;
+  bottom: 7.55rem;
+}
+#hello.ready > div + div {
+  left: 6.5rem;
+}
+#hello.full > div + div {
+  position: static;
+}
+#hello #first,
+#hello #again {
+  margin-top: 1.6rem;
 }
 #hello.ready .qr,
 #hello.ready .codes {
@@ -901,8 +923,15 @@ body {
 [data-m="rest"] #now,
 [data-m="menu"] #now,
 .idle #now,
+.wait #now,
+#tv.aside #now,
 #tv.talk #now {
   opacity: 0;
+}
+/* Аркадий говорит: плашка заранее стоит за краем. Иначе на развороте клипа она уезжала бы туда на глазах */
+.wait #now > div,
+.aside #now > div {
+  transform: translateX(-104%);
 }
 #sub {
   left: 12%;

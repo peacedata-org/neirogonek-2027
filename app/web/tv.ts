@@ -390,10 +390,14 @@ function wire(e: HTMLMediaElement) {
   e.onplaying = () => e === player && playingNow();
   e.onerror = () => e === player && broke();
 }
+/** С какого места клип пошёл после опенинга. Телевизор говорит «играю» на полсекунды раньше первого движения.
+ *  Меньше нуля: ещё не говорил */
+let stood = -1;
+const moving = () => stood >= 0 && player.currentTime !== stood && !player.seeking && player.readyState > 2;
 function playingNow() {
   failures = tries = 0;
   resume();
-  if (!opening) tv.classList.remove("wait");
+  if (!opening) stood = player.currentTime; // заставку снимет step(), когда клип сдвинется
   if ((opening || (!demo && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
   const m = piece();
@@ -655,6 +659,7 @@ const stage = () =>
 const rest = makeRest();
 function setStage() {
   const m = stage();
+  tv.classList.toggle("aside", aside); // плашка песни ждёт, пока он договорит
   rest(m === "rest" && !moment.on);
   if (tv.dataset.m === m) return;
   tv.dataset.m = m;
@@ -848,8 +853,7 @@ function playOpener() {
   if (demo) video.src = "/clip/opener";
   tv.classList.add("opener", "wait", "power");
   tillUntil = Date.now() + 13_000;
-  // Темно, пока кино не тронулось: вспышка и первый кадр приходят вместе
-  video.addEventListener("playing", lightUp, { once: true });
+  // Темно, пока кино не тронулось: вспышка и первый кадр приходят вместе. Зовёт step()
   video.volume = master();
   run();
   patience();
@@ -908,7 +912,7 @@ function dropOpener() {
   joined = false;
   cue = "";
   if (S && prelude.at(S.song.clip) === null) prelude.drop(); // не успела зазвучать
-  video.removeEventListener("playing", lightUp);
+  stood = -1;
   tv.classList.remove("opener", "power", "lit");
 }
 /** Кино идёт: пропускаем. Больше пропускать нечего: false */
@@ -1337,7 +1341,9 @@ function hello() {
 function announce() {
   const t = video.currentTime;
   const last = video.duration - t < 9 || Date.now() < peek;
-  const on = stage() === "clip" && !ident && ((t > 0.8 && t < 9.5) || last);
+  // Осталось меньше трёх секунд: не выезжаем, вышло бы мельканием
+  const till = $("now").classList.contains("show") ? 9.5 : 6.5;
+  const on = stage() === "clip" && !ident && ((t > 0.8 && t < till) || last);
   if (last !== ending) {
     ending = last;
     drawPlate();
@@ -1368,6 +1374,9 @@ function step() {
   if (!S) return;
   if (player.readyState > 1) fresh = false;
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
+  if (tv.classList.contains("wait") && !opening && moving() && !tv.classList.contains("swap"))
+    tv.classList.remove("wait");
+  if (opening === "on" && video.currentTime > 0 && tv.matches(".power:not(.lit)")) lightUp();
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
   let want = target();
@@ -1399,7 +1408,9 @@ function step() {
   }
   eve.step();
   if (tv.classList.contains("talk")) {
-    tv.classList.toggle("open", Math.random() < 0.55);
+    // На паузе молчит и рот. У полуночи и «Особого момента» паузы нет
+    const mute = frozen || (S.paused && !eve.scene && !moment.on);
+    tv.classList.toggle("open", !mute && Math.random() < 0.55);
     if (!eve.scene && !moment.on) follows();
   }
   if (moment.on || eve.scene) return;
@@ -1534,15 +1545,20 @@ async function toggleFull(here: boolean, was = filled()) {
 }
 whole.ownerDocument.addEventListener("fullscreenchange", sizeChanged);
 sizeChanged();
-for (const id of ["big", "full"])
-  $(id).onclick = (e) => {
+$("full").onclick = (e) => {
+  e.stopPropagation();
+  unblock();
+  void fullscreen();
+};
+if (demo) {
+  // «Начать вечер» нажимает за гостя лендинг. На своём экране щелчок по ней ловит onclick всей страницы
+  $("big").onclick = (e) => {
     e.stopPropagation();
     unblock();
-    // На лендинге эта же кнопка включает эфир
-    if (demo && id === "big") return void (S?.on ? S.paused && act("play") : act("ok"));
-    void fullscreen();
+    if (!S?.on) act("ok");
+    else if (S.paused) act("play");
   };
-if (demo) {
+
   $("big").style.display = $("again").style.display = $("first").style.display = "none";
 }
 
@@ -1551,6 +1567,7 @@ let chosen = "";
 function choose(what: string) {
   chosen = what;
   $("again").classList.toggle("on", what === "again");
+  $("big").classList.toggle("off", !!what); // жёлтая та, которую нажмёт ОК
   if (!demo) $("ways").firstElementChild!.classList.toggle("pick", what === "home");
 }
 for (const id of ["again", "again2", "pair"])
@@ -1627,11 +1644,12 @@ onpopstate = () => {
   stay();
   dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
 };
-onclick = () => {
+onclick = (e) => {
   openSources(true);
   stay();
   moment.poke();
   eve.poke();
+  if (S && !S.on) return begin(e);
   // Телевизор с курсором вместо ОК присылает щелчок. Если прислал и то и другое, считаем один раз
   if (
     unblock() ||
@@ -1646,6 +1664,14 @@ onclick = () => {
     return;
   dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
 };
+/** До начала вечера щелчок куда угодно это ОК: TV Bro клавишу Enter странице не отдаёт, только щелчок под курсором.
+ *  Мимо меню внизу и доски с кодом не считаем: метили в них. Двойной щелчок не должен поставить вечер на паузу */
+function begin(e: Event) {
+  if (demo || inPhone || padOpen() || (e.target as Element).closest("#ways") || Date.now() - okAt < 800) return;
+  choose("");
+  dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  okAt = Date.now();
+}
 let okAt = 0;
 /** Стрелка плеера, которую ещё держат: коротко это кнопка, долго это перемотка */
 let held = "";
