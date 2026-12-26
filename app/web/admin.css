@@ -1417,16 +1417,60 @@ em {
   gap: 6px;
 }
 .talk.air li {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   padding: 7px 4px 7px 12px;
   border: 0;
   border-radius: 4px 14px 14px 14px;
   background: var(--card);
 }
-.talk.air li button {
-  grid-area: 1 / 3 / 3;
+.talk.air li .quiet {
+  grid-area: 1 / 4 / 3;
   align-self: center;
   padding: 0 10px;
+}
+.talk.gone li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.talk li button.star {
+  grid-area: 1 / 3 / 3;
+  align-self: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 22px;
+}
+.talk li .star[aria-pressed="true"] {
+  color: var(--warn);
+}
+.talk li .star:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.talk .count {
+  padding: 10px 14px 0;
+  font-size: 14px;
+}
+.talk li .boss {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #c9263a;
+  color: #fff;
+}
+#word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 14px;
+}
+#word p {
+  grid-column: 1 / 3;
+  color: var(--dim);
+  font-size: 14px;
+}
+#word p:empty {
+  display: none;
 }
 .talk.air small {
   color: var(--good);

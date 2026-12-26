@@ -174,9 +174,12 @@ export type Progress = { type: "progress"; n: number; pos: number; dur: number }
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
 /** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
-export type Sms = { type: "sms"; on: boolean; list: { id: string; name: string; text: string }[] };
-/** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке */
-export type SmsLine = Sms["list"][number] & { at: number; note: string; times?: number };
+export type Sms = { type: "sms"; on: boolean; list: SmsNote[] };
+/** star: хозяин отметил звёздочкой, не устаревает. boss: написал сам хозяин, подделать нельзя */
+type SmsNote = { id: string; name: string; text: string; star?: true; boss?: true };
+/** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке.
+ *  can: можно ли отметить звёздочкой */
+export type SmsLine = SmsNote & { at: number; note: string; times?: number; can?: boolean };
 /** Окно хозяина: сколько всего сообщений и последние строки */
 type SmsBox = { n: number; list: SmsLine[] };
 /** Подсказка к ответу Аркадия о самом приложении. Приходит только тому телефону, с которого спросили */
@@ -187,7 +190,9 @@ export type FromServer =
   | Progress
   | Sms
   /** Ответ модератора. refused: не прошло, say: причина */
-  | { type: "sent"; ok: boolean; say: string; refused?: boolean }
+  | { type: "sent"; ok: boolean; say: string; refused?: boolean; id?: string }
+  /** Телевизору: это сообщение написали в этой комнате, его показываем раньше чужих */
+  | { type: "mine"; id: string }
   /** now: время сервера, по нему телевизор поправляет свои часы */
   | { type: "ping"; now: number }
   | { type: "gone" }
@@ -356,7 +361,17 @@ export type AdminData = {
   voice: Service & { queue: number };
   brain: Service & { awake: boolean; models: (Service & { name: string; roles: ("main" | "spare" | "sms")[] })[] };
   /** Что в СМС-чате сейчас, что уже ушло и что не прошло. till: сколько сообщение живёт на экранах, мс */
-  sms: { on: boolean; till: number; air: SmsBox; gone: SmsBox; refused: SmsBox };
+  sms: {
+    on: boolean;
+    till: number;
+    /** Сколько сообщений помнит экран, сколько отмечено звёздочкой и сколько можно */
+    round: number;
+    stars: number;
+    most: number;
+    air: SmsBox;
+    gone: SmsBox;
+    refused: SmsBox;
+  };
   clip: Service & { queue: number; why: Named[] };
   /** Когда числа последний раз ушли в базу */
   saved: number;

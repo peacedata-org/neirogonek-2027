@@ -673,6 +673,9 @@ class Room {
   private async texted(ws: Socket, { name, text }: { name: unknown; text: unknown }) {
     const answer = await this.sms.send(name, text, ws.data.me, ws.data.ip);
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(answer satisfies FromServer));
+    if (!answer.id) return;
+    const mine = JSON.stringify({ type: "mine", id: answer.id } satisfies FromServer);
+    for (const c of this.clients) if (c.data.tv) c.send(mine);
   }
 
   /** Клип по ссылке: показываем на пульте, как идут дела, и ставим в очередь. */

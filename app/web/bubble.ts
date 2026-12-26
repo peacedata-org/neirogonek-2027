@@ -7,6 +7,8 @@ type Line = Sms["list"][number];
 /** Каждое сообщение этот экран показывает столько раз и не чаще, чем раз в REST */
 const TIMES = 3;
 const REST = 5 * 60_000;
+/** Отмеченное хозяином показываем и дальше, но изредка */
+const STAR = 20 * 60_000;
 /** Клип начался: сначала даём прочитать название песни */
 const DELAY = 10_000;
 /** Между сообщениями остаётся один значок */
@@ -22,11 +24,14 @@ export function makeBubble() {
   const cloud = box.querySelector("p")!;
   let list: Line[] = [];
   const seen = new Map<string, { n: number; at: number }>();
+  /** Написанное в этой комнате: человек смотрит на экран и ждёт */
+  const own = new Set<string>();
   let live: { line: Line; till: number } | null = null;
   let ready = 0;
 
-  /** Свежее вперёд, потом то, что показывали реже */
+  /** Сначала своё, потом новое по порядку, как писали, потом то, что показывали реже, и отмеченное хозяином */
   function pick(now: number): Line | null {
+    for (const x of list) if (own.has(x.id)) return x;
     let best: Line | null = null;
     let least = TIMES;
     for (const x of list) {
@@ -35,12 +40,19 @@ export function makeBubble() {
       if (was.n < least && now - was.at > REST) [best, least] = [x, was.n];
     }
     if (best) return best;
+    let old = now - STAR;
+    for (const x of list) {
+      const { at } = seen.get(x.id)!;
+      if (x.star && at < old) [best, old] = [x, at];
+    }
+    if (best) return best;
     const called = seen.get(CALL.id);
     return !called || now - called.at > INVITE ? CALL : null;
   }
   function open(line: Line, now: number) {
     const who = document.createElement("b");
-    who.textContent = line.name && `${line.name}: `;
+    who.textContent = line.boss ? line.name : line.name && `${line.name}: `;
+    if (line.boss) who.className = "boss";
     cloud.textContent = line.text;
     cloud.prepend(who);
     cloud.classList.add("on");
@@ -58,8 +70,13 @@ export function makeBubble() {
     news({ list: fresh }: Sms) {
       list = fresh;
       for (const id of [...seen.keys()]) if (id && !fresh.some((f) => f.id === id)) seen.delete(id);
+      for (const id of [...own]) if (!fresh.some((f) => f.id === id)) own.delete(id);
       // Хозяин убрал сообщение: с экрана оно пропадает сразу
       if (live && live.line.id && !fresh.some((f) => f.id === live!.line.id)) close(Date.now());
+    },
+    /** Приходит сразу вслед за новым списком */
+    mine(id: string) {
+      if (list.some((x) => x.id === id) && !seen.has(id)) own.add(id);
     },
     /** Раз в секунду: свободен ли экран. asked: чат только что переключили с пульта */
     step(free: boolean, asked = false) {
@@ -80,7 +97,10 @@ export function makeBubble() {
         ready = 0;
         seen.delete(CALL.id);
       }
-      if (live && now >= live.till) return close(now);
+      if (live && now >= live.till) {
+        own.delete(live.line.id); // дочитали: дальше оно наравне с чужими
+        return close(now);
+      }
       if (live || now < ready) return;
       const next = pick(now);
       box.classList.toggle("on", !!next);

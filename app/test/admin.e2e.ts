@@ -1413,7 +1413,7 @@ async function look() {
   const seen = narrow.locator(".talk:visible");
   check(
     "360: из окон чата видно одно, «В эфире»",
-    (await seen.count()) === 1 && (await seen.locator("button").count()) === 5,
+    (await seen.count()) === 1 && (await seen.locator(".quiet").count()) === 5,
   );
   await narrow.locator(".tabs .refused").click();
   await narrow.waitForTimeout(1500); // обновление не вернуло прежнее окно

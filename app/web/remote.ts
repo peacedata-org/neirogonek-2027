@@ -1348,7 +1348,7 @@ async function start() {
       if (m.type === "state") return show(m);
       if (m.type === "help") return aid.show(m);
       if (m.type === "sent") return answered(m);
-      if (m.type === "sms") return;
+      if (m.type === "sms" || m.type === "mine") return;
       if (m.type === "full" || S?.n !== m.n) return;
       Object.assign(S, { pos: m.pos, dur: m.dur });
       heard = performance.now();

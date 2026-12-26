@@ -220,6 +220,7 @@ const post = live(
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
     } else if (m.type === "progress") follow(m);
     else if (m.type === "sms") bubble.news(m);
+    else if (m.type === "mine") bubble.mine(m.id);
     else if (m.type === "full") full();
     else if (m.type === "state" && !behind(m)) {
       $("hello").classList.remove("full");

@@ -1,7 +1,7 @@
 /** Страница хозяина: сервер сам присылает изменившиеся числа, до раза в секунду. Скрытая вкладка связь закрывает. */
 import "./admin.css";
 import { DAY, dateOf, dayFrom, dayOf, MINUTE } from "../day.ts";
-import type { AdminData } from "../shared.ts";
+import type { AdminData, SmsLine } from "../shared.ts";
 import type { Kind } from "../server/errors.ts";
 import type { Entry } from "../server/journal.ts";
 import { GUIDE, TILES } from "../tiles.ts";
@@ -948,7 +948,7 @@ $("song-more").onclick = () => {
 /** Какое окно открыто на телефоне. На большом экране видны все три */
 let tab = "air";
 /** Сообщение переезжает из «В эфире» в «Уже ушли», когда вышло его время */
-function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
+function drawSms({ sms: { on, till, round, stars, most, air, gone, refused }, now }: AdminData) {
   const button = (text: string, name: string, data: Record<string, string>) => {
     const b = make("button", name, text) as HTMLButtonElement;
     b.type = "button";
@@ -968,12 +968,21 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
   const times = (n: number) => (n > 1 ? `\u00a0×${num(n)}` : "");
   /** Отказы, которым не хватило строк: с ними строки складываются в число из заголовка */
   const rest = refused.n - refused.list.reduce((n, x) => n + (x.times ?? 1), 0);
+  const star = (x: SmsLine) => {
+    const b = button(x.star ? "★" : "☆", "star", { star: x.id });
+    b.setAttribute("aria-pressed", String(!!x.star));
+    b.setAttribute("aria-label", "В избранное");
+    b.title = x.star ? "Убрать из избранного" : stars < most ? "Оставить в эфире" : `В избранном уже ${most}`;
+    b.disabled = !x.star && stars >= most;
+    return b;
+  };
   const talk = ([mood, name, { n, list }]: (typeof windows)[number]) =>
     make(
       "div",
       `talk ${mood}${tab === mood ? " picked" : ""}`,
       "",
       make("h3", "", `${name} `, make("i", "", num(n))),
+      ...(mood === "air" ? [make("p", "count", `${n} из ${round}, в избранном ★ ${stars} из ${most}`)] : []),
       list.length
         ? make(
             "ol",
@@ -984,15 +993,18 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
                 "li",
                 "",
                 "",
-                make("b", "", x.name + times(x.times ?? 1)),
+                make("b", x.boss ? "boss" : "", x.name + times(x.times ?? 1)),
                 make(
                   "small",
                   "",
                   mood === "air"
-                    ? left(x.at)
+                    ? x.star
+                      ? ""
+                      : left(x.at)
                     : `${day(x.at)}${clock(x.at)}${x.note ? `, ${x.note}` : `–${clock(x.at + till)}`}`,
                 ),
                 make("p", "", x.text),
+                ...(x.can ? [star(x)] : []),
                 ...(mood === "air" ? [button("Убрать", "quiet", { drop: x.id })] : []),
               ),
             ),
@@ -1028,16 +1040,29 @@ function drawSms({ sms: { on, till, air, gone, refused }, now }: AdminData) {
 $("sms").onclick = async (e) => {
   const b = (e.target as Element).closest("button");
   if (!b) return;
-  const { drop, on, tab: to } = b.dataset;
+  const { drop, star, on, tab: to } = b.dataset;
   if (to) {
     tab = to;
     return drawSms(last!);
   }
   b.disabled = true;
-  await fetch("/admin/sms", { method: "POST", body: JSON.stringify(drop ? { drop } : { on: on === "true" }) }).catch(
-    () => {},
-  );
+  await toSms(drop ? { drop } : star ? { star, on: b.ariaPressed !== "true" } : { on: on === "true" });
   b.disabled = false; // сама страница обновится через секунду
+};
+const toSms = (what: object) =>
+  fetch("/admin/sms", { method: "POST", body: JSON.stringify(what) }).then(
+    (r) => r.status,
+    () => 0,
+  );
+$("word").onsubmit = async (e) => {
+  e.preventDefault();
+  const [input, go, said] = [...$("word").children] as [HTMLInputElement, HTMLButtonElement, HTMLElement];
+  go.disabled = true;
+  const status = await toSms({ say: input.value });
+  go.disabled = false;
+  if (status === 204) input.value = "";
+  const why = { 0: "Нет связи", 204: "Отправлено", 401: "Вход устарел", 409: "Пусто или уже в эфире" }[status];
+  said.textContent = why ?? "Не получилось отправить";
 };
 
 // Журнал

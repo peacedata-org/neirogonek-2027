@@ -38,6 +38,8 @@ for (const [part, about] of Object.entries({
 }))
   CHECKS[`admin-${part}`] = { file: "admin.e2e.ts", about: `Страница хозяина: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {
+  sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
+  "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
   qr: { file: "qr.ts" },
   links: { file: "links.ts", about: "Клипы по ссылке: очередь и отказы, без сети", env: { OFFLINE: "1" } },
   helper: { file: "helper.e2e.ts", args: () => [], aside: "качает ролик из сети" },
