@@ -1,6 +1,6 @@
 /** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
 import { ROOT } from "./root.ts";
-import { tune } from "./tune.ts";
+import { song, tune } from "./tune.ts";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { DAY } from "../day.ts";
@@ -103,10 +103,10 @@ const page = (name: string) =>
     },
   });
 
-function video(path: string, range: string | null) {
-  const file = Bun.file(path);
+const video = (path: string, range: string | null) => ranged(Bun.file(path), range, "video/mp4");
+function ranged(file: Blob, range: string | null, type: string) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
-  const headers = { "Cache-Control": "private, max-age=86400", "Content-Type": "video/mp4", "Accept-Ranges": "bytes" };
+  const headers = { "Cache-Control": "private, max-age=86400", "Content-Type": type, "Accept-Ranges": "bytes" };
   if (!m || (!m[1] && !m[2])) return new Response(file, { headers });
   const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]));
   const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1;
@@ -304,11 +304,12 @@ const server = Bun.serve<Client>({
       const file = `${ROOT}/web/guide/${toon[1]}.mp4`;
       return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
     }
-    const hum = /^\/tune\/([\w-]{11})\/(\d{1,5})$/.exec(path);
+    const hum = /^\/tune\/([\w-]{11})(?:\/(\d{1,5}))?$/.exec(path);
     if (hum) {
       const own = `${DATA}/clips/${hum[1]}.mp4`;
       const from = existsSync(own) ? own : links.file(hum[1]!, "ready.mp4");
       if (!from || !existsSync(from)) return fail(404);
+      if (!hum[2]) return song(from).then((x) => (x ? ranged(x, req.headers.get("range"), "audio/mp4") : fail(503)));
       const headers = { "Content-Type": "audio/mp4", "Cache-Control": "private, max-age=3600" };
       return tune(from, Number(hum[2])).then((audio) => (audio ? new Response(audio, { headers }) : fail(503)));
     }

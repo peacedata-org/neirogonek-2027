@@ -32,6 +32,8 @@ fails();
 visit();
 const tv = $("tv");
 const video = $<HTMLVideoElement>("v");
+/** Чем сейчас звучит песня. Обычно это клип, а у телефона с погасшим экраном одна его звуковая дорожка: см. listen() */
+let player: HTMLMediaElement = video;
 let S: View | null = null;
 /** Номер запуска песни, которая сейчас загружена */
 let loaded = 0;
@@ -296,7 +298,7 @@ const target = () => {
   if (eve.scene) return p ? loud() * p.gain : Math.min(0.01, loud());
   if (p) return master() * p.gain * (ducked ? 0.2 : 1);
   // Конец песни уводим за три секунды
-  const left = loaded > 0 ? video.duration - video.currentTime : 9;
+  const left = loaded > 0 ? player.duration - player.currentTime : 9;
   const tail = left < 3 ? Math.max(0.03, left / 3) : 1;
   return (
     tail * master() * (S?.song.gain ?? 1) * (S?.mode === "story" || S?.mode === "game" ? 0.3 : 1) * (ducked ? 0.2 : 1)
@@ -328,15 +330,16 @@ function finish() {
   // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
   if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
   const n = loaded;
-  if (!post({ tv: { n, ended: true, broken: !!video.error } }) && alone(n)) return;
+  if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   // Сервер мог быть недоступен: берём песню из запаса или повторяем, пока песня не сменится
-  setTimeout(() => loaded === n && (video.ended || video.error) && !alone(n) && finish(), 2000);
+  setTimeout(() => loaded === n && (player.ended || player.error) && !alone(n) && finish(), 2000);
 }
 /** Что звучало под каждым номером, пока не было связи */
 const solo = new Map<number, string>();
 /** Связи нет: ставит следующую песню из запаса. */
 function alone(n: number) {
-  if (!S || S.n !== n || moment.on || eve.scene || !S.next[0] || !ready(S.next[0].clip)) return false;
+  if (!S || S.n !== n || moment.on || eve.scene || !S.next[0]) return false;
+  if (player === video && !ready(S.next[0].clip)) return false; // звук легче клипа: пробуем и без запаса
   const [song, ...next] = S.next as [View["song"], ...View["song"][]];
   solo.set(n, S.song.clip).set(n + 1, song.clip);
   show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, say: null, intro: false });
@@ -353,19 +356,24 @@ function behind(p: View) {
 }
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
-  if (!S || n !== S.n || loaded !== n || video.paused || leaving || fresh || moment.on || eve.scene || piece()) return;
-  const late = pos + 0.05 - video.currentTime;
-  if (Math.abs(late) > 1.5) video.currentTime = pos + 0.3;
+  if (!S || n !== S.n || loaded !== n || player.paused || leaving || fresh || moment.on || eve.scene || piece()) return;
+  const late = pos + 0.05 - player.currentTime;
+  if (Math.abs(late) > 1.5) player.currentTime = pos + 0.3;
   // Следующая сверка через пять секунд, к ней и подойдём вровень
-  video.playbackRate =
+  player.playbackRate =
     Math.abs(late) > 1.5 || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
 function report() {
-  if (S && loaded > 0 && video.duration) post({ tv: { n: loaded, pos: video.currentTime, dur: video.duration } });
+  if (S && loaded > 0 && player.duration) post({ tv: { n: loaded, pos: player.currentTime, dur: player.duration } });
 }
-video.onended = finish;
-video.onseeked = video.onloadedmetadata = report;
-video.onplaying = () => {
+/** Второй плеер в это время молчит, и его события к эфиру не относятся */
+function wire(e: HTMLMediaElement) {
+  e.onended = () => e === player && finish();
+  e.onseeked = e.onloadedmetadata = () => e === player && report();
+  e.onplaying = () => e === player && playingNow();
+  e.onerror = () => e === player && broke();
+}
+function playingNow() {
   failures = tries = 0;
   resume();
   if (!opening) tv.classList.remove("wait");
@@ -374,22 +382,22 @@ video.onplaying = () => {
   const m = piece();
   if (demo && !(m && m.mute)) video.muted = false;
   warn();
-};
+}
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
 /** Ставит тот же клип заново с того же места */
 function reopen() {
-  const at = video.currentTime;
-  if (S && video.src.startsWith("blob:")) {
+  const at = player.currentTime;
+  if (S && player.src.startsWith("blob:")) {
     forget(playing);
-    video.src = address(playing);
-  } else video.load();
-  video.currentTime = at;
+    player.src = address(playing);
+  } else player.load();
+  player.currentTime = at;
   run();
 }
-video.onerror = () => {
-  const why = cause(video);
+function broke() {
+  const why = cause(player);
   if (opening) {
     tell(`opener, ${why}`);
     return noOpener();
@@ -399,12 +407,13 @@ video.onerror = () => {
   if (retried !== cue) {
     const was = (retried = cue);
     began = why;
-    setTimeout(() => cue === was && video.error && reopen(), 400);
+    setTimeout(() => cue === was && player.error && reopen(), 400);
     return;
   }
   if (eve.scene === "film") return eve.fail();
   void refused(why);
-};
+}
+wire(video);
 /** Не открылся и со второго раза. Виноват сам клип: берём следующий. Нет связи или не идёт третий подряд: дело не в песнях,
  *  очередь не листаем, а ждём */
 async function refused(why: string) {
@@ -412,7 +421,7 @@ async function refused(why: string) {
   const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
   const lost = !answer || answer >= 429;
   tell(`${why}, server ${answer || "silent"}, first ${began}`);
-  if (cue !== was || !video.error) return;
+  if (cue !== was || !player.error) return;
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе
   if (S && S.on && able(video) && (!lost || (next && ready(next.clip))) && ++failures < 3) return finish();
@@ -449,25 +458,26 @@ function again(sure = false) {
 }
 addEventListener("online", () => again(true));
 document.addEventListener("visibilitychange", () => document.hidden || again(true));
-setInterval(() => video.paused || report(), 5000);
+setInterval(() => player.paused || report(), 5000);
 /** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
 function nearEnd() {
-  if (!S || S.mode !== "clip" || eve.scene || aside || leaving || video.paused || S.intro || loaded !== S.n) return;
-  const left = video.duration - video.currentTime;
-  if (!(video.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
+  if (!S || S.mode !== "clip" || eve.scene || aside || leaving || player.paused || S.intro || loaded !== S.n) return;
+  const left = player.duration - player.currentTime;
+  if (!(player.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
   warned = Date.now();
-  post({ tv: { n: loaded, pos: video.currentTime, dur: video.duration, near: true } });
+  post({ tv: { n: loaded, pos: player.currentTime, dur: player.duration, near: true } });
 }
 
 function run() {
   if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
   if (moment.on) return; // песня стихает и замирает сама, в step()
   if (eve.scene && eve.scene !== "film") return; // и здесь тоже
-  if (S?.on && S.mode === "tv" && !S.paused && !video.paused) return; // тоже стихает сама
-  if (eve.scene !== "film" && (!S?.on || ident || S.paused || S.mode === "tv" || silence())) return video.pause();
-  if (!video.paused || video.ended) return;
-  video.play().catch((e: Error) => {
+  if (S?.on && S.mode === "tv" && !S.paused && !player.paused) return; // тоже стихает сама
+  if (eve.scene !== "film" && (!S?.on || ident || S.paused || S.mode === "tv" || silence())) return player.pause();
+  if (!player.paused || player.ended) return;
+  player.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError") return;
+    if (player !== video) return void phone?.silent(); // экран погас, а звук запустить не дали
     blocked = true;
     if (!demo && !inPhone && !video.muted) {
       // Звук ждёт нажатия на телевизоре, а клип и куранты ждать не станут: идут пока без звука
@@ -495,7 +505,36 @@ const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(cli
 function open(clip: string) {
   resume();
   playing = clip;
-  video.src = urlOf(clip);
+  if (player === video) filmed = clip;
+  player.src = player === video ? urlOf(clip) : address(clip, `/tune/${clip}`);
+}
+/** Клип, который стоит именно в видео */
+let filmed = "";
+/** Экран телефона погас: видео браузер останавливает, а звук нет. Песня переходит на звуковую дорожку с того же места.
+ *  Пусто: обратно на клип. false: сейчас идёт не песня, слушать нечего */
+function listen(radio: HTMLMediaElement | null) {
+  const to = radio ?? video;
+  if (to === player) return true;
+  if (radio && (!S?.on || opening || ident || moment.on || eve.scene || piece() || loaded <= 0)) return false;
+  const was = player;
+  const at = was.currentTime;
+  if (radio) wire(radio);
+  player = to;
+  to.volume = was.volume;
+  if (radio || filmed !== playing) {
+    fresh = true;
+    open(playing);
+  }
+  to.currentTime = at;
+  run(); // сначала новый звук, потом тишина в старом: между ними браузер мог бы усыпить страницу
+  was.pause();
+  return true;
+}
+/** Экран ещё погашен, а в эфире уже то, на что надо смотреть: телефон ставит вечер на паузу и ждёт хозяина */
+function unlisten() {
+  if (player === video) return;
+  listen(null);
+  phone?.silent();
 }
 const monitor = makeMonitor(video, urlOf, source());
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
@@ -510,7 +549,7 @@ function drawMonitor(p: View) {
 function change() {
   if (opening) return; // песня встанет, когда он кончится
   const now = cue;
-  leaving = loaded > 0 && !piece() && !video.paused && !video.ended && video.volume > 0.03;
+  leaving = loaded > 0 && !piece() && !player.paused && !player.ended && player.volume > 0.03;
   if (!leaving) return void load(S!);
   setTimeout(() => {
     if (cue !== now) return;
@@ -523,8 +562,8 @@ function change() {
 async function load(p: View) {
   const m = piece();
   setLines([]);
-  video.loop = lesson();
-  video.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
+  player.loop = lesson();
+  player.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
   if (m) {
     report(); // после отрывка песня продолжится отсюда
     loaded = -1;
@@ -538,8 +577,8 @@ async function load(p: View) {
   open(p.song.clip);
   // Пока шёл отрывок, песня на мониторе ушла вперёд
   const pos = monitor.at(p.song) ?? p.pos;
-  if (first && pos > 3) video.currentTime = pos;
-  video.volume = Math.min(video.volume, 0.02);
+  if (first && pos > 3) player.currentTime = pos;
+  player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
   const kept = ready(p.song.clip);
   const lines = kept ? kept.lines : await lyrics(p.song);
@@ -932,9 +971,12 @@ function show(p: View) {
   openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
   if (old && old.sms !== p.sms) bubble.step(!moment.on && smsFree(), true); // переключили с пульта: на экране видно сразу
+  // Игру, полночь и «Особый момент» на слух не ведём: возвращаем видео
+  if (p.mode === "game" || p.mode === "story" || p.mode === "menu") unlisten();
   const was = moment.on;
   if (moment.show(p)) {
     if (!was) {
+      unlisten();
       gentleUntil = Date.now() + 4000;
       hush();
     }
@@ -945,6 +987,7 @@ function show(p: View) {
   eve.show(p);
   if (night !== eve.scene) gentleUntil = Date.now() + 4000;
   if (eve.scene) {
+    unlisten();
     if (opening) dropOpener();
     return drawEve(p, old);
   }
@@ -994,7 +1037,7 @@ function show(p: View) {
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
     change();
-  } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) video.currentTime = p.pos;
+  } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) player.currentTime = p.pos;
   if (old && p.on && !p.paused && (!old.on || old.paused || old.mode !== p.mode)) again(true);
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
@@ -1251,13 +1294,17 @@ function tick() {
 
 function step() {
   if (!S) return;
-  if (video.readyState > 1) fresh = false;
-  tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || video.duration - video.currentTime < 0.7)));
+  if (player.readyState > 1) fresh = false;
+  tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
   const want = target();
-  if (Math.abs(video.volume - want) > 0.004)
-    video.volume = Math.min(1, video.volume + (want - video.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
+  if (Math.abs(player.volume - want) > 0.004)
+    // Страницу с погасшим экраном браузер будит раз в секунду: плавно не выйдет
+    player.volume =
+      player !== video
+        ? want
+        : Math.min(1, player.volume + (want - player.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
   // Пока отрывок грузится, на доске заставка
   const cut = !!m && S.mode === "game" && !eve.scene;
   tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2));
@@ -1344,14 +1391,17 @@ if (!demo)
 if (inPhone)
   void lazy(() => import("./solo.ts"), true).then((x) => {
     const trouble = () => (minor() ? "" : halted);
-    phone = x.mount({ tv, video, voice, state: () => S, run, unblock, freeze, master, skip, trouble, again });
+    phone = x.mount({
+      ...{ tv, video, voice, state: () => S, run, unblock, freeze, master, skip, trouble, again, listen },
+      player: () => player,
+    });
     if (S) phone.show(S);
   });
 // У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
 if (!telly)
   void lazy(() => import("./lock.ts")).then((x) => {
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
-    drawLock = x.mount({ video, state: () => S, run, act, skip, busy });
+    drawLock = x.mount({ video, player: () => player, state: () => S, run, act, skip, busy });
   });
 second();
 
@@ -1530,11 +1580,11 @@ let windTo = 0;
 function wind(a: string) {
   clearTimeout(heldTimer);
   if (Date.now() - woundAt < 450) return;
-  if (!wound) windTo = video.currentTime;
+  if (!wound) windTo = player.currentTime;
   woundAt = Date.now();
   windTo += (a === "left" ? -1 : 1) * (wound++ < 5 ? 10 : 25);
-  windTo = Math.max(0, Math.min(video.duration - 12, windTo));
-  if (loaded > 0 && video.duration) act("seek", windTo);
+  windTo = Math.max(0, Math.min(player.duration - 12, windTo));
+  if (loaded > 0 && player.duration) act("seek", windTo);
 }
 const isPlayer = () =>
   !!S && S.on && !S.paused && !moment.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
@@ -1606,7 +1656,7 @@ onkeydown = (e) => {
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
   if (wasBlocked) return;
   const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
-  if (jump && loaded > 0 && video.duration) act("seek", video.currentTime + jump);
+  if (jump && loaded > 0 && player.duration) act("seek", player.currentTime + jump);
   const a = KEYS[e.key] ?? LETTERS[e.code];
   if (!a) return;
   e.preventDefault();

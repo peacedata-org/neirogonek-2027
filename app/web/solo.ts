@@ -18,10 +18,15 @@ type Tv = {
   skip: () => boolean;
   trouble: () => string;
   again: (sure: boolean) => boolean;
+  /** Чем сейчас звучит песня: клип или его звуковая дорожка */
+  player: () => HTMLMediaElement;
+  listen: (radio: HTMLMediaElement | null) => boolean;
 };
 /** Чем пульт управляет напрямую: сообщением нельзя, iPhone разрешает звук только внутри самого нажатия */
 export type Screen = {
   unlock: () => void;
+  /** Экран погас: песни идут дальше одним звуком. false: сейчас в эфире то, на что надо смотреть */
+  listen: (on: boolean) => boolean;
   /** Экран погас или телефон убрали, а вечер идёт дальше на телевизоре */
   away: (on: boolean) => void;
   playing: () => boolean;
@@ -100,10 +105,13 @@ function pinVolume(quiet: (e: HTMLMediaElement, volume: number) => boolean) {
   return true;
 }
 
-export function mount({ tv, video, voice, state, run, unblock, freeze, master, skip, trouble, again }: Tv) {
+export function mount(all: Tv) {
+  const { tv, video, voice, state, run, unblock, freeze, master, skip, trouble, again, player, listen } = all;
   document.body.classList.add("solo");
+  /** Плеер без картинки: видео при погасшем экране телефон останавливает, а звук нет */
+  const radio = new Audio();
   const fixed = pinVolume((e, volume) => {
-    if (e !== video) return volume < 0.01;
+    if (e !== video && e !== radio) return volume < 0.01;
     const s = state();
     const gain = (s?.mode === "game" && s.game?.media ? s.game.media : s?.song)?.gain ?? 1;
     return volume < 0.35 * master() * gain || !master();
@@ -163,9 +171,10 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
     // В полночь песня молчит по делу, а запись обращения тоже видео: она стоять не должна
     const eve = tv.dataset.eve;
     const due = s?.on && (eve ? eve === "film" : !s.paused && plain(s));
-    const moved = video.currentTime !== at;
-    at = video.currentTime;
-    still = due && video.paused && !video.ended && !moved ? still + 0.5 : 0;
+    const now = player();
+    const moved = now.currentTime !== at;
+    at = now.currentTime;
+    still = due && now.paused && !now.ended && !moved ? still + 0.5 : 0;
   }, 500);
 
   const small = makeSmall(video);
@@ -185,6 +194,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
     fixed,
     small,
     silent: () => real.get!.call(video) as boolean,
+    listen: (on) => (!on || plain(state())) && listen(on ? radio : null),
     unlock() {
       if (!unlocked) {
         unlocked = true;
@@ -197,6 +207,9 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
           void voice.play().catch(() => {});
           if (prepared) voice.pause();
         }
+        // Этому плееру нажатие тоже нужно сейчас: когда экран погаснет, спросить будет некого
+        radio.src = SILENCE;
+        void radio.play().catch(() => {});
         // Запускаем видео внутри нажатия, дальше эфир сам решит, играть ли ему
         void video.play().catch(() => {});
         if (!state()?.on) video.pause();
@@ -206,7 +219,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
     },
     away(on) {
       freeze(on);
-      if (on) video.pause();
+      if (on) player().pause();
       else run();
     },
     skip,
@@ -219,6 +232,7 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let ready = false;
   return {
+    silent: () => parent.postMessage("silent", location.origin),
     show(p: View) {
       if (!ready) parent.postMessage("ready", location.origin);
       ready = true;

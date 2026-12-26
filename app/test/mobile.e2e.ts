@@ -42,6 +42,17 @@ async function phone(width: number, height: number, more: BrowserContextOptions 
     };
     Object.defineProperty(navigator, "wakeLock", { value: { request } });
   });
+  // Плеера без картинки на странице не видно: запоминаем всё, что запускали. deny: телефон не даёт начать звук
+  await context.addInitScript(() => {
+    const w = window as unknown as { sounds: Set<HTMLMediaElement>; deny?: boolean };
+    w.sounds = new Set();
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      w.sounds.add(this);
+      if (w.deny && this.src.includes("/tune/")) return Promise.reject(new DOMException("Нельзя", "NotAllowedError"));
+      return play.call(this);
+    };
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
@@ -66,6 +77,22 @@ const look = (page: Page) =>
     const v = document.querySelector("video")!;
     return { t: v.currentTime, paused: v.paused, muted: v.muted, mode: document.getElementById("tv")!.dataset.m };
   });
+/** Песня без картинки, под погасшим экраном */
+const radio = (page: Page, to?: number) =>
+  air(page).evaluate((at) => {
+    const all = [...(window as unknown as { sounds: Set<HTMLMediaElement> }).sounds];
+    const a = all.find((x) => x.src.includes("/tune/"));
+    if (a && at !== undefined) a.currentTime = a.duration + at;
+    return {
+      src: a?.src ?? "",
+      t: a?.currentTime ?? 0,
+      paused: a?.paused ?? true,
+      muted: a?.muted,
+      vol: a?.volume ?? 0,
+    };
+  }, to);
+const deny = (page: Page, on: boolean) =>
+  air(page).evaluate((x) => void ((window as unknown as { deny: boolean }).deny = x), on);
 const room = (page: Page) => page.evaluate(() => localStorage.getItem("solo")!);
 const evening = async (page: Page) =>
   (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as { paused: boolean; mode: string };
@@ -109,13 +136,33 @@ async function evening1() {
   check("телефон: заранее следующий клип не качаем", clips.size === 1);
   check("телефон: адрес прежний", new URL(page.url()).pathname === "/m");
   await away(page, true);
-  await wait(900);
+  await wait(1500);
   const b = await look(page);
-  check("блокировка: эфир ждёт", b.paused && (await evening(page)).paused && !(await locks(page)));
+  const r = await radio(page);
+  check("блокировка: песня идёт одним звуком", b.paused && !r.paused && !r.muted && r.vol > 0.05);
+  check(`блокировка: с того же места (${b.t.toFixed(1)} и ${r.t.toFixed(1)})`, r.t >= b.t && r.t < b.t + 3);
+  check("блокировка: эфир не на паузе, экран может гаснуть", !(await evening(page)).paused && !(await locks(page)));
+  const before = clips.size;
+  await radio(page, -1.5); // песня кончается под погасшим экраном
+  await wait(6000);
+  const next = await radio(page);
+  check("блокировка: следующая песня включилась сама", next.src !== r.src && !next.paused && next.t > 0);
+  check("блокировка: клипы не качаем", clips.size === before);
   await away(page, false);
+  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
   await wait(1500);
   const c = await look(page);
-  check("вернулись: играет с того же места", !c.paused && c.t >= b.t && c.t < b.t + 3 && (await locks(page)) === 1);
+  const hush = await radio(page);
+  check("вернулись: клип с того же места", !c.paused && hush.paused && c.t >= next.t && (await locks(page)) === 1);
+  check("вернулись: клип той же песни", clips.size === before + 1);
+  await deny(page, true);
+  await away(page, true);
+  await wait(900);
+  check("звук не дали: эфир ждёт", (await look(page)).paused && (await evening(page)).paused);
+  await deny(page, false);
+  await away(page, false);
+  await wait(1500);
+  check("звук не дали: вернулись, эфир идёт", !(await look(page)).paused && !(await evening(page)).paused);
   // Окошко: телефон ушёл в другую программу, а клип идёт. В безголовом Chrome окошко есть
   await page.locator("#tap").tap();
   await page.locator("#small").tap();

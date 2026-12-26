@@ -257,18 +257,20 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     }
   }
 
-  /** Экран заблокировали или телефон убрали: эфир ждёт. Смотрит ещё и телевизор: ему не мешаем.
-   *  Клип в окошке: телефон ушёл в другую программу, а эфир идёт */
+  /** Экран заблокировали или телефон убрали: песни идут дальше одним звуком. Игра, передача или браузер не дал звук:
+   *  эфир ждёт. Смотрит ещё и телевизор: ему не мешаем. Клип в окошке: телефон ушёл в другую программу, а эфир идёт */
   let ours = false;
   let local = false;
-  function leave() {
+  function leave(sound = true) {
     const s = state();
-    if (!s?.on || s.paused || s.mode === "tv") return;
+    if (ours || local || !s?.on || s.paused || s.mode === "tv") return;
+    if (sound && s.tvs < 2 && screen()?.listen(true)) return;
     ours = s.tvs < 2 && send("play");
     local = !ours;
     if (local) screen()?.away(true);
   }
   function comeBack() {
+    screen()?.listen(false);
     if (local) screen()?.away(false);
     local = false;
     back(state());
@@ -286,7 +288,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function smallChanged() {
     const on = !!screen()?.small.on();
     $("small").classList.toggle("on", on);
-    if (document.hidden) (on ? comeBack : leave)();
+    if (document.hidden) on ? comeBack() : leave(false); // окошко закрыли сами: значит, хватит
   }
   $("small").onclick = () => {
     const x = screen();
@@ -338,6 +340,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
       if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
       if (e.data === "full") off("Студия полна", "Гостей больше, чем стульев. Место освободится, и эфир откроется сам");
       if (e.data === "small") smallChanged();
+      if (e.data === "silent" && document.hidden) leave(false);
       if (e.data === "ready") ok();
     }),
   );
@@ -366,7 +369,11 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
         if (old?.mode === "game" || old?.mode === "story") open("home");
       }
       document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
-      if (old?.paused && !p.paused) ours = false;
+      if (old?.paused && !p.paused) {
+        ours = false;
+        // Паузу сняли кнопкой на экране блокировки
+        if (document.hidden && !screen()?.small.on()) leave();
+      }
       if (wish) begin();
       drawRead(p);
       drawVeil();

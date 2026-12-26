@@ -10,10 +10,10 @@ let back = 0;
 document.addEventListener("visibilitychange", () => document.hidden || (back = Date.now()));
 
 /** Наши клипы это H.264 и AAC. Браузер без них не покажет ни одного */
-export const able = (video: HTMLVideoElement) => !!video.canPlayType('video/mp4; codecs="avc1.4d401e, mp4a.40.2"');
+export const able = (video: HTMLMediaElement) => !!video.canPlayType('video/mp4; codecs="avc1.4d401e, mp4a.40.2"');
 
 /** Что сказал браузер. Звать сразу: после новой попытки ответ другой */
-export function cause(video: HTMLVideoElement) {
+export function cause(video: HTMLMediaElement) {
   const { code = 0, message = "" } = video.error || {};
   const words = [CODES[code] || CODES[0], video.src.startsWith("blob:") ? "blob" : "address"];
   words.push(`net ${video.networkState}`, `ready ${video.readyState}`);

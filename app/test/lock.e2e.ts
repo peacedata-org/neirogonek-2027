@@ -287,19 +287,35 @@ async function solo() {
   await press(f, "play");
   c = await until(f, (x) => x.state === "playing" && !x.paused);
   check("/m: играть", !(await tv.see((x) => !x.paused)).paused && !c.paused, c);
-  // Экран погас: эфир ждёт, а «играть» на экране блокировки пускает песню дальше
+  // Экран погас: вместо клипа играет его звуковая дорожка, карточка управляет ею. Плеера нет на странице: ловим его при запуске
+  await f.evaluate(() => {
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (this.src.includes("/tune/")) Object.assign(window, { radio: this });
+      return play.call(this);
+    };
+  });
+  const radio = () => f.evaluate(() => (window as unknown as { radio?: HTMLMediaElement }).radio?.paused === false);
+  const sounds = async (want: boolean) => {
+    for (const end = Date.now() + 8000; Date.now() < end && (await radio()) !== want;) await Bun.sleep(100);
+    return (await radio()) === want;
+  };
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  check("/m: экран погас, песня звучит", await sounds(true));
+  c = await until(f, (x) => x.paused && x.state === "playing");
+  check("/m: экран погас, карточка играет", c.state === "playing" && c.paused && !(await tv.see(() => true)).paused, c);
+  await press(f, "pause");
   c = await until(f, (x) => x.state === "paused");
-  check("/m: экран погас, карточка на паузе", c.state === "paused", c);
+  check("/m: «пауза» с погасшим экраном", c.state === "paused" && (await sounds(false)), c);
   await press(f, "play");
-  c = await until(f, (x) => x.state === "playing" && !x.paused);
-  check("/m: «играть» с погасшим экраном", c.state === "playing" && !c.paused, c);
+  c = await until(f, (x) => x.state === "playing");
+  check("/m: «играть» с погасшим экраном", c.state === "playing" && (await sounds(true)) && c.paused, c);
   const n = (await tv.see(() => true)).n;
   await press(f, "nexttrack");
-  check("/m: «вперёд» с погасшим экраном", (await tv.see((x) => x.n > n)).n > n);
+  check("/m: «вперёд» с погасшим экраном", (await tv.see((x) => x.n > n)).n > n && (await sounds(true)));
 }
 
 async function rest() {

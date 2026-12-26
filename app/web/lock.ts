@@ -5,6 +5,8 @@ import { TILES } from "../tiles.ts";
 
 type Tv = {
   video: HTMLVideoElement;
+  /** Чем сейчас звучит песня: на телефоне с погасшим экраном это не видео */
+  player: () => HTMLMediaElement;
   state: () => View | null;
   run: () => void;
   act: (a: string, x?: string | number) => void;
@@ -52,7 +54,7 @@ function describe(p: View | null, busy: string): Card {
 }
 
 /** Возвращает «перерисовать»: зовём, когда поменялся эфир */
-export function mount({ video, state, run, act, skip, busy }: Tv): () => void {
+export function mount({ video, player, state, run, act, skip, busy }: Tv): () => void {
   const media = navigator.mediaSession as MediaSession | undefined;
   if (!media || typeof MediaMetadata === "undefined") return () => {};
 
@@ -95,6 +97,11 @@ export function mount({ video, state, run, act, skip, busy }: Tv): () => void {
     }
     // Эфир и так идёт, а клип остановил сам браузер: позвонили, вынули наушники
     if (play !== p.paused) return run();
+    // Звук при погасшем экране браузер пускает только внутри самого нажатия: ответа сервера не ждём
+    if (play && player() !== video)
+      void player()
+        .play()
+        .catch(() => {});
     act("play");
   };
   on("play", toggle(true));
@@ -105,7 +112,7 @@ export function mount({ video, state, run, act, skip, busy }: Tv): () => void {
   let drawn = "";
   let keys = "";
   function place() {
-    const { duration, currentTime, playbackRate } = video;
+    const { duration, currentTime, playbackRate } = player();
     try {
       if (describe(state(), busy()).seek && duration > 0 && duration < Infinity)
         media!.setPositionState({ duration, position: Math.min(currentTime, duration), playbackRate });
@@ -140,10 +147,22 @@ export function mount({ video, state, run, act, skip, busy }: Tv): () => void {
     // В уроке без мультика песня молчит по делу
     const due =
       !!p && p.on && !p.paused && p.mode !== "tv" && !busy() && !(p.mode === "story" && p.story?.name === "guide");
-    still = due && video.paused && !video.ended ? still + 1 : 0;
+    const now = player();
+    still = due && now.paused && !now.ended ? still + 1 : 0;
+    if (now !== shown) watch(now);
     draw();
   }, 1000);
-  for (const x of ["loadedmetadata", "seeked", "playing", "pause", "ratechange"]) video.addEventListener(x, place);
+  /** За каким плеером следит полоска на карточке */
+  let shown: HTMLMediaElement | null = null;
+  function watch(now: HTMLMediaElement) {
+    for (const x of ["loadedmetadata", "seeked", "playing", "pause", "ratechange"]) {
+      shown?.removeEventListener(x, place);
+      now.addEventListener(x, place);
+    }
+    shown = now;
+    place();
+  }
+  watch(video);
   draw();
   return draw;
 }
