@@ -126,7 +126,8 @@ export function mount({ video, player, state, run, act, skip, busy }: Tv): () =>
     const hold = busy();
     const card = describe(p, hold);
     const { title, artist, cover, next, prev, seek } = card;
-    const going = !!hold || (!!p && p.on && !p.paused && p.mode !== "tv" && still < 3);
+    // На паузе кино тоже говорим «пауза»: иначе телефон считает, что всё идёт, и кнопку «играть» не отдаёт
+    const going = hold === "away" || (!!p && !p.paused && (!!hold || (p.on && p.mode !== "tv" && still < 3)));
     media!.playbackState = p && (p.on || hold) ? (going ? "playing" : "paused") : "none";
     const now = [!!next, !!prev, seek].join();
     if (keys !== now) {
