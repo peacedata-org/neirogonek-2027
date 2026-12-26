@@ -4,14 +4,18 @@ import { browserOf, isBot, type Kind, kindOf } from "./device.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
 import { pulse } from "./pulse.ts";
+import { readers } from "./readers.ts";
 import { tags } from "./tags.ts";
 
 const HEAVY = 2000;
 /** За одним адресом целый район, поэтому с запасом. Ошибок с адреса нужно мало */
 const calls = new Limit(200, 1);
 const errors = new Limit(20, 1 / 30);
+/** «Я здесь» с лендинга: хватает девятистам читателям за одним адресом. Свой предел, чтобы не съесть общий */
+const heres = new Limit(600, 20);
 setInterval(() => {
   calls.sweep();
+  heres.sweep();
   errors.sweep();
 }, 60_000).unref();
 
@@ -75,16 +79,26 @@ export function hear(x: unknown, agent: string, ip: string): boolean | string {
   return true;
 }
 
+/** Лендинг открыт, свёрнут или закрыт */
+function reads(x: unknown, agent: string) {
+  if (typeof x !== "object" || x === null || isBot(agent)) return false;
+  const { reading, room, touch, gone } = x as Record<string, unknown>;
+  return readers.hear(reading, kindOf(agent, "", touch === true), room, gone === true);
+}
+
 export async function beat(req: Request, ip: string) {
   const answer = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   const origin = req.headers.get("origin");
   if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) return answer(403);
-  if (!calls.ok(ip)) return answer(429);
+  const here = new URL(req.url).searchParams.has("here");
+  if (!(here ? heres : calls).ok(ip)) return answer(429);
   if (Number(req.headers.get("content-length") ?? 0) > HEAVY) return answer(413);
   const text = await req.text().catch(() => "");
   if (text.length > HEAVY) return answer(413);
   try {
-    const said = hear(JSON.parse(text), req.headers.get("user-agent") ?? "", ip);
+    const agent = req.headers.get("user-agent") ?? "";
+    if (here) return answer(reads(JSON.parse(text), agent) ? 204 : 400);
+    const said = hear(JSON.parse(text), agent, ip);
     if (typeof said === "string") return new Response(said, { headers: { "Cache-Control": "no-store" } });
     return answer(said ? 204 : 400);
   } catch {

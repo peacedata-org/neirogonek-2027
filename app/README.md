@@ -36,7 +36,7 @@
 
 ## Страница хозяина
 
-`/admin`, подробно в [docs/admin.md](../docs/admin.md). `server/pulse.ts` копит числа, `server/period.ts` собирает их за сутки, 7 или 30 дней, `server/watch.ts` смотрит на эфир, `server/online.ts` и `web/online.ts` дают график «Сколько людей» (Lightweight Charts, только на этой странице), `server/store.ts` пишет в базу, `server/tags.ts` считает ссылки с метками (`web/tag.ts` помнит метку, `web/links.ts` генератор), `server/health.ts` решает, что написать сверху. Со страниц вести приходят на `/beat` (`web/beat.ts`, `web/fail.ts`). Проверка: `bun run test admin`.
+`/admin`, подробно в [docs/admin.md](../docs/admin.md). `server/pulse.ts` копит числа, `server/period.ts` собирает их за сутки, 7 или 30 дней, `server/watch.ts` смотрит на эфир, `server/readers.ts` и `web/here.ts` знают, кто читает лендинг, `server/online.ts` и `web/online.ts` дают график «Сколько людей» (Lightweight Charts, только на этой странице), `server/store.ts` пишет в базу, `server/tags.ts` считает ссылки с метками (`web/tag.ts` помнит метку, `web/links.ts` генератор), `server/health.ts` решает, что написать сверху. Со страниц вести приходят на `/beat` (`web/beat.ts`, `web/fail.ts`). Проверка: `bun run test admin`.
 
 ## Клипы по ссылке
 

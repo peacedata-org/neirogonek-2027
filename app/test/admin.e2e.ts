@@ -761,6 +761,97 @@ async function bare() {
       late.remotes === 1 &&
       late.doing.off === 1,
   );
+  await reading(census, cookie);
+}
+
+/** Люди на лендинге: телефон без пробы, компьютер с пробой. Каждый всё время один */
+async function reading(census: () => Promise<AdminData["census"]>, Cookie: string) {
+  const start = await census();
+  /** Насколько стало больше */
+  const more = async () => {
+    const { people: p, taken } = await census();
+    const was = start.people;
+    const parts = [p.from, p.kinds, p.doing].map((x) => Object.values(x).reduce((a, b) => a + b, 0));
+    return {
+      all: p.all - was.all,
+      hello: p.from.hello - was.from.hello,
+      air: p.from.air - was.from.air,
+      phone: p.kinds.phone - was.kinds.phone,
+      pc: p.kinds.pc - was.kinds.pc,
+      read: (p.doing.read ?? 0) - (was.doing.read ?? 0),
+      taken: taken - start.taken,
+      even: parts.every((x) => x === p.all),
+    };
+  };
+  type More = Awaited<ReturnType<typeof more>>;
+  /** Ждём, пока станет так, и смотрим, чтобы по дороге никого не посчитали дважды */
+  const until = async (what: string, right: (x: More) => boolean, ms = 6000) => {
+    let x = await more();
+    let top = x.all;
+    let even = x.even;
+    for (const end = Date.now() + ms; !right(x) && Date.now() < end; await wait(60)) {
+      x = await more();
+      top = Math.max(top, x.all);
+      even &&= x.even;
+    }
+    check(`${what}: ${JSON.stringify(x)}`, right(x) && top <= 1 && even);
+  };
+  const phone = await (
+    await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+    })
+  ).newPage();
+  const said: string[] = [];
+  phone.on("request", (r) => r.url().endsWith("/beat?here") && said.push(r.postData() ?? ""));
+  await phone.goto(`${base}/`);
+  const reads = (x: More) => x.all === 1 && x.hello === 1 && x.phone === 1 && x.read === 1 && !x.taken;
+  await until("телефон открыл лендинг, места не занял", reads);
+  await phone.waitForTimeout(1500);
+  check(`пока читает, сказал один раз: ${said.length}`, said.length === 1);
+  const id = (JSON.parse(said[0]!) as { reading: string }).reading;
+  const kept = await phone.evaluate(() =>
+    JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]),
+  );
+  const seen = await Promise.all(
+    ["data", "journal"].map(async (x) => (await fetch(`${base}/admin/${x}`, { headers: { Cookie } })).text()),
+  );
+  check("номер нигде не остался", id.length === 16 && ![kept, ...seen, log].some((x) => x.includes(id)));
+  const hide = (hidden: boolean) =>
+    phone.evaluate((x) => {
+      Object.defineProperty(document, "hidden", { value: x, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await hide(true);
+  await until("свернул: пропал", (x) => !x.all);
+  await hide(false);
+  await until("вернулся: снова один", reads);
+  await phone.locator("#start").click();
+  await phone.waitForURL("**/m*");
+  await until("включил эфир: из лендинга ушёл в эфир", (x) => x.all === 1 && !x.hello && x.air === 1 && !x.read);
+  await phone.goBack();
+  await until("вернулся на лендинг", (x) => x.all === 1 && x.hello === 1 && !x.air && x.read === 1);
+  await phone.goto("about:blank");
+  await until("закрыл лендинг: пропал", (x) => !x.all && !x.hello);
+  await phone.context().close();
+
+  const pc = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await pc.goto(`${base}/`);
+  await until("компьютер открыл лендинг, проба готова: один", (x) => x.all === 1 && x.read === 1);
+  await pc.locator("body.live").waitFor();
+  // SHOW_IDLE 2.5 секунды: не нажатая проба место уже не держит
+  await wait(3000);
+  await until("пробу не нажимает: место отдали, человек остался", (x) => x.all === 1 && x.pc === 1 && x.read === 1);
+  await pc.locator("#start").click();
+  await until("проба пошла: один, и уже не читает", (x) => x.all === 1 && x.hello === 1 && x.pc === 1 && !x.read, 9000);
+  await wait(500);
+  await until("и дальше один", (x) => x.all === 1 && x.hello === 1);
+  await pc.goto("about:blank");
+  await until("закрыл: пропал", (x) => !x.all);
+  await pc.context().close();
 }
 
 /** Песни, игры, туториал и помощники на тот же выдуманный месяц. Номера песен знает только запущенный сервер */

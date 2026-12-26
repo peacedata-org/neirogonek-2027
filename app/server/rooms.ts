@@ -50,6 +50,7 @@ import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
+import { readers } from "./readers.ts";
 import { census, type Glance, Watch } from "./watch.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
@@ -252,14 +253,19 @@ export class Rooms {
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
+    /** Комнаты, где экран посчитан */
+    const shown = new Set<string>();
     const all = await Promise.all(
       [...this.rooms].map(async ([id, x]) => {
         const room = await x.catch(() => null);
         const door = this.doors.get(id);
-        return room && door && holds({ ...door, on: room.lit }) ? [room.glance()] : [];
+        if (!room || !door || !holds({ ...door, on: room.lit })) return [];
+        const look = room.glance();
+        if (look.screens.length) shown.add(id);
+        return [look];
       }),
     );
-    return census(all.flat());
+    return census(all.flat(), readers.kinds(shown));
   }
   /** Раз в минуту: кто слушал эфир */
   async minute() {

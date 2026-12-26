@@ -374,6 +374,7 @@ const DOING: Record<string, string> = {
   pause: "Пауза",
   wait: "Не включили",
   pult: "Держат пульт",
+  read: "Читают лендинг",
 };
 const PLAYS: Record<string, string> = { own: "Вопросы от своих", guide: GUIDE };
 for (const t of TILES) if (t.game ?? t.story) PLAYS[(t.game ?? t.story)!] = t.name;

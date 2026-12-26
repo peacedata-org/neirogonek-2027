@@ -120,16 +120,21 @@ export class Watch {
 /** Что сейчас происходит в одной комнате. remotes: с чего управляют, без пульта на том же устройстве, где идёт эфир */
 export type Glance = { demo: boolean; doing: string; screens: Kind[]; remotes: Kind[]; heard: boolean };
 /** Перепись комнат, которые держат место (holds в limits.ts), поэтому числа сходятся по построению:
- *  вечера + пробы = занято, занятия = вечера, экраны по видам = все экраны. Человек это экран или пульт в руках. */
-export function census(list: Glance[]) {
+ *  вечера + пробы = занято, занятия = вечера, экраны по видам = все экраны. Человек это экран, пульт в руках
+ *  или открытый лендинг. readers: с чего читают лендинг те, у кого проба не идёт. Места они не занимают */
+export function census(list: Glance[], readers: Kind[] = []) {
   const real = list.filter((x) => !x.demo);
   const screens = real.flatMap((x) => x.screens);
   const doing: Record<string, number> = {};
-  const [hello, pults] = [list.filter((x) => x.demo).flatMap((x) => x.screens), list.flatMap((x) => x.remotes)];
+  const pults = list.flatMap((x) => x.remotes);
+  const hello = [...readers, ...list.filter((x) => x.demo).flatMap((x) => x.screens)];
   const everyone = [...hello, ...screens, ...pults];
   const kind = (k: Kind) => everyone.filter((x) => x === k).length;
   const busy: Record<string, number> = pults.length ? { pult: pults.length } : {};
-  for (const x of list) if (x.screens.length) busy[x.doing] = (busy[x.doing] ?? 0) + x.screens.length;
+  const does = (what: string, n: number) => n && (busy[what] = (busy[what] ?? 0) + n);
+  does("read", readers.length);
+  // Пробу на лендинге ещё не нажали: человек читает страницу
+  for (const x of list) does(x.demo && x.doing === "wait" ? "read" : x.doing, x.screens.length);
   for (const x of real) {
     // Остался только пульт, или все только что ушли: комната ждёт их ещё минуту
     const what = x.screens.length ? x.doing : "off";

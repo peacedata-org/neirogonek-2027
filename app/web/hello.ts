@@ -13,6 +13,7 @@ import { consent, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
+import { here as present } from "./here.ts";
 import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
 import { pairing } from "./pair.ts";
@@ -233,9 +234,10 @@ function fresh() {
     .replace(/\+/g, "-")
     .replace(/\//g, "_");
 }
+/** Комната пробы. На телефоне и телевизоре пробы не бывает */
+const room = pocket || telly ? "" : kept || fresh();
 function wake() {
   if (tv || pocket || telly) return; // на телевизоре проба ни к чему: там сразу настоящий эфир
-  const room = kept || fresh();
   begun = () => save("demo", `${room} ${Date.now()}`);
   const pult = frame(`/remote#demo-${room}`, "Пульт");
   tv = frame(`/tv#demo-${room}`, "Телевизор");
@@ -613,6 +615,7 @@ if (pocket) {
 }
 toons();
 visit();
+present(fresh(), room);
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e) => {
