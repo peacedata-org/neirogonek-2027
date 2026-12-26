@@ -268,7 +268,8 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     if (ours || local || !s?.on || s.paused || s.mode === "tv") return;
     if (midnightOn(s)) return; // полночь идёт по часам, паузы у неё нет
     if (sound && s.tvs < 2 && screen()?.listen(true)) return;
-    ours = s.tvs < 2 && send("play");
+    // Кино местное: общая пауза прервёт его и сразу поставит клип
+    ours = !screen()?.opening() && s.tvs < 2 && send("play");
     local = !ours;
     if (local) screen()?.away(true);
   }

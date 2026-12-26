@@ -21,6 +21,7 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
   /** Откуда клип стартовал, когда пошёл и перематывали ли его вдогонку */
   let from = 0;
   let since = 0;
+  let started = 0;
   let chased = false;
   let runner: HTMLMediaElement = film;
 
@@ -36,12 +37,15 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
   const at = (x: string) => (x === clip && sound.currentTime ? sound.currentTime : null);
   /** Ставит клип чуть впереди песни: пока он откроется, она дойдёт до того же места */
   function meet(player: HTMLMediaElement, lead: number) {
-    from = player.currentTime = sound.currentTime + lead;
+    started = sound.currentTime;
+    from = player.currentTime = started + lead;
+    player.volume = Math.min(level, 0.001);
     since = share = 0;
   }
 
   return {
     drop,
+    pause: () => sound.pause(),
     at,
     on: () => !!clip,
     start() {
@@ -54,19 +58,24 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
       // Кино уже надёжно идёт, а файл со звуком серверу ещё надо вырезать
       if (!tried && song && t > 1 && film.readyState > 3) {
         tried = true;
-        sound.volume = 0.02;
+        sound.volume = Math.min(0.02, full);
         if (sound.volume > 0.5) return want; // iPad громкость не меняет: тихо не выйдет
         clip = song;
         sound.src = address(song, `/tune/${song}`);
       }
       if (clip !== song) drop();
       if (!clip) return want;
+      // Буфер опустел: кино стоит, хотя paused по-прежнему false
+      const waiting = !film.ended && (film.paused || film.readyState < 3);
       if (!sound.currentTime) {
         if (t > LAMP + 1) drop(); // опоздала, с лампой уже не совпадёт
-        else if (t > LAMP && sound.paused && sound.readyState > 1 && !film.muted) sound.play().catch(drop);
+        else if (t > LAMP && !waiting && sound.paused && sound.readyState > 1 && !film.muted) {
+          sound.volume = Math.min(0.02, full);
+          sound.play().catch(drop);
+        }
         return want;
       }
-      if (film.paused && !film.ended) sound.pause();
+      if (waiting) sound.pause();
       else if (sound.paused) sound.play().catch(drop);
       level = Math.max(Math.min(0.01, full), full * rise(t));
       sound.volume = Math.min(1, level);
@@ -74,35 +83,42 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
       return sings ? want * Math.max(0.01, 1 - part(t, JINGLE, 0.5)) : want;
     },
     /** Песня в клипе. quick: он уже скачан целиком */
-    open: (player: HTMLMediaElement, quick: boolean) => {
+    open: (player: HTMLMediaElement, quick: boolean, slow: boolean) => {
       chased = false;
-      meet(player, quick ? 0.15 : 0.5);
+      meet(player, slow ? 0.8 : quick ? 0.15 : 0.5);
     },
     /** Кино кончилось. want: громкость песни, hold: её и правда пора слышать. Возвращает громкость клипа и можно ли
      *  поставить её сразу: пока песню ведём мы, он молчит, а подхватывает вровень */
     hand(player: HTMLMediaElement, want: number, hold: boolean): [volume: number, now: boolean] {
       if (runner !== player) runner.playbackRate = 1;
       runner = player;
-      level += ((hold ? want : 0) - level) * 0.25;
+      if (hold && (!want || (!share && level < want))) level = want;
+      else level += ((hold ? want : 0) - level) * 0.25;
       if (!hold || sound.paused) {
         sound.volume = level;
         if (level < 0.01 || sound.paused) drop();
         return [want, false];
       }
+      // Загрузить заголовок клипа нужно один раз: во вторую перемотку это ожидание не входит
+      if (!player.readyState) started = sound.currentTime;
       const going = !player.paused && !player.seeking && player.readyState > 2 && player.currentTime > from;
+      if (!going) since = 0;
       if (going && !share) {
         since ||= Date.now();
         const late = sound.currentTime - player.currentTime;
-        if (Math.abs(late) > 1 && !chased) {
+        const apart = Math.abs(late);
+        // Телевизор может искать кадр несколько секунд. Второй раз оставляем столько же с небольшим запасом
+        if (late > 0.8 && !chased) {
           chased = true;
-          meet(player, 0.4);
-        } else if (Math.abs(late) < 0.025 || sound.readyState < 3 || Date.now() - since > 4000) share = 0.25;
+          meet(player, Math.min(4.2, sound.currentTime - started + 0.2));
+        } else if (apart < 0.025 || (apart < 0.1 && (sound.readyState < 3 || Date.now() - since > 4000))) share = 0.25;
         // Клип пока не слышно: подтягиваем его скоростью
-        player.playbackRate = share || !since ? 1 : 1 + Math.max(-0.4, Math.min(0.4, late * 4));
+        player.playbackRate = share || !since ? 1 : 1 + Math.max(-0.3, Math.min(0.2, late * 4));
       } else if (share) share += 0.25;
       sound.volume = level * Math.max(0, 1 - share);
       if (share >= 1) drop();
-      return share ? [level * share, true] : [Math.min(0.01, level), false];
+      // При полном нуле Chrome выключает вывод звука и в момент подхвата заводит его заново
+      return [share ? level * share : Math.min(level, 0.001), true];
     },
   };
 }

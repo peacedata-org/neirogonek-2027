@@ -29,6 +29,7 @@ export type Screen = {
   listen: (on: boolean) => boolean;
   /** Экран погас или телефон убрали, а вечер идёт дальше на телевизоре */
   away: (on: boolean) => void;
+  opening: () => boolean;
   playing: () => boolean;
   /** Пропустить опенинг, если он идёт */
   skip: () => boolean;
@@ -222,9 +223,9 @@ export function mount(all: Tv) {
     away(on) {
       idle = on;
       freeze(on);
-      if (on) player().pause();
-      else run();
+      run();
     },
+    opening: () => tv.classList.contains("opener"),
     skip,
     playing: () => !video.paused && video.currentTime > 0,
     stuck: () => still >= 2.5 || (!!trouble() && !!state()?.on),

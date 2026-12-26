@@ -92,6 +92,12 @@ describe("первая песня нового вечера", () => {
     const list = songs.map((x) => ({ ...x, adult: FIRST.includes(x.id) }));
     for (let seed = 0; seed < 20; seed++) expect(evening(seed, list).cur.adult).toBe(false);
   });
+  it("под лампу выбираем песню со звуком, тихое начало оставляем на потом", () => {
+    const list = songs.map((x) => ({ ...x, quietStart: FIRST.includes(x.id) && x.id !== FIRST[0] }));
+    const s = evening(7, list);
+    expect(s.cur.id).toBe(FIRST[0]);
+    expect(s.s.order).toContain(FIRST[1]);
+  });
   it("начатый вечер не меняется", () => {
     const order = [...SONGS.map((x) => x.id), ...FIRST, ...more.map((x) => x.id)];
     for (let seed = 0; seed < 10; seed++) {

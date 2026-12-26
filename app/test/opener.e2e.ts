@@ -87,6 +87,7 @@ type Mark = {
   ident: boolean;
   m: string;
   talk: boolean;
+  rate: number;
   src: string;
   on: boolean;
   at: number;
@@ -99,8 +100,11 @@ type Mark = {
   /** Песня, которая вступает ещё в кино: звучит ли, где и как громко */
   song: { on: boolean; at: number; vol: number };
 };
-async function open(port: number, browser = free) {
-  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+async function open(port: number, browser = free, telly = false) {
+  const tv = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: telly ? "Android TV" : undefined,
+  });
   const errors: string[] = [];
   tv.on("pageerror", (e) => errors.push(e.message));
   await tv.addInitScript(() => {
@@ -127,6 +131,7 @@ async function open(port: number, browser = free) {
         ident: on("ident"),
         m: tv.dataset.m,
         talk: has("talk"),
+        rate: v.playbackRate,
         src,
         on: !v.paused && v.readyState > 2,
         at: v.currentTime,
@@ -286,6 +291,7 @@ async function lamp() {
   check("щели в музыке нет", least > 0.15, least);
   check("к слову Аркадия песня притихла", heard(talk) / loud < 0.35, heard(talk) / loud);
   check("договорил, и песня громкая", loud > 0.3 && loud > 3 * took.vol, { loud, took: took.vol });
+  check("после подхвата скорость обычная", took.rate === 1 && all.at(-1)!.rate === 1);
   p.send("kar");
   await Bun.sleep(300);
   const now = (await log()).at(-1)!.at;
@@ -303,6 +309,13 @@ async function noTune(status: number) {
   check(`звук песни ${status}: кино звучит целиком`, all.find((x) => x.opener && x.at > 13)!.vol > 0.3);
   check(`звук песни ${status}: клип с начала`, start.at < 1 && !all.some((x) => x.song.on), start);
   check(`звук песни ${status}: без ошибок`, !errors.length, errors);
+}
+/** Ушли со страницы и вернулись, как при гашении экрана */
+async function hide(page: Page, hidden: boolean) {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
 }
 /** Экраном служит сам телефон, автозвук запрещён: песне хватает касания «Включить эфир» */
 async function phoneLamp() {
@@ -329,6 +342,14 @@ async function phoneLamp() {
   await Bun.sleep(9500);
   const film = await look();
   check("телефон: песня вступила в кино", film.opener && film.early, film);
+  await hide(page, true);
+  await Bun.sleep(700);
+  const asleep = await look();
+  check("телефон: в фоне замерли и кино, и песня", asleep.opener && !asleep.early && asleep.at - film.at < 0.3, asleep);
+  await hide(page, false);
+  await Bun.sleep(700);
+  const back = await look();
+  check("телефон: вернулись в то же кино с песней", back.opener && back.early && back.at > asleep.at, back);
   await page.frameLocator("iframe").locator("#tv.talk:not(.opener)").waitFor({ timeout: 20_000 });
   await Bun.sleep(1200);
   const clip = await look();
@@ -355,7 +376,39 @@ async function slow() {
   check("клип опаздывает: песня не прерывалась и не прыгнула", least > 0.03 && Math.abs(slip) < 0.2, { least, slip });
   check("клип опаздывает: без ошибок", !errors.length, errors);
 }
-/** Кино обрывают после лампы. does: чем, на экране или с телефона */
+/** На телевизоре поиск кадра после каждой перемотки занимает время. До этого и картинка, и события ждут */
+async function seek(ms: number) {
+  const { tv, log, until, errors } = await open(PORT + 4, free, true);
+  await press(tv);
+  await until((x) => x.opener && x.song.on && x.at > 10);
+  await tv.evaluate((ms) => {
+    const v = document.querySelector("video")!;
+    v.addEventListener("seeking", () => {
+      v.playbackRate = 0;
+      const hold = (e: Event) => e.stopImmediatePropagation();
+      const events = ["seeked", "playing"];
+      for (const type of events) v.addEventListener(type, hold, true);
+      setTimeout(() => {
+        v.playbackRate = 1;
+        for (const type of events) {
+          v.removeEventListener(type, hold, true);
+          v.dispatchEvent(new Event(type));
+        }
+      }, ms);
+    });
+  }, ms);
+  await press(tv);
+  const name = `перемотка ${ms} мс`;
+  check(name, await until((x) => x.src === "clip" && x.on && !x.song.on && x.vol > 0.05, 15_000));
+  const hand = (await log()).filter((x) => x.src === "clip" && x.song.on);
+  const together = hand.filter((x) => x.vol > 0.001);
+  const apart = Math.max(...together.map((x) => Math.abs(x.at - x.song.at)));
+  check(`${name}: до стыка без эха, на стыке в лад`, hand.some((x) => !x.rate) && together.length > 0 && apart < 0.1, {
+    apart,
+  });
+  check(`${name}: скорость вернулась, ошибок нет`, (await log()).at(-1)!.rate === 1 && !errors.length, errors);
+}
+/** Управление после лампы. does: чем, на экране или с телефона */
 async function cut(
   name: string,
   does: (tv: Page, send: (a: string, x?: string) => void) => unknown,
@@ -367,20 +420,51 @@ async function cut(
   check(`${name}: песня звучит в кино`, await until((x) => x.opener && x.at > 10 && x.song.on));
   const was = (await log()).at(-1)!;
   await does(tv, p.send);
-  await until((x) => !x.opener, 3000);
+  if (name === "пауза") {
+    check("кино и песня встали", await until((x) => x.opener && !x.on && !x.song.on, 2000));
+    const stopped = (await log()).at(-1)!;
+    await Bun.sleep(900);
+    const held = (await log()).at(-1)!;
+    check("на паузе не ушли вперёд", held.at === stopped.at && held.song.at === stopped.song.at, { stopped, held });
+    p.send("play");
+    check(
+      "продолжились с того же места",
+      await until((x) => x.opener && x.on && x.song.on && x.at > held.at && x.song.at > held.song.at, 2000),
+    );
+  }
+  await until((x) => !x.opener, 6000);
   if (then === "stops") {
     await Bun.sleep(1200);
     const x = (await log()).at(-1)!;
     check(`${name}: тишина`, !x.song.on && !x.on, x);
-    if (name === "пауза") p.send("play");
-    else return;
+    return;
   }
   check(`${name}: песню ведёт клип`, await until((x) => x.src === "clip" && x.on && !x.song.on && x.vol > 0.05, 8000));
   const x = (await log()).at(-1)!;
   const passed = (x.t - was.t) / 1000;
-  if (then === "new") check(`${name}: новая песня с начала`, x.at < passed, { x, passed });
-  else check(`${name}: с того же места`, x.at > was.song.at && x.at < was.song.at + passed + 0.6, { was, x });
+  if (then === "new") {
+    check(`${name}: новая песня с начала`, x.at < passed, { x, passed });
+    check("объявление старой песни снято", !p.seen.view?.say);
+  } else check(`${name}: с того же места`, x.at > was.song.at && x.at < was.song.at + passed + 0.6, { was, x });
   check(`${name}: без ошибок`, !errors.length, errors);
+}
+/** «Аркадий, тихо» снимает объявление до первого кадра клипа. Запоздалый playing не должен его вернуть */
+async function quiet() {
+  const { tv, log, until, phone } = await open(PORT + 4);
+  const p = await phone();
+  await press(tv);
+  await until((x) => x.opener && x.song.on && x.at > 10);
+  await hide(tv, true);
+  check("скрыли вкладку: кино и песня на паузе", await until((x) => x.opener && !x.on && !x.song.on, 1000));
+  await hide(tv, false);
+  check("вернулись: продолжаются вместе", await until((x) => x.opener && x.on && x.song.on, 1500));
+  p.send("mute");
+  check("без звука: и кино, и песня молчат", await until((x) => x.opener && x.song.on && !x.vol && !x.song.vol, 2000));
+  p.send("mute");
+  p.send("talks");
+  check("выключили Аркадия: песня вышла на экран", await until((x) => x.m === "clip" && x.on && x.vol > 0.3, 4000));
+  await Bun.sleep(1000);
+  check("Аркадий не заговорил поверх клипа", !(await log()).some((x) => x.talk));
 }
 /** Кино показываем один раз. Обновили страницу: сразу та же песня с того же места */
 async function again() {
@@ -615,12 +699,14 @@ try {
   ]);
   await Promise.all([lamp(), slow(), phoneLamp(), noTune(503), noTune(404)]);
   await Promise.all([
+    quiet(),
     cut("пропуск", (tv) => press(tv), "goes"),
     cut("меню", (_, send) => send("menu"), "goes"),
-    cut("пауза", (_, send) => send("play"), "stops"),
+    cut("пауза", (_, send) => send("play"), "goes"),
     cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
     cut("другая песня", (_, send) => send("next"), "new"),
   ]);
+  await Promise.all([300, 1000, 2000].map(seek));
 } finally {
   await Promise.all([free.close(), strict.close()]);
   for (const s of servers) s.kill();
