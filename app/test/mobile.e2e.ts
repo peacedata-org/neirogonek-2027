@@ -397,13 +397,42 @@ async function withoutStorage() {
   await page.locator("#air iframe").waitFor();
   await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 0.5, null, { timeout: 20_000 });
   check("без хранилища: эфир пошёл с лендинга", !(await look(page)).paused);
+  const code = page.locator("#code:not(:empty)");
+  const before = await code.textContent();
+  await page.reload();
+  check("без хранилища: после обновления тот же вечер", (await code.textContent()) === before);
+  if (await page.locator("#begin").isVisible()) await page.tap("#begin");
   const tv = await callTv(page, true);
+  const airUrl = air(page).url();
   await page.locator("#joined button").first().tap();
   await page.waitForURL("**/remote");
+  await page.reload();
   await page.locator("#lesson button:last-child").tap();
   await page.locator("#hold").tap();
   await tv.locator("#tv.off").waitFor({ state: "attached", timeout: 8000 });
-  check("без хранилища: телефон стал пультом и поставил телевизор на паузу", true);
+  check("без хранилища: после обновления пульт поставил телевизор на паузу", page.url() === `${base}/remote`);
+  const guests = page.locator(".dock [data-t=guests]");
+  await guests.tap();
+  await page.tap("#got");
+  await page.tap(".dock [data-t=home]");
+  await guests.tap();
+  check("без хранилища: подсказку показали один раз", await page.locator("#lesson").isHidden());
+
+  const full = await phone(390, 780);
+  await full.addInitScript(() => {
+    localStorage.setItem("remote", "old-room-1234567");
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Нет места", "QuotaExceededError");
+    };
+  });
+  const id = new URL(airUrl).hash.slice(6);
+  await full.goto(`${base}/remote#${id}`);
+  await full.waitForURL("**/remote");
+  await full.reload();
+  check(
+    "нет места: после обновления у пульта комната из QR",
+    (await full.locator("#code:not(:empty)").textContent()) === before,
+  );
 }
 
 const parts = { evening1, games, guests, scan, iphone, hasty, landing, withoutStorage };

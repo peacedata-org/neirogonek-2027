@@ -19,15 +19,21 @@ export function save(key: string, value: string | null, area: "localStorage" | "
 
 type Place = "room" | "solo" | "remote";
 
-/** Без записи передаём комнату только через перезагрузку этой страницы, не в адресе. */
+/** Без записи помним комнату только в истории этой вкладки, не в адресе. */
+export function saveRoom(place: Place, id: string) {
+  if (!save(place, id) && (history.state?.place !== place || history.state.id !== id))
+    history.replaceState({ place, id }, "");
+}
+
 export function reloadRoom(place: Place, id: string) {
-  if (!save(place, id)) history.replaceState({ place, id }, "");
+  saveRoom(place, id);
   location.reload();
 }
 
 export function takeRoom(place: Place): string | undefined {
   const state = history.state as { place?: Place; id?: string } | null;
   if (state?.place !== place) return;
-  history.replaceState(null, "");
+  // Телевизору нужна своя ступенька «эфир» для кнопки «Назад».
+  if (place === "room") history.replaceState(null, "");
   return state.id;
 }

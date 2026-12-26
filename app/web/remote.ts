@@ -1,4 +1,4 @@
-import { reloadRoom, save, stored, takeRoom } from "./storage.ts";
+import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
@@ -43,7 +43,6 @@ if (solo) document.querySelector("#off b")!.textContent = "Готовлю сту
 let phone: Phone | undefined;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
 const before = trial || solo ? [] : [stored("solo"), stored("remote")];
-if (given && !trial && !solo) save("remote", given);
 /** Код комнаты уходит из адреса. У телефона на пробе остаётся: обновил страницу и вернулся туда же */
 const clean = () => history.replaceState(null, "", solo ? "/m" : "/remote");
 /** Свой вечер телефон запоминает, только когда эфир начался */
@@ -55,7 +54,8 @@ const own = () =>
     .replaceAll("/", "_");
 const room = solo ? own() : given || (takeRoom("remote") ?? stored("remote") ?? "");
 
-if (demo || !trial) clean();
+if (demo || (!trial && (location.hash || location.search))) clean();
+if (given && !trial && !solo) saveRoom("remote", given);
 
 const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
 const put = (id: string, k: number, text: string) => ($(id).children[k]!.textContent = text);
@@ -1018,12 +1018,13 @@ let bye = 0;
 let quick = false;
 /** Вкладка, о которой сейчас подсказка */
 let tip = "";
+const shownTips = new Set<string>();
 function tipFor(page: string) {
   const key = `tip-${page}`;
   // «Мы едим» и «На ТВ» на телефоне без телевизора называются иначе
   const fits = NOTES[page] && !tour.length && !legend && S?.on && !(solo && page === "screen");
-  tip = fits && !stored(key) ? page : "";
-  if (tip) save(key, "1");
+  tip = fits && !shownTips.has(page) && !stored(key) ? page : "";
+  if (tip && !save(key, "1")) shownTips.add(page);
   lesson();
 }
 function startTour(list = TOUR, whole = true) {
