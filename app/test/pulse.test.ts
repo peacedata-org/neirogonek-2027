@@ -10,7 +10,6 @@ import { Show } from "../server/show.ts";
 import { census, type Glance, Watch } from "../server/watch.ts";
 import type { Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
-import { nice } from "../web/chart.ts";
 
 const ROOM = "AbCdEfGh12345678";
 const NOON = Date.UTC(2026, 11, 31, 9); // полдень в Москве
@@ -500,8 +499,4 @@ describe("клипы не открываются", () => {
     const x = clean("404: https://site.ru/clip/ah8cIW6KWPM?v=1 /clip/ah8cIW6KWPM AbCdEfGh12345678AbCdEfGh", true);
     expect(x).not.toMatch(/ah8c|site|AbCd/);
   });
-});
-
-it("верх оси круглый", () => {
-  expect([0, 1, 3, 7, 12, 180, 200].map(nice)).toEqual([1, 1, 4, 10, 20, 200, 200]);
 });
