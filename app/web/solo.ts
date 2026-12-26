@@ -190,8 +190,12 @@ export function mount({ tv, video, voice, state, run, unblock, freeze, master, s
         unlocked = true;
         keepSound();
         if (voice.paused) {
-          voice.src = SILENCE;
+          // С главной опенинг мог начаться сам. Не подменяем уже готовое приветствие тишиной
+          // и не даём ему зазвучать до студии: как и видео, отпираем запись внутри нажатия.
+          const prepared = !!voice.src;
+          if (!prepared) voice.src = SILENCE;
           void voice.play().catch(() => {});
+          if (prepared) voice.pause();
         }
         // Запускаем видео внутри нажатия, дальше эфир сам решит, играть ли ему
         void video.play().catch(() => {});

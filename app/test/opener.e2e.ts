@@ -335,6 +335,38 @@ async function landing() {
   );
   if (shots) await page.screenshot({ path: `${shots}/8-landing-on.png` });
 }
+/** С главной кино начинается само. Первое нажатие на пульт приходится уже на опенинг. */
+async function mobileLanding() {
+  const page = await free.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    const Real = Audio;
+    window.Audio = function (...args: ConstructorParameters<typeof Audio>) {
+      const a = new Real(...args);
+      a.addEventListener("ended", () => {
+        if (document.querySelector("#tv.talk:not(.opener)") && !a.muted && a.volume)
+          heard.push(a.currentSrc.startsWith("data:") ? "тишина" : a.currentSrc);
+      });
+      return a;
+    } as unknown as typeof Audio;
+  });
+  await page.goto(`http://127.0.0.1:${PORT}/`);
+  const prepared = page.waitForRequest(/\/voice\//);
+  await page.locator("#start").tap();
+  await page.waitForURL("**/m");
+  const greeting = (await prepared).url();
+  const frame = page.frameLocator("iframe");
+  await frame.locator("#tv.opener:not(.power)").waitFor();
+  await page.locator(".dock [data-t=screen]").tap();
+  await frame.locator('#tv[data-m="clip"]:not(.opener)').waitFor({ timeout: 35_000 });
+  const heard = await frame.locator("#tv").evaluate(() => (window as unknown as { heard: string[] }).heard);
+  check(
+    "телефон с главной: после касания пульта приветствие прозвучало один раз",
+    heard.length === 1 && heard[0] === greeting,
+    heard,
+  );
+}
 /** Экраном служит сам телефон: кино в начале, после обновления и пропуск касанием */
 async function mobile() {
   const context = await strict.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -407,6 +439,7 @@ try {
     menu(),
     mute(),
     landing(),
+    mobileLanding(),
     mobile(),
     fallback(PORT + 1, "битый файл"),
     fallback(PORT + 2, "файла нет"),
