@@ -1293,31 +1293,31 @@ async function days() {
           [...e.querySelectorAll("li")].map((x) => [...x.querySelectorAll(".name, b")].map((y) => y.textContent!)),
         ),
       );
-    const [, , skips, broken] = lines;
-    const pairs = skips!.map(([, v]) => v!.split(" из ").map(Number) as [number, number]);
-    check(
-      `пропуски: ${pairs.map((x) => x.join(" из ")).join(", ")}, чаще всего сверху, при равенстве большая доля`,
-      pairs.length === 6 &&
-        skips![5]![0] === "Остальные" &&
-        pairs.slice(0, 5).every(([n, of], i, all) => {
-          const up = all[i - 1];
-          return n <= of && (!up || up[0] > n || (up[0] === n && up[1] <= of));
-        }),
-    );
+    const [broken] = lines;
     check("не открылись двенадцать: пять песен и ещё семь", broken!.length === 6 && broken![5]![1] === "7");
-    await page.locator("#catalog > summary").click();
     const tracks = page.locator("#song-list .track");
     await tracks.first().waitFor();
-    await page.locator("[data-music=stay]").click();
-    check("из двух остался один", (await tracks.locator(".song-rate b").innerText()) === "50%");
-    await page.locator("[data-music=all]").click();
     await page.locator("#song-more").click();
-    check("все песни, даже не звучавшие", (await tracks.count()) === 50);
-    await page.locator("[data-rate=high]").click();
+    check("доступна следующая десятка", (await tracks.count()) === 20);
+    const skip = page.locator("[data-sort=skip]");
+    await skip.click();
     check("сверху все пропущенные", (await tracks.first().locator(".song-rate b").innerText()) === "100%");
-    await page.locator("[data-rate=low]").click();
+    await skip.click();
     check("сверху ни разу не пропущенные", (await tracks.first().locator(".song-rate b").innerText()) === "0%");
     await page.locator("#song-filters").click();
+    await page.selectOption("#song-group", "silent");
+    check(
+      "песни без показов не считаются пропущенными",
+      (await tracks.first().locator(".song-rate b").innerText()) === "—",
+    );
+    await page.selectOption("#song-group", "all");
+    await page.selectOption("#song-column", "skipped");
+    const skips = await tracks.evaluateAll((list) =>
+      list.map((el) => Number(el.querySelector(".song-num:nth-child(3)")!.lastChild!.textContent)),
+    );
+    check("самые частые пропуски сверху", skips[0] === 3 && skips.every((x, i) => !i || skips[i - 1]! >= x));
+    await page.selectOption("#song-column", "ordered");
+
     await page.selectOption("#song-group", "never");
     check("только песни без пропусков", (await tracks.count()) === 10);
     await page.selectOption("#song-min", "5");
@@ -1326,17 +1326,17 @@ async function days() {
     check("первыми идут девять песен", (await tracks.count()) === 9);
     check(
       "на старте половина пропустила, без остальных показов",
-      (await tracks.first().locator(".song-rate b").innerText()) === "50%",
+      (await tracks.first().locator(".song-rate.skip b").innerText()) === "50%",
     );
-    await page.locator("#music").screenshot({ path: shots + "/music-start.png" });
+    check("из двух остался один", (await tracks.first().locator(".song-rate.stay b").innerText()) === "50%");
+    await page.locator("#f-songs").screenshot({ path: shots + "/music-start.png" });
     await page.locator("#song-post").click();
     await page.locator("#music-save[href]").waitFor();
     await page.locator("#music-modal").screenshot({ path: shots + "/music-top.png" });
     await page.keyboard.press("Escape");
     await page.locator("[data-music=all]").click();
     const mobile = await open(360, "light", "#" + dateOf(day(THIN)));
-    await mobile.locator("#f-songs > summary").tap();
-    await mobile.locator("#catalog > summary").tap();
+    await mobile.locator("#song-jump").tap();
     await mobile.locator("#song-list .track").first().waitFor();
 
     await mobile.locator("#music").scrollIntoViewIfNeeded();
@@ -1362,11 +1362,15 @@ async function days() {
     );
     await mobile.locator("#music-modal").screenshot({ path: shots + "/music-post.png" });
     await mobile.keyboard.press("Escape");
-    for (const mode of ["first", "stay"]) {
-      await mobile.locator("[data-music=" + mode + "]").tap();
-      await mobile.locator("#music").evaluate((e) => e.scrollIntoView());
-      await shot(mobile, "music-" + mode, false);
-    }
+    await mobile.locator("[data-music=first]").tap();
+    const mobileSkip = mobile.locator("[data-sort=skip]");
+    const left = (await mobileSkip.boundingBox())!.x;
+    await mobileSkip.tap();
+    check("после нажатия кнопка не уехала", Math.abs((await mobileSkip.boundingBox())!.x - left) < 1);
+    await shot(mobile, "music-first", false);
+    await mobile.locator("[data-sort=stay]").tap();
+    check("удержание с телефона", (await mobile.locator(".track .primary.stay b").first().innerText()) === "50%");
+    await shot(mobile, "music-stay", false);
     await mobile.locator("[data-music=all]").tap();
     await mobile.locator("[data-span=month]").tap();
     await mobile.waitForFunction(() => location.hash === "#month" && !!document.querySelector(".song-bars"));
@@ -1374,7 +1378,16 @@ async function days() {
     await mobile.locator(".song-daily div").first().waitFor();
     check("разбивка на 30 дней и шапка", (await mobile.locator(".song-daily div").count()) === 31);
     await mobile.context().close();
-    await page.locator("#catalog > summary").click();
+    const direct = await open(390, "dark", "?section=songs#month");
+    await direct.locator("#song-list .track").first().waitFor();
+    check(
+      "ссылка открывает песни сразу",
+      await direct
+        .locator("#f-songs")
+        .evaluate((e) => e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().top < innerHeight / 2),
+    );
+    await shot(direct, "music-dark", false);
+    await direct.context().close();
     const guests = (await page.locator("#helpers").innerText()).replace(/\s+/g, " ");
     check(
       "песни по ссылкам: вышло 4, не вышло 3, и видно почему",
@@ -1480,6 +1493,8 @@ async function days() {
     await press(page, "30 дней");
     await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
     check("у 30 дней стрелок нет, дата пустая", !(await back.isVisible()) && (await field.inputValue()) === "");
+    await page.locator("#song-list .track").first().waitFor();
+    await page.locator("#f-songs").screenshot({ path: shots + "/music-month.png" });
     await shot(page, "month-light");
     await opens(page, "30 дней", 30);
     await page.mouse.click(...(await column(page, 29 - 7, 30)));
