@@ -96,11 +96,22 @@ type Mark = {
   warn: boolean;
   /** Громкость видео */
   vol: number;
+  /** Вспышка включения */
+  lit: boolean;
+  /** Рот открыт */
+  open: boolean;
+  /** Заставка на мониторе за Аркадием и насколько закрыта чёрная заслонка клипа */
+  still: boolean;
+  black: number;
+  /** Плашка с названием песни видна хотя бы краем, хотя ей ещё не время */
+  stray: boolean;
+  /** Плашка выехала */
+  plate: boolean;
   /** Песня, которая вступает ещё в кино: звучит ли, где и как громко */
   song: { on: boolean; at: number; vol: number };
 };
-async function open(port: number, browser = free) {
-  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+async function open(port: number, browser = free, more: { userAgent?: string } = {}) {
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...more })).newPage();
   const errors: string[] = [];
   tv.on("pageerror", (e) => errors.push(e.message));
   await tv.addInitScript(() => {
@@ -121,6 +132,8 @@ async function open(port: number, browser = free) {
       const src = v.src.includes("opener") ? "opener" : v.src ? "clip" : "";
       const a = sounds.filter((x) => x.src.includes("/tune/"))[0];
       const on = (id: string) => document.getElementById(id)!.classList.contains("on");
+      const now = document.getElementById("now")!;
+      const [box, edge] = [now.firstElementChild!.getBoundingClientRect(), now.getBoundingClientRect()];
       log.push({
         t: Math.round(performance.now()),
         opener: has("opener"),
@@ -135,6 +148,12 @@ async function open(port: number, browser = free) {
         muted: v.muted,
         warn: on("warn"),
         vol: v.volume,
+        lit: has("lit"),
+        open: has("open"),
+        still: getComputedStyle(document.getElementById("still")!).display !== "none",
+        black: Number(getComputedStyle(document.getElementById("clip")!, "::after").opacity),
+        stray: !now.matches(".show") && getComputedStyle(now).opacity !== "0" && box.right > edge.left + 8,
+        plate: now.matches(".show"),
         song: { on: !!a && !a.paused && a.readyState > 2, at: a ? a.currentTime : 0, vol: a ? a.volume : 0 },
       });
     }, 40);
@@ -217,12 +236,94 @@ async function whole() {
   const [gap, wait] = [all[clip]!.t - all[end]!.t, all[talk]!.t - all[end]!.t];
   console.log(`     от конца кино до клипа ${gap} мс, до голоса ${wait} мс`);
   check("передача быстрая", gap < 700 && wait < 1500, { gap, wait });
+  const flash = all.find((x) => x.lit)!;
+  check("вспышка ждёт первого движения кино", flash.at > 0, flash);
+  const bare = all.findIndex((x, i) => i >= end && !x.still);
+  check(
+    "заставка за Аркадием уступает уже идущему клипу, черноты нет",
+    all[bare]!.src === "clip" && all[bare]!.at > 0 && all.slice(end, bare + 20).every((x) => x.still || !x.black),
+    all.slice(bare - 1, bare + 2),
+  );
+  const film = all.findIndex((x) => x.opener);
+  const turn = all.findIndex((x, i) => i > talk && x.m === "clip");
+  const early = all.slice(film, turn + 25).filter((x) => x.stray);
+  check("плашки с песней нет, пока Аркадий не договорил", !early.length, early.slice(0, 3));
+  check(
+    "потом она выезжает",
+    await until((x) => x.plate || x.at > 9.5, 9000).then(async () => (await log()).at(-1)!.plate),
+  );
   check("старой заставки нет", !all.some((x) => x.ident));
   check(
     "клип под голосом не останавливался",
     all.slice(clip + 2).every((x) => x.on),
   );
   check("ошибок нет", !errors.length, errors);
+}
+/** TV Bro вместо Enter присылает щелчок под курсором, а курсор появляется в центре экрана */
+const BRO =
+  "Mozilla/5.0 (Linux; Android 11; MiTV-MSSP1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+async function start(name: string, at: [number, number], ready: boolean, userAgent?: string) {
+  const { tv, errors, log, until, phone } = await open(PORT, free, userAgent ? { userAgent } : {});
+  if (ready) {
+    await phone();
+    await tv.locator("#hello.ready").waitFor();
+  }
+  const what = `${name}, ${ready ? "телефон на связи" : "на экране код"}`;
+  await tv.mouse.dblclick(...at); // нажали дважды: вечер не встаёт на паузу и кино не пропадает
+  check(
+    `${what}: щелчок начинает вечер`,
+    await until((x) => x.opener && x.on && x.at > 0.3, 6000),
+    (await log()).at(-1),
+  );
+  await Bun.sleep(700);
+  check(`${what}: кино идёт дальше`, (await log()).at(-1)!.opener && !(await tv.locator("#tv.off").count()));
+  check(`${what}: без ошибок`, !errors.length, errors);
+}
+/** Кнопки стартового экрана по щелчку делают своё, а не начинают вечер */
+async function aside() {
+  const { tv, phone } = await open(PORT, free, { userAgent: BRO });
+  const p = await phone();
+  await tv.locator("#hello.ready").waitFor();
+  const idle = async () => !p.seen.view!.on && (await tv.locator("#tv.idle").count()) === 1;
+  await tv.locator("#again").click();
+  await tv.locator("#hello:not(.ready) .qr").waitFor();
+  check("щелчок по «Показать QR-код» показывает код", await idle());
+  await tv.locator("#enter").click();
+  await tv.mouse.click(1240, 400);
+  check(
+    "щелчок мимо открытой доски с кодом вечер не начинает",
+    (await tv.locator("#pad.on").count()) === 1 && (await idle()),
+  );
+  await tv.locator("#keys button").last().click();
+  const pill = (await tv.locator("#ways").boundingBox())!;
+  await tv.mouse.click(pill.x + 4, pill.y + pill.height / 2);
+  await Bun.sleep(300);
+  check("щелчок между «Главная» и «Для ТВ» вечер не начинает", await idle());
+  await tv.locator("#ways a").last().click();
+  await tv.waitForURL("**/pc");
+  check("«Для компа» уводит на свою страницу", !p.seen.view!.on);
+  await tv.goBack();
+  await tv.locator("#first").click();
+  await tv.locator('#tv[data-m="story"]').waitFor({ timeout: 5000 });
+  check("«Как это работает» открывает урок", p.seen.view!.mode === "story");
+}
+/** Пауза на полуслове: рот стоит, сняли паузу, договаривает */
+async function hold() {
+  const { tv, log, until, phone } = await open(PORT);
+  const p = await phone();
+  await press(tv);
+  await until((x) => x.opener && x.at > 0.3);
+  await press(tv);
+  check("говорит с движением рта", await until((x) => x.talk && x.open, 8000));
+  p.send("play");
+  await tv.locator("#tv.off").waitFor();
+  await Bun.sleep(200);
+  const from = (await log()).length;
+  await Bun.sleep(1500);
+  const still = (await log()).slice(from);
+  check("на паузе рот закрыт", still.length > 20 && still.every((x) => x.talk && !x.open), still.length);
+  p.send("play");
+  check("сняли паузу: рот снова движется", await until((x) => x.talk && x.open, 2000));
 }
 async function skip() {
   const { tv, log, until } = await open(PORT);
@@ -612,6 +713,14 @@ try {
     mobile(),
     fallback(PORT + 1, "битый файл"),
     fallback(PORT + 2, "файла нет"),
+  ]);
+  await Promise.all([
+    hold(),
+    aside(),
+    start("TV Bro, центр", [640, 360], false, BRO),
+    start("TV Bro, центр", [640, 360], true, BRO),
+    start("TV Bro, по Аркадию", [1060, 430], true, BRO),
+    start("мышь, по пустой доске", [900, 120], false),
   ]);
   await Promise.all([lamp(), slow(), phoneLamp(), noTune(503), noTune(404)]);
   await Promise.all([
