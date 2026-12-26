@@ -518,6 +518,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     return true;
   }
   field.onfocus = find;
+  // Поле уже выбрано, а поиск закрыт: события focus не будет
+  field.onclick = find;
   field.oninput = () => {
     draw();
     if (scrollY) scrollTo(0, 0);
