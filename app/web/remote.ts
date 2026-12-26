@@ -254,6 +254,7 @@ function invite(text: string) {
 }
 for (const b of all("[data-t]"))
   b.onclick = () => {
+    leaveTip(); // карточка занимает место: убираем до того, как список вернётся на своё
     open(b.dataset.t!);
     tipFor(b.dataset.t!);
   };
@@ -846,6 +847,12 @@ function tipFor(page: string) {
   if (tip && !save(key, "1")) shownTips.add(page);
   lesson();
 }
+/** Подсказка прошлой вкладки уходит вместе с ней */
+function leaveTip() {
+  if (!tip) return;
+  tip = "";
+  lesson();
+}
 function startTour(list = TOUR, whole = true) {
   quick = list === QUICK;
   tip = "";
@@ -1092,8 +1099,9 @@ function closeTop() {
   const tab = document.querySelector<HTMLElement>(".dock [aria-selected=true]")!.dataset.t!;
   if (page === tab && (page === "screen" || (page === "home" && !S?.on))) return false;
   const to = page !== tab ? tab : S?.on ? "screen" : "home";
+  leaveTip();
   open(to);
-  tipFor(to); // подсказка прошлой вкладки уходит вместе с ней
+  tipFor(to);
   return true;
 }
 // На лендинге «Назад» принадлежит самому лендингу

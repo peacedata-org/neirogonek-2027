@@ -58,13 +58,13 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
     ),
     queue: early("Где очередь", music, {
       at: "#lists [data-l=up]",
-      name: "Маршрут",
-      text: "«Маршрут»: что дальше. Нажмите на заказ, и он отменится",
+      name: "Очередь",
+      text: "«Очередь»: что дальше. Крестик убирает заказ",
     }),
     link: early("Как добавить клип", music, {
-      at: "#link",
-      name: "Ссылка",
-      text: "Вставьте ссылку и нажмите «В эфир»",
+      at: "#finder",
+      name: "Поле",
+      text: "Вставьте ссылку и нажмите «Добавить в очередь»",
     }),
     tune: early(
       "Как выбрать песни",
@@ -77,11 +77,16 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       name: "В полночь",
       text: "Выберите, как встретить",
     }),
-    words: early("Где слова песен", music, {
-      at: "#music [data-a=kar]",
-      name: "Слова",
-      text: "Переключите «Слова на экране»",
-    }),
+    words: early(
+      "Где слова песен",
+      music,
+      { at: "#words summary", name: "Слова", text: "Нажмите «Слова песен»" },
+      {
+        at: "#words[open] [data-a=kar]",
+        name: "Включить",
+        text: "Переключите «Слова на экране». Сдвинуть слова можно ниже",
+      },
+    ),
     seek: {
       how: "Как перемотать",
       song: true,

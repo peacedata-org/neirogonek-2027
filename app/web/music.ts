@@ -233,8 +233,11 @@ export function mountMusic({ act, post, lost }: Tools) {
     side.ariaLabel = `${k < 0 ? "Заказать" : up ? "Убрать из очереди" : mine ? "Отменить заказ" : "Уже в очереди"}: ${song.title}`;
     side.querySelector("path")!.setAttribute("d", k < 0 ? PLUS : up ? CROSS : DONE);
   }
+  /** Под пальцем список мог сдвинуться: считаем ту песню, на которую нажали, а не ту, что под ним сейчас */
+  let under: Element | null = null;
+  list.addEventListener("pointerdown", (e) => (under = e.target as Element));
   list.addEventListener("click", (e) => {
-    const at = e.target as Element;
+    const at = e.detail && under && list.contains(under) ? under : (e.target as Element);
     const id = at.closest<HTMLElement>(".row")?.dataset.id;
     // Второе касание по полю не должно заказать песню, которая встала под палец
     if (!id || !songs.has(id) || Date.now() - moved < 450) return;
@@ -439,7 +442,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     Math.round($("rack").getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(lists).top || "0"));
   function pick(next: Tab) {
     const top = edge();
-    const deep = scrollY > top;
+    const deep = scrollY >= top - 1;
     if (next !== tab) spots[tab] = scrollY;
     tab = next;
     for (const b of all("#lists [data-l]")) b.setAttribute("aria-selected", String(b.dataset.l === next));
@@ -617,7 +620,8 @@ export function mountMusic({ act, post, lost }: Tools) {
   // Палец отпустили на кнопке: это был свайп, а не нажатие
   list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
 
-  let stay = 0;
+  /** Где стояла страница и где на ней начинался список: над ним могла появиться карточка */
+  let stay = { y: 0, from: 0 };
   return {
     songs,
     load(all: Listed[]) {
@@ -638,14 +642,14 @@ export function mountMusic({ act, post, lost }: Tools) {
     /** Вкладку пульта открыли: список там же, где его оставили */
     open() {
       draw();
-      scrollTo(0, stay);
+      scrollTo(0, stay.y >= stay.from ? stay.y + edge() - stay.from : stay.y);
       fill();
     },
     /** Уходят на другую вкладку */
     close() {
       leave();
       hush();
-      stay = scrollY;
+      stay = { y: scrollY, from: edge() };
     },
   };
 }

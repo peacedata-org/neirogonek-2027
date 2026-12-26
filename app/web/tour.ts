@@ -40,6 +40,8 @@ const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop
   ...more,
 });
 const player = { player: true, tv: true };
+/** Песня, которую ещё не заказали */
+const FREE = "#list .row:not(.on):not(.q) button";
 
 export const TOUR: Stop[] = [
   { at: "#start, .pad .ok, #begin", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },
@@ -94,6 +96,7 @@ export const TOUR: Stop[] = [
   screen("#screen [data-a=qr]", "«Код пульта»: позвать ещё один телефон", (p) => p.qr, { tv: true }),
   screen("#screen [data-a=qr]", "Ещё раз: спрятать код", (p, old) => old.qr && !p.qr, { tv: true }),
   { at: ".dock [data-t=music]", text: "«Музыка»: все песни и очередь", here: shown("music") },
+  { at: "#finder", text: "Здесь ищут песню. Сюда же вставляют ссылку на клип", page: "music", look: true },
   {
     at: "#lists [data-l=all]",
     text: "Откройте «Все песни»",
@@ -101,7 +104,7 @@ export const TOUR: Stop[] = [
     here: () => !!document.querySelector("#lists [data-l=all][aria-selected=true]"),
   },
   {
-    at: "#list .row button",
+    at: FREE,
     text: "Нажмите на песню: встанет в очередь",
     page: "music",
     done: (p, old) => p.q > old.q,
@@ -135,7 +138,7 @@ export const QUICK: Stop[] = [
     ...part,
   },
   {
-    at: "#list .row button",
+    at: FREE,
     text: "Нажмите на любую: она встанет в очередь",
     page: "music",
     done: (p, old) => p.q > old.q || (p.n > old.n && !$("music").hidden),

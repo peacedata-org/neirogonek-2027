@@ -84,6 +84,13 @@ try {
   await pult.locator("#tune").tap();
   same("закрывает выбор настроения", await press(pult), "/remote music");
   check("и показывает «Музыку» целиком", await pult.locator("#tune").isVisible());
+  await pult.locator("#find").tap();
+  await pult.locator("#find").fill("абба");
+  same("закрывает поиск", await press(pult), "/remote music");
+  check(
+    "и поле снова на месте, пустое",
+    (await pult.locator("#tune").isVisible()) && (await pult.locator("#find").inputValue()) === "",
+  );
   same("второй раз подряд, без касаний, уже на «Пульт»", await press(pult), "/remote screen");
   await tab("more");
   await pult.locator("#teach").tap();

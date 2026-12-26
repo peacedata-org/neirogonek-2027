@@ -180,12 +180,18 @@ try {
   const clip = (await screen.locator("video").first().getAttribute("src"))!.split("/").pop()!;
   await row.nth(1).locator("button").first().click();
   check("песня из списка встала в очередь", await until(async () => (await queue()) === 1));
-  await pult.locator("#link input").fill(`https://youtu.be/${clip}`);
+  await pult.locator("#find").fill(`https://youtu.be/${clip}`);
   await pult.locator("#link button").click();
   check("и песня по ссылке", await until(async () => (await queue()) === 2), clip);
 
-  await pult.locator("[data-open=link]").click();
-  await pult.locator("[data-open=find]").click();
+  await pult.locator("#find").click();
+  await land.waitForTimeout(700);
+  check(
+    "поле встаёт к верху пульта",
+    (await pult.locator("#find").evaluate((e) => e.getBoundingClientRect().top)) < 16,
+  );
+  await land.screenshot({ path: `${shots}/лендинг-поиск.png` });
+  await pult.locator("#out").click();
   await land.waitForTimeout(700);
   check("пульт листает себя, а не лендинг", (await land.evaluate(() => scrollY)) === 0);
   await pult.locator(PLACES["Пульт"]).click();

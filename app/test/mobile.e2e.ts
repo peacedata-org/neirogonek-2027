@@ -295,6 +295,27 @@ async function games() {
     });
   check("клавиатура: поле ничем не закрыто", hit);
   await page.screenshot({ path: `${shots}/mobile-typing.png` });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.locator("#own input").first().blur();
+  await page.tap(".dock [data-t=music]");
+  await wait(300);
+  const at = (x: string) => page.locator(x).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  const air = await page.locator("#air").evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
+  check(
+    "«Музыка» начинается с поля сразу под кадром",
+    (await at("#find")) - air < 20 && !(await page.locator("#trip").isVisible()),
+  );
+  await page.screenshot({ path: `${shots}/mobile-music.png` });
+  await page.tap("#find");
+  await page.setViewportSize({ width: 360, height: 340 });
+  await wait(300);
+  check("поиск: поле у верхнего края, кадр не мешает", (await at("#find")) < 16);
+  check("поиск: эфир играет дальше", !(await look(page)).paused);
+  await page.screenshot({ path: `${shots}/mobile-find.png` });
+  await page.tap("#out");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await wait(300);
+  check("вышли: кадр на месте", (await at("#air")) === 0);
 }
 
 /** Второй телефон и телевизор */

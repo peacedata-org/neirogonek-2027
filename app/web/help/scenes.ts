@@ -68,18 +68,43 @@ class Pult {
     this.text("#now b", SONGS[k]![0]);
     this.text("#now span", `Дальше: ${SONGS[k + 1]![0]}`);
   }
-  list(rows: [k: number, note?: string][]) {
+  /** Строки списка. note: что стоит вместо артиста. Очередь или найденное: значки справа разные */
+  list(rows: [k: number, note?: string][], found = false) {
+    const row = ([k, note]: [k: number, note?: string]) => {
+      const [title, who] = SONGS[k]!;
+      const on = note === "Сейчас играет";
+      const path = !note ? "M12 5v14M5 12h14" : found ? "M5 12.5l5 5L19 7.5" : "M6 6l12 12M18 6L6 18";
+      return `<div class="row${on ? " on" : note ? " q mine" : ""}"><button><span><b>${title}</b></span><small>${note ?? who}</small></button><button class="heart" aria-pressed="false">${icon(HEART)}</button>${on ? "" : `<button class="side">${icon(path)}</button>`}</div>`;
+    };
+    const head = (name: string, more = "") => `<div class="head"><h3>${name}</h3>${more}</div>`;
+    const mine = rows.filter(([, note]) => note && note !== "Сейчас играет");
+    const rest = rows.filter(([, note]) => !note);
+    const now = rows.filter((x) => !mine.includes(x) && !rest.includes(x));
+    this.$("#list").className = found ? "found" : "up";
     this.html(
       "#list",
-      rows
-        .map(([k, note]) => {
-          const [title, who] = SONGS[k]!;
-          const side =
-            note === "Сейчас играет" ? "" : `<button>${icon(note ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z")}</button>`;
-          return `<div class="row${note === "Сейчас играет" ? " on" : note ? " q" : ""}"><button><b>${title}</b><small>${note ?? who}</small></button><button class="heart" aria-pressed="false">${icon(HEART)}</button>${side}</div>`;
-        })
-        .join(""),
+      found
+        ? rows.map(row).join("")
+        : [
+            ...now.map(row),
+            mine.length ? head("Заказали") : "",
+            ...mine.map(row),
+            head("Дальше сами", '<button id="mix">Перемешать</button>'),
+            ...rest.map(row),
+          ].join(""),
     );
+    this.text("#lists button", !found && mine.length ? `Очередь · ${mine.length}` : "Очередь");
+  }
+  /** Поле сверху, под ним только то, что нашлось. Пусто: обычная «Музыка» */
+  find(text: string) {
+    this.$(".body").classList.toggle("finding", !!text);
+    (this.$("#find") as HTMLInputElement).value = text;
+    this.$("#clear").hidden = !text;
+  }
+  strip(text: string, label = "Сейчас") {
+    this.$("#strip").hidden = false;
+    this.text("#strip span", text);
+    this.text("#strip button", label);
   }
   /** Страница пульта приходит пустой: списки и подписи на ней ставит скрипт. Здесь вместо него мы */
   private fill() {
@@ -127,7 +152,10 @@ class Pult {
     this.text("#reply", "Ответит с экрана");
     this.text("#memo", "Только в этой комнате, до трёх дней. Лишнее можно стереть.");
     this.$("#tune").hidden = false;
-    this.text("#tune small", "Всего понемногу. Песен: 342");
+    this.text("#tune small", "Подбираем сами: всего понемногу");
+    this.html("#tune .pics", moodArt("настр:новогоднее") + moodArt("настр:танцы"));
+    this.text("#words summary small", "включены");
+    this.text("#moved p", "Вовремя?");
     this.$("#off").hidden = true;
     this.volume(60);
     this.song(0);
@@ -312,43 +340,64 @@ const SCENES: Record<string, Step[]> = {
   ],
   order: [
     { text: "Откройте «Музыка»", tv: "clip", at: tab("music") },
-    { text: "Нажмите «Все песни»", tv: "clip", at: "#lists [data-l=all]", make: (p) => p.open("music") },
-    { text: "Найдите песню и нажмите на неё", tv: "clip", at: "#list .row:nth-child(4) button", make: allSongs },
     {
-      text: "Встала в очередь. Ещё одно нажатие отменит заказ, треугольник включит сразу",
+      text: "Нажмите на поле. Можно и листать «Все песни»",
       tv: "clip",
-      make: (p) => p.list([[0, "Сейчас играет"], [1], [2], [3, "Заказ 1. Ложка и вилка"], [4]]),
+      at: "#finder",
+      make: (p) => p.open("music"),
+    },
+    {
+      text: "Пара букв, и песня нашлась. Нажмите на неё",
+      tv: "clip",
+      at: "#list .row button",
+      make: (p) => (p.find("олив"), p.list([[3]], true)),
+    },
+    {
+      text: "Встала в очередь. «Сейчас» включит её сразу, ещё одно нажатие на песню отменит заказ",
+      tv: "clip",
+      make: (p) => (p.list([[3, "Вы заказали, следующая"]], true), p.strip("«Оливье, вернись» следующая")),
     },
   ],
   link: [
     {
-      text: "На вкладке «Музыка» вставьте ссылку в это поле",
+      text: "На вкладке «Музыка» вставьте ссылку туда же, где ищут песни",
       tv: "clip",
-      at: "#link input",
+      at: "#finder",
       make: (p) => p.open("music"),
     },
     {
-      text: "Нажмите «В эфир»",
+      text: "Нажмите «Добавить в очередь»",
       tv: "clip",
       at: "#link button",
-      make: (p) => type(p, "#link", "https://rutube.ru/video/…"),
+      make: (p) => {
+        p.find("https://rutube.ru/video/…");
+        p.$("#link").hidden = false;
+        p.text("#link b", "Клип с Rutube");
+        p.text("#link p", "Скачаем и поставим в очередь, обычно это минута");
+        p.html("#list", "");
+      },
     },
     {
       text: "Клип скачивается, обычно до минуты",
       tv: "clip",
-      at: "#asked .fact",
-      make: (p) => (
-        type(p, "#link", ""),
-        p.html(
-          "#asked",
-          '<div class="fact"><span>rutube.ru/video/…<small>Скачиваю, обычно до минуты</small></span></div>',
-        )
-      ),
+      at: ".clip",
+      make: (p) => {
+        p.find("");
+        p.$("#link").hidden = true;
+        p.list([[0, "Сейчас играет"], [1], [3], [4]]);
+        p.$("#list .head").insertAdjacentHTML(
+          "beforebegin",
+          `<div class="head"><h3>Заказали</h3></div><div class="row clip"><span><b>Клип с Rutube</b><small>Скачиваю, обычно до минуты</small></span><i>${icon("M12 4v11M7 10.5l5 5 5-5M5 20h14")}</i><button class="side">${CROSS}</button></div>`,
+        );
+      },
     },
     {
       text: "Готово: он уже в очереди",
       tv: "clip",
-      make: (p) => (p.html("#asked", ""), p.list([[0, "Сейчас играет"], [2, "Заказ 1. Гирлянда"], [1], [3]])),
+      make: (p) => (
+        p.list([[0, "Сейчас играет"], [2, "Ваш заказ. Гирлянда"], [1], [3], [4]]),
+        p.strip("«Ёлки-моталки» готов, следующий")
+      ),
     },
   ],
   mood: [
@@ -384,18 +433,32 @@ const SCENES: Record<string, Step[]> = {
   ],
   words: [
     {
-      text: "На вкладке «Музыка» нажмите «Слова на экране»",
+      text: "На вкладке «Музыка» нажмите «Слова песен»",
       tv: "clip",
-      at: "#music [data-a=kar]",
-      make: (p) => (p.open("music"), p.press("#music [data-a=kar]", false)),
+      at: "#words summary",
+      make: (p) => (
+        p.open("music"),
+        p.press("#music [data-a=kar]", false),
+        p.text("#words summary small", "выключены")
+      ),
     },
     {
-      text: "Слова появились. Спешат или отстают? Рядом минус и плюс",
-      tv: "words",
-      at: "#music [data-a=shift]",
-      make: (p) => p.press("#music [data-a=kar]"),
+      text: "Переключите «Слова на экране»",
+      tv: "clip",
+      at: "#music [data-a=kar]",
+      make: (p) => ((p.$("#words") as HTMLDetailsElement).open = true),
     },
-    { text: "Каждое нажатие сдвигает слова на чуть-чуть", tv: "words" },
+    {
+      text: "Слова появились. Поют раньше, чем на экране? Нажмите «Слова отстают»",
+      tv: "words",
+      at: "#moved button:last-child",
+      make: (p) => (p.press("#music [data-a=kar]"), p.text("#words summary small", "включены")),
+    },
+    {
+      text: "Каждое нажатие сдвигает слова на чуть-чуть",
+      tv: "words",
+      make: (p) => (p.text("#moved p", "0,2 с раньше"), p.text("#words summary small", "сдвинуты на 0,2 с")),
+    },
   ],
   game: [
     { text: "На вкладке «Игры» нажмите любую плитку", tv: "clip", at: "#plays button" },
@@ -506,9 +569,9 @@ const SCENES: Record<string, Step[]> = {
       text: "Замолчал, и между песнями тихо. Соскучились? Нажмите ещё раз",
       tv: "clip",
       at: "#hush",
-      make: (p) => (p.press("#hush"), p.press("#talks", false)),
+      make: (p) => p.press("#hush"),
     },
-    { text: "Снова болтает", tv: "clip", make: (p) => (p.press("#hush", false), p.press("#talks")) },
+    { text: "Снова болтает", tv: "clip", make: (p) => p.press("#hush", false) },
   ],
   memory: [
     {
@@ -590,12 +653,6 @@ function paused(p: Pult, on: boolean) {
   ))
     (b as HTMLButtonElement).disabled = on;
 }
-function allSongs(p: Pult) {
-  for (const b of p.all("#lists button")) b.setAttribute("aria-selected", String(b.dataset.l === "all"));
-  p.$("#find").hidden = false;
-  p.$("#mix").hidden = true;
-  p.text("#tip", "Песня: в очередь, ещё раз: отменить. Стрелка: включить сейчас");
-}
 function moodOpen(p: Pult) {
   p.$("#taste").hidden = false;
   for (const e of p.$("#music").children) e.classList.toggle("away", e.id !== "taste");
@@ -609,7 +666,8 @@ function moodOpen(p: Pult) {
 function moodShut(p: Pult) {
   p.$("#taste").hidden = true;
   for (const e of p.$("#music").children) e.classList.remove("away");
-  p.text("#tune small", "Поём хором. Без рэпа");
+  p.text("#tune small", "Подбираем сами: поём хором");
+  p.html("#tune .pics", moodArt("настр:хором"));
 }
 
 /** Страница пульта и её стили, одна загрузка на все показы */
@@ -629,7 +687,7 @@ async function load() {
 }
 const FRAME = `:host{display:block}.body{position:relative;width:100%;height:100%;overflow:hidden;font-size:16px;line-height:1.3;text-align:left}
 .scroll{height:100%;overflow:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}main{min-height:0;padding-bottom:92px}
-.dock,#off,#hand{position:absolute}#hand{z-index:20;left:-6px}.aim{outline:4px solid #ff6a00!important;outline-offset:2px}
+.dock,#off,#hand,#strip{position:absolute}#list{min-height:0}#hand{z-index:20;left:-6px}.aim{outline:4px solid #ff6a00!important;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html = "") => {

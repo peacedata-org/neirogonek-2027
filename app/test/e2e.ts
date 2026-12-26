@@ -142,6 +142,7 @@ try {
     await r.click("[data-t=music]");
     await r.click("[data-l=all]");
     await r.fill("#find", "елка прованс");
+    await r.waitForTimeout(500); // касания сразу после открытия поля не считаются
     await r.locator(".row button").first().click();
     await r.fill("#find", "гималаи");
     await r.locator(".row button").first().click();
@@ -151,6 +152,7 @@ try {
       "два заказа встали по порядку",
       s.q === 2 && s.order[s.i + 1]!.includes("Прованс") && s.order[s.i + 2]!.includes("Гималаи"),
     );
+    await r.click("#out");
     await r.click("[data-l=up]");
     await r.waitForTimeout(150);
     if (shots) await r.screenshot({ path: `${shots}/remote-music.png` });
@@ -166,6 +168,7 @@ try {
     const t0 = await time();
     check("слова идут по времени", line === words.findLast((w) => w.start <= t0 + 0.1)?.text);
     await shot("words");
+    await r.click("#words summary");
     await r.click("#music [data-a=kar]");
     await tv.waitForTimeout(900);
     check("субтитры выключаются", (await tv.locator("#kar div").count()) === 0);
@@ -214,7 +217,7 @@ try {
     await tv.waitForTimeout(400);
     s = await state();
     check("договорил, песня идёт дальше", s.n === n + 1 && !s.intro && (await playing()) && (await time()) > 1);
-    await r.click("#talks");
+    await r.click("#hush");
     await tv.waitForTimeout(300);
     check("перебивки выключаются на пульте", !(await state()).talks);
 

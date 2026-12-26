@@ -101,9 +101,9 @@ async function whole() {
   await phone.locator(".dock [data-t=more]").click();
   await phone.locator("#teach").click();
   await phone.locator("#tour").click();
-  check("полный: по всем кнопкам", (await card(phone)) === "Кнопка 1 из 31");
+  check("полный: по всем кнопкам", (await card(phone)) === "Кнопка 1 из 32");
   const path = await walk(phone, phone, "whole");
-  check(`полный: пройдены все кнопки (${path.length})`, path.length >= 31);
+  check(`полный: пройдены все кнопки (${path.length})`, path.length >= 32);
 }
 async function home() {
   const steps: string[] = [];

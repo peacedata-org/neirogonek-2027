@@ -38,9 +38,9 @@ export const LEGENDS: Record<string, Legend> = {
       tab("music", "Музыка"),
       { at: "#lists [data-l=all]", name: "Все песни", text: "Откройте «Все песни»" },
       {
-        at: "#lists:has([data-l=all][aria-selected=true]) ~ #list .row button",
+        at: "#list.all .row:not(.on) button, #list.found .row:not(.on) button",
         name: "Песня",
-        text: "Нажмите песню: в очередь. ▶: сразу",
+        text: "Нажмите на песню: встанет в очередь",
       },
     ],
   },
