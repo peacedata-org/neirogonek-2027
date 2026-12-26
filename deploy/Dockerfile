@@ -16,7 +16,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /usr/local/bin/
 COPY --from=build /neirogonek /usr/local/bin/neirogonek
 # Тот же файл работает и как обычный Bun: он нужен yt-dlp для YouTube и sync.sh для копии базы
 RUN printf '#!/bin/sh\nBUN_BE_BUN=1 exec /usr/local/bin/neirogonek "$@"\n' >/usr/local/bin/bun && chmod +x /usr/local/bin/bun
-ENV TZ=Europe/Moscow SHOW_ROOT=/src/app SHOW_DATA=/data HOME=/cache UV_CACHE_DIR=/cache/uv UV_PYTHON_PREFERENCE=only-system
+ENV TZ=Europe/Moscow SHOW_ROOT=/src/app SHOW_DATA=/data HOME=/cache SOUND_DIR=/cache/sound UV_CACHE_DIR=/cache/uv UV_PYTHON_PREFERENCE=only-system
 WORKDIR /src/app
 # version кладёт stage.sh, без неё образ тоже собирается
 COPY app/facts.json app/letters.json app/version* ./

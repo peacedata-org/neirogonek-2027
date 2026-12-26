@@ -190,6 +190,8 @@ export function mount(all: Tv) {
   }
 
   let unlocked = false;
+  /** Телефон убрали, а смотрят на телевизоре: здесь тишина, что бы ни пришло из эфира */
+  let idle = false;
   const screen: Screen = {
     fixed,
     small,
@@ -218,6 +220,7 @@ export function mount(all: Tv) {
       if (!again(true)) run();
     },
     away(on) {
+      idle = on;
       freeze(on);
       if (on) player().pause();
       else run();
@@ -232,6 +235,7 @@ export function mount(all: Tv) {
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let ready = false;
   return {
+    idle: () => idle,
     silent: () => parent.postMessage("silent", location.origin),
     show(p: View) {
       if (!ready) parent.postMessage("ready", location.origin);

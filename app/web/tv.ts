@@ -411,6 +411,11 @@ function broke() {
     return;
   }
   if (eve.scene === "film") return eve.fail();
+  if (player !== video) {
+    // Клип цел, не дошла только его звуковая дорожка: песню не листаем, ждём хозяина или «играть» на карточке
+    halted = "Звук не загрузился";
+    return void phone?.silent();
+  }
   void refused(why);
 }
 wire(video);
@@ -470,6 +475,7 @@ function nearEnd() {
 
 function run() {
   if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
+  if (phone?.idle()) return player.pause();
   if (moment.on) return; // песня стихает и замирает сама, в step()
   if (eve.scene && eve.scene !== "film") return; // и здесь тоже
   if (S?.on && S.mode === "tv" && !S.paused && !player.paused) return; // тоже стихает сама
@@ -516,6 +522,7 @@ function listen(radio: HTMLMediaElement | null) {
   const to = radio ?? video;
   if (to === player) return true;
   if (radio && (!S?.on || opening || ident || moment.on || eve.scene || piece() || loaded <= 0)) return false;
+  resume();
   const was = player;
   const at = was.currentTime;
   if (radio) wire(radio);
@@ -657,6 +664,7 @@ function freeze(on: boolean) {
   } else if (!on && frozen) speak();
 }
 function speak() {
+  if (phone?.idle()) return void (frozen = true);
   frozen = false;
   spoken = true;
   voice.volume = voiceVolume();
@@ -1317,9 +1325,9 @@ function step() {
   );
   moment.step();
   // «Особый момент» и «На ТВ»: песня плавно стихает и только потом замирает
-  if ((moment.on || (eve.scene && eve.scene !== "film") || S.mode === "tv") && !video.paused && video.volume < 0.02) {
+  if ((moment.on || (eve.scene && eve.scene !== "film") || S.mode === "tv") && !player.paused && player.volume < 0.02) {
     report();
-    video.pause();
+    player.pause();
   }
   eve.step();
   if (tv.classList.contains("talk")) {

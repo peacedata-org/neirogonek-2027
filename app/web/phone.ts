@@ -6,6 +6,7 @@ import qrcode from "qrcode-generator";
 import type { View } from "../shared.ts";
 import { $, all, icon } from "./dom.ts";
 import { LEGENDS } from "./legend.ts";
+import { midnightOn } from "./parts/midnight.ts";
 import type { Screen } from "./solo.ts";
 import { TOUR } from "./tour.ts";
 
@@ -181,7 +182,8 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   setInterval(() => {
     if (!document.hidden) drawVeil();
     // Окошко есть, а клип встал: заблокировали экран
-    else if (!ours && !local && screen()?.small.on() && screen()!.stuck()) leave();
+    else if (!screen()?.small.on()) asleep();
+    else if (!ours && !local && screen()!.stuck()) leave();
   }, 500);
 
   // Кнопки поверх кадра: показываются по касанию и прячутся сами
@@ -264,10 +266,21 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function leave(sound = true) {
     const s = state();
     if (ours || local || !s?.on || s.paused || s.mode === "tv") return;
+    if (midnightOn(s)) return; // полночь идёт по часам, паузы у неё нет
     if (sound && s.tvs < 2 && screen()?.listen(true)) return;
     ours = s.tvs < 2 && send("play");
     local = !ours;
     if (local) screen()?.away(true);
+  }
+  /** Пока экран погашен. Полночь кончилась или паузу сняли с карточки: песни снова идут звуком.
+   *  Пришёл телевизор: телефон замолкает. Не сразу: при смене Wi-Fi на мобильный сервер секунд двадцать видит сам телефон дважды */
+  let crowd = 0;
+  function asleep() {
+    const s = state();
+    crowd = s && s.tvs > 1 ? crowd || Date.now() : 0;
+    if (ours || local || !s?.on || s.paused || s.mode === "tv" || midnightOn(s)) return;
+    if (crowd && Date.now() - crowd > 25_000) leave(false);
+    else if (!crowd) screen()?.listen(true);
   }
   function comeBack() {
     screen()?.listen(false);
@@ -369,11 +382,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
         if (old?.mode === "game" || old?.mode === "story") open("home");
       }
       document.body.classList.toggle("gamer", p.mode === "game" || p.mode === "story");
-      if (old?.paused && !p.paused) {
-        ours = false;
-        // Паузу сняли кнопкой на экране блокировки
-        if (document.hidden && !screen()?.small.on()) leave();
-      }
+      if (old?.paused && !p.paused) ours = false;
       if (wish) begin();
       drawRead(p);
       drawVeil();

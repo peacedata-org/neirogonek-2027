@@ -323,11 +323,58 @@ async function guests() {
   const quiet = await look(page);
   const big = await tv.evaluate(() => document.querySelector("video")!.paused);
   check("телефон убрали, телевизор играет дальше", quiet.paused && !big && !(await evening(page)).paused);
+  // Каждое новое состояние эфира раньше снова запускало клип на убранном телефоне
+  await second.locator("#hold").tap();
+  await wait(500);
+  await second.locator("#hold").tap();
+  await wait(1200);
+  check("убранный телефон молчит и дальше", (await look(page)).paused && (await radio(page)).paused);
   await away(page, false);
   await page.locator("#joined button").first().tap();
   await page.waitForURL("**/remote");
   await page.locator("#screen .pad .ok").waitFor();
   check("телефон стал обычным пультом", (await page.locator("#air").count()) === 0);
+}
+
+/** Экран погашен, а в эфире не просто песни */
+async function dark() {
+  const page = await phone(390, 780);
+  await begin(page);
+  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await wait(1500);
+  const second = await phone(390, 780);
+  await second.addInitScript(() => localStorage.setItem("taught", "1"));
+  await second.goto(`${base}/remote#${await room(page)}`);
+  await second.locator("#hold").waitFor();
+  const song = () => second.locator("#now strong, #now b").first().textContent();
+  const was = await song();
+  // Звуковая дорожка не дошла: песня ни при чём
+  await page.route("**/tune/**", (x) => x.fulfill({ status: 503 }));
+  await away(page, true);
+  await wait(4500);
+  check("дорожка не дошла: песню не листаем, эфир ждёт", (await song()) === was && (await evening(page)).paused);
+  await page.unroute("**/tune/**");
+  await away(page, false);
+  await wait(1500);
+  check("дорожка не дошла: вернулись, клип идёт", !(await look(page)).paused && !(await evening(page)).paused);
+  await away(page, true);
+  await wait(1200);
+  check("в следующий раз звук есть", !(await radio(page)).paused);
+  await second.locator("#screen [data-go=tv]").tap();
+  await wait(4000);
+  check("«Тишина» с погасшим экраном: звук стоит", (await radio(page)).paused);
+  await second.locator("#screen [data-go=clip]").tap();
+  await wait(1500);
+  check("«Тишина» кончилась: звук вернулся", !(await radio(page)).paused);
+  // Репетиция полуночи: паузы у неё нет, а после неё снова песни
+  await second.locator(".dock [data-t=more]").tap();
+  await second.locator("#eve-remote [data-k=try] button").last().tap();
+  await second.locator("#eve-remote [data-k=off]").waitFor({ timeout: 30_000 });
+  await wait(1200);
+  check("полночь: песня замолчала, эфир не на паузе", (await radio(page)).paused && !(await evening(page)).paused);
+  await second.locator("#eve-remote [data-k=off]").tap();
+  await wait(4000);
+  check("после полуночи снова песня", !(await radio(page)).paused && (await look(page)).paused);
 }
 
 /** Телевизор показал код, а вечер уже идёт на телефоне */
@@ -482,7 +529,7 @@ async function withoutStorage() {
   );
 }
 
-const parts = { evening1, games, guests, scan, iphone, hasty, landing, withoutStorage };
+const parts = { evening1, games, guests, dark, scan, iphone, hasty, landing, withoutStorage };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
