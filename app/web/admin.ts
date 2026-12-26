@@ -6,17 +6,18 @@ import type { AdminData, SmsLine } from "../shared.ts";
 import type { Kind } from "../server/errors.ts";
 import type { Entry } from "../server/journal.ts";
 import { GUIDE, TILES } from "../tiles.ts";
-import { Chart, make, rows } from "./chart.ts";
+import { make, rows } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { fails } from "./fail.ts";
 import { drawLinks } from "./links.ts";
+import { Graph, type Plot, type Row } from "./graph.ts";
 import { freshen } from "./online.ts";
 import { QUICK } from "./tour.ts";
 
 fails();
 /** Столько молчит сервер, прежде чем скажем об этом */
 const QUIET = 8000;
-const [BLUE, ORANGE, AQUA] = ["var(--s1)", "var(--s2)", "var(--s3)"];
+const [BLUE, ORANGE, AQUA] = ["--s1", "--s2", "--s3"] as const;
 export const num = (x: number) => Math.round(x).toLocaleString("ru");
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 const ms = (x: number) =>
@@ -279,9 +280,9 @@ mark();
 
 // Блоки. Графики живут всё время, остальное собираем заново
 
-const charts = new Map<string, Chart>();
+const charts = new Map<string, Graph>();
 function chart(id: string) {
-  const c = charts.get(id) ?? new Chart();
+  const c = charts.get(id) ?? new Graph();
   charts.set(id, c);
   return c;
 }
@@ -423,7 +424,13 @@ function drawSpan({ view, starts, step, now }: AdminData) {
   const weekday = when(from, { weekday: "long" });
   const name = !past ? "Сегодня" : to === dayOf(now) ? "Вчера" : weekday[0]!.toUpperCase() + weekday.slice(1);
   const hours = view.began ? `с ${clock(view.began)}` : past ? "6:00–6:00" : "с 6:00";
-  const note = !single || view.empty ? "" : starts.length ? hours : "только итоги";
+  const note = view.empty
+    ? ""
+    : !starts.length
+      ? "только итоги"
+      : single
+        ? `${hours}, графики по часам`
+        : "графики по суткам";
   put(
     "since",
     make(
@@ -533,13 +540,18 @@ function draw(d: AdminData) {
   const day = d.step < DAY;
   // Сутки рисуем целиком, с пустым местом до шести утра: утром график не растягивается в один столб
   const slots = day ? Array.from({ length: 24 }, (_, i) => d.view.from + i * d.step) : d.starts;
-  const ticks = slots.map((t) => (day ? when(t, { hour: "2-digit" }) : date(t)));
   const names = slots.map((t) => (day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`));
   const pick = day ? undefined : (i: number) => choose(dateOf(d.starts[i]!), true);
-  const x = { ticks, names, whole: num, open: !past, pick };
+  const x = { starts: slots, step: d.step, names, till: d.starts.length - 1, open: !past, pick };
+  const row = (kind: Row["kind"], name: string, color: string, values: (number | null)[]) => ({
+    kind,
+    name,
+    color,
+    values,
+  });
   /** Часов за эти сутки уже нет: пустой график показал бы нули, которых не было */
   const hours = d.starts.length > 0;
-  const plotted = (id: string, plot: Parameters<Chart["set"]>[0]) => {
+  const plotted = (id: string, plot: Plot) => {
     const box = chart(id);
     box.root.hidden = !hours;
     if (hours) box.set(plot);
@@ -552,13 +564,11 @@ function draw(d: AdminData) {
   plotted("#guests", {
     ...x,
     about: "Гости и те, кто смотрел, по времени",
-    kind: "bars",
     format: num,
+    whole: true,
     rough: d.rough,
-    series: [
-      { name: "Гости", color: BLUE, values: d.guests },
-      { name: "Смотрели", color: ORANGE, values: d.watched },
-    ],
+    // Цвета как в «Сколько людей»: там серым «Пришли», это те же гости, а зелёным «Эфир»
+    rows: [row("bar", "Гости", "--dim", d.guests), row("bar", "Смотрели", AQUA, d.watched)],
   });
 
   drawLinks(d);
@@ -605,9 +615,9 @@ function draw(d: AdminData) {
   plotted("#peak", {
     ...x,
     about: "Наибольшее число занятых мест по времени",
-    kind: "lines",
     format: num,
-    series: [{ name: "Занято мест", color: BLUE, values: d.peak }],
+    whole: true,
+    rows: [row("area", "Занято мест", "--ink", d.peak)],
     limit: { name: "Предел", value: d.limit },
   });
 
@@ -818,44 +828,42 @@ function draw(d: AdminData) {
         ),
   );
   const plots = $("machine-plots");
-  const plot = (
-    id: string,
-    title: string,
-    p: Omit<Parameters<Chart["set"]>[0], "ticks" | "names" | "open" | "whole" | "pick">,
-  ) => {
+  const plot = (id: string, title: string, p: Pick<Plot, "about" | "format" | "whole" | "top" | "rows">) => {
     const box = chart(id);
     if (!box.root.isConnected) plots.append(make("div", "", "", make("h3", "", title), box.root));
-    const full = hours && p.series.some((s) => s.values.some(Boolean));
+    const full = hours && p.rows.some((s) => s.values.some(Boolean));
     box.root.parentElement!.hidden = !full;
     if (full) box.set({ ...x, ...p });
   };
   plot("#load", "Процессор и память", {
     about: "Загрузка процессора и памяти по времени",
-    kind: "lines",
     format: percent,
     top: 1,
-    series: [
-      { name: "Процессор, в среднем", color: BLUE, values: m.cpuLine },
-      { name: "Память, пик", color: ORANGE, values: m.memoryLine },
-    ],
+    rows: [row("line", "Процессор, в среднем", BLUE, m.cpuLine), row("line", "Память, пик", ORANGE, m.memoryLine)],
   });
   plot("#rate", "Отдаём в сеть", {
     about: "Скорость отдачи по времени",
-    kind: "lines",
-    format: bits,
-    series: [{ name: "Отдаём", color: AQUA, values: m.rateLine }],
+    format: (v) => bits(v / 8),
+    // В битах: иначе деления шкалы вышли бы не круглые
+    rows: [
+      row(
+        "area",
+        "Отдаём",
+        AQUA,
+        m.rateLine.map((v) => v && v * 8),
+      ),
+    ],
   });
   plot("#answer", "Время ответа", {
     about: "Время ответа по времени",
-    kind: "lines",
     format: ms,
-    series: [{ name: "95 из 100 не дольше", color: BLUE, values: m.answerLine }],
+    rows: [row("area", "95 из 100 не дольше", BLUE, m.answerLine)],
   });
   plot("#drops", "Обрывы экранов", {
     about: "Обрывы связи с экранами по времени",
-    kind: "bars",
     format: num,
-    series: [{ name: "Обрывы", color: ORANGE, values: m.dropBars }],
+    whole: true,
+    rows: [row("bar", "Обрывы", ORANGE, m.dropBars)],
   });
   $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
 }

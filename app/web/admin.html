@@ -8,7 +8,7 @@
 <header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="leave" type="button">Выйти</button></header>
 <section id="signs" aria-live="polite"></section>
 <section class="card"><h2>Сейчас на сайте</h2><div id="now"></div></section>
-<section class="card" id="online"><h2>Сколько людей</h2><div id="steps" role="group" aria-label="Деление графика"><button type="button" data-step="60000">1м</button><button type="button" data-step="300000">5м</button><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="86400000">1д</button></div><div id="online-legend"></div><div id="online-plot" role="group" aria-label="Сколько людей было на сайте разом и сколько пришло"></div><small>TradingView Lightweight Charts™. Copyright (с) 2025 TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a>, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a></small></section>
+<section class="card" id="online"><h2>Сколько людей</h2><div id="steps" role="group" aria-label="Деление графика"><button type="button" data-step="60000">1м</button><button type="button" data-step="300000">5м</button><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="86400000">1д</button></div></section>
 <section class="card"><h2>СМС-чат</h2><div id="sms"></div><form id="word"><input name="text" maxlength="100" placeholder="От админа" aria-label="Сообщение от админа" autocomplete="off" enterkeyhint="send" required><button>Отправить</button><p role="status"></p></form></section>
 <div id="filter"><div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сегодня</button><button data-span="yesterday" type="button">Вчера</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div>
 <div id="days" role="group" aria-label="Одни сутки"><button id="back" type="button" aria-label="На день назад"></button><input id="date" type="date" aria-label="Открыть сутки по дате"><button id="forth" type="button" aria-label="На день вперёд"></button></div>
@@ -56,6 +56,7 @@
 <details class="card wide" id="f-machine"><summary><h2>Сервер</h2><b class="key"></b></summary><div id="machine"></div></details>
 </div>
 <details class="card" id="f-journal"><summary><h2>Журнал за 30 дней</h2><b class="key"></b></summary><form id="find"><label for="q">Найти</label><input id="q" type="search" maxlength="100"><label for="level">Важность</label><select id="level"><option value="">Все записи</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Заметки</option></select></form><div id="journal"></div><button id="every" type="button" hidden></button></details>
+<footer><small>TradingView Lightweight Charts™. Copyright (с) 2025 TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a>, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a></small></footer>
 </main>
 <dialog id="music-modal" aria-labelledby="music-title">
 <div class="music-line"><button id="music-back" aria-label="Предыдущая песня">←</button><b id="music-title"></b><button id="music-next" aria-label="Следующая песня">→</button><button id="music-close" aria-label="Закрыть">✕</button></div>
@@ -63,7 +64,7 @@
 <div id="music-export" hidden><div class="music-tabs"><button data-ratio="4">Пост · 4:5</button><button data-ratio="9">История · 9:16</button></div>
 <canvas id="music-image" width="1080" height="1350"></canvas><a class="music-primary" id="music-save">Скачать PNG</a></div>
 </dialog>
-<!-- fancy-canvas, часть графика «Сколько людей». MIT License
+<!-- fancy-canvas, часть библиотеки графиков. MIT License
 Copyright (c) 2019 TradingView, Inc
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
