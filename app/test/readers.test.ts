@@ -64,9 +64,30 @@ describe("кто читает лендинг", () => {
   it("в переписи: лендинг, своё устройство и «читают», место не занимают", () => {
     const x = census(
       [
-        { demo: false, doing: "wait", screens: ["tv"], remotes: ["phone"], heard: false },
-        { demo: true, doing: "wait", screens: ["pc"], remotes: [], heard: false }, // пробу ещё не нажали
-        { demo: true, doing: "clip", screens: ["pc"], remotes: [], heard: true },
+        {
+          demo: false,
+          doing: "wait",
+          screens: ["tv"],
+          remotes: ["phone"],
+          people: { screens: ["tv"], remotes: ["phone"] },
+          heard: false,
+        },
+        {
+          demo: true,
+          doing: "wait",
+          screens: ["pc"],
+          remotes: [],
+          people: { screens: ["pc"], remotes: [] },
+          heard: false,
+        }, // пробу ещё не нажали
+        {
+          demo: true,
+          doing: "clip",
+          screens: ["pc"],
+          remotes: [],
+          people: { screens: ["pc"], remotes: [] },
+          heard: true,
+        },
       ],
       ["phone", "phone", "tv"],
     );
@@ -79,6 +100,44 @@ describe("кто читает лендинг", () => {
     });
     for (const parts of [x.people.from, x.people.kinds, x.people.doing])
       expect(Object.values(parts).reduce((a, b) => a + b)).toBe(7);
+  });
+});
+
+describe("кто из подключённых человек", () => {
+  const add = (parts: Record<string, number>) => Object.values(parts).reduce((a, b) => a + b, 0);
+  it("программы место занимают, а в людей не идут, и деления сходятся", () => {
+    const x = census(
+      [
+        // Вечер, который смотрят человек и программа, вечер одной программы и проба одной программы
+        {
+          demo: false,
+          doing: "clip",
+          screens: ["tv", "pc"],
+          remotes: ["phone", "pc"],
+          heard: true,
+          people: { screens: ["tv"], remotes: ["phone"] },
+        },
+        {
+          demo: false,
+          doing: "game",
+          screens: ["pc"],
+          remotes: ["pc"],
+          heard: true,
+          people: { screens: [], remotes: [] },
+        },
+        { demo: true, doing: "clip", screens: ["pc"], remotes: [], heard: true, people: { screens: [], remotes: [] } },
+      ],
+      [],
+    );
+    expect([x.taken, x.rooms, x.demos, x.tv, x.pc, x.remotes]).toEqual([3, 2, 1, 1, 2, 3]);
+    expect(x.doing).toEqual({ clip: 1, game: 1 });
+    expect(x.people).toEqual({
+      all: 2,
+      from: { hello: 0, air: 1, pult: 1 },
+      kinds: { tv: 1, pc: 0, phone: 1 },
+      doing: { clip: 1, pult: 1 },
+    });
+    for (const parts of [x.people.from, x.people.kinds, x.people.doing]) expect(add(parts)).toBe(2);
   });
 });
 

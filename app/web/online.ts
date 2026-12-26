@@ -9,7 +9,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { DAY, HOUR, MINUTE } from "../day.ts";
+import { DAY, HOUR, lives, MINUTE } from "../day.ts";
 import type { Moment } from "../shared.ts";
 import { make } from "./chart.ts";
 import { $, all } from "./dom.ts";
@@ -189,6 +189,9 @@ async function load() {
     drawn = step;
   }
   for (const p of list) points.set(p[0], p);
+  // Страница открыта неделями, а сервер старое уже забыл: забываем и мы
+  const edge = ([...points.keys()].at(-1) ?? 0) - lives(step);
+  for (const at of points.keys()) if (at < edge) points.delete(at);
   const count = fill();
   if (whole) {
     const scale = chart!.timeScale();

@@ -541,8 +541,10 @@ async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
   await bot.waitForTimeout(2500);
   const after = await numbers();
   check(
-    "открыла программа: ни гостя, ни вечера, ни песен",
-    after.people.guests === now.people.guests &&
+    "открыла программа: ни гостя, ни вечера, ни песен, ни человека в «Сейчас», а место занято",
+    after.census.people.all === now.census.people.all &&
+      after.census.taken > now.census.taken &&
+      after.people.guests === now.people.guests &&
       JSON.stringify(after.ways) === JSON.stringify(now.ways) &&
       after.songs.reduce((s, x) => s + x.played, 0) === now.songs.reduce((s, x) => s + x.played, 0) &&
       !JSON.stringify(after.links).includes("robot"),
@@ -820,14 +822,14 @@ async function reading(census: () => Promise<AdminData["census"]>, Cookie: strin
     ["data", "journal"].map(async (x) => (await fetch(`${base}/admin/${x}`, { headers: { Cookie } })).text()),
   );
   check("номер нигде не остался", id.length === 16 && ![kept, ...seen, log].some((x) => x.includes(id)));
-  const hide = (hidden: boolean) =>
-    phone.evaluate((x) => {
+  const hide = (page: Page, hidden: boolean) =>
+    page.evaluate((x) => {
       Object.defineProperty(document, "hidden", { value: x, configurable: true });
       document.dispatchEvent(new Event("visibilitychange"));
     }, hidden);
-  await hide(true);
+  await hide(phone, true);
   await until("свернул: пропал", (x) => !x.all);
-  await hide(false);
+  await hide(phone, false);
   await until("вернулся: снова один", reads);
   await phone.locator("#start").click();
   await phone.waitForURL("**/m*");
@@ -842,13 +844,21 @@ async function reading(census: () => Promise<AdminData["census"]>, Cookie: strin
   await pc.goto(`${base}/`);
   await until("компьютер открыл лендинг, проба готова: один", (x) => x.all === 1 && x.read === 1);
   await pc.locator("body.live").waitFor();
+  await hide(pc, true);
+  await until("компьютер свернул, пробу не нажимал: пропал", (x) => !x.all);
+  await wait(300);
+  await until("и не вернулся сам", (x) => !x.all);
+  await hide(pc, false);
+  await until("развернул: снова один", (x) => x.all === 1 && x.pc === 1 && x.read === 1);
   // SHOW_IDLE 2.5 секунды: не нажатая проба место уже не держит
   await wait(3000);
   await until("пробу не нажимает: место отдали, человек остался", (x) => x.all === 1 && x.pc === 1 && x.read === 1);
   await pc.locator("#start").click();
   await until("проба пошла: один, и уже не читает", (x) => x.all === 1 && x.hello === 1 && x.pc === 1 && !x.read, 9000);
   await wait(500);
-  await until("и дальше один", (x) => x.all === 1 && x.hello === 1);
+  await hide(pc, true);
+  await wait(300);
+  await until("свернул, а проба играет: по-прежнему один", (x) => x.all === 1 && x.hello === 1 && !x.read);
   await pc.goto("about:blank");
   await until("закрыл: пропал", (x) => !x.all);
   await pc.context().close();
@@ -1415,8 +1425,12 @@ async function graph(page: Page) {
   }
   const days = await ask(DAY);
   check(
-    "сутки с шести утра, все тридцать, о пультах до счёта прочерк",
-    days.length === 30 && days.every((x) => x[0] === dayOf(x[0]!)) && days[3]![4] === null && days.at(-1)![4] !== null,
+    "сутки с шести утра, все тридцать, о лендинге и пультах до счёта прочерк",
+    days.length === 30 &&
+      days.every((x) => x[0] === dayOf(x[0]!)) &&
+      days[3]![2] === null &&
+      days[3]![4] === null &&
+      days.at(-1)![4] !== null,
   );
 
   // Дыра. Видно 120 минут, и две свободные справа
@@ -1460,6 +1474,11 @@ async function graph(page: Page) {
   await page.mouse.up();
   await page.waitForTimeout(900); // график ещё катится по инерции
   const old = await at(0.3);
+  // Хвост на полчаса впереди: справа прибавилось, слева столько же старше двух суток ушло
+  await page.route("**/admin/online?step=60000&since=*", async (r) => {
+    const list = (await (await r.fetch()).json()) as number[][];
+    await r.fulfill({ json: [...list, [list.at(-1)![0]! + 30 * MINUTE, 7, 0, 7, 0, 0]] });
+  });
   await page.waitForResponse((r) => /\/admin\/online\?step=60000&since=[1-9]/.test(r.url()), { timeout: 25_000 });
   await page.waitForTimeout(200);
   const still = await page.locator("#online-legend time").innerText();
@@ -1467,6 +1486,8 @@ async function graph(page: Page) {
     `утащили с ${start.time} на ${old.time}, хвост пришёл, место то же`,
     old.time !== start.time && still === old.time && (await right(MINUTE, 0.31)).ok,
   );
+
+  await page.unroute("**/admin/online?step=60000&since=*");
 
   // Медленный ответ не переспрашиваем, неудачу повторяем сами, и старые числа с новыми не смешиваются
   let calls = 0;

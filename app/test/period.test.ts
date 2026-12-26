@@ -15,8 +15,10 @@ function world(start: string) {
   p.open({
     add: (more) => void rows.push(...more.map((r) => ({ ...r }))),
     mark: () => null,
-    read: (span, from, prefix = "", to = Infinity) =>
-      rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
+    read: (span, from, prefix: string | string[] = "", to = Infinity) =>
+      rows.filter(
+        (r) => r.span === span && r.at >= from && r.at < to && [prefix].flat().some((x) => r.name.startsWith(x)),
+      ),
     first: (prefix = "") =>
       rows
         .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))

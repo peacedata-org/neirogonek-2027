@@ -42,6 +42,15 @@ test("числа складываются, переживают перезапу
     expect(s.read(SPAN.day, 0, "ask")[0]).toMatchObject({ sum: 4, n: 2 });
     expect(s.read(SPAN.hour, 0, "rooms")[0]).toMatchObject({ sum: 11, max: 6 });
     expect(s.read(SPAN.day, 0, "way:open:tv")[0]).toMatchObject({ sum: 1 });
+    // Несколько начал имени за один проход, вместе с тем, что ещё не в базе
+    const p = new Pulse(() => at);
+    p.open(s);
+    p.gauge("rooms", 9);
+    const some = p.read(SPAN.day, 0, ["ask", "rooms", "такого нет"]);
+    expect(some.map((r) => [r.name, r.sum, r.n, r.max]).sort()).toEqual([
+      ["ask", 4, 2, 2],
+      ["rooms", 20, 3, 9],
+    ]);
     expect(s.list()).toMatchObject([{ n: 2, first: at, last: at + 1 }]);
     expect([s.first("way:"), s.first("такого нет")]).toEqual([dayOf(at), null]);
   } finally {

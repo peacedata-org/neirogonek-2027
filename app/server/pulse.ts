@@ -1,6 +1,6 @@
 /** Пульс сервиса: счётчики в памяти, раз в минуту уходят в базу пачкой. Сбой здесь никогда не доходит до эфира. */
 import { createHash } from "node:crypto";
-import { DAY, dayOf, HOUR, MINUTE } from "../day.ts";
+import { DAY, dayOf, HOUR, LIVES, MINUTE } from "../day.ts";
 import type { Kind } from "./device.ts";
 
 export { DAY, dayOf, HOUR, MINUTE };
@@ -9,7 +9,7 @@ export { DAY, dayOf, HOUR, MINUTE };
 export const SPAN = { minute: 0, hour: 1, day: 2 } as const;
 export type Span = (typeof SPAN)[keyof typeof SPAN];
 /** Сколько живут минуты, часы и дни */
-export const KEEP = { [SPAN.minute]: 2 * DAY, [SPAN.hour]: 40 * DAY, [SPAN.day]: 400 * DAY } as const;
+export const KEEP = { [SPAN.minute]: LIVES.minute, [SPAN.hour]: LIVES.hour, [SPAN.day]: LIVES.day } as const;
 /** Верхней границы нет */
 const EVER = Number.MAX_SAFE_INTEGER;
 /** Число: сумма, сколько раз записано, наибольшее */
@@ -33,8 +33,8 @@ const TAGGED = ["open", "on", "pair"];
 export type Store = {
   add(rows: Row[], marks: Mark[]): void;
   mark(id: string): Mark | null;
-  /** С from и до to, само to уже не входит */
-  read(span: Span, from: number, prefix?: string, to?: number): Row[];
+  /** С from и до to, само to уже не входит. prefix: начало имени или несколько начал, тогда база пройдена один раз */
+  read(span: Span, from: number, prefix?: string | string[], to?: number): Row[];
   /** Начало первых суток, о которых есть числа. prefix: только такие */
   first(prefix?: string): number | null;
 };
@@ -224,22 +224,29 @@ export class Pulse {
     return first;
   }
   /** Числа за срок вместе с теми, что ещё не в базе. Само to в срок уже не входит */
-  read(span: Span, from: number, prefix = "", to = EVER) {
+  read(span: Span, from: number, prefix: string | string[] = "", to = EVER) {
     let rows: Row[] = [];
     try {
       rows = this.store?.read(span, from, prefix, to) ?? [];
     } catch (e) {
       this.trouble = e instanceof Error ? e.message : String(e);
     }
-    const all = new Map(rows.map((r) => [`${r.at} ${r.name}`, { ...r }]));
-    for (const r of this.cells.values()) {
-      if (r.span !== span || r.at < from || r.at >= to || !r.name.startsWith(prefix)) continue;
+    const starts = [prefix].flat();
+    const fresh = [...this.cells.values()].filter(
+      (r) => r.span === span && r.at >= from && r.at < to && starts.some((x) => r.name.startsWith(x)),
+    );
+    if (!fresh.length) return rows;
+    // Не в базе только последние минуты: складываем с ними, остальные тысячи строк не трогаем
+    const edge = fresh.reduce((a, r) => Math.min(a, r.at), EVER);
+    const old = rows.filter((r) => r.at < edge);
+    const late = new Map(rows.filter((r) => r.at >= edge).map((r) => [`${r.at} ${r.name}`, { ...r }]));
+    for (const r of fresh) {
       const key = `${r.at} ${r.name}`;
-      const old = all.get(key);
-      if (old) Object.assign(old, { sum: old.sum + r.sum, n: old.n + r.n, max: Math.max(old.max, r.max) });
-      else all.set(key, { ...r });
+      const was = late.get(key);
+      if (was) Object.assign(was, { sum: was.sum + r.sum, n: was.n + r.n, max: Math.max(was.max, r.max) });
+      else late.set(key, { ...r });
     }
-    return [...all.values()].sort((a, b) => a.at - b.at);
+    return [...old, ...[...late.values()].sort((a, b) => a.at - b.at)];
   }
 }
 

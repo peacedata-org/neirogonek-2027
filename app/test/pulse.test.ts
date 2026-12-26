@@ -7,7 +7,7 @@ import { Homes, signs, type Vitals } from "../server/health.ts";
 import { clean, Journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
-import { census, Watch } from "../server/watch.ts";
+import { census, type Glance, Watch } from "../server/watch.ts";
 import type { Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { nice } from "../web/chart.ts";
@@ -29,8 +29,10 @@ function shelf() {
       for (const m of list) marks.set(m.id, { ...m });
     },
     mark: (id: string) => marks.get(id) ?? null,
-    read: (span: number, from: number, prefix = "", to = Infinity) =>
-      rows.filter((r) => r.span === span && r.at >= from && r.at < to && r.name.startsWith(prefix)),
+    read: (span: number, from: number, prefix: string | string[] = "", to = Infinity) =>
+      rows.filter(
+        (r) => r.span === span && r.at >= from && r.at < to && [prefix].flat().some((x) => r.name.startsWith(x)),
+      ),
     first: (prefix = "") =>
       rows
         .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
@@ -223,12 +225,14 @@ describe("наблюдатель за эфиром", () => {
   });
 
   it("перепись сходится: вечера и пробы это занятые места, занятия это вечера", () => {
+    /** За всеми экранами и пультами люди */
+    const look = (x: Omit<Glance, "people">): Glance => ({ ...x, people: { screens: x.screens, remotes: x.remotes } });
     const x = census([
-      { demo: false, doing: "clip", screens: ["tv", "pc"], remotes: ["phone", "phone"], heard: true },
-      { demo: false, doing: "wait", screens: ["phone"], remotes: [], heard: false },
-      { demo: false, doing: "pause", screens: [], remotes: ["pc"], heard: false },
-      { demo: false, doing: "wait", screens: [], remotes: [], heard: false },
-      { demo: true, doing: "clip", screens: ["pc"], remotes: ["phone"], heard: true },
+      look({ demo: false, doing: "clip", screens: ["tv", "pc"], remotes: ["phone", "phone"], heard: true }),
+      look({ demo: false, doing: "wait", screens: ["phone"], remotes: [], heard: false }),
+      look({ demo: false, doing: "pause", screens: [], remotes: ["pc"], heard: false }),
+      look({ demo: false, doing: "wait", screens: [], remotes: [], heard: false }),
+      look({ demo: true, doing: "clip", screens: ["pc"], remotes: ["phone"], heard: true }),
     ]);
     expect(x).toEqual({
       taken: 5,

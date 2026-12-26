@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { online } from "../server/online.ts";
-import { DAY, dayOf, HOUR, MINUTE, Pulse } from "../server/pulse.ts";
+import { lives } from "../day.ts";
+import { DAY, dayOf, HOUR, KEEP, MINUTE, Pulse, SPAN } from "../server/pulse.ts";
 
 const NOON = Date.UTC(2026, 11, 31, 9); // полдень в Москве
 const FIVE = 5 * MINUTE;
@@ -85,27 +86,32 @@ describe("график «Сколько людей»", () => {
     ]);
   });
 
-  it("до счёта людей берём комнаты: вечера и пробы, о пультах ничего не придумываем", () => {
+  it("до счёта людей берём комнаты: всего и вечера, о лендинге и пультах ничего не придумываем", () => {
     const { clock, p, old, look, ask } = studio();
     old(30, 10);
     p.count("land:pc", 7);
     clock.now += 30 * MINUTE;
     look(2, 3, 1); // выкладка посреди часа: дневной пик не пропал
     expect(ask(MINUTE)).toEqual([
-      [NOON, 40, 10, 30, null, 7],
+      [NOON, 40, null, 30, null, 7],
       [NOON + 30 * MINUTE, 6, 2, 3, 1, 0],
     ]);
     for (const [step, at] of [
       [HOUR, NOON],
       [DAY, dayOf(NOON)],
     ] as const)
-      expect(ask(step)).toEqual([[at, 40, 10, 30, 1, 7]]);
+      expect(ask(step)).toEqual([[at, 40, 2, 30, 1, 7]]);
     // Дальше комната, где все только что ушли, человеком не становится
     clock.now = NOON + HOUR;
     look(0, 1, 0);
     p.gauge("rooms", 5);
     p.gauge("now:all", 1);
     expect(ask(HOUR, NOON + HOUR)).toEqual([[NOON + HOUR, 1, 0, 1, 0, 0]]);
+  });
+
+  it("страница забывает точки тогда же, когда сервер", () => {
+    expect([MINUTE, FIVE, 3 * FIVE].map(lives)).toEqual(Array(3).fill(KEEP[SPAN.minute]));
+    expect([lives(HOUR), lives(DAY)]).toEqual([KEEP[SPAN.hour], KEEP[SPAN.day]]);
   });
 
   it("минуты старше двух суток не нужны, даже если база их ещё помнит", () => {

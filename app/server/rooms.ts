@@ -73,6 +73,8 @@ export type Client = {
   solo?: boolean;
   /** Пульт, нарисованный на лендинге рядом с пробой: это тот же человек */
   inside?: boolean;
+  /** Экран пробы на лендинге, который сам говорит «я здесь» (readers.ts). Страница, открытая до обновления, этого не умеет */
+  told?: boolean;
   /** Страницу открыла программа */
   robot?: boolean;
   /** Метка ссылки и сколько секунд назад по ней пришли */
@@ -261,7 +263,7 @@ export class Rooms {
         const door = this.doors.get(id);
         if (!room || !door || !holds({ ...door, on: room.lit })) return [];
         const look = room.glance();
-        if (look.screens.length) shown.add(id);
+        if (look.people.screens.length) shown.add(id);
         return [look];
       }),
     );
@@ -410,11 +412,18 @@ class Room {
   glance(): Glance {
     const { on, mode, paused } = this.show.s;
     const all = [...this.clients].map((c) => c.data);
-    const screens = all.filter((c) => c.tv).map((c) => c.kind);
+    const { demo } = this.known;
+    const tvs = all.filter((c) => c.tv);
     const doing = !on ? "wait" : paused ? "pause" : mode;
     // На /m и на лендинге пульт там же, где эфир: вторым устройством его не считаем
-    const remotes = all.filter((c) => !c.tv && !c.solo && !c.inside).map((c) => c.kind);
-    return { demo: this.known.demo, doing, screens, remotes, heard: on && !paused };
+    const pults = all.filter((c) => !c.tv && !c.solo && !c.inside);
+    const kinds = (list: Client[]) => list.map((c) => c.kind);
+    // Программа не человек. Экран пробы, которую не нажали, тоже: лендинг сам скажет, смотрят на него или свернули
+    const people = {
+      screens: kinds(tvs.filter((c) => !c.robot && !(demo && !on && c.told))),
+      remotes: kinds(pults.filter((c) => !c.robot)),
+    };
+    return { demo, doing, screens: kinds(tvs), remotes: kinds(pults), people, heard: on && !paused };
   }
   /** Раз в минуту: слушают ли сейчас */
   minute() {
