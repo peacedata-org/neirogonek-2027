@@ -461,7 +461,7 @@ function about(e: HTMLElement) {
     $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
 }
 
-// Программа: открыта одна передача. Подарки сложены ёлкой, картинка рядом
+// Программа: открыта одна передача. Перчатка указывает на выбранный подарок.
 
 const program = $("program");
 let opened = program.querySelector<HTMLElement>("article.open")!;
@@ -470,19 +470,32 @@ const subject = (e: Element) => (e === program ? opened : (e as HTMLElement));
 const gifts = [...program.querySelectorAll<HTMLElement>("article")];
 const track = $("track");
 const pin = $("pin");
+const pick = pin.querySelector<HTMLElement>(".pick")!;
 function unwrap(a: HTMLElement) {
   if (a === opened) return;
+  const before = !telly && !still.matches ? pick.getBoundingClientRect() : null;
   for (const x of [opened, a]) {
     x.classList.toggle("open", x === a);
     x.querySelector("button")!.ariaExpanded = String(x === a);
   }
-  gifts.forEach((x, k) => x.classList.toggle("up", k < gifts.indexOf(a)));
+  a.querySelector("h3 button")!.append(pick);
+  if (before) {
+    const after = pick.getBoundingClientRect();
+    pick.animate(
+      [
+        { transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` },
+        { transform: "translateX(-22%) rotate(-12deg)", offset: 0.65 },
+        { transform: "none" },
+      ],
+      { duration: 280, easing: "ease-out" },
+    );
+  }
   opened = here = a;
   about(a);
   clearTimeout(later);
   later = setTimeout(catchUp, 250);
 }
-/** Ёлка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране она едет как обычно */
+/** Стопка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране её листают как обычно. */
 const travel = () => (getComputedStyle(pin).position === "sticky" ? track.offsetHeight - pin.offsetHeight : 0);
 /** Нажали на коробку: пока страница доезжает до неё, остальные не открываем */
 let going = 0;
@@ -501,7 +514,11 @@ addEventListener(
 gifts.forEach((a, k) => {
   a.querySelector("button")!.onclick = () => {
     unwrap(a);
-    if (!travel()) return;
+    if (!travel()) {
+      // На коротком телефоне за нижними подарками прокручивают дальше ролика.
+      if (!telly && compact.matches && track.getBoundingClientRect().top < 0) track.scrollIntoView({ block: "start" });
+      return;
+    }
     going = performance.now() + 900;
     const box = track.getBoundingClientRect();
     const all = box.height - pin.getBoundingClientRect().height;
