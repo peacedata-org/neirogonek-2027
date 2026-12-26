@@ -1,0 +1,108 @@
+/** Песня вечера вступает ещё в кино: в кадре загорелась лампа проектора, и тихо пошла музыка. Это отдельный звук без
+ *  картинки, видеодекодер в телевизоре один. Кончилось кино: клип догоняет песню за спиной Аркадия и подхватывает её.
+ *  Не загрузилась или не дали звук: кино звучит целиком, песня начинается после него с нуля */
+import { address } from "./ahead.ts";
+
+/** Секунды кино: загорается лампа, вступают позывные канала, камера наезжает на студию. Собрали новое кино: сверяем */
+const LAMP = 8.1;
+const JINGLE = 10.9;
+const ZOOM = 12.2;
+const part = (t: number, from: number, long: number) => Math.max(0, Math.min(1, (t - from) / long));
+/** Какая доля обычной громкости песни звучит под кино */
+const rise = (t: number) => 0.3 * part(t, LAMP, 2.5) + 0.2 * part(t, ZOOM, 2.6);
+
+export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement) {
+  let clip = "";
+  /** В этом кино уже пробовали */
+  let tried = false;
+  let level = 0;
+  /** Сколько песни уже ведёт сам клип, от 0 до 1 */
+  let share = 0;
+  /** Откуда клип стартовал, когда пошёл и перематывали ли его вдогонку */
+  let from = 0;
+  let since = 0;
+  let chased = false;
+  let runner: HTMLMediaElement = film;
+
+  function drop() {
+    if (!clip) return;
+    runner.playbackRate = 1;
+    clip = "";
+    sound.pause();
+    sound.removeAttribute("src");
+    sound.load();
+  }
+  sound.onerror = drop;
+  const at = (x: string) => (x === clip && sound.currentTime ? sound.currentTime : null);
+  /** Ставит клип чуть впереди песни: пока он откроется, она дойдёт до того же места */
+  function meet(player: HTMLMediaElement, lead: number) {
+    from = player.currentTime = sound.currentTime + lead;
+    since = share = 0;
+  }
+
+  return {
+    drop,
+    at,
+    on: () => !!clip,
+    start() {
+      drop();
+      tried = false;
+    },
+    /** Ход кино. song: чья песня, пусто: ничья. want: громкость кино, full: обычная у песни. Возвращает, как громко звучать кино */
+    under(song: string, want: number, full: number) {
+      const t = film.currentTime;
+      // Кино уже надёжно идёт, а файл со звуком серверу ещё надо вырезать
+      if (!tried && song && t > 1 && film.readyState > 3) {
+        tried = true;
+        sound.volume = 0.02;
+        if (sound.volume > 0.5) return want; // iPad громкость не меняет: тихо не выйдет
+        clip = song;
+        sound.src = address(song, `/tune/${song}`);
+      }
+      if (clip !== song) drop();
+      if (!clip) return want;
+      if (!sound.currentTime) {
+        if (t > LAMP + 1) drop(); // опоздала, с лампой уже не совпадёт
+        else if (t > LAMP && sound.paused && sound.readyState > 1 && !film.muted) sound.play().catch(drop);
+        return want;
+      }
+      if (film.paused && !film.ended) sound.pause();
+      else if (sound.paused) sound.play().catch(drop);
+      level = Math.max(Math.min(0.01, full), full * rise(t));
+      sound.volume = Math.min(1, level);
+      const sings = sound.currentTime > 0 && sound.readyState > 2;
+      return sings ? want * Math.max(0.01, 1 - part(t, JINGLE, 0.5)) : want;
+    },
+    /** Песня в клипе. quick: он уже скачан целиком */
+    open: (player: HTMLMediaElement, quick: boolean) => {
+      chased = false;
+      meet(player, quick ? 0.15 : 0.5);
+    },
+    /** Кино кончилось. want: громкость песни, hold: её и правда пора слышать. Возвращает громкость клипа и можно ли
+     *  поставить её сразу: пока песню ведём мы, он молчит, а подхватывает вровень */
+    hand(player: HTMLMediaElement, want: number, hold: boolean): [volume: number, now: boolean] {
+      if (runner !== player) runner.playbackRate = 1;
+      runner = player;
+      level += ((hold ? want : 0) - level) * 0.25;
+      if (!hold || sound.paused) {
+        sound.volume = level;
+        if (level < 0.01 || sound.paused) drop();
+        return [want, false];
+      }
+      const going = !player.paused && !player.seeking && player.readyState > 2 && player.currentTime > from;
+      if (going && !share) {
+        since ||= Date.now();
+        const late = sound.currentTime - player.currentTime;
+        if (Math.abs(late) > 1 && !chased) {
+          chased = true;
+          meet(player, 0.4);
+        } else if (Math.abs(late) < 0.025 || sound.readyState < 3 || Date.now() - since > 4000) share = 0.25;
+        // Клип пока не слышно: подтягиваем его скоростью
+        player.playbackRate = share || !since ? 1 : 1 + Math.max(-0.4, Math.min(0.4, late * 4));
+      } else if (share) share += 0.25;
+      sound.volume = level * Math.max(0, 1 - share);
+      if (share >= 1) drop();
+      return share ? [level * share, true] : [Math.min(0.01, level), false];
+    },
+  };
+}

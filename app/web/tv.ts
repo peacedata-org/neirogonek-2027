@@ -20,6 +20,7 @@ import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { pieceAt, reading } from "./pieces.ts";
 import { holder, makeMonitor } from "./monitor.ts";
+import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
@@ -356,7 +357,19 @@ function behind(p: View) {
 }
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
-  if (!S || n !== S.n || loaded !== n || player.paused || leaving || fresh || moment.on || eve.scene || piece()) return;
+  if (
+    !S ||
+    n !== S.n ||
+    loaded !== n ||
+    player.paused ||
+    leaving ||
+    fresh ||
+    moment.on ||
+    eve.scene ||
+    piece() ||
+    prelude.on()
+  )
+    return;
   const late = pos + 0.05 - player.currentTime;
   if (Math.abs(late) > 1.5) player.currentTime = pos + 0.3;
   // Следующая сверка через пять секунд, к ней и подойдём вровень
@@ -544,6 +557,7 @@ function unlisten() {
   phone?.silent();
 }
 const monitor = makeMonitor(video, urlOf, source());
+const prelude = makePrelude(video, source());
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
 function drawMonitor(p: View) {
@@ -584,10 +598,12 @@ async function load(p: View) {
   open(p.song.clip);
   // Пока шёл отрывок, песня на мониторе ушла вперёд
   const pos = monitor.at(p.song) ?? p.pos;
-  if (first && pos > 3) player.currentTime = pos;
+  const kept = ready(p.song.clip);
+  // Песня уже звучит с середины кино: клип продолжит её, а не начнёт заново
+  if (prelude.at(p.song.clip) !== null) prelude.open(player, !!kept);
+  else if (first && pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const kept = ready(p.song.clip);
   const lines = kept ? kept.lines : await lyrics(p.song);
   if (loaded === p.n) setLines(lines);
 }
@@ -807,6 +823,7 @@ function armOpener() {
 }
 function playOpener() {
   opening = "on";
+  prelude.start();
   if (demo) video.src = "/clip/opener";
   tv.classList.add("opener", "wait", "power");
   tillUntil = Date.now() + 13_000;
@@ -849,11 +866,23 @@ function lightUp() {
   if (!video.muted) sound("power", master());
   setTimeout(() => tv.classList.remove("power", "lit"), 800);
 }
+/** Какой песне вступить ещё в кино. Пусто: она идёт не с начала, или это iPhone, он тихо не умеет */
+const early = () =>
+  !S || (S.pos > 3 && !prelude.on()) || moment.on || (inPhone && (!phone || phone.fixed)) ? "" : S.song.clip;
+/** Кино кончилось, а песня из него и дальше в эфире */
+const continues = () =>
+  !!S &&
+  S.on &&
+  !S.paused &&
+  S.mode !== "tv" &&
+  prelude.at(playing) !== null &&
+  !(moment.on || eve.scene || ident || halted || silence() || (phone && phone.idle()));
 /** Освобождает видео. Песню поставит тот, кто позвал */
 function dropOpener() {
   opening = "";
   joined = false;
   cue = "";
+  if (S && prelude.at(S.song.clip) === null) prelude.drop(); // не успела зазвучать
   video.removeEventListener("playing", lightUp);
   tv.classList.remove("opener", "power", "lit");
 }
@@ -889,6 +918,7 @@ function noOpener() {
   const was = opening;
   spoiled = true;
   dropOpener();
+  prelude.drop();
   tv.classList.remove("wait");
   if (!S) return;
   if (was === "on") playIdent();
@@ -1045,7 +1075,10 @@ function show(p: View) {
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
     change();
-  } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) player.currentTime = p.pos;
+  } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
+    prelude.drop();
+    player.currentTime = p.pos;
+  }
   if (old && p.on && !p.paused && (!old.on || old.paused || old.mode !== p.mode)) again(true);
   run();
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
@@ -1306,11 +1339,14 @@ function step() {
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
-  const want = target();
+  let want = target();
+  let now = false;
+  if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
+  else if (prelude.on()) [want, now] = prelude.hand(player, want, continues());
   if (Math.abs(player.volume - want) > 0.004)
     // Страницу с погасшим экраном браузер будит раз в секунду: плавно не выйдет
     player.volume =
-      player !== video
+      now || player !== video
         ? want
         : Math.min(1, player.volume + (want - player.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
   // Пока отрывок грузится, на доске заставка

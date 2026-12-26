@@ -35,6 +35,10 @@ await Promise.all([
   own
     ? copyFileSync(own, `${dir}/opener.mp4`)
     : ffmpeg(`-f lavfi -i color=c=orange:s=854x480:r=25:d=4 -f lavfi -i sine=f=440:d=4 ${h264} ${dir}/opener.mp4`),
+  // Кино полной длины: в нём успевают загореться лампа и вступить позывные, см. web/prelude.ts
+  own
+    ? copyFileSync(own, `${dir}/long.mp4`)
+    : ffmpeg(`-f lavfi -i color=c=teal:s=854x480:r=25:d=14 -f lavfi -i sine=f=440:d=14 ${h264} ${dir}/long.mp4`),
   ffmpeg(`-f lavfi -i sine=f=220:d=2 -b:a 64k ${dir}/voice.mp3`),
 ]);
 const voice = Bun.serve({
@@ -44,11 +48,12 @@ const voice = Bun.serve({
 });
 
 /** Сервер со своими клипами и своим опенингом: настоящим, битым или никаким */
-async function serve(port: number, kind: "good" | "broken" | "none") {
+async function serve(port: number, kind: "good" | "broken" | "none" | "long") {
   const data = `${dir}/${kind}`;
   for (const f of ["clips", "karaoke", "phrases"]) mkdirSync(`${data}/${f}`, { recursive: true });
   for (const id of rows) copyFileSync(`${dir}/clip.mp4`, `${data}/clips/${id}.mp4`);
   if (kind === "good") copyFileSync(`${dir}/opener.mp4`, `${data}/opener.mp4`);
+  if (kind === "long") copyFileSync(`${dir}/long.mp4`, `${data}/opener.mp4`);
   if (kind === "broken") await Bun.write(`${data}/opener.mp4`, "не кино");
   const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(port), VOICE_URL: `http://127.0.0.1:${PORT + 3}` };
   const p = Bun.spawn(["bun", "server/index.ts"], {
@@ -60,7 +65,12 @@ async function serve(port: number, kind: "good" | "broken" | "none") {
   for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${port}/`).catch(() => null)); i++) await Bun.sleep(100);
   return p;
 }
-const servers = await Promise.all([serve(PORT, "good"), serve(PORT + 1, "broken"), serve(PORT + 2, "none")]);
+const servers = await Promise.all([
+  serve(PORT, "good"),
+  serve(PORT + 1, "broken"),
+  serve(PORT + 2, "none"),
+  serve(PORT + 4, "long"),
+]);
 const launch = (policy: string) =>
   chromium.launch({
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
@@ -84,6 +94,10 @@ type Mark = {
   power: boolean;
   muted: boolean;
   warn: boolean;
+  /** Громкость видео */
+  vol: number;
+  /** Песня, которая вступает ещё в кино: звучит ли, где и как громко */
+  song: { on: boolean; at: number; vol: number };
 };
 async function open(port: number, browser = free) {
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -92,12 +106,20 @@ async function open(port: number, browser = free) {
   await tv.addInitScript(() => {
     const log: unknown[] = [];
     Object.assign(window, { log });
+    const sounds: HTMLAudioElement[] = [];
+    const Real = Audio;
+    window.Audio = function (...args: ConstructorParameters<typeof Audio>) {
+      const a = new Real(...args);
+      sounds.push(a);
+      return a;
+    } as unknown as typeof Audio;
     setInterval(() => {
       const tv = document.getElementById("tv");
       const v = document.querySelector("video");
       if (!tv || !v) return;
       const has = (c: string) => tv.classList.contains(c);
       const src = v.src.includes("opener") ? "opener" : v.src ? "clip" : "";
+      const a = sounds.filter((x) => x.src.includes("/tune/"))[0];
       const on = (id: string) => document.getElementById(id)!.classList.contains("on");
       log.push({
         t: Math.round(performance.now()),
@@ -112,6 +134,8 @@ async function open(port: number, browser = free) {
         power: has("power"),
         muted: v.muted,
         warn: on("warn"),
+        vol: v.volume,
+        song: { on: !!a && !a.paused && a.readyState > 2, at: a ? a.currentTime : 0, vol: a ? a.volume : 0 },
       });
     }, 40);
   });
@@ -212,6 +236,151 @@ async function skip() {
     "ОК пропускает, вечер идёт",
     (await until((x) => !x.opener && x.src === "clip" && x.on, 3000)) && (await until((x) => x.talk, 4000)),
   );
+}
+/** Лампа проектора: песня тихо вступает в кино, и клип подхватывает её с того же места */
+async function lamp() {
+  const { tv, errors, log, until, shot, phone } = await open(PORT + 4);
+  const p = await phone();
+  const asked: number[] = [];
+  tv.on("request", (r) => r.url().includes("/tune/") && asked.push(Date.now()));
+  await press(tv);
+  await until((x) => x.opener && x.at > 0.1);
+  check("до начала кино звук песни не просим", !asked.length);
+  await until((x) => x.opener && x.at > 9);
+  await shot("9-lamp");
+  await until((x) => x.opener && x.at > 13);
+  await shot("10-zoom");
+  check("после кино Аркадий говорит", await until((x) => !x.opener && x.talk));
+  await shot("11-lamp-talk");
+  check("договорил", await until((x) => x.m === "clip" && !x.talk));
+  await Bun.sleep(3500);
+  const all = await log();
+  const film = (at: number) => all.find((x) => x.opener && x.at >= at)!;
+  const first = all.find((x) => x.song.on && x.song.at > 0)!;
+  check("песня вступила вместе с лампой", first.opener && first.at > 8.05 && first.at < 8.6, first);
+  check("вступила тихо", first.song.vol < 0.06, first);
+  const loud = all.at(-1)!.vol;
+  const [soft, more] = [film(10.8).song.vol / loud, film(13.8).song.vol / loud];
+  check("под кино доля громкости 0,3, к концу около 0,5", soft > 0.25 && soft < 0.35 && more > 0.4 && more < 0.55, {
+    soft,
+    more,
+  });
+  check("позывные кино уступают песне", film(10.8).vol > 0.3 && film(11.8).vol < 0.03, [film(10.8), film(11.8)]);
+
+  const end = all.findIndex((x, i) => i > 0 && all[i - 1]!.opener && !x.opener);
+  const both = all.slice(end).filter((x) => x.song.on && x.on && x.vol > 0.02);
+  const apart = Math.max(...both.map((x) => Math.abs(x.song.at - x.at)));
+  const last = all.findIndex((x, i) => i > end && !x.song.on);
+  const took = all[last]!;
+  // Где песня должна быть, если шла без остановки: меряем от середины кино
+  const mark = film(12);
+  const slip = took.at - mark.song.at - (took.t - mark.t) / 1000;
+  const heard = (x: Mark) => (x.song.on ? x.song.vol : 0) + (x.src === "clip" && x.on ? x.vol : 0);
+  const least = Math.min(...all.slice(end, last + 25).map(heard)) / loud;
+  const talk = all.slice(end).find((x) => x.talk)!;
+  console.log(
+    `     лампа: песня с ${first.at.toFixed(2)} с кино, клип подхватил через ${took.t - all[end]!.t} мс на ${took.at.toFixed(2)} с, сдвиг ${Math.round(slip * 1000)} мс, вместе врозь на ${Math.round(apart * 1000)} мс, тише всего ${least.toFixed(2)}, под голос ${(heard(talk) / loud).toFixed(2)}`,
+  );
+  check("клип подхватил песню с её места", took.at > 5 && Math.abs(slip) < 0.15, { slip, took });
+  check("вместе звучат в лад и недолго", both.length > 0 && apart < 0.1 && both.length < 14, { apart, n: both.length });
+  check("щели в музыке нет", least > 0.15, least);
+  check("к слову Аркадия песня притихла", heard(talk) / loud < 0.35, heard(talk) / loud);
+  check("договорил, и песня громкая", loud > 0.3 && loud > 3 * took.vol, { loud, took: took.vol });
+  p.send("kar");
+  await Bun.sleep(300);
+  const now = (await log()).at(-1)!.at;
+  check("сервер знает честное место песни", Math.abs(p.seen.view!.pos - now) < 6, { now, pos: p.seen.view!.pos });
+  check("лампа: ошибок нет", !errors.length, errors);
+}
+/** Звука песни сервер не дал: вечер ровно как без лампы */
+async function noTune(status: number) {
+  const { tv, errors, log, until } = await open(PORT + 4);
+  await tv.route("**/tune/**", (r) => r.fulfill({ status }));
+  await press(tv);
+  check(`звук песни ${status}: Аркадий говорит`, await until((x) => !x.opener && x.talk));
+  const all = await log();
+  const start = all.find((x) => !x.opener && x.src === "clip" && x.on)!;
+  check(`звук песни ${status}: кино звучит целиком`, all.find((x) => x.opener && x.at > 13)!.vol > 0.3);
+  check(`звук песни ${status}: клип с начала`, start.at < 1 && !all.some((x) => x.song.on), start);
+  check(`звук песни ${status}: без ошибок`, !errors.length, errors);
+}
+/** Экраном служит сам телефон, автозвук запрещён: песне хватает касания «Включить эфир» */
+async function phoneLamp() {
+  const page = await strict.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.addInitScript(() => {
+    const Real = Audio;
+    const sounds: HTMLAudioElement[] = [];
+    window.Audio = function (...args: ConstructorParameters<typeof Audio>) {
+      sounds.push(new Real(...args));
+      return sounds[sounds.length - 1];
+    } as unknown as typeof Audio;
+    Object.assign(window, { early: () => sounds.some((a) => a.src.includes("/tune/") && !a.paused && a.currentTime) });
+  });
+  await page.goto(`http://127.0.0.1:${PORT + 4}/m`);
+  await page.locator("#begin:enabled").tap();
+  const tv = page.frameLocator("iframe").locator("#tv");
+  await tv.and(page.frameLocator("iframe").locator(".opener")).waitFor();
+  const look = () =>
+    tv.evaluate((e) => ({
+      opener: e.classList.contains("opener"),
+      early: (window as unknown as { early: () => boolean }).early(),
+      at: document.querySelector("video")!.currentTime,
+    }));
+  await Bun.sleep(9500);
+  const film = await look();
+  check("телефон: песня вступила в кино", film.opener && film.early, film);
+  await page.frameLocator("iframe").locator("#tv.talk:not(.opener)").waitFor({ timeout: 20_000 });
+  await Bun.sleep(1200);
+  const clip = await look();
+  check("телефон: дальше её ведёт клип", !clip.early && clip.at > 5 && clip.at < 11, clip);
+}
+/** Клип едет из сети две с половиной секунды: песня всё это время звучит, клип потом её догоняет */
+async function slow() {
+  const { tv, errors, log, until } = await open(PORT + 4);
+  await tv.route(/\/clip\/[\w-]{11}/, async (r) => {
+    if (r.request().resourceType() === "fetch") return r.abort(); // запас
+    await Bun.sleep(2500);
+    await r.continue();
+  });
+  await press(tv);
+  await until((x) => !x.opener && x.song.on);
+  check("клип опаздывает: он всё же подхватил", await until((x) => x.src === "clip" && x.on && !x.song.on, 12_000));
+  await Bun.sleep(400);
+  const all = await log();
+  const end = all.findIndex((x, i) => i > 0 && all[i - 1]!.opener && !x.opener);
+  const now = all.at(-1)!;
+  const mark = all.find((x) => x.opener && x.at > 12)!;
+  const slip = now.at - mark.song.at - (now.t - mark.t) / 1000;
+  const least = Math.min(...all.slice(end).map((x) => (x.song.on ? x.song.vol : 0) + (x.on ? x.vol : 0)));
+  check("клип опаздывает: песня не прерывалась и не прыгнула", least > 0.03 && Math.abs(slip) < 0.2, { least, slip });
+  check("клип опаздывает: без ошибок", !errors.length, errors);
+}
+/** Кино обрывают после лампы. does: чем, на экране или с телефона */
+async function cut(
+  name: string,
+  does: (tv: Page, send: (a: string, x?: string) => void) => unknown,
+  then: "goes" | "stops" | "new",
+) {
+  const { tv, errors, log, until, phone } = await open(PORT + 4);
+  const p = await phone();
+  await press(tv);
+  check(`${name}: песня звучит в кино`, await until((x) => x.opener && x.at > 10 && x.song.on));
+  const was = (await log()).at(-1)!;
+  await does(tv, p.send);
+  await until((x) => !x.opener, 3000);
+  if (then === "stops") {
+    await Bun.sleep(1200);
+    const x = (await log()).at(-1)!;
+    check(`${name}: тишина`, !x.song.on && !x.on, x);
+    if (name === "пауза") p.send("play");
+    else return;
+  }
+  check(`${name}: песню ведёт клип`, await until((x) => x.src === "clip" && x.on && !x.song.on && x.vol > 0.05, 8000));
+  const x = (await log()).at(-1)!;
+  const passed = (x.t - was.t) / 1000;
+  if (then === "new") check(`${name}: новая песня с начала`, x.at < passed, { x, passed });
+  else check(`${name}: с того же места`, x.at > was.song.at && x.at < was.song.at + passed + 0.6, { was, x });
+  check(`${name}: без ошибок`, !errors.length, errors);
 }
 /** Кино показываем один раз. Обновили страницу: сразу та же песня с того же места */
 async function again() {
@@ -443,6 +612,14 @@ try {
     mobile(),
     fallback(PORT + 1, "битый файл"),
     fallback(PORT + 2, "файла нет"),
+  ]);
+  await Promise.all([lamp(), slow(), phoneLamp(), noTune(503), noTune(404)]);
+  await Promise.all([
+    cut("пропуск", (tv) => press(tv), "goes"),
+    cut("меню", (_, send) => send("menu"), "goes"),
+    cut("пауза", (_, send) => send("play"), "stops"),
+    cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
+    cut("другая песня", (_, send) => send("next"), "new"),
   ]);
 } finally {
   await Promise.all([free.close(), strict.close()]);

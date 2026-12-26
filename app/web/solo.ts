@@ -235,6 +235,7 @@ export function mount(all: Tv) {
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let ready = false;
   return {
+    fixed,
     idle: () => idle,
     silent: () => parent.postMessage("silent", location.origin),
     show(p: View) {
