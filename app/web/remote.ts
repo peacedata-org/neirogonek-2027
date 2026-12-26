@@ -3,6 +3,7 @@ import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
+import { holdBack } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, HEART, icon, playFace } from "./dom.ts";
 import { visit } from "./visit.ts";
@@ -47,7 +48,7 @@ const coming = solo ? lazy(() => import("./phone.ts"), true) : null;
 /** Вечера, которые этот телефон показывал сам или вёл до сих пор */
 const before = trial || solo ? [] : [stored("solo"), stored("remote")];
 /** Код комнаты уходит из адреса. У телефона на пробе остаётся: обновил страницу и вернулся туда же */
-const clean = () => history.replaceState(null, "", solo ? "/m" : "/remote");
+const clean = () => history.replaceState(history.state?.guard ? { guard: true } : null, "", solo ? "/m" : "/remote");
 /** Свой вечер телефон запоминает, только когда эфир начался */
 const own = () =>
   takeRoom("solo") ??
@@ -1246,6 +1247,36 @@ if (demo) {
       parent.postMessage({ key: e.key, code: e.code }, location.origin);
   });
 }
+
+/** «Назад» закрывает верхнее окошко, потом страницу, потом вкладку. true: было что закрыть */
+function closeTop() {
+  if (!$("off").hidden) return false; // заслонка поверх всего: что под ней, не видно
+  const sheet = document.querySelector<HTMLDialogElement>("dialog[open]");
+  if (sheet) {
+    sheet.dispatchEvent(new Event("cancel")); // «точно?» отвечает «нет» и убирает себя сам
+    if (sheet.close) sheet.close();
+    else sheet.removeAttribute("open");
+    return true;
+  }
+  // Репетицию закрываем, а сам «Особый момент» случайным движением не трогаем
+  if (!$("moment-live").hidden) {
+    const x = document.querySelector<HTMLElement>("#moment-live .close")!;
+    if (!x.hidden) x.click();
+    return !x.hidden;
+  }
+  const page = PAGES.find((x) => !$(x).hidden)!;
+  if (page === "music" && !$("taste").hidden) {
+    $("tuned").click();
+    return true;
+  }
+  // Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
+  const tab = document.querySelector<HTMLElement>(".dock [aria-selected=true]")!.dataset.t!;
+  if (page === tab && (page === "screen" || (page === "home" && !S?.on))) return false;
+  open(page !== tab ? tab : S?.on ? "screen" : "home");
+  return true;
+}
+// На лендинге «Назад» принадлежит самому лендингу
+if (!demo) holdBack(closeTop, `Ещё раз «Назад», и ${solo ? "эфир" : "пульт"} закроется`);
 
 /** Телефон переходит в другой вечер */
 function enter(id: string) {

@@ -22,7 +22,7 @@ type Place = "room" | "solo" | "remote";
 /** Без записи помним комнату только в истории этой вкладки, не в адресе. */
 export function saveRoom(place: Place, id: string) {
   if (!save(place, id) && (history.state?.place !== place || history.state.id !== id))
-    history.replaceState({ place, id }, "");
+    history.replaceState({ place, id, guard: history.state?.guard }, ""); // guard: ступенька пульта для «Назад»
 }
 
 export function reloadRoom(place: Place, id: string) {

@@ -1,7 +1,7 @@
-/** «Назад» на телевизоре, где это «прошлая страница», а не клавиша. Запуск: bun run test back */
+/** «Назад» на телевизоре, где это «прошлая страница», а не клавиша, и на телефоне, где она закрывала пульт. Запуск: bun run test back */
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -51,6 +51,71 @@ try {
   const opened = await pad();
   await page.clock.runFor(61_000);
   check("забытая доска с кодом прячется сама", opened && !(await pad()), opened);
+
+  // Телефон. Настоящую кнопку браузера отсюда не нажать: history.back() тот же шаг, но без его правил о касании
+  const phone = async (path: string) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await context.addInitScript(() => localStorage.setItem("taught", "1"));
+    const x = await context.newPage();
+    x.setDefaultTimeout(8000);
+    x.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
+    await x.goto(`http://localhost:${PORT}/privacy`);
+    await x.goto(`http://localhost:${PORT}${path}`);
+    return x;
+  };
+  const press = async (x: Page) => {
+    await x.evaluate(() => history.back());
+    await x.waitForTimeout(300);
+    return x.evaluate(() => {
+      const page = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"].find(
+        (id) => document.getElementById(id)?.hidden === false,
+      );
+      return `${location.pathname} ${page ?? ""}${document.querySelector("#leave:not(:empty)") ? " ещё раз?" : ""}`;
+    });
+  };
+  const same = (what: string, seen: string, wanted: string) => check(what, seen === wanted, seen);
+  const room = await page.evaluate(() => localStorage.getItem("room"));
+  const pult = await phone(`/remote#${room}`);
+  const tab = (name: string) => pult.locator(`.dock [data-t=${name}]`).tap();
+  await pult.locator("#screen").waitFor();
+  await tab("more");
+  same("с вкладки возвращает на «Пульт»", await press(pult), "/remote screen");
+  await tab("music");
+  await pult.locator("#tune").tap();
+  same("закрывает выбор настроения", await press(pult), "/remote music");
+  check("и показывает «Музыку» целиком", await pult.locator("#tune").isVisible());
+  same("второй раз подряд, без касаний, уже на «Пульт»", await press(pult), "/remote screen");
+  await tab("more");
+  await pult.locator("#teach").tap();
+  same("из роликов туда, откуда их открыли", await press(pult), "/remote more");
+  await tab("music");
+  await pult.evaluate(() => {
+    document.querySelector<HTMLElement>("#forget")!.hidden = false;
+  });
+  await pult.evaluate(() => document.querySelector<HTMLElement>("#forget")!.click());
+  await pult.locator(".sure[open]").waitFor();
+  same("закрывает окошко «точно?»", await press(pult), "/remote music");
+  check("окошка больше нет", !(await pult.locator(".sure").count()));
+  await tab("screen");
+  same("на «Пульте» просит нажать ещё раз", await press(pult), "/remote screen ещё раз?");
+  await pult.screenshot({ path: `${process.argv[3] ?? tmpdir()}/back-pult.png` });
+  await pult.waitForTimeout(3300);
+  check("передумали: просьба уходит сама", !(await pult.locator("#leave:not(:empty)").count()));
+  same("и снова просит, а не закрывает", await press(pult), "/remote screen ещё раз?");
+  await tab("screen");
+  check("нажали на пульт: просьба уходит сразу", !(await pult.locator("#leave:not(:empty)").count()));
+  await pult.reload();
+  await pult.locator("#screen").waitFor();
+  same("после обновления страницы держит без касаний", await press(pult), "/remote screen ещё раз?");
+  check("второе нажатие подряд уходит", (await press(pult)).startsWith("/privacy"));
+
+  const solo = await phone("/m");
+  await solo.locator("#begin:not([disabled])").tap();
+  await solo.locator("#screen").waitFor();
+  await solo.locator(".dock [data-t=guests]").tap();
+  same("эфир на телефоне: с вкладки на «Пульт»", await press(solo), "/m screen");
+  same("и просит нажать ещё раз", await press(solo), "/m screen ещё раз?");
+  await solo.screenshot({ path: `${process.argv[3] ?? tmpdir()}/back-solo.png` });
 } finally {
   await browser.close();
   server.kill();

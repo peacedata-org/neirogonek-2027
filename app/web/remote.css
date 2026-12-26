@@ -1603,6 +1603,28 @@ input::placeholder {
   background: #21201f;
   color: #fff;
 }
+/* Первое «Назад» на главном экране: просим нажать ещё раз. Видно поверх всего */
+#leave {
+  position: fixed;
+  z-index: 60;
+  left: 14px;
+  right: 14px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: 412px;
+  margin: auto;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: #fff3d9;
+  color: #21201f;
+  font-size: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 1px #21201f1f;
+  pointer-events: none;
+}
+#leave:empty {
+  display: none;
+}
 .dock button {
   position: relative;
 }

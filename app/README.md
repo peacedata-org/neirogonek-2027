@@ -5,6 +5,7 @@
 На компьютере Саши эфир постоянно работает в Docker (`deploy/home.yaml`) и обновляется после каждого пуша в `main`, `start.sh` там не нужен.
 
 - `web/index.html`, `web/tv.ts`: телевизор. `web/p.html`, `web/remote.ts`: пульт на телефоне
+- `web/back.ts`: «Назад» на телефоне закрывает окошко, страницу или вкладку, а с «Пульта» уходит только со второго раза. Проверка: `bun run test back`
 - `/m`, `web/phone.ts` и `web/solo.ts`: весь вечер на одном телефоне, эфир в рамке над пультом. Проверка: `bun run test mobile`
 - `server/show.ts`: логика эфира, `server/rooms.ts`: комнаты, `server/songs.ts`: список песен и громкость
 - `/help`: справка. Темы в `help.ts`, поиск и узнавание вопросов в `find.ts`, подсказка модели в `server/help.ts`, показы в `web/help/scenes.ts`, снимки телевизора делает `test/helpshots.ts`. Проверка: `bun run test help`. С настоящей моделью, тратит ключ: `bun run test help-live`
