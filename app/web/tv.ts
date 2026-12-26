@@ -968,6 +968,8 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  // Ноль на пульте — сразу тишина, даже если в фоновой вкладке таймер плеера спит.
+  if ((p.mute || p.vol === 0) && player.volume !== 0) player.volume = 0;
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
@@ -1300,13 +1302,14 @@ function step() {
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
-  const want = target();
-  if (Math.abs(player.volume - want) > 0.004)
-    // Страницу с погасшим экраном браузер будит раз в секунду: плавно не выйдет
+  const want = Math.min(1, target());
+  const delta = want - player.volume;
+  if (delta !== 0)
+    // Последний шаг доводим точно до цели. У звуковой дорожки в фоне таймер слишком редкий для плавности.
     player.volume =
-      player !== video
+      player !== video || Math.abs(delta) <= 0.004
         ? want
-        : Math.min(1, player.volume + (want - player.volume) * (Date.now() < gentleUntil ? 0.11 : 0.45));
+        : player.volume + delta * (Date.now() < gentleUntil ? 0.11 : 0.45);
   // Пока отрывок грузится, на доске заставка
   const cut = !!m && S.mode === "game" && !eve.scene;
   tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2));
