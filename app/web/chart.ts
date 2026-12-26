@@ -47,6 +47,12 @@ export function spark(values: number[], color: string) {
     const line = svg("path", { class: "line", d });
     line.style.stroke = color;
     art.append(line);
+    // Первые сутки: из одного числа линии не выходит, ставим точку
+    if (values.length === 1) {
+      const dot = svg("circle", { cx: x(0), cy: y(max), r: 3 });
+      dot.style.fill = color;
+      art.append(dot);
+    }
   }
   return art;
 }

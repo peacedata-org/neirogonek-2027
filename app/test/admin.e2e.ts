@@ -108,6 +108,60 @@ const ink = (page: Page, chart: string, name: string) =>
     }
     return n;
   }, name);
+/** Закрашенные столбики слева направо: края на экране и имя их строки в таблице. Место берём с холста, а не считаем */
+async function posts(page: Page, chart: string, names = ["--dim", "--s3"]) {
+  await page.mouse.move(0, 0);
+  const plot = page.locator(`${chart} .plot`);
+  await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(100);
+  const found = await plot.evaluate((e, names) => {
+    const style = getComputedStyle(document.documentElement);
+    const want = names.map((x) => {
+      const hex = style.getPropertyValue(x).trim();
+      return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    });
+    // Первый холст поля с самим рисунком, второй под указатель
+    const c = e.querySelector<HTMLCanvasElement>("tr td:nth-child(2) canvas")!;
+    const { left, width } = c.getBoundingClientRect();
+    const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    const has = (x: number, color: number[]) => {
+      for (let o = x * 4; o < data.length; o += c.width * 4)
+        if (data[o + 3]! > 100 && color.every((v, i) => Math.abs(data[o + i]! - v) < 4)) return true;
+      return false;
+    };
+    // Столбик начинается с первого цвета. Дырка в точку-две это сетка под светлым столбиком
+    const list: { left: number; right: number }[] = [];
+    let last = -9;
+    for (let x = 0; x < c.width; x++) {
+      const [one, two] = want.map((color) => has(x, color));
+      if (one && x - last > 3) list.push({ left: left + (x * width) / c.width, right: 0 });
+      if (one) last = x;
+      if ((one || two) && list.length) list.at(-1)!.right = left + ((x + 1) * width) / c.width;
+    }
+    return list;
+  }, names);
+  const { y, height } = (await plot.boundingBox())!;
+  const rows = (await aloud(page, chart)).reverse();
+  const lit = rows.flatMap(([time, n], i) => (/[1-9]/.test(n!) ? [{ time: time!, i }] : []));
+  return { rows: rows.length, same: lit.length === found.length, list: lit.map((x, k) => ({ ...x, ...found[k]!, y: y + height / 2 })) }; // prettier-ignore
+}
+/** Указатель у левого и правого края каждого столбика показывает числа именно его */
+async function edges(page: Page, chart: string, title: string, names?: string[]) {
+  const { rows, same, list } = await posts(page, chart, names);
+  const bad: string[] = [];
+  for (const x of same ? list : [])
+    for (const at of [x.left + 0.5, x.right - 0.5]) {
+      await page.mouse.move(at, x.y);
+      const { time } = await readout(page, chart);
+      if (time.split(", ещё")[0]!.split(", прим")[0] !== x.time) bad.push(`${x.time}: ${time}`);
+    }
+  await page.mouse.move(0, 0);
+  check(
+    `${title}, ${page.viewportSize()!.width}: столбиков ${list.length} из ${rows}, у каждого края свои числа ${bad.slice(0, 3).join("; ")}`,
+    same && list.length > 1 && !bad.length,
+  );
+  return list;
+}
 /** Пальцем по странице вверх, начиная с середины графика */
 async function swipe(page: Page, plot: Locator) {
   await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
@@ -776,6 +830,12 @@ async function bare() {
         `${name} ${width}: с нулём не раскрываются ${nil}`,
         nil === "Новые вечера,Студия,Песни,Игры и передачи,Туториал",
       );
+      // На телефоне этой линии нет
+      if (guests && width > 500) {
+        const days = page.locator("#links .days").first();
+        const dot = await days.locator("circle").boundingBox();
+        check(`${name} ${width}: первые сутки ссылки видны точкой`, !!dot && dot.width > 4 && dot.height > 4);
+      }
       await page.context().close();
     }
   };
@@ -1162,6 +1222,59 @@ async function days() {
     const { x, y, height } = (await box.boundingBox())!;
     return [x + ((n + 0.5) * (await field(box))) / of, y + height / 2] as const;
   };
+  /** Нажали у левого и правого края первого, среднего и последнего столбика: открылись его сутки, а не соседние */
+  const opens = async (page: Page, name: string, of: number) => {
+    const ready = () =>
+      page.waitForFunction((n) => document.querySelectorAll("#guests-plot .aloud tr").length === n + 1, of);
+    await ready();
+    const list = await edges(page, "#guests-plot", name);
+    const width = page.viewportSize()!.width;
+    const saw: string[] = [];
+    const three = [list[0]!, list[Math.floor(list.length / 2)]!, list.at(-1)!];
+    for (const x of three)
+      for (const at of [x.left + 0.5, x.right - 0.5]) {
+        const { y } = (await posts(page, "#guests-plot")).list[0]!;
+        await (width < 500 ? page.touchscreen.tap(at, y) : page.mouse.click(at, y));
+        await page.waitForFunction(() => !document.querySelector("#since h2")!.textContent!.startsWith("С "));
+        const ago = of - 1 - x.i;
+        if ((await title(page)).endsWith(long(day(ago)))) saw.push(x.time);
+        await page.goBack();
+        await ready();
+        await page.waitForTimeout(600); // раньше библиотека ждёт двойного нажатия и новое глотает
+      }
+    check(`${name}, ${width}: края столбиков открывают свои сутки ${saw.join(", ")}`, saw.length === 6);
+  };
+  /** Окно сузили и вернули: страница и все графики вместе с ним */
+  const squeeze = async () => {
+    const page = await open(1440, "light");
+    await unfolded(page, "перед сужением");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((e) => (e.open = true)));
+    const seen: string[] = [];
+    let good = true;
+    for (const width of [1440, 620, 390, 1000, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(400);
+      const x = await page.evaluate(() => {
+        const plots = [...document.querySelectorAll<HTMLElement>("figure.chart .plot")].filter((e) => e.clientWidth);
+        return {
+          page: document.documentElement.scrollWidth,
+          plots: plots.length,
+          // Холст ровно по месту, а само место внутри карточки
+          fit: plots.filter((e) => {
+            const [own, art] = [e, e.querySelector("table")!].map((y) => y.getBoundingClientRect());
+            const card = e.closest(".card")!.getBoundingClientRect();
+            return Math.abs(own!.width - art!.width) < 2 && own!.right <= card.right && own!.width > card.width * 0.35;
+          }).length,
+        };
+      });
+      seen.push(`${width}: ${x.page}, ${x.fit} из ${x.plots}`);
+      good &&= x.page <= width && x.plots === 7 && x.fit === 7;
+      if (width === 620) await edges(page, "#guests-plot", "после сужения");
+    }
+    check(`окно сузили и вернули, страница и графики с ним: ${seen.join("; ")}`, good);
+    await edges(page, "#guests-plot", "после расширения");
+    await page.context().close();
+  };
   /** Раскрытые разделы: полный день, жиденький, тихий, неделя и месяц */
   const inside = async () => {
     const page = await open(1440, "light");
@@ -1280,7 +1393,7 @@ async function days() {
     await page.context().close();
   };
   const desk = async () => {
-    const page = await open(1280, "light");
+    const page = await open(1440, "light");
     check("открывается на сегодня", (await title(page)) === `Сегодня, ${long(today)}` && page.url().endsWith("/admin"));
     await press(page, "Вчера");
     await on(page, day(1));
@@ -1368,6 +1481,7 @@ async function days() {
     await page.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
     check("у 30 дней стрелок нет, дата пустая", !(await back.isVisible()) && (await field.inputValue()) === "");
     await shot(page, "month-light");
+    await opens(page, "30 дней", 30);
     await page.mouse.click(...(await column(page, 29 - 7, 30)));
     await on(page, day(7));
     check(
@@ -1379,6 +1493,7 @@ async function days() {
     check("«Назад» вернул 30 дней", page.url().endsWith("#month"));
     await press(page, "7 дней");
     await page.waitForFunction(() => document.querySelectorAll("#guests-plot .aloud tr").length === 8);
+    await opens(page, "7 дней", 7);
     // День, когда сервер лежал: столбика нет, и сверху прочерки, а не нули
     await page.mouse.move(...(await column(page, 6 - DOWN, 7)));
     await page.waitForTimeout(100);
@@ -1395,12 +1510,6 @@ async function days() {
       `числа сверху те же, что в таблице: ${seen.time}, ${seen.nums.join(" ")}`,
       seen.nums[0] === came(1) && [seen.time, ...seen.nums].join() === (await aloud(page, "#guests-plot"))[1]!.join(),
     );
-    // Левый край самого первого столбика тоже его, а не последнего
-    await page.mouse.click(...(await column(page, -0.45, 7)));
-    await on(page, day(6));
-    check("нажали на край первого столбика: открылись его сутки", (await first(page)) === came(6));
-    await page.goBack();
-    await page.waitForFunction(() => document.querySelectorAll("#guests-plot .aloud tr").length === 8);
     await page.mouse.move(0, 0);
     await page.locator("#guests-plot .plot").focus();
     await page.keyboard.press("ArrowLeft");
@@ -1488,6 +1597,7 @@ async function days() {
     await on(phone, day(1));
     await shot(phone, `day-full-${scheme}`);
     await shot(phone, `day-full-${scheme}-top`, false);
+    await edges(phone, "#guests-plot", `сутки по часам ${scheme}`);
     if (width < 500) {
       await phone.locator("#back").tap();
       await on(phone, day(2));
@@ -1497,6 +1607,13 @@ async function days() {
       await phone.getByRole("button", { name: "30 дней" }).tap();
       await phone.waitForFunction(() => document.querySelector("#since h2")!.textContent!.startsWith("С "));
       await shot(phone, `month-${scheme}`);
+      if (scheme === "dark") {
+        await opens(phone, "30 дней", 30);
+        await phone.getByRole("button", { name: "7 дней" }).tap();
+        await opens(phone, "7 дней", 7);
+        await phone.getByRole("button", { name: "30 дней" }).tap();
+        await phone.waitForFunction(() => document.querySelectorAll("#guests-plot .aloud tr").length === 31);
+      }
       await phone.touchscreen.tap(...(await column(phone, 29 - 7, 30)));
       await on(phone, day(7));
       check(`${width} ${scheme}: столбик под пальцем открыл сутки`, (await first(phone)) === came(7));
@@ -1505,6 +1622,7 @@ async function days() {
   };
   await Promise.all([
     inside(),
+    squeeze(),
     desk(),
     other(320, "light"),
     other(390, "dark"),

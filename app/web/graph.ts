@@ -185,10 +185,11 @@ export class Graph {
   private get till() {
     return this.plot?.till ?? (this.plot?.starts.length ?? 0) - 1;
   }
-  /** Какой столбик в этой точке, когда виден ровно весь срок. Сама библиотека левую половину первого не отдаёт */
+  /** Какой столбик в этой точке, когда виден ровно весь срок. Место считает сама библиотека: она же столбики и рисует */
   private under(x: number) {
-    const [n, wide] = [this.plot?.starts.length ?? 0, this.chart?.timeScale().width() ?? 0];
-    return x >= 0 && x < wide ? Math.floor((x / wide) * n) : null;
+    const scale = this.chart?.timeScale();
+    const at = scale && x >= 0 && x < scale.width() ? scale.coordinateToLogical(x) : null;
+    return at === null ? null : Math.max(0, Math.min((this.plot?.starts.length ?? 1) - 1, at));
   }
   private index() {
     const i = this.over === null ? -1 : (this.plot?.starts.indexOf(this.over) ?? -1);
@@ -315,10 +316,10 @@ export class Graph {
     this.box.append(this.blank);
     this.paint();
   }
-  /** Ровно весь срок, от края до края */
+  /** Ровно весь срок, от края до края. Обе границы входят: семь суток это от 0 до 6 */
   private fit() {
     const n = this.plot?.starts.length ?? 0;
-    if (n && !this.free) this.chart?.timeScale().setVisibleLogicalRange({ from: -0.5, to: n - 0.5 });
+    if (n && !this.free) this.chart?.timeScale().setVisibleLogicalRange({ from: 0, to: n - 1 });
   }
 
   /** Цвета берём из страницы, у светлой и тёмной они свои */
