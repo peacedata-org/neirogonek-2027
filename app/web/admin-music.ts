@@ -6,15 +6,16 @@ import { make } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { poster } from "./music-poster.ts";
 
-const catalog = $<HTMLDetailsElement>("catalog");
+const catalog = $<HTMLDetailsElement>("f-songs");
 const query = $<HTMLInputElement>("song-query");
 const select = (key: string) => $<HTMLSelectElement>("song-" + key);
 const min = select("min"),
   age = select("age"),
-  sort = select("sort"),
+  column = select("column"),
+  pool = select("pool"),
   group = select("group");
 const modal = $<HTMLDialogElement>("music-modal");
-const pageSize = 25;
+const pageSize = 10;
 let limit = pageSize;
 let current: AdminData | undefined;
 let library: AdminTrack[] | undefined;
@@ -90,7 +91,7 @@ function score(d: AdminData) {
         ]
       : []),
   );
-  $("song-period").textContent = period(d.view);
+  $("f-songs").querySelector("h2")!.dataset.when = period(d.view);
 }
 export function closeMusic() {
   modal.close();
@@ -131,9 +132,9 @@ function tracks(d: AdminData, catalog: AdminTrack[]) {
   return Array.from(map, ([name, t]) => {
     const song = songs.get(name) ?? { ...blank, ordered: 0, lessonOrders: 0, later: 0, recalled: 0 };
     const opening = openings.get(name) ?? { ...blank, stayed: 0, early: 0, ended: 0 };
-    const stay = tab === "stay";
-    const n = stay ? opening.stayed : tab === "first" ? opening.skipped : song.skipped;
-    const p = stay ? opening.played : base(tab === "first" ? opening : song);
+    const source = tab === "first" ? opening : song;
+    const n = source.skipped,
+      p = base(source);
     const count = tab === "all" ? p : opening.played;
     return {
       ...t,
@@ -167,68 +168,148 @@ function identity(t: Track) {
     make("span", "", "", make("b", "", t.title), make("small", "", t.artist + (t.delayed ? " · Позже" : ""))),
   );
 }
-const orders = {
-  played: "Больше показов",
-  high: "Чаще пропускали, %",
-  low: "Реже пропускали, %",
-  skipped: "Больше пропусков",
-  ordered: "Больше заказов",
-  later: "Чаще откладывали",
-  recalled: "Чаще возвращали",
-  broken: "Больше сбоев",
-  name: "По алфавиту",
+type Rate = "skip" | "stay";
+type Column = "ordered" | "later" | "recalled" | "broken" | "skipped" | "early" | "ended";
+type Key = Rate | "name" | "played" | Column;
+const labels: Record<Key, string> = {
+  name: "Песня",
+  played: "Показы",
+  ordered: "Заказы",
+  later: "Отложили",
+  recalled: "Вернули",
+  broken: "Сбои",
+  skipped: "Пропуски",
+  early: "До 30 с",
+  ended: "До конца",
+  skip: "Пропуски, %",
+  stay: "Удержание, %",
 };
-const starting = {
-  played: "Больше стартов",
-  high: "Чаще пропускали, %",
-  low: "Реже пропускали, %",
-  early: "Пропуски до 30 с",
-  name: "По алфавиту",
+const sorting: Record<string, { key: Key; desc: boolean; column: Column }> = {
+  all: { key: "played", desc: true, column: "ordered" },
+  first: { key: "played", desc: true, column: "early" },
 };
-const staying = {
-  played: "Больше вечеров",
-  high: "Выше удержание, %",
-  low: "Ниже удержание, %",
-  early: "Пропуски до 30 с",
-  ended: "Досмотры",
-  name: "По алфавиту",
-};
-function compare(a: Track, b: Track) {
-  const key = sort.value;
-  let diff = 0;
-  if (key === "high" || key === "low") diff = (key === "high" ? 1 : -1) * (b.rate! - a.rate!);
-  else if (key === "name") return a.name.localeCompare(b.name, "ru");
-  else if (key === "early" || key === "ended") diff = b.opening[key] - a.opening[key];
-  else if (key === "ordered" || key === "skipped" || key === "later" || key === "recalled" || key === "broken")
-    diff = b[key] - a[key];
-  return diff || b.count - a.count || a.name.localeCompare(b.name, "ru");
+const order = () => sorting[tab]!;
+const heading = (k: Key) => (k === "played" && tab === "first" ? "Вечера" : labels[k]);
+const isRate = (k: Key): k is Rate => k === "skip" || k === "stay";
+function number(t: Track, key: Exclude<Key, "name">) {
+  switch (key) {
+    case "played":
+      return t.count;
+    case "early":
+    case "ended":
+      return t.opening[key];
+    case "stay":
+      return t.opening.stayed / t.opening.played;
+    case "skip":
+      return t.n / t.p;
+    default:
+      return t[key];
+  }
 }
-
+// Сравниваем доли только внутри одинаковых групп. Одиночные показы не вытесняют уверенные результаты.
+function tier(t: Track) {
+  if (!isRate(order().key)) return 0;
+  if (order().key === "stay") return !t.count ? 2 : t.count < 5 ? 1 : 0;
+  return t.rate === null ? 2 : t.p < 5 ? 1 : 0;
+}
+function compare(a: Track, b: Track) {
+  const { key, desc } = order();
+  const bucket = tier(a) - tier(b);
+  if (bucket) return bucket;
+  const diff =
+    key === "name" ? a.name.localeCompare(b.name, "ru") : tier(a) === 2 ? 0 : number(a, key) - number(b, key);
+  return (desc ? -diff : diff) || b.count - a.count || a.name.localeCompare(b.name, "ru");
+}
+function headers() {
+  const { key, desc, column } = order();
+  const keys: Key[] = ["name", "played", column, "skip"];
+  if (tab === "first") keys.push("stay");
+  const cells = keys.map((k) => {
+    const active = k === key;
+    const label = heading(k);
+    const b = make("button", "", label, make("span", "", active ? (desc ? "↓" : "↑") : ""));
+    b.dataset.sort = k;
+    b.setAttribute("aria-pressed", String(active));
+    b.setAttribute(
+      "aria-label",
+      label +
+        (active ? (desc ? ", по убыванию" : ", по возрастанию") : "") +
+        ". Сортировать " +
+        ((active ? desc : k === "name") ? "по возрастанию" : "по убыванию"),
+    );
+    return b;
+  });
+  put("song-head", ...cells);
+}
+function ratioCell(n: number, p: number, kind: Rate, primary: boolean) {
+  const valid = p > 0 && n <= p;
+  const cell = make(
+    "span",
+    "song-rate " + kind + (primary ? " primary" : "") + (p < 5 ? " few" : ""),
+    "",
+    make("b", "", pct(n, p)),
+    ...(valid ? [rail(n, p)] : []),
+    make("small", "", valid ? num(n) + " из " + num(p) : "Нет данных"),
+  );
+  if (valid && p < 5) cell.title = "Меньше пяти наблюдений";
+  return cell;
+}
+function trackRow(t: Track, i: number) {
+  const first = tab === "first";
+  const { key, column } = order();
+  const cell = (k: "played" | typeof column) =>
+    make("span", "song-num", "", make("small", "", heading(k)), num(number(t, k)));
+  const mainStay = first && key !== "skip";
+  const row = make(
+    "button",
+    "song-row track",
+    "",
+    identity(t),
+    cell("played"),
+    cell(column),
+    ratioCell(t.n, t.p, "skip", !mainStay),
+  );
+  if (first) row.append(ratioCell(t.opening.stayed, t.opening.played, "stay", mainStay));
+  if (
+    !t.count &&
+    (first ||
+      !(t.played || t.ordered || t.skipped || t.broken || t.later || t.recalled || t.lessonOrders || t.lessonSkips))
+  ) {
+    row.classList.add("empty");
+    row.setAttribute("aria-label", t.name + " · " + (first ? "Не начинала вечер" : "Не звучала"));
+  }
+  row.dataset.index = String(i);
+  return row;
+}
+let exportable: Track[] = [];
 async function drawCatalog() {
-  if (!catalog.open || !current || loading) return;
+  if (!catalog.open || !current || loading || $("scope").hidden) return;
   if (!library) {
     loading = true;
     $("song-count").textContent = "Загружаем песни…";
+    $("song-retry").hidden = true;
     try {
       const r = await fetch("/admin/music", { signal: AbortSignal.timeout(9000) });
       if (!r.ok) throw Error();
       library = (await r.json()) as AdminTrack[];
     } catch {
-      $("song-count").textContent = "Не загрузились песни. Откройте список ещё раз.";
+      $("song-count").textContent = "Не удалось загрузить песни";
+      $("song-retry").hidden = false;
       return;
     } finally {
       loading = false;
     }
   }
-  const stay = tab === "stay";
+  const first = tab === "first";
   const words = normalize(query.value.trim()).split(/\s+/);
-  const allSongs = tracks(current, library).filter((t) => (stay ? t.opening.played : tab === "first" ? t.first : true));
+  const allSongs = tracks(current, library).filter(
+    (t) => !first || (pool.value === "history" ? t.opening.played : t.first),
+  );
   result = allSongs
     .filter((t) => {
       if (t.count < Number(min.value) || !words.every((w) => normalize(t.name).includes(w))) return false;
       if (age.value && (age.value === "adult") !== t.adult) return false;
-      if ((sort.value === "high" || sort.value === "low") && t.rate === null) return false;
-      if (tab === "all")
+      if (!first)
         switch (group.value) {
           case "never":
             return t.rate === 0;
@@ -242,108 +323,86 @@ async function drawCatalog() {
       return true;
     })
     .sort(compare);
-  for (const b of all("[data-rate]")) b.setAttribute("aria-pressed", String(sort.value === b.dataset.rate));
-  const headers = stay
-    ? ["Вечера", "До 30 с", "До конца", "Остались 5 мин"]
-    : tab === "first"
-      ? ["Вечера", "До 30 с", "От 5 мин", "Все пропуски, %"]
-      : [
-          "Показы",
-          "Пропуски",
-          sort.value === "broken"
-            ? "Сбои"
-            : sort.value === "later"
-              ? "Отложили"
-              : sort.value === "recalled"
-                ? "Вернули"
-                : "Заказы",
-          "Доля пропусков",
-        ];
-  const head = make("div", "song-row song-header", "", ...["Песня", ...headers].map((x) => make("span", "", x)));
-  const rows = result.slice(0, limit).map((t, i) => {
-    const numbers = stay
-      ? [t.p, t.opening.early, t.opening.ended]
-      : tab === "first"
-        ? [t.opening.played, t.opening.early, t.opening.stayed]
-        : [
-            t.p,
-            t.skipped,
-            sort.value === "broken" || sort.value === "later" || sort.value === "recalled" ? t[sort.value] : t.ordered,
-          ];
-    const cells = numbers.map((v, k) => make("span", "song-num", "", make("small", "", headers[k]), num(v)));
-    const rate = make(
-      "span",
-      "song-rate",
-      "",
-      make("b", "", pct(t.n, t.p)),
-      ...(t.rate === null ? [] : [rail(t.n, t.p)]),
-      make("small", "", t.rate === null ? "Нет данных" : num(t.n) + " из " + num(t.p)),
-    );
-    const row = make("button", "song-row track", "", identity(t), ...cells, rate);
-    if (t.p > 0 && t.p < 5) {
-      row.title = "Мало данных: меньше пяти наблюдений";
-      rate.classList.add("few");
-    }
-    row.dataset.index = String(i);
-    return row;
-  });
+  headers();
+  const chosen = [min, age, first ? pool : group, column].filter((x) => x.selectedIndex > 0).length;
+  const counter = $("song-filters").querySelector("b")!;
+  counter.hidden = !chosen;
+  counter.textContent = String(chosen);
   $("song-count").textContent =
-    "Найдено: " +
-    num(result.length) +
-    " из " +
-    num(allSongs.length) +
-    (min.selectedIndex ? " · " + min.selectedOptions[0]!.text : "");
-  $("song-filters").textContent = "Отбор" + (age.selectedIndex || group.selectedIndex ? " •" : "");
+    chosen || query.value ? "Найдено: " + num(result.length) + " из " + num(allSongs.length) : "";
+  $("song-reset").hidden = !chosen && !query.value;
+  const rows: HTMLElement[] = [];
+  let lastTier = 0;
+  for (const [i, t] of result.slice(0, limit).entries()) {
+    const level = tier(t);
+    if (level !== lastTier) {
+      rows.push(
+        make(
+          "div",
+          "song-divider",
+          level === 2 ? "Нет данных для расчёта" : first ? "Меньше 5 вечеров" : "Меньше 5 показов",
+        ),
+      );
+      lastTier = level;
+    }
+    rows.push(trackRow(t, i));
+  }
   put(
     "song-list",
     ...(rows.length
-      ? [head, ...rows]
-      : [
-          make(
-            "p",
-            "none",
-            stay && !allSongs.length ? "За этот срок нет данных о первых песнях." : "Нет таких песен. Измените отбор.",
-          ),
-        ]),
+      ? rows
+      : [make("p", "none", allSongs.length ? "Нет песен с такими условиями" : "За этот период нет стартов")]),
   );
-  $("song-more").hidden = limit >= result.length;
-  button("song-post").disabled = !rows.length;
+  const more = $("song-more");
+  more.hidden = limit >= result.length;
+  more.textContent =
+    "Ещё " + num(Math.min(pageSize, Math.max(0, result.length - limit))) + " · " + num(result.length) + " всего";
+  exportable = result
+    .filter(
+      (t) =>
+        t.id &&
+        t.id !== "link" &&
+        tier(t) === 0 &&
+        (first ? t.count : t.count || t.broken || t.ordered || t.later || t.recalled || t.skipped),
+    )
+    .slice(0, 5);
+  button("song-post").disabled = !exportable.length;
+  button("song-post").title =
+    !exportable.length && isRate(order().key) ? "Для сравнения нужно хотя бы 5 наблюдений" : "Картинка для поста";
 }
+
 function reset() {
   limit = pageSize;
   void drawCatalog();
 }
 function switchTo(next: string) {
   tab = next;
-  const stay = tab === "stay";
-  for (const opt of min.options)
-    opt.text =
-      opt.value === "0"
-        ? tab === "all"
-          ? "Все показы"
-          : "Все старты"
-        : "От " + opt.value + (tab === "all" ? " показов" : " стартов");
+  const first = tab === "first";
   for (const b of all("[data-music]")) b.setAttribute("aria-pressed", String(tab === b.dataset.music));
-  for (const b of all("[data-rate]"))
-    b.textContent = (stay ? "Удержание" : "Пропуски") + ", % " + (b.dataset.rate === "high" ? "↓" : "↑");
-  $("music").classList.toggle("retention", stay);
-  $("song-intro").textContent = stay
-    ? "Доля вечеров, в которых эфир слушали хотя бы 5 минут. Первую песню при этом могли переключить."
-    : tab === "first"
-      ? "Из этих песен случайно выбираем первую. Процент — все пропуски первой песни. До 30 с — ранние пропуски, от 5 мин — сколько вечеров продолжились."
-      : "Показы и пропуски без учебных переключений. Нажмите на песню, чтобы посмотреть детали.";
-  min.selectedIndex = group.selectedIndex = 0;
-  group.hidden = tab !== "all";
-  sort.replaceChildren(
-    ...Object.entries(stay ? staying : tab === "first" ? starting : orders).map(([v, s]) => new Option(s, v)),
-  );
+  $("music").classList.toggle("first", first);
+  min.selectedIndex = 0;
+  group.parentElement!.hidden = first;
+  pool.parentElement!.hidden = !first;
+  const fields: Column[] = first ? ["early", "ended"] : ["ordered", "later", "recalled", "broken", "skipped"];
+  column.replaceChildren(...fields.map((k) => new Option(labels[k], k)));
+  column.value = order().column;
+  $("song-options").hidden = true;
+  $("song-filters").setAttribute("aria-expanded", "false");
   reset();
 }
 catalog.ontoggle = () => void drawCatalog();
-query.oninput = sort.onchange = min.onchange = age.onchange = group.onchange = reset;
+$("song-retry").onclick = () => void drawCatalog();
+query.oninput = min.onchange = age.onchange = group.onchange = pool.onchange = reset;
+column.onchange = () => {
+  const state = order();
+  state.key = state.column = column.value as Column;
+  state.desc = true;
+  reset();
+};
 $("song-reset").onclick = () => {
   query.value = "";
-  age.selectedIndex = 0;
+  age.selectedIndex = group.selectedIndex = pool.selectedIndex = 0;
+  sorting[tab] = { key: "played", desc: true, column: tab === "all" ? "ordered" : "early" };
   switchTo(tab);
 };
 $("song-filters").onclick = () => {
@@ -352,12 +411,14 @@ $("song-filters").onclick = () => {
   $("song-filters").setAttribute("aria-expanded", String(!filters.hidden));
 };
 for (const b of all("[data-music]")) b.onclick = () => switchTo(b.dataset.music!);
-for (const b of all("[data-rate]"))
-  b.onclick = () => {
-    sort.value = b.dataset.rate!;
-    if (!min.selectedIndex && result.some((t) => t.p >= 5) && !result.every((t) => t.p >= 5)) min.value = "5";
-    reset();
-  };
+$("song-head").onclick = (e) => {
+  const k = (e.target as Element).closest<HTMLElement>("[data-sort]")?.dataset.sort as Key | undefined;
+  if (!k) return;
+  const state = order();
+  state.desc = state.key === k ? !state.desc : k !== "name";
+  state.key = k;
+  reset();
+};
 $("song-more").onclick = () => {
   limit += pageSize;
   void drawCatalog();
@@ -479,7 +540,7 @@ modal.onkeydown = (e) => {
 };
 $("song-post").onclick = () => {
   single = false;
-  snapshot = result.slice(0, 5);
+  snapshot = exportable;
   void exportPost();
 };
 for (const b of all("[data-ratio]"))
@@ -496,25 +557,47 @@ async function exportPost() {
   save.textContent = "Готовим PNG…";
   const canvas = $<HTMLCanvasElement>("music-image");
   canvas.hidden = true;
-  const stay = tab === "stay";
-  const title = stay
-    ? "Остались на пять минут"
-    : tab === "first"
-      ? "С чего начинается вечер"
-      : sort.selectedOptions[0]!.text;
+  const first = tab === "first";
+  const { key, desc } = order();
+  const stay = first && key !== "skip";
+  const title =
+    key === "stay"
+      ? desc
+        ? "Слушали эфир от пяти минут"
+        : "Низкое удержание на старте"
+      : key === "skip"
+        ? desc
+          ? "Что чаще переключают"
+          : "Что реже переключают"
+        : first
+          ? "С чего начинается вечер"
+          : key === "played"
+            ? desc
+              ? "Что звучало чаще всего"
+              : "Что звучало реже всего"
+            : "Песни в эфире";
+  const filter = first ? pool : group;
+  const threshold = Math.max(Number(min.value), isRate(key) ? 5 : 0);
   const scope = [
-    stay ? "Удержание" : "Пропуски",
-    sort.selectedOptions[0]!.text,
-    min.selectedIndex ? min.selectedOptions[0]!.text : "",
+    heading(key) + (desc ? " ↓" : " ↑"),
+    threshold ? "от " + threshold + (first ? " вечеров" : " показов") : "",
     age.selectedIndex ? age.selectedOptions[0]!.text : "",
-    group.selectedIndex ? group.selectedOptions[0]!.text : "",
+    filter.selectedIndex ? filter.selectedOptions[0]!.text : "",
     query.value.trim(),
   ];
+  const entries = single ? [snapshot[index]!] : snapshot;
   const img = await poster(
-    single ? [snapshot[index]!] : snapshot,
+    stay
+      ? entries.map((t) => ({
+          ...t,
+          n: t.opening.stayed,
+          p: t.count,
+          rate: t.count ? t.opening.stayed / t.count : null,
+        }))
+      : entries,
     single,
-    sort.value,
-    tab === "first",
+    key,
+    first,
     ratio,
     stay,
     period(current!.view),

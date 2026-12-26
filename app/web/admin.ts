@@ -232,6 +232,20 @@ function choose(to: string, trail = false) {
   history[trail ? "pushState" : "replaceState"](null, "", span === "day" ? location.pathname : `#${span}`);
   turn();
 }
+let jumpToSongs = new URLSearchParams(location.search).get("section") === "songs";
+function revealSongs() {
+  const card = $<HTMLDetailsElement>("f-songs");
+  if (!card.open && !card.classList.contains("nil")) card.querySelector("summary")!.click();
+  const target = $("scope").hidden ? $("filter") : card;
+  if (document.activeElement === $("song-jump")) target.querySelector("summary")?.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+$("song-jump").onclick = () => {
+  if (($("scope").hidden || $("f-songs").classList.contains("nil")) && span !== "week") {
+    jumpToSongs = true;
+    choose("week");
+  } else revealSongs();
+};
 $("song-score").onclick = (e) => {
   const b = (e.target as Element).closest<HTMLElement>("[data-day]");
   if (b) choose(dateOf(Number(b.dataset.day)), true);
@@ -453,7 +467,7 @@ function drawSpan({ view, starts, step, now }: AdminData) {
       ),
     );
   // Прошлые сутки подписываем у каждого раздела: долистали до песен, и видно, что это не сегодня
-  for (const h of all("#scope h2")) h.dataset.when = past ? date(from) : "";
+  for (const h of all("#scope h2:not(#f-songs h2)")) h.dataset.when = past ? date(from) : "";
 }
 
 /** Одно число и три его деления: каждое складывается ровно в него. Рядом отдельный чек, места */
@@ -621,46 +635,35 @@ function draw(d: AdminData) {
     limit: { name: "Предел", value: d.limit },
   });
 
-  // Песни. Пропуск песни, которую начали до шести утра, лёг уже на эти сутки: показов у неё не меньше, чем пропусков
-  const songs = (of: (s: AdminData["songs"][number]) => number) => d.songs.map((s) => ({ name: s.name, n: of(s) }));
-  const played = add(d.songs.map((s) => s.played));
-  const lists = [
-    ranked(
-      "Звучали",
-      songs((s) => s.played),
-      true,
-    ),
-    ranked(
-      "Заказывали",
-      songs((s) => s.ordered),
-    ),
-    ranked(
-      "Пропускали",
-      d.songs.map((s) => ({ name: s.name, n: s.skipped, of: Math.max(s.played - s.lessonSkips, s.skipped) })),
-    ),
-    ranked(
-      "Не открылись",
-      d.broken.map(([name, n]) => ({ name, n })),
-    ),
-  ];
-  const starts = add(d.openings.map((s) => s.played));
-  if (d.songs.some((s) => s.lessonOrders))
+  // Под каталогом оставляем только сбои и события урока.
+  const played = add(d.songs.map((s) => Math.max(0, s.played - s.lessonSkips)));
+  const lists = [];
+  if (d.broken.length)
     lists.push(
       ranked(
-        "Заказы в уроке",
-        songs((s) => s.lessonOrders),
+        "Не открылись",
+        d.broken.map(([name, n]) => ({ name, n })),
       ),
     );
-  if (d.songs.some((s) => s.lessonSkips))
-    lists.push(
-      ranked(
-        "Переключили в уроке",
-        songs((s) => s.lessonSkips),
-      ),
-    );
-  key("songs", `сыграли ${num(played)}`, "", !starts && !d.songs.length && !d.broken.length);
+  for (const [field, title] of [
+    ["lessonOrders", "Заказы в уроке"],
+    ["lessonSkips", "Переключили в уроке"],
+  ] as const) {
+    if (d.songs.some((s) => s[field]))
+      lists.push(
+        ranked(
+          title,
+          d.songs.map((s) => ({ name: s.name, n: s[field] })),
+        ),
+      );
+  }
+  key("songs", `сыграли ${num(played)}`, "", !d.openings.length && !d.songs.length && !d.broken.length);
   keepOpen("songs", ...lists);
   drawSongs(d);
+  if (jumpToSongs && d.view.span === span) {
+    jumpToSongs = false;
+    requestAnimationFrame(revealSongs);
+  }
 
   // Игры
   const plays = add(d.games.map((g) => g.n));
@@ -886,21 +889,14 @@ export function keepOpen(id: string, ...list: HTMLElement[]) {
   put(id, ...list);
 }
 const TOP = 5;
-/** Самые частые сверху, остаток одной строкой: вместе они дают число в заголовке. of: из скольких */
-function ranked(title: string, list: { name: string; n: number; of?: number }[], open = false) {
-  const all = [...list].sort((a, b) => b.n - a.n || (a.of ?? 0) - (b.of ?? 0));
-  const some = all.filter((x) => x.n).length;
-  // Ради одной песни строку «Остальные» не заводим
-  const cut = some > TOP + 1 ? TOP : some;
-  const tail = all.slice(cut);
-  const value = (n: number, of?: number) => (of === undefined ? num(n) : `${num(n)} из ${num(of)}`);
-  const lines = all.slice(0, cut).map((x) => ({ name: x.name, part: x.n / all[0]!.n, value: value(x.n, x.of) }));
-  // Без полоски: остаток больше любой песни и сбил бы шкалу
-  if (some > cut) {
-    const of = tail[0]!.of === undefined ? undefined : add(tail.map((x) => x.of!));
-    lines.push({ name: "Остальные", part: 0, value: value(add(tail.map((x) => x.n)), of) });
-  }
-  return part(title, add(all.map((x) => x.n)), rows(lines), open);
+/** Самые частые сверху, остаток одной строкой. */
+function ranked(title: string, list: { name: string; n: number }[]) {
+  const sorted = list.filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const cut = sorted.length > TOP + 1 ? TOP : sorted.length;
+  const lines = sorted.slice(0, cut).map((x) => ({ name: x.name, part: x.n / sorted[0]!.n, value: num(x.n) }));
+  if (cut < sorted.length)
+    lines.push({ name: "Остальные", part: 0, value: num(add(sorted.slice(cut).map((x) => x.n))) });
+  return part(title, add(sorted.map((x) => x.n)), rows(lines));
 }
 
 // СМС-чат

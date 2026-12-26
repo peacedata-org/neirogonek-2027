@@ -5,7 +5,7 @@
 <link rel="icon" href="./brand/icon.svg"></head><body>
 <form id="door" hidden><h1>Нейрогонёк</h1><label for="key">Ключ хозяина</label><input id="key" type="password" autocomplete="current-password" required aria-describedby="wrong"><p id="wrong" role="alert"></p><button>Войти</button></form>
 <main id="desk" hidden>
-<header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="leave" type="button">Выйти</button></header>
+<header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="song-jump" type="button" aria-controls="f-songs">Песни</button><button id="leave" type="button">Выйти</button></header>
 <section id="signs" aria-live="polite"></section>
 <section class="card"><h2>Сейчас на сайте</h2><div id="now"></div></section>
 <section class="card" id="online"><h2>Сколько людей</h2><div id="steps" role="group" aria-label="Деление графика"><button type="button" data-step="60000">1м</button><button type="button" data-step="300000">5м</button><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="86400000">1д</button></div></section>
@@ -23,32 +23,37 @@
 <p id="oops" role="alert"></p><div id="ready" hidden></div><div id="links"></div><div id="compare"></div><div id="spark" class="tip" hidden></div></details>
 <details class="card wide" id="f-songs"><summary><h2>Песни</h2><b class="key"></b></summary>
 <div id="song-score"></div>
-<details id="catalog"><summary>Статистика по песням <small id="song-period"></small></summary>
 <div id="music">
-<div class="music-tabs" role="group" aria-label="Какие песни показать">
-<button data-music="all">Все песни</button><button data-music="first">С чего начинается вечер</button><button data-music="stay">Удержание</button>
-</div>
-<p id="song-intro"></p>
 <div class="music-tools">
-<input type="search" id="song-query" aria-label="Найти песню" placeholder="Исполнитель или песня">
-<select id="song-min" aria-label="Минимум показов"><option value="0">Любое число показов</option><option value="5">От 5 показов</option><option value="10">От 10 показов</option><option value="30">От 30 показов</option></select>
-<button id="song-filters" aria-expanded="false" aria-controls="song-options">Отбор</button>
-</div><div class="music-tools" id="song-options" hidden>
-<select id="song-age" aria-label="Возраст"><option value="">Любой возраст</option><option value="family">Без 18+</option><option value="adult">Только 18+</option></select>
-<select id="song-group" aria-label="Отбор песен"><option value="all">Весь список</option><option value="never">Без пропусков</option><option value="skipped">Пропускали</option><option value="silent">Не звучали</option><option value="delayed">Играют позже</option></select>
+<div class="song-tabs" role="group" aria-label="Какие песни показать">
+<button data-music="all">Все песни</button><button data-music="first">С чего начинается вечер</button>
 </div>
-<div class="music-tools">
-<div class="music-rates"><button data-rate="high">Пропуски, % ↓</button><button data-rate="low">Пропуски, % ↑</button></div>
-<select id="song-sort" aria-label="Порядок песен"></select>
-<button id="song-reset">Сбросить</button>
+<label class="song-search">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+<input type="search" id="song-query" aria-label="Исполнитель или песня" placeholder="Поиск">
+</label>
+<button id="song-filters" aria-expanded="false" aria-controls="song-options" aria-label="Фильтры">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg><span>Фильтры</span><b hidden></b>
+</button>
+<button id="song-post" aria-label="Картинка для поста" disabled>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 13v6q0 2 2 2h12q2 0 2-2v-6"/></svg>Для поста
+</button>
 </div>
-<div class="music-line"><small id="song-count" role="status"></small><button class="music-primary" id="song-post">Для поста</button></div>
+<div id="song-options" hidden>
+<label>Минимум<select id="song-min"><option value="0">Без порога</option><option value="5">От 5</option><option value="10">От 10</option><option value="30">От 30</option></select></label>
+<label>Возраст<select id="song-age"><option value="">Любой</option><option value="family">Без 18+</option><option value="adult">Только 18+</option></select></label>
+<label>Песни<select id="song-group"><option value="all">Все</option><option value="never">Без пропусков</option><option value="skipped">Пропускали</option><option value="silent">Не звучали</option><option value="delayed">Играют позже</option></select></label>
+<label hidden>Первые песни<select id="song-pool"><option value="current">Сейчас на старте</option><option value="history">Все за период</option></select></label>
+<label>Показатель<select id="song-column"></select></label>
+</div>
+<div id="song-status"><span id="song-count" role="status"></span><button id="song-reset" hidden>Сбросить</button><button id="song-retry" hidden>Повторить</button></div>
+<div id="song-head" class="song-row song-header" role="group" aria-label="Сортировка"></div>
 <div id="song-list"></div><button id="song-more" type="button" hidden>Ещё песни</button>
 <details class="music-note"><summary>Как считаем</summary>
-<p>Пропуск — переключение вперёд, когда до конца больше 12 секунд. «Без пропуска» не означает, что клип досмотрели. Учебные переключения вычитаем из показов для доли пропусков. В старых данных они могут входить в общие числа, в том числе у 50 Cent.</p>
-<p>Удержание — доля вечеров, в которых эфир слушали суммарно не меньше 5 минут. Первая песня могла прозвучать не целиком. При сравнении долей лучше брать от 5 показов.</p>
+<p>Пропуск — переключение вперёд, когда до конца больше 12 секунд. Учебные переключения вычитаем из показов. В старых данных они могут входить в общие числа, в том числе у 50 Cent. Без пропуска не обязательно значит до конца.</p>
+<p>На старте считаем только первую песню. «До 30 с» — сколько раз её переключили в первые 30 секунд. Удержание — доля вечеров, когда эфир слушали хотя бы 5 минут, даже если первую песню переключили.</p>
 <p>Прочерк — нет показов или действия попали в разные сутки. Сутки начинаются в 06:00 по Москве.</p></details>
-</div></details><div id="songs"></div>
+</div><div id="songs"></div>
 </details>
 <details class="card" id="f-games"><summary><h2>Игры и передачи</h2><b class="key"></b></summary><div id="games"></div></details>
 <details class="card" id="f-tour"><summary><h2>Туториал</h2><b class="key"></b></summary><div id="tour"></div></details>

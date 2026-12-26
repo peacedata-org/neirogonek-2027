@@ -7,6 +7,7 @@ type Entry = {
   n: number;
   p: number;
   ordered: number;
+  skipped: number;
   later: number;
   recalled: number;
   opening: { early: number; ended: number; played: number };
@@ -140,6 +141,7 @@ export async function poster(
       text(s.artist, 215, y + 108, 32, 470, "dim", 550);
       const counts = {
         ordered: s.ordered,
+        skipped: s.skipped,
         later: s.later,
         recalled: s.recalled,
         broken: s.broken,
