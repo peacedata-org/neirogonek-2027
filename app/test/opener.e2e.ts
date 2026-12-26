@@ -179,7 +179,7 @@ async function whole() {
   const said = p.seen.view!.say;
   check(
     "приветствие переходит в подводку к этой песне",
-    !!said && said.includes(`Встречайте: ${p.seen.view!.song.artist}`),
+    !!said && said.includes(`Первая пошла: ${p.seen.view!.song.artist}`),
     said,
   );
   check("клип вылетел на весь экран", await until((x) => x.m === "clip"));
