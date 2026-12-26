@@ -207,7 +207,7 @@ class Studio:
                         return t
             for t in got:
                 t.listen(text)
-            got = [t for t in got if t.miss <= 0.2 or t.miss * len(words(text)) < 1.1]  # запись останется навсегда: лучше никакой, чем с потерянными словами
+            got = [t for t in got if t.miss <= 0.2 or t.miss * len(words(text)) < 2.1]  # запись останется навсегда: лучше никакой, чем с потерянными словами
         if not got:
             raise RuntimeError("ни одного годного дубля: " + text[:80])
         return max(got, key=lambda t: (t.good, t.mark))
