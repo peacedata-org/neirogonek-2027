@@ -15,7 +15,7 @@ import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
-import { borrowFrom, cleanLink, Links } from "./links.ts";
+import { borrowFrom, cleanLink, Links, type Report } from "./links.ts";
 import { Fail } from "./errors.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { Stopwatch } from "./machine.ts";
@@ -180,17 +180,29 @@ async function lend(req: Request, server: Bun.Server<Client>) {
   const link = cleanLink((await req.text()).slice(0, 500));
   if (!link) return fail(400);
   server.timeout(req, 0); // качаем до нескольких минут и всё это время молчим
-  // Длинный ролик одним ответом не дождаться: сразу говорим, что он длинный, а потом отвечаем раз в минуту
-  let tell = (_: null) => {};
-  const long = new Promise<null>((ok) => (tell = ok));
+  // Длинный ролик одним ответом не дождаться: сразу говорим, что он длинный, а потом отвечаем раз в минуту.
+  // Название гость тоже ждёт раньше самого клипа, его отдаём тому, кто умеет принять (X-Title)
+  type News = { long: boolean; title?: string };
+  let tell = (_: News) => {};
+  const early = new Promise<News>((ok) => (tell = ok));
+  let news: News = { long: false };
   const again = req.headers.has("x-again");
-  if (again) setTimeout(tell, 60_000, null);
+  if (again) setTimeout(() => tell(news), 60_000);
+  const hear: Report = (stage, title) => {
+    news = { long: news.long || stage === "long", title };
+    if (!again && (news.long || (title && req.headers.has("x-title")))) tell(news);
+  };
+  // Ответили или сервер повесил трубку: дальше ролик ждёт только тот, кто спросит снова
+  const gone = new AbortController();
+  req.signal.addEventListener("abort", () => gone.abort());
   try {
-    const song = await Promise.race([links.add(link, (stage) => stage === "long" && !again && tell(null)), long]);
-    return Response.json(song ? { song } : { long: true }, { headers: NO_STORE });
+    const got = await Promise.race([links.add(link, hear, gone.signal).then((song) => ({ song })), early]);
+    return Response.json(got, { headers: NO_STORE });
   } catch (e) {
     const { kind, detail } = e instanceof Fail ? e : new Fail("other", String(e));
     return Response.json({ why: kind, detail }, { headers: NO_STORE });
+  } finally {
+    gone.abort();
   }
 }
 

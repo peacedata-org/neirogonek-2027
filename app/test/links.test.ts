@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { explain, type Kind, SAY } from "../server/errors.ts";
 import { check, cleanLink, readLink } from "../server/links.ts";
+import { clipFrom, linkIn } from "../sites.ts";
 
 const ID = "9a7881df5ce273173b49fdeedbf16e1f";
 
@@ -25,6 +26,28 @@ describe("разбор ссылок", () => {
     ["https://youtube.com/shorts/jNQXAC9IVRw", "https://www.youtube.com/watch?v=jNQXAC9IVRw"],
     [`Смотри, что нашлось https://rutube.ru/video/${ID}/`, `https://rutube.ru/video/${ID}/`],
   ])("%s", (raw, link) => expect(cleanLink(raw)).toBe(link));
+
+  test("ссылка внутри текста из кнопки «Поделиться»", () => {
+    const link = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    for (const text of [
+      "Кошка (https://youtu.be/jNQXAC9IVRw)",
+      "Кошка: https://youtu.be/jNQXAC9IVRw.",
+      "Наш канал https://t.me/cats, а вот ролик\nhttps://youtu.be/jNQXAC9IVRw?si=x",
+      "Смотри youtube.com/watch?v=jNQXAC9IVRw",
+      `${"Длинное описание. ".repeat(60)}https://youtu.be/jNQXAC9IVRw`,
+    ])
+      expect(cleanLink(text)).toBe(link);
+    expect(readLink(`${link}&x=${"x".repeat(500)}`)).toEqual({ why: "link" });
+  });
+  test("подпись до названия", () => {
+    const names = ["https://m.youtube.com/watch", "rutube.ru/video/1", "https://vk.cc/a", "https://ok.ru/video/1"];
+    expect(names.map((x) => clipFrom(linkIn(x)!.site!))).toEqual([
+      "Клип с YouTube",
+      "Клип с Rutube",
+      "Клип из VK Видео",
+      "Клип из OK",
+    ]);
+  });
 
   test.each<[string, Kind]>([
     ["https://vk.com/video/@club77521", "list"],
