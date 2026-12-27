@@ -1123,6 +1123,119 @@ describe("нажатие при плохой связи", () => {
   });
 });
 
+describe("время песни между отчётами экрана", () => {
+  const lit = () => {
+    vi.useFakeTimers();
+    const s = start();
+    s.do({ a: "ok" });
+    s.report({ n: 1, pos: 50, dur: 200 });
+    return s;
+  };
+  const after = (s: Show, seconds: number, stands = false) => {
+    s.roll(stands);
+    vi.advanceTimersByTime(seconds * 1000);
+    s.roll(stands);
+    return s.s.pos;
+  };
+  it("идёт само, но молчащему экрану верим недолго и за конец песни не уходим", () => {
+    const s = lit();
+    expect([after(s, 4), after(s, 0.05), after(s, 0.05)]).toEqual([54, 54, 54.1]);
+    expect([after(s, 60), after(s, 60)]).toEqual([62, 62]);
+    s.report({ n: 1, pos: 195, dur: 198 });
+    expect(after(s, 10)).toBe(198);
+  });
+  it("частые нажатия его не тормозят, а в файл ложатся десятые", () => {
+    const s = lit();
+    for (let i = 0; i < 300; i++) after(s, 0.017);
+    expect(s.s.pos).toBe(55.1);
+  });
+  it("на паузе стоит там, где нажали, и потом идёт оттуда же", () => {
+    const s = lit();
+    after(s, 3);
+    s.do({ a: "play", x: 0 });
+    expect([s.s.pos, after(s, 300)]).toEqual([53, 53]);
+    s.do({ a: "play", x: 1 });
+    expect(after(s, 4)).toBe(57);
+  });
+  it("после перемотки ждёт экран, а отчёт с прежнего места не слушает", () => {
+    const s = lit();
+    after(s, 2);
+    s.do({ a: "seek", x: 150 });
+    expect(after(s, 2)).toBe(150);
+    s.report({ n: 1, pos: 54, dur: 200 });
+    expect(after(s, 1)).toBe(150);
+    s.report({ n: 1, pos: 150.4, dur: 200 });
+    expect(after(s, 1)).toBe(151.4);
+    // Экран так и не перемотал: через пять секунд верим ему
+    s.do({ a: "seek", x: 20 });
+    vi.advanceTimersByTime(5000);
+    s.report({ n: 1, pos: 157, dur: 200 });
+    expect(after(s, 1)).toBe(158);
+  });
+  it("новая песня ждёт экран, прослушанная попадает в историю", () => {
+    const s = lit();
+    s.report({ n: 1, ended: true });
+    expect([after(s, 9), s.s.hist.length]).toEqual([0, 1]);
+    s.report({ n: 2, pos: 1, dur: 200 });
+    after(s, 4);
+    s.do({ a: "next" });
+    expect(s.s.hist.length).toBe(1); // пять секунд: пролистнули
+    s.report({ n: 3, pos: 17, dur: 200 });
+    after(s, 4);
+    s.do({ a: "next" });
+    expect(s.s.hist.length).toBe(2);
+  });
+  it("стоит, пока на экране другое или клип ждёт сеть", () => {
+    const s = lit();
+    s.do({ a: "go", x: "tv" });
+    expect(after(s, 5)).toBe(50);
+    s.do({ a: "go", x: "clip" });
+    expect([after(s, 5, true), after(s, 1)]).toEqual([50, 51]);
+    s.begin([{ tag: "", title: "Да!", kind: "yes" }], null);
+    expect(after(s, 5)).toBe(51);
+    s.do({ a: "ok" });
+    expect(after(s, 1)).toBe(52);
+    s.report({ n: 1, pos: 52.2, dur: 200, stuck: true });
+    expect(after(s, 5)).toBe(52.2);
+    s.report({ n: 1, pos: 52.3, dur: 200 });
+    s.report({ n: 1, stuck: true });
+    expect(after(s, 5)).toBe(52.3);
+  });
+  it("отрывок в загадке и урок занимают клип: потом ждём, с какого места он откроется", () => {
+    const media = { clip: "c", at: 5, gain: 1, mute: false };
+    const quiz = () => [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", open: media }];
+    vi.useFakeTimers();
+    const s = new Show(SONGS, TILES, {}, seeded(1), quiz as never);
+    s.do({ a: "ok" });
+    s.report({ n: 1, pos: 50, dur: 200 });
+    s.do({ a: "tile", x: TILES.findIndex((t) => t.game) });
+    for (let i = 0; i < 9 && !s.view().game!.media; i++) {
+      expect(after(s, 1)).toBe(51 + i); // пока правила и вопрос, песня идёт фоном
+      s.do({ a: "ok" });
+    }
+    expect(s.view().game!.media).toEqual(media);
+    const { pos } = s.s;
+    s.report({ n: 1, pos: pos + 0.3, dur: 200 }); // экран сказал, где оставил песню
+    expect(after(s, 5)).toBe(pos + 0.3);
+    s.do({ a: "stop" });
+    expect(after(s, 3)).toBe(pos + 0.3);
+    s.report({ n: 1, pos: 60, dur: 200 });
+    s.do({ a: "guide" });
+    expect(after(s, 5)).toBe(60);
+  });
+  it("Аркадий вступает у конца песни, как и раньше", () => {
+    const s = lit();
+    s.report({ n: 1, ended: true });
+    s.report({ n: 2, pos: 188, dur: 200 });
+    after(s, 4);
+    expect(s.report({ n: 2, pos: 192, dur: 200, near: true }, "Дальше песня")).toBe(true);
+    after(s, 9);
+    expect([s.s.pos, s.s.intro, s.s.n]).toEqual([200, true, 2]);
+    expect(s.report({ n: 2, ended: true })).toBe(true);
+    expect([s.s.pos, s.s.intro, s.s.n]).toEqual([0, true, 3]);
+  });
+});
+
 describe("перебивки", () => {
   const end = (s: Show, line: string | null = "Дальше песня") => s.report({ n: s.s.n, ended: true }, line);
   it("идут после первой песни, потом через две", () => {
