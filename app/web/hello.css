@@ -2712,6 +2712,9 @@ footer img {
   margin-top: clamp(40px, 5vw, 72px);
   text-align: center;
 }
+.faq .names + .ask {
+  margin-top: 24px;
+}
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .show .deck {
     flex-wrap: nowrap;
