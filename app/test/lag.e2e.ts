@@ -3,6 +3,7 @@
  *  Запуск: bun run test lag */
 import { type BrowserContext, chromium, type WebSocketRoute } from "playwright-core";
 import type { Command, FromServer, Report, ToServer, View } from "../shared.ts";
+import { TILES } from "../tiles.ts";
 import { PORT } from "./port.ts";
 import { base, shots } from "./site.ts";
 
@@ -467,7 +468,7 @@ async function keys() {
   };
   await press("перемотка долгим нажатием", hold, { a: "seek", n: 10 });
   await press("пробел: просит паузу", key("Space"), { a: "play", x: 0 });
-  await press("ОК во время песни: просит паузу", key("Enter"), { a: "play", x: 0 });
+  await press("ОК во время песни остаётся ОК: что на экране, знает сервер", key("Enter"), { a: "ok" });
   await press("M: просит тишину", key("m"), { a: "mute", x: 1 });
   await press("K: слова", key("k"), { a: "kar", x: real.kar ? 0 : 1 });
   await press("Q: код", key("q"), { a: "qr", x: 1 });
@@ -492,6 +493,43 @@ async function keys() {
   await x.show({ panel: null, mode: "menu" });
   await press("стрелка в меню без номера", key("ArrowRight"), { a: "right" });
   await press("ОК в меню остаётся ОК", key("Enter"), { a: "ok" });
+
+  // Первая команда ещё в пути, и на экране всё прежнее. Вторую выбираем не по нему
+  await x.show({ mode: "clip" });
+  await inRow(x, "«Назад» и сразу ОК: выбор в меню, а не пауза", ["Escape", "Enter"], "back ok");
+  await x.show({});
+  await inRow(x, "«Назад» и сразу держат стрелку: песню не мотаем", ["Escape", "+ArrowRight", "+ArrowRight", "-ArrowRight"], "back right right"); // prettier-ignore
+  await x.show({ mode: "menu", sel: TILES.length + 2 });
+  await inRow(x, "ушли с «На весь экран» и сразу ОК: выбор", ["ArrowLeft", "Enter"], "left ok");
+  await x.stop();
+}
+/** Нажимает подряд, не дожидаясь ответа. + нажать, - отпустить */
+async function inRow(x: Awaited<ReturnType<typeof fake>>, what: string, keys: string[], want: string) {
+  const k = x.sent.length;
+  for (const key of keys)
+    if (key[0] === "+") await x.page.keyboard.down(key.slice(1));
+    else if (key[0] === "-") await x.page.keyboard.up(key.slice(1));
+    else await x.page.keyboard.press(key);
+  await Bun.sleep(1000);
+  const got = x.sent.slice(k).flatMap((m) => (m.do ? [m.do] : []));
+  check(what, got.map((c) => c.a).join(" ") === want, got);
+}
+
+/** Экран просит нажать ОК и включить снова, а сам уже пробует: это не пауза на весь вечер */
+async function retries() {
+  const x = await fake({ junk: true });
+  const said = () => x.page.locator("#warn").innerText();
+  const asks = async () => (await said()).includes("ключить снова");
+  check("клип не открылся: просим нажать", await soon(asks), await said());
+  await inRow(x, "«Назад» и сразу ОК: до меню дошло", ["Escape", "Enter"], "back ok");
+  await x.show({});
+  x.net.slow = 3000;
+  await soon(asks);
+  await x.page.waitForRequest((r) => r.resourceType() === "media" && r.url().includes("/clip/"), { timeout: 20_000 });
+  await Bun.sleep(300);
+  check("пробует сам, надпись прежняя", await asks(), await said());
+  await inRow(x, "ОК в этот миг не пауза", ["Enter"], "");
+  check("и видно, что нажатие дошло", (await said()) === "Включаю…", await said());
   await x.stop();
 }
 
@@ -731,7 +769,7 @@ async function apart() {
 }
 
 const only = process.env.LAG?.split(",");
-const parts = { stops, shut, chases, agile, rotten, innocent, speaks, keys, one, both, torn, rot, apart };
+const parts = { stops, shut, chases, agile, rotten, innocent, speaks, keys, retries, one, both, torn, rot, apart };
 try {
   const some = Object.entries(parts).filter(([name]) => !only || only.includes(name));
   await Promise.all(some.map(([name, work]) => work().catch((e: Error) => check(`${name}: ${e.message}`, false))));

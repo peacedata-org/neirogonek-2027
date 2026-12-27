@@ -233,6 +233,7 @@ const post = live(
   },
 );
 function take(m: View) {
+  moved = false;
   $("hello").classList.remove("full");
   if (demo) parent.postMessage("open", location.origin);
   show(m);
@@ -250,7 +251,12 @@ const act = (
   a: string,
   x: string | number | undefined = wish(a),
   n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
-) => post({ do: { a, x, n } });
+) => {
+  if (a === "back" || !isPlayer()) moved = true;
+  post({ do: { a, x, n } });
+};
+/** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
+let moved = false;
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
 const pc = location.pathname === "/pc";
 if (demo) {
@@ -588,11 +594,15 @@ function halt(why: string) {
 }
 /** Пробует тот же клип ещё раз. sure: нажали кнопку, включили вечер, кончилась игра, вернулась сеть или экран */
 function again(sure = false) {
-  if (!halted) return false;
+  // На экране ещё «Включить снова», а сам он уже пробует: нажали то, что просили, это не пауза
+  const asked = sure && !!$("warn").firstElementChild;
+  if (!halted && !asked) return false;
   if (sure) tries = 0;
-  resume();
   if (sure && !inPhone && !blocked) warn(S && S.on && !S.paused && !minor() ? "Включаю…" : "");
-  reopen();
+  if (halted) {
+    resume();
+    reopen();
+  }
   return true;
 }
 addEventListener("online", () => again(true));
@@ -1827,7 +1837,7 @@ function wind(a: string) {
   if (loaded > 0 && player.duration) act("seek", windTo, heldOn);
 }
 const isPlayer = () =>
-  !!S && S.on && !S.paused && !moment.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
+  !!S && !moved && S.on && !S.paused && !moment.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
 /** Отпустили. Сюда же приходим по таймеру: не все пульты сообщают об этом */
 function release() {
   clearTimeout(heldTimer);
@@ -1857,7 +1867,7 @@ onkeydown = (e) => {
     const a = KEYS[e.key] ?? LETTERS[e.code];
     if (a) e.preventDefault();
     if (unblock()) return;
-    return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? void act(a) : undefined;
+    return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? act(a) : undefined;
   }
   if (S && S.on && S.qr && e.key === "ArrowDown" && !demo) {
     e.preventDefault();
@@ -1869,7 +1879,7 @@ onkeydown = (e) => {
       e.preventDefault();
       if (e.key === "ArrowUp") {
         void fullscreen();
-        return void act("guide");
+        return act("guide");
       }
       if (e.key === "ArrowDown") return demo ? undefined : openPad(true);
       const stops = ready ? ["again", "home"] : ["home"];
@@ -1883,7 +1893,7 @@ onkeydown = (e) => {
     if (e.key === "Enter" && chosen) {
       e.preventDefault();
       if (chosen === "home") return ($("ways").firstElementChild as HTMLElement).click();
-      return void act("qr");
+      return act("qr");
     }
   }
   // Любая кнопка, кроме громкости и паузы, пропускает опенинг. Если звук ждал нажатия, первая его включает
@@ -1903,7 +1913,8 @@ onkeydown = (e) => {
   const a = KEYS[e.key] ?? LETTERS[e.code];
   if (!a) return;
   e.preventDefault();
-  if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !S.paused && !moment.on) return void toggleFull(true);
+  if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !moved && !S.paused && !moment.on)
+    return void toggleFull(true);
   // На паузе кнопки не листают вслепую: ОК продолжает, стрелки ждут
   if ((a === "ok" || a === "play") && isPlayer() && again(true)) return;
   const waits = S && S.on && S.paused && S.mode !== "tv" && !moment.on && /^(up|down|left|right|ok|back)$/.test(a);
@@ -1917,6 +1928,6 @@ onkeydown = (e) => {
     heldTimer = setTimeout(release, 900);
     return;
   }
-  // ОК во время песни это пауза
-  act(waits || (a === "ok" && isPlayer()) ? "play" : a);
+  // ОК во время песни сервер сам поймёт как паузу
+  act(waits ? "play" : a);
 };
