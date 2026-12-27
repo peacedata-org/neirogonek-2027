@@ -88,15 +88,24 @@ async function plug(c: BrowserContext, start: Partial<Net>) {
 
 const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
 const browser = await chromium.launch({ channel: "chrome", args });
-/** Перемотки и ход клипа записывает сама страница. mute: браузер не пускает клип без нажатия. gone: вкладка спрятана */
-type Log = { seeks: number[]; steps: [now: number, at: number][]; gone: boolean };
+/** Перемотки и ход клипа записывает сама страница. mute: браузер не пускает клип без нажатия. gone: вкладка спрятана.
+ *  off: связи с сервером нет, новая не открывается */
+type Log = { seeks: number[]; steps: [now: number, at: number][]; gone: boolean; off: boolean; sockets: WebSocket[] };
 async function screen(room: string, start: Partial<Net>, how: { mute?: boolean; gone?: boolean } = {}) {
   const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await c.addInitScript(
     ([room, how]) => {
       localStorage.setItem("room", room);
       localStorage.setItem("opener", "1");
-      const log: Log = { seeks: [], steps: [], gone: !!how.gone };
+      const log: Log = { seeks: [], steps: [], gone: !!how.gone, off: false, sockets: [] };
+      const Real = WebSocket;
+      window.WebSocket = class extends Real {
+        constructor(url: string | URL) {
+          super(url);
+          log.sockets.push(this);
+          if (log.off) this.close();
+        }
+      };
       Object.assign(window, { log });
       Object.defineProperty(document, "hidden", { get: () => log.gone });
       if (how.mute)
@@ -148,9 +157,11 @@ async function fake(start: Partial<Net>, how: Parameters<typeof screen>[2] = {},
   let view = { ...real, ...quiet, n: 10, song: songs[0], next: songs.slice(1, 3), type: "state", ...change } as View;
   const sent: Sent[] = [];
   let socket: WebSocketRoute | null = null;
+  let since = 0;
   const send = (m: object) => socket?.send(JSON.stringify(m));
   await x.page.routeWebSocket(/\/live/, (ws) => {
     socket = ws;
+    since = Date.now();
     ws.onMessage((m) => void sent.push({ at: Date.now(), ...(JSON.parse(String(m)) as ToServer) } as Sent));
     send({ type: "ping", now: Date.now() });
     send(view);
@@ -172,6 +183,8 @@ async function fake(start: Partial<Net>, how: Parameters<typeof screen>[2] = {},
     /** Сосед сообщает, где он. Место доля песни, чтобы проверка не зависела от её длины */
     lead: (pos: number) => send({ type: "progress", n: view.n, pos, dur: 0 }),
     cut: () => void socket?.close(),
+    /** Когда экран последний раз подключился */
+    joined: () => since,
     stop: async () => {
       clearInterval(beat);
       await x.page.context().close();
@@ -251,6 +264,42 @@ async function shut() {
   const now = Date.now();
   await x.page.keyboard.press("Enter");
   check("включили снова: пошёл, и сервер знает", await went(x, now), x.told(now));
+  await x.stop();
+}
+
+/** Время на пульте ждёт первого отчёта экрана: после обрыва и после отрывка в игре он приходит сразу */
+async function speaks() {
+  const x = await fake({ share: 1 });
+  await soon(async () => (await x.at()) > 2);
+  for (const time of [1, 2]) {
+    const was = x.joined();
+    x.cut();
+    await soon(() => x.joined() > was);
+    await soon(() => x.told(x.joined()).length > 0, 3000);
+    const late = (x.sent.find((m) => m.tv && m.at >= x.joined())?.at ?? Infinity) - x.joined();
+    check(`связь вернулась, раз ${time}: отчёт сразу`, late < 1300, late);
+  }
+  const media = { clip: songs[1]!.clip, at: 20, gain: 1, mute: false };
+  const quiz = {
+    name: "movies",
+    kind: "Кино",
+    text: "Что это?",
+    big: false,
+    answer: null,
+    note: null,
+    step: 0,
+    total: 5,
+  };
+  const game = { ...quiz, phase: "ask", score: [0, 0], teams: ["А", "Б"], media, picture: null, soon: null };
+  await x.show({ mode: "game", game: game as View["game"] });
+  check("отрывок пошёл", await soon(async () => (await x.at()) > 21), await x.at());
+  const during = Date.now();
+  await Bun.sleep(3000);
+  check("во время отрывка о песне молчим", !x.told(during).length, x.told(during));
+  const back = Date.now();
+  await x.show({ mode: "clip", game: null, pos: 10 });
+  const own = (r: Report) => r.n === 10 && r.pos! > 5 && r.pos! < 25 && !stuck(r);
+  check("отрывок кончился: отчёт о песне сразу", await soon(() => x.told(back).some(own), 3000), x.told(back));
   await x.stop();
 }
 
@@ -548,8 +597,44 @@ async function torn() {
   await stop();
 }
 
+/** Один экран остался без интернета и ушёл на следующую песню сам, второй ещё в середине прежней */
+async function apart() {
+  const { A, B, act, next, now, gap, stop } = await pair();
+  B.net.stock = true;
+  const n = await next(1, 1);
+  const kept = await B.page.waitForResponse(
+    (r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"),
+  );
+  await kept.finished();
+  await Bun.sleep(1500);
+  await B.page.evaluate(() => {
+    const { log } = window as unknown as { log: Log };
+    log.off = true;
+    log.sockets.forEach((x) => x.close());
+    document.querySelector("video")!.src = "/robots.txt";
+  });
+  const blob = () => B.page.evaluate(() => document.querySelector("video")!.src.startsWith("blob:"));
+  check(
+    "без связи берёт следующую песню из запаса",
+    await soon(async () => (await blob()) && (await B.at()) > 1),
+    now().n,
+  );
+  await B.page.evaluate(() => void ((window as unknown as { log: Log }).log.off = false));
+  await soon(() => now().tvs === 2);
+  await Bun.sleep(500);
+  act("vol", 60);
+  const together = async () => !(await blob()) && Math.abs(await gap()) < 0.6;
+  check("связь вернулась: вечер на месте, вернулся к нему сам", (await soon(together, 25_000)) && now().n === n, [
+    await gap(),
+    n,
+    now().n,
+  ]);
+  check("второй играет, как играл", (await A.at()) > 8, await A.at());
+  await stop();
+}
+
 const only = process.env.LAG?.split(",");
-const parts = { stops, shut, chases, innocent, keys, one, both, torn };
+const parts = { stops, shut, chases, innocent, speaks, keys, one, both, torn, apart };
 try {
   const some = Object.entries(parts).filter(([name]) => !only || only.includes(name));
   await Promise.all(some.map(([name, work]) => work().catch((e: Error) => check(`${name}: ${e.message}`, false))));

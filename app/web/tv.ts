@@ -224,16 +224,21 @@ const post = live(
     else if (m.type === "sms") bubble.news(m);
     else if (m.type === "mine") bubble.mine(m.id);
     else if (m.type === "full") full();
-    else if (m.type === "state" && !behind(m)) {
-      $("hello").classList.remove("full");
-      if (demo) parent.postMessage("open", location.origin);
-      show(m);
-      phone?.show(m);
-      drawLock?.();
-    }
+    else if (m.type === "state" && !behind(m)) take(m);
   },
-  () => (told = 0), // после обрыва сервер о нас ничего не помнит
+  () => {
+    told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
+    owed = true;
+    others = null; // снова без связи: возвращаться пока не к кому
+  },
 );
+function take(m: View) {
+  $("hello").classList.remove("full");
+  if (demo) parent.postMessage("open", location.origin);
+  show(m);
+  phone?.show(m);
+  drawLock?.();
+}
 /** Выключатель просит, чего от него хотят, а не «переключи»: два опоздавших нажатия друг друга не отменят */
 const wish = (a: string) => {
   if (!S) return;
@@ -370,12 +375,25 @@ function alone(n: number) {
   show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, say: null, intro: false });
   return true;
 }
-/** Связь вернулась, а сервер ещё на песне, которая уже отзвучала: подтягиваем его, эфир не трогаем. */
+/** Где вечер, пока ждём, подтянется ли он к нам */
+let others: View | null = null;
+/** Связь вернулась, а сервер ещё на песне, которая уже отзвучала: подтягиваем его, эфир не трогаем.
+ *  Её ещё играет другой экран: сервер останется с ним, и через пять секунд возвращаемся к ним мы */
 function behind(p: View) {
   if (S && p.n < S.n && solo.get(p.n) === p.song.clip) {
     post({ tv: { n: p.n, ended: true, alone: true } });
+    if (!others)
+      setTimeout(() => {
+        const m = others;
+        others = null;
+        if (!m || m.tvs < 2) return;
+        solo.clear();
+        take(m);
+      }, 5000);
+    others = p;
     return true;
   }
+  others = null;
   solo.clear();
   return false;
 }
@@ -425,7 +443,7 @@ let told = 0;
 const stands = () => stuck > 0 && stuck === loaded;
 /** Сколько секунд клип не двигается. Меньше двух: ещё не остановка */
 let standing = 0;
-/** Отчёт ждёт, пока станет ясно, идёт ли клип: по месту замершего клипа соседний экран отмотал бы назад */
+/** Отчёт ждёт, пока клип пойдёт: по месту замершего клипа соседний экран отмотал бы назад */
 let owed = false;
 const look = makeStill();
 const plays = able(video);
@@ -449,8 +467,7 @@ setInterval(() => {
   if (still >= 2) stuck = loaded;
   else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
-  if (owed && !still) report();
-  if (!still || stands()) owed = false;
+  else if (owed && goes && report()) owed = false;
   // На телефоне об этом говорит пульт под кадром. В меню, играх и пока говорит Аркадий песня всего лишь фон
   const quiet = inPhone || halted || aside || !S || S.mode === "menu" || minor();
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
@@ -706,6 +723,7 @@ async function load(p: View) {
   if (m) {
     stuck = standing = 0;
     report(); // после отрывка песня продолжится отсюда
+    owed = true; // и как только пойдёт, скажем сразу
     loaded = -1;
     open(m.clip);
     video.currentTime = m.at;
