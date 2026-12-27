@@ -1,7 +1,7 @@
 /** Плохой интернет у одного экрана: второй играет дальше, отставший догоняет, а зависли оба, и время стоит.
  *  Сначала один телевизор и поддельный сервер: что экран шлёт и как отвечает. Потом два экрана и пульт на настоящем.
  *  Запуск: bun run test lag */
-import { type BrowserContext, chromium, type WebSocketRoute } from "playwright-core";
+import { type BrowserContext, chromium, type Page, type WebSocketRoute } from "playwright-core";
 import type { Command, FromServer, Report, ToServer, View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { PORT } from "./port.ts";
@@ -536,6 +536,15 @@ async function retries() {
 
 // ——— Два экрана и пульт на настоящем сервере ———
 
+/** Какие клипы экран скачал в запас. Слушаем заранее: запас начинается ещё на прошлой песне */
+function stocks(page: Page) {
+  const kept = new Set<string>();
+  page.on("requestfinished", (r) => {
+    const clip = r.resourceType() === "fetch" && /\/clip\/([\w-]+)/.exec(r.url());
+    if (clip) kept.add(clip[1]!);
+  });
+  return kept;
+}
 /** Вечер, где два экрана уже идут вместе */
 async function pair() {
   const room = code();
@@ -664,12 +673,10 @@ async function both() {
 /** У одного экрана клип битый, у второго играет: песня у всех прежняя */
 async function torn() {
   const { A, B, act, next, now, gap, stop } = await pair();
+  const kept = stocks(B.page);
   B.net.stock = true;
   const n = await next(Infinity, Infinity);
-  const kept = await B.page.waitForResponse(
-    (r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"),
-  );
-  await kept.finished();
+  check("следующий клип в запасе", await soon(() => kept.has(now().next[0]!.clip), 30_000), [...kept]);
   await Bun.sleep(1500);
   const src = (to: string) => B.page.evaluate((x) => void (document.querySelector("video")!.src = x), to);
   const good = await B.page.evaluate(() => document.querySelector("video")!.src);
@@ -736,12 +743,10 @@ async function rot() {
 /** Один экран остался без интернета и ушёл на следующую песню сам, второй ещё в середине прежней */
 async function apart() {
   const { A, B, act, next, now, gap, stop } = await pair();
+  const kept = stocks(B.page);
   B.net.stock = true;
   const n = await next(Infinity, Infinity);
-  const kept = await B.page.waitForResponse(
-    (r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"),
-  );
-  await kept.finished();
+  check("следующий клип в запасе", await soon(() => kept.has(now().next[0]!.clip), 30_000), [...kept]);
   await Bun.sleep(1500);
   await B.page.evaluate(() => {
     const { log } = window as unknown as { log: Log };
