@@ -47,7 +47,7 @@ import {
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { entrance, opener, TIRED } from "./hello.ts";
-import { Show } from "./show.ts";
+import { Show, SHOWN } from "./show.ts";
 import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
@@ -109,6 +109,9 @@ const STAGES: Record<Stage, string> = {
 
 /** Ссылка гостя. by: с каких телефонов её прислали, stop: отменить загрузку */
 type Guest = Asked & { by: Set<string>; stop: AbortController };
+
+/** Память передач и чьи заказы. Незнакомое здесь прежняя версия сервера никому не показывает: откат не раскроет коды */
+type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string> };
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
 type Known = {
@@ -224,13 +227,14 @@ export class Rooms {
 
   private async load(id: string, create: boolean, ip: string, demo?: boolean) {
     const file = `${this.dir}/${id}.json`;
-    const saved = await readJson<{ facts?: Fact[]; parts?: Partial<Record<PartName, unknown>> }>(file);
+    const saved = await readJson<Partial<Known> & { facts?: Fact[]; parts?: Parts }>(file);
     if (!saved && !(create && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
-    const { facts = [], parts, ...state } = saved ?? {};
+    // Всё из `state` увидят гости. Код и пароль рассылаем сами, а отпечаток адреса никому
+    const { facts = [], parts, code: _c, pin: _p, who: _w, demo: _d, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
     const known = this.remember(id, ip, !!demo);
-    const show = new Show(this.songs, TILES, alive, Math.random, this.quiz);
+    const show = new Show(this.songs, TILES, alive, Math.random, this.quiz, parts?.owners);
     const watch = new Watch(id, known.demo);
     return new Room(
       id,
@@ -319,12 +323,16 @@ export class Rooms {
     const room = await promise?.catch(() => null);
     if (!room) return;
     room.leave(ws);
-    setTimeout(() => {
+    const check = () => {
       if (!room.empty || this.rooms.get(id) !== promise) return;
+      // Клип ещё качается: гость вернётся за ним, а вечер, открытый из файла, о нём не узнал бы
+      if (room.busy) return void setTimeout(check, STUDIO.linger);
+      room.close();
       this.rooms.delete(id);
       this.live.delete(id);
       this.doors.delete(id);
-    }, 60_000);
+    };
+    setTimeout(check, STUDIO.linger);
   }
 
   /** Сервер выключается: дописываем отложенное */
@@ -375,7 +383,7 @@ class Room {
     private voice: Voice,
     private links: Links,
     private trivia: Trivia,
-    saved: Partial<Record<PartName, unknown>> | undefined,
+    saved: Parts | undefined,
     private known: Known,
     private has: (id: string) => boolean,
     private watch: Watch,
@@ -413,6 +421,10 @@ class Room {
   }
   get empty() {
     return !this.clients.size;
+  }
+  /** Кто-то ждёт клип по ссылке */
+  get busy() {
+    return this.asked.some((x) => x.state === "wait");
   }
 
   glance(): Glance {
@@ -464,9 +476,6 @@ class Room {
   leave(ws: Socket) {
     if (this.clients.delete(ws)) this.publish();
     this.count();
-    if (!this.empty) return;
-    clearTimeout(this.turn.timer);
-    this.turn = { key: "" };
   }
 
   /** Ведёт тот экран, что сообщал о себе недавно. Замолчал: его место займёт другой */
@@ -560,7 +569,7 @@ class Room {
     } else if ("drop" in m && typeof m.drop === "string") {
       this.show.s.own = this.show.s.own.filter((q) => q.id !== m.drop);
       this.dismiss(m.drop, ws.data.me);
-      this.publish();
+      this.publish(this.phones);
     } else if ("part" in m && typeof m.part === "string" && Object.hasOwn(this.parts, m.part)) {
       const before = this.show.script;
       const had = this.show.moment;
@@ -738,7 +747,7 @@ class Room {
     const step = (stage: Stage, title = clip.title) => {
       if (stop.signal.aborted) return;
       Object.assign(clip, { title, note: STAGES[stage] });
-      this.publish();
+      this.publish(this.phones);
     };
     this.hold(clip);
     step("queue");
@@ -751,7 +760,7 @@ class Room {
       console.log("Клип не скачался:", link, e instanceof Fail ? `${e.kind}: ${e.detail}` : e);
       countFail(link, e);
       fail(e instanceof Fail ? e.message : SAY.other);
-      this.publish();
+      this.publish(this.phones);
     }
   }
   /** Держит строку в списке. Те, что ещё качаются, на виду всегда, из остальных только последние */
@@ -815,7 +824,8 @@ class Room {
         ? `${game.phase}${game.i}`
         : "";
     // Слова есть, но ещё не звучат: ждём, пока подготовится голос
-    const key = !place || paused || this.eveOn || !on || (script && !say && this.turn.key !== place) ? "" : place;
+    const wait = this.empty || paused || this.eveOn || !on || (script && !say && this.turn.key !== place);
+    const key = wait ? "" : place;
     if (key === this.turn.key) return;
     clearTimeout(this.turn.timer);
     this.turn = { key };
@@ -986,11 +996,18 @@ class Room {
     () => 300,
   );
   private save() {
+    if (this.closed) return;
     Object.assign(this.known, { at: Date.now(), on: this.show.s.on });
     this.disk.ask();
   }
   finish() {
     this.disk.finish();
+  }
+  /** Вечер ушёл из памяти. Его могли уже открыть заново из файла, поэтому сюда больше не пишем */
+  private closed = false;
+  close() {
+    this.finish();
+    this.closed = true;
   }
   private write() {
     const { known } = this;
@@ -1003,7 +1020,7 @@ class Room {
         who: known.who,
         demo: known.demo,
         facts: this.facts,
-        parts: this.saved(),
+        parts: { ...this.saved(), owners: this.show.owners } satisfies Parts,
       }),
     );
   }
@@ -1029,12 +1046,15 @@ class Room {
   private to: "all" | Set<string> = new Set();
   private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
 
-  /** only: код телефона, если новость касается только его */
-  private publish(only?: string, cause?: "ended" | "lesson") {
+  private get phones() {
+    return [...this.clients].flatMap(({ data }) => (data.tv ? [] : [data.me]));
+  }
+  /** only: коды телефонов, если остальных новость не касается */
+  private publish(only?: string | string[], cause?: "ended" | "lesson") {
     this.watch.see(this.show, cause);
     this.arm();
-    if (!only) this.to = "all";
-    else if (this.to !== "all") this.to.add(only);
+    if (only === undefined) this.to = "all";
+    else if (this.to !== "all") for (const me of [only].flat()) this.to.add(me);
     this.mail.ask();
   }
   private deliver() {
@@ -1068,7 +1088,7 @@ class Room {
       const { tv, me, home } = ws.data;
       if (to !== "all" && (tv || !to.has(me))) continue;
       if (tv) {
-        ws.send((screen ||= JSON.stringify({ ...state, home } satisfies FromServer)));
+        ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
         continue;
       }
       phone ||= JSON.stringify({

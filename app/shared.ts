@@ -203,6 +203,7 @@ export type FromServer =
   | { type: "full" }
   | { type: "move"; room: string };
 
+/** after: у "place" песня, сразу после которой поставить x */
 export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */

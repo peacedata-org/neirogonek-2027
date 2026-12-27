@@ -11,7 +11,9 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { getEventListeners } from "node:events";
 import { tmpdir } from "node:os";
+import type { Song } from "../shared.ts";
 import { Fail } from "../server/errors.ts";
 import { borrowFrom, linkId, Links, type Report } from "../server/links.ts";
 
@@ -124,6 +126,71 @@ test("площадка тянет, но название всё равно по�
   const steps: string[] = [];
   await kind(links.add(tube("a"), (stage, title) => steps.push(`${stage} ${title ?? ""}`.trim())));
   expect(steps).toEqual(["queue", "look", "slow", "slow Ролик"]);
+});
+
+test("ролик готов: никто из ждавших больше не держит остальных", async () => {
+  let done = () => {};
+  const links = new Links(
+    `${data}/clean`,
+    () => Promise.reject(new Fail("bot")),
+    0,
+    {},
+    (link, folder) =>
+      new Promise((ok) => {
+        done = () => {
+          for (const f of ["ready.mp4", "song.json"]) writeFileSync(`${folder}/${f}`, "{}");
+          ok({ id: link } as Song);
+        };
+      }),
+  );
+  const stops = [new AbortController(), new AbortController()];
+  // Комнаты живут дольше загрузки. Своё они помнят, а чужое должно уходить
+  const room = () => ({ steps: [] as string[] });
+  const seen: WeakRef<object>[] = [];
+  const ask = (stop: AbortController) => {
+    const own = room();
+    seen.push(new WeakRef(own));
+    return links.add(tube("a"), (x) => own.steps.push(x), stop.signal).then(() => 0);
+  };
+  const all = Promise.all(stops.map(ask));
+  await Bun.sleep(30);
+  expect(stops.map((x) => getEventListeners(x.signal, "abort").length)).toEqual([1, 1]);
+  done();
+  await all;
+  await Bun.sleep(30);
+  expect(stops.map((x) => getEventListeners(x.signal, "abort").length)).toEqual([0, 0]);
+  Bun.gc(true);
+  await Bun.sleep(10);
+  Bun.gc(true);
+  expect(seen.map((x) => x.deref()?.constructor.name)).toEqual([undefined, undefined]);
+});
+
+test("длинный, о котором узнали не сразу: шаг остаётся «длинный», и опоздавший тоже об этом знает", async () => {
+  const links = new Links(
+    `${data}/late`,
+    async (_link, _folder, _signal, report) => {
+      report("look");
+      await Bun.sleep(60);
+      report("long", "Кино");
+      await Bun.sleep(60);
+      report("prep");
+      await Bun.sleep(100);
+      throw new Fail("gone");
+    },
+    0,
+    { patience: 20 },
+  );
+  const listen = (steps: string[]) => (stage: string, title?: string) => steps.push(`${stage} ${title ?? ""}`.trim());
+  const [first, second, third] = [[], [], []] as [string[], string[], string[]];
+  const end = kind(links.add(tube("a"), listen(first)));
+  await Bun.sleep(90);
+  const rest = [kind(links.add(tube("a"), listen(second)))];
+  await Bun.sleep(60);
+  rest.push(kind(links.add(tube("a"), listen(third))));
+  await Promise.all([end, ...rest]);
+  expect(first).toEqual(["queue", "look", "slow", "long Кино", "prep Кино"]);
+  expect(second).toEqual(["long Кино", "prep Кино"]);
+  expect(third).toEqual(["long Кино", "prep Кино"]);
 });
 
 // Домашний компьютер целиком: настоящий сервер, настоящий HTTP и ffmpeg, подделан только yt-dlp.

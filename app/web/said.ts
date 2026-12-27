@@ -100,7 +100,7 @@ complicated: компликейтед
 conversation: конверсейшн
 countdown: каунтдаун
 counting: каунтинг
-crazy: крейзи крэйзи
+crazy: крейзи крэйзи крэзи
 cream: крем
 culture: калчер культур
 cure: кьюр кюр
@@ -132,6 +132,7 @@ dreams: дримс
 driving: драйвинг
 dschinghis: чингисхан чингиз чингис
 duck: дак
+duran: дюран
 eagles: иглз иглс
 earth: эрт эрс ёрс
 elvis: элвис
@@ -211,7 +212,7 @@ i: ай
 idiot: идиот
 idol: айдол
 im: айм
-imagine: имэджин имейджин
+imagine: имэджин имейджин имаджин
 immigrant: иммигрант
 international: интернешнл интернэшнл
 iowa: айова
@@ -300,7 +301,7 @@ new: нью
 next: некст
 neyo: ни йо нийо
 night: найт
-nothing: насинг
+nothing: насинг нафинг
 now: нау
 numb: намб
 of: оф
@@ -469,7 +470,7 @@ west: вест
 wham: уэм вэм вам
 what: вот уот
 white: уайт вайт
-whitney: уитни
+whitney: уитни витни
 who: ху
 wicked: викед
 wilde: уайлд вайлд

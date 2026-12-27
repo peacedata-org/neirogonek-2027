@@ -31,6 +31,12 @@ function seeded(seed: number) {
   return () => (x = (x * 48271) % 2147483647) / 2147483647;
 }
 const start = (saved = {}) => new Show(SONGS, TILES, saved, seeded(1));
+/** Тот же вечер после перезапуска. gone: клипы, которых больше нет */
+const reopen = (s: Show, gone: string[] = [], owners = s.owners) => {
+  const saved = JSON.parse(JSON.stringify({ ...s.s, pos: 50, dur: 200 })) as typeof s.s;
+  const songs = SONGS.filter((x) => !gone.includes(x.id));
+  return new Show(songs, TILES, saved, seeded(1), undefined, { ...owners });
+};
 const complete = (s: Show) => new Set(s.s.order).size === 60 && s.s.order.length === 60;
 
 describe("порядок", () => {
@@ -224,9 +230,9 @@ describe("музыка", () => {
       s.do({ a: "later", x: d });
       expect([s.ordersOf("Аня"), s.ordersOf("Боря")]).toEqual([[], [b]]);
       s.do({ a: "playNow", x: b });
-      expect([s.cur.id, s.ordersOf("Боря"), s.s.owners]).toEqual([b, [], { [b]: "Боря" }]);
+      expect([s.cur.id, s.ordersOf("Боря"), s.owners]).toEqual([b, [], { [b]: "Боря" }]);
       s.do({ a: "next" });
-      expect(s.s.owners).toEqual({});
+      expect(s.owners).toEqual({});
       expect(complete(s)).toBe(true);
     });
     it("клип по ссылке тоже чей-то", () => {
@@ -237,18 +243,35 @@ describe("музыка", () => {
     });
     it("хозяин и очередь переживают перезапуск, старые вечера открываются", () => {
       const { s, ids } = four();
-      const saved = JSON.parse(JSON.stringify(s.s)) as typeof s.s;
-      expect(start(saved).ordersOf("Аня")).toEqual([ids[0], ids[2]]);
-      const { owners: _, ...old } = saved;
-      const before = start(old);
-      expect([queue(before), before.ordersOf("Аня"), before.s.owners]).toEqual([ids, [], {}]);
+      const same = reopen(s);
+      expect([queue(same), same.ordersOf("Аня"), same.s.pos]).toEqual([ids, [ids[0], ids[2]], 50]);
+      const before = reopen(s, [], {});
+      expect([queue(before), before.ordersOf("Аня"), before.owners]).toEqual([ids, [], {}]);
+      // Всё из `s` рассылается гостям: кодов там быть не должно
+      expect(JSON.stringify(s.s)).not.toMatch(/Аня|Боря/);
       // Заказанный клип исчез: заказов меньше, чужая песня заказом не притворяется
-      const fewer = new Show(
-        SONGS.filter((x) => x.id !== ids[1]),
-        TILES,
-        saved,
-      );
+      const fewer = reopen(s, [ids[1]]);
       expect([queue(fewer), fewer.ordersOf("Боря")]).toEqual([[ids[0], ids[2], ids[3]], [ids[3]]]);
+    });
+
+    it("клип, который играл, исчез: остальные заказы и хозяева на месте", () => {
+      const { s, ids } = four();
+      const [a, b, c, d] = ids;
+      s.do({ a: "next" });
+      // Пропала текущая: вступает следующий заказ, как после «Дальше»
+      const one = reopen(s, [a]);
+      expect([one.cur.id, one.s.pos, queue(one)]).toEqual([b, 0, [c, d]]);
+      expect([one.ordersOf("Аня"), one.ordersOf("Боря")]).toEqual([[c], [d]]);
+      one.do({ a: "prev" });
+      expect([queue(one), one.ordersOf("Боря")]).toEqual([
+        [b, c, d],
+        [b, d],
+      ]);
+      const two = reopen(s, [a, b, d]);
+      expect([two.cur.id, queue(two), two.ordersOf("Аня")]).toEqual([c, [], []]);
+      const none = reopen(s, [a, b, c, d]);
+      expect([queue(none), none.owners]).toEqual([[], {}]);
+      expect(none.cur.id).toBe(s.s.order[5]!);
     });
 
     it("«Вернуть» ставит отменённый на прежнее место и прежнему хозяину", () => {
@@ -319,6 +342,218 @@ describe("музыка", () => {
     });
   });
 
+  it("смахнули ещё раз или после отмены: «Вернуть» всё равно возвращает заказ хозяину", () => {
+    for (const first of ["later", "drop"]) {
+      const s = start();
+      const [x, y] = [s.s.order[30]!, s.s.order[35]!];
+      s.do({ a: "add", x }, "Аня");
+      s.do({ a: "add", x: y }, "Боря");
+      s.do({ a: "love", x });
+      s.do({ a: first, x });
+      s.do({ a: "later", x });
+      expect(s.s.loved).toEqual([]);
+      s.do({ a: "recall", x });
+      expect([s.view().up.slice(0, s.s.q), s.ordersOf("Аня"), s.s.loved]).toEqual([[x, y], [x], [x]]);
+    }
+    // Отменили давно, а смахнули сейчас: это уже не заказ, возвращаем туда, где она стояла
+    vi.useFakeTimers();
+    const s = start();
+    const x = s.s.order[30]!;
+    s.do({ a: "add", x }, "Аня");
+    s.do({ a: "drop", x });
+    vi.advanceTimersByTime(3600_000);
+    const was = [...s.s.order];
+    s.do({ a: "later", x });
+    s.do({ a: "recall", x });
+    expect([s.s.order, s.s.q]).toEqual([was, 0]);
+  });
+  it("заказов больше сорока: в очереди видны все", () => {
+    const s = start();
+    const ids = s.s.order.slice(1, 56);
+    for (const x of ids) s.do({ a: "add", x }, "Аня");
+    expect([s.s.q, s.view().up.slice(0, 55)]).toEqual([55, ids]);
+  });
+
+  describe("порядок в очереди меняют руками", () => {
+    /** Аня заказала a и c, Боря b и d. Дальше сами: e, f, g */
+    const evening = () => {
+      const s = start();
+      const ids = [30, 35, 40, 45].map((k) => s.s.order[k]!);
+      for (const [k, x] of ids.entries()) s.do({ a: "add", x }, k % 2 ? "Боря" : "Аня");
+      const [a, b, c, d, e, f, g] = s.view().up as [string, string, string, string, string, string, string];
+      const place = (x: string, after: string, who = "Вера") => s.do({ a: "place", x, after }, who);
+      const look = () => [s.view().up.slice(0, 7), s.s.q, ["Аня", "Боря", "Вера"].map(s.ordersOf)];
+      return { s, now: s.cur.id, a, b, c, d, e, f, g, place, look };
+    };
+
+    it("заказ среди заказов остаётся заказом того же гостя, кто бы его ни двигал", () => {
+      const { now, a, b, c, d, e, f, g, place, look } = evening();
+      expect(place(d, now)).toBe(true);
+      expect(look()).toEqual([[d, a, b, c, e, f, g], 4, [[a, c], [d, b], []]]);
+      place(a, c);
+      expect(look()).toEqual([[d, b, c, a, e, f, g], 4, [[c, a], [d, b], []]]);
+    });
+    it("заказ уехал в «Дальше сами»: он больше не заказ и ничей", () => {
+      const { s, a, b, c, d, e, f, g, place, look } = evening();
+      place(b, e);
+      expect(look()).toEqual([[a, c, d, e, b, f, g], 3, [[a, c], [d], []]]);
+      expect(s.do({ a: "recall", x: b })).toBe(false);
+      s.do({ a: "add", x: b }, "Вера");
+      expect(look()).toEqual([[a, c, d, b, e, f, g], 4, [[a, c], [d], [b]]]);
+    });
+    it("песня из «Дальше сами» перед заказом становится заказом того, кто её поставил", () => {
+      const { s, now, a, b, c, d, e, f, g, place, look } = evening();
+      place(f, a);
+      expect(look()).toEqual([[a, f, b, c, d, e, g], 5, [[a, c], [b, d], [f]]]);
+      place(g, now);
+      expect(look()).toEqual([
+        [g, a, f, b, c, d, e],
+        6,
+        [
+          [a, c],
+          [b, d],
+          [g, f],
+        ],
+      ]);
+      // Отменили: она снова сама по себе, там же, где была
+      const was = [...s.s.order];
+      const far = s.view().up[30]!;
+      place(far, a);
+      s.do({ a: "drop", x: far });
+      expect(s.s.order).toEqual(was);
+    });
+    it("за последним заказом и дальше остаётся в «Дальше сами»", () => {
+      const { a, b, c, d, e, f, g, place, look } = evening();
+      const owners = [[a, c], [b, d], []];
+      place(f, d);
+      expect(look()).toEqual([[a, b, c, d, f, e, g], 4, owners]);
+      place(f, g);
+      expect(look()).toEqual([[a, b, c, d, e, g, f], 4, owners]);
+      const s = start();
+      const [x, y, z] = s.view().up as [string, string, string];
+      s.do({ a: "place", x: z, after: s.cur.id }, "Вера");
+      expect([s.view().up.slice(0, 3), s.s.q, s.owners]).toEqual([[z, x, y], 0, {}]);
+    });
+    it("отложенная больше не отложена", () => {
+      const { s, a, e, place, look } = evening();
+      s.do({ a: "later", x: e });
+      expect(s.s.later).toEqual([e]);
+      place(e, a);
+      expect([s.s.later, look()[2]]).toEqual([[], [expect.anything(), expect.anything(), [e]]]);
+      expect(s.do({ a: "recall", x: e })).toBe(false);
+    });
+    it("ставить не за что или нечего: ничего не меняется", () => {
+      const { s, now, a, b, place } = evening();
+      s.do({ a: "next" });
+      const was = JSON.stringify(s.s);
+      expect(place(b, now), "та, за которой ставили, уже сыграла").toBe(false);
+      expect(place(a, b), "эта уже играет").toBe(false);
+      expect(place(now, b), "сыгранная").toBe(false);
+      expect(place(b, a), "и так здесь").toBe(false);
+      expect([place(b, b), place("нет такой", b), place(b, "нет такой")]).toEqual([false, false, false]);
+      for (const after of [undefined, 5, {}]) expect(s.do({ a: "place", x: b, after } as never)).toBe(false);
+      expect(JSON.stringify(s.s)).toBe(was);
+    });
+    it("«Вернуть» ставит отменённый заказ на место по новому порядку", () => {
+      const { s, now, a, b, c, d, place, look } = evening();
+      place(d, a); // a d b c
+      s.do({ a: "drop", x: b });
+      place(c, now); // c a d
+      s.do({ a: "recall", x: b });
+      expect([s.view().up.slice(0, 4), look()[2]]).toEqual([
+        [c, a, d, b],
+        [[c, a], [d, b], []],
+      ]);
+    });
+    it("песни кончаются и очередь пошла по кругу: двигаются и сыгранные", () => {
+      const { s, place } = evening();
+      while (s.s.i < 50) s.do({ a: "next" });
+      const [x, y, z] = [5, 15, 25].map((k) => s.view().up[k]!) as [string, string, string];
+      const up = s.view().up.filter((id) => id !== x);
+      place(x, z);
+      expect(s.view().up).toEqual([...up.slice(0, 25), x, ...up.slice(25)]);
+      place(z, y);
+      expect(s.view().up.slice(14, 17)).toEqual([y, z, up[15]]);
+      expect(complete(s)).toBe(true);
+    });
+
+    /** Что должно получиться, посчитано отдельно и по-простому: очередь это список, заказы это его начало */
+    it("случайные вечера: договор держится при любых командах", { timeout: 20_000 }, () => {
+      vi.useFakeTimers({ now: new Date("2026-12-31T18:00:00Z") });
+      const people = ["Аня", "Боря", "Вера"];
+      const tried: Record<string, number> = {};
+      for (let round = 0; round < 60; round++) {
+        const random = seeded(round * 7919 + 13);
+        const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
+        let s = new Show(SONGS, TILES, {}, seeded(round));
+        let gone = "";
+        const cycle = () => [...s.s.order.slice(s.s.i), ...s.s.order.slice(0, s.s.i)];
+        for (let step = 0; step < 120; step++) {
+          const who = pick(people);
+          const a = pick([
+            "place",
+            "place",
+            "place",
+            "add",
+            "add",
+            "drop",
+            "recall",
+            "later",
+            "love",
+            "prev",
+            "next",
+            "playNow",
+            "shuffle",
+            "restart",
+          ]);
+          const was = { line: cycle(), q: s.s.q, owners: { ...s.owners }, up: s.view().up };
+          const orders = was.line.slice(1, was.q + 1);
+          if (a === "restart") {
+            s = reopen(s);
+            expect([cycle(), s.s.q, s.owners]).toEqual([was.line, was.q, was.owners]);
+            continue;
+          }
+          const near = [...orders, ...was.up.slice(0, was.q + 4)];
+          const x = a === "recall" && gone ? gone : pick(random() < 0.8 ? near : was.line);
+          if (a === "drop" || a === "later") gone = x;
+          const after = pick(random() < 0.8 ? [was.line[0]!, ...near] : was.line);
+          const did = s.do({ a, x, after }, who);
+          const where = `вечер ${round}, шаг ${step}: ${a} ${x} после ${after}`;
+          if (did) tried[a] = (tried[a] ?? 0) + 1;
+          if (a === "place" && did) {
+            const line = was.line.filter((id) => id !== x);
+            const to = line.indexOf(after) + 1;
+            line.splice(to, 0, x);
+            const rest = orders.filter((id) => id !== x);
+            const ordered = orders.includes(x) ? to <= rest.length + 1 : to <= rest.length;
+            const owners = { ...was.owners };
+            if (!ordered) delete owners[x];
+            else if (!orders.includes(x)) owners[x] = who;
+            expect([cycle(), s.s.q, s.owners], where).toEqual([line, rest.length + (ordered ? 1 : 0), owners]);
+          } else if (a === "place" || !did)
+            expect([cycle(), s.s.q, s.owners], where).toEqual([was.line, was.q, was.owners]);
+          // Что бы ни нажали: песни на месте, хозяева только у заказов и у той, что играет
+          expect(complete(s), where).toBe(true);
+          const now = cycle().slice(0, s.s.q + 1);
+          expect(s.view().up.slice(0, s.s.q), where).toEqual(now.slice(1));
+          expect(
+            Object.keys(s.owners).filter((id) => !now.includes(id)),
+            where,
+          ).toEqual([]);
+          // Отменили и сразу передумали: очередь та же
+          if (step % 5 === 0 && s.s.q) {
+            const y = pick(cycle().slice(1, s.s.q + 1));
+            const before = [cycle().slice(0, s.s.q + 1), s.ordersOf(s.owners[y] ?? "")];
+            for (const a of ["drop", "recall"]) s.do({ a, x: y }, "Чужой");
+            expect([cycle().slice(0, s.s.q + 1), s.ordersOf(s.owners[y] ?? "")], where).toEqual(before);
+          }
+        }
+      }
+      for (const n of Object.values(tried)) expect(n).toBeGreaterThan(50);
+      expect(Object.keys(tried).length).toBe(10);
+    });
+  });
+
   describe("«Назад» заказы не сбрасывает", () => {
     /** Две песни сыграли, третья идёт, за ней заказы Ани и Бори */
     const evening = () => {
@@ -347,7 +582,7 @@ describe("музыка", () => {
       for (let i = 0; i < 3; i++) s.do({ a: "next" });
       const was = [...s.s.order];
       s.do({ a: "prev" });
-      expect([s.cur.id, s.s.q, s.s.order, s.s.owners]).toEqual([was[2], 0, was, {}]);
+      expect([s.cur.id, s.s.q, s.s.order, s.owners]).toEqual([was[2], 0, was, {}]);
     });
     it("несколько раз подряд, и через начало списка тоже", () => {
       const { s, first, second, now, a, b, c } = evening();
@@ -364,6 +599,14 @@ describe("музыка", () => {
       const { s, a, b, c } = evening();
       for (let i = 0; i < 130; i++) s.do({ a: "prev" });
       expect([s.s.q, complete(s)]).toEqual([59, true]);
+      // Очередь занята целиком, прошлой песни нет: начинаем эту сначала
+      s.report({ n: s.s.n, pos: 50, dur: 200 });
+      const { n } = s.s;
+      const [now, line] = [s.cur.id, queue(s)];
+      s.do({ a: "prev" });
+      expect([s.cur.id, queue(s), s.s.pos, s.s.n]).toEqual([now, line, 0, n + 1]);
+      s.do({ a: "next" });
+      expect([s.cur.id, queue(s)]).toEqual([line[0], line.slice(1)]);
       expect(s.s.order.filter((x) => [a, b, c].includes(x)).length).toBe(3);
     });
     it("прерванный заказ остаётся за своим хозяином, а доигравший нет", () => {
@@ -412,10 +655,10 @@ describe("музыка", () => {
     it("переживает перезапуск", () => {
       const { s, now, a, b, c } = evening();
       s.do({ a: "next" });
-      const again = start(JSON.parse(JSON.stringify(s.s)));
+      const again = reopen(s);
       again.do({ a: "prev" });
       expect([again.cur.id, queue(again), owned(again)]).toEqual([now, [a, c, b], [[a, c], [b]]]);
-      const later = start(JSON.parse(JSON.stringify(again.s)));
+      const later = reopen(again);
       expect([later.cur.id, queue(later), owned(later)]).toEqual([now, [a, c, b], [[a, c], [b]]]);
       later.do({ a: "next" });
       expect([later.cur.id, queue(later)]).toEqual([a, [c, b]]);

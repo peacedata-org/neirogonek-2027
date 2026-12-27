@@ -450,18 +450,22 @@ export class Links {
     }
     clearTimeout(job.leaving);
     job.listeners.add(listen);
+    // Пришёл позже остальных: что ролик длинный, ему тоже надо знать
+    if (job.long && job.stage !== "long") listen("long", job.title);
     listen(job.stage, job.title);
-    return gone ? Promise.race([job.done, this.left(id, job, listen, gone)]) : job.done;
-  }
-  private left(id: string, job: Job, listen: Report, gone: AbortSignal) {
-    return new Promise<never>((_, reject) =>
-      gone.addEventListener("abort", () => {
+    if (!gone) return job.done;
+    let left = () => {};
+    const leaving = new Promise<never>((_, reject) => {
+      left = () => {
         reject(gone.reason as Error);
         job.listeners.delete(listen);
         if (job.listeners.size || this.jobs.get(id) !== job) return;
         job.leaving = setTimeout(() => job.stop.abort(new Fail("other", "никто не ждёт")), this.times.grace);
-      }),
-    );
+      };
+    });
+    gone.addEventListener("abort", left);
+    // Комната помнит свой `gone` и после загрузки, а через него держала бы и все соседние
+    return Promise.race([job.done, leaving]).finally(() => gone.removeEventListener("abort", left));
   }
 
   /** Сколько клипов ждёт очереди вместе с тем, что качается */
@@ -514,6 +518,8 @@ export class Links {
     const over = () => {
       this.waiting--;
       this.jobs.delete(id);
+      clearTimeout(job.leaving);
+      listeners.clear();
     };
     job.done.then(over, over);
     return job;
@@ -570,6 +576,7 @@ export class Links {
           report(stage, title); // мест для длинных нет: бросит отказ
           clearTimeout(total);
           total = setTimeout(over, this.times.longTotal);
+          slow = false;
         }
         if (stage === "prep" || stage === "long") clearTimeout(patience);
         if (stage === "prep" || (!slow && stage !== "long")) report(stage, title);
