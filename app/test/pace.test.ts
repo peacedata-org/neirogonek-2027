@@ -39,7 +39,7 @@ test("экран впереди: встаём рядом сразу", () => {
 test("вечер открылся кино: пока длины нет, время стоит, а первое место ставим сразу", () => {
   let now = 0;
   const pace = new Pace(() => now);
-  pace.tell({ n: 1, seek: 0, pos: 0, going: false, still: true });
+  pace.tell({ n: 1, seek: 0, pos: 0, going: false });
   now += 15;
   expect(pace.get()).toBe(0);
   pace.tell({ n: 1, seek: 0, pos: 6.7, going: true });
@@ -47,15 +47,12 @@ test("вечер открылся кино: пока длины нет, врем
   now += 5;
   expect(pace.get()).toBeCloseTo(11.7);
 });
-test("долгая пауза в счёт не идёт: вперёд встаём сразу, назад сходимся", () => {
+test("долгая пауза в счёт не идёт: после неё с места в эфире", () => {
   const { go, tell } = start();
   tell({ going: false });
   go(60);
-  expect(tell({ going: true, pos: 106 })).toBeCloseTo(106);
-  tell({ going: false });
-  go(60);
-  expect(tell({ going: true, pos: 105 })).toBeCloseTo(106);
-  expect(go(5)).toBeCloseTo(110);
+  expect(tell({ going: true, pos: 101 })).toBeCloseTo(101);
+  expect(go(5)).toBeCloseTo(106);
 });
 test("разошлись сильно: верим экрану сразу", () => {
   const { go, tell } = start();
@@ -72,16 +69,16 @@ test("чужое нажатие приносит место песни на се
 test("клип встал: место экрана ставим сразу, даже если оно позади", () => {
   const { go, tell } = start();
   go(7);
-  expect(tell({ pos: 105, going: false, still: true })).toBeCloseTo(105);
+  expect(tell({ pos: 105, going: false })).toBeCloseTo(105);
   expect(go(30)).toBeCloseTo(105);
-  expect(tell({ going: true, still: false })).toBeCloseTo(105);
+  expect(tell({ going: true })).toBeCloseTo(105);
   expect(go(1)).toBeCloseTo(106);
 });
 test("перемотали, а клип у экрана встал: ждём там же, где он", () => {
   const { pace, go, tell } = start();
   pace.set(150);
   go(3);
-  tell({ seek: 1, pos: 150, going: false, still: true });
+  tell({ seek: 1, pos: 150, going: false });
   pace.free();
   expect(pace.get()).toBeCloseTo(150);
   expect(go(3)).toBeCloseTo(150);
@@ -92,18 +89,29 @@ test("новостей нет: считаем восемь секунд и вс�
   expect(tell({})).toBeCloseTo(108);
   expect(tell({ pos: 120 })).toBeCloseTo(120);
 });
-test("экран на паузе: стоим и мы, потом с того же места", () => {
+test("песня стоит: ровно то место, что в эфире, и потом с него же", () => {
   const { go, tell } = start();
   go(5);
-  expect(tell({ pos: 103.5, going: false })).toBeCloseTo(105);
-  expect(go(30)).toBeCloseTo(105);
+  expect(tell({ pos: 103.5, going: false })).toBeCloseTo(103.5);
+  expect(tell({ pos: 102 })).toBeCloseTo(102);
+  expect(go(30)).toBeCloseTo(102);
   tell({ going: true });
-  expect(go(1)).toBeCloseTo(106);
+  expect(go(1)).toBeCloseTo(103);
+});
+test("на паузе вторая перемотка не дошла: показываем первую", () => {
+  const { pace, tell } = start(50);
+  tell({ going: false });
+  pace.set(65);
+  pace.set(70);
+  tell({ seek: 1, pos: 65 });
+  expect(pace.get()).toBeCloseTo(70);
+  pace.free();
+  expect(pace.get()).toBeCloseTo(65);
 });
 test("пауза и снова: стоявшие секунды не считаем", () => {
   const { go, tell } = start();
   go(2);
-  tell({ going: false });
+  tell({ going: false, pos: 102 });
   go(60);
   tell({ going: true });
   expect(go(1)).toBeCloseTo(103);

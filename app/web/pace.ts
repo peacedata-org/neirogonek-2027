@@ -10,9 +10,9 @@ const ROAD = 8;
 /** Новостей нет: сами считаем не дольше. Экран отчитывается раз в пять секунд */
 const ALONE = 8;
 
-/** Что известно о песне. n: какая, seek: сколько раз перематывали, going: время должно идти.
- *  still: клип у экрана стоит или ещё не открылся. Эфир узнаёт об этом через пару секунд и возвращает время туда, где экран */
-export type News = { n: number; seek: number; pos: number; going: boolean; still?: boolean };
+/** Что известно о песне. n: какая, seek: сколько раз перематывали. going: время идёт. Стоит (пауза, клип ждёт сеть или ещё не
+ *  открылся): показываем ровно то место, что в эфире */
+export type News = { n: number; seek: number; pos: number; going: boolean };
 
 export class Pace {
   private was: News = { n: -1, seek: 0, pos: 0, going: false };
@@ -53,8 +53,8 @@ export class Pace {
     this.own = false;
     this.was = { ...x };
     const fresh = x.n !== was.n || x.seek !== was.seek;
-    if (fresh || x.still || (was.still && x.pos !== was.pos)) return this.put(x.pos);
-    if (x.pos === was.pos) return x.going === was.going ? undefined : this.put(ours);
+    if (fresh || !x.going || !was.going) return this.put(x.pos);
+    if (x.pos === was.pos) return;
     // Ещё сходимся с прошлым отчётом, а новый с ним заодно: это не новое расхождение
     const near = Math.min(ours - x.pos, Math.abs(due - x.pos)) < NEAR;
     this.put(x.pos, near ? Math.max(0, ours - x.pos) : 0);
@@ -69,13 +69,11 @@ export class Pace {
   free() {
     if (!this.own) return;
     this.own = false;
-    const { late, was } = this;
+    const { late } = this;
     if (!late) return;
     const pos = late.pos + (late.going ? this.now() - late.at : 0);
     const off = this.get() - pos;
     this.was = { ...late };
-    // Не дошла: возвращаемся туда, где экран
-    const reached = late.seek !== was.seek && !late.still;
-    this.put(pos, reached && off > 0 && off < ROAD ? off : 0);
+    this.put(pos, late.going && off > 0 && off < ROAD ? off : 0);
   }
 }

@@ -29,8 +29,8 @@ const START = {
 } as unknown as View;
 const with_ = (v: View, more: object) => ({ ...v, ...more }) as View;
 
-/** Пульт на связи. old: сервер прежней версии, «did» не шлёт */
-function phone(old = false) {
+/** Пульт на связи */
+function phone() {
   let view = START;
   let missed = 0;
   let alive = true;
@@ -38,9 +38,8 @@ function phone(old = false) {
   const posted: { m: Command; id: number }[] = [];
   const presses = mountPresses({
     post(m: ToServer) {
-      const { do: c, id = -1 } = m as { do: Command; id?: number };
-      if (id > 0) posted.push({ m: c, id });
-      else if (!old) presses.did(id); // проверка связи, не нажатие
+      const { do: c, id } = m as { do: Command; id: number };
+      posted.push({ m: c, id });
       return true;
     },
     heard: () => (alive ? Date.now() : since),
@@ -67,7 +66,6 @@ function phone(old = false) {
     /** Что ушло с прошлого раза */
     take: () => posted.splice(0).map(({ m }) => (m.x === undefined ? m.a : `${m.a} ${m.x}`)),
     waits: presses.waits,
-    downgrade: () => (old = true),
     missed: () => missed,
   };
 }
@@ -156,27 +154,14 @@ test("первая команда потерялась: говорим и о н�
   wait(5000);
   expect([p.waits("menu"), p.missed()]).toEqual([false, 1]);
 });
-test("прежний сервер: кнопка отпускает сама и о потере не врёт", () => {
-  const p = phone(true);
-  p.press("menu");
-  p.state({ vol: 30 });
-  wait(7000);
-  expect([p.waits("menu"), p.missed()]).toEqual([false, 0]);
-  p.press("menu");
-  wait(2600);
-  expect([p.waits("menu"), p.missed()]).toEqual([false, 0]);
-});
-test("сервер откатили на прежний: кнопка не ждёт ответа, которого не будет", () => {
+test("ответ идёт дольше пяти секунд: пропуск всё равно замечаем и повторяем", () => {
   const p = phone();
-  p.press("menu");
-  p.did(0);
-  expect(p.waits("menu")).toBe(false);
+  p.press("next", undefined, { n: 1 });
+  wait(5900);
+  expect(p.waits("next")).toBe(true);
   p.cut();
-  p.downgrade();
   p.back();
-  p.press("menu");
-  wait(7500);
-  expect([p.waits("menu"), p.missed()]).toEqual([false, 0]);
+  expect(p.take()).toEqual(["next", "next"]);
 });
 test("в игре сменилась фоновая песня: нажатие без связи всё равно уходит", () => {
   const game = { phase: "question", step: 1, score: [0, 0] };
@@ -206,23 +191,73 @@ test("заказали, отменили и заказали снова: ухо�
   expect(p.press("add", "d")).toBe(false);
   expect(p.take()).toEqual(["add d", "drop d", "add d"]);
 });
-test("порядок держим и в повторах: последнее слово за последним нажатием", () => {
-  // Обе дошли: «Без звука» отменила громкость, и по эфиру кажется, что оно пропало
+test("«Заказать» и сразу «Сейчас», а песню уже пролистнули: в очередь её не возвращаем", () => {
+  for (const [a, more] of [
+    ["playNow", { n: 1 }],
+    ["next", { n: 1 }],
+    ["drop", {}],
+    ["later", {}],
+  ] as const) {
+    const p = phone();
+    p.press("add", "d");
+    wait(700);
+    p.press(a, a === "next" ? undefined : "d", more);
+    p.take();
+    p.cut();
+    p.back(a === "drop" || a === "later" ? {} : { n: 3, song: { id: "c", moved: 0 } });
+    expect(p.take()).toEqual([]);
+  }
+});
+test("громкость и «Без звука»: после обрыва выходит то, что просили последним", () => {
+  const both = (first: [string, number], second: [string, number], more: object) => {
+    const p = phone();
+    p.press(...first);
+    p.press(...second);
+    p.take();
+    p.cut();
+    p.back(more);
+    return p.take();
+  };
+  expect(both(["mute", 1], ["vol", 5], { vol: 5 })).toEqual([]);
+  expect(both(["mute", 1], ["vol", 5], {})).toEqual(["vol 5"]);
+  expect(both(["vol", 5], ["mute", 1], { vol: 5, mute: true })).toEqual([]);
+  expect(both(["vol", 5], ["mute", 1], {})).toEqual(["vol 5", "mute 1"]);
+});
+test("перемотали 50 → 65 → 60, дошла только первая: повторяем вторую, на паузе и на ходу", () => {
+  for (const paused of [true, false]) {
+    const p = phone();
+    p.state({ paused });
+    p.press("seek", 65, { n: 1 });
+    p.press("seek", 60, { n: 1 });
+    p.take();
+    p.cut();
+    wait(5000);
+    p.back({ seek: 1, pos: paused ? 65 : 66 });
+    expect(p.take()).toEqual(["seek 60"]);
+  }
+});
+test("перематывали без связи, а она моргнула ещё раз: дошедшую не теряем", () => {
   const p = phone();
-  p.press("mute", 1);
-  p.press("vol", 5);
+  p.cut();
+  for (const x of [65, 80, 95]) p.press("seek", x, { n: 1 });
+  p.take();
+  p.back();
+  expect(p.take()).toEqual(["seek 95"]);
+  p.cut();
+  p.back({ seek: 1, pos: 95 });
+  expect([p.take(), p.missed()]).toEqual([[], 0]);
+});
+test("на первую перемотку ответили, вторая пропала: повторяем её", () => {
+  const p = phone();
+  p.press("seek", 65, { n: 1 });
+  p.press("seek", 60, { n: 1 });
+  p.state({ seek: 1, pos: 65 });
+  p.did(0);
   p.take();
   p.cut();
-  p.back({ vol: 5, mute: false });
-  expect(p.take()).toEqual(["mute 1", "vol 5"]);
-  // Заказали и передумали, а не дошло ни то, ни другое
-  const q = phone();
-  q.press("add", "d");
-  q.press("drop", "d");
-  q.take();
-  q.cut();
-  q.back();
-  expect(q.take()).toEqual(["add d", "drop d"]);
+  wait(5000);
+  p.back({ pos: 66 });
+  expect(p.take()).toEqual(["seek 60"]);
 });
 test("нажатие старше пятнадцати секунд не повторяем", () => {
   const p = phone();
