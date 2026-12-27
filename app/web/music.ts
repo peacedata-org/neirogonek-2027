@@ -7,8 +7,11 @@ import { moodArt, MOODS } from "./moods.ts";
 import { word } from "./plural.ts";
 import { linkOf, search, warm } from "./search.ts";
 
+/** at: какая кнопка ждёт ответа, null: никакая. still: без отдачи в палец. done: ответ пришёл или его уже не будет */
+type More = { after?: string; at?: Element | null; still?: boolean; done?: () => void };
 type Tools = {
-  act: (a: string, x?: string | number) => void;
+  /** false: не ушло, кнопка ещё ждёт ответа на прошлое нажатие */
+  act: (a: string, x?: string | number, more?: More) => boolean;
   /** false: связи нет */
   post: (m: ToServer) => boolean;
   lost: () => void;
@@ -73,10 +76,25 @@ export function mountMusic({ act, post, lost }: Tools) {
   function guess(change: Partial<Queue>) {
     now = { ...now, ...change };
     clearTimeout(late);
-    late = setTimeout(() => {
-      if (S) trust(S);
-      draw();
-    }, 2500);
+    late = setTimeout(() => !flying && take(), 2500);
+    draw();
+  }
+  /** Сколько нажатий в пути. Пока ответа нет, верим себе: иначе на плохой связи песня то есть в очереди, то нет */
+  let flying = 0;
+  function send(a: string, id: string, more: More = {}) {
+    const done = () => {
+      if (!--flying) take();
+    };
+    if (!act(a, id, { ...more, done })) return false;
+    flying++;
+    return true;
+  }
+  /** Очередь снова та, что в эфире */
+  function take() {
+    if (!S) return;
+    const had = now.orders;
+    trust(S);
+    hear(S.asked ?? [], had);
     draw();
   }
   /** Место среди заказов. -1: не заказана */
@@ -94,17 +112,19 @@ export function mountMusic({ act, post, lost }: Tools) {
     if (id === S?.song.id) say(`${called(id)} уже играет`);
     else if (spot(id) >= 0) turn(id);
   }
-  const right = (id: string) => act("playNow", id);
-  const back = (id: string) => () => (spot(id) < 0 ? act("recall", id) : turn(id));
+  /** Кнопка на полоске уходит сразу, поэтому ждёт ответа строка песни */
+  const at = (id: string) => rows.get(id)?.box.firstElementChild ?? null;
+  const right = (id: string) => void act("playNow", id, { at: at(id) });
+  const back = (id: string) => () => (spot(id) < 0 ? void act("recall", id, { at: at(id) }) : turn(id));
 
   function order(id: string) {
-    act("add", id);
+    if (!send("add", id)) return;
     const rest = now.up.filter((x) => x !== id);
     guess({ up: [...rest.slice(0, now.q), id, ...rest.slice(now.q)], q: now.q + 1, orders: [...now.orders, id] });
     turn(id);
   }
   function cancel(id: string) {
-    act("drop", id);
+    if (!send("drop", id)) return;
     guess({ up: now.up.filter((x) => x !== id), q: now.q - 1, orders: now.orders.filter((x) => x !== id) });
     say(`${called(id)} больше не в очереди`, "Вернуть", back(id));
   }
@@ -127,7 +147,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     const next = put(id, after);
     if (!next) return draw();
     const was = spot(id);
-    if (!post({ do: { a: "place", x: id, after } })) lost();
+    if (!send("place", id, { after, at: null, still: true })) return draw();
     guess(next);
     // Сервер не согласился: песня снова среди заказов, и говорить не о чем
     if (was >= 0 && spot(id) < 0) say(() => (spot(id) < 0 ? `${called(id)} больше не заказ` : ""));
@@ -152,7 +172,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   function love(id: string) {
     const on = now.loved.includes(id);
     const was = S;
-    act("love", id);
+    if (!send("love", id)) return;
     guess({ loved: on ? now.loved.filter((x) => x !== id) : [...now.loved, id] });
     if (on) return hush();
     if (id === S?.song.id || spot(id) >= 0) return tell(id);
@@ -333,7 +353,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     main.ariaLabel = `${song.title}, ${main.lastElementChild!.textContent}`;
     // На заказе сердечко ничего не меняет, поэтому в «Очереди» на его месте ручка
     const grip = up && k >= 0;
-    like.className = grip ? "grip" : "heart";
+    like.classList.toggle("grip", grip);
+    like.classList.toggle("heart", !grip);
     like.querySelector("path")!.setAttribute("d", grip ? GRIP : HEART);
     like.ariaLabel = `${grip ? "Передвинуть стрелками вверх и вниз" : loved ? "Убрать сердечко" : "Сыграть пораньше"}: ${song.title}`;
     like.ariaPressed = grip ? null : String(loved);
@@ -346,12 +367,12 @@ export function mountMusic({ act, post, lost }: Tools) {
   function deed(id: string | undefined, at: Element): Deed {
     const b = at.closest("button");
     if (!id || !b) return "";
-    if (b.className === "grip") return "grip";
-    if (b.className === "heart") return now.loved.includes(id) ? "unlove" : "love";
+    if (b.matches(".grip")) return "grip";
+    if (b.matches(".heart")) return now.loved.includes(id) ? "unlove" : "love";
     if (id === S?.song.id) return "tell";
     if (spot(id) < 0) return "add";
     // В «Очереди» убирает крестик, в остальных списках второе нажатие снимает свой заказ
-    return (shown() === "up" ? b.className === "side" : now.orders.includes(id)) ? "drop" : "tell";
+    return (shown() === "up" ? b.matches(".side") : now.orders.includes(id)) ? "drop" : "tell";
   }
 
   /** Нажали на кнопку at. was: какой она была, когда на неё лёг палец */
@@ -509,7 +530,7 @@ export function mountMusic({ act, post, lost }: Tools) {
 
   const heads = { asked: make("div", "head"), rest: make("div", "head") };
   heads.asked.append(make("h3", "", "Заказали"));
-  const mix = button("Перемешать то, что дальше", () => act("shuffle"));
+  const mix = button("Перемешать то, что дальше", () => void act("shuffle"));
   mix.id = "mix";
   mix.textContent = "Перемешать";
   heads.rest.append(make("h3", "", "Дальше сами"), mix);
@@ -747,7 +768,7 @@ export function mountMusic({ act, post, lost }: Tools) {
       release(); // палец увёл строку, а не нажал на неё
       if (!gone) return draw();
       const id = idOf(row);
-      act("later", id);
+      send("later", id, { at: null });
       say(`${called(id)} теперь в конце очереди`, "Вернуть", back(id));
       // Строка ещё пригодится: убираем её из списка и возвращаем на место, а не оставляем за краем
       void gone.finished.then(() => {
@@ -779,13 +800,13 @@ export function mountMusic({ act, post, lost }: Tools) {
       setTimeout(warm, 0, sorted);
     },
     show(p: View, gone: boolean) {
+      const same = S?.n === p.n;
       S = p;
       noTv = gone;
-      const had = now.orders;
-      trust(p);
-      hear(p.asked ?? [], had);
-      draw();
+      if (flying && same) draw();
+      else take();
     },
+    say,
     /** «Назад» на телефоне: закрывает поиск */
     leave,
     /** Вкладку пульта открыли: список там же, где его оставили */
