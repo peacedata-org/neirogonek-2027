@@ -1335,7 +1335,8 @@ function drawGame(g: Game | null) {
     !!g.cue ||
       (g.name === "who" && g.phase === "answer" && !!g.answer && say.includes(g.answer)) ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
-      (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
+      // В реплике переносов строк нет, а в карточке с вариантами есть
+      (!!say && !end && (say.endsWith(g.text.replace(/\s+/g, " ")) || (!!g.note && say.endsWith(g.note)))),
   );
 }
 

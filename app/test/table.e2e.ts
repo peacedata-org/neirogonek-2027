@@ -98,6 +98,17 @@ try {
       await remote.click("#open");
     }
     await card(id, "ask");
+    if (["frame", "world", "fib", "potter"].includes(id)) {
+      // Аркадий читает то, что и так на экране: подпись закрыла бы варианты.
+      // Ждём, пока в ней будет сам вопрос, а не конец правил. Прячет её display, прозрачность остаётся прежней
+      await tv.waitForFunction(() => {
+        const flat = (key: string) => document.querySelector(key)!.textContent!.replace(/\s+/g, " ").trim();
+        const sub = flat("#sub");
+        return !!document.querySelector("#tv.talk") && !!sub && flat("#ask").startsWith(sub);
+      });
+      if (await tv.locator("#sub").isVisible()) errors.push(id + " подпись повторяет вопрос");
+      await tv.screenshot({ path: shots + "/" + id + "-talk.jpg" });
+    }
     if (id === "frame") {
       await remote.screenshot({ path: shots + "/frame-phone.jpg" });
       assert.match(await tv.innerText("#ask"), /\?\n1\. /);

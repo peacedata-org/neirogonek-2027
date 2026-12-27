@@ -52,7 +52,7 @@ const world = deck("world", "Мировой огонёк", [
 const percent = deck(
   "percent",
   "Угадай процент",
-  surveys.map(([question, value, year]): Card => [question, value + "%", "Pew Research Center, " + year]),
+  surveys.map(([question, value, year]): Card => [question, value + "%", "Опрос в США, Pew Research Center, " + year]),
 );
 const fib = deck("fib", "Где тут чушь?", [
   [

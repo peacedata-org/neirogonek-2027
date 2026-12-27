@@ -121,7 +121,7 @@ describe("Игры за столом", () => {
           if (name === "percent") {
             expect(q.text).not.toMatch(/США|20\d\d|Pew/);
             expect(q.answer).toMatch(/^(100|[1-9]?\d)%$/);
-            expect(q.note).toMatch(/^Pew Research Center, 20\d\d$/);
+            expect(q.note).toMatch(/^Опрос в США, Pew Research Center, 20\d\d$/);
           }
         }
       }
@@ -169,7 +169,7 @@ describe("Игры за столом", () => {
         }
         if (t.game === "percent") {
           expect(q.text).not.toMatch(/США|20\d\d|Pew/);
-          expect(q.note).toMatch(/^Pew Research Center, 20\d\d$/);
+          expect(q.note).toMatch(/^Опрос в США, Pew Research Center, 20\d\d$/);
         }
         if (t.game === "who") {
           expect(view().cue).toBeUndefined();
@@ -221,6 +221,10 @@ describe("Игры за столом", () => {
     expect(TILES[s.s.sel]?.game).toBe("who");
     expect(s.do({ a: "left" })).toBe(true);
     expect(TILES[s.s.sel]?.game).toBe("minority");
+  });
+  it("про опросы в США сказано ещё в правилах", () => {
+    expect(RULES.percent.say).toContain("США");
+    expect(RULES.percent.text).toContain("США");
   });
   it("пятый палец открывает звание досрочно", () => {
     const s = make();
