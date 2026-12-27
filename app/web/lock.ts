@@ -36,12 +36,22 @@ function describe(p: View | null, busy: string): Card {
     const artist =
       g.phase === "rules"
         ? "Аркадий объясняет правила"
-        : g.phase === "end"
-          ? `Итоги: ${score}`
-          : `Вопрос ${g.step + 1} из ${g.total}, ${score}`;
+        : g.casual
+          ? g.phase === "end"
+            ? g.text
+            : `Раунд ${g.step + 1} из ${g.total}`
+          : g.phase === "end"
+            ? `Итоги: ${score}`
+            : `Вопрос ${g.step + 1} из ${g.total}, ${score}`;
     const title = TILES.find((t) => t.game === g.name)?.name ?? "Вопросы от своих";
     // На паузе ответ вслепую не открываем: сначала продолжаем
-    return { ...PLAIN, title, artist, cover: g.name, next: p.paused ? "play" : "ok" };
+    return {
+      ...PLAIN,
+      title,
+      artist,
+      cover: g.name,
+      next: p.paused ? "play" : g.name === "who" && g.phase === "ask" ? "" : "ok",
+    };
   }
   const s = p.mode === "story" ? p.story : null;
   if (s) {

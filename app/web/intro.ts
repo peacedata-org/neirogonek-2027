@@ -28,6 +28,7 @@ const SALAD = `<path d="M-64-44q2-22 24-28 12-20 38-16 30-8 42 14 22 6 24 30z" f
 const FUR = `<path d="M-52-32q-26 0-42 13 14 14 42 11zM52-26l16 1 24-15q-8 17 0 32l-24-9-16 1z" fill="#8fb8e6"/><circle cx="-73" cy="-21" r="4" fill="#0a2a63"/><path d="M-64-12q0-10 3-19H61q3 9 3 19z" fill="#ffe08a"/><path d="M-63-21q1-6 3.500-12h119q2.500 6 3.500 12z" fill="#ff9d5c"/><path d="M-61-30q10-50 61-50t61 50z" fill="#b8265e"/><path d="M-46-44q7.700-9 15.400 0t15.400 0 15.400 0 15.400 0 15.400 0 15.400 0M-31-61q7.700-9 15.400 0t15.400 0 15.400 0 15.400 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M-90-13H90q-9 13-32 13H-58q-23 0-32-13z" fill="#dff1ff"/>`;
 
 /** Стол перед игрой: телевизор с заставкой, по сторонам блюда команд. Рисуется один раз и стоит */
-export function intro({ name, teams: [left, right] }: Game): string {
+export function intro({ name, casual, teams: [left, right] }: Game): string {
+  if (casual) return `<svg viewBox="0 0 200 94" preserveAspectRatio="xMidYMin meet">${art(name)}</svg>`;
   return `<svg viewBox="0 0 625 145" aria-hidden="true"><path d="M250 108l-13 14M340 108l13 14" stroke="#8a4b22" stroke-width="9" stroke-linecap="round"/><path fill="#fff3d9" d="M0 122h625v23H0z"/><path d="M0 122h625v14q-31.250 18-62.500 0${"t-62.500 0".repeat(9)}z" fill="#d8283c"/><rect x="201" y="0" width="188" height="112" rx="13" fill="#8a4b22"/><svg x="211" y="10" width="168" height="92" viewBox="10 0 180 98.500" preserveAspectRatio="xMidYMin slice">${art(name)}</svg><g transform="translate(103 130) scale(1.100)">${SALAD}</g><g transform="translate(496 130) scale(.96)">${FUR}</g></svg><p>Кто слева, тот<b>${left}</b></p><p>Кто справа, тот<b>${right}</b></p>`;
 }

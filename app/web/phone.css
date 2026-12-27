@@ -223,6 +223,10 @@ html.pinned {
   border-radius: 22px;
   background: var(--card);
 }
+#read h2,
+#read p {
+  white-space: pre-line;
+}
 #read h2 {
   font-size: 21px;
   line-height: 1.28;

@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
-import { PANEL, TILES } from "../tiles.ts";
+import { MENU_PAGES, menuPage, PANEL, TILES } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
@@ -768,7 +768,7 @@ function say(p: View) {
   if (opening) return void (entrance = start);
   talking = setTimeout(
     start,
-    ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
+    ident ? IDENT + 300 : arriving ? MOVE + 250 : p.game?.cue ? 0 : 450, // здоровается сразу после заставки
   );
 }
 
@@ -997,19 +997,39 @@ function drawLink(next: string) {
   for (const e of all(".qr")) e.innerHTML = svg;
 }
 
-for (const t of TILES) {
-  const e = document.createElement("div");
-  e.className = "tile";
-  const n = $("tiles").children.length;
-  const { art } = CHANNELS[n]!;
-  e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
-  // На телевизорах с курсором ОК это щелчок
-  e.onclick = (x) => {
-    x.stopPropagation();
-    unblock();
-    act("tile", n);
-  };
-  $("tiles").append(e);
+$("menuPage").onclick = (e) => {
+  e.stopPropagation();
+  unblock();
+  act("menuPage");
+};
+// На слабом телевизоре держим в DOM только девять рисунков текущей страницы.
+let firstTile = -1;
+function drawTiles(sel: number) {
+  const page = menuPage(sel);
+  const first = MENU_PAGES[page]!;
+  const root = $("tiles");
+  if (first !== firstTile) {
+    firstTile = first;
+    write($("menuPage"), ["Ещё игры ↓ · 1/3", "Без счёта ↓ · 2/3", "↑ В начало · 3/3"][page]!);
+    root.classList.toggle("short", page > 0);
+    root.textContent = "";
+    for (let n = first; n < (MENU_PAGES[page + 1] ?? TILES.length); n++) {
+      const t = TILES[n]!;
+      const e = document.createElement("div");
+      e.className = "tile";
+
+      const { art } = CHANNELS[n]!;
+      e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
+      // На телевизорах с курсором ОК это щелчок
+      e.onclick = (x) => {
+        x.stopPropagation();
+        unblock();
+        act("tile", n);
+      };
+      root.append(e);
+    }
+  }
+  [...root.children].forEach((e, i) => e.classList.toggle("on", first + i === sel));
 }
 
 /** Полночь: игра, меню и передача прячутся, но остаются на своих местах. */
@@ -1176,12 +1196,13 @@ function show(p: View) {
     const note = tile.action === "orders" ? "Откройте на пульте «Музыка» и выберите песню" : "Ещё репетируем";
     $("card").innerHTML = `${icon(tile.icon)}<span>${tile.name}</span><small>${note}</small>`;
   }
-  [...$("tiles").children].forEach((e, i) => e.classList.toggle("on", i === p.sel));
+  if (!old || old.sel !== p.sel) drawTiles(p.sel);
 
   // Аркадий смотрит на выбранную плитку
   const menu = p.mode === "menu";
-  tv.style.setProperty("--px", menu ? `${(p.sel % 3) - 7}px` : "0px");
-  tv.style.setProperty("--py", menu ? `${(Math.floor(p.sel / 3) - 1) * 4}px` : "0px");
+  const place = p.sel - MENU_PAGES[menuPage(p.sel)]!;
+  tv.style.setProperty("--px", menu ? `${(place % 3) - 7}px` : "0px");
+  tv.style.setProperty("--py", menu ? `${(Math.floor(place / 3) - 1) * 4}px` : "0px");
   if (menu && old && old.sel !== p.sel) {
     tv.classList.add("hey");
     setTimeout(() => tv.classList.remove("hey"), 350);
@@ -1219,7 +1240,7 @@ function cheer(was: Game, g: Game) {
           ? null
           : g.phase;
   // Последний вопрос сразу ведёт к итогам: победный марш важнее
-  if (kind) effect(kind, master() * 1.4);
+  if (kind) effect(kind === "pose" ? "ask" : kind, master() * 1.4);
 }
 
 function drawGame(g: Game | null) {
@@ -1237,8 +1258,19 @@ function drawGame(g: Game | null) {
   // Ребус под клип не ужимаем: из одних значков, с дивана мелкие не разобрать
   const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
+  box.classList.toggle("casual", !!g.casual);
+  box.classList.toggle("potter", g.name === "potter" && g.phase !== "rules" && !end);
+  box.classList.toggle("choices", !!g.picture && (g.name === "frame" || g.name === "potter"));
+  box.classList.toggle("globe", g.name === "world" && !!g.picture);
+  box.classList.toggle("counting", g.cue?.length === 1);
+  box.classList.toggle("signal", !!g.cue && g.cue.length > 1);
+  box.classList.toggle("options", !end && g.phase !== "rules" && g.text.includes("\n"));
+  write($("topic"), g.topic ?? "");
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
-  write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
+  write(
+    box.querySelector("header span")!,
+    g.casual ? (end ? "" : `${g.step + 1} / ${g.total}`) : `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`,
+  );
   // Заставка рубрики с эмблемой
   const top = $("emblem");
   const emblem = g.phase === "title" ? EMBLEMS[g.kind] || "" : "";
@@ -1255,17 +1287,20 @@ function drawGame(g: Game | null) {
   }
   // В правилах две строки: что угадываем и за что очко
   const [text, point] = start ? g.text.split("\n") : [g.text];
-  write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
-  write($("ans"), point ?? g.answer ?? "");
+  write($("ask"), end && !g.casual ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
+  write($("ans"), point ?? g.cue ?? g.answer ?? "");
   write($("note"), g.note ?? "");
   // Подсказываем те кнопки, что сейчас в руках: на телефоне они называются по-своему
   const phone = !!S && S.remotes > 0;
   const place = `Вопрос ${g.step + 1} из ${g.total}`;
+  const finish = g.name === "fingers" && g.step >= 4 ? "   ▲ Пять пальцев!" : "";
+  const turn = g.name === "percent" ? `${g.step + 1}/${g.total} · Сначала ${g.teams[g.step % 2]}` : place;
   const hint = {
+    pose: "",
     rules: phone
       ? "На телефоне: «Мы готовы» или «Повторить правила»"
       : "ОК: мы готовы   ◀ повторить правила   Назад: меню",
-    ask: `${place}. ${phone ? "На телефоне: «Показать ответ»" : "ОК: показать ответ"}`,
+    ask: `${turn}. ${phone ? "На телефоне: «Показать ответ»" : "ОК: показать ответ"}`,
     answer: phone
       ? "Какая команда угадала? Отметьте на телефоне"
       : `Какая команда угадала?  ◀ ${g.teams[0]}   ▶ ${g.teams[1]}   ▲ все   ОК: никто`,
@@ -1273,13 +1308,28 @@ function drawGame(g: Game | null) {
     react: phone ? "На телефоне: «Дальше»" : "ОК: дальше",
     end: phone ? "" : "ОК: дальше, к песне",
   };
-  write(box.querySelector("footer")!, hint[g.phase]);
+  const casual = g.casual && !start && !end;
+  write(
+    box.querySelector("footer")!,
+    g.name === "who" && g.phase === "ask"
+      ? g.cue
+        ? ""
+        : "Выберите гостя и дождитесь отсчёта"
+      : casual
+        ? phone
+          ? `На телефоне: «${g.nextLabel}»`
+          : `ОК: ${g.nextLabel}${finish}`
+        : hint[g.phase],
+  );
   // Вопрос уже на экране, субтитры его не повторяют
   const say = (S && S.say) || "";
   tv.classList.toggle(
     "shown",
-    (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
-      (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
+    !!g.cue ||
+      (g.name === "who" && g.phase === "answer" && !!g.answer && say.includes(g.answer)) ||
+      (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
+      // В реплике переносов строк нет, а в карточке с вариантами есть
+      (!!say && !end && (say.endsWith(g.text.replace(/\s+/g, " ")) || (!!g.note && say.endsWith(g.note)))),
   );
 }
 

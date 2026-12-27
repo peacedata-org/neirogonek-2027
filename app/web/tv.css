@@ -2118,3 +2118,149 @@ body {
   color: #241703;
   box-shadow: 0 0 0 0.35rem #241703;
 }
+
+#menuPage {
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0b1c3a;
+  background: var(--gold);
+  border: 0;
+  border-radius: 0.55rem;
+  padding: 0.25rem 0.8rem;
+  cursor: pointer;
+}
+#menu h2 {
+  display: flex;
+  align-items: center;
+  height: 3rem;
+}
+#game.casual.end header span {
+  display: none;
+}
+#game.casual.rules #intro {
+  height: 15.5rem;
+  overflow: hidden;
+}
+#game.casual.rules #intro svg {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+#game.casual.rules #ask {
+  margin-top: 5rem;
+}
+#game.casual.end #ask {
+  font-size: 4rem;
+  top: 15rem;
+}
+#game.options #ask {
+  white-space: pre-line;
+  font-size: 2.7rem;
+  line-height: 1.35;
+  text-align: left;
+}
+#game.counting #ans {
+  bottom: 7rem;
+  font-size: 10rem;
+}
+#game.signal #ans {
+  bottom: 10rem;
+  font-size: 5rem;
+}
+#game.casual.answer #ans {
+  font-size: 3.3rem;
+}
+[data-m="game"].art #game.globe #pic {
+  left: 2.2rem;
+  top: 7rem;
+  width: 16rem;
+  height: 16rem;
+}
+[data-m="game"].art #game.globe #ask {
+  display: block;
+  left: 20rem;
+  top: 7rem;
+  font-size: 2.45rem;
+  line-height: 1.25;
+}
+[data-m="game"].art #game.globe #ans {
+  top: 29rem;
+  font-size: 3.2rem;
+}
+[data-m="game"].art #game.globe #note {
+  bottom: 6rem;
+  font-size: 2.25rem;
+}
+/* На страницах командных и застольных игр по два ряда. */
+#tiles.short .tile svg {
+  height: auto;
+  top: 0.6rem;
+}
+#tiles.short .tile {
+  background: #060d1f;
+}
+#tiles.short .tile b {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  margin-top: 10.1rem;
+}
+[data-m="game"].art #game.choices.ask #pic {
+  width: 44rem;
+  height: 24.75rem;
+  left: 9.25rem;
+  top: 6rem;
+}
+[data-m="game"].art #game.choices.ask #ask {
+  display: block;
+  top: 31.5rem;
+  left: 6rem;
+  font-size: 2.2rem;
+  line-height: 1.28;
+}
+/* В раунде с вариантами оставляем место и для пояснения после ответа. */
+#game.potter.options #ask {
+  font-size: 2.45rem;
+  line-height: 1.24;
+}
+#game.potter.answer #ans {
+  font-size: 3rem;
+}
+[data-m="game"].art #game.potter.choices.ask #ask {
+  left: 3rem;
+  right: 3rem;
+  font-size: 2.6rem;
+  top: 35.4rem;
+}
+#topic {
+  display: none;
+}
+#game.potter #topic {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 0.55rem;
+  padding: 0.25rem 1.15rem 0.35rem;
+  border-radius: 0.65rem;
+  color: #0b1c3a;
+  background: var(--gold);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+/* Все три состояния используют один поток, включая ход после начисления очка. */
+[data-m="game"]:not(.art) #game.potter.ask {
+  display: flex;
+  flex-direction: column;
+}
+[data-m="game"]:not(.film):not(.art) #game.potter #ask {
+  position: static;
+  margin-top: 1.95rem;
+}
+[data-m="game"].art #game.potter.choices #pic {
+  object-fit: contain;
+  top: 9.5rem;
+  left: 3rem;
+  width: 56.5rem;
+  height: 24.75rem;
+}

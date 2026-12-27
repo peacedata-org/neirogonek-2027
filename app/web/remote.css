@@ -804,6 +804,13 @@ input::placeholder {
   display: flex;
   align-items: flex-end;
 }
+#ptext.cue {
+  font-size: 1.6em;
+  font-weight: 700;
+  justify-content: center;
+  align-items: center;
+  min-height: 1.875em;
+}
 #play.fresh {
   pointer-events: none;
 }

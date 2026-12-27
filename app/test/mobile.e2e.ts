@@ -96,7 +96,11 @@ const deny = (page: Page, on: boolean) =>
   air(page).evaluate((x) => void ((window as unknown as { deny: boolean }).deny = x), on);
 const room = (page: Page) => page.evaluate(() => localStorage.getItem("solo")!);
 const evening = async (page: Page) =>
-  (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as { paused: boolean; mode: string };
+  (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as {
+    paused: boolean;
+    mode: string;
+    game: { phase: string; score: number[] } | null;
+  };
 /** Телевизор входит в вечер по коду и паролю с телефона */
 async function callTv(page: Page, readOnly = false) {
   const [code, pin] = await page.evaluate(() => ["code", "pin"].map((x) => document.getElementById(x)!.textContent!));
@@ -260,6 +264,25 @@ async function games() {
   await wait(900);
   check("бросили игру: меню телевизора не показываем", (await evening(page)).mode === "clip");
   check("вместо него вкладка «Игры»", await page.locator("#home").isVisible());
+  // В новых командных играх угадать могут обе команды
+  await page.tap('[data-air="world"]');
+  await page.locator("#read h2").waitFor();
+  await page.tap("#open");
+  await wait(700);
+  await page.tap("#open");
+  await wait(700);
+  check("«Мировой огонёк»: кнопка «Все» на экране", await seen('#who [data-x="2"]'));
+  await page.screenshot({ path: `${shots}/mobile-both.png` });
+  await page.click('#who [data-x="2"]', { delay: 650 });
+  await wait(700);
+  const { game } = await evening(page);
+  check(
+    "«Все»: очко обеим командам",
+    game?.phase === "react" && game.score.join() === "1,1",
+    JSON.stringify(game?.score),
+  );
+  await page.tap("#stop");
+  await wait(900);
   // Тёмная тема: подпись под логотипом чата читается
   const [ink, back] = await page.locator("#smsOn").evaluate((e) => {
     const light = (c: string) =>

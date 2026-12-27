@@ -1348,7 +1348,7 @@ describe("меню", () => {
     s.do({ a: "back" });
     expect([s.s.qr, s.s.mode]).toEqual([false, "menu"]);
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(TILES.length - 2);
+    expect(TILES[s.s.sel]?.game).toBe("who");
     s.do({ a: "down" });
     s.do({ a: "right" });
     expect(s.s.sel).toBe(TILES.length + 2);
