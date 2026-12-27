@@ -795,6 +795,7 @@ async function fox() {
         `((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector(${JSON.stringify(at)}).getBoundingClientRect())`,
       );
     const pause = (ms = 700) => new Promise((ok) => setTimeout(ok, ms));
+    says("пульт связался с эфиром", await page.until("document.querySelector('#code').textContent"));
     await page.tap(".dock [data-t=music]");
     says("«Музыка» открылась", await page.until("document.querySelector('#list .row.on')"));
     const first = await top("#list .row");
