@@ -152,13 +152,13 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
     step() {
       if (!scene) return;
       const { theme, finale } = scene;
-      const level = on && !paused ? volume.music() * (LEVEL[kind] ?? 0.6) * (speaking ? 0.3 : 1) : 0;
+      const level = on && !paused ? volume.music() * (LEVEL[kind] ?? 0.6) * (speaking ? 0.15 : 1) : 0;
       const yes = kind === "yes";
       const ease = (a: HTMLAudioElement, to: number, speed: number) => {
         if (Math.abs(a.volume - to) > 0.002) a.volume = Math.max(0, Math.min(1, a.volume + (to - a.volume) * speed));
         if (!to && a.volume < 0.01 && !a.paused) a.pause();
       };
-      for (const a of theme) ease(a, yes ? 0 : level, yes ? 0.2 : on ? 0.07 : 0.16);
+      for (const a of theme) ease(a, yes ? 0 : level, yes ? 0.2 : on && !speaking ? 0.07 : 0.16);
       ease(finale, yes ? level : 0, on ? 0.35 : 0.16);
       const a = theme[lead]!;
       if (on && !yes && !paused && !a.paused && a.currentTime >= LOOP) turn();

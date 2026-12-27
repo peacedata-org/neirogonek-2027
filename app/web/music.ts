@@ -118,7 +118,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     // Заказ остаётся заказом среди заказов, а песня из автоподбора становится им, только если обогнала чей-то
     const asked = k < 0 ? at < q : at <= q;
     // Без 18+ такой песне место только среди заказов
-    if (k >= 0 && !asked && songs.get(id)?.adult && S?.tuning?.adult.on === false) return null;
+    if (!asked && songs.get(id)?.adult && S?.tuning?.adult.on === false) return null;
     const orders = now.orders.filter((x) => x !== id || asked);
     if (asked && k < 0) orders.push(id);
     return { ...now, up: [...up.slice(0, at), id, ...up.slice(at)], q: asked ? q + 1 : q, orders };
