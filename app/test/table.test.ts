@@ -144,7 +144,7 @@ describe("Игры за столом", () => {
       expect(!!view().casual).toBe(menuPage(k) === 2);
       expect(game.list.length).toBeGreaterThanOrEqual(4);
       expect(new Set(game.list.map((q) => q.id)).size).toBe(game.list.length);
-      let expected = 0;
+      const expected = [0, 0];
       act("ok");
       for (const [i, q] of game.list.entries()) {
         expect(view().step).toBe(i);
@@ -190,16 +190,22 @@ describe("Игры за столом", () => {
             expect(s.do({ a: "score", x: 1 })).toBe(false);
           } else {
             if (t.game === "frame") expect(view().picture).toBe(q.reveal);
-            expected++;
-            act("left");
-            expect(view().score).toEqual([expected, 0]);
+            // Чётный вопрос угадали обе: стрелкой вверх или кнопкой «Все»
+            const both = i % 2;
+            expected[0]!++;
+            expected[1]! += both;
+            if (!both) act("left");
+            else if (i % 4 === 1) act("up");
+            else expect(s.do({ a: "score", x: 2 })).toBe(true);
+            expect(view().score).toEqual(expected);
             expect(view().phase).toBe("react");
+            if (both) expect(view().note).toContain("обеим командам");
           }
           act("open");
         }
       }
       expect(view().phase).toBe("end");
-      expect(view().score).toEqual([expected, 0]);
+      expect(view().score).toEqual(expected);
       act("ok");
       expect(s.s.mode).toBe("clip");
     });
@@ -221,6 +227,12 @@ describe("Игры за столом", () => {
     expect(TILES[s.s.sel]?.game).toBe("who");
     expect(s.do({ a: "left" })).toBe(true);
     expect(TILES[s.s.sel]?.game).toBe("minority");
+  });
+  it("обе команды правы: в правилах очко обеим, а не ничья", () => {
+    for (const name of ["frame", "world", "percent", "fib"] as const) {
+      expect(RULES[name].say).toContain("очко обеим");
+      expect(RULES[name].say + RULES[name].text).not.toMatch(/ничь/i);
+    }
   });
   it("про опросы в США сказано ещё в правилах", () => {
     expect(RULES.percent.say).toContain("США");

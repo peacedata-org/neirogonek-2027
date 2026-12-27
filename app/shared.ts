@@ -58,8 +58,6 @@ export type Game = {
   name: GameName;
   /** Игры за столом без командного счёта. */
   casual?: boolean;
-  /** При ничьей счёт не меняется. */
-  singlePoint?: boolean;
   nextLabel?: string;
   /** Общий для всех экранов сигнал в «Кто из нас?» */
   cue?: string;

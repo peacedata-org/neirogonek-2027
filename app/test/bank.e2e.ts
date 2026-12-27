@@ -41,7 +41,12 @@ try {
         box.classList.toggle("globe", game === "world");
         put("#ans", phase === "answer" ? q.answer : "");
         put("#note", phase === "react" ? "Счёт остаётся прежним" : phase === "answer" ? (q.note ?? "") : "");
-        put("footer", phase === "answer" ? "Кому очко? При ничьей — «Никто»" : "Вопрос 10 из 20. ОК: показать ответ");
+        put(
+          "footer",
+          phase === "answer"
+            ? "Какая команда угадала?  ◀ Оливье   ▶ Шуба   ▲ все   ОК: никто"
+            : "Вопрос 10 из 20. ОК: показать ответ",
+        );
         const visible = [...box.querySelectorAll<HTMLElement>("header,#topic,#pic,#ask,#ans,#note,footer")].filter(
           (e) => e.offsetHeight,
         );

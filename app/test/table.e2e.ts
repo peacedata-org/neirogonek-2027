@@ -44,6 +44,11 @@ async function card(id: string, phase: string) {
   });
   if (issue) errors.push(id + " " + phase + " " + issue);
 }
+/** Очко обеим: счёт на экране и слова Аркадия */
+async function score(want: string) {
+  assert.equal(await tv.innerText("#game header span"), `Оливье ${want} Шуба`);
+  assert.equal(await tv.innerText("#note"), "По очку обеим командам!");
+}
 async function vote(key: string) {
   assert.equal(await remote.isVisible("#open"), false);
   for (const cue of ["3", "2", "1", "Показывайте!"]) {
@@ -141,8 +146,9 @@ try {
       if (id === "frame") assert.ok(await tv.innerText("#ans"));
       assert.equal(await remote.isVisible("#who"), menuPage(k) === 1);
       if (menuPage(k) === 1) {
-        await tv.keyboard.press("ArrowLeft");
+        await remote.click('#who [data-x="2"]', { delay: 650 });
         await card(id, "react");
+        await score("1 : 1");
       }
     }
     if (menuPage(k) === 1 || id === "who" || id === "faces") {
@@ -159,8 +165,9 @@ try {
         else await tv.keyboard.press("Enter");
         await card(key, "answer");
         if (menuPage(k) === 1) {
-          await tv.keyboard.press("Enter");
+          await tv.keyboard.press(i === 1 ? "ArrowUp" : "Enter");
           await card(key, "react");
+          if (i === 1) await score("2 : 2");
         }
       }
     }
@@ -168,6 +175,22 @@ try {
     await tv.locator("#menu").waitFor();
     console.log("ok", t.name);
   }
+  // Без телефона кнопки подсказывает сам экран
+  await remote.close();
+  await tv.click("#menuPage");
+  await tv.locator(".tile.on").filter({ hasText: "Музыкальная битва" }).waitFor();
+  await tv.click("#menuPage");
+  await tv.locator(".tile").filter({ hasText: "Мировой огонёк" }).click();
+  await card("alone", "rules");
+  await tv.keyboard.press("Enter");
+  await card("alone", "ask");
+  await tv.keyboard.press("Enter");
+  await tv.locator("#game footer", { hasText: "▲ все" }).waitFor();
+  await card("alone", "answer");
+  await tv.keyboard.press("ArrowUp");
+  await card("alone", "react");
+  await score("1 : 1");
+  console.log("ok «Все» с пульта телевизора");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

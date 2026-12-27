@@ -1264,10 +1264,7 @@ function drawGame(g: Game | null) {
   box.classList.toggle("globe", g.name === "world" && !!g.picture);
   box.classList.toggle("counting", g.cue?.length === 1);
   box.classList.toggle("signal", !!g.cue && g.cue.length > 1);
-  box.classList.toggle(
-    "options",
-    !!(g.casual || g.singlePoint) && !end && g.phase !== "rules" && g.text.includes("\n"),
-  );
+  box.classList.toggle("options", !end && g.phase !== "rules" && g.text.includes("\n"));
   write($("topic"), g.topic ?? "");
   write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
   write(
@@ -1304,13 +1301,9 @@ function drawGame(g: Game | null) {
       ? "На телефоне: «Мы готовы» или «Повторить правила»"
       : "ОК: мы готовы   ◀ повторить правила   Назад: меню",
     ask: `${turn}. ${phone ? "На телефоне: «Показать ответ»" : "ОК: показать ответ"}`,
-    answer: g.singlePoint
-      ? phone
-        ? "Кому очко? При ничьей — «Никто»"
-        : `Кому очко?  ◀ ${g.teams[0]}   ▶ ${g.teams[1]}   ОК: никому`
-      : phone
-        ? "Какая команда угадала? Отметьте на телефоне"
-        : `Какая команда угадала?  ◀ ${g.teams[0]}   ▶ ${g.teams[1]}   ▲ все   ОК: никто`,
+    answer: phone
+      ? "Какая команда угадала? Отметьте на телефоне"
+      : `Какая команда угадала?  ◀ ${g.teams[0]}   ▶ ${g.teams[1]}   ▲ все   ОК: никто`,
     title: phone ? "" : "ОК: сразу к вопросу",
     react: phone ? "На телефоне: «Дальше»" : "ОК: дальше",
     end: phone ? "" : "ОК: дальше, к песне",

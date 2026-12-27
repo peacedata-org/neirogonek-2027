@@ -235,7 +235,6 @@ export function viewGame(g: Saved): Game {
     name: g.name,
     ...(!rules && g.phase !== "end" && q.topic ? { topic: q.topic } : {}),
     ...(g.count !== undefined ? { cue: g.count ? String(g.count) : COUNTDOWN[0] } : {}),
-    ...(g.name in decks && !final ? { singlePoint: true } : {}),
     ...(final
       ? {
           casual: true,

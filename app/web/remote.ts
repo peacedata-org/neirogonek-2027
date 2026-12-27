@@ -824,7 +824,6 @@ function show(p: View) {
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.casual ? voting || g.phase === "end" : g.phase !== "ask" && !rules && !react;
     $("open").textContent = rules ? "Мы готовы" : g.nextLabel ? g.nextLabel : react ? "Дальше" : "Показать ответ";
-    $("who").classList.toggle("single", !!g.singlePoint);
     $("who").hidden = !!g.casual || g.phase !== "answer";
     for (const k of [0, 1] as const) {
       const small = document.createElement("small");

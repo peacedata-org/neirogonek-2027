@@ -703,7 +703,6 @@ export class Show {
     if (g.phase === "answer") {
       const team = { left: 0, right: 1, ok: -1, down: -1, up: 2, score: x }[a];
       if (team !== 0 && team !== 1 && team !== -1 && team !== 2) return false;
-      if (team === 2 && g.name in decks) return false;
       if (team === 0 || team === 2) g.score[0]++;
       if (team === 1 || team === 2) g.score[1]++;
       Object.assign(g, { phase: "react", react: reaction(g, team) });

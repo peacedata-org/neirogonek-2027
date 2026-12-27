@@ -2295,12 +2295,6 @@ form.code input:first-child {
 #play #who {
   grid-template-columns: repeat(4, 1fr);
 }
-#play #who.single {
-  grid-template-columns: repeat(3, 1fr);
-}
-#who.single [data-x="2"] {
-  display: none;
-}
 #who button {
   padding: 6px 2px;
   font-size: 16px;
