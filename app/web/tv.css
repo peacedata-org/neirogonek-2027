@@ -1438,9 +1438,18 @@ body {
 #tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 1fr;
+  grid-template-rows: 2fr 2fr 1fr;
   gap: 1rem;
   height: calc(100% - 7.6rem);
+}
+#tiles.short {
+  grid-template-rows: 1fr 1fr;
+}
+.tile.preview b {
+  display: none;
+}
+.tile.preview svg {
+  height: auto;
 }
 /* Плитка похожа на канал: своя картинка, номер зелёным, как на старом телевизоре */
 .tile {
@@ -2192,7 +2201,7 @@ body {
   bottom: 6rem;
   font-size: 2.25rem;
 }
-/* На страницах командных и застольных игр по два ряда. */
+/* На последней странице ещё одного ряда снизу нет. */
 #tiles.short .tile svg {
   height: auto;
   top: 0.6rem;

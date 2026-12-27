@@ -1002,21 +1002,25 @@ $("menuPage").onclick = (e) => {
   unblock();
   act("menuPage");
 };
-// На слабом телевизоре держим в DOM только девять рисунков текущей страницы.
+// Два ряда целиком и начало следующего: на слабом телевизоре не больше девяти рисунков.
 let firstTile = -1;
 function drawTiles(sel: number) {
   const page = menuPage(sel);
-  const first = MENU_PAGES[page]!;
+  const start = MENU_PAGES[page]!;
+  const first = sel < TILES.length && sel >= start + 6 ? start + 3 : start;
+  const preview = Math.min(first + 6, MENU_PAGES[page + 1] ?? TILES.length);
   const root = $("tiles");
   if (first !== firstTile) {
     firstTile = first;
     write($("menuPage"), ["Ещё игры ↓ · 1/3", "Без счёта ↓ · 2/3", "↑ В начало · 3/3"][page]!);
-    root.classList.toggle("short", page > 0);
+    root.classList.toggle("short", preview === TILES.length);
     root.textContent = "";
-    for (let n = first; n < (MENU_PAGES[page + 1] ?? TILES.length); n++) {
+    for (let n = first; n < Math.min(preview + 3, TILES.length); n++) {
       const t = TILES[n]!;
       const e = document.createElement("div");
-      e.className = "tile";
+      e.className = n < preview ? "tile" : "tile preview";
+      // После неполного ряда следующая группа тоже начинается слева.
+      if (n === preview) e.style.gridColumn = "1";
 
       const { art } = CHANNELS[n]!;
       e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
@@ -1200,7 +1204,7 @@ function show(p: View) {
 
   // Аркадий смотрит на выбранную плитку
   const menu = p.mode === "menu";
-  const place = p.sel - MENU_PAGES[menuPage(p.sel)]!;
+  const place = p.sel < TILES.length ? p.sel - firstTile : 6 + p.sel - TILES.length;
   tv.style.setProperty("--px", menu ? `${(place % 3) - 7}px` : "0px");
   tv.style.setProperty("--py", menu ? `${(Math.floor(place / 3) - 1) * 4}px` : "0px");
   if (menu && old && old.sel !== p.sel) {
