@@ -15,6 +15,11 @@ export class Soon {
     else this.timer = setTimeout(() => this.run(), wait);
   }
 
+  /** Работа отложена и ещё впереди */
+  get waiting() {
+    return this.timer !== undefined;
+  }
+
   /** Отложенное делаем сейчас: например, сервер выключается */
   finish() {
     if (this.timer) this.run();

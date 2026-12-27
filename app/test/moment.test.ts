@@ -124,6 +124,9 @@ describe("пока идёт", () => {
     expect(show.moment!.step).toBe(0);
     expect(part.guard({ a: "play" }, A, false, true)).toEqual({ a: "play" });
     expect(part.guard({ a: "vm" }, A, false, true)).toEqual({ a: "vm" });
+    // Чего хотели, доходит: опоздавшее второе нажатие паузу не снимет
+    for (const x of [0, 1]) expect(part.guard({ a: "play", x }, A, false, true)).toEqual({ a: "play", x });
+    expect(part.guard({ a: "mute", x: 1 }, A, false, true)).toEqual({ a: "mute", x: 1 });
     expect(part.guard({ a: "next" }, A, false, true)).toBeNull();
   });
   it("пульт телевизора ведёт, только если телефон автора пропал", () => {

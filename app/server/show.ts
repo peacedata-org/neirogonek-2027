@@ -56,6 +56,8 @@ export type Between = { prev: Song; next: Song };
 type Random = () => number;
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
+/** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
+const TOGETHER = 2500;
 /** Сколько сердечек помнит один вечер */
 const LOVED = 200;
 /** Сколько песен вперёд видно. Заказов больше: пульту показываем их все */
@@ -727,8 +729,21 @@ export class Show {
     return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
   }
 
+  /** Нажатие опоздало: человек видел другую песню */
+  missed = ({ n }: Command) => n !== undefined && n !== this.s.n;
+  /** Выключатель. want: чего хотят, 1 или 0, и опоздавшее второе нажатие первого не отменит. Без want переключаем */
+  private flip(key: "mute" | "kar" | "sms" | "qr" | "talks" | "paused", want: unknown = this.s[key] ? 0 : 1) {
+    if ((want !== 0 && want !== 1) || this.s[key] === !!want) return false;
+    this.s[key] = !!want;
+    return true;
+  }
+  /** Кто и когда прервал Аркадия кнопкой «Дальше» */
+  private cut = { n: 0, at: 0, who: "" };
+
   /** Одна команда пульта. true, если что-то поменялось. who: код телефона, с которого она пришла */
-  do({ a, x, after }: Command, who?: string): boolean {
+  do(c: Command, who = ""): boolean {
+    if (this.missed(c)) return false;
+    const { a, x, after } = c;
     const s = this.s;
     const other = typeof x === "string" && this.songs.has(x) && x !== this.cur.id ? x : null;
     switch (a) {
@@ -836,19 +851,24 @@ export class Show {
       case "kar":
       case "sms":
       case "qr":
-        s[a] = !s[a];
-        return true;
+        return this.flip(a, x);
       case "talks":
-        s.talks = !s.talks;
+        if (!this.flip(a, x)) return false;
         if (!s.talks) this.quiet(); // «Аркадий, тихо!»: замолкает на полуслове
         return true;
       case "play":
-        s.paused = !s.paused;
-        return true;
+        return this.flip("paused", typeof x === "number" ? 1 - x : x);
       case "next":
         // Новая песня уже играет под голосом: пропускаем только разговор
-        if (s.intro && s.since >= 0) this.quiet();
-        else this.jump();
+        if (s.intro && s.since >= 0) {
+          this.quiet();
+          this.cut = { n: s.n, at: Date.now(), who };
+          return true;
+        }
+        // Номер песни при этом прежний, и по нему не видно, что второй гость тоже прерывал Аркадия, а не песню
+        if (c.n !== undefined && this.cut.n === s.n && this.cut.who !== who && Date.now() - this.cut.at < TOGETHER)
+          return false;
+        this.jump();
         return true;
       case "prev":
         this.jump(true);
@@ -981,6 +1001,8 @@ export class Show {
       }
       return true;
     }
+    // Клип ещё не открылся, места у экрана нет: прежнее не стираем
+    if (!seconds(r.dur)) return false;
     this.s.pos = seconds(r.pos);
     this.s.dur = seconds(r.dur);
     if (!r.near || !line || this.s.intro || !this.between) return false;
