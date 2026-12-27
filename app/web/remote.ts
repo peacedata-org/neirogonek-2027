@@ -16,7 +16,9 @@ import { live } from "./live.ts";
 import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
 import { moodArt, MOODS } from "./moods.ts";
 import { button, mountMusic } from "./music.ts";
+import { Pace } from "./pace.ts";
 import { word } from "./plural.ts";
+import { mountPresses, pressed, wish } from "./press.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
@@ -111,36 +113,90 @@ function drawAway(p: View, old: View | null) {
   if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
 }
 
-let post: ReturnType<typeof live> = () => false;
+let post: ReturnType<typeof live> = Object.assign(() => false, { heard: () => 0 });
+const presses = mountPresses({
+  post: (m) => post(m),
+  heard: () => post.heard(),
+  changed: () => S && drawKeys(S),
+  missed: () => music.say("Нажатие не дошло. Попробуйте ещё раз"),
+});
 /** Когда с этого телефона просили игру или передачу: её кнопки покажем сразу, на какой бы вкладке он ни был */
 let wished = 0;
 const STARTS = ["tile", "own", "guide"];
-function act(a: string, x?: string | number) {
-  navigator.vibrate?.(12);
+/** Эти помнят, какую песню человек видел. Идёт уже другая: нажатие опоздало, и сервер его отбросит */
+const SONG = ["next", "prev", "seek", "shift"];
+type More = {
+  after?: string;
+  /** Какая песня была, когда нажали */
+  n?: number;
+  /** Кнопка, если нажали не её саму или не только что */
+  at?: Element | null;
+  /** Без отдачи в палец */
+  still?: boolean;
+  /** Сервер ответил или так и не ответил */
+  done?: (ok: boolean) => void;
+};
+/** false: нажатие не ушло. Кнопка ещё ждёт ответа на прошлое или связи нет совсем */
+function act(a: string, x?: string | number, { after, n, at = pressed(), still, done }: More = {}): boolean {
+  if (!still) navigator.vibrate?.(12);
   if (STARTS.includes(a)) wished = Date.now();
   // Отмечаем только те действия, к которым сейчас ведёт рука урока.
   const lesson =
     !!tour.length &&
     !legend &&
     ((a === "add" && aim?.matches("#list .row button")) || (a === "right" && aim?.matches(".pad [data-a=right]")));
-  if (!post({ do: { a, x, lesson: lesson || undefined } })) lost();
+  if (!S) {
+    if (!post({ do: { a, x } })) lost();
+    return false;
+  }
+  const like = player();
+  const arrow = like && (a === "left" || a === "right");
+  // Телевизор ещё открывает прошлую: пока не видно, что там за песня, следующую не просим
+  if ((a === "next" || (arrow && a === "right")) && loads(true)) {
+    drawKeys(S);
+    return false;
+  }
+  if (a === "ok" && like) a = "play";
+  const m = {
+    a,
+    x: wish(a, S) ?? x,
+    after,
+    lesson: lesson || undefined,
+    n: arrow || SONG.includes(a) ? (n ?? S.n) : undefined,
+  };
+  const on = [...all(a === "go" ? `[data-go="${x}"]` : `[data-a="${a}"]`)].filter(
+    (b) => String(b.dataset.x ?? m.x) === String(m.x),
+  );
+  if (a === "play" && like) on.push(document.querySelector<HTMLElement>(".pad .ok")!);
+  return presses.press(m, S, at ? [...on, at as HTMLElement] : on, done);
 }
 
 const music = mountMusic({ act, post: (m) => post(m), lost });
 for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);
 /** Идёт клип: пульт работает как у плеера */
 const player = () => !!S && S.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
+/** Когда началась эта песня */
+let turned = 0;
+/** Песня уже новая, а клип телевизор ещё открывает. Первую секунду об этом молчим: обычно её хватает.
+ *  hold: начало, пока кнопка «Дальше» ждёт. Потом она снова живая: вдруг эта песня не откроется совсем */
+function loads(hold = false) {
+  if (!S?.on || S.paused || S.dur || S.intro || !S.tvs || noTv || midnightOn(S)) return false;
+  const t = performance.now() - turned;
+  return (S.mode === "clip" || S.mode === "rest") && t > 1000 && (!hold || t < 5000);
+}
 // Влево и вправо: коротко это песня, подержать это перемотка
 for (const b of all(".pad [data-a=left], .pad [data-a=right]")) {
   const way = b.dataset.a === "left" ? -1 : 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let wound = 0;
   let to = 0;
+  let n = 0;
   const wind = () => {
     if (!player() || !S!.dur) return;
-    if (!wound) to = position();
+    if (!wound) [to, n] = [position(), S!.n];
+    if (n !== S!.n) return; // домотали, и пошла другая
     to = Math.max(0, Math.min(S!.dur - 12, to + way * (wound++ < 5 ? 10 : 25)));
-    seek(to);
+    seek(to, b);
     timer = setTimeout(wind, 450);
   };
   b.onpointerdown = (e) => {
@@ -180,21 +236,52 @@ function drawPad(p: View, old: View | null) {
     b.ariaLabel = on ? does : name;
     b.querySelector("small")!.textContent = on ? does : "";
   }
-  const ok = document.querySelector<HTMLElement>(".pad .ok")!;
-  const face = on ? playFace(p.paused) : "Окей";
-  if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
+  drawKeys(p);
   if (p.again?.n === old?.again?.n && !!p.again === !!old?.again) return;
   clearTimeout(waiting);
+  waiting = undefined;
   const mark = (a?: string) => {
     for (const b of all(".pad button")) b.classList.toggle("again", b.dataset.a === a);
   };
   mark(p.again?.a);
-  if (!p.again) return;
+  if (!p.again) return drawNow();
   put("now", 0, `Ещё раз: ${SECOND[p.again.a]}`);
   waiting = setTimeout(() => {
+    waiting = undefined;
     mark();
-    if (S) put("now", 0, status(S));
+    drawNow();
   }, 2500);
+}
+/** Строка над песней. «Ещё раз» не перебиваем */
+function drawNow() {
+  if (!S || waiting) return;
+  const text = status(S);
+  const line = $("now").firstElementChild!;
+  if (line.textContent !== text) line.textContent = text;
+  line.toggleAttribute("data-busy", text === WEAK || text === slack(S));
+}
+/** Подписи кнопок плеера: нажатие ещё в пути, телевизор открывает клип или всё как обычно */
+function drawKeys(p: View) {
+  /** busy: чем кнопка занята. Пусто: обычная подпись */
+  const sign = (at: string, busy: string, text: string) => {
+    for (const x of all(at)) {
+      if (x.textContent !== (busy || text)) x.textContent = busy || text;
+      x.toggleAttribute("data-busy", !!busy);
+    }
+  };
+  // На телефоне с эфиром кнопок в ряду четыре, длинные слова туда не помещаются
+  const [turning, stopping] = solo ? ["Листаем", "На паузу"] : ["Переключаем", "Ставим паузу"];
+  const load = loads(true) ? "Загружаем" : "";
+  sign("[data-a=next] span", presses.waits("next", true) ? turning : load, "Дальше");
+  sign("[data-a=prev] span", presses.waits("prev", true) ? turning : "", "Назад");
+  const play = !presses.waits("play", true) ? "" : presses.asked("play") ? "Включаем" : stopping;
+  sign("[data-a=play] span", play, p.paused ? "Продолжить" : "Пауза");
+  const on = player();
+  sign(".pad [data-a=right] small", on ? load : "", on ? PAD.right[3] : "");
+  const ok = document.querySelector<HTMLElement>(".pad .ok")!;
+  const face = on ? playFace(p.paused, play) : "Окей";
+  if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
+  drawNow();
 }
 /** Очко засчитываем только после удержания: случайное касание не считается. Столько же в remote.css */
 const HOLD = 500;
@@ -203,7 +290,7 @@ for (const b of all("#who button")) {
   const give = () => {
     b.classList.remove("held");
     if ((b as HTMLButtonElement).disabled) return;
-    act("score", Number(b.dataset.x));
+    act("score", Number(b.dataset.x), { at: b });
     navigator.vibrate?.([30, 40, 60]);
   };
   b.onpointerdown = (e) => {
@@ -496,14 +583,35 @@ const parts: Record<Exclude<PartName, "guide">, (view: unknown) => void> = {
 // Перемотка
 
 const bar = $<HTMLInputElement>("bar");
-let heard = 0;
+const pace = new Pace();
+/** Ведут ползунок. Песня, на которой взялись: сменится, и отпущенный ползунок уже не о ней */
 let dragging = false;
+let grabbed = 0;
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-function position() {
-  if (!S) return 0;
-  const moving = S.on && !S.paused && S.mode !== "tv" && !(S.mode === "game" && S.game?.media) && S.tvs > 0;
-  return Math.min(S.dur, S.pos + (moving ? (performance.now() - heard) / 1000 : 0));
+const position = () => (S ? Math.max(0, Math.min(S.dur, pace.get())) : 0);
+/** Эфир только включили: на экране заставка, и первая песня ещё не тронулась. Её номер */
+let opening = -1;
+/** Новости о времени песни */
+function hear(p: View) {
+  if (p.n !== opening || p.pos > 0) opening = -1;
+  const going =
+    p.on &&
+    opening < 0 &&
+    !p.paused &&
+    !p.still &&
+    p.mode !== "tv" &&
+    !(p.mode === "game" && p.game?.media) &&
+    p.tvs > 0 &&
+    p.dur > 0;
+  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, still: p.still });
 }
+/** Клипу не хватает интернета. Пусто: всё идёт */
+function slack(p: View) {
+  if (loads() && (loads(true) || !p.still)) return solo ? "Загружаем клип" : "Телевизор загружает клип";
+  if (p.still) return solo ? "Ждём интернет" : "Телевизор ждёт интернет";
+  return !p.late ? "" : p.late > 1 ? "Экраны отстали, догонят сами" : "Один экран отстал, догонит сам";
+}
+const WEAK = "Связь слабая, нажатие уже ушло";
 /** Песня как поездка: сани едут по карте от начала клипа к концу. */
 const way = $<SVGPathElement>("way");
 const far = way.getTotalLength();
@@ -513,6 +621,7 @@ function drawTrip(t: number) {
   const left = S.dur - t;
   const gone = S.dur ? (t / S.dur) * far : 0;
   const at = way.getPointAtLength(gone);
+  const poor = slack(S);
   $("sled").style.transform = `translate(${at.x}px,${at.y}px)`;
   way.style.strokeDashoffset = String(far - gone);
   const [where, eta = ""] = !S.on
@@ -525,14 +634,18 @@ function drawTrip(t: number) {
           ? ["Водитель рассказывает", "Слушаем"]
           : S.paused
             ? ["Стоим у ёлки", "Пауза"]
-            : !S.dur
-              ? ["Тронулись", "Поехали"] // клип ещё открывается, длину скажет телевизор
-              : left < 25
-                ? ["Почти приехали", `${Math.ceil(left)} с`]
-                : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
+            : S.still
+              ? [poor, "Стоим"]
+              : !S.dur
+                ? [poor || "Тронулись", poor ? "Скоро поедем" : "Поехали"] // длину скажет телевизор
+                : left < 25
+                  ? [poor || "Почти приехали", `${Math.ceil(left)} с`]
+                  : [poor || (t < 25 ? "Тронулись" : "Мчим с песней"), `Ещё ${clock(left)}`];
   // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
   $("where").textContent = S.song.title;
-  $("song").textContent = S.song.artist ? `${S.song.artist}. ${where}` : where!;
+  // О связи говорим вместо артиста: рядом с длинным именем строка обрезалась бы на самом важном
+  const line = presses.far() ? WEAK : where === poor ? poor : "";
+  $("song").textContent = line || (S.song.artist ? `${S.song.artist}. ${where}` : where!);
   $("eta").textContent = eta;
 }
 function drawTime() {
@@ -545,23 +658,33 @@ function drawTime() {
   put("seek", 3, clock(S.dur));
   drawTrip(t);
 }
-function seek(t: number) {
+/** at: какую кнопку для этого держат */
+function seek(t: number, at?: Element) {
   if (!S?.dur) return;
-  S.pos = Math.max(0, Math.min(S.dur - 1, t));
-  heard = performance.now();
-  act("seek", S.pos);
+  const to = Math.max(0, Math.min(S.dur - 1, t));
+  // Пока ответа нет, верим себе: старые отчёты экрана вернули бы время назад
+  const done = () => {
+    if (!presses.waits("seek")) pace.free();
+    drawTime();
+  };
+  if (act("seek", to, { at, done })) pace.set(to);
   drawTime();
 }
 bar.oninput = () => {
+  if (!dragging && S) grabbed = S.n;
   dragging = true;
   drawTime();
 };
 bar.onchange = () => {
   dragging = false;
-  seek(Number(bar.value));
+  if (grabbed === S?.n) seek(Number(bar.value));
+  else drawTime();
 };
-for (const b of all("[data-s]")) b.onclick = () => seek(position() + Number(b.dataset.s));
-setInterval(drawTime, 500);
+for (const b of all("[data-s]")) b.onclick = () => seek(position() + Number(b.dataset.s), b);
+setInterval(() => {
+  drawTime();
+  if (S) drawKeys(S);
+}, 500);
 
 // Громкость
 
@@ -589,8 +712,14 @@ vol.oninput = () => {
 vol.onchange = () => {
   clearTimeout(volLate);
   volLate = undefined;
-  act("vol", Number(vol.value));
+  act("vol", Number(vol.value), { done: () => S && setVol(S) });
 };
+/** Ползунок держат или его значение ещё в пути: чужое под палец не ставим */
+function setVol(p: View) {
+  if (vol.matches(":active") || presses.waits("vol")) return;
+  vol.value = String(p.mute ? 0 : p.vol);
+  drawVol(p.mute ? 0 : p.vol);
+}
 
 // Состояние эфира
 
@@ -602,6 +731,7 @@ const SHRINK = "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5";
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
 function status(p: View) {
   if (!$("away").hidden) return trial ? "Эфир закрыт" : "Телевизор не подключён";
+  if (presses.far()) return WEAK;
   if (!p.on) return "Нажмите «Окей», чтобы начать";
   if (midnightOn(p)) return "Полночь, пульт отдыхает";
   if (p.mode === "tv") return "Эфир ждёт";
@@ -611,7 +741,7 @@ function status(p: View) {
   if (p.mode === "story" && p.story?.name === "guide") return "Идёт урок, песня на паузе";
   if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
   if (p.intro) return "Аркадий объявляет";
-  return p.paused ? "Пауза" : "Сейчас играет";
+  return p.paused ? "Пауза" : slack(p) || "Сейчас играет";
 }
 let fresh: ReturnType<typeof setTimeout> | undefined;
 /** Плитки те же, что в меню телевизора. Нажали, и передача пошла: стрелки не нужны */
@@ -705,20 +835,19 @@ function show(p: View) {
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
   if (p.on) $("resume").hidden = true;
-  heard = performance.now();
+  if (old?.n !== p.n) turned = performance.now();
+  if (old && !old.on && p.on) opening = p.n;
+  hear(p);
   off();
   drawAway(p, old);
   drawTime();
-  put("now", 0, status(p));
+  drawNow();
   // В уроке музыка молчит: видно, что песня стоит и никуда не делась
   const quiet = p.mode === "tv" || (p.mode === "story" && p.story?.name === "guide");
   $("now").classList.toggle("waits", p.on && (p.paused || quiet || !$("away").hidden));
   put("now", 1, name(p.song));
   put("now", 2, `Дальше: ${name(p.next[0]!)}`);
-  if (!vol.matches(":active")) {
-    vol.value = String(p.mute ? 0 : p.vol);
-    drawVol(p.mute ? 0 : p.vol);
-  }
+  setVol(p);
   drawHome(p);
   drawMidnight(p);
   drawTile(p);
@@ -766,8 +895,6 @@ function show(p: View) {
     const path = b.querySelector("path");
     b.ariaLabel = p.paused ? "Продолжить" : "Пауза";
     if (path) path.setAttribute("d", p.paused ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
-    const label = b.querySelector("span");
-    if (label) label.textContent = b.ariaLabel;
   }
   const stop = locked(p);
   $("hold").classList.toggle("first", stop);
@@ -1169,7 +1296,7 @@ async function start() {
   if (coming && !phone)
     phone = await (
       await coming
-    ).mount({ room, act, open, off, hurry, state: () => S, send: (a) => post({ do: { a } }) });
+    ).mount({ room, act, open, off, hurry, state: () => S, send: (a, x) => post({ do: { a, x } }) });
   post = live(
     () =>
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
@@ -1178,17 +1305,24 @@ async function start() {
       // Свою комнату телефон заводит сам: пропала, значит заводим заново
       if (m.type === "gone") return solo ? void setTimeout(() => location.reload(), 3000) : noRoom();
       if (m.type === "move") return enter(m.room);
-      if (m.type === "state") return show(m);
+      if (m.type === "state") {
+        show(m);
+        return presses.state(m);
+      }
+      if (m.type === "did") return presses.did(m.id);
       if (m.type === "help") return aid.show(m);
       if (m.type === "sent") return answered(m);
-      if (m.type === "sms" || m.type === "mine" || m.type === "did") return;
+      if (m.type === "sms" || m.type === "mine") return;
       if (m.type === "full" || S?.n !== m.n) return;
+      const opened = !S.dur && m.dur > 0;
       Object.assign(S, { pos: m.pos, dur: m.dur });
-      heard = performance.now();
+      hear(S);
       drawTime();
+      if (opened) drawKeys(S);
     },
     () => {
       if (!S) return;
+      presses.lost();
       // Что там с телевизором, без связи не узнать: отсчёт начнём заново, когда она вернётся
       clearTimeout(leaving);
       leaving = undefined;

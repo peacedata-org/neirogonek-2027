@@ -461,7 +461,9 @@ async function clips() {
 
   // Узкий телефон
   await guest.setViewportSize({ width: 320, height: 640 });
-  const pair = songs.filter((s) => s.title !== title).slice(0, 2);
+  // Новогодние стоят в списке первыми, и одна из них как раз могла заиграть
+  const air = await guest.locator("#where").innerText();
+  const pair = songs.filter((s) => s.title !== title && s.title !== air).slice(0, 2);
   for (const s of pair) await order(guest, s);
   const told = await row(guest, pair[1]!).locator("small").innerText();
   check(

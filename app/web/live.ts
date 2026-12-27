@@ -45,7 +45,7 @@ export function live(
   }
   setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
   connect();
-  return (m: ToServer) => {
+  const post = (m: ToServer) => {
     if (ws?.readyState !== WebSocket.OPEN) {
       if (!since || Date.now() - since > patience) return false;
       late = { m, at: Date.now() };
@@ -54,4 +54,6 @@ export function live(
     ws.send(JSON.stringify(m));
     return true;
   };
+  /** heard: когда сервер последний раз подавал голос */
+  return Object.assign(post, { heard: () => heard });
 }

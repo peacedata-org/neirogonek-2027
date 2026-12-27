@@ -14,12 +14,12 @@ type Remote = {
   room: string;
   /** Эфир уже попросили на лендинге: второго нажатия не ждём */
   hurry: boolean;
-  act: (a: string, x?: string | number) => void;
+  act: (a: string, x?: string | number) => boolean;
   open: (page: string) => void;
   off: (title?: string, text?: string) => void;
   state: () => View | null;
   /** Команда без вибрации. false: связи нет */
-  send: (a: string) => boolean;
+  send: (a: string, x: number) => boolean;
 };
 export type Phone = Awaited<ReturnType<typeof mount>>;
 
@@ -282,7 +282,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     if (midnightOn(s)) return; // полночь идёт по часам, паузы у неё нет
     if (sound && s.tvs < 2 && screen()?.listen(true)) return;
     // Кино местное: общая пауза прервёт его и сразу поставит клип
-    ours = !screen()?.opening() && s.tvs < 2 && send("play");
+    ours = !screen()?.opening() && s.tvs < 2 && send("play", 0);
     local = !ours;
     if (local) screen()?.away(true);
   }
@@ -326,7 +326,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   };
   function back(s: View | null) {
     if (!ours || (document.hidden && !screen()?.small.on()) || !s?.paused) return;
-    if (send("play")) ours = false;
+    if (send("play", 1)) ours = false;
   }
 
   function drawRead(p: View) {

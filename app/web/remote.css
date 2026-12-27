@@ -107,12 +107,111 @@ input {
   padding: 6px 10px;
 }
 button {
+  position: relative;
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 0.12s;
 }
 button:active {
   transform: scale(0.96);
+}
+/* Нажали: сжалась и вспыхнула, даже если палец уже убрали. Классы ставит press.ts */
+button.down,
+button.fade {
+  isolation: isolate;
+}
+button.down {
+  transform: scale(var(--press, 0.9));
+  transition-duration: 0.05s;
+}
+button.down::before,
+button.fade::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hit, var(--gold));
+  opacity: 0.75;
+}
+button.fade::before {
+  animation: fade 0.35s forwards;
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+/* Нажатие ещё в пути: по нижнему краю бежит полоска. Края кнопки она не касается, поэтому обрезать нечего */
+button.wait:not(.airing)::after,
+.ch .airing.wait::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: auto;
+  left: var(--side, 12%);
+  bottom: var(--low, 3px);
+  width: calc((100% - 2 * var(--side, 12%)) * 0.45);
+  height: 5px;
+  border-radius: 5px;
+  background: var(--run, var(--blue));
+  opacity: 1;
+  transform: translateX(61%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  button.wait:not(.airing)::after,
+  .ch .airing.wait::before {
+    animation: run 1s linear infinite;
+  }
+  @keyframes run {
+    from {
+      transform: translateX(-50%) scaleX(0);
+    }
+    50% {
+      transform: translateX(61.1%) scaleX(1);
+    }
+    to {
+      transform: translateX(172.2%) scaleX(0);
+    }
+  }
+  /* «Дальше» и «Назад» бегут в свою сторону */
+  .wait[data-a="next"] svg,
+  .wait[data-a="prev"] svg,
+  .pad .wait[data-a="right"] svg,
+  .pad .wait[data-a="left"] svg {
+    animation: go 0.8s ease-in-out infinite;
+  }
+  .wait[data-a="prev"],
+  .wait[data-a="left"] {
+    --way: -1;
+  }
+  @keyframes go {
+    0% {
+      transform: translateX(calc(var(--way, 1) * -5px));
+      opacity: 0.35;
+    }
+    60% {
+      transform: none;
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(calc(var(--way, 1) * 6px));
+      opacity: 0.35;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.down {
+    transform: none;
+  }
+  button.wait:not(.airing)::after,
+  .ch .airing.wait::before {
+    width: calc(100% - 2 * var(--side, 12%));
+    transform: none;
+  }
 }
 button:focus-visible,
 input:focus-visible {
@@ -600,6 +699,53 @@ input::placeholder {
 }
 .pad .again small {
   color: inherit;
+}
+/* Подпись «Переключаем» длиннее обычной, но ряд от неё не растёт */
+.acts [data-busy] {
+  display: block;
+  margin: 0 -8px;
+  white-space: nowrap;
+}
+#now [data-busy] {
+  margin-right: -14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  #now [data-busy] {
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .solo .acts [data-busy] {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+/* В круге полоска выше и короче: у самого края ей не поместиться */
+.pad button {
+  --side: 30%;
+  --low: 8px;
+}
+.pad .ok {
+  --side: 36%;
+  --low: 26px;
+}
+#hold,
+#over button {
+  --side: 32%;
+  --low: 8px;
+}
+#hush {
+  --side: 22%;
+  --low: 1px;
+}
+.ok,
+.y,
+.go,
+#hold,
+[aria-pressed="true"] {
+  --run: #1f6bff;
 }
 .pad button {
   touch-action: manipulation;
@@ -1457,8 +1603,14 @@ input::placeholder {
   touch-action: pan-y;
 }
 .row button {
+  --side: 20%;
+  --low: 6px;
   grid-row: 1;
   background: none;
+}
+.row button:first-child {
+  --side: 6px;
+  --low: 1px;
 }
 .row button:first-child,
 .row > span {
