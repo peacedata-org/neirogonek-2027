@@ -62,6 +62,8 @@ const TOGETHER = 2500;
 export const SILENT = 12_000;
 /** Столько миллисекунд после перемотки ещё может прийти отчёт о прежнем месте */
 const PASSED = 5000;
+/** На столько секунд отчёт с нового места расходится с часами сервера и без ошибки */
+const ROUGH = 0.3;
 /** Сколько сердечек помнит один вечер */
 const LOVED = 200;
 /** Сколько песен вперёд видно. Заказов больше: пульту показываем их все */
@@ -367,8 +369,8 @@ export class Show {
   private counted = Date.now();
   /** Сколько ещё верим, что эта песня идёт. Ноль: ждём слова экрана */
   private trust = { n: 0, ms: 0 };
-  /** Когда перематывали */
-  private sought = 0;
+  /** Какую песню и когда перемотали. Экран сказал, что он на новом месте: at снова ноль */
+  private sought = { n: 0, at: 0 };
   /** Песня стоит, пока экран не скажет, что пошла */
   halt() {
     this.trust.ms = 0;
@@ -383,10 +385,13 @@ export class Show {
     const { on, paused, mode } = this.s;
     return on && !paused && mode !== "tv" && !this.cutaway && !this.moment;
   }
-  /** Отчёт разминулся с перемоткой: он ещё о прежнем месте */
-  outdated({ pos }: Report) {
-    if (typeof pos !== "number" || Date.now() - this.sought >= PASSED) return false;
-    return Math.abs(seconds(pos) - this.s.pos) > PASSED / 1000;
+  /** Отчёт разминулся с перемоткой: он ещё о прежнем месте.
+   *  Кто перемотал, тот не раньше нового места и ушёл от него не дальше, чем прошло времени */
+  outdated({ n, pos }: Report) {
+    const passed = Date.now() - this.sought.at;
+    if (typeof pos !== "number" || n !== this.sought.n || passed >= PASSED) return false;
+    const ahead = seconds(pos) - this.s.pos;
+    return ahead < -ROUGH || ahead > passed / 1000 + ROUGH;
   }
   /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: на экранах полночь */
   roll(stands = false) {
@@ -921,7 +926,7 @@ export class Show {
       case "seek":
         if (typeof x !== "number" || !Number.isFinite(x) || !s.dur) return false;
         s.pos = round(clamp(x, 0, s.dur - 1));
-        this.sought = Date.now();
+        this.sought = { n: s.n, at: Date.now() };
         this.halt();
         s.seek++;
         return true;
@@ -1052,7 +1057,7 @@ export class Show {
     // Клип ещё не открылся, места у экрана нет: прежнее не стираем
     if (!seconds(r.dur)) return false;
     if (this.outdated(r)) return false;
-    this.sought = 0;
+    this.sought.at = 0;
     this.counted = Date.now();
     this.trust = { n: r.n, ms: r.stuck ? 0 : SILENT };
     this.s.pos = seconds(r.pos);
