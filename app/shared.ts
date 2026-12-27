@@ -150,6 +150,10 @@ export type View = State & {
   remotes: number;
   /** Сколько экранов в этом вечере: телевизоры и телефон, который сам показывает эфир */
   tvs: number;
+  /** Ни один экран не играет, все ждут клип из сети: время песни стоит */
+  still?: true;
+  /** Сколько экранов ждёт клип, пока другие играют дальше. Очнутся и догонят сами */
+  late?: number;
   /** Экран развёрнут на весь экран. Поля нет: браузер телевизора этого не умеет или экранов нет */
   full?: boolean;
   /** Запись голоса для say, если готова */
@@ -201,13 +205,18 @@ export type FromServer =
   | { type: "mine"; id: string }
   /** now: время сервера, по нему телевизор поправляет свои часы */
   | { type: "ping"; now: number }
+  /** Пульту, который нажал: команда дошла и разобрана, даже если менять было нечего. Приходит после нового состояния */
+  | { type: "did"; id: number }
   | { type: "gone" }
   | { type: "full" }
   | { type: "move"; room: string };
 
-/** after: у "place" песня, сразу после которой поставить x */
-export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean };
+/** after: у "place" песня, сразу после которой поставить x.
+ *  n: какая песня шла, когда нажали (State.n). Идёт уже другая: нажатие опоздало, сервер его отбрасывает.
+ *  У play, mute, kar, sms, qr и talks x это то, чего хотят: 1 включить, 0 выключить (у play 1 играть, 0 пауза). Без x переключаем */
+export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean; n?: number };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
+ *  stuck: клип должен идти, а стоит, ждёт данных из сети. Пошёл: сразу шлём без него.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
 export type Report = {
   n: number;
@@ -217,9 +226,11 @@ export type Report = {
   broken?: boolean;
   alone?: boolean;
   near?: boolean;
+  stuck?: boolean;
 };
 export type ToServer =
-  | { do: Command }
+  /** id: номер нажатия, сервер ответит «did» с ним же */
+  | { do: Command; id?: number }
   /** solo: эфир идёт на этом же телефоне, кнопки там стоят иначе */
   | { ask: string; solo?: boolean }
   /** Сообщение в СМС-чат */
