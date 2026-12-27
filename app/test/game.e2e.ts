@@ -155,7 +155,7 @@ try {
     else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
     if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}a.png` });
-    if (i % 2) await r.click("#open");
+    if (i % 2) await r.click("#open", { delay: 650 });
     else await tv.keyboard.press("Enter");
     await footer("Какая команда угадала");
     await rolling();

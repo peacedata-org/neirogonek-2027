@@ -196,33 +196,46 @@ function drawPad(p: View, old: View | null) {
     if (S) put("now", 0, status(S));
   }, 2500);
 }
-/** Очко засчитываем только после удержания: случайное касание не считается. Столько же в remote.css */
+/** Раскрытие ответа и очки защищены от случайного касания. Столько же в remote.css. */
 const HOLD = 500;
-for (const b of all("#who button")) {
+for (const b of all("#open, #who button")) {
+  const open = b.id === "open";
+  const needsHold = () => !open || b.classList.contains("hold");
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const give = () => {
+  let held = false;
+  const cancel = () => {
+    clearTimeout(timer);
     b.classList.remove("held");
-    if ((b as HTMLButtonElement).disabled) return;
-    act("score", Number(b.dataset.x));
-    navigator.vibrate?.([30, 40, 60]);
+  };
+  const give = () => {
+    cancel();
+    if ((b as HTMLButtonElement).disabled || !b.offsetWidth) return;
+    if (open) act("open");
+    else act("score", Number(b.dataset.x));
+    if (needsHold()) navigator.vibrate?.([30, 40, 60]);
   };
   b.onpointerdown = (e) => {
-    if (e.button) return;
+    if (e.button || !e.isPrimary) return;
+    cancel();
+    held = needsHold();
+    if (!held) return;
+    const g = S?.game;
     navigator.vibrate?.(12);
     b.classList.add("held");
-    clearTimeout(timer);
-    timer = setTimeout(give, HOLD);
+    timer = setTimeout(() => {
+      // За полсекунды другой пульт мог сменить вопрос или открыть ответ.
+      const now = S?.game;
+      if (S?.mode === "game" && now && g && now.name === g.name && now.step === g.step && now.phase === g.phase) give();
+      else cancel();
+    }, HOLD);
   };
-  b.onpointerup =
-    b.onpointerleave =
-    b.onpointercancel =
-      () => {
-        clearTimeout(timer);
-        b.classList.remove("held");
-      };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = cancel;
   b.oncontextmenu = (e) => e.preventDefault();
-  // С клавиатуры и из программ для незрячих случайно не нажмёшь
-  b.onclick = (e) => e.detail || give();
+  // После удержания отпускание не должно нажать уже появившуюся кнопку «Дальше».
+  // С клавиатуры и из программ для незрячих оставляем обычную активацию.
+  b.onclick = (e) => {
+    if (!e.detail || (!held && !needsHold())) give();
+  };
 }
 for (const b of all(".continueGame")) b.onclick = () => act("go", "game");
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
@@ -786,6 +799,7 @@ function show(p: View) {
   ))
     (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
   const g = p.mode === "game" ? p.game : null;
+  $("open").classList.toggle("hold", g?.phase === "ask" && (!g.casual || g.name === "faces"));
   $("fist").hidden = !(g?.name === "fingers" && g.phase === "ask" && g.step >= 4);
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;

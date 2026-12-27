@@ -239,6 +239,9 @@ async function games() {
   const over = await page.locator("#stop").evaluate((e) => Number(getComputedStyle(e).zIndex) > 2);
   check("игра: подложка главной кнопки не срезает соседнюю", over);
   await page.tap("#open");
+  await wait(600);
+  check("короткое касание не раскрывает ответ", (await evening(page)).game?.phase === "ask");
+  await page.click("#open", { delay: 650 });
   await wait(700);
   check("игра: ответ и кнопки очков на экране", (await seen("#read strong")) && (await seen("#who")));
   await page.screenshot({ path: `${shots}/mobile-answer.png` });
@@ -269,7 +272,7 @@ async function games() {
   await page.locator("#read h2").waitFor();
   await page.tap("#open");
   await wait(700);
-  await page.tap("#open");
+  await page.click("#open", { delay: 650 });
   await wait(700);
   check("«Мировой огонёк»: кнопка «Все» на экране", await seen('#who [data-x="2"]'));
   await page.screenshot({ path: `${shots}/mobile-both.png` });

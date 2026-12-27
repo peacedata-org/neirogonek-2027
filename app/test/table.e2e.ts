@@ -154,7 +154,7 @@ try {
       assert.match(await tv.innerText("#ask"), /\?\n1\. /);
       assert.equal(await tv.innerText("#ans"), "");
       assert.equal(await remote.innerText("#open"), "Показать ответ");
-      await remote.click("#open");
+      await remote.click("#open", { delay: 650 });
     }
     if (id === "minority" || id === "fingers") {
       const count = makeQuiz([], new Map())(id, [], Math.random).length;
@@ -176,6 +176,7 @@ try {
       }
     } else {
       if (id === "who") await vote(id);
+      else if (id === "faces") await remote.click("#open", { delay: 650 });
       else if (id !== "frame") await tv.keyboard.press("Enter");
       await card(id, "answer");
       if (id === "frame") assert.ok(await tv.innerText("#ans"));
