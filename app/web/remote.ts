@@ -1,3 +1,4 @@
+import "./old.ts";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";

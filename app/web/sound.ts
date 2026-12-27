@@ -7,8 +7,10 @@ let kept: AudioContext | null = null;
 let nap: ReturnType<typeof setTimeout> | undefined;
 export function keepSound() {
   kept ??= new AudioContext();
-  void kept.resume();
+  wake(kept);
 }
+/** Телефон бывает занят звонком и звук не даёт. Звуки игры не главное: промолчим, в следующий раз попросим снова */
+const wake = (ctx: AudioContext) => void ctx.resume().catch(() => {});
 /** Часть телевизоров разрешает звук каждому источнику отдельно и только сразу после нажатия на своём пульте.
  *  Заводим источники заранее, и первое же нажатие открывает их все: голос, речь в полночь, музыку «Особого момента» */
 const shut = new Set<HTMLAudioElement>();
@@ -38,9 +40,9 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
   const ctx = kept ?? new AudioContext();
   // Открытая звуковая система держит около 25 МБ: слабому телевизору это дорого
   if (kept) {
-    void kept.resume();
+    wake(kept);
     clearTimeout(nap);
-    nap = setTimeout(() => void ctx.suspend(), 4500);
+    nap = setTimeout(() => void ctx.suspend().catch(() => {}), 4500);
   } else setTimeout(() => void ctx.close(), 4500);
   const t = ctx.currentTime + 0.02;
   const out = ctx.createGain();

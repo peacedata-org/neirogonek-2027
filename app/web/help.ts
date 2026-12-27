@@ -1,4 +1,5 @@
 /** Страница справки: поиск, содержание, ссылки на вопросы и живые показы. Текст уже в странице, его собирает help/render.ts. */
+import "./old.ts";
 import { near, score, tokens } from "../find.ts";
 import { arrows, telly } from "./arrows.ts";
 import { $, all } from "./dom.ts";

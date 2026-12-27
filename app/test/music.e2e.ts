@@ -13,12 +13,14 @@ const check = (what: string, ok: boolean, more: unknown = "") => {
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 const songs = (await (await fetch(`${base}/songs`)).json()) as Listed[];
 
-/** Чего нет в Chrome 90 и Safari 15.0: телефоны в этих проверках открывают страницу без этих методов */
+/** Чего нет в Chrome 79 и Safari 15.0: телефоны в этих проверках открывают страницу без этих методов */
 function old() {
   for (const kind of [Array, String, Uint8Array]) Reflect.deleteProperty(kind.prototype, "at");
   for (const x of ["findLast", "findLastIndex", "toSorted", "toReversed", "toSpliced", "with"])
     Reflect.deleteProperty(Array.prototype, x);
   for (const x of ["hasOwn", "groupBy"]) Reflect.deleteProperty(Object, x);
+  Reflect.deleteProperty(String.prototype, "replaceAll");
+  Reflect.deleteProperty(Element.prototype, "replaceChildren");
   Reflect.deleteProperty(AbortSignal, "timeout");
   Reflect.deleteProperty(globalThis, "structuredClone");
 }
