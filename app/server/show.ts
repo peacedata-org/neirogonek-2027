@@ -2,7 +2,7 @@ import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
-import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
+import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type {
@@ -189,8 +189,8 @@ export class Show {
     const left = (from: number, to: number) => old.slice(from, to).filter((id) => known.has(id)).length;
     const orders = left(i + 1, i + 1 + q);
     Object.assign(this.s, { i: Math.min(left(0, i), this.s.order.length - 1), q: orders });
-    if (old.length && !known.has(old[i] ?? ""))
-      Object.assign(this.s, { q: Math.max(0, orders - 1), n: n + 1, pos: 0, dur: 0 });
+    const gone = old.length > 0 && !known.has(old[i] ?? "");
+    if (gone) Object.assign(this.s, { q: Math.max(0, orders - 1), n: n + 1, pos: 0, dur: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
     const first = old.length ? undefined : this.opening();
@@ -199,6 +199,8 @@ export class Show {
     this.tune(kept.length < this.s.order.length);
     this.turn = this.ordered;
     this.settle();
+    // Клип исчез, а следом без заказа стояла запрещённая 18+
+    if (gone && !orders && !this.allowed(this.cur.id)) this.jump();
   }
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
@@ -219,17 +221,19 @@ export class Show {
     return [0, 1, 2].flatMap((r) => all.filter((id) => rank(id) === r));
   }
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
-  /** Песня может стоять впереди: подходит по настроению или её поставили рукой */
-  private stays = (id: string) => this.s.held.includes(id) || this.fits(id);
+  private allowed = (id: string) => allowed(this.songs.get(id)!, this.s.taste);
+  /** Песня может стоять впереди: подходит по настроению или её поставили рукой. Запрет 18+ и рука не отменяет */
+  private stays = (id: string) => this.allowed(id) && (this.s.held.includes(id) || this.fits(id));
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
    *  Подходящие кончились: берём уже сыгранные. */
   private tune(anew = false) {
     const s = this.s;
-    let k = s.i + 1 + s.q;
+    const k = s.i + 1 + s.q;
+    let soon = 0;
     const phase = phaseAt(this.hour());
     if (phase !== s.phase) {
       // Настало другое время вечера: ближайшие песни гости уже видят, меняем дальше
-      if (!anew && s.phase && byDefault(s.taste)) k += SOON;
+      if (!anew && s.phase && byDefault(s.taste)) soon = SOON;
       anew ||= byDefault(s.taste);
       s.phase = phase;
     }
@@ -237,23 +241,24 @@ export class Show {
     const now = s.order.slice(s.i, k);
     let head = s.order.slice(0, s.i);
     const tail = s.order.slice(k);
-    let good = tail.filter(this.stays);
+    // Под такое настроение песен нет совсем: играет что угодно, кроме запрещённого
+    const ok = [...tail, ...head].some(this.stays) ? this.stays : this.allowed;
+    let good = tail.filter(ok);
     if (!good.length) {
       anew = true;
-      good = head.filter(this.stays);
-      head = head.filter((id) => !this.stays(id));
+      good = head.filter(ok);
+      head = head.filter((id) => !ok(id));
     }
     if (!good.length) return;
     if (anew) {
-      const held = (id: string) => s.held.includes(id);
+      const stay = good.map((id, n) => n < soon || s.held.includes(id));
       const others = this.arrange(
-        good.filter((id) => !held(id)),
-        now,
+        good.filter((_, n) => !stay[n]),
+        [...now, ...good.slice(0, soon)],
       );
-      good = good.map((id) => (held(id) ? id : others.shift()!));
+      good = good.map((id, n) => (stay[n] ? id : others.shift()!));
     }
-    const rest = tail.filter((id) => !this.stays(id));
-    s.order = [...head, ...now, ...good, ...rest];
+    s.order = [...head, ...now, ...good, ...tail.filter((id) => !ok(id))];
     s.i = head.length;
   }
   /** Гости сменили настроение или перемешали очередь: складываем её заново, поставленных рукой больше нет */
@@ -377,17 +382,22 @@ export class Show {
   /** «Назад»: прерванная песня пойдёт следующей. Есть заказы: она встаёт перед ними, а сами они остаются как были */
   private stepBack() {
     const s = this.s;
-    // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
-    if (s.q === s.order.length - 1) return;
     const { id } = this.cur;
-    if (s.q) {
+    // Перед первой песней стоит последняя. Запрещённые 18+ пропускаем
+    const before = Array.from({ length: s.order.length - 1 - s.q }, (_, k) => this.at(s.i - 1 - k).id);
+    const last = before.find(this.allowed);
+    // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
+    if (!last) return;
+    // Прерванная 18+ при запрете была заказом, им и остаётся
+    if (s.q || !this.allowed(id)) {
       this.remember(id);
       this.turn = [id, ...this.turn.filter((x) => x !== id)];
       s.q++;
     } else this.hold(id);
-    // Перед первой песней стоит последняя. Заказы идут сразу за текущей, поэтому не мы к ней, а она к нам
-    if (s.i) s.i--;
-    else s.order = [s.order.at(-1)!, ...s.order.slice(0, -1)];
+    // Заказы идут сразу за текущей, поэтому не мы к прошлой, а она к нам
+    const order = s.order.filter((x) => x !== last);
+    s.i = order.indexOf(id);
+    s.order = order.toSpliced(s.i, 0, last);
   }
 
   /** Ставит песню на место `to` после текущей и возвращает её прежнее расстояние от текущей. */
@@ -469,16 +479,19 @@ export class Show {
     const s = this.s;
     const seen = [this.cur, ...this.up].map((x) => x.id);
     if (id === after || !seen.includes(after) || !(seen.includes(id) || s.later.includes(id))) return false;
-    // Очередь идёт по кругу. Ставят за сыгранной: всё до неё снова впереди
-    const k = s.order.indexOf(after) + 1;
-    if (k <= s.i) Object.assign(s, { order: [...s.order.slice(k), ...s.order.slice(0, k)], i: s.i - k });
-    const [from, far] = [id, after].map((x) => s.order.indexOf(x) - s.i) as [number, number];
-    const to = from > 0 && from < far ? far : far + 1;
+    // Очередь идёт по кругу: после последней песни снова сыгранные
+    const { length } = s.order;
+    const [from, far] = [id, after].map((x) => (s.order.indexOf(x) - s.i + length) % length) as [number, number];
+    const to = from < far ? far : far + 1;
     if (to === from) return false;
     const was = this.queued(id);
     const q = s.q - (was ? 1 : 0);
     // Заказ остаётся им и в конце заказов, а новая песня становится заказом, только если встала перед каким-нибудь
     const ordered = to <= (was ? q + 1 : q);
+    if (!ordered && !this.allowed(id)) return false;
+    // Ставят за сыгранной: всё до неё снова впереди
+    const k = s.order.indexOf(after) + 1;
+    if (k <= s.i) Object.assign(s, { order: [...s.order.slice(k), ...s.order.slice(0, k)], i: s.i - k });
     this.wake(id);
     this.away.delete(id);
     if (!was) this.remember(id);
@@ -497,10 +510,10 @@ export class Show {
     this.s.held = [...this.s.held.filter((x) => x !== id), id];
   }
   /** Сыгранные и отменённые заказы уже ничьи. Тот, что играет, пока чей-то: «Назад» вернёт его в очередь.
-   *  Сыгранные и убранные рукой больше не поставлены */
+   *  Сыгранные, убранные и исчезнувшие рукой больше не поставлены */
   private settle() {
     const { owners } = this;
-    this.s.held = this.s.held.filter((id) => id !== this.cur.id && !this.away.has(id));
+    this.s.held = this.s.held.filter((id) => id !== this.cur.id && !this.away.has(id) && this.songs.has(id));
     const live = [this.cur.id, ...this.ordered];
     this.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
   }
@@ -889,7 +902,7 @@ export class Show {
       }
       case "recall": {
         const was = other ? this.away.get(other) : undefined;
-        if (!other || !was) return false;
+        if (!other || !was || (!was.ordered && !this.allowed(other))) return false;
         this.away.delete(other);
         this.wake(other);
         if (was.loved) s.loved = [...s.loved, other];
@@ -930,7 +943,7 @@ export class Show {
           s.taste = { ...s.taste, [key]: s.taste[key] ? 0 : 1 };
           this.retune();
           // Выключили, пока такая песня звучит: сразу переходим к следующей
-          if (!this.fits(this.cur.id)) this.jump();
+          if (!this.allowed(this.cur.id)) this.jump();
           return true;
         } else if (want === undefined || !this.tuning.pills.some((p) => p.key === key)) return false;
         else if (want) s.taste = { ...s.taste, [key]: want };
