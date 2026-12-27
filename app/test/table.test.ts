@@ -210,23 +210,19 @@ describe("Игры за столом", () => {
       expect(s.s.mode).toBe("clip");
     });
   }
-  it("в неполном ряду стрелка вниз остаётся в своём столбце", () => {
+  it("стрелки идут по сетке без пропуска между группами игр", () => {
     const s = make();
-    s.s.sel = TILES.findIndex((t) => t.game === "percent");
-    expect(s.do({ a: "down" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("fingers");
-    expect(s.do({ a: "right" })).toBe(false);
-    expect(s.do({ a: "up" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("percent");
-    expect(s.do({ a: "left" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("world");
-    expect(s.do({ a: "down" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("potter");
-    expect(s.do({ a: "right" })).toBe(false);
-    expect(s.do({ a: "down" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("who");
-    expect(s.do({ a: "left" })).toBe(true);
-    expect(TILES[s.s.sel]?.game).toBe("minority");
+    s.s.sel = TILES.findIndex((t) => t.game === "potter");
+    for (const [a, game] of [
+      ["right", "minority"],
+      ["down", "faces"],
+      ["left", "fingers"],
+      ["up", "potter"],
+      ["up", "world"],
+    ] as const) {
+      expect(s.do({ a })).toBe(true);
+      expect(TILES[s.s.sel]?.game).toBe(game);
+    }
   });
   it("обе команды правы: в правилах очко обеим, а не ничья", () => {
     for (const name of ["frame", "world", "percent", "fib"] as const) {

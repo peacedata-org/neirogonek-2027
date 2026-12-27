@@ -117,7 +117,7 @@ let wished = 0;
 const STARTS = ["tile", "own", "guide"];
 function act(a: string, x?: string | number) {
   navigator.vibrate?.(12);
-  if (STARTS.includes(a)) wished = Date.now();
+  if (STARTS.includes(a) || (a === "go" && x === "game")) wished = Date.now();
   // Отмечаем только те действия, к которым сейчас ведёт рука урока.
   const lesson =
     !!tour.length &&
@@ -224,6 +224,7 @@ for (const b of all("#who button")) {
   // С клавиатуры и из программ для незрячих случайно не нажмёшь
   b.onclick = (e) => e.detail || give();
 }
+for (const b of all(".continueGame")) b.onclick = () => act("go", "game");
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
 const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
 function open(page: string) {
@@ -771,6 +772,15 @@ function show(p: View) {
   }
   const stop = locked(p);
   $("hold").classList.toggle("first", stop);
+  const saved = p.on && p.mode !== "game" && p.mode !== "story" && p.game?.phase !== "end" ? p.game : null;
+  for (const b of all(".continueGame")) {
+    b.hidden = !saved;
+    (b as HTMLButtonElement).disabled = stop;
+    if (saved) {
+      const title = TILES.find((t) => t.game === saved.name)?.name ?? "Свои вопросы";
+      b.textContent = `Продолжить «${title}» · ${saved.step + 1}/${saved.total}`;
+    }
+  }
   for (const b of all(
     "#play button, .pad button, #screen .side [data-a=back], #screen .side [data-a=menu], #screen [data-go]",
   ))

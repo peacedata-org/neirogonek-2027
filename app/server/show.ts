@@ -792,25 +792,11 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        // Каждый экран начинает новый ряд. В неполном ряду пропускаем пустое место в том же столбце.
-        const last = this.tiles.length;
-        const start = s.sel >= last ? last : MENU_PAGES[menuPage(s.sel)]!;
-        const col = (s.sel - start) % 3;
-        let k = s.sel;
-        if (a === "left" || a === "right") {
-          k += a === "left" ? -1 : 1;
-          const end = start === last ? last + 3 : (MENU_PAGES[menuPage(start) + 1] ?? last);
-          if (k < start || k >= end || (a === "left" ? col === 0 : col === 2)) return false;
-        } else {
-          const rows = MENU_PAGES.filter((i) => i < last).flatMap((i, page) => {
-            const row: number[] = [];
-            const end = Math.min(last, MENU_PAGES[page + 1] ?? last);
-            for (let at = i + col; at < end; at += 3) row.push(at);
-            return row;
-          });
-          rows.push(last + col);
-          k = rows[(rows.indexOf(s.sel) + (a === "down" ? 1 : -1) + rows.length) % rows.length]!;
-        }
+        // Под сеткой ещё три кнопки. Вверх и вниз идём по кругу в своём столбце.
+        const size = this.tiles.length + 3;
+        const step = { up: -3, down: 3, left: -1, right: 1 }[a];
+        const k = (s.sel + step + size) % size;
+        if (Math.abs(step) === 1 && Math.floor(k / 3) !== Math.floor(s.sel / 3)) return false;
         Object.assign(s, { sel: k, say: null });
         return true;
       }

@@ -129,10 +129,9 @@ export const TILES: Tile[] = [
   },
 ];
 
-/** Начало каждой страницы меню. Последний ряд на каждой странице может быть неполным. */
+/** Переходы по кнопке над сеткой. Группа может начинаться посреди ряда. */
 export const MENU_PAGES = [0, 9, TILES.findIndex((t) => t.game === "minority")];
 export function menuPage(sel: number) {
-  if (sel >= TILES.length) return 0;
   return MENU_PAGES.reduce((page, start, i) => (sel >= start ? i : page), 0);
 }
 

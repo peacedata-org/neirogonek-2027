@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
-import { MENU_PAGES, menuPage, PANEL, TILES } from "../tiles.ts";
+import { menuPage, PANEL, TILES } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
@@ -1002,26 +1002,28 @@ $("menuPage").onclick = (e) => {
   unblock();
   act("menuPage");
 };
-// Два ряда целиком и начало следующего: на слабом телевизоре не больше девяти рисунков.
-let firstTile = -1;
+// Два ряда и половина следующего. При прокрутке оставляем ещё уходящий ряд.
+let topRow = -1;
+let slide: Animation | undefined;
 function drawTiles(sel: number) {
-  const page = menuPage(sel);
-  const start = MENU_PAGES[page]!;
-  const first = sel < TILES.length && sel >= start + 6 ? start + 3 : start;
-  const preview = Math.min(first + 6, MENU_PAGES[page + 1] ?? TILES.length);
   const root = $("tiles");
-  if (first !== firstTile) {
-    firstTile = first;
-    write($("menuPage"), ["Ещё игры ↓ · 1/3", "Без счёта ↓ · 2/3", "↑ В начало · 3/3"][page]!);
-    root.classList.toggle("short", preview === TILES.length);
-    root.textContent = "";
-    for (let n = first; n < Math.min(preview + 3, TILES.length); n++) {
+  const row = Math.floor(Math.min(sel, TILES.length - 1) / 3);
+  const next = Math.max(0, Math.min(row - 1, TILES.length / 3 - 2.5));
+  write($("menuPage"), ["Ещё игры ↓ · 1/3", "Без счёта ↓ · 2/3", "↑ В начало · 3/3"][menuPage(sel)]!);
+  if (next !== topRow) {
+    slide?.cancel();
+    const from = topRow >= 0 && Math.abs(next - topRow) <= 1 ? topRow : next;
+    const first = Math.floor(Math.min(from, next));
+    const end = Math.ceil(Math.max(from, next) + 2.5);
+    for (const e of [...root.children]) {
+      const n = Number(e.getAttribute("data-n"));
+      if (n < first * 3 || n >= end * 3) e.remove();
+    }
+    for (let n = first * 3; n < end * 3; n++) {
+      if (root.querySelector('[data-n="' + n + '"]')) continue;
       const t = TILES[n]!;
       const e = document.createElement("div");
-      e.className = n < preview ? "tile" : "tile preview";
-      // После неполного ряда следующая группа тоже начинается слева.
-      if (n === preview) e.style.gridColumn = "1";
-
+      e.className = "tile";
       const { art } = CHANNELS[n]!;
       e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
       // На телевизорах с курсором ОК это щелчок
@@ -1030,10 +1032,22 @@ function drawTiles(sel: number) {
         unblock();
         act("tile", n);
       };
+      e.dataset.n = String(n);
+      e.style.order = String(n);
       root.append(e);
     }
+    // Шаг сетки: 15rem плитка и 1rem зазор. Последний ряд виден целиком.
+    const shift = (at: number) => `translateY(${(first - at) * 16}rem)`;
+    root.style.transform = shift(next);
+    if (from !== next && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      slide = root.animate([{ transform: shift(from) }, { transform: shift(next) }], {
+        duration: 230,
+        easing: "cubic-bezier(.22,.75,.22,1)",
+      });
+    }
+    topRow = next;
   }
-  [...root.children].forEach((e, i) => e.classList.toggle("on", first + i === sel));
+  for (const e of [...root.children]) e.classList.toggle("on", Number(e.getAttribute("data-n")) === sel);
 }
 
 /** Полночь: игра, меню и передача прячутся, но остаются на своих местах. */
@@ -1204,7 +1218,7 @@ function show(p: View) {
 
   // Аркадий смотрит на выбранную плитку
   const menu = p.mode === "menu";
-  const place = p.sel < TILES.length ? p.sel - firstTile : 6 + p.sel - TILES.length;
+  const place = p.sel < TILES.length ? p.sel - Math.floor(topRow) * 3 : 6 + p.sel - TILES.length;
   tv.style.setProperty("--px", menu ? `${(place % 3) - 7}px` : "0px");
   tv.style.setProperty("--py", menu ? `${(Math.floor(place / 3) - 1) * 4}px` : "0px");
   if (menu && old && old.sel !== p.sel) {

@@ -57,6 +57,12 @@ async function vote(key: string) {
     if (key === "who") {
       await card(key + "-cue-" + cue, "ask");
       if (cue === "3") {
+        await remote.click("[data-go=rest]");
+        await tv.locator('#tv[data-m="rest"]').waitFor();
+        await tv.waitForTimeout(1300);
+        await remote.click("#screen .continueGame");
+        await tv.locator("#game.ask").waitFor();
+        assert.equal(await tv.innerText("#ans"), "3");
         await tv.keyboard.press("Space");
         await tv.waitForTimeout(1250);
         assert.equal(await tv.innerText("#ans"), "3");
@@ -79,21 +85,34 @@ try {
   await tv.screenshot({ path: shots + "/first.jpg" });
   const cinema = tv.locator(".tile").filter({ hasText: "Кино наоборот" });
   const full = (await tv.locator(".tile").first().boundingBox())!.height;
-  const peek = (await cinema.boundingBox())!.height;
+  const peek = await cinema.evaluate((e) => {
+    const bottom = document.querySelector("#tileWindow")!.getBoundingClientRect().bottom;
+    return bottom - e.getBoundingClientRect().top;
+  });
   assert.ok(peek > full * 0.4 && peek < full * 0.6);
   for (let i = 0; i < 2; i++) await tv.keyboard.press("ArrowDown");
   await tv.locator(".tile.on").filter({ hasText: "Кино наоборот" }).waitFor();
   await tv.waitForTimeout(400);
-  assert.ok((await cinema.boundingBox())!.height >= full - 1);
+  assert.ok(
+    await cinema.evaluate(
+      (e) => e.getBoundingClientRect().bottom <= document.querySelector("#tileWindow")!.getBoundingClientRect().bottom,
+    ),
+  );
   await tv.screenshot({ path: shots + "/third.jpg" });
   await tv.keyboard.press("ArrowDown");
   await tv.locator(".tile.on").filter({ hasText: "Что за кадром?" }).waitFor();
-  assert.equal(await tv.locator(".tile:visible").count(), 8);
+
   await tv.waitForTimeout(400);
   await tv.screenshot({ path: shots + "/menu.jpg" });
   await tv.click("#menuPage");
   await tv.locator(".tile.on").filter({ hasText: "Не как все" }).waitFor();
-  assert.equal(await tv.locator(".tile:visible").count(), 4);
+  await tv.waitForTimeout(300);
+  const position = (name: string) => tv.locator(".tile").filter({ hasText: name }).boundingBox();
+  const potter = (await position("Гарри Поттер"))!;
+  const minority = (await position("Не как все"))!;
+  assert.ok(Math.abs(potter.y - minority.y) < full * 0.05 && minority.x > potter.x);
+  await tv.keyboard.press("ArrowDown");
+  await tv.locator(".tile.on").filter({ hasText: "Угадай по лицу" }).waitFor();
   await tv.waitForTimeout(380);
   await tv.screenshot({ path: shots + "/casual.jpg" });
   await tv.click("#menuPage");
@@ -102,7 +121,10 @@ try {
   for (const [k, t] of TILES.entries()) {
     if (k < 9) continue;
     const id = t.game!;
-    if (id === "minority") await tv.click("#menuPage");
+    if (id === "minority") {
+      await tv.click("#menuPage");
+      await tv.waitForTimeout(300);
+    }
     if (id === "faces") {
       await remote.click(".dock [data-t=home]");
       await remote.click('[data-air="faces"]');
@@ -172,6 +194,20 @@ try {
           await tv.keyboard.press("Enter");
         }
         await card(key, "ask");
+        if (id === "frame" && i === 1) {
+          const question = await tv.innerText("#ask");
+          const score = await tv.innerText("#game header span");
+          for (const mode of ["clip", "studio", "rest"]) {
+            await remote.click(`[data-go=${mode}]`);
+            await tv.locator(`#tv[data-m="${mode}"]`).waitFor();
+          }
+          await remote.click(".dock [data-t=home]");
+          await remote.click("#home .continueGame");
+          await tv.locator("#game.ask").waitFor();
+          assert.equal(await tv.innerText("#ask"), question);
+          assert.equal(await tv.innerText("#game header span"), score);
+          await remote.locator("#open").waitFor();
+        }
         if (id === "who") await vote(key);
         else await tv.keyboard.press("Enter");
         await card(key, "answer");
