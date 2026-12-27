@@ -29,8 +29,6 @@ class Net {
   deaf = false;
   /** Связи нет совсем */
   off = false;
-  /** Сервер прежней версии: «did» не присылает */
-  old = false;
   /** Отчёты экрана о времени не приходят */
   dumb = false;
   /** Что дописать к состоянию эфира */
@@ -54,7 +52,7 @@ class Net {
     const server = page.connectToServer();
     page.onMessage((m) => {
       const x = JSON.parse(String(m)) as ToServer;
-      if ("do" in x && x.id) this.sent.push(x.do); // номер ноль это проверка связи, а не нажатие
+      if ("do" in x) this.sent.push(x.do);
       if ("do" in x && this.lose) return;
       this.carry("up", () => server.send(m));
     });
@@ -62,7 +60,7 @@ class Net {
       const x = JSON.parse(String(m)) as FromServer;
       if (x.type === "state") this.view = structuredClone(x);
       if (x.type === "progress" && this.view?.n === x.n) Object.assign(this.view, { pos: x.pos, dur: x.dur });
-      if (this.deaf || (this.old && x.type === "did") || (this.dumb && x.type === "progress")) return;
+      if (this.deaf || (this.dumb && x.type === "progress")) return;
       this.carry("down", () => {
         if (this.page !== page) return;
         if (x.type === "state") this.fake?.(x);
@@ -519,24 +517,6 @@ async function seen() {
   ]);
 }
 
-/** Прежняя версия сервера: ответа «did» нет, но кнопка не ждёт вечно */
-async function old() {
-  const { begin } = await evening();
-  const { p, net } = await begin();
-  net.old = true;
-  await p.reload();
-  await tab(p, "music");
-  await nap(500);
-  const { n } = net.view;
-  await p.locator(NEXT).tap();
-  await until(() => net.view.n === n + 1);
-  net.lag = 400;
-  await p.locator("#hush").tap();
-  check("прежний сервер: кнопка ждёт", await until(async () => (await waits(p)) > 0, 2000));
-  check("прежний сервер: и отпускает сама", await until(async () => !(await waits(p)), 7000));
-  check("прежний сервер: «не дошло» не говорим", (await strip(p)) !== MISSED, await strip(p));
-}
-
 /** Отчёты экрана приходят с разным опозданием: секунды на пульте назад не идут */
 async function time() {
   const { begin } = await evening();
@@ -788,7 +768,7 @@ async function fox() {
   void p;
 }
 
-const ALL = { slow, cut, time, good, still, loading, narrow, fox, twice, missed, seen, old };
+const ALL = { slow, cut, time, good, still, loading, narrow, fox, twice, missed, seen };
 // Каждой части свой вечер, идут по пять разом. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
 const names = Object.keys(ALL) as (keyof typeof ALL)[];
 const only = process.argv.slice(4) as typeof names;

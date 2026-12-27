@@ -608,8 +608,7 @@ function hear(p: View) {
     !(p.mode === "game" && p.game?.media) &&
     p.tvs > 0 &&
     p.dur > 0;
-  // Длины нет: клип ещё не открылся, своего времени у нас быть не может
-  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, still: p.still || !p.dur });
+  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going });
 }
 /** Клипу не хватает интернета. Пусто: всё идёт */
 function slack(p: View) {
