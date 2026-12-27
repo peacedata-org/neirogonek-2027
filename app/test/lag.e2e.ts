@@ -20,17 +20,20 @@ async function soon(what: () => Promise<boolean> | boolean, ms = 12_000) {
 
 // ——— Кран: у каждого экрана свой интернет ———
 
-/** share: какую долю файла клипа уже отдаём, остальное ждёт. stock: можно ли качать следующие клипы в запас.
- *  lost: клипы не открываются совсем */
-type Net = { share: number; stock: boolean; lost: boolean };
+/** until: сколько секунд клипа уже отдаём, остальное ждёт. Не доля файла: 5% у одного клипа это секунда, у другого минута.
+ *  stock: можно ли качать следующие клипы в запас. lost: клипы не открываются совсем. junk: сервер отвечает, но это не видео,
+ *  slow: и клип приходит через столько мс */
+type Net = { until: number; stock: boolean; lost: boolean; junk: boolean; slow: number };
 const nets: Net[] = [];
-/** В начале файла лежит оглавление, без него клип не откроется. Весит оно у всех по-разному */
-const heads = new Map<string, Promise<number>>();
-async function weigh(path: string) {
-  const r = await fetch(base + path, { headers: { range: "bytes=0-63" } });
-  const x = new DataView(await r.arrayBuffer());
-  const first = x.getUint32(0);
-  return first + x.getUint32(first) + 1000;
+/** Где в файле лежит каждый кадр: [секунда, байт] по порядку в файле */
+const maps = new Map<string, Promise<[number, number][]>>();
+async function chart(clip: string) {
+  const args = ["-v", "error", "-show_entries", "packet=pos,dts_time", "-of", "csv=p=0"];
+  const p = Bun.spawn(["ffprobe", ...args, `${process.env.HOME_DATA}/clips/${clip}.mp4`]);
+  const rows = (await new Response(p.stdout).text()).trim().split("\n");
+  const all = rows.map((x) => x.split(",").map(Number) as [number, number]).filter((x) => x[1] > 0);
+  if (all.length < 100) throw new Error(`Кадры клипа ${clip} не прочитались`);
+  return all.sort((x, y) => x[1] - y[1]);
 }
 const tap = Bun.serve({
   port: PORT + 1,
@@ -41,13 +44,14 @@ const tap = Bun.serve({
     const net = nets[Number(url.searchParams.get("net"))]!;
     const range = req.headers.get("range") ?? "bytes=0-";
     const file = await fetch(base + url.pathname, { headers: { range }, signal: req.signal });
-    const [, from = "0", size = "0"] = /bytes (\d+)-\d+\/(\d+)/.exec(file.headers.get("content-range") ?? "") ?? [];
-    if (!heads.has(url.pathname)) heads.set(url.pathname, weigh(url.pathname));
-    const head = await heads.get(url.pathname)!;
+    const from = /bytes (\d+)-/.exec(file.headers.get("content-range") ?? "")?.[1] ?? "0";
+    const clip = url.pathname.split("/").pop()!;
+    if (!maps.has(clip)) maps.set(clip, chart(clip));
+    const map = await maps.get(clip)!;
     const reader = file.body!.getReader();
     let at = Number(from);
     let rest = new Uint8Array();
-    const open = () => (net.share ? head + net.share * Number(size) : 0);
+    const open = () => (net.until ? (map.find(([t]) => t > net.until)?.[1] ?? Infinity) : 0);
     const body = new ReadableStream({
       async pull(out) {
         while (!req.signal.aborted) {
@@ -56,7 +60,7 @@ const tap = Bun.serve({
             if (done) return out.close();
             rest = value;
           }
-          const can = Math.min(rest.length, Math.floor(open() - at));
+          const can = Math.min(rest.length, open() - at);
           if (can > 0) {
             out.enqueue(rest.slice(0, can));
             rest = rest.slice(can);
@@ -74,10 +78,16 @@ const tap = Bun.serve({
   },
 });
 async function plug(c: BrowserContext, start: Partial<Net>) {
-  const net = { share: 1, stock: false, lost: false, ...start };
+  const net = { until: Infinity, stock: false, lost: false, junk: false, slow: 0, ...start };
   const k = nets.push(net) - 1;
-  await c.route(/\/clip\/[\w-]{11}/, (r) => {
-    if (net.lost || (r.request().resourceType() !== "media" && !net.stock)) return r.abort();
+  await c.route(/\/clip\/[\w-]{11}/, async (r) => {
+    if (net.lost) return r.abort();
+    if (net.junk) {
+      if (r.request().resourceType() === "media") await Bun.sleep(net.slow);
+      const headers = { "Content-Range": "bytes 0-8/9" };
+      return r.fulfill({ status: 206, contentType: "video/mp4", headers, body: "not video" }).catch(() => {}); // уже закрыли
+    }
+    if (r.request().resourceType() !== "media" && !net.stock) return r.abort();
     const { pathname } = new URL(r.request().url());
     return r.continue({ url: `http://127.0.0.1:${tap.port}${pathname}?net=${k}` });
   });
@@ -203,7 +213,7 @@ const went = (x: Fake, since: number, ms = 8000) =>
 
 /** Клип не открывается, встаёт посреди песни, связь рвётся, пауза */
 async function stops() {
-  const x = await fake({ share: 0 });
+  const x = await fake({ until: 0 });
   check("новый клип не открылся: сервер узнал", await stood(x, 0, 6000));
   const first = x.sent.find((m) => m.tv && stuck(m.tv));
   const after = (first?.at ?? 0) - x.born;
@@ -213,7 +223,7 @@ async function stops() {
   await Bun.sleep(5500);
   check("говорим об этом и дальше, раз в пять секунд", x.told(first!.at).filter(stuck).length === 2, x.told());
   let since = Date.now();
-  x.net.share = 0.05;
+  x.net.until = 12;
   check("пошёл: сразу отчёт без «стоит»", await went(x, since), x.told(since));
   check("строчка ушла сама", await soon(async () => !(await x.line()).length, 1500), await x.line());
 
@@ -269,7 +279,7 @@ async function shut() {
 
 /** Время на пульте ждёт первого отчёта экрана: после обрыва и после отрывка в игре он приходит сразу */
 async function speaks() {
-  const x = await fake({ share: 1 });
+  const x = await fake({});
   await soon(async () => (await x.at()) > 2);
   for (const time of [1, 2]) {
     const was = x.joined();
@@ -305,35 +315,34 @@ async function speaks() {
 
 /** Догоняет соседа туда, чего ещё не скачал */
 async function chases() {
-  const x = await fake({ share: 0.3 });
+  const x = await fake({ until: 60 });
   await soon(async () => (await x.at()) > 2);
-  const length = await x.page.evaluate(() => document.querySelector("video")!.duration);
   const seeks = async () => (await x.log()).seeks.length;
   const was = await seeks();
   /** Сосед ушёл далеко, экран прыгает к нему и встаёт: там ещё ничего нет */
-  async function jump(share: number, k: number) {
+  async function jump(place: number, k: number) {
     const since = Date.now();
     const go = async () => {
-      x.lead(share * length);
+      x.lead(place);
       await Bun.sleep(400);
       return (await seeks()) === was + k;
     };
     check(`догонка ${k}: перемотал`, await soon(go, 8000), await x.log());
     check(`догонка ${k}: там пусто, и сервер это знает`, await stood(x, since, 6000), x.told(since));
     for (let i = 1; i < 5; i++) {
-      x.lead(share * length + 4 * i);
+      x.lead(place + 4 * i);
       await Bun.sleep(400);
     }
     check(`догонка ${k}: стоит и ждёт, больше не прыгает`, (await seeks()) === was + k, await x.log());
     const now = Date.now();
-    x.net.share = share + 0.06;
+    x.net.until = place + 12;
     check(`догонка ${k}: пошёл`, await went(x, now), x.told(now));
   }
-  await jump(0.5, 1);
-  await jump(0.7, 2);
-  x.net.share = 1;
+  await jump(80, 1);
+  await jump(110, 2);
+  x.net.until = Infinity;
   for (let i = 0; i < 6; i++) {
-    x.lead(0.9 * length + i);
+    x.lead(140 + i);
     await Bun.sleep(400);
   }
   const rate = await x.page.evaluate(() => document.querySelector("video")!.playbackRate);
@@ -344,15 +353,52 @@ async function chases() {
   await x.show({ n: 11, song: songs[1]!, next: songs.slice(2, 4) });
   await soon(async () => (await x.at()) > 1 && (await x.at()) < 20);
   const before = await seeks();
-  x.lead(30);
-  await Bun.sleep(400);
-  check("со следующей песни снова вровень", (await seeks()) === before + 1 && (await x.at()) > 29, await x.log());
+  // Только что открытый клип не перематываем, это проверяется раз в секунду: сосед говорит не единожды
+  const again = async () => {
+    x.lead(30);
+    await Bun.sleep(400);
+    return (await seeks()) > before;
+  };
+  check("со следующей песни снова вровень", (await soon(again, 3000)) && (await x.at()) > 29, await x.log());
+  await x.stop();
+}
+
+/** Интернет хороший, а сосед трижды подряд оказался далеко: догонки удались, и лимит на них не тратится */
+async function agile() {
+  const x = await fake({});
+  await soon(async () => (await x.at()) > 1);
+  for (const [k, place] of [30, 60, 90, 120].entries()) {
+    x.lead(place);
+    const there = async () => Math.abs((await x.at()) - place) < 2.5;
+    check(`удачная догонка ${k + 1}: рядом с соседом`, await soon(there, 1500), [place, await x.at()]);
+    await Bun.sleep(1500);
+    x.lead(await x.at()); // сверка: вровень
+  }
+  await x.stop();
+}
+
+/** Ни один клип не открывается, а сервер листает не сразу: сначала думает, что песню играет другой экран */
+async function rotten() {
+  const x = await fake({ junk: true });
+  let n = 10;
+  for (const end = Date.now() + 30_000; Date.now() < end; await Bun.sleep(100)) {
+    const asked = x.sent.find((m) => m.tv?.n === n && m.tv.ended && m.tv.broken);
+    if (!asked || Date.now() - asked.at < 2600) continue;
+    n++;
+    await x.show({ n, song: songs[n % songs.length]!, next: [songs[(n + 1) % songs.length]!] });
+  }
+  check("третий подряд битый клип: дело не в песнях, дальше не листаем", n === 12, n);
+  const warn = await x.page.locator("#warn").innerText();
+  check("и говорим об этом", warn.startsWith("Браузер не открывает клипы"), warn);
+  x.net.junk = false;
+  await x.page.keyboard.press("Enter");
+  check("клипы починились: песня пошла", await soon(async () => (await x.at()) > 1, 8000), await x.at());
   await x.stop();
 }
 
 /** Стоит, но интернет ни при чём */
 async function innocent() {
-  const [shy, away] = await Promise.all([fake({ share: 1 }, { mute: true }), fake({ share: 0 }, { gone: true })]);
+  const [shy, away] = await Promise.all([fake({}, { mute: true }), fake({ until: 0 }, { gone: true })]);
   await Bun.sleep(5000);
   check("ждёт нажатия: это не плохая сеть", !shy.told().some(stuck) && !(await shy.waits()), shy.told());
   check("спрятанная вкладка: молчим", !away.told().some(stuck) && !(await away.waits()), away.told());
@@ -364,7 +410,7 @@ async function innocent() {
   check("вернулись, а клипа нет: говорим", await stood(away, since, 5000), away.told());
   await Promise.all([shy.stop(), away.stop()]);
 
-  const x = await fake({ share: 1, stock: true });
+  const x = await fake({ stock: true });
   await soon(async () => (await x.at()) > 1);
   await x.page.evaluate(() => (document.querySelector("video")!.playbackRate = 0.07));
   const [slow, from] = [Date.now(), await x.at()];
@@ -377,7 +423,7 @@ async function innocent() {
     x.page.waitForResponse((r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"));
   await (await kept()).finished();
   await Bun.sleep(1500);
-  x.net.share = 0;
+  x.net.until = 0;
   const change = Date.now();
   await x.show({ n: 11, song: songs[1]!, next: songs.slice(2, 4) });
   const blob = () => x.page.evaluate(() => document.querySelector("video")!.src.startsWith("blob:"));
@@ -389,7 +435,7 @@ async function innocent() {
 
 /** Что несут нажатия на телевизоре, клавиатуре и карточке на экране блокировки */
 async function keys() {
-  const x = await fake({ share: 1 });
+  const x = await fake({});
   await soon(async () => (await x.at()) > 0.5);
   const press = async (what: string, work: () => Promise<unknown>, want: Command) => {
     const k = x.sent.length;
@@ -454,8 +500,8 @@ async function keys() {
 /** Вечер, где два экрана уже идут вместе */
 async function pair() {
   const room = code();
-  const A = await screen(room, { share: 1 });
-  const B = await screen(room, { share: 1 });
+  const A = await screen(room, {});
+  const B = await screen(room, {});
   await A.page.goto(`${base}/tv`);
   await A.page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
   // Вечер открывает экран, до него пульту сюда нельзя
@@ -476,9 +522,9 @@ async function pair() {
   await soon(async () => (await B.at()) > 0.5, 20_000);
   check("второй экран вошёл", await soon(() => v!.tvs === 2), v!.tvs);
 
-  /** Следующая песня, каждому экрану своя доля файла */
+  /** Следующая песня, каждому экрану свои секунды клипа */
   async function next(a: number, b: number) {
-    [A.net.share, B.net.share] = [a, b];
+    [A.net.until, B.net.until] = [a, b];
     const n = v!.n;
     act("next");
     await soon(() => v!.n > n);
@@ -508,7 +554,7 @@ async function pair() {
 /** Завис один: остальные играют дальше, он очнётся и догонит */
 async function one() {
   const { A, B, next, time, now, gap, stop } = await pair();
-  const n = await next(0.05, 1);
+  const n = await next(12, Infinity);
   const from = Date.now();
   check("экран A встал", await soon(A.waits, 22_000), await A.line());
   const down = Date.now();
@@ -526,7 +572,7 @@ async function one() {
   check("время на пульте идёт", ran > 4, passed);
   check("и назад не ходит", passed.every((t, i) => !i || t.pos >= passed[i - 1]!.pos - 0.3), passed); // prettier-ignore
 
-  A.net.share = 1;
+  A.net.until = Infinity;
   check("A очнулся и догнал", await soon(async () => Math.abs(await gap()) < 0.4, 20_000), await gap());
   check("отставших больше нет", await soon(() => !now().late && !now().still, 3000), [now().late, now().still]);
   await Bun.sleep(6000);
@@ -548,7 +594,7 @@ async function one() {
 /** Зависли оба: время стоит, песня потом идёт с того же места */
 async function both() {
   const { A, B, next, time, now, gap, stop } = await pair();
-  await next(0.05, 0.05);
+  await next(12, 12);
   check("встали оба: время стоит", await soon(() => now().still === true, 22_000), [now().late, now().still]);
   check("отставших при этом нет", !now().late, now().late);
   await Bun.sleep(1000);
@@ -558,10 +604,19 @@ async function both() {
   await Bun.sleep(7000);
   check("и дальше не идёт", time.slice(k).every((t) => Math.abs(t.pos - here) < 1.5), time.slice(k)); // prettier-ignore
   const back = Date.now();
-  [A.net.share, B.net.share] = [1, 1];
+  [A.net.until, B.net.until] = [Infinity, Infinity];
   check("интернет вернулся: пошли", await soon(() => !now().still && !now().late, 8000), [now().late, now().still]);
-  const go = (await A.at()) - (Date.now() - back) / 1000;
-  check("с того же места", go > first - 2 && go < stand + 2, [go, first, stand]);
+  // Первый шаг после остановки, а не место через полсекунды: Chrome просыпается не сразу
+  const go = async (x: typeof A) => {
+    const all = (await x.log()).steps.filter(([at]) => at > back);
+    return all.find(([, at]) => at !== all[0]![1])?.[1] ?? NaN;
+  };
+  const from = [await go(A), await go(B)];
+  check(
+    "с того же места",
+    from.every((at) => at > first - 0.5 && at < stand + 1),
+    { from, first, stand },
+  );
   await Bun.sleep(8000);
   check("и вровень", Math.abs(await gap()) < 0.4, await gap());
   await stop();
@@ -571,7 +626,7 @@ async function both() {
 async function torn() {
   const { A, B, act, next, now, gap, stop } = await pair();
   B.net.stock = true;
-  const n = await next(1, 1);
+  const n = await next(Infinity, Infinity);
   const kept = await B.page.waitForResponse(
     (r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"),
   );
@@ -597,11 +652,53 @@ async function torn() {
   await stop();
 }
 
+/** Вместо клипов приходит не видео. У одного экрана: песня остаётся. У обоих: меняется по одному разу и не дальше третьей */
+async function rot() {
+  const { A, B, act, next, time, now, gap, stop } = await pair();
+  const said = (x: typeof A) => x.page.locator("#warn").innerText();
+  B.net.junk = true;
+  let n = now().n;
+  act("next");
+  await soon(() => now().n > n);
+  check("у второго битый клип: он говорит об этом", await soon(async () => (await said(B)).startsWith("Клип не открылся")), await said(B)); // prettier-ignore
+  await Bun.sleep(12_000);
+  check("песня осталась", now().n === n + 1, [n, now().n]);
+  check("первый её играет", (await A.at()) > 10, await A.at());
+  check("пульт знает: один экран отстал", now().late === 1 && !now().still, [now().late, now().still]);
+  B.net.junk = false;
+  n = await next(Infinity, Infinity);
+
+  A.net.junk = B.net.junk = true;
+  B.net.slow = 3000; // второй узнаёт о беде позже
+  const from = Date.now();
+  act("next");
+  const waits = async () =>
+    (await Promise.all([said(A), said(B)])).every((x) => x.startsWith("Браузер не открывает клипы"));
+  check("оба битые: после третьего клипа оба стоят и ждут", await soon(waits, 45_000), [await said(A), await said(B)]);
+  await Bun.sleep(15_000);
+  const went = time.filter((t, i) => t.at > from && t.n !== time[i - 1]?.n);
+  const lives = went.slice(1).map((t, i) => t.at - went[i]!.at);
+  check("дошли до третьей и дальше не листаем", went.map((t) => t.n - n).join() === "1,2,3", went);
+  check(
+    "каждую песню сменили один раз: её успели попробовать оба",
+    lives.every((x) => x > 2500),
+    lives,
+  );
+  A.net.junk = B.net.junk = false;
+  for (const x of [A, B]) await x.page.keyboard.press("Enter");
+  const same = async () => (await A.at()) > 2 && Math.abs(await gap()) < 0.6;
+  check("клипы починились: идут вместе на той же песне", (await soon(same, 20_000)) && now().n === n + 3, [
+    now().n - n,
+    await gap(),
+  ]);
+  await stop();
+}
+
 /** Один экран остался без интернета и ушёл на следующую песню сам, второй ещё в середине прежней */
 async function apart() {
   const { A, B, act, next, now, gap, stop } = await pair();
   B.net.stock = true;
-  const n = await next(1, 1);
+  const n = await next(Infinity, Infinity);
   const kept = await B.page.waitForResponse(
     (r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"),
   );
@@ -634,7 +731,7 @@ async function apart() {
 }
 
 const only = process.env.LAG?.split(",");
-const parts = { stops, shut, chases, innocent, speaks, keys, one, both, torn, apart };
+const parts = { stops, shut, chases, agile, rotten, innocent, speaks, keys, one, both, torn, rot, apart };
 try {
   const some = Object.entries(parts).filter(([name]) => !only || only.includes(name));
   await Promise.all(some.map(([name, work]) => work().catch((e: Error) => check(`${name}: ${e.message}`, false))));

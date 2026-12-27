@@ -63,8 +63,8 @@ const EARLY = 8;
 let warned = 0;
 /** Браузер не даёт включить звук без нажатия */
 let blocked = false;
-/** Сколько клипов подряд не открылось */
-let failures = 0;
+/** Песни и отрывки, которые подряд не открылись. Тот же клип со второй попытки считаем один раз, забываем, когда какой-нибудь пойдёт */
+const refusals = new Set<string>();
 let tillUntil = 0;
 
 /** Комната этого телевизора. Кто знает её код, тот и держит пульт. */
@@ -360,7 +360,6 @@ function finish() {
     if (!linked()) return void (alone(n) || finish());
     if (!player.error) return finish();
     // Связь есть, а песня прежняя: её играет другой экран. Всем её не меняем, свой клип пробуем снова
-    failures = 0; // это всё тот же клип, а не третий подряд
     halt("Клип не открылся");
   }, 2000);
 }
@@ -397,9 +396,15 @@ function behind(p: View) {
   solo.clear();
   return false;
 }
-/** Догонка соседнего экрана. song: песня и её перемотки с пульта, times: сколько догонок подряд не удержались,
- *  to и at: куда и когда перемотали в последний раз */
-let chase = { song: "", times: 0, to: 0, at: 0 };
+/** Догонка соседнего экрана. song: песня и её перемотки с пульта, to и at: куда и когда перемотали в последний раз,
+ *  at 0: та догонка уже сорвалась. falls: сколько догонок подряд сорвалось, то есть клип после них снова встал */
+let chase = { song: "", to: 0, at: 0, falls: 0 };
+/** Клип встал. Меньше чем через полминуты после догонки: сорвалась она, там ещё ничего не скачалось */
+function fell() {
+  if (!chase.at) return;
+  chase.falls = Date.now() - chase.at < 30_000 ? chase.falls + 1 : 0;
+  chase.at = 0;
+}
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
   if (joined && n === S?.n) beside = Date.now() / 1000 - pos;
@@ -419,21 +424,19 @@ function follow({ n, pos }: Progress) {
   // Клип ждёт данных: перемотка выбросила бы то, что уже скачалось
   if (stands() || player.seeking || player.readyState < 3) return;
   const song = `${n} ${S.seek}`;
-  if (chase.song !== song) chase = { song, times: 0, to: -1, at: 0 };
+  if (chase.song !== song) chase = { song, to: -1, at: 0, falls: 0 };
   const late = pos + 0.05 - player.currentTime;
   const far = Math.abs(late) > 1.5;
-  if (far) {
+  // Две догонки подряд сорвались: до конца песни идём, как можем, со следующей снова вровень
+  const own = chase.falls > 1;
+  if (far && !own) {
     if (Math.abs(player.currentTime - chase.to) < 0.1) return; // после прошлой догонки ещё не пошёл
-    if (chase.times < 3) chase.times++;
-    // Две догонки подряд сорвались: до конца песни идём, как можем, со следующей снова вровень
-    if (chase.times < 3) {
-      player.currentTime = chase.to = pos + 0.3;
-      chase.at = Date.now();
-    }
-  } else if (chase.times < 3 && Date.now() - chase.at > 30_000) chase.times = 0;
+    if (chase.at) chase.falls = 0; // прошлая удалась
+    player.currentTime = chase.to = pos + 0.3;
+    chase.at = Date.now();
+  }
   // Следующая сверка через пять секунд, к ней и подойдём вровень
-  player.playbackRate =
-    far || chase.times > 2 || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
+  player.playbackRate = far || own || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
 
 /** Песня, на которой наш клип встал и ждёт данных из сети. 0: идёт */
@@ -464,8 +467,10 @@ setInterval(() => {
   const must = due();
   const { still, goes } = look(player, must && !document.hidden);
   standing = still;
-  if (still >= 2) stuck = loaded;
-  else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
+  if (still >= 2 && !stands()) {
+    stuck = loaded;
+    fell();
+  } else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
   else if (owed && goes && report()) owed = false;
   // На телефоне об этом говорит пульт под кадром. В меню, играх и пока говорит Аркадий песня всего лишь фон
@@ -501,7 +506,8 @@ function wire(e: HTMLMediaElement) {
 let stood = -1;
 const moving = () => stood >= 0 && player.currentTime !== stood && !player.seeking && player.readyState > 2;
 function playingNow() {
-  failures = tries = 0;
+  tries = 0;
+  refusals.clear();
   resume();
   if (!opening) stood = player.currentTime; // заставку снимет step(), когда клип сдвинется
   if ((opening || (!demo && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
@@ -550,13 +556,14 @@ wire(video);
  *  очередь не листаем, а ждём */
 async function refused(why: string) {
   const was = cue;
+  refusals.add(was); // сразу: пока спрашиваем сервер, песню мог сменить другой экран с той же бедой
   const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
   const lost = !answer || answer >= 429;
   tell(`${why}, server ${answer || "silent"}, first ${began}`);
   if (cue !== was || !player.error) return;
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе
-  if (S && S.on && able(video) && (!lost || (next && ready(next.clip))) && ++failures < 3) return finish();
+  if (S && S.on && able(video) && (!lost || (next && ready(next.clip))) && refusals.size < 3) return finish();
   halt(lost ? "Клипы не загружаются. Проверьте интернет" : "Браузер не открывает клипы. Обновите страницу");
 }
 /** Эфир стоит, потому что клипы не открываются: что сказать гостю. Пусто: всё идёт */
