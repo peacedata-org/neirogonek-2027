@@ -74,7 +74,8 @@ class Pult {
       const [title, who] = SONGS[k]!;
       const on = note === "Сейчас играет";
       const path = !note ? "M12 5v14M5 12h14" : found ? "M5 12.5l5 5L19 7.5" : "M6 6l12 12M18 6L6 18";
-      return `<div class="row${on ? " on" : note ? " q mine" : ""}"><button><span><b>${title}</b></span><small>${note ?? who}</small></button><button class="heart" aria-pressed="false">${icon(HEART)}</button>${on ? "" : `<button class="side">${icon(path)}</button>`}</div>`;
+      const grip = note && !on && !found;
+      return `<div class="row${on ? " on" : note ? " q mine" : ""}"><button><span><b>${title}</b></span><small>${note ?? who}</small></button><button class="${grip ? "grip" : "heart"}">${icon(grip ? "M5 8h14M5 12h14M5 16h14" : HEART)}</button>${on ? "" : `<button class="side">${icon(path)}</button>`}</div>`;
     };
     const head = (name: string, more = "") => `<div class="head"><h3>${name}</h3>${more}</div>`;
     const mine = rows.filter(([, note]) => note && note !== "Сейчас играет");

@@ -69,6 +69,27 @@ export async function firefox(port: number) {
         const finger = { type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions };
         await call("input.performActions", { context, actions: [finger] });
       },
+      /** Нажимает, держит wait, ведёт в точку to и отпускает, если не сказано иначе. Без from ведёт дальше то, что держит */
+      async drag(by: "mouse" | "touch", from: number[] | null, to: number[], { wait = 0, up = true } = {}) {
+        const at = ([x = 0, y = 0]: number[], duration = 0) => ({
+          type: "pointerMove",
+          x: Math.round(x),
+          y: Math.round(y),
+          duration,
+        });
+        const actions = [
+          ...(from ? [at(from), { type: "pointerDown", button: 0 }, { type: "pause", duration: wait }] : []),
+          at(to, 250),
+          ...(up ? [{ type: "pointerUp", button: 0 }] : []),
+        ];
+        const hand = { type: "pointer", id: by, parameters: { pointerType: by }, actions };
+        await call("input.performActions", { context, actions: [hand] });
+      },
+      wheel: (x: number, y: number, deltaY: number) =>
+        call("input.performActions", {
+          context,
+          actions: [{ type: "wheel", id: "wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY }] }],
+        }),
       /** Ждёт, пока выражение станет правдой. false: не дождались */
       async until(code: string, ms = 20_000) {
         for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(150))

@@ -2,6 +2,7 @@
  *  Запуск: bun run test music */
 import { chromium, type Page } from "playwright-core";
 import type { Asked, Listed, View } from "../shared.ts";
+import { firefox, found } from "./firefox.ts";
 import { base, shots } from "./site.ts";
 
 let failed = 0;
@@ -44,7 +45,7 @@ async function evening() {
     const src = (await tv.locator("video").first().getAttribute("src"))!;
     return `https://youtu.be/${src.split("/").pop()!.split("?")[0]}`;
   };
-  return { open, link };
+  return { open, link, room };
 }
 const nap = (p: Page, ms = 500) => p.waitForTimeout(ms);
 const top = (p: Page, at: string) =>
@@ -574,7 +575,115 @@ async function hands() {
   check("мышью", (await orders(b)).join() === [y, x].join(), await orders(b));
   check("и на первом телефоне", (await orders(a)).join() === [y, x].join(), await orders(a));
 }
-const done = await Promise.allSettled([search(), orders(), clips(), hands()]);
+/** То же в настоящем Firefox: липкие вкладки, поле, ползунок и рука в «Очереди» */
+async function fox() {
+  if (!found) return console.log("  ?? Firefox не установлен");
+  const { open, room } = await evening();
+  const near = await open();
+  await near.locator(".dock [data-t=home]").tap();
+  await near.locator("#start").tap();
+  const other = await firefox(Number(new URL(base).port) + 5);
+  try {
+    const page = await other.page(390, 844);
+    await page.go(`${base}/robots.txt`);
+    await page.run(`localStorage.setItem("taught", "1")`);
+    await page.go(`${base}/remote#${room}`);
+    const says = (what: string, ok: boolean, more: unknown = "") => check(`Firefox: ${what}`, ok, more);
+    const ids = (only = "") =>
+      page.run<string[]>(`[...document.querySelectorAll('#list .row${only}')].map((e) => e.dataset.id)`);
+    const rest = () => ids(":not(.on):not(.q)");
+    const top = (at: string) =>
+      page.run<number>(`document.querySelector(${JSON.stringify(at)}).getBoundingClientRect().top`);
+    const row = (id: string, part = "") => `#list [data-id=${JSON.stringify(id)}] ${part}`;
+    /** Середина того, что нашлось */
+    const mid = (at: string) =>
+      page.run<[number, number]>(
+        `((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector(${JSON.stringify(at)}).getBoundingClientRect())`,
+      );
+    const pause = (ms = 700) => new Promise((ok) => setTimeout(ok, ms));
+    await page.tap(".dock [data-t=music]");
+    says("«Музыка» открылась", await page.until("document.querySelector('#list .row.on')"));
+    const first = await top("#list .row");
+    says(`первая песня на первом экране (${first.toFixed(0)} из 772)`, first <= 772);
+
+    // Ползунок
+    says("длина песни пришла", await page.until("Number(document.querySelector('#bar').max) > 60"));
+    const bar = await page.run<number[]>(
+      "((r) => [r.x, r.y + r.height / 2, r.width])(document.querySelector('#bar').getBoundingClientRect())",
+    );
+    const part = () => page.run<number>("((e) => e.value / e.max)(document.querySelector('#bar'))");
+    await page.drag("mouse", [bar[0]! + bar[2]! * 0.1, bar[1]!], [bar[0]! + bar[2]! * 0.6, bar[1]!]);
+    await pause(900);
+    says("ползунок мотает мышью", Math.abs((await part()) - 0.6) < 0.08, await part());
+
+    // Поиск
+    await page.tap("#find");
+    says("поле встало наверх", await page.until("document.body.classList.contains('finding')"));
+    says("и не ниже 16 точек", (await top("#find")) < 16, await top("#find"));
+    const type = (text: string) =>
+      page.run(
+        `((e) => { e.value = ${JSON.stringify(text)}; e.dispatchEvent(new Event("input")); return 0; })(document.querySelector("#find"))`,
+      );
+    await type("абба");
+    await pause();
+    const got = await page.run<string>("document.querySelector('#list .row').innerText");
+    says("поиск находит", got.includes("ABBA"), got);
+    await page.shot(`${shots}/music-firefox-find.png`);
+    await page.tap("#out");
+    says("стрелка закрывает", !(await page.run("document.body.classList.contains('finding')")));
+
+    // Липкие вкладки и буквы, колесо
+    await page.tap("#lists [data-l=all]");
+    await pause(900);
+    await page.wheel(195, 500, 4000);
+    await pause();
+    says("вкладки прилипли", (await top("#lists")) < 2, await top("#lists"));
+    const letters = await page.run<string[]>(
+      "[...document.querySelectorAll('#list h3')].filter((e) => Math.abs(e.getBoundingClientRect().top - 60) < 2).map((e) => e.textContent)",
+    );
+    says("под ними одна буква", letters.length === 1, letters);
+    says("строки под ней готовы", (await page.run<number>("document.querySelectorAll('#list .row').length")) > 10);
+    says("вбок страница не едет", await page.run("document.documentElement.scrollWidth <= innerWidth"));
+    await page.shot(`${shots}/music-firefox-all.png`);
+
+    // Рука
+    await page.tap("#lists [data-l=up]");
+    await pause(900);
+    const [, x, y, z] = (await rest()) as [string, string, string, string];
+    for (const id of [x, y, z]) {
+      await page.tap(row(id, ".side"));
+      await pause();
+    }
+    const orders = () => ids(".q");
+    says("три заказа", (await orders()).join() === [x, y, z].join(), await orders());
+    let [px, py] = await mid(row(z, ".grip"));
+    await page.drag("mouse", [px, py], [px, py - 130], { up: false });
+    says("мышью подняли за ручку", await page.run("!!document.querySelector('#list > .held')"));
+    await pause(300);
+    await page.shot(`${shots}/music-firefox-lift.png`);
+    await page.drag("mouse", null, [px, py - 125]);
+    await pause();
+    says("и поставили первой", (await orders()).join() === [z, x, y].join(), await orders());
+    [px, py] = await mid(row(y, ".grip"));
+    await page.drag("touch", [px, py], [px, py - 130]);
+    await pause();
+    says("пальцем за ручку", (await orders()).join() === [y, z, x].join(), await orders());
+    const own = (await rest())[0]!;
+    [px, py] = await mid(row(own));
+    await page.drag("touch", [px, py], [px, py - 110], { wait: 450 });
+    await pause();
+    says("долгое нажатие", (await orders()).join() === [y, z, own, x].join(), await orders());
+    const gone = (await rest())[0]!;
+    [px, py] = await mid(row(gone));
+    await page.drag("touch", [px, py], [px - 170, py]);
+    await pause(900);
+    says("смахнули вбок", !(await ids()).includes(gone));
+    says("меню и выделения нет", await page.run("!String(getSelection())"));
+  } finally {
+    await other.close();
+  }
+}
+const done = await Promise.allSettled([search(), orders(), clips(), hands(), fox()]);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
 await browser.close();
 process.exit(failed ? 1 : 0);
