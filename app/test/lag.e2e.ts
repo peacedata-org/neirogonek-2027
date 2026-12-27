@@ -709,13 +709,13 @@ async function rot() {
 
   A.net.junk = B.net.junk = true;
   B.net.slow = 6000; // второй узнаёт о беде позже, и до трёх они считают по-разному
-  const from = Date.now();
+  const from = time.length; // не по часам: сервер отвечает в ту же миллисекунду
   act("next");
   const waits = async () =>
     now().n === n + 3 && (await Promise.all([said(A), said(B)])).every((x) => /^(Браузер|Клип) не откры/.test(x));
   check("оба битые: после третьего клипа оба стоят и ждут", await soon(waits, 45_000), [await said(A), await said(B)]);
   await Bun.sleep(15_000);
-  const went = time.filter((t, i) => t.at > from && t.n !== time[i - 1]?.n);
+  const went = time.filter((t, i) => i >= from && t.n !== time[i - 1]?.n);
   const lives = went.slice(1).map((t, i) => t.at - went[i]!.at);
   check("дошли до третьей и дальше не листаем", went.map((t) => t.n - n).join() === "1,2,3", went);
   check(

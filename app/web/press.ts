@@ -127,9 +127,10 @@ export const wish = (a: string, p: View) => (SWITCH[a] ? (SWITCH[a](p) ? 0 : 1) 
 const STEP = new Set("up down left right vp vm shift score place vol seek".split(" "));
 /** Только эти после обрыва посылаем второй раз, лишнего они не сделают. Об остальных честно говорим, что не дошли */
 const SAFE = new Set([...Object.keys(SWITCH), "vol", "seek", "next", "prev", "playNow", "add", "drop"]);
-/** Что отменяет прежнее нажатие. С песнями так же: важно последнее, что с ней сделали */
+/** Что отменяет прежнее нажатие. С песнями так же: важно последнее, что с ней сделали. Сердечко само по себе */
 const LATER: Record<string, string> = { vol: "vol", mute: "vol", seek: "seek" };
-const over = (was: Command, now: Command) => (typeof was.x === "string" ? now.x === was.x : now.a === LATER[was.a]);
+const over = (was: Command, now: Command) =>
+  typeof was.x === "string" ? now.x === was.x && (now.a === "love") === (was.a === "love") : now.a === LATER[was.a];
 /** Что они сделают, зависит от того, что на экране. Пока не было связи, экран сменился: нажатие уже не о том */
 const HERE = new Set("up down left right ok open score stop back menu".split(" "));
 
@@ -235,7 +236,7 @@ export function mountPresses({ post, heard, changed, missed }: Tools) {
         m,
         on: [...new Set(on)],
         was,
-        seek: was.seek + 1 + list.filter((p) => p.m.a === "seek" && p.was.seek === was.seek).length,
+        seek: Math.max(was.seek, ...list.filter((p) => p.m.a === "seek").map((p) => p.seek)) + 1,
         at: Date.now(),
         sent: 0,
         twice: false,
@@ -269,7 +270,9 @@ export function mountPresses({ post, heard, changed, missed }: Tools) {
         const moved = scene(p) !== scene(x.was);
         // Песня уже другая, и такую команду сервер не выполнит. «Дальше» и не нужно
         const gone = n !== undefined && n !== p.n;
-        const newer = list.some((y) => y.id > x.id && over(x.m, y.m));
+        // Звук потом выключили, и он выключен: громкость включила бы его обратно
+        const hushed = a === "vol" && p.mute && list.some((y) => y.id > x.id && y.m.a === "mute" && y.m.x === 1);
+        const newer = hushed || list.some((y) => y.id > x.id && over(x.m, y.m));
         const done = newer || (gone ? x.sent > 0 || a === "next" : there(x, p));
         const lost = x.sent
           ? x.twice ||

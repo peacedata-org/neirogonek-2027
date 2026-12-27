@@ -268,3 +268,45 @@ test("нажатие старше пятнадцати секунд не пов�
   p.back();
   expect([p.take(), p.missed()]).toEqual([[], 1]);
 });
+test("громкость, потом «Без звука», а звук уже выключил сосед: громкость не повторяем, она бы его включила", () => {
+  const p = phone();
+  p.cut();
+  p.press("vol", 90);
+  p.press("mute", 1);
+  p.take();
+  p.back({ mute: true });
+  expect(p.take()).toEqual([]);
+  const q = phone();
+  q.cut();
+  q.press("vol", 90);
+  q.press("mute", 1);
+  q.take();
+  q.back();
+  expect(q.take()).toEqual(["vol 90", "mute 1"]);
+});
+test("заказали и поставили сердечко без связи: уходит и то и другое, в любом порядке", () => {
+  for (const both of [
+    ["add", "love"],
+    ["love", "add"],
+  ]) {
+    const p = phone();
+    p.cut();
+    for (const a of both) p.press(a, "x");
+    p.take();
+    p.back();
+    expect(p.take()).toEqual(both.map((a) => `${a} x`));
+  }
+});
+test("три раза «+15», на первый ответили, второй дошёл, третий пропал: повторяем третий", () => {
+  const p = phone();
+  p.press("seek", 65, { n: 1 });
+  p.press("seek", 80, { n: 1 });
+  p.state({ seek: 1, pos: 65 });
+  p.did(0);
+  p.press("seek", 95, { n: 1 });
+  p.take();
+  p.cut();
+  wait(2000);
+  p.back({ seek: 2, pos: 82 });
+  expect(p.take()).toEqual(["seek 95"]);
+});

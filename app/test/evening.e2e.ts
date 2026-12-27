@@ -41,7 +41,7 @@ try {
   for (const d of `${code}${pin === "0000" ? "1111" : "0000"}`) await other.keyboard.press(d);
   await wait(500);
   const grumble = await other.locator("#refusal").innerText();
-  check(`неверный пароль: ${grumble}`, /^(Мимо|Не подошло)/.test(grumble));
+  check(`неверный пароль: ${grumble}`, /^(Мимо|Не тот пароль)/.test(grumble));
   await other.screenshot({ path: `${shots}/evening-miss.png` });
   for (const d of code + pin.slice(0, 2)) await other.keyboard.press(d);
   await other.screenshot({ path: `${shots}/evening-type.png` });
