@@ -13,6 +13,7 @@ const BROWSERS = 5;
 const MANY: Record<string, number> = {
   moment: 3,
   e2e: 2,
+  lag: 4,
   mobile: 2,
   music: 2,
   opener: 2,
