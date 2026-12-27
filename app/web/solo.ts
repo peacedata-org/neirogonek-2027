@@ -5,6 +5,7 @@ import type { View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { CHANNELS } from "./channels.ts";
 import { keepSound } from "./sound.ts";
+import { makeStill } from "./stall.ts";
 
 type Tv = {
   tv: HTMLElement;
@@ -164,18 +165,16 @@ export function mount(all: Tv) {
     }
   }
 
-  /** Сколько секунд песня стоит, хотя должна идти */
+  /** Сколько секунд песня стоит, хотя должна идти. Здесь только остановка самим браузером, клип из сети ждёт tv.ts */
   let still = 0;
-  let at = -1;
+  const look = makeStill();
   setInterval(() => {
     const s = state();
     // В полночь песня молчит по делу, а запись обращения тоже видео: она стоять не должна
     const eve = tv.dataset.eve;
     const due = s?.on && (eve ? eve === "film" : !s.paused && plain(s));
     const now = player();
-    const moved = now.currentTime !== at;
-    at = now.currentTime;
-    still = due && now.paused && !now.ended && !moved ? still + 0.5 : 0;
+    still = look(now, !!due && now.paused && !now.ended).still;
   }, 500);
 
   const small = makeSmall(video);

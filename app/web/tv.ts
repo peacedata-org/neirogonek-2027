@@ -25,7 +25,8 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
-import { able, cause, reach, tell, WAITS } from "./stall.ts";
+import { able, cause, makeStill, reach, tell, WAITS } from "./stall.ts";
+import { linked } from "./time.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -231,8 +232,20 @@ const post = live(
       drawLock?.();
     }
   },
+  () => (told = 0), // после обрыва сервер о нас ничего не помнит
 );
-const act = (a: string, x?: string | number) => post({ do: { a, x } });
+/** Выключатель просит, чего от него хотят, а не «переключи»: два опоздавших нажатия друг друга не отменят */
+const wish = (a: string) => {
+  if (!S) return;
+  if (a === "play") return S.paused ? 1 : 0;
+  if (a === "mute" || a === "kar" || a === "sms" || a === "qr" || a === "talks") return S[a] ? 0 : 1;
+};
+/** n: какую песню видел человек, когда нажал. Пока нажатие шло, она сменилась: сервер его отбросит */
+const act = (
+  a: string,
+  x: string | number | undefined = wish(a),
+  n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
+) => post({ do: { a, x, n } });
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
 const pc = location.pathname === "/pc";
 if (demo) {
@@ -336,8 +349,15 @@ function finish() {
   if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
   const n = loaded;
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
-  // Сервер мог быть недоступен: берём песню из запаса или повторяем, пока песня не сменится
-  setTimeout(() => loaded === n && (player.ended || player.error) && !alone(n) && finish(), 2000);
+  setTimeout(() => {
+    if (loaded !== n || !(player.ended || player.error)) return;
+    // Без связи берём песню из запаса, а его нет: повторяем, пока сервер не ответит
+    if (!linked()) return void (alone(n) || finish());
+    if (!player.error) return finish();
+    // Связь есть, а песня прежняя: её играет другой экран. Всем её не меняем, свой клип пробуем снова
+    failures = 0; // это всё тот же клип, а не третий подряд
+    halt("Клип не открылся");
+  }, 2000);
 }
 /** Что звучало под каждым номером, пока не было связи */
 const solo = new Map<number, string>();
@@ -359,6 +379,9 @@ function behind(p: View) {
   solo.clear();
   return false;
 }
+/** Догонка соседнего экрана. song: песня и её перемотки с пульта, times: сколько догонок подряд не удержались,
+ *  to и at: куда и когда перемотали в последний раз */
+let chase = { song: "", times: 0, to: 0, at: 0 };
 /** Второй телевизор в том же вечере держится за первым: большую разницу перематываем, малую догоняем скоростью. */
 function follow({ n, pos }: Progress) {
   if (joined && n === S?.n) beside = Date.now() / 1000 - pos;
@@ -375,14 +398,79 @@ function follow({ n, pos }: Progress) {
     prelude.on()
   )
     return;
+  // Клип ждёт данных: перемотка выбросила бы то, что уже скачалось
+  if (stands() || player.seeking || player.readyState < 3) return;
+  const song = `${n} ${S.seek}`;
+  if (chase.song !== song) chase = { song, times: 0, to: -1, at: 0 };
   const late = pos + 0.05 - player.currentTime;
-  if (Math.abs(late) > 1.5) player.currentTime = pos + 0.3;
+  const far = Math.abs(late) > 1.5;
+  if (far) {
+    if (Math.abs(player.currentTime - chase.to) < 0.1) return; // после прошлой догонки ещё не пошёл
+    if (chase.times < 3) chase.times++;
+    // Две догонки подряд сорвались: до конца песни идём, как можем, со следующей снова вровень
+    if (chase.times < 3) {
+      player.currentTime = chase.to = pos + 0.3;
+      chase.at = Date.now();
+    }
+  } else if (chase.times < 3 && Date.now() - chase.at > 30_000) chase.times = 0;
   // Следующая сверка через пять секунд, к ней и подойдём вровень
   player.playbackRate =
-    Math.abs(late) > 1.5 || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
+    far || chase.times > 2 || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
+
+/** Песня, на которой наш клип встал и ждёт данных из сети. 0: идёт */
+let stuck = 0;
+/** О какой такой песне уже знает сервер */
+let told = 0;
+const stands = () => stuck > 0 && stuck === loaded;
+/** Сколько секунд клип не двигается. Меньше двух: ещё не остановка */
+let standing = 0;
+/** Отчёт ждёт, пока станет ясно, идёт ли клип: по месту замершего клипа соседний экран отмотал бы назад */
+let owed = false;
+const look = makeStill();
+const plays = able(video);
+/** Клип эфира сейчас должен идти сам, без кино, полуночи и отрывков. Браузер не дал звук или остановил клип: это не сеть.
+ *  Но клип, который не открылся, Chrome останавливает тоже. Клип в запасе сети не ждёт */
+const due = () =>
+  !!S &&
+  S.on &&
+  !S.paused &&
+  S.mode !== "tv" &&
+  loaded === S.n &&
+  plays &&
+  (!player.paused || !!player.error) &&
+  !player.src.startsWith("blob:") &&
+  !(player.duration - player.currentTime < 0.5) &&
+  !(opening || ident || leaving || moment.on || eve.scene || piece() || prelude.on());
+setInterval(() => {
+  const must = due();
+  const { still, goes } = look(player, must && !document.hidden);
+  standing = still;
+  if (still >= 2) stuck = loaded;
+  else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
+  if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
+  if (owed && !still) report();
+  if (!still || stands()) owed = false;
+  // На телефоне об этом говорит пульт под кадром. В меню, играх и пока говорит Аркадий песня всего лишь фон
+  const quiet = inPhone || halted || aside || !S || S.mode === "menu" || minor();
+  waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
+}, 500);
+setInterval(() => (!player.paused || stands()) && report(), 5000);
+const LOADING = "Догружаем клип";
+/** Строчка живёт полторы секунды, и пока клип стоит, её продлевают. Подсказки стрелок не перебивает */
+function waitLine(on: boolean) {
+  const { textContent, classList } = $("hud");
+  const mine = textContent === LOADING;
+  if (on && (mine || !classList.contains("on"))) hud(LOADING, 1500);
+  else if (!on && mine && classList.contains("on")) hud("");
+}
+/** Говорит серверу, где клип и не встал ли он. false: сказать нечего или некому */
 function report() {
-  if (S && loaded > 0 && player.duration) post({ tv: { n: loaded, pos: player.currentTime, dur: player.duration } });
+  const { currentTime: pos, duration } = player;
+  if (!S || loaded <= 0 || (!duration && !stands() && told !== loaded)) return false;
+  if (standing >= 1 && !stands()) return !(owed = true);
+  const where = duration ? { pos, dur: duration } : {};
+  return post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}) } });
 }
 /** Второй плеер в это время молчит, и его события к эфиру не относятся */
 function wire(e: HTMLMediaElement) {
@@ -468,7 +556,7 @@ function halt(why: string) {
   resume();
   halted = able(video) ? why : "Этот браузер не показывает наши клипы. Откройте сайт в Chrome или Safari";
   if (!S || !S.on) return; // вечер не начали: попробуем, когда включат
-  if (loaded > 0) post({ tv: { n: loaded, broken: true } });
+  if (loaded > 0) post({ tv: { n: loaded, broken: true, ...(stands() ? { stuck: true } : {}) } });
   // На телефоне то же самое говорит кнопка поверх кадра
   if (!inPhone && !eve.scene && !moment.on && !minor())
     warn(halted, telly ? "ОК: включить снова" : `Включить снова${pc ? " (Enter)" : ""}`);
@@ -488,10 +576,10 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) again(true);
   if (!inPhone && opening === "on") run();
 });
-setInterval(() => player.paused || report(), 5000);
 /** Конец близко: зовём Аркадия раз в секунду, пока он не заговорит. Реплика могла ещё не дозреть. */
 function nearEnd() {
   if (!S || S.mode !== "clip" || eve.scene || aside || leaving || player.paused || S.intro || loaded !== S.n) return;
+  if (standing) return; // клип встал у самого конца: позовём, когда пойдёт
   const left = player.duration - player.currentTime;
   if (!(player.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
   warned = Date.now();
@@ -616,6 +704,7 @@ async function load(p: View) {
   player.loop = lesson();
   player.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
   if (m) {
+    stuck = standing = 0;
     report(); // после отрывка песня продолжится отсюда
     loaded = -1;
     open(m.clip);
@@ -1055,7 +1144,7 @@ function show(p: View) {
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;
-    act("play");
+    act("play", 0);
   }
   openSources(); // на лендинге нажимают в соседней рамке
   setZone(p.zone);
@@ -1697,6 +1786,8 @@ function begin(e: Event) {
 let okAt = 0;
 /** Стрелка плеера, которую ещё держат: коротко это кнопка, долго это перемотка */
 let held = "";
+/** Какая песня шла, когда её нажали */
+let heldOn = 0;
 let heldTimer: ReturnType<typeof setTimeout> | undefined;
 let wound = 0;
 let woundAt = 0;
@@ -1708,14 +1799,14 @@ function wind(a: string) {
   woundAt = Date.now();
   windTo += (a === "left" ? -1 : 1) * (wound++ < 5 ? 10 : 25);
   windTo = Math.max(0, Math.min(player.duration - 12, windTo));
-  if (loaded > 0 && player.duration) act("seek", windTo);
+  if (loaded > 0 && player.duration) act("seek", windTo, heldOn);
 }
 const isPlayer = () =>
   !!S && S.on && !S.paused && !moment.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
 /** Отпустили. Сюда же приходим по таймеру: не все пульты сообщают об этом */
 function release() {
   clearTimeout(heldTimer);
-  if (held && !wound) act(held);
+  if (held && !wound) act(held, undefined, heldOn);
   held = "";
 }
 onkeyup = (e) => {
@@ -1795,10 +1886,12 @@ onkeydown = (e) => {
   if ((a === "left" || a === "right") && isPlayer()) {
     if (held === a) return wind(a);
     held = a;
+    heldOn = S!.n;
     wound = woundAt = 0;
     clearTimeout(heldTimer);
     heldTimer = setTimeout(release, 900);
     return;
   }
-  act(waits ? "play" : a);
+  // ОК во время песни это пауза
+  act(waits || (a === "ok" && isPlayer()) ? "play" : a);
 };
