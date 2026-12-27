@@ -554,6 +554,103 @@ describe("музыка", () => {
         s.do({ a: "want", x: `+${ADULT}` });
         expect(s.view().up).not.toContain("s0");
       });
+      describe("но не запрета 18+: без разрешения играет только явный заказ", () => {
+        const bold = SONGS.map((x, i) => ({ ...x, adult: i % 2 === 0 }));
+        const adult = (id: string) => bold.find((x) => x.id === id)!.adult;
+        const [good, bad] = [false, true].map((is) => bold.filter((x) => x.adult === is).map((x) => x.id)) as [
+          string[],
+          string[],
+        ];
+        const ban = { a: "want", x: `+${ADULT}` };
+        /** Вечер, где 18+ уже разрешили */
+        const free = (saved = {}) => {
+          const s = new Show(bold, TILES, saved, seeded(1));
+          s.do(ban);
+          return s;
+        };
+        const auto = (s: Show) => s.view().up.slice(s.s.q);
+        /** Дальше, дальше: что прозвучит само */
+        const played = (s: Show) => Array.from({ length: 70 }, () => (s.do({ a: "next" }), s.cur.id));
+
+        it("«Вернуть» такую в автоподбор нельзя, а отменённый заказ можно", () => {
+          const s = free();
+          const x = auto(s).find(adult)!;
+          s.do({ a: "later", x });
+          s.do(ban);
+          const was = JSON.stringify(s.s);
+          expect(s.do({ a: "recall", x })).toBe(false);
+          expect(JSON.stringify(s.s)).toBe(was);
+          expect(played(s).filter(adult)).toEqual([]);
+          s.do({ a: "add", x }, "Аня");
+          for (const a of ["drop", "recall"]) s.do({ a, x });
+          expect([s.view().up[0], s.s.q, s.ordersOf("Аня")]).toEqual([x, 1, [x]]);
+        });
+        it("заказ вниз не утащить, среди заказов двигать можно", () => {
+          const s = new Show(bold, TILES, {}, seeded(1));
+          const x = bold.find((one) => one.adult)!.id;
+          const [y, z] = auto(s).slice(5) as [string, string];
+          for (const id of [x, y]) s.do({ a: "add", x: id }, "Аня");
+          const was = JSON.stringify([s.s, s.owners]);
+          expect(s.do({ a: "place", x, after: z })).toBe(false);
+          expect(JSON.stringify([s.s, s.owners])).toBe(was);
+          expect(s.do({ a: "place", x, after: y })).toBe(true);
+          expect([s.view().up.slice(0, 2), s.s.q]).toEqual([[y, x], 2]);
+        });
+        it("«Назад» пропускает сыгранные 18+, а прерванный заказ оставляет заказом", () => {
+          const [p, now] = good as [string, string];
+          const x = bad[0]!;
+          const s = new Show(bold, TILES, { order: [p, x, now, ...good.slice(2), ...bad.slice(1)], i: 2 }, seeded(1));
+          s.do({ a: "prev" });
+          expect([s.cur.id, auto(s)[0], s.s.q]).toEqual([p, now, 0]);
+          s.do({ a: "playNow", x }, "Аня");
+          s.do({ a: "prev" });
+          expect([s.cur.id, s.view().up.slice(0, 2), s.s.q]).toEqual([p, [x, now], 1]);
+          expect(complete(s)).toBe(true);
+        });
+        it("«Назад» с первой песни вечера 18+ не включает", () => {
+          for (let k = 0; k < 20; k++) {
+            const s = new Show(bold, TILES, {}, seeded(k));
+            for (let n = 0; n < 10; n++) {
+              s.do({ a: "prev" });
+              expect(adult(s.cur.id)).toBe(false);
+            }
+            expect(complete(s)).toBe(true);
+          }
+        });
+        it("переставленная при разрешении не переживает запрет и перезапуск", () => {
+          const s = free();
+          const x = auto(s).slice(5).find(adult)!;
+          s.do({ a: "place", x, after: s.cur.id });
+          expect(auto(s)[0]).toBe(x);
+          const saved = JSON.parse(JSON.stringify({ ...s.s, taste: {} })) as typeof s.s;
+          const again = new Show(bold, TILES, saved, seeded(1));
+          expect(auto(again).filter(adult)).toEqual([]);
+          expect(played(again).filter(adult)).toEqual([]);
+        });
+        it("клип исчез, а дальше только 18+: берём разрешённую", () => {
+          const again = new Show(
+            bold.filter((x) => x.id !== good[29]),
+            TILES,
+            { order: [...good, ...bad], i: 29 },
+            seeded(1),
+          );
+          expect(adult(again.cur.id)).toBe(false);
+          expect(auto(again).filter(adult)).toEqual([]);
+        });
+        it("под настроение нет ничего: 18+ всё равно не играет", () => {
+          const tagged = bold.map((x) => ({ ...x, tags: ["язык:ru", "настр:хором"] }));
+          const s = new Show(tagged, TILES, { taste: { "настр:танцы": 1 } }, seeded(1));
+          expect(auto(s).length).toBeGreaterThan(0);
+          expect(played(s).filter(adult)).toEqual([]);
+        });
+      });
+      it("клипа больше нет: среди поставленных рукой его не помним", () => {
+        const s = start();
+        const [x, after] = [s.view().up[3]!, s.view().up[8]!];
+        s.do({ a: "place", x, after });
+        expect(reopen(s).s.held).toEqual([x]);
+        expect(reopen(s, [x]).s.held).toEqual([]);
+      });
       it("настала полночь: очередь складывается по-новому, а она на своём месте", () => {
         vi.useFakeTimers({ now: new Date("2026-12-31T20:50:00Z") }); // 23:50 в Москве
         const s = new Show(mixed, TILES, {}, seeded(1));
@@ -604,11 +701,27 @@ describe("музыка", () => {
           const x = a === "recall" && gone ? gone : pick(random() < 0.8 ? near : was.line);
           if (a === "drop" || a === "later") gone = x;
           const after = pick(random() < 0.8 ? [was.line[0]!, ...near] : was.line);
-          const taste = pick(["+настр:танцы", "+настр:хором", "0настр:танцы", "-настр:танцы", "18", "clear"]);
+          const taste = pick([
+            "+настр:танцы",
+            "+настр:хором",
+            "0настр:танцы",
+            "-настр:танцы",
+            "18",
+            "18",
+            "18",
+            "clear",
+          ]);
           const did = s.do({ a, x: a !== "want" ? x : taste === "18" ? `+${ADULT}` : taste, after }, who);
           const where = `вечер ${round}, шаг ${step}: ${a} ${x} после ${after}`;
           if (did) tried[a] = (tried[a] ?? 0) + 1;
           const { up } = s.view();
+          // 18+ запрещены: сами не играют и в автоподборе не стоят
+          if (s.s.taste[ADULT] !== 1) {
+            const adult = (id: string) => !!s.songs.get(id)!.adult;
+            expect(up.slice(s.s.q).filter(adult), where).toEqual([]);
+            const asked = [was.line[0], ...orders, ...(a === "playNow" ? [x] : [])];
+            if (adult(s.cur.id)) expect(asked, where).toContain(s.cur.id);
+          }
           if (a === "place" && did) {
             const line = was.line.filter((id) => id !== x);
             const to = line.indexOf(after) + 1;

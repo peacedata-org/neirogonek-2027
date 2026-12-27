@@ -94,11 +94,13 @@ export const SHELVES: Record<Phase, [share: number, is: (s: Song) => boolean][]>
 export const byDefault = (taste: Taste) => !MOODS.some((m) => taste[mood(m)] === 1);
 
 const kind = (key: string) => key.slice(0, key.indexOf(":"));
+/** 18+ без разрешения звучат только по заказу */
+export const allowed = (song: Song, taste: Taste) => !song.adult || taste[ADULT] === 1;
 /** «Не надо» решает сразу. Выбрали что-то: у песни должно быть хоть одно из выбранных настроений и тот язык.
  *  Песни без меток принесли гости по ссылке, они подходят всегда. */
 export function fits(song: Song, taste: Taste): boolean {
-  const { tags, adult } = song;
-  if (adult && taste[ADULT] !== 1) return false;
+  const { tags } = song;
+  if (!allowed(song, taste)) return false;
   if (!tags) return true;
   if (tags.some((t) => taste[t] === -1)) return false;
   if (onRequest(song) && !HARD.some((x) => has(song, x) && taste[mood(x)] === 1)) return false;
