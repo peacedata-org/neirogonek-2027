@@ -196,9 +196,11 @@ export class Show {
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
   private opening(): string | undefined {
-    const list = FIRST.filter((id) => this.songs.has(id) && this.fits(id));
+    const sounds = (id: string) => !this.songs.get(id)!.quietStart;
+    const list = FIRST.filter((id) => this.songs.has(id) && sounds(id) && this.fits(id));
     if (list.length) return list[Math.floor(this.random() * list.length)];
-    return this.arrange(this.s.order.filter(this.fits))[0];
+    const usual = this.arrange(this.s.order.filter(this.fits));
+    return usual.find(sounds) ?? usual[0];
   }
   private hour = () => (Date.now() / 3_600_000 + this.zone / 60) % 24;
   private arrange(ids: string[], before: string[] = []) {
@@ -336,7 +338,8 @@ export class Show {
       s.hist = [...s.hist, [this.cur.id, hhmm(this.zone)] as [string, string]].slice(-200);
     }
     // Песня доиграла под голос ведущего: он договаривает уже поверх новой
-    if (s.intro && !ended) this.quiet();
+    // В приветствии названа первая песня: переключили её — объявление тоже снимаем
+    if ((s.intro && !ended) || (s.say && s.say === entrance(this.cur))) this.quiet();
     if (d < 0 && s.q) this.stepBack();
     else {
       s.i = (s.i + d + s.order.length) % s.order.length;

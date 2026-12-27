@@ -64,7 +64,7 @@ test("приветствие объявляет первую песню, гол�
   const talk = seen.filter((v) => v.say);
   const last = talk.at(-1)!;
   expect(last.say).toBe(entrance({ ...last.song } as unknown as Song));
-  expect(last.say).toEndWith(`Встречайте: ${last.song.artist}, «${last.song.title}».`);
+  expect(last.say).toEndWith(`Первая пошла: ${last.song.artist}, «${last.song.title}»!`);
   expect(talk[0]!.voice).toBeNull();
   expect(last.voice).toBe("voice");
   expect(last.sayn).toBe(talk[0]!.sayn);
@@ -73,7 +73,7 @@ test("приветствие объявляет первую песню, гол�
 test("голоса нет: приветствие остаётся субтитрами", async () => {
   const { seen } = await evening(20, true);
   await Bun.sleep(150);
-  expect(seen.at(-1)!.say).toContain("Встречайте: ");
+  expect(seen.at(-1)!.say).toContain("Первая пошла: ");
   expect(seen.at(-1)!.voice).toBeNull();
 });
 

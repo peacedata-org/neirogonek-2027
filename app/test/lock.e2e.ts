@@ -247,6 +247,15 @@ async function film() {
     c.art === "/cover/brand" && c.state === "playing" && !c.keys.includes("prev"),
     c,
   );
+  await until(f, (x) => x.t > 1);
+  await press(f, "pause");
+  const p = await until(f, (x) => x.paused && x.state === "paused");
+  check("опенинг: пауза с карточки, кино стоит, карточка ждёт «играть»", p.paused && p.state === "paused", p);
+  await Bun.sleep(600); // второе нажатие сразу карточка сочтёт повтором
+  await press(f, "play");
+  const g = await until(f, (x) => !x.paused && x.state === "playing" && x.t > p.t + 0.3);
+  const on = await page.locator("#tv.opener").count();
+  check("опенинг: «играть» продолжает с того же места", !!on && g.t > p.t && g.t < p.t + 5 && g.state === "playing", g);
   await press(f, "nexttrack");
   await page.locator("#tv:not(.opener)").waitFor();
   const d = await until(f, (x) => x.art !== "/cover/brand");

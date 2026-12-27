@@ -41,6 +41,12 @@ export function goal(name: "start" | "air") {
   if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "reachGoal", name);
 }
 
+/** Страницу сменили на эфир, не загружая заново: Метрики там нет */
+export function hangUp() {
+  if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "destruct");
+  counting = false;
+}
+
 function count() {
   // Кто попросил браузер «Не отслеживать», того не считаем
   const veto =

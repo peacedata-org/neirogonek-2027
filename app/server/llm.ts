@@ -6,6 +6,8 @@ import { journal } from "./journal.ts";
 import { pulse } from "./pulse.ts";
 
 type Env = Record<string, string | undefined>;
+/** Сколько модель думает перед ответом. medium: вдвое-втрое дольше, зато шутки складнее */
+export type Effort = "low" | "medium";
 export type Message = { role: "system" | "user" | "assistant"; content: string };
 
 const HEAD = 0.35; // какую часть срока ждём модель, прежде чем звать следующую
@@ -33,6 +35,7 @@ async function request<T>(
   signal: AbortSignal,
   read: (text: string) => T,
   over?: AbortSignal,
+  effort: Effort = "low",
 ) {
   const since = Date.now();
   try {
@@ -43,7 +46,7 @@ async function request<T>(
         "Content-Type": "application/json",
         "User-Agent": "curl/8",
       },
-      body: JSON.stringify({ model: name, reasoning_effort: "low", messages }),
+      body: JSON.stringify({ model: name, reasoning_effort: effort, messages }),
       signal,
     });
     if (!r.ok) throw new Error(`ответ ${r.status}`);
@@ -69,6 +72,7 @@ export function ask<T>(
   messages: Message[],
   wait: number,
   read: (text: string) => T,
+  effort: Effort = "low",
 ): Promise<T> {
   const all = [...new Set([model, ...spares(env)])];
   // Недавно отказавшие идут в конец, остальные по порядку из настроек
@@ -86,7 +90,7 @@ export function ask<T>(
       if (name === undefined) return;
       clearTimeout(timer);
       timer = setTimeout(go, wait * HEAD);
-      request(env, name, messages, signal, read, over.signal).then(
+      request(env, name, messages, signal, read, over.signal, effort).then(
         (answer) => {
           if (over.signal.aborted) return;
           clearTimeout(timer);

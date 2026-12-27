@@ -154,7 +154,11 @@ async function keys() {
 async function single() {
   const x = await visit(chrome, "/tv", TV, "first");
   await x.page.keyboard.press("Enter");
-  check("битый только один: берём следующий", (await soon(x.plays, 15_000)) && x.show().n === 2, x.show().n);
+  // Без озвучки экран ждёт, пока прочтут случайное приветствие: с заставкой это до 16,4 с.
+  // Время на замену битого клипа считаем отдельно, когда Аркадий договорил.
+  await x.page.locator("#tv.talk").waitFor({ timeout: 8000 });
+  await x.page.locator("#tv.talk").waitFor({ state: "hidden", timeout: 15_000 });
+  check("битый только один: берём следующий", (await soon(x.plays, 5000)) && x.show().n === 2, x.show().n);
   check("и ни о чём не просим", (await x.warn()) === "");
   await soon(() => x.it.asked.length > 2, 8000);
   await Bun.sleep(1000); // третий клип скачался в запас

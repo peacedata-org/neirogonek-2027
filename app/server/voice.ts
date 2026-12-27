@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from
 
 import { journal } from "./journal.ts";
 import { pulse } from "./pulse.ts";
+import { spoken } from "./spoken.ts";
 
 const URL = process.env.VOICE_URL ?? "http://127.0.0.1:2031";
-const NAME = process.env.ARKADY_VOICE ?? "znatok";
-/** Во сколько раз речь быстрее исходной. Входит в имя записи: старые, медленные, не подхватятся */
-const TEMPO = process.env.ARKADY_TEMPO ?? "1.2";
+/** Входит в имя записи: сменили голос или обработку, меняем и метку, старые записи не подхватятся */
+const NAME = "komik 1";
 const KEEP = 3 * 24 * 3600_000;
 
 /** Больше фраз голос за отведённые 15 секунд всё равно не прочтёт: остальные сразу идут субтитрами */
@@ -55,7 +55,7 @@ export class Voice {
 
   name(text: string) {
     return createHash("sha256")
-      .update(`${NAME} ${TEMPO}\n${readable(text)}`)
+      .update(`${NAME}\n${spoken(readable(text))}`)
       .digest("hex")
       .slice(0, 16);
   }
@@ -72,26 +72,26 @@ export class Voice {
     return name ? statSync(this.file(name)).size / 8000 : null;
   }
 
-  async say(text: string): Promise<string | null> {
+  /** careful: запись впрок, голос делает больше дублей и сверяет слова */
+  async say(text: string, careful = false): Promise<string | null> {
     const name = this.name(text);
     if (existsSync(this.file(name))) return name;
     let job = this.busy.get(name);
     if (!job) {
       if (this.busy.size >= QUEUE) return null;
-      job = this.make(text, this.file(name)).finally(() => this.busy.delete(name));
+      job = this.make(text, this.file(name), careful).finally(() => this.busy.delete(name));
       this.busy.set(name, job);
     }
     return (await job) ? name : null;
   }
 
-  private async make(text: string, file: string) {
+  private async make(text: string, file: string, careful: boolean) {
     const since = Date.now();
     try {
       const r = await fetch(`${URL}/speak`, {
         method: "POST",
-        // Эту метку голос читает вслух по-английски
-        body: JSON.stringify({ text: text.replace(/<throat-clearing>/gi, " "), voice: NAME }),
-        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ text: spoken(readable(text)), careful }),
+        signal: AbortSignal.timeout(careful ? 170_000 : 15_000),
       });
       if (!r.ok) throw new Error(`ответ ${r.status}`);
       await Bun.write(`${file}.tmp`, await r.arrayBuffer());

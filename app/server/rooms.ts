@@ -904,7 +904,7 @@ class Room {
         ? null
         : await this.brain.between(between, this.lines, this.facts, facts, hhmm(this.show.zone));
     const spoken = news
-      ? `Новости между песнями. ${news} А дальше в эфире ${called(between.next)}.`
+      ? `Новости между песнями! ${news} А дальше ${called(between.next)}!`
       : (own ?? mail ?? plain(between));
     if (news && this.line.pair === pair) this.line.news = news;
     // Прозвучит не факт, а письмо: его и запомним

@@ -3,7 +3,7 @@ import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import type { Brief, Entry, Fact, Help, Listed, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
-import { holdBack } from "./back.ts";
+import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, icon, playFace } from "./dom.ts";
 import { visit } from "./visit.ts";
@@ -41,6 +41,7 @@ const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
 const hurry = solo && given === "play";
 if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
+if (solo) keepPath();
 let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
 const coming = solo ? lazy(() => import("./phone.ts"), true) : null;

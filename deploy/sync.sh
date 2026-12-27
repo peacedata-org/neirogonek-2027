@@ -97,11 +97,12 @@ flock -n 8 || { echo "   Уже озвучиваются, новые допиш�
 docker compose -f deploy/home.yaml up -d voice stt 2>&1 | grep -iE "error|recreated" || true
 voice=http://127.0.0.1:2033
 if curl -fsS --retry 20 --retry-delay 3 --retry-all-errors --noproxy '*' "$voice/health" -o /dev/null 2>/dev/null; then
-  VOICE_URL=$voice bun "$stage/app/server/record.ts" || echo "   Озвучили не всё, остальное в следующий раз"
+  VOICE_URL=$voice bun "$stage/app/server/record.ts" && whole=--delete || echo "   Озвучили не всё, остальное в следующий раз"
 else
   echo "   Голос не отвечает, новые реплики не озвучены"
 fi
-[ ! -d "$near/phrases" ] || rsync -a --delete "$near/phrases/" "$far/phrases/"
+# Старые записи убираем, только когда готовы все новые
+[ ! -d "$near/phrases" ] || rsync -a ${whole:-} "$near/phrases/" "$far/phrases/"
 
 echo "6. Сверка копий"
 deploy/check.py "$near" || echo "   Есть файлы без целой копии, смотри выше"

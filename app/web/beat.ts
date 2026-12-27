@@ -4,8 +4,6 @@ import { QUICK } from "./tour.ts";
 import { fails, send } from "./fail.ts";
 import { robot } from "./tag.ts";
 
-fails();
-
 /** Кнопка, которую показывает туториал. null: туториал не идёт */
 let at: number | null = null;
 const tell = (tour: string) =>
@@ -18,4 +16,9 @@ export function tourEnd(done: boolean) {
   if (at !== null) tell(done ? "done" : "quit");
   at = null;
 }
-addEventListener("pagehide", () => tourEnd(false));
+/** Ещё раз зовёт leap.ts: он меняет страницу, не загружая её заново */
+export function watch() {
+  fails();
+  addEventListener("pagehide", () => tourEnd(false));
+}
+watch();
