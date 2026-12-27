@@ -306,7 +306,8 @@ const target = () => {
     tail * master() * (S?.song.gain ?? 1) * (S?.mode === "story" || S?.mode === "game" ? 0.3 : 1) * (ducked ? 0.2 : 1)
   );
 };
-const voiceVolume = () => far * (!S || S.mute ? 0 : Math.min(1, (S.vol / 100) ** 1.6 * 1.6));
+/** Записи Аркадия и песни выровнены до −16 LUFS, но голос плотнее и на слух громче: держим его на 2 дБ ниже песни */
+const voiceVolume = () => far * (!S || S.mute ? 0 : (S.vol / 100) ** 1.6 * 0.8);
 
 const moment = makeMoment(tv, { music: master, voice: voiceVolume });
 /** В полночь громкость та, что на пульте, где бы мы ни были до неё */
