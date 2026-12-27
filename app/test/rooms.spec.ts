@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { Fail, SAY } from "../server/errors.ts";
 import { linkId, Links, type Report } from "../server/links.ts";
 import { STUDIO } from "../server/limits.ts";
+import { TILES } from "../tiles.ts";
 import { Midnight } from "../server/midnight.ts";
 import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
@@ -53,11 +54,11 @@ class Fake {
 const wait = (ms = 90) => Bun.sleep(ms);
 const LINGER = 40;
 STUDIO.linger = LINGER;
-function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
+function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
   const fake = new Fake(`${dir}/links`);
   const rooms = new Rooms(
     songs,
-    (() => []) as never,
+    (() => quiz) as never,
     `${dir}/rooms`,
     {
       write: async () => null,
@@ -84,7 +85,11 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
     return {
       all,
       /** Экран молчит уже столько миллисекунд */
-      silent: (ms: number) => void (data.last!.at -= ms),
+      silent: (ms: number) => {
+        const last = data.last! as Record<"at" | "moved", number>;
+        last.at -= ms;
+        last.moved -= ms;
+      },
       news: () => all.map((x) => JSON.parse(x) as FromServer),
       /** Только отправить: ответа не ждём */
       post: (m: unknown) => rooms.message(ws, JSON.stringify(m)),
@@ -334,8 +339,8 @@ test.concurrent("ролик уже есть в эфире: сразу в оче�
 });
 
 /** Вечер идёт, экранов два. say: экран рассказывает о песне, lag: что о зависании знают пульты и телевизоры */
-async function pair() {
-  const all = studio();
+async function pair(quiz?: unknown[]) {
+  const all = studio(undefined, quiz);
   const { room, tv: first, anna, boris } = await all.evening();
   const second = await all.enter(room, "tv-2", true);
   await anna.send({ do: { a: "ok" } });
@@ -411,7 +416,7 @@ test.concurrent("рассылка ждёт, но не для него: теле�
 });
 
 test.concurrent("полночь забрала команду: ответ сразу, а «Без звука» делает, что просили", async () => {
-  const { anna } = await pair();
+  const { anna, first, say } = await pair();
   await anna.send({ do: { a: "drill", x: "short" }, id: 1 });
   await wait(1100);
   const { n, paused, mute } = anna.view();
@@ -428,6 +433,11 @@ test.concurrent("полночь забрала команду: ответ сра
   expect([anna.view().mute, anna.view().midnight!.drill]).toEqual([mute, true]);
   for (const _ of "12") await anna.send({ do: { a: "mute", x: 1 } });
   expect([anna.view().n, anna.view().paused, anna.view().mute]).toEqual([n, paused, true]);
+  // Песня в это время стоит
+  await say(first, 50);
+  await wait(600);
+  await anna.send({ do: { a: "vm" } });
+  expect(anna.view().pos).toBe(50);
 });
 
 test.concurrent("первый завис и очнулся, второй в это время вёл: назад не отматываем", async () => {
@@ -490,6 +500,12 @@ test.concurrent("завис ведущий, а второй экран откр�
   second.silent(5000);
   await say(second, 55);
   expect(lag()).toBe("стоит");
+  // Первый очнулся далеко позади: пока догоняет, время комнаты стоит
+  await say(first, 40);
+  expect(lag()).toBe(1);
+  await wait(600);
+  await anna.send({ do: { a: "vp" } });
+  expect([anna.view().pos, told(first).at(-1)]).toEqual([55, 55]);
   await say(first, 57);
   expect([lag(), time(anna)]).toEqual([1, 57]);
   second.silent(5000);
@@ -589,12 +605,12 @@ test.concurrent("клип ждут все или экран закрыли: вр
   await anna.send({ do: { a: "vp" } });
   expect(anna.view().pos).toBe(50.2);
   // Пошло, и экраны закрыли: место запомнили то, где закрыли
-  await say(first, 50.3);
+  await say(first, 60);
   await wait(500);
   for (const x of [first, second]) await x.leave();
   await wait();
   const { pos } = anna.view();
-  about(pos, 50.8);
+  about(pos, 60.5);
   await wait(500);
   await anna.send({ do: { a: "vm" } });
   expect(anna.view().pos).toBe(pos);
@@ -671,4 +687,168 @@ test.concurrent("клип не открылся у одного: у второг
   // Ни у кого: берём следующую
   await say(second, 0, { dur: undefined, broken: true, ended: true });
   expect(anna.view().n).toBe(n + 1);
+});
+
+test.concurrent("старая страница ведёт и зависла у конца песни: последние секунды второй не повторяет", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 193);
+  await say(second, 193);
+  for (const x of [first, second]) x.silent(1300);
+  // Под конец обе говорят раз в секунду, и первая с одного и того же места
+  for (let i = 0; i < 6; i++) {
+    await say(first, 194.3, { near: true });
+    await say(second, 194.3 + i, { near: true });
+    for (const x of [first, second]) x.silent(1000);
+  }
+  expect(lag()).toBe(1);
+  expect(time(anna)).toBe(199);
+  // К месту, с которого первая не движется, второй не зовут. О 194-й секунде сказало состояние: там вступил Аркадий
+  expect(told(second)).toEqual([193]);
+  expect(told(first).at(-1)).toBe(199);
+});
+
+test.concurrent("ошибка одного экрана песню не меняет, даже если другой немного отстал", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 85);
+  await say(second, 82);
+  const { n } = anna.view();
+  await say(first, 0, { pos: undefined, dur: undefined, broken: true, ended: true });
+  expect([anna.view().n, lag()]).toEqual([n, 1]);
+  // Второй и дальше ведёт с места комнаты: догоняет, а не тянет назад
+  await say(second, 83);
+  expect([time(anna), told(second).at(-1)]).toEqual([85, 85]);
+  await say(second, 86);
+  expect(time(anna)).toBe(86);
+  // Экран с ошибкой решил, что связи нет, и ушёл вперёд один
+  await first.send({ tv: { n, ended: true, alone: true } });
+  await second.send({ tv: { n, ended: true, alone: true } });
+  expect(anna.view().n).toBe(n + 1);
+});
+
+test.concurrent("экран ушёл вперёд один: пока другой играет ту же песню, она не меняется", async () => {
+  const { first, second, anna, say } = await pair();
+  await say(first, 85);
+  await say(second, 85);
+  const { n } = anna.view();
+  await first.send({ tv: { n, ended: true, alone: true } });
+  await second.send({ tv: { n, ended: true, alone: true } });
+  expect(anna.view().n).toBe(n);
+  // Обрыв был настоящий: песня и у второго вот-вот кончится
+  await say(second, 193);
+  await say(first, 193);
+  await first.send({ tv: { n, ended: true, alone: true } });
+  expect(anna.view().n).toBe(n + 1);
+  // О новой никто ещё не говорил: и её этот экран уже доиграл
+  await first.send({ tv: { n: n + 1, ended: true, alone: true } });
+  expect(anna.view().n).toBe(n + 2);
+});
+
+test.concurrent("новый клип у одного сломан, а второй ещё молчит: ждём второго", async () => {
+  const { first, second, anna, say, next } = await pair();
+  await say(first, 50);
+  await next();
+  const { n } = anna.view();
+  const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
+  await say(first, 0, broken);
+  expect(anna.view().n).toBe(n);
+  await say(second, 1);
+  await say(first, 0, broken);
+  expect([anna.view().n, anna.view().late]).toEqual([n, 1]);
+  // Не играет ни у кого: дальше
+  await say(second, 0, broken);
+  expect(anna.view().n).toBe(n + 1);
+  // Второй так и не заговорил: ждём его недолго
+  await say(first, 0, broken);
+  expect(anna.view().n).toBe(n + 1);
+  await wait(3000);
+  await say(first, 0, broken);
+  expect(anna.view().n).toBe(n + 2);
+});
+
+test.concurrent("зависли оба, второй раньше: время комнаты назад не идёт", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  for (const x of [first, second]) await say(x, 80);
+  for (const x of [first, second]) x.silent(4900);
+  await say(first, 84, stuck);
+  await say(second, 81, stuck);
+  expect([lag(), exact(anna), told(first).every((x) => x >= 84)]).toEqual(["стоит", 84, true]);
+  // Очнулся тот, что позади: сначала догоняет
+  await say(second, 81.2);
+  expect([exact(anna), told(second).at(-1)]).toEqual([84, 84]);
+  await say(second, 84.3);
+  expect([lag(), time(anna)]).toEqual([1, 84]);
+  // Гости отмотали сами: можно и назад, хотя первый всё стоит
+  await anna.send({ do: { a: "seek", x: 20 } });
+  await say(first, 20, stuck);
+  await say(second, 20.2);
+  expect([lag(), time(anna)]).toEqual([1, 20]);
+});
+
+test.concurrent("после перемотки экран говорит ровно с нового места: это не зависание, и время идёт", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  for (const x of [first, second]) await say(x, 50);
+  await anna.send({ do: { a: "seek", x: 150 } });
+  await wait(400);
+  for (const x of [first, second]) await say(x, 150);
+  await wait(500);
+  await anna.send({ do: { a: "vp" } });
+  about(anna.view().pos, 150.7);
+  for (const x of [first, second]) await say(x, 154);
+  // Перемотали чуть назад, пока второй стоял: идём с нового места, а не с самого дальнего
+  await say(second, 154.5, stuck);
+  await anna.send({ do: { a: "seek", x: 153 } });
+  await say(first, 153);
+  about(exact(anna), 153);
+  // Перемотали далеко, а «стою» с прежнего места было уже в пути: оно никого не держит
+  await anna.send({ do: { a: "seek", x: 20 } });
+  await say(second, 20);
+  await say(first, 155, stuck);
+  expect([lag(), time(anna)]).toEqual(["идёт", 20]);
+  first.silent(3500);
+  await say(first, 20);
+  expect([lag(), time(anna)]).toEqual(["идёт", 20]);
+  // А вот страница, открытая до обновления, и правда встала сразу после перемотки
+  await anna.send({ do: { a: "seek", x: 60 } });
+  await say(first, 60);
+  first.silent(5000);
+  await say(first, 60);
+  expect(lag()).toBe(1);
+});
+
+test.concurrent("новая песня: часы ведёт тот, кто сказал о ней первым, а не ведущий прошлой", async () => {
+  const { first, second, anna, say, next } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  const { n } = anna.view();
+  await next();
+  await first.send({ tv: { n, pos: 51, dur: 200 } }); // слово о прошлой песне роль не продлевает
+  await say(second, 1);
+  expect([time(anna), (anna.news().at(-1) as Progress).dur]).toEqual([1, 200]);
+  await say(first, 0.2);
+  expect([time(anna), told(first).at(-1)]).toEqual([1, 1]);
+});
+
+test.concurrent("в загадке с отрывком и в уроке песня и не должна идти: это не зависание", async () => {
+  const media = { clip: "c", at: 5, gain: 1, mute: false };
+  const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
+  const { first, second, anna, say, lag } = await pair(quiz);
+  const stands = async () => {
+    for (const x of [first, second]) await say(x, 50, stuck);
+    return lag();
+  };
+  expect(await stands()).toBe("стоит");
+  const { sel } = anna.view();
+  expect(sel).toBe(0);
+  await anna.send({ do: { a: "guide" } });
+  expect([anna.view().story!.name, lag(), await stands()]).toEqual(["guide", "идёт", "идёт"]);
+  await anna.send({ do: { a: "stop" } });
+  // Клип откроется заново, и экран скажет, как он
+  expect([anna.view().mode, lag()]).toEqual(["clip", "идёт"]);
+  await anna.send({ do: { a: "tile", x: TILES.findIndex((x) => x.game) } });
+  // Правила: песня идёт фоном и может ждать сеть
+  expect(await stands()).toBe("стоит");
+  for (let i = 0; i < 5 && !anna.view().game!.media; i++) await anna.send({ do: { a: "ok" } });
+  expect([anna.view().game!.media, lag(), await stands()]).toEqual([media, "идёт", "идёт"]);
+  await anna.send({ do: { a: "go", x: "tv" } });
+  expect(await stands()).toBe("идёт");
 });

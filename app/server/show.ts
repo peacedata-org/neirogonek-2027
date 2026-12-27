@@ -373,14 +373,27 @@ export class Show {
   halt() {
     this.trust.ms = 0;
   }
-  /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: экраны заняты другим или ждут клип */
+  /** Вместо песни на экранах отрывок или мультик. Потом клип откроется заново, и экран скажет, с какого места */
+  get cutaway() {
+    const { mode, game, story } = this.s;
+    return mode === "game" ? !!game && !!viewGame(game).media : mode === "story" && story?.name === "guide";
+  }
+  /** Песня сейчас должна идти, хотя бы фоном */
+  get goes() {
+    const { on, paused, mode } = this.s;
+    return on && !paused && mode !== "tv" && !this.cutaway && !this.moment;
+  }
+  /** Отчёт разминулся с перемоткой: он ещё о прежнем месте */
+  outdated({ pos }: Report) {
+    if (typeof pos !== "number" || Date.now() - this.sought >= PASSED) return false;
+    return Math.abs(seconds(pos) - this.s.pos) > PASSED / 1000;
+  }
+  /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: на экранах полночь */
   roll(stands = false) {
     const { s, trust } = this;
-    // Вместо песни отрывок или мультик. Потом клип откроется заново, и экран скажет, с какого места
-    const away = s.mode === "game" ? s.game && viewGame(s.game).media : s.mode === "story" && s.story?.name === "guide";
-    if (away) this.halt();
+    if (this.cutaway) this.halt();
     const now = Date.now();
-    if (stands || !s.on || s.paused || s.mode === "tv" || this.moment || trust.n !== s.n || !trust.ms) {
+    if (stands || !this.goes || trust.n !== s.n || !trust.ms) {
       this.counted = now;
       return;
     }
@@ -1038,11 +1051,9 @@ export class Show {
     if (r.stuck) this.halt();
     // Клип ещё не открылся, места у экрана нет: прежнее не стираем
     if (!seconds(r.dur)) return false;
-    const now = Date.now();
-    // Отчёт разминулся с перемоткой, он ещё о прежнем месте
-    if (now - this.sought < PASSED && Math.abs(seconds(r.pos) - this.s.pos) > PASSED / 1000) return false;
+    if (this.outdated(r)) return false;
     this.sought = 0;
-    this.counted = now;
+    this.counted = Date.now();
     this.trust = { n: r.n, ms: r.stuck ? 0 : SILENT };
     this.s.pos = seconds(r.pos);
     this.s.dur = seconds(r.dur);
