@@ -227,10 +227,9 @@ export class Rooms {
 
   private async load(id: string, create: boolean, ip: string, demo?: boolean) {
     const file = `${this.dir}/${id}.json`;
-    const saved = await readJson<Partial<Known> & { facts?: Fact[]; parts?: Parts }>(file);
+    const saved = await readJson<{ facts?: Fact[]; parts?: Parts }>(file);
     if (!saved && !(create && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
-    // Всё из `state` увидят гости. Код и пароль рассылаем сами, а отпечаток адреса никому
-    const { facts = [], parts, code: _c, pin: _p, who: _w, demo: _d, ...state } = saved ?? {};
+    const { facts = [], parts, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
     const known = this.remember(id, ip, !!demo);
