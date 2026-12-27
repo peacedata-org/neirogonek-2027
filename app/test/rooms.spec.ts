@@ -126,6 +126,27 @@ test.concurrent("заказы видит только тот телефон, ч�
   expect(Object.keys(again.boris.view())).not.toContain("who"); // отпечаток адреса тоже не для гостей
 });
 
+test.concurrent("постороннее поле в файле вечера: не видит ни телевизор, ни телефон, и в файле оно не остаётся", async () => {
+  const { dir, rooms, evening } = studio();
+  const { room, anna } = await evening();
+  const x = anna.view().up[20]!;
+  await anna.send({ do: { a: "add", x } });
+  await anna.send({ do: { a: "vol", x: 35 } });
+  rooms.finish();
+  // Так лежали хозяева в пробной версии, а вторым может оказаться что угодно
+  const file = `${dir}/rooms/${room}.json`;
+  const saved = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  writeJson(file, { ...saved, owners: { [x]: ANNA }, secret: { of: ANNA } });
+  const later = studio(dir);
+  const again = await later.evening(room);
+  await again.anna.send({ do: { a: "vp" } });
+  const heard = [again.tv, again.anna, again.boris].flatMap((one) => one.all).join();
+  expect(heard).not.toMatch(/phone-of|secret|owners|"who"/);
+  expect([again.boris.view().q, again.boris.view().vol]).toEqual([1, 40]);
+  later.rooms.finish();
+  expect(readFileSync(file, "utf8")).not.toContain("secret");
+});
+
 test.concurrent("заказов больше сорока: телефону вся очередь, телевизору столько же, сколько раньше", async () => {
   const { evening } = studio();
   const { tv, anna } = await evening();

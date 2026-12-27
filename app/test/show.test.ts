@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { listed, MOODS, type Tags } from "../server/taste.ts";
+import { ADULT, listed, MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { parseAnswer } from "../server/brain.ts";
@@ -32,9 +32,9 @@ function seeded(seed: number) {
 }
 const start = (saved = {}) => new Show(SONGS, TILES, saved, seeded(1));
 /** Тот же вечер после перезапуска. gone: клипы, которых больше нет */
-const reopen = (s: Show, gone: string[] = [], owners = s.owners) => {
+const reopen = (s: Show, gone: string[] = [], owners = s.owners, list = SONGS) => {
   const saved = JSON.parse(JSON.stringify({ ...s.s, pos: 50, dur: 200 })) as typeof s.s;
-  const songs = SONGS.filter((x) => !gone.includes(x.id));
+  const songs = list.filter((x) => !gone.includes(x.id));
   return new Show(songs, TILES, saved, seeded(1), undefined, { ...owners });
 };
 const complete = (s: Show) => new Set(s.s.order).size === 60 && s.s.order.length === 60;
@@ -477,49 +477,138 @@ describe("музыка", () => {
       expect(complete(s)).toBe(true);
     });
 
+    describe("поставленная рукой важнее настроения", () => {
+      const mixed = SONGS.map((s, i) => ({ ...s, tags: ["язык:ru", i % 2 ? "настр:танцы" : "настр:хором"] }));
+      const sad = (id: string) => mixed.find((x) => x.id === id)!.tags.includes("настр:хором");
+      /** Заказали две песни «Хором» и включили «Танцы» */
+      const party = (songs: Song[] = mixed) => {
+        const s = new Show(songs, TILES, {}, seeded(1));
+        const [a, b] = s.view().up.filter(sad).slice(5) as [string, string];
+        for (const x of [a, b]) s.do({ a: "add", x }, "Аня");
+        s.do({ a: "want", x: "+настр:танцы" });
+        const up = () => s.view().up;
+        const place = (x: string, after: string) => s.do({ a: "place", x, after }, "Аня");
+        return { s, a, b, up, place, mood: () => up().filter(sad) };
+      };
+
+      it("заказ уехал в автоподбор: стоит, где поставили", () => {
+        const { s, a, b, up, place, mood } = party();
+        const [x, y, z] = up().slice(2) as [string, string, string];
+        const all = up();
+        place(a, y);
+        expect([up().slice(0, 5), s.s.q, up().length]).toEqual([[b, x, y, a, z], 1, all.length]);
+        // Дальше живёт как все: очередь идёт, соседей смахивают, сервер перезапускают
+        s.do({ a: "next" });
+        s.do({ a: "later", x });
+        expect(up().slice(0, 3)).toEqual([y, a, z]);
+        const again = reopen(s, [], s.owners, mixed);
+        expect(again.view().up.slice(0, 3)).toEqual([y, a, z]);
+        // Сыграла: больше не особенная
+        for (const _ of "12") s.do({ a: "next" });
+        expect([s.cur.id, mood(), s.s.held]).toEqual([a, [], []]);
+      });
+      it("прошлая песня вернулась в очередь: от чужой перестановки не исчезает", () => {
+        const { s, b, up, place } = party();
+        for (const a of ["next", "next", "prev"]) s.do({ a });
+        const [first, x, y] = up() as [string, string, string];
+        expect(first).toBe(b);
+        place(y, first);
+        expect(up().slice(0, 3)).toEqual([b, y, x]);
+        place(x, s.cur.id);
+        expect(up().slice(0, 3)).toEqual([x, b, y]);
+        s.do({ a: "add", x: up()[10]! });
+        expect(up().slice(1, 4)).toEqual([x, b, y]);
+      });
+      it("отпускают её смахивание, отмена, «Перемешать» и другое настроение", () => {
+        for (const free of ["later", "shuffle", "mood", "drop"]) {
+          const { s, a, up, place, mood } = party();
+          place(a, up()[4]!);
+          expect(mood(), free).toContain(a);
+          if (free === "drop") s.do({ a: "add", x: a });
+          if (free !== "mood") s.do({ a: free, x: a });
+          else for (const x of ["0настр:танцы", "+настр:танцы"]) s.do({ a: "want", x });
+          expect(mood(), free).not.toContain(a);
+          if (free !== "later") continue;
+          // «Вернуть» после смахивания: снова там, где стояла
+          const { s: t, a: c, up: line, place: put } = party();
+          put(c, line()[4]!);
+          const was = line();
+          for (const a of ["later", "recall"]) t.do({ a, x: c });
+          expect(line()).toEqual(was);
+          // А если настроение успели сменить, она всё равно видна
+          const x = line()[8]!;
+          t.do({ a: "later", x });
+          t.do({ a: "want", x: "0настр:танцы" });
+          t.do({ a: "want", x: "+настр:хором" });
+          t.do({ a: "recall", x });
+          expect(line()).toContain(x);
+        }
+      });
+      it("выключили 18+: такая песня уходит сразу, даже поставленная рукой", () => {
+        const bold = mixed.map((x, i) => ({ ...x, adult: i === 0 }));
+        const s = new Show(bold, TILES, {}, seeded(1));
+        s.do({ a: "want", x: `+${ADULT}` });
+        s.do({ a: "add", x: "s0" });
+        s.do({ a: "place", x: "s0", after: s.view().up[3]! });
+        expect([s.view().up[3], s.s.q]).toEqual(["s0", 0]);
+        s.do({ a: "want", x: `+${ADULT}` });
+        expect(s.view().up).not.toContain("s0");
+      });
+      it("настала полночь: очередь складывается по-новому, а она на своём месте", () => {
+        vi.useFakeTimers({ now: new Date("2026-12-31T20:50:00Z") }); // 23:50 в Москве
+        const s = new Show(mixed, TILES, {}, seeded(1));
+        const [x, after] = [s.view().up[3]!, s.view().up[20]!];
+        s.do({ a: "place", x, after });
+        const was = s.view().up;
+        expect(was[20]).toBe(x);
+        vi.setSystemTime(new Date("2026-12-31T21:10:00Z"));
+        s.do({ a: "next" });
+        expect(s.view().up[19]).toBe(x);
+        expect(s.view().up.slice(5, 39)).not.toEqual(was.slice(6));
+      });
+    });
+
     /** Что должно получиться, посчитано отдельно и по-простому: очередь это список, заказы это его начало */
     it("случайные вечера: договор держится при любых командах", { timeout: 20_000 }, () => {
       vi.useFakeTimers({ now: new Date("2026-12-31T18:00:00Z") });
       const people = ["Аня", "Боря", "Вера"];
+      const moods = [["танцы"], ["хором"], ["танцы", "хором"], ["грустное"]];
+      const mixed = SONGS.map((s, i) => ({
+        ...s,
+        tags: ["язык:ru", ...moods[i % 4]!.map((m) => `настр:${m}`)],
+        adult: i % 11 === 0,
+      }));
+      const deck =
+        "place place place place add add drop recall later love prev prev next next playNow shuffle want restart";
       const tried: Record<string, number> = {};
-      for (let round = 0; round < 60; round++) {
+      for (let round = 0; round < 80; round++) {
         const random = seeded(round * 7919 + 13);
         const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
-        let s = new Show(SONGS, TILES, {}, seeded(round));
+        const songs = round % 2 ? mixed : SONGS;
+        let s = new Show(songs, TILES, {}, seeded(round));
         let gone = "";
+        /** Поставили рукой, и они ещё ждут своей очереди */
+        const held = new Set<string>();
         const cycle = () => [...s.s.order.slice(s.s.i), ...s.s.order.slice(0, s.s.i)];
         for (let step = 0; step < 120; step++) {
           const who = pick(people);
-          const a = pick([
-            "place",
-            "place",
-            "place",
-            "add",
-            "add",
-            "drop",
-            "recall",
-            "later",
-            "love",
-            "prev",
-            "next",
-            "playNow",
-            "shuffle",
-            "restart",
-          ]);
+          const a = pick(deck.split(" "));
           const was = { line: cycle(), q: s.s.q, owners: { ...s.owners }, up: s.view().up };
           const orders = was.line.slice(1, was.q + 1);
           if (a === "restart") {
-            s = reopen(s);
-            expect([cycle(), s.s.q, s.owners]).toEqual([was.line, was.q, was.owners]);
+            s = reopen(s, [], s.owners, songs);
+            expect([s.cur.id, s.view().up, s.s.q, s.owners]).toEqual([was.line[0], was.up, was.q, was.owners]);
             continue;
           }
           const near = [...orders, ...was.up.slice(0, was.q + 4)];
           const x = a === "recall" && gone ? gone : pick(random() < 0.8 ? near : was.line);
           if (a === "drop" || a === "later") gone = x;
           const after = pick(random() < 0.8 ? [was.line[0]!, ...near] : was.line);
-          const did = s.do({ a, x, after }, who);
+          const taste = pick(["+настр:танцы", "+настр:хором", "0настр:танцы", "-настр:танцы", "18", "clear"]);
+          const did = s.do({ a, x: a !== "want" ? x : taste === "18" ? `+${ADULT}` : taste, after }, who);
           const where = `вечер ${round}, шаг ${step}: ${a} ${x} после ${after}`;
           if (did) tried[a] = (tried[a] ?? 0) + 1;
+          const { up } = s.view();
           if (a === "place" && did) {
             const line = was.line.filter((id) => id !== x);
             const to = line.indexOf(after) + 1;
@@ -530,12 +619,32 @@ describe("музыка", () => {
             if (!ordered) delete owners[x];
             else if (!orders.includes(x)) owners[x] = who;
             expect([cycle(), s.s.q, s.owners], where).toEqual([line, rest.length + (ordered ? 1 : 0), owners]);
+            // На пульте она сразу после указанной, и никто другой не пропал
+            const seen = [s.cur.id, ...up];
+            // Отложенной в списке не было: новая строка вытесняет сороковую, а за сороковой не видна сама
+            const inside = was.up.includes(x);
+            if (inside || after !== was.up[39]) expect(seen[seen.indexOf(after) + 1], where).toBe(x);
+            const stay = inside ? was.up : was.up.slice(0, 39);
+            expect(
+              stay.filter((id) => !up.includes(id)),
+              where,
+            ).toEqual([]);
           } else if (a === "place" || !did)
             expect([cycle(), s.s.q, s.owners], where).toEqual([was.line, was.q, was.owners]);
+          // Поставленная рукой видна, пока не сыграет, её не уберут, не перемешают очередь или не сменят настроение
+          if (did && (a === "want" || a === "shuffle")) held.clear();
+          if (did && a === "place") held.add(x);
+          if (did && (a === "later" || a === "drop")) held.delete(x);
+          held.delete(s.cur.id);
+          const soon = cycle().slice(1, 41);
+          expect(
+            [...held].filter((id) => soon.includes(id) && !up.includes(id)),
+            where,
+          ).toEqual([]);
           // Что бы ни нажали: песни на месте, хозяева только у заказов и у той, что играет
           expect(complete(s), where).toBe(true);
           const now = cycle().slice(0, s.s.q + 1);
-          expect(s.view().up.slice(0, s.s.q), where).toEqual(now.slice(1));
+          expect(up.slice(0, s.s.q), where).toEqual(now.slice(1));
           expect(
             Object.keys(s.owners).filter((id) => !now.includes(id)),
             where,
@@ -550,7 +659,7 @@ describe("музыка", () => {
         }
       }
       for (const n of Object.values(tried)) expect(n).toBeGreaterThan(50);
-      expect(Object.keys(tried).length).toBe(10);
+      expect(Object.keys(tried).length).toBe(11);
     });
   });
 
