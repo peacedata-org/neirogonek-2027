@@ -92,7 +92,7 @@ export function mount({ video, player, state, run, act, skip, busy }: Tv): () =>
     if (!p.on) return play ? act("ok") : undefined;
     if (p.mode === "tv") {
       if (play) act("go", "clip");
-      if (play && p.paused) act("play");
+      if (play && p.paused) act("play", 1);
       return;
     }
     // Эфир и так идёт, а клип остановил сам браузер: позвонили, вынули наушники
@@ -102,7 +102,7 @@ export function mount({ video, player, state, run, act, skip, busy }: Tv): () =>
       void player()
         .play()
         .catch(() => {});
-    act("play");
+    act("play", play ? 1 : 0);
   };
   on("play", toggle(true));
   on("pause", toggle(false));
@@ -151,6 +151,7 @@ export function mount({ video, player, state, run, act, skip, busy }: Tv): () =>
     const now = player();
     still = due && now.paused && !now.ended ? still + 1 : 0;
     if (now !== shown) watch(now);
+    else if (due && !now.paused && now.readyState < 3) place(); // клип ждёт сеть: сама полоска на карточке поехала бы дальше
     draw();
   }, 1000);
   /** За каким плеером следит полоска на карточке */

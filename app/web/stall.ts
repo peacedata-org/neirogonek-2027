@@ -1,4 +1,4 @@
-/** Клип не открылся: почему и виновата ли связь. Без номеров и адресов, только то, что сказал сам браузер */
+/** Клип не открылся или встал: почему и виновата ли связь. Без номеров и адресов, только то, что сказал сам браузер */
 import { address } from "./ahead.ts";
 import { complain } from "./fail.ts";
 
@@ -11,6 +11,22 @@ document.addEventListener("visibilitychange", () => document.hidden || (back = D
 
 /** Наши клипы это H.264 и AAC. Браузер без них не покажет ни одного */
 export const able = (video: HTMLMediaElement) => !!video.canPlayType('video/mp4; codecs="avc1.4d401e, mp4a.40.2"');
+
+/** Стоит ли клип, хотя пора играть. Зовём раз в полсекунды и считаем свои взгляды, а не часы: телевизор задумался, и это ещё
+ *  не остановка. Едет медленно, но едет: не стоит. still: сколько секунд стоит. goes: сдвинулся, а не ищет место перемотки */
+export function makeStill() {
+  let still = 0;
+  let at = 0;
+  let src = "";
+  return (player: HTMLMediaElement, due: boolean) => {
+    const same = player.src === src;
+    const goes = same && !player.seeking && player.currentTime !== at;
+    still = due && same && !goes ? still + 0.5 : 0;
+    at = player.currentTime;
+    src = player.src;
+    return { still, goes };
+  };
+}
 
 /** Что сказал браузер. Звать сразу: после новой попытки ответ другой */
 export function cause(video: HTMLMediaElement) {
