@@ -78,7 +78,11 @@ try {
   ])
     spread((x) => ({ do: { a, x } }));
   spread((a) => ({ do: { a } }));
-  for (const key of ["pos", "dur", "ended", "broken", "near", "alone"]) spread((x) => ({ tv: { n: 1, [key]: x } }));
+  for (const a of ["next", "play", "talks"]) spread((x) => ({ do: { a, x }, id: 1 }));
+  spread((n) => ({ do: { a: "next", n } }));
+  spread((id) => ({ do: { a: "vp" }, id }));
+  for (const key of ["n", "pos", "dur", "ended", "broken", "near", "alone", "stuck"])
+    spread((x) => ({ tv: { n: 1, [key]: x } }));
   for (const key of ["text", "answer"]) spread((x) => ({ own: { text: "а", answer: "б", [key]: x } }));
   for (const part of ["news", "party", "moment", "guide", "constructor"]) {
     spread((data) => ({ part, data }));

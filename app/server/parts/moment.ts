@@ -125,7 +125,7 @@ export class Moment implements Part {
   guard({ a, x }: Command, who: string, tv: boolean, online: boolean): Command | null {
     const mine = !tv && who === this.owner;
     if (["vp", "vm", "vol", "mute"].includes(a)) return mine || tv ? { a, x } : null;
-    if (a === "play") return mine || (tv && !online) ? { a } : null;
+    if (a === "play") return mine || (tv && !online) ? { a, x } : null;
     if (!tv || online) return null;
     return a === "ok" ? { a: "ok" } : a === "back" ? { a: "stop" } : null;
   }

@@ -1,4 +1,5 @@
-/** Что видит каждый телефон: свои заказы, клипы по ссылке, их названия, отказы и отмена. Запуск: bun test test/rooms.spec.ts */
+/** Что видит каждый телефон: свои заказы, клипы по ссылке, их названия, отказы и отмена.
+ *  И что бывает при плохой связи: ответы на нажатия и экраны, которые ждут клип. Запуск: bun test test/rooms.spec.ts */
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,10 +7,10 @@ import { Fail, SAY } from "../server/errors.ts";
 import { linkId, Links, type Report } from "../server/links.ts";
 import { STUDIO } from "../server/limits.ts";
 import { Midnight } from "../server/midnight.ts";
-import { Rooms } from "../server/rooms.ts";
+import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
-import type { Song, View } from "../shared.ts";
+import type { FromServer, Progress, Report as Said, Song, View } from "../shared.ts";
 
 const songs = Array.from({ length: 60 }, (_, i) => ({
   id: `Артист ${i} — Песня ${i}`,
@@ -77,10 +78,16 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
       const m = JSON.parse(x) as View;
       if (m.type === "state") view = m;
     };
-    const ws = { data: { room, tv, me, ip: room, kind: "phone" }, send, close() {}, readyState: 1 } as never;
+    const data: Partial<Client> = { room, tv, me, ip: room, kind: "phone" };
+    const ws = { data, send, close() {}, readyState: 1 } as never;
     await rooms.open(ws);
     return {
       all,
+      /** Экран молчит уже столько миллисекунд */
+      silent: (ms: number) => void (data.last!.at -= ms),
+      news: () => all.map((x) => JSON.parse(x) as FromServer),
+      /** Только отправить: ответа не ждём */
+      post: (m: unknown) => rooms.message(ws, JSON.stringify(m)),
       view: () => view!,
       asked: () => view!.asked!,
       send: async (m: unknown) => {
@@ -96,7 +103,7 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
     await wait();
     return { room, tv, anna, boris };
   }
-  return { dir, rooms, fake, evening };
+  return { dir, rooms, fake, enter, evening };
 }
 
 test.concurrent("заказы видит только тот телефон, что заказал, коды телефонов не видит никто", async () => {
@@ -324,4 +331,276 @@ test.concurrent("ролик уже есть в эфире: сразу в оче�
   await boris.send({ link: `https://youtu.be/${song.clip}?si=x` });
   expect(boris.asked()).toEqual([{ id: song.id, artist: song.artist, title: song.title, state: "ready", mine: true }]);
   expect([boris.view().orders, anna.view().orders, fake.runs.length]).toEqual([[song.id], [], 0]);
+});
+
+/** Вечер идёт, экранов два. say: экран рассказывает о песне, lag: что о зависании знают пульты и телевизоры */
+async function pair() {
+  const all = studio();
+  const { room, tv: first, anna, boris } = await all.evening();
+  const second = await all.enter(room, "tv-2", true);
+  await anna.send({ do: { a: "ok" } });
+  const say = (tv: typeof first, pos: number, more: Partial<Said> = {}) =>
+    tv.send({ tv: { n: anna.view().n, pos, dur: 200, ...more } });
+  const lag = () => {
+    const seen = [first, second, anna, boris].map((x) => [x.view().still, x.view().late]);
+    for (const x of seen) expect(x).toEqual(seen[0]!);
+    return seen[0]![0] ? "стоит" : (seen[0]![1] ?? "идёт");
+  };
+  const next = () => anna.send({ do: { a: "next" } });
+  await wait(); // чтобы начало вечера не ждало рассылки
+  return { ...all, room, first, second, anna, boris, say, lag, next };
+}
+const stuck = { stuck: true };
+/** Куда экран просили перейти: по этим сообщениям он догоняет и отматывает */
+const told = (tv: { news: () => FromServer[] }) => tv.news().flatMap((m) => (m.type === "progress" ? [m.pos] : []));
+const time = (phone: { news: () => FromServer[] }) => {
+  const last = phone.news().findLast((m): m is Progress | View => m.type === "progress" || m.type === "state")!;
+  return last.pos;
+};
+
+test.concurrent("ответ на нажатие приходит только нажавшему и после нового состояния", async () => {
+  const { anna, boris, first } = await pair();
+  const dids = (x: typeof anna) => x.news().flatMap((m) => (m.type === "did" ? [m.id] : []));
+  // Три нажатия подряд, рассылка отложена. К каждому ответу громкость на пульте уже новая
+  for (const id of [1, 2, 3]) await anna.post({ do: { a: "vp" }, id });
+  await wait();
+  let vol = 0;
+  for (const m of anna.news()) {
+    if (m.type === "state") vol = m.vol;
+    if (m.type === "did") expect(vol).toBeGreaterThanOrEqual(60 + 5 * m.id);
+  }
+  expect([vol, dids(anna)]).toEqual([75, [1, 2, 3]]);
+  // Менять нечего: отвечаем сразу и никого не беспокоим
+  const before = [anna, boris, first].map((x) => x.all.length);
+  await anna.send({ do: { a: "play", x: 1 }, id: 4 });
+  await anna.send({ do: { a: "next", n: 99 }, id: 5 });
+  await anna.send({ do: { a: "ерунда" }, id: 6 });
+  expect(dids(anna)).toEqual([1, 2, 3, 4, 5, 6]);
+  expect([anna, boris, first].map((x) => x.all.length)).toEqual([before[0]! + 3, before[1]!, before[2]!]);
+  // Номер не номер: команду выполняем, но не отвечаем
+  for (const id of ["7", null, NaN, 1.5, -1, 1e999, {}, [8], true]) await anna.send({ do: { a: "vm" }, id });
+  expect([anna.view().vol, dids(anna).length, dids(boris), dids(first)]).toEqual([30, 6, [], []]);
+});
+
+test.concurrent("двое нажали «Дальше»: опоздавший получает ответ, когда уже видит новую песню", async () => {
+  const { anna, boris } = await pair();
+  const { n } = anna.view();
+  await anna.post({ do: { a: "vp" } });
+  await anna.post({ do: { a: "next", n }, id: 1 });
+  await boris.post({ do: { a: "next", n }, id: 1 });
+  await wait();
+  expect([anna.view().n, boris.view().n]).toEqual([n + 1, n + 1]);
+  expect(
+    boris
+      .news()
+      .slice(-2)
+      .map((m) => m.type),
+  ).toEqual(["state", "did"]);
+});
+
+test.concurrent("рассылка ждёт, но не для него: телевизору отвечаем сразу", async () => {
+  const { anna, first } = await pair();
+  // Отказ видит только автор ссылки
+  for (const link of ["https://evil.com/1", "https://evil.com/2"]) await anna.post({ link });
+  await first.post({ do: { a: "play", x: 1 }, id: 5 });
+  expect(first.news().at(-1)).toEqual({ type: "did", id: 5 });
+  await anna.post({ do: { a: "play", x: 1 }, id: 6 });
+  expect(anna.news().at(-1)!.type).toBe("state");
+  await wait();
+  expect(anna.news().at(-1)).toEqual({ type: "did", id: 6 });
+});
+
+test.concurrent("полночь забрала команду: ответ сразу, а «Без звука» делает, что просили", async () => {
+  const { anna } = await pair();
+  await anna.send({ do: { a: "drill", x: "short" }, id: 1 });
+  await wait(1100);
+  const { n, paused, mute } = anna.view();
+  const before = anna.all.length;
+  await anna.post({ do: { a: "play", x: 0 }, id: 2 });
+  await anna.post({ do: { a: "next", n }, id: 3 });
+  expect(anna.news().slice(before)).toEqual([
+    { type: "did", id: 2 },
+    { type: "did", id: 3 },
+  ]);
+  // Песня другая: опоздало даже то, что полночь пропускает
+  await anna.send({ do: { a: "mute", x: 1, n: n + 1 } });
+  await anna.send({ do: { a: "eve", x: "off", n: n + 1 } });
+  expect([anna.view().mute, anna.view().midnight!.drill]).toEqual([mute, true]);
+  for (const _ of "12") await anna.send({ do: { a: "mute", x: 1 } });
+  expect([anna.view().n, anna.view().paused, anna.view().mute]).toEqual([n, paused, true]);
+});
+
+test.concurrent("первый завис и очнулся, второй в это время вёл: назад не отматываем", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  second.silent(2000);
+  await say(first, 52, stuck);
+  expect(lag()).toBe(1);
+  // Очнулся раньше, чем второй успел что-то сказать
+  await say(first, 52);
+  expect(lag()).toBe("идёт");
+  await say(second, 55);
+  expect([time(anna), told(second)]).toEqual([55, [50]]);
+  expect(told(first)).toEqual([55]);
+  // Догнал, но часы так и ведёт второй
+  await say(first, 60.2);
+  await say(second, 60);
+  expect([time(anna), told(first), told(second)]).toEqual([60, [55, 60], [50]]);
+});
+
+test.concurrent("оба зависли и очнулись по очереди: время стоит, потом идёт с того же места", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  await say(first, 52, stuck);
+  await say(second, 80);
+  await say(second, 82, stuck);
+  expect([lag(), time(anna)]).toEqual(["стоит", 82]);
+  const states = anna.all.length;
+  // Стоят дальше: пустая длина ничего не портит, рассылать нечего
+  await say(first, 0, { ...stuck, dur: undefined });
+  await say(second, 82, stuck);
+  expect([lag(), time(anna), anna.view().dur]).toEqual(["стоит", 82, 200]);
+  expect(
+    anna
+      .news()
+      .slice(states)
+      .filter((m) => m.type === "state"),
+  ).toEqual([]);
+  // Первым очнулся отставший: сначала догоняет, время назад не идёт
+  await say(first, 52.5);
+  expect([lag(), time(anna), told(first).at(-1)]).toEqual([1, 82, 82]);
+  await say(first, 82.4);
+  expect([lag(), time(anna)]).toEqual([1, 82.4]);
+  // Второй очнулся следом: ведёт уже первый
+  await say(second, 82.1);
+  expect([lag(), time(anna)]).toEqual(["идёт", 82.4]);
+});
+
+test.concurrent("завис ведущий, а второй экран открыт до обновления и о зависании не говорит", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  await say(first, 52, stuck);
+  // Прежняя страница играет: ведёт она
+  await say(second, 55);
+  expect([lag(), time(anna)]).toEqual([1, 55]);
+  // И сама встала: место то же, что пять секунд назад
+  second.silent(5000);
+  await say(second, 55);
+  expect(lag()).toBe("стоит");
+  await say(first, 55.1);
+  expect([lag(), time(anna)]).toEqual([1, 55.1]);
+  second.silent(5000);
+  await say(second, 55.4);
+  expect([lag(), time(anna)]).toEqual(["идёт", 55.1]);
+});
+
+test.concurrent("новость о зависании приходит всем один раз, один экран это «стоит»", async () => {
+  const { evening } = studio();
+  const { tv, anna } = await evening();
+  await anna.send({ do: { a: "ok" } });
+  const say = (more: Partial<Said>) => tv.send({ tv: { n: 1, pos: 50, dur: 200, ...more } });
+  await say({});
+  const before = anna.news().filter((m) => m.type === "state").length;
+  const seen = [];
+  for (const more of [stuck, stuck, stuck, { pos: 50.3 }, { pos: 51 }]) {
+    await say(more);
+    seen.push(anna.news().filter((m) => m.type === "state").length - before);
+  }
+  expect(seen).toEqual([1, 1, 1, 2, 2]);
+  await say(stuck);
+  expect(anna.view()).toMatchObject({ still: true, pos: 50 });
+  // На паузе стоять положено, а после неё экран расскажет о себе заново
+  await anna.send({ do: { a: "play", x: 0 } });
+  expect(anna.view().still).toBeUndefined();
+  await say({});
+  tv.silent(5000);
+  await anna.send({ do: { a: "play", x: 1 } });
+  await say({});
+  expect(anna.view().still).toBeUndefined();
+  await say(stuck);
+  expect(anna.view().still).toBe(true);
+});
+
+test.concurrent("ведущий закрылся: часы достаются играющему, а не тому, кто только очнулся", async () => {
+  const { room, enter, first, second, anna, say } = await pair();
+  const third = await enter(room, "tv-3", true);
+  for (const x of [first, second, third]) await say(x, 80);
+  await say(second, 50, stuck);
+  await first.leave();
+  await say(second, 50.2);
+  expect([time(anna), told(third).at(-1)]).toEqual([80, 80]);
+  await say(third, 80.5);
+  expect([time(anna), told(second).at(-1)]).toEqual([80.5, 80.5]);
+  // Остался один отставший: время идёт по нему, другого уже нет
+  await third.leave();
+  await say(second, 51);
+  expect(time(anna)).toBe(51);
+  // Гости отмотали назад: это не отставание
+  await anna.send({ do: { a: "seek", x: 10 } });
+  await say(second, 10.1);
+  expect(time(anna)).toBe(10.1);
+});
+
+test.concurrent("песня сменилась, пока экран стоял: считаем заново", async () => {
+  const { first, second, anna, say, lag, next } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  await say(second, 51, stuck);
+  expect(lag()).toBe(1);
+  const { n } = anna.view();
+  await next();
+  expect(lag()).toBe("идёт");
+  // Опоздавшее слово о прошлой песне
+  await say(second, 51, { ...stuck, n });
+  expect([lag(), time(anna)]).toEqual(["идёт", 0]);
+  // Новый клип не открылся ни у кого
+  await say(first, 0, { ...stuck, dur: undefined });
+  await say(second, 0, { ...stuck, dur: undefined });
+  expect([lag(), anna.view().n, time(anna)]).toEqual(["стоит", n + 1, 0]);
+  await say(second, 0.2);
+  expect([lag(), time(anna)]).toEqual([1, 0.2]);
+});
+
+test.concurrent("зависший экран закрыли или он пропал молча: его больше не ждём", async () => {
+  const { room, enter, first, second, anna, boris, say } = await pair();
+  const lag = () => [anna, boris].map((x) => [x.view().still, x.view().late, x.view().tvs]);
+  await say(second, 50);
+  await say(first, 50);
+  await say(first, 50, stuck);
+  expect(lag()).toEqual([
+    [undefined, 1, 2],
+    [undefined, 1, 2],
+  ]);
+  await first.leave();
+  await wait();
+  expect(lag()).toEqual([
+    [undefined, undefined, 1],
+    [undefined, undefined, 1],
+  ]);
+  // Играющий ушёл, остался один зависший
+  const third = await enter(room, "tv-3", true);
+  await say(third, 0, stuck);
+  expect(lag()[0]).toEqual([undefined, 1, 2]);
+  await second.leave();
+  await wait();
+  expect(lag()[0]).toEqual([true, undefined, 1]);
+  // Обрыв без прощания: через двенадцать секунд слово экрана уже ничего не значит
+  third.silent(12_000);
+  await wait(1100);
+  expect(lag()[0]).toEqual([undefined, undefined, 1]);
+});
+
+test.concurrent("клип не открылся у одного: у второго песня не прерывается", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  const { n } = anna.view();
+  await say(first, 0, { dur: undefined, broken: true, ended: true });
+  expect([anna.view().n, lag(), time(anna)]).toEqual([n, 1, 50]);
+  // Ни у кого: берём следующую
+  await say(second, 0, { dur: undefined, broken: true, ended: true });
+  expect(anna.view().n).toBe(n + 1);
 });

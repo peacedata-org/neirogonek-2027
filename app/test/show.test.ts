@@ -929,6 +929,14 @@ describe("музыка", () => {
     expect(s.s.i).toBe(2);
   });
 
+  it("клип у экрана ещё не открылся: место песни не стирается", () => {
+    const s = start();
+    s.report({ n: 1, pos: 50, dur: 200 });
+    s.report({ n: 1, pos: 0, dur: undefined, stuck: true });
+    s.report({ n: 1, pos: 0, dur: 0 });
+    expect([s.s.pos, s.s.dur]).toEqual([50, 200]);
+  });
+
   it("после перезапуска продолжает с того же места", () => {
     const s = start();
     s.do({ a: "ok" });
@@ -988,6 +996,130 @@ describe("сердечки и свайп", () => {
     s.do({ a: "later", x: a });
     s.do({ a: "playNow", x: a });
     expect(s.s.later).toEqual([]);
+  });
+});
+
+describe("нажатие при плохой связи", () => {
+  const lit = () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.report({ n: 1, pos: 50, dur: 200 });
+    return s;
+  };
+  it("двое нажали «Дальше» вместе: ушла одна песня", () => {
+    const s = lit();
+    expect([s.do({ a: "next", n: 1 }, "Анна"), s.do({ a: "next", n: 1 }, "Борис")]).toEqual([true, false]);
+    expect([s.s.n, s.s.i]).toEqual([2, 1]);
+    // Увидели новую: дальше можно
+    expect(s.do({ a: "next", n: 2 }, "Борис")).toBe(true);
+    // Страница, открытая до обновления, номера не шлёт
+    expect(s.do({ a: "next" })).toBe(true);
+    expect(s.s.n).toBe(4);
+  });
+  it("номер не тот или не число: не меняется ничего", () => {
+    const s = lit();
+    const was = JSON.stringify(s.s);
+    const n = [0, 2, -1, 1.5, NaN, "1", null, {}, [1], true];
+    for (const a of ["next", "prev", "seek", "shift", "play", "vp", "right", "menu", "ok"])
+      for (const x of n) expect(s.do({ a, x: 0.2, n: x as number })).toBe(false);
+    expect(JSON.stringify(s.s)).toBe(was);
+  });
+  it("перемотка и сдвиг слов опоздали: новую песню не трогают", () => {
+    const s = lit();
+    s.report({ n: 1, ended: true });
+    s.report({ n: 2, pos: 3, dur: 200 });
+    expect([s.do({ a: "seek", x: 100, n: 1 }), s.do({ a: "shift", x: 0.2, n: 1 })]).toEqual([false, false]);
+    expect([s.s.pos, s.view().song.moved]).toEqual([3, 0]);
+    expect([s.do({ a: "seek", x: 100, n: 2 }), s.do({ a: "shift", x: 0.2, n: 2 })]).toEqual([true, true]);
+  });
+  it("стрелка: второе нажатие с тем же номером листает, третье опоздало", () => {
+    for (const a of ["right", "left"]) {
+      const s = lit();
+      expect([1, 2, 3].map(() => s.do({ a, n: 1 }))).toEqual([true, true, false]);
+      expect(s.s.n).toBe(2);
+    }
+  });
+  it("выключатель делает, что просили, и второй раз ничего не меняет", () => {
+    const s = lit();
+    for (const a of ["mute", "kar", "sms", "qr", "talks"] as const)
+      for (const x of [1, 0, 1]) {
+        s.do({ a, x });
+        expect([s.s[a], s.do({ a, x }), s.s[a]]).toEqual([!!x, false, !!x]);
+      }
+    expect([s.do({ a: "play", x: 0 }), s.s.paused, s.do({ a: "play", x: 0 }), s.s.paused]).toEqual([
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect([s.do({ a: "play", x: 1 }), s.s.paused, s.do({ a: "play", x: 1 }), s.s.paused]).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    // Без x переключаем, как раньше, а ерунду не слушаем
+    for (const [a, key] of [
+      ["play", "paused"],
+      ["mute", "mute"],
+      ["talks", "talks"],
+    ] as const) {
+      const was = s.s[key];
+      for (const x of [2, -1, 0.5, "1", "", null, true]) expect(s.do({ a, x: x as number })).toBe(false);
+      expect(s.s[key]).toBe(was);
+      expect([s.do({ a }), s.s[key]]).toEqual([true, !was]);
+    }
+  });
+  it("«Аркадий, тихо!» с желаемым состоянием обрывает его на полуслове", () => {
+    const s = lit();
+    s.report({ n: 1, ended: true }, "Дальше песня");
+    expect([s.do({ a: "talks", x: 1 }), s.s.intro]).toEqual([false, true]);
+    expect([s.do({ a: "talks", x: 0 }), s.s.talks, s.s.intro, s.s.say]).toEqual([true, false, false, null]);
+  });
+  it("Аркадий говорит поверх новой песни: двое нажали «Дальше», замолчал он один, песня та же", () => {
+    vi.useFakeTimers();
+    const s = lit();
+    s.report({ n: 1, ended: true }, "Дальше песня");
+    expect([s.do({ a: "next", n: 2 }, "Анна"), s.s.intro, s.s.n]).toEqual([true, false, 2]);
+    expect([s.do({ a: "next", n: 2 }, "Борис"), s.s.n]).toEqual([false, 2]);
+    // Тот же телефон жмёт снова: он уже видел тишину и хочет другую песню
+    expect([s.do({ a: "next", n: 2 }, "Анна"), s.s.n]).toEqual([true, 3]);
+    // И Борис, когда разобрался
+    s.report({ n: 3, ended: true });
+    s.report({ n: 4, ended: true }, "И снова песня");
+    expect([s.s.intro, s.do({ a: "next", n: 5 }, "Анна"), s.do({ a: "next", n: 5 }, "Борис")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    vi.advanceTimersByTime(3000);
+    expect([s.do({ a: "next", n: 5 }, "Борис"), s.s.n]).toEqual([true, 6]);
+  });
+  it("под конец песни «Дальше» под голосом листает, и тоже один раз", () => {
+    const s = lit();
+    s.report({ n: 1, ended: true });
+    s.report({ n: 2, pos: 192, dur: 200, near: true }, "Дальше песня");
+    expect([s.s.intro, s.do({ a: "next", n: 2 }, "Анна"), s.do({ a: "next", n: 2 }, "Борис")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect([s.s.n, s.s.intro]).toEqual([3, false]);
+  });
+  it("вечер из файла: номер песни тот же, а исчез клип, и он уже другой", () => {
+    const s = lit();
+    s.do({ a: "next", n: 1 });
+    const back = reopen(s);
+    expect([back.s.n, back.do({ a: "next", n: 1 }), back.do({ a: "next", n: 2 }), back.s.n]).toEqual([
+      2,
+      false,
+      true,
+      3,
+    ]);
+    const gone = reopen(s, [s.cur.id]);
+    expect([gone.s.n, gone.do({ a: "next", n: 2 }), gone.s.n]).toEqual([3, false, 3]);
+    // Экраны после перезапуска расскажут о себе сами
+    expect(Object.keys(start({ still: true, late: 2 }).view())).not.toContain("still");
   });
 });
 

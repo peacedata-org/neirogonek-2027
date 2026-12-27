@@ -9,6 +9,7 @@ import {
   type Fact,
   type FromServer,
   type PartName,
+  type Report,
   type Song,
   type ToServer,
   type View,
@@ -85,6 +86,8 @@ export type Client = {
   refused?: boolean;
   /** Это не гость, а страница хозяина */
   owner?: Owner;
+  /** Что экран последний раз сказал о песне. stuck: клип стоит */
+  last?: { n: number; pos: number; at: number; stuck: boolean };
 };
 type Socket = ServerWebSocket<Client>;
 
@@ -96,6 +99,9 @@ const MINE = 20; // своих клипов на комнату
 const ASKED = 12; // готовых и не вышедших ссылок, которые помним
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
 const WHISPER = 200; // знаков в одном секрете на ухо
+const SILENT = 12_000; // экран говорит раз в пять секунд. Молчит столько: его слово больше не в счёт
+const STANDS = 3000; // за столько миллисекунд место песни не может не сдвинуться
+const APART = 1.5; // на столько секунд экраны расходятся и без беды. Больше: экран отстал
 const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
 /** Что видит гость, пока клип готовится */
 const STAGES: Record<Stage, string> = {
@@ -364,7 +370,7 @@ class Room {
   /** Сколько перебивок уже прозвучало: по счёту решаем, где вставить новость */
   private breaks = 0;
   /** Телевизор, по которому идут часы эфира. Остальные экраны подстраиваются под него */
-  private lead: { ws: Socket; at: number } | null = null;
+  private lead: Socket | null = null;
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
@@ -477,12 +483,56 @@ class Room {
     this.count();
   }
 
-  /** Ведёт тот экран, что сообщал о себе недавно. Замолчал: его место займёт другой */
-  private leads(ws: Socket) {
-    const { lead } = this;
-    if (lead && lead.ws !== ws && this.clients.has(lead.ws) && Date.now() - lead.at < 12_000) return false;
-    this.lead = { ws, at: Date.now() };
-    return true;
+  /** Слово экрана об этой песне, если оно свежее. О прошлой песне уже не в счёт */
+  private word({ data: { last } }: Socket) {
+    return last && last.n === this.show.s.n && Date.now() - last.at < SILENT ? last : undefined;
+  }
+  /** Экран рассказал о песне. true: он ведущий, по нему идут часы эфира.
+   *  Ведёт тот, кто играет. Завис или замолчал: его место займёт другой, и очнувшийся назад его не заберёт */
+  private leads(ws: Socket, r: Report) {
+    const { s } = this.show;
+    const now = Date.now();
+    const pos = typeof r.pos === "number" ? r.pos : 0;
+    const was = this.word(ws);
+    // Страница, открытая до обновления, про зависание не скажет, но место песни у неё то же, что и в прошлый раз
+    const stands = !r.ended && was?.pos === pos && now - was.at > STANDS;
+    const stuck = r.stuck === true || r.broken === true || stands;
+    ws.data.last = { n: r.n, pos, at: now, stuck };
+    if (r.n !== s.n) return false;
+
+    const behind = !r.ended && pos < s.pos - APART;
+    const lead = this.lead && this.clients.has(this.lead) ? this.lead : ws;
+    if (lead !== ws && now - lead.data.last!.at < SILENT) {
+      if (stuck || r.ended || !this.word(lead)?.stuck) return false;
+      // Ведущий завис впереди. Отставший пусть сначала догонит, иначе утянет назад всю комнату
+      if (behind) {
+        ws.send(this.time);
+        return false;
+      }
+    }
+    this.lead = ws;
+    if (!stuck && !behind) return true;
+    // Завис или отстал, а другой играет: роль сразу его, иначе очнувшийся потянет того назад
+    const other = [...this.clients].find((x) => {
+      const its = this.word(x);
+      return x !== ws && its && !its.stuck && its.pos + (now - its.at) / 1000 > Math.max(pos, s.pos) - APART;
+    });
+    this.lead = other ?? ws;
+    return !other;
+  }
+
+  /** Сколько экранов ждёт клип. На паузе, в полночь и на «На ТВ» песня и не должна идти */
+  private get lag(): Pick<View, "still" | "late"> {
+    const { on, paused, mode } = this.show.s;
+    if (!on || paused || mode === "tv" || this.eveOn || this.show.moment) return {};
+    const words = [...this.clients].flatMap((ws) => this.word(ws) ?? []);
+    const late = words.filter((x) => x.stuck).length;
+    return !late ? {} : late === words.length ? { still: true } : { late };
+  }
+  private lagSeen = "{}";
+  /** Экран завис, очнулся или замолчал: говорим всем, но только о перемене */
+  private relag() {
+    if (JSON.stringify(this.lag) !== this.lagSeen) this.publish();
   }
 
   private count() {
@@ -498,46 +548,15 @@ class Room {
     }
     if (typeof m !== "object" || m === null) return;
     if ("do" in m && m.do) {
-      if ((this.eveOn || m.do.a === "drill" || m.do.x === "off") && this.eveDo(m.do)) return;
-      const before = this.show.script;
-      const { me, tv } = ws.data;
-      const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
-      const wasOn = this.show.s.on;
-      if (!command || !this.show.do(command, me)) return;
-      this.watch.did(command);
-      this.publish(undefined, command.lesson === true ? "lesson" : undefined);
-      void this.compose();
-      this.rehearse();
-      if (!wasOn) void this.introduce();
-      if (this.show.script !== before) void this.read();
+      this.press(ws, m.do);
+      return this.did(ws, m.id);
     } else if ("full" in m && typeof m.full === "boolean") {
       if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
       ws.data.full = m.full;
       return this.publish();
     } else if ("tv" in m && m.tv && ws.data.tv) {
-      const { pair, text, facts, news } = this.line;
-      const before = this.show.s.intro;
-      // Второй экран сам ничего не решает, только сообщает, что песня кончилась
-      if (!this.leads(ws) && (!m.tv.ended || m.tv.broken)) return;
-      if (m.tv.broken) {
-        // Вечер ещё не включили: первые песни берегут для гостей
-        if (!this.show.s.on) return;
-        if (m.tv.n === this.show.s.n) this.watch.fail(this.show);
-        if (!m.tv.ended) return; // экран ждёт и пробует сам, песня та же
-      }
-      const usable = pair === this.pair && (!news || this.parts.news.holds(news));
-      if (this.show.report(m.tv, usable ? text : null)) {
-        // Перебивка пошла в эфир: эти факты и новости комната услышала
-        if (this.show.s.intro && !before) {
-          this.breaks++;
-          if (news) this.parts.news.aired(news, hhmm(this.show.zone));
-          for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
-        }
-        this.publish(undefined, m.tv.ended ? "ended" : undefined);
-      } else {
-        this.progress();
-        void this.prepare();
-      }
+      this.reported(ws, m.tv);
+      return this.relag();
     } else if ("ask" in m && typeof m.ask === "string") {
       if (this.show.moment || this.eveOn || !LIMITS.asks.ok(ws.data.ip)) return;
       pulse.count("ask");
@@ -583,6 +602,65 @@ class Room {
       this.talk = []; // иначе он вспомнит забытое из разговора
       this.publish();
     } else return;
+    this.save();
+  }
+
+  /** Нажали кнопку на пульте */
+  private press(ws: Socket, c: Command) {
+    if (this.show.missed(c)) return;
+    if ((this.eveOn || c.a === "drill" || c.x === "off") && this.eveDo(c)) return;
+    const before = this.show.script;
+    const { me, tv } = ws.data;
+    const command = this.show.moment ? this.parts.moment.guard(c, me, tv, this.led) : c;
+    const { on: wasOn, paused } = this.show.s;
+    if (!command || !this.show.do(command, me)) return;
+    // Пауза началась или кончилась: кто стоял до неё, расскажет заново
+    if (this.show.s.paused !== paused) for (const { data } of this.clients) if (data.last) data.last.n = 0;
+    this.watch.did(command);
+    this.publish(undefined, command.lesson === true ? "lesson" : undefined);
+    void this.compose();
+    this.rehearse();
+    if (!wasOn) void this.introduce();
+    if (this.show.script !== before) void this.read();
+    this.save();
+  }
+  /** Ответы нажавшим, которые ждут рассылку */
+  private answers: (() => void)[] = [];
+  /** Нажатие разобрали. Новое состояние этому пульту ещё только уйдёт: отвечаем следом за ним, иначе сразу */
+  private did(ws: Socket, id: unknown) {
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 0) return;
+    const answer = () => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "did", id } satisfies FromServer));
+    };
+    if (this.mail.waiting && this.gets(ws)) this.answers.push(answer);
+    else answer();
+  }
+
+  /** Экран говорит, как идёт песня */
+  private reported(ws: Socket, r: Report) {
+    const { pair, text, facts, news } = this.line;
+    const before = this.show.s.intro;
+    // Второй экран сам ничего не решает, только сообщает, что песня кончилась
+    if (!this.leads(ws, r) && (!r.ended || r.broken)) return;
+    if (r.broken) {
+      // Вечер ещё не включили: первые песни берегут для гостей
+      if (!this.show.s.on) return;
+      this.watch.fail(this.show);
+      if (!r.ended) return; // экран ждёт и пробует сам, песня та же
+    }
+    const usable = pair === this.pair && (!news || this.parts.news.holds(news));
+    if (this.show.report(r, usable ? text : null)) {
+      // Перебивка пошла в эфир: эти факты и новости комната услышала
+      if (this.show.s.intro && !before) {
+        this.breaks++;
+        if (news) this.parts.news.aired(news, hhmm(this.show.zone));
+        for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
+      }
+      this.publish(undefined, r.ended ? "ended" : undefined);
+    } else {
+      this.progress();
+      void this.prepare();
+    }
     this.save();
   }
 
@@ -637,6 +715,7 @@ class Room {
   /** Раз в секунду: пора ли начинать, кончилось ли, не появилась ли запись. */
   tick() {
     if (this.empty) return;
+    this.relag();
     const now = Date.now();
     const { show } = this;
     const { on, mode } = show.s;
@@ -1031,10 +1110,13 @@ class Room {
   /** Чем больше экранов и пультов, тем реже рассылка: шумная комната не должна тормозить соседей */
   private gap = () => Math.max(60, this.clients.size * 6);
 
-  private ticks = new Soon(() => {
+  private get time() {
     const { n, pos, dur } = this.show.s;
-    const text = JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer);
-    for (const ws of this.clients) if (ws !== this.lead?.ws) ws.send(text);
+    return JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer);
+  }
+  private ticks = new Soon(() => {
+    const text = this.time;
+    for (const ws of this.clients) if (ws !== this.lead) ws.send(text);
   }, this.gap);
   private progress() {
     this.watch.see(this.show);
@@ -1043,7 +1125,13 @@ class Room {
 
   /** Кому отправить: всем или только телефонам с этими кодами */
   private to: "all" | Set<string> = new Set();
-  private mail = new Soon(() => safely("Рассылка", () => this.deliver()), this.gap);
+  private mail = new Soon(() => {
+    safely("Рассылка", () => this.deliver());
+    const { answers } = this;
+    this.answers = [];
+    for (const answer of answers) answer();
+  }, this.gap);
+  private gets = ({ data: { tv, me } }: Socket, to = this.to) => to === "all" || (!tv && to.has(me));
 
   private get phones() {
     return [...this.clients].flatMap(({ data }) => (data.tv ? [] : [data.me]));
@@ -1068,8 +1156,11 @@ class Room {
     const voice = say ? this.voice.ready(say) : null;
     const midnight = this.eve();
     this.eveSeen = JSON.stringify(midnight);
+    const { lag } = this;
+    if (to === "all") this.lagSeen = JSON.stringify(lag);
     const view = {
       ...this.show.view(),
+      ...lag,
       remotes,
       tvs,
       full,
@@ -1085,7 +1176,7 @@ class Room {
     let phone = "";
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
-      if (to !== "all" && (tv || !to.has(me))) continue;
+      if (!this.gets(ws, to)) continue;
       if (tv) {
         ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
         continue;
