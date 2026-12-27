@@ -420,6 +420,21 @@ async function clips() {
     await strip(guest),
   );
 
+  await find(guest, "а");
+  check("печатают новый запрос: полоска ушла", !(await strip(guest)));
+  await guest.locator("#out").tap();
+
+  // Клип ещё открывается: длину песни телевизор не сказал
+  const early = await open(undefined, (v) =>
+    Object.assign(v, { on: true, paused: false, dur: 0, pos: 0, intro: null }),
+  );
+  const trip = [await early.locator("#song").innerText(), await early.locator("#eta").innerText()];
+  check(
+    "длина неизвестна: «Тронулись», а не «Почти приехали»",
+    trip[0]!.endsWith("Тронулись") && trip[1] === "Поехали",
+    trip,
+  );
+
   // Узкий телефон
   await guest.setViewportSize({ width: 320, height: 640 });
   const pair = songs.filter((s) => s.title !== title).slice(0, 2);
@@ -437,7 +452,129 @@ async function clips() {
     .evaluateAll((all) => all.map((e) => [e.textContent, e.clientHeight, e.scrollWidth - e.clientWidth]));
   check("320: вкладки в одну строку", !lines.some(([, h, over]) => Number(h) > 48 || Number(over) > 0), lines);
 }
-const done = await Promise.allSettled([search(), orders(), clips()]);
+/** Порядок в «Очереди»: ручка, долгое нажатие, мышь и клавиши. Второй телефон видит то же */
+async function hands() {
+  const { open } = await evening();
+  const a = await open();
+  await a.locator(".dock [data-t=home]").tap();
+  await a.locator("#start").tap();
+  await a.locator(".dock [data-t=music]").tap();
+  const b = await open();
+  const ids = (p: Page, only = "") =>
+    p.locator(`#list .row${only}`).evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.id!));
+  const orders = (p: Page) => ids(p, ".q");
+  const three = (await ids(a)).slice(4, 7);
+  for (const id of three) {
+    await a.locator(`#list [data-id=${JSON.stringify(id)}] .side`).tap();
+    await nap(a, 700);
+  }
+  await a.locator("#lists [data-l=up]").tap();
+  await nap(a, 900);
+  check("три заказа, у каждого ручка вместо сердечка", (await orders(a)).join() === three.join());
+  check(
+    "у остальных сердечко",
+    (await a.locator("#list .q .grip").count()) === 3 && !(await a.locator("#list .q .heart").count()),
+  );
+
+  const hand = await a.context().newCDPSession(a);
+  const line = (id: string, p = a) => p.locator(`#list [data-id=${JSON.stringify(id)}]`);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    hand.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  /** Берёт строку и ведёт на by точек вниз. wait: сколько держать до этого. up: отпустить в конце */
+  async function drag(id: string, by: number, { grip = true, wait = 0, up = true } = {}) {
+    const box = (await line(id).boundingBox())!;
+    const [x, y] = [box.x + (grip ? 20 : 180), box.y + box.height / 2];
+    await send("touchStart", x, y);
+    await nap(a, wait);
+    for (let k = 1; k <= 12; k++) {
+      await send("touchMove", x, y + (by * k) / 12);
+      await nap(a, 16);
+    }
+    await nap(a, 250);
+    if (up) await send("touchEnd");
+    if (up) await nap(a, 900);
+  }
+  const still = () => a.evaluate(() => scrollY);
+  const at = await still();
+  const [x, y, z] = three as [string, string, string];
+
+  // Пока держат, заказал сосед: у нас ничего не прыгает
+  await drag(z, -130, { up: false });
+  check("подняли: строка едет за пальцем", (await a.locator("#list > .held").count()) === 1);
+  await a.screenshot({ path: `${shots}/music-lift.png` });
+  const before = await ids(a);
+  const guest = (await ids(b, ":not(.on):not(.q)"))[2]!;
+  await line(guest, b).locator(".side").tap();
+  await nap(b, 800);
+  check("сосед заказал: под пальцем список прежний", (await ids(a)).join() === before.join());
+  await send("touchEnd");
+  await nap(a, 900);
+  check("ручкой: третий заказ стал первым", (await orders(a)).join() === [z, x, y, guest].join(), await orders(a));
+  check("второй телефон видит то же", (await orders(b)).join() === [z, x, y, guest].join(), await orders(b));
+  check("страница при этом не листалась", (await still()) === at);
+  check("заказ соседа остался его", (await line(guest, b).getAttribute("class"))!.includes("mine"));
+  await line(guest, b).locator(".side").tap();
+  await nap(b, 800);
+
+  // Из автоподбора в заказы и обратно
+  const own = (await ids(a, ":not(.on):not(.q)"))[1]!;
+  await drag(own, -330, { grip: false, wait: 400 });
+  check("долгое нажатие: песня из автоподбора обогнала заказы и стала заказом", (await orders(a))[0] === own);
+  check("и он мой", (await line(own).getAttribute("class"))!.includes("mine"));
+  check("полоска говорит, какая она", (await strip(a)).endsWith("следующая"), await strip(a));
+  await drag(own, 420);
+  check("увели вниз: больше не заказ", (await orders(a)).join() === [z, x, y].join(), await orders(a));
+  check("и говорим об этом", (await strip(a)).endsWith("больше не заказ"), await strip(a));
+  check("ручка снова сердечко", (await line(own).locator(".heart").count()) === 1);
+  const rest = await ids(a, ":not(.on):not(.q)");
+  await drag(rest[0]!, 130, { grip: false, wait: 400 });
+  const swap = await ids(a, ":not(.on):not(.q)");
+  check("внутри автоподбора: осталась в нём на новом месте", swap[2] === rest[0] && swap[0] === rest[1], swap);
+  check("заказов столько же", (await orders(a)).length === 3);
+
+  // Остальное по-прежнему
+  await line(x).locator(".grip").tap();
+  await nap(a, 300);
+  check("ручку просто нажали: подсказываем, что тянуть", (await strip(a)).startsWith("Потяните"), await strip(a));
+  await drag(x, 0, { grip: false, wait: 400 });
+  check("долго подержали и отпустили: всё на месте", (await orders(a)).join() === [z, x, y].join());
+  const top = await still();
+  await drag(swap[3]!, -200, { grip: false });
+  check("без долгого нажатия страница листается", (await still()) > top + 80 && !(await a.locator(".held").count()));
+  check("и порядок прежний", (await ids(a, ":not(.on):not(.q)")).join() === swap.join());
+  await a.evaluate((y) => scrollTo(0, y), top);
+
+  // У края список подкручивается сам
+  const view = (await a.locator(".dock").boundingBox())!.y;
+  const from = (await line(z).boundingBox())!.y;
+  await drag(z, view - from - 40, { up: false });
+  await nap(a, 1200);
+  const rolled = (await still()) - top;
+  check(`у края список едет сам (${rolled})`, rolled > 200);
+  await send("touchEnd");
+  await nap(a, 900);
+  check("песня уехала далеко вниз", (await orders(a)).join() === [x, y].join());
+  await a.evaluate((y) => scrollTo(0, y), top);
+  await nap(a, 300);
+
+  // Клавиши и мышь
+  await line(y).locator(".grip").focus();
+  await a.keyboard.press("ArrowUp");
+  await nap(a, 700);
+  check("стрелка вверх на ручке", (await orders(a)).join() === [y, x].join(), await orders(a));
+  await a.keyboard.press("ArrowDown");
+  await nap(a, 700);
+  check("стрелка вниз, фокус остался на ручке", (await orders(a)).join() === [x, y].join(), await orders(a));
+  const box = (await line(y, b).locator(".grip").boundingBox())!;
+  await b.mouse.move(box.x + 20, box.y + 30);
+  await b.mouse.down();
+  await b.mouse.move(box.x + 24, box.y - 45, { steps: 10 });
+  await b.mouse.up();
+  await nap(b, 900);
+  check("мышью", (await orders(b)).join() === [y, x].join(), await orders(b));
+  check("и на первом телефоне", (await orders(a)).join() === [y, x].join(), await orders(a));
+}
+const done = await Promise.allSettled([search(), orders(), clips(), hands()]);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
 await browser.close();
 process.exit(failed ? 1 : 0);

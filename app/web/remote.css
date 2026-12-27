@@ -1409,6 +1409,8 @@ input::placeholder {
 #list {
   position: relative;
   min-height: calc(100vh - 150px); /* вкладки списка не съезжают, когда песен мало */
+  margin: 0 -14px; /* до краёв экрана: тень поднятой строки не срезана */
+  padding: 0 14px;
   overflow-x: clip;
 }
 .finding #list {
@@ -1478,7 +1480,7 @@ input::placeholder {
   font-size: 12px;
   font-weight: 600;
 }
-.row .heart,
+.row :is(.heart, .grip),
 .row > i {
   grid-column: 1;
   grid-row: 1;
@@ -1498,6 +1500,27 @@ input::placeholder {
 .row .side {
   grid-column: 3;
   padding: 0;
+}
+/* Ручка: за неё тянут, страница под пальцем стоит */
+.row .grip {
+  touch-action: none;
+  cursor: grab;
+}
+/* Песню подняли: соседние расступаются */
+.lift > * {
+  transition:
+    transform 0.18s ease-out,
+    opacity 0.18s;
+}
+#list > .held {
+  z-index: 1;
+  border-radius: 16px;
+  background: var(--lift);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 22px #21201f38;
+  cursor: grabbing;
+  transition: none;
 }
 .row.q small {
   color: var(--ink);

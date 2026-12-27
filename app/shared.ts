@@ -203,7 +203,7 @@ export type FromServer =
   | { type: "full" }
   | { type: "move"; room: string };
 
-export type Command = { a: string; x?: string | number; lesson?: boolean };
+export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
 export type Report = {

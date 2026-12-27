@@ -42,8 +42,8 @@ const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop
 const player = { player: true, tv: true };
 /** Песня, которую ещё не заказали */
 const FREE = "#list .row:not(.on):not(.q) button";
-/** Заказов стало больше. От «Назад» тоже, но тогда и песня другая */
-const ordered = (p: View, old: View) => p.n === old.n && p.q > old.q;
+/** Песню заказали с этого телефона. Заказов прибавляют и сосед, и перестановка, и «Назад», но у «Назад» другая песня */
+const ordered = (p: View, old: View) => p.n === old.n && !!p.orders?.some((id) => !old.orders?.includes(id));
 
 export const TOUR: Stop[] = [
   { at: "#start, .pad .ok, #begin", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },

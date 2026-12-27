@@ -509,7 +509,7 @@ function drawTrip(t: number) {
   const at = way.getPointAtLength(gone);
   $("sled").style.transform = `translate(${at.x}px,${at.y}px)`;
   way.style.strokeDashoffset = String(far - gone);
-  const [where, eta] = !S.on
+  const [where, eta = ""] = !S.on
     ? ["Сани поданы", "Ждём вас"]
     : S.mode === "tv"
       ? ["Вышли посмотреть ТВ", "Двигатель греется"]
@@ -519,13 +519,15 @@ function drawTrip(t: number) {
           ? ["Водитель рассказывает", "Слушаем"]
           : S.paused
             ? ["Стоим у ёлки", "Пауза"]
-            : left < 25
-              ? ["Почти приехали", `${Math.ceil(left)} с`]
-              : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
+            : !S.dur
+              ? ["Тронулись", "Поехали"] // клип ещё открывается, длину скажет телевизор
+              : left < 25
+                ? ["Почти приехали", `${Math.ceil(left)} с`]
+                : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
   // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
   $("where").textContent = S.song.title;
   $("song").textContent = S.song.artist ? `${S.song.artist}. ${where}` : where!;
-  $("eta").textContent = eta!;
+  $("eta").textContent = eta;
 }
 function drawTime() {
   if (!S) return;

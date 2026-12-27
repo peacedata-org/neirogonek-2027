@@ -2,6 +2,7 @@
 import type { Asked, Brief, Listed, ToServer, View } from "../shared.ts";
 import { clipFrom } from "../sites.ts";
 import { $, all, HEART, icon } from "./dom.ts";
+import { mountHand, type Place } from "./hand.ts";
 import { moodArt, MOODS } from "./moods.ts";
 import { word } from "./plural.ts";
 import { linkOf, search, warm } from "./search.ts";
@@ -19,6 +20,7 @@ type Queue = { up: string[]; q: number; loved: string[]; orders: string[] };
 const CROSS = "M6 6l12 12M18 6L6 18";
 const PLUS = "M12 5v14M5 12h14";
 const DONE = "M5 12.500l5 5L19 7.500";
+const GRIP = "M5 8h14M5 12h14M5 16h14";
 const LOAD = "M12 4v11M7 10.500l5 5 5-5M5 20h14";
 const NOWHERE = "Такой песни пока нет. Вставьте сюда ссылку на клип: YouTube, VK Видео, Rutube или OK";
 
@@ -94,17 +96,42 @@ export function mountMusic({ act, post, lost }: Tools) {
     act("add", id);
     const rest = now.up.filter((x) => x !== id);
     guess({ up: [...rest.slice(0, now.q), id, ...rest.slice(now.q)], q: now.q + 1, orders: [...now.orders, id] });
-    say(
-      () => where(id),
-      "Сейчас",
-      () => right(id),
-    );
+    turn(id);
   }
   function cancel(id: string) {
     act("drop", id);
     guess({ up: now.up.filter((x) => x !== id), q: now.q - 1, orders: now.orders.filter((x) => x !== id) });
     say(`${called(id)} больше не в очереди`, "Вернуть", back(id));
   }
+  /** Очередь, если песня встанет сразу после after. Правила те же, что на сервере. null: песни или места уже нет */
+  function put(id: string, after: string): Queue | null {
+    const k = spot(id);
+    const up = now.up.filter((x) => x !== id);
+    const at = after === S?.song.id ? 0 : up.indexOf(after) + 1;
+    if (up.length === now.up.length || (!at && after !== S?.song.id)) return null;
+    const q = k < 0 ? now.q : now.q - 1;
+    // Заказ остаётся заказом среди заказов, а песня из автоподбора становится им, только если обогнала чей-то
+    const asked = k < 0 ? at < q : at <= q;
+    const orders = now.orders.filter((x) => x !== id || asked);
+    if (asked && k < 0) orders.push(id);
+    return { ...now, up: [...up.slice(0, at), id, ...up.slice(at)], q: asked ? q + 1 : q, orders };
+  }
+  function move(id: string, after: string) {
+    const next = put(id, after);
+    if (!next) return draw();
+    const was = spot(id);
+    if (!post({ do: { a: "place", x: id, after } })) lost();
+    guess(next);
+    if (was >= 0 && spot(id) < 0) say(`${called(id)} больше не заказ`);
+    else if (was < 0 && spot(id) >= 0) turn(id);
+  }
+  /** Какая заказанная песня по счёту, и кнопка, чтобы не ждать */
+  const turn = (id: string) =>
+    say(
+      () => where(id),
+      "Сейчас",
+      () => right(id),
+    );
   /** Дважды подряд по песне это нетерпение, а не отмена заказа */
   let tapped = { id: "", at: 0 };
   function tap(id: string) {
@@ -114,12 +141,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     const k = spot(id);
     if (k < 0) order(id);
     else if (shown() !== "up" && now.orders.includes(id)) cancel(id);
-    else
-      say(
-        () => where(id),
-        "Сейчас",
-        () => right(id),
-      );
+    else turn(id);
   }
   function love(id: string) {
     const on = now.loved.includes(id);
@@ -128,12 +150,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     guess({ loved: on ? now.loved.filter((x) => x !== id) : [...now.loved, id] });
     if (on) return hush();
     if (id === S?.song.id) return say(`${called(id)} уже играет`);
-    if (spot(id) >= 0)
-      return say(
-        () => where(id),
-        "Сейчас",
-        () => right(id),
-      );
+    if (spot(id) >= 0) return turn(id);
     say(() => {
       // Ответ пришёл, а рядом песни нет: под нынешнее настроение сама она не заиграет
       const far = S !== was && !now.up.includes(id);
@@ -228,8 +245,12 @@ export function mountMusic({ act, post, lost }: Tools) {
             ? `Вы заказали, ${k ? "сыграет " : ""}${turn}`
             : `Уже в очереди, ${turn}`;
     main.ariaLabel = `${song.title}, ${main.lastElementChild!.textContent}`;
-    like.ariaLabel = `${loved ? "Убрать сердечко" : "Сыграть пораньше"}: ${song.title}`;
-    like.ariaPressed = String(loved);
+    // На заказе сердечко ничего не меняет, поэтому в «Очереди» на его месте ручка
+    const grip = up && k >= 0;
+    like.className = grip ? "grip" : "heart";
+    like.querySelector("path")!.setAttribute("d", grip ? GRIP : HEART);
+    like.ariaLabel = `${grip ? "Передвинуть стрелками вверх и вниз" : loved ? "Убрать сердечко" : "Сыграть пораньше"}: ${song.title}`;
+    like.ariaPressed = grip ? null : String(loved);
     side.hidden = on;
     side.ariaLabel = `${k < 0 ? "Заказать" : up ? "Убрать из очереди" : mine ? "Отменить заказ" : "Уже в очереди"}: ${song.title}`;
     side.querySelector("path")!.setAttribute("d", k < 0 ? PLUS : up ? CROSS : DONE);
@@ -243,8 +264,23 @@ export function mountMusic({ act, post, lost }: Tools) {
     // Второе касание по полю не должно заказать песню, которая встала под палец
     if (!id || !songs.has(id) || Date.now() - moved < 450) return;
     if (at.closest(".heart")) love(id);
+    else if (at.closest(".grip")) say("Потяните вверх или вниз, и песня встанет на другое место");
     else if (at.closest(".side") && shown() === "up" && spot(id) >= 0) cancel(id);
     else if (at.closest("button")) tap(id);
+  });
+
+  list.addEventListener("keydown", (e) => {
+    const grip = (e.target as Element).closest<HTMLElement>(".grip");
+    const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!grip || !by || !S) return;
+    e.preventDefault();
+    e.stopPropagation(); // на лендинге стрелки уходят ещё и телевизору
+    const { id = "" } = grip.parentElement!.dataset;
+    const to = spot(id) + by;
+    if (to < 0 || to >= now.q) return;
+    move(id, to ? now.up.filter((x) => x !== id)[to - 1]! : S.song.id);
+    grip.focus();
+    turn(id);
   });
 
   // ——— Клипы по ссылке ———
@@ -360,7 +396,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   mix.id = "mix";
   mix.textContent = "Перемешать";
   heads.rest.append(make("h3", "", "Дальше сами"), mix);
-  function queue(p: View) {
+  function queue(p: View, now: Queue) {
     const get = (ids: string[]) => ids.flatMap((id) => (songs.has(id) ? [rowOf(songs.get(id)!)] : []));
     const asked = get(now.up.slice(0, now.q)).concat(
       (p.asked ?? []).filter((x) => x.state !== "ready").map((x) => clipRow(x)),
@@ -382,17 +418,17 @@ export function mountMusic({ act, post, lost }: Tools) {
       if (e === at) at = at.nextElementSibling;
       else list.insertBefore(e, at);
   }
-  /** Песня доиграла: очередь едет вверх, а не подменяется на глазах */
-  function slide(next: HTMLElement[]) {
-    if (next.length === list.children.length && next.every((e, k) => e === list.children[k])) return;
-    const smooth = drawn === "up" && !calm.matches;
-    const was = new Map(smooth ? ([...list.children] as HTMLElement[]).map((e) => [e, e.offsetTop]) : []);
+  /** Песня доиграла или её переставили: очередь едет, а не подменяется на глазах. was: где строки были до этого */
+  function slide(next: HTMLElement[], was?: Map<Element, number>) {
+    if (!was && next.length === list.children.length && next.every((e, k) => e === list.children[k])) return;
+    if (calm.matches || drawn !== "up") return place(next);
+    const tops = was ?? new Map([...list.children].map((e) => [e, e.getBoundingClientRect().top]));
     place(next);
-    if (!was.size) return;
-    const to = next.map((e) => e.offsetTop);
+    const zero = list.getBoundingClientRect().top;
+    const to = next.map((e) => zero + e.offsetTop);
     next.forEach((e, k) => {
-      const from = was.get(e);
-      if (from === to[k]) return;
+      const from = tops.get(e);
+      if (from !== undefined && Math.abs(from - to[k]!) < 1) return;
       const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${from - to[k]!}px)` };
       e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
     });
@@ -402,7 +438,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   let spread = "";
   function draw() {
     drawStrip();
-    if (!S || held || page.hidden) return;
+    if (!S || hand.held() || page.hidden) return;
     const p = S;
     const at = shown();
     const text = field.value.trim();
@@ -413,7 +449,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     drawLink(link);
     let none = "";
     if (link) place([]);
-    else if (at === "up") slide(queue(p));
+    else if (at === "up") slide(queue(p, now), landed);
     else if (at === "hist") {
       const hist = p.hist.flatMap(([id, time]) => (songs.has(id) ? [rowOf(songs.get(id)!, time)] : []));
       place(hist);
@@ -433,7 +469,9 @@ export function mountMusic({ act, post, lost }: Tools) {
       }
     }
     if (link || at === "up" || at === "hist") parts = [];
+    landed = undefined;
     drawn = link ? "" : at;
+    hand.listen(at === "up" && !link);
     list.className = at;
     $("tip").textContent = none;
     $("tip").hidden = !none;
@@ -526,6 +564,7 @@ export function mountMusic({ act, post, lost }: Tools) {
   // Поле уже выбрано, а поиск закрыт: события focus не будет
   field.onclick = find;
   field.oninput = () => {
+    hush(); // разговор уже о другой песне
     draw();
     if (scrollY) scrollTo(0, 0);
   };
@@ -566,66 +605,45 @@ export function mountMusic({ act, post, lost }: Tools) {
   }
   ($("link").lastElementChild as HTMLElement).onclick = add;
 
-  // ——— Смахнули вбок: песня уходит в самый конец очереди ———
+  // ——— Рукой по очереди: вбок, песня уходит в самый конец, вверх и вниз, встаёт на новое место ———
 
-  const FAR = 90;
-  /** Песню тянут пальцем: список под ним не перерисовываем */
-  let held: HTMLElement | null = null;
-  let grip: { row: HTMLElement; id: number; x: number; y: number } | null = null;
-  let swiped = 0;
-  const pull = (row: HTMLElement, by: number) => {
-    row.style.transform = by ? `translateX(${by}px)` : "";
-    row.classList.toggle("far", Math.abs(by) > FAR);
-  };
-  function release(gone: boolean) {
-    const row = held;
-    grip = null;
-    held = null;
-    if (!row) return;
-    swiped = Date.now();
-    const by = new DOMMatrix(getComputedStyle(row).transform).m41;
-    const to = gone && Math.abs(by) > FAR ? Math.sign(by) * innerWidth : 0;
-    const { id = "" } = row.dataset;
-    pull(row, 0);
-    const move = row.animate([{ transform: `translateX(${by}px)` }, { transform: `translateX(${to}px)` }], {
-      duration: calm.matches ? 0 : 180,
-      easing: "ease-out",
-      fill: to ? "forwards" : "none",
-    });
-    if (!to) return draw();
-    act("later", id);
-    say(`${called(id)} теперь в конце очереди`, "Вернуть", back(id));
-    // Строка ещё пригодится: убираем её из списка и возвращаем на место, а не оставляем за краем
-    void move.finished.then(() => {
-      guess({
-        up: now.up.filter((x) => x !== id),
-        q: now.q - (spot(id) < 0 ? 0 : 1),
-        loved: now.loved.filter((x) => x !== id),
+  /** Где строки были на глазах, когда песню отпустили */
+  let landed: Map<Element, number> | undefined;
+  const idOf = (row: HTMLElement) => row.dataset.id ?? "";
+  const hand = mountHand({
+    list,
+    free: (row) => shown() === "up" && !row.classList.contains("on"),
+    places(row): Place[] {
+      const p = S!;
+      const spots = [p.song.id, ...now.up.filter((x) => x !== idOf(row) && songs.has(x))];
+      return spots.flatMap((after) => {
+        const next = put(idOf(row), after);
+        return next ? [{ after, order: queue(p, next) }] : [];
       });
-      move.cancel();
-    });
-  }
-  list.addEventListener("pointerdown", (e) => {
-    const row = (e.target as Element).closest<HTMLElement>(".row[data-id]");
-    if (shown() === "up" && row && !row.classList.contains("on") && e.isPrimary && !e.button)
-      grip = { row, id: e.pointerId, x: e.clientX, y: e.clientY };
+    },
+    view: () => [lists.getBoundingClientRect().bottom, document.querySelector(".dock")!.getBoundingClientRect().top],
+    took: hush,
+    swept(row, gone) {
+      if (!gone) return draw();
+      const id = idOf(row);
+      act("later", id);
+      say(`${called(id)} теперь в конце очереди`, "Вернуть", back(id));
+      // Строка ещё пригодится: убираем её из списка и возвращаем на место, а не оставляем за краем
+      void gone.finished.then(() => {
+        guess({
+          up: now.up.filter((x) => x !== id),
+          q: now.q - (spot(id) < 0 ? 0 : 1),
+          loved: now.loved.filter((x) => x !== id),
+        });
+        gone.cancel();
+      });
+    },
+    placed(row, after, was) {
+      landed = was;
+      if (after === null) draw();
+      else move(idOf(row), after);
+    },
   });
-  window.addEventListener("pointermove", (e) => {
-    if (!grip || e.pointerId !== grip.id) return;
-    const by = e.clientX - grip.x;
-    if (!held) {
-      const down = Math.abs(e.clientY - grip.y);
-      if (down > 12 && down > Math.abs(by)) grip = null;
-      if (!grip || Math.abs(by) < 12) return;
-      held = grip.row;
-      list.setPointerCapture(e.pointerId);
-    }
-    pull(held, by);
-  });
-  window.addEventListener("pointerup", (e) => e.pointerId === grip?.id && release(true));
-  window.addEventListener("pointercancel", (e) => e.pointerId === grip?.id && release(false));
-  // Палец отпустили на кнопке: это был свайп, а не нажатие
-  list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
 
   /** Где стояла страница и где на ней начинался список: над ним могла появиться карточка */
   let stay = { y: 0, from: 1 };
@@ -656,6 +674,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     },
     /** Уходят на другую вкладку */
     close() {
+      hand.drop();
       leave();
       hush();
       stay = { y: scrollY, from: edge() };
