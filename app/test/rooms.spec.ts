@@ -559,6 +559,7 @@ test.concurrent("ведущий закрылся: часы достаются и
   // Отчёт с прежнего места был уже в пути: ползунок не отскакивает
   await say(second, 51.5);
   expect(time(anna)).toBe(10);
+  await say(second, 10.2);
   await say(second, 11);
   expect(time(anna)).toBe(11);
 });
@@ -763,6 +764,88 @@ test.concurrent("новый клип у одного сломан, а второ
   await wait(3000);
   await say(first, 0, broken);
   expect(anna.view().n).toBe(n + 2);
+});
+
+test.concurrent("клип сломан на всех экранах: песня меняется сразу и один раз, а играет хоть один, не меняется", async () => {
+  const { room, enter, first, second, anna, say, next } = await pair();
+  const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
+  await say(first, 50);
+  await next();
+  const { n } = anna.view();
+  const now = () => anna.view().n - n;
+  await say(first, 0, broken);
+  // Экран ждёт и повторяет, что стоит. Клип от этого не починился
+  await say(first, 0, { pos: undefined, dur: undefined, ...stuck });
+  expect(now()).toBe(0);
+  await say(second, 0, broken);
+  expect(now()).toBe(1);
+  // Повтор о прошлой песне новую не трогает, а новая ломается в другом порядке
+  await first.send({ tv: { n, ...broken } });
+  expect(now()).toBe(1);
+  await say(second, 0, broken);
+  await say(first, 0, broken);
+  expect(now()).toBe(2);
+  // Посреди песни так же. Третий играет: он один и решает
+  const third = await enter(room, "tv-3", true);
+  for (const x of [first, second, third]) await say(x, 85);
+  await wait(3000);
+  await say(first, 0, broken);
+  await say(second, 0, broken);
+  expect([now(), anna.view().late]).toEqual([2, 2]);
+  await say(third, 0, broken);
+  expect(now()).toBe(3);
+  // Остался один, и поломка прошлой песни часы новой не останавливает
+  for (const x of [second, third]) await x.leave();
+  await say(first, 5);
+  await first.send({ tv: { n: n + 2, ...broken } });
+  await wait(500);
+  await anna.send({ do: { a: "vp" } });
+  about(exact(anna), 5.5);
+  expect(now()).toBe(3);
+}, 15_000);
+
+test.concurrent("у одного клип сломан, у второго ждёт сеть: немного подождём и сменим", async () => {
+  const { first, second, anna, say } = await pair();
+  const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
+  const { n } = anna.view();
+  for (const x of [first, second]) await say(x, 80);
+  await wait(3000);
+  await say(second, 83, stuck);
+  await say(first, 0, broken);
+  expect(anna.view().n).toBe(n);
+  await wait(3000);
+  await say(second, 83, stuck);
+  expect(anna.view().n).toBe(n);
+  await say(first, 0, broken);
+  expect(anna.view().n).toBe(n + 1);
+}, 15_000);
+
+test.concurrent("короткая перемотка: запоздалый отчёт её не отменяет, экраны получают новое место", async () => {
+  for (const [from, to] of [
+    [50, 46],
+    [50, 53],
+    [50, 49.5],
+  ] as const) {
+    const { first, second, anna, say } = await pair();
+    for (const x of [first, second]) await say(x, from);
+    // Рассылка отложена, а отчёты о прежнем месте уже в пути
+    await anna.post({ do: { a: "vp" } });
+    await anna.post({ do: { a: "seek", x: to } });
+    for (const x of [first, second]) await x.post({ tv: { n: 1, pos: from + 0.4, dur: 200 } });
+    await wait();
+    for (const x of [first, second, anna]) expect([x.view().seek, x.view().pos]).toEqual([1, to]);
+    // И после рассылки тоже. Кто перемотал первым, тот и ведёт
+    if (Math.abs(to - from) > 1) await say(first, from + 0.6);
+    expect(exact(anna)).toBe(to);
+    await say(second, to + 0.1);
+    await wait(500);
+    await say(second, to + 0.7);
+    about(exact(anna), to + 0.7);
+    expect(told(first).at(-1)).toBe(Math.floor(to + 0.7));
+    // Первый перемотки так и не сделал: остальных за собой не тянет
+    await say(first, from + 1.5);
+    about(exact(anna), to + 0.7);
+  }
 });
 
 test.concurrent("зависли оба, второй раньше: время комнаты назад не идёт", async () => {

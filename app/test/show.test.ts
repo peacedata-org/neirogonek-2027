@@ -1172,6 +1172,28 @@ describe("время песни между отчётами экрана", () =>
     s.report({ n: 1, pos: 157, dur: 200 });
     expect(after(s, 1)).toBe(158);
   });
+  it("короткую перемотку старый отчёт не отменяет, а экран, который её не сделал, потом снова главный", () => {
+    for (const to of [46, 53, 40, 0]) {
+      const s = lit();
+      s.do({ a: "seek", x: to });
+      for (let i = 1; i < 5; i++) {
+        vi.advanceTimersByTime(1000);
+        if (to > 50 && i > 2) break; // доиграл до места перемотки сам: отличить нельзя и незачем
+        s.report({ n: 1, pos: 50 + i, dur: 200 });
+        expect(s.s.pos).toBe(to);
+      }
+      vi.advanceTimersByTime(2000);
+      s.report({ n: 1, pos: 57, dur: 200 });
+      expect(after(s, 1)).toBe(58);
+    }
+  });
+  it("перемотали и сразу сменили песню: новая от перемотки не глохнет", () => {
+    const s = lit();
+    s.do({ a: "seek", x: 150 });
+    s.do({ a: "next" });
+    s.report({ n: 2, pos: 0.4, dur: 180 });
+    expect([after(s, 1), s.s.dur]).toEqual([1.4, 180]);
+  });
   it("новая песня ждёт экран, прослушанная попадает в историю", () => {
     const s = lit();
     s.report({ n: 1, ended: true });

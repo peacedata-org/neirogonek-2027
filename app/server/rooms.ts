@@ -88,8 +88,8 @@ export type Client = {
   owner?: Owner;
   last?: Word;
 };
-/** Что экран последний раз сказал о песне. at: когда, moved: когда её место последний раз сдвинулось, stuck: клип стоит */
-type Word = { n: number; pos: number; at: number; moved: number; stuck: boolean };
+/** Что экран последний раз сказал о песне. at: когда, moved: когда её место последний раз сдвинулось, stuck: клип стоит, broken: и сам не пойдёт */
+type Word = { n: number; pos: number; at: number; moved: number; stuck: boolean; broken: boolean };
 type Socket = ServerWebSocket<Client>;
 
 const KEEP = 3 * 24 * 3600_000;
@@ -525,7 +525,9 @@ class Room {
     const moved = was?.pos === pos && was.moved <= now ? was.moved : now;
     // Страница, открытая до обновления, про зависание не скажет, но место песни у неё не движется
     const stuck = r.stuck === true || r.broken === true || now - moved > STANDS;
-    ws.data.last = { n: r.n, pos, at: now, moved, stuck };
+    // Сломан, пока не заиграет: между пробами экран говорит просто, что стоит
+    const broken = r.broken === true || (stuck && !!was?.broken);
+    ws.data.last = { n: r.n, pos, at: now, moved, stuck, broken };
     if (r.n !== s.n) return false;
     if (this.peak.n !== s.n) this.peak = { n: s.n, pos: 0, at: now };
 
@@ -545,6 +547,16 @@ class Room {
     if (!behind) peak.pos = kept || next ? Math.max(peak.pos, pos) : pos;
     if (next || !behind) this.lead = next ?? ws;
     return !next && !behind;
+  }
+
+  /** Есть экран, у которого эта песня идёт или вот-вот пойдёт: о клипе он ещё молчит или только что завис */
+  private hope(not: Socket) {
+    return [...this.clients].some((x) => {
+      if (!x.data.tv || x === not) return false;
+      const its = this.word(x);
+      if (its && (its.broken || !its.stuck)) return !its.broken;
+      return Date.now() - (its?.moved ?? this.peak.at) < STANDS;
+    });
   }
 
   /** Сколько экранов ждёт клип. Когда песня и не должна идти, никто не ждёт */
@@ -657,7 +669,7 @@ class Room {
     for (const { data } of this.clients)
       if (data.last?.n === n)
         // Первый же отчёт отсюда это не «место то же», поэтому moved ещё впереди
-        data.last = { n: rested && data.last.stuck ? 0 : n, pos, at: now, moved: Infinity, stuck: data.last.stuck };
+        data.last = { ...data.last, n: rested && data.last.stuck ? 0 : n, pos, at: now, moved: Infinity };
   }
   /** Ответы нажавшим, которые ждут рассылку */
   private answers: (() => void)[] = [];
@@ -680,16 +692,24 @@ class Room {
       // Решил, что связи нет, и ушёл вперёд один, а другой ещё в середине: ничего не кончилось
       const end = this.show.s.dur - FAR;
       if (r.alone && this.playing(ws).some((x) => this.place(x) < end)) return;
-    } else if (this.show.outdated(r) || !this.leads(ws, r)) return;
+    } else {
+      if (this.show.outdated(r)) {
+        // Часы ждут того, кто уже перемотал: ведущему, который ещё нет, роль не держим
+        if (this.lead === ws) this.lead = null;
+        return;
+      }
+      const leads = this.leads(ws, r);
+      // Клип сломан и здесь, и у ведущего: песню меняет тот, кто сказал об этом последним
+      const last = r.broken && r.n === this.show.s.n && !this.hope(ws);
+      if (!leads && !last) return;
+    }
     if (r.broken) {
       this.show.halt();
       // Вечер ещё не включили: первые песни берегут для гостей
       if (!this.show.s.on) return;
       this.watch.fail(this.show);
       if (!r.ended) return; // экран ждёт и пробует сам, песня та же
-      // О новой песне говорят не сразу: вдруг у другого экрана клип откроется
-      const silent = [...this.clients].some((x) => x.data.tv && x !== ws && !this.word(x));
-      if (silent && Date.now() - this.peak.at < STANDS) return;
+      if (this.hope(ws)) return;
     }
     const usable = pair === this.pair && (!news || this.parts.news.holds(news));
     const stuck = !!ws.data.last?.stuck;
