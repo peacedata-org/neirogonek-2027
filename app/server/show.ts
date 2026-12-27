@@ -31,8 +31,6 @@ type Saved = State & {
   taste: Taste;
   /** Отложенные свайпом: стоят в самом конце очереди */
   later: string[];
-  /** Чей заказ: код телефона по песне, пока она стоит в заказах или играет. Чужие коды из Show наружу не выходят */
-  owners: Record<string, string>;
   /** Для какой части вечера сложена очередь */
   phase: Phase | null;
   game: SavedGame | null;
@@ -58,8 +56,10 @@ type Random = () => number;
 const TWICE = 2500;
 /** Сколько сердечек помнит один вечер */
 const LOVED = 200;
-/** Сколько песен вперёд видно на пульте */
-const SHOWN = 40;
+/** Сколько песен вперёд видно. Заказов больше: пульту показываем их все */
+export const SHOWN = 40;
+/** Столько помним отменённое, если ту же песню следом ещё и смахнули */
+const UNDO = 60_000;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -118,6 +118,9 @@ export class Show {
     saved: Partial<Saved> = {},
     private random: Random = Math.random,
     private quiz: Quiz = () => [],
+    /** Чей заказ: код телефона по песне, пока она стоит в заказах или играет.
+     *  Лежит отдельно от `s`: всё оттуда рассылается гостям, а коды никому не показываем */
+    public owners: Record<string, string> = {},
   ) {
     if (!songs.length) throw new Error("Для эфира нет ни одной песни");
     songs = [...songs, ...(saved.mine ?? [])];
@@ -152,7 +155,6 @@ export class Show {
       mine: [],
       loved: [],
       later: [],
-      owners: {},
       eve: null,
       eveOff: 0,
       zoneFix: null,
@@ -175,11 +177,13 @@ export class Show {
         random,
       ),
     ];
-    const cur = this.s.order.indexOf(old[this.s.i] ?? "");
-    // Заказанный клип мог устареть, тогда заказов стало меньше
-    const q = old.slice(this.s.i + 1, this.s.i + 1 + this.s.q).filter((id) => known.has(id)).length;
-    if (cur >= 0) Object.assign(this.s, { i: cur, q });
-    else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
+    // Клипы гостей живут сутки. Исчез заказанный: заказов меньше. Исчез тот, что играл: вступает следующий, как после «Дальше»
+    const { i, q, n } = this.s;
+    const left = (from: number, to: number) => old.slice(from, to).filter((id) => known.has(id)).length;
+    const orders = left(i + 1, i + 1 + q);
+    Object.assign(this.s, { i: Math.min(left(0, i), this.s.order.length - 1), q: orders });
+    if (old.length && !known.has(old[i] ?? ""))
+      Object.assign(this.s, { q: Math.max(0, orders - 1), n: n + 1, pos: 0, dur: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
     const first = old.length ? undefined : this.opening();
@@ -261,7 +265,6 @@ export class Show {
       taste: _t,
       phase: _h,
       later: _l,
-      owners: _w,
       eveOff: _e,
       zoneFix: _z,
       game,
@@ -285,7 +288,8 @@ export class Show {
         moved: shift[clip] ?? 0,
       };
     };
-    const up = Array.from({ length: Math.min(order.length - 1, SHOWN) }, (_, k) => this.at(i + 1 + k));
+    const seen = Math.min(order.length - 1, Math.max(SHOWN, this.s.q));
+    const up = Array.from({ length: seen }, (_, k) => this.at(i + 1 + k));
     // Дальше неподходящих не показываем: до них очередь не дойдёт
     const end = up.findIndex((x, k) => k >= Math.max(1, this.s.q) && !fits(x, this.s.taste));
     if (end > 0) up.length = end;
@@ -343,13 +347,15 @@ export class Show {
   /** «Назад», когда есть заказы: прерванная песня встаёт перед ними, а сами они остаются как были */
   private stepBack() {
     const s = this.s;
+    // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
+    if (s.q === s.order.length - 1) return;
     const { id } = this.cur;
     this.remember(id);
     this.turn = [id, ...this.turn.filter((x) => x !== id)];
     // Перед первой песней стоит последняя. Заказы идут сразу за текущей, поэтому не мы к ней, а она к нам
     if (s.i) s.i--;
     else s.order = [s.order.at(-1)!, ...s.order.slice(0, -1)];
-    s.q = Math.min(s.q + 1, s.order.length - 1);
+    s.q++;
   }
 
   /** Ставит песню на место `to` после текущей и возвращает её прежнее расстояние от текущей. */
@@ -387,7 +393,7 @@ export class Show {
     this.away.delete(id);
   }
   /** Песни, которые унесли свайпом, и отменённые заказы: пригодится для «Вернуть» */
-  private away = new Map<string, { far: number; ordered: boolean; loved: boolean; owner?: string }>();
+  private away = new Map<string, { far: number; ordered: boolean; loved: boolean; owner?: string; at: number }>();
 
   /** Сердечко: песня встаёт сразу за заказами и прежними любимыми. Место уже сыгранной не меняем */
   private love(id: string) {
@@ -424,16 +430,16 @@ export class Show {
   private order(id: string, to: number, who?: string) {
     this.s.q++;
     this.move(id, to);
-    if (who) this.s.owners[id] = who;
+    if (who) this.owners[id] = who;
   }
   /** Сыгранные и отменённые заказы уже ничьи. Тот, что играет, пока чей-то: «Назад» вернёт его в очередь */
   private settle() {
-    const { owners } = this.s;
+    const { owners } = this;
     const live = [this.cur.id, ...this.ordered];
-    this.s.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
+    this.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
   }
   /** Песни очереди, которые заказал этот телефон */
-  ordersOf = (who: string) => this.ordered.filter((id) => this.s.owners[id] === who);
+  ordersOf = (who: string) => this.ordered.filter((id) => this.owners[id] === who);
 
   /** Начинает игру или возвращается в недоигранную. */
   private play(name: SavedGame["name"]): boolean {
@@ -800,7 +806,11 @@ export class Show {
         const far = other ? s.order.indexOf(other) - s.i : 0;
         if (!other || far < 1) return false;
         const ordered = this.queued(other);
-        this.away.set(other, { far, ordered, loved: s.loved.includes(other), owner: s.owners[other] });
+        const now = Date.now();
+        // Только что отменили или уже смахнули с другого телефона: вернуть надо то, что было до этого
+        const was = this.away.get(other);
+        const old = was && now - was.at < UNDO ? was : { far, ordered, loved: false, owner: this.owners[other] };
+        this.away.set(other, { ...old, loved: old.loved || s.loved.includes(other), at: now });
         if (ordered) s.q--;
         s.loved = s.loved.filter((id) => id !== other);
         s.later = [...s.later.filter((id) => id !== other), other];
@@ -824,7 +834,7 @@ export class Show {
       }
       case "drop":
         if (!other || !this.queued(other)) return false;
-        this.away.set(other, { far: 0, ordered: true, loved: false, owner: s.owners[other] });
+        this.away.set(other, { far: 0, ordered: true, loved: false, owner: this.owners[other], at: Date.now() });
         s.q--;
         // Отменили, значит скоро не ждут, даже если песня и без заказа была бы следующей
         this.move(other, Math.max(s.q + 10, (this.place.get(other) ?? 0) - s.i));

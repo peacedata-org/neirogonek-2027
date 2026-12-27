@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Fail, SAY } from "../server/errors.ts";
 import { linkId, Links, type Report } from "../server/links.ts";
+import { STUDIO } from "../server/limits.ts";
 import { Midnight } from "../server/midnight.ts";
 import { Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
@@ -49,13 +50,19 @@ class Fake {
 }
 
 const wait = (ms = 90) => Bun.sleep(ms);
+const LINGER = 40;
+STUDIO.linger = LINGER;
 function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
   const fake = new Fake(`${dir}/links`);
   const rooms = new Rooms(
     songs,
     (() => []) as never,
     `${dir}/rooms`,
-    { write: async () => null, between: async () => null } as never,
+    {
+      write: async () => null,
+      between: async () => null,
+      answer: () => wait(LINGER * 6).then(() => ({ say: "Угу", remember: ["Кот Барсик"] })),
+    } as never,
     { ready: () => null, seconds: () => null, say: async () => null } as never,
     fake.links,
     new Trivia(`${dir}/show.db`),
@@ -80,6 +87,7 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`)) {
         await rooms.message(ws, JSON.stringify(m));
         await wait();
       },
+      leave: () => rooms.close(ws),
     };
   }
   async function evening(room: string = crypto.randomUUID()) {
@@ -109,9 +117,75 @@ test.concurrent("заказы видит только тот телефон, ч�
 
   // Сервер выключили и включили
   rooms.finish();
-  expect(readFileSync(`${dir}/rooms/${room}.json`, "utf8")).toContain(ANNA);
+  const { parts, ...rest } = JSON.parse(readFileSync(`${dir}/rooms/${room}.json`, "utf8")) as Record<string, unknown>;
+  expect(JSON.stringify(parts)).toContain(ANNA);
+  // Всё, кроме parts, прежняя версия сервера разослала бы всем: откатимся, и коды увидят гости
+  expect(JSON.stringify(rest)).not.toContain("phone-of");
   const again = await studio(dir).evening(room);
   expect([again.anna.view().orders, again.boris.view().orders]).toEqual([[a, c], [b]]);
+  expect(Object.keys(again.boris.view())).not.toContain("who"); // отпечаток адреса тоже не для гостей
+});
+
+test.concurrent("заказов больше сорока: телефону вся очередь, телевизору столько же, сколько раньше", async () => {
+  const { evening } = studio();
+  const { tv, anna } = await evening();
+  const ids = songs.map((s) => s.id).filter((x) => x !== anna.view().song.id);
+  await Promise.all(ids.slice(0, 50).map((x) => anna.send({ do: { a: "add", x } })));
+  expect([anna.view().q, anna.view().up.slice(0, 50), tv.view().up.length]).toEqual([50, ids.slice(0, 50), 40]);
+});
+
+test.concurrent("все ушли, пока клип качался: вечер жив, новые заказы целы, клип на месте", async () => {
+  const { dir, fake, evening } = studio();
+  const { room, tv, anna, boris } = await evening();
+  await anna.send({ link: tube("e") });
+  for (const x of [tv, anna, boris]) await x.leave();
+  await wait(LINGER * 3);
+  const back = await evening(room);
+  const x = back.boris.view().up[20]!;
+  await back.boris.send({ do: { a: "add", x } });
+  fake.runs[0]!.done();
+  await wait();
+  expect([back.boris.view().orders, back.anna.view().orders]).toEqual([[x], [idOf(tube("e"))]]);
+  // Клип доехал, когда дома никого: вечер ушёл из памяти, но ничего не потерял
+  await back.anna.send({ link: tube("f") });
+  for (const one of [back.tv, back.anna, back.boris]) await one.leave();
+  await wait(LINGER * 3);
+  fake.runs[1]!.done();
+  await wait(LINGER * 3);
+  const after = await evening(room);
+  expect(after.anna.view().orders).toEqual([idOf(tube("e")), idOf(tube("f"))]);
+  await after.boris.send({ do: { a: "drop", x } });
+  await wait(400);
+  expect(readFileSync(`${dir}/rooms/${room}.json`, "utf8").match(/"q": \d+/)![0]).toBe('"q": 2');
+});
+
+test.concurrent("вечер ушёл из памяти: старый поверх нового ничего не пишет", async () => {
+  const { dir, evening } = studio();
+  const { room, tv, anna, boris } = await evening();
+  await anna.send({ ask: "Как дела?" }); // ответ придёт, когда никого уже нет
+  for (const x of [tv, anna, boris]) await x.leave();
+  await wait(LINGER * 2);
+  const back = await evening(room);
+  await back.boris.send({ do: { a: "add", x: back.boris.view().up[20]! } });
+  await wait(400);
+  const saved = JSON.parse(readFileSync(`${dir}/rooms/${room}.json`, "utf8")) as { q: number; facts: unknown[] };
+  expect([saved.q, saved.facts]).toEqual([1, []]);
+});
+
+test.concurrent("шаги загрузки телевизору не шлём", async () => {
+  const { fake, evening } = studio();
+  const { tv, anna, boris } = await evening();
+  const before = tv.all.length;
+  await anna.send({ link: tube("g") });
+  fake.runs[0]!.report("load", "Соня");
+  await wait();
+  expect([boris.asked()[0]!.title, tv.all.length]).toEqual(["Соня", before]);
+  await anna.send({ drop: idOf(tube("g")) });
+  expect([boris.asked(), tv.all.length]).toEqual([[], before]);
+  await anna.send({ link: tube("h") });
+  fake.runs[1]!.done(new Fail("gone"));
+  await wait();
+  expect([anna.asked()[0]!.state, boris.asked(), tv.all.length]).toEqual(["fail", [], before]);
 });
 
 test.concurrent("клип по ссылке: сначала площадка, потом название, хозяин только у автора", async () => {
