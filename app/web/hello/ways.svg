@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 36">
-  <g transform="translate(18 18)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 36">
+  <g transform="translate(20 18.2)">
+    <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M-11 -3H11V13H-11ZM6-11H10V-3H6ZM-16-2-1-14H1L16-2 14 2 0-8-14 2Z"/></g>
     <rect x="-11" y="-3" width="22" height="16" rx="2" fill="#4774dc"/>
     <rect x="6" y="-11" width="4" height="8" rx="1" fill="#db4251"/>
     <path fill="#ef3348" d="M-16 -2 -1 -14 1 -14 16 -2 14 2 0 -8 -14 2Z"/>
@@ -7,7 +8,8 @@
     <rect x="-8" y="1" width="3" height="5" rx="0.4" fill="#d4fdff"/>
     <rect x="5" y="1" width="3" height="5" rx="0.4" fill="#d4fdff"/>
   </g>
-  <g transform="translate(54 18)">
+  <g transform="translate(60 18)">
+    <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="-15" y="-8" width="30" height="19" rx="4"/><path fill="none" d="M-6-13 0-7 6-13M-8 9-10 12M8 9 10 12" stroke-width="8"/></g>
     <path fill="none" stroke="#0e3673" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="M-6 -13 0 -7 6 -13 M-8 9 -10 12 M8 9 10 12"/>
     <rect x="-15" y="-8" width="30" height="19" rx="4" fill="#008b94"/>
     <rect x="-12" y="-5.5" width="18.5" height="14" rx="2" fill="#0c2e56"/>
@@ -19,14 +21,16 @@
     <circle cx="10.3" cy="-2" r="1.5" fill="#ffffff"/>
     <circle cx="10.3" cy="3" r="1.5" fill="#ffffff"/>
   </g>
-  <g transform="translate(90 18)">
+  <g transform="translate(100 19.6) scale(1.05)">
+    <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M-13 7V-11H13V7H16L14 11H-14L-16 7Z"/></g>
     <rect x="-13" y="-11" width="26" height="19" rx="2.5" fill="#cf4d0d"/>
     <rect x="-10" y="-8" width="20" height="13" rx="1" fill="#fe8d21"/>
     <path fill="#ffffff" d="M-4 -6 5 -2 1 -1 0 3Z"/>
     <path fill="#692f24" d="M-16 7H16L14 11H-14Z"/>
     <rect x="-4" y="7" width="8" height="1.6" rx="0.6" fill="#ffd7b1"/>
   </g>
-  <g transform="translate(126 18)">
+  <g transform="translate(140 17.700) scale(.965)">
+    <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="-9" y="-14" width="18" height="28" rx="3.5"/></g>
     <rect x="-9" y="-14" width="18" height="28" rx="3.5" fill="#096442"/>
     <rect x="-6.5" y="-11.5" width="13" height="20" rx="1.5" fill="#46cd62"/>
     <rect x="-3" y="-12" width="6" height="2" rx="1" fill="#096442"/>

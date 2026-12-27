@@ -139,64 +139,76 @@ img {
 section {
   padding: clamp(88px, 11vw, 170px) var(--pad);
 }
+/* Меню слева и переключатель справа набраны от одного размера --f, стоят на одной строке */
 .bar {
+  --f: min(38px, (100vw - var(--side)) * 0.0262);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  padding: 60px var(--pad) 10px;
+  padding: 66px var(--pad) 6px;
 }
-/* Шапка сидит на углу клавиши, не отнимая место у подписи. */
+/* Слова без подложки, шапка надета на первую букву, как усы и шары в логотипе */
 .hats {
   display: flex;
-  gap: 12px;
+  gap: calc(var(--f) * 0.95);
 }
 .hats a {
-  --rim: #526feb;
-  --hat: url("./hello/hat-1.svg");
   position: relative;
-  display: grid;
-  place-items: center;
-  background: white;
-  color: #09244d;
-  border: 3px solid var(--rim);
-  border-radius: 20px;
-  height: 49px;
-  padding: 0 17px;
+  padding: 9px 0;
+  color: #fff;
   font:
-    800 18px/1 "Golos",
+    900 var(--f) / 1 "Sofia",
     sans-serif;
+  text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
 }
-.hats a:nth-child(2) {
-  --rim: #2ecdc6;
-  --hat: url("./hello/hat-2.svg");
-}
-.hats a:nth-child(3) {
-  --rim: #ff9735;
-  --hat: url("./hello/hat-3.svg");
-}
-.hats a:nth-child(4) {
-  --rim: #6bd852;
-  --hat: url("./hello/hat-4.svg");
-}
-.hats a::after {
+.hats a::before {
   content: "";
   position: absolute;
-  z-index: 2;
-  width: 42px;
-  height: 45px;
-  left: -11px;
-  top: -20px;
-  background: var(--hat) center/contain no-repeat;
+  width: 1.32em;
+  height: 1.06em;
+  left: -0.42em;
+  top: calc(9px - 0.78em);
+  background: url("./hello/hat-1.svg") center / contain no-repeat;
+  transform: rotate(-12deg);
   pointer-events: none;
 }
-.hats a:hover::after {
-  transform: translateY(-2px) rotate(-6deg);
+.hats a:nth-child(2)::before {
+  background-image: url("./hello/hat-2.svg");
 }
-.hats a:active {
-  transform: translateY(2px);
+.hats a:nth-child(3)::before {
+  background-image: url("./hello/hat-3.svg");
+}
+.hats a:nth-child(4)::before {
+  background-image: url("./hello/hat-4.svg");
+}
+.hats a:hover::before {
+  transform: translateY(-0.14em) rotate(-20deg);
+}
+/* Черта маркером: под выбранным экраном и под тем, на что навели */
+.hats a::after,
+.ways a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffd45c;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.ways a::after {
+  bottom: calc(2px + var(--f) * 0.1);
+}
+.hats a:hover::after,
+.ways:not(.drag) a:hover::after,
+.ways:not(.drag) a[aria-current]::after,
+.ways a.aim::after {
+  transform: none;
 }
 .hats span + span {
   display: none;
@@ -229,8 +241,6 @@ section {
     box-shadow 0.14s;
 }
 /* Снежная шапка */
-.hats a::before,
-.ways::before,
 .key::before,
 .btn::before,
 .pairing .card::before {
@@ -244,17 +254,6 @@ section {
     50% 0 / 100% 100% no-repeat;
   transition: transform 0.2s;
   pointer-events: none;
-}
-.hats a::before,
-.ways::before {
-  z-index: 1;
-  left: 10px;
-  right: 10px;
-  top: -11px;
-  height: 21px;
-}
-.ways::before {
-  top: -8px;
 }
 .air::before {
   left: 0.85em;
@@ -373,66 +372,40 @@ section {
 .where[open] summary::after {
   transform: rotate(225deg);
 }
-/* Одна панель со снегом по всей длине. Подписи видны и без мыши. */
+/* Где смотреть: значки-наклейки с подписями, выбранный экран подчёркнут */
 .ways {
-  position: relative;
-  width: 368px;
-  max-width: 100%;
-  margin: 8px auto 0;
+  font:
+    900 calc(var(--f) * 0.52) / 1 "Sofia",
+    sans-serif;
+  text-transform: uppercase;
   touch-action: pan-y;
   user-select: none;
 }
-/* Снег лежит снаружи, подсветку крайних клавиш обрезает сама рамка. */
+/* Равные колонки: значки стоят через один и тот же шаг */
 .ways > div {
   display: grid;
-  grid-template-columns: 1fr 0.8fr 1.15fr 1.44fr;
-  overflow: hidden;
-  border-radius: 21px;
-  border: 3px solid #8fc8ff;
-  background: #f5faff;
+  grid-template-columns: repeat(4, minmax(4.9em, 1fr));
+  justify-items: center;
 }
-.bar .ways {
-  flex: 0 1 368px;
-  min-width: 0;
-  margin: 0;
+/* В шапке край последней подписи, а не колонки, совпадает с краем телевизора */
+.bar .ways > div {
+  grid-template-columns: repeat(4, 5.5em);
+  margin-right: -1.15em;
 }
 .ways a {
   position: relative;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 1px;
-  padding: 7px 0 5px;
-  color: #09244d;
-  font:
-    750 13px/1.1 "Golos",
-    sans-serif;
+  gap: 4px;
+  padding: 0 0 calc(9px + var(--f) * 0.1); /* подписи на одной строке с меню */
+  color: #fff;
   text-decoration: none;
   white-space: nowrap;
 }
-.ways a:first-child {
-  border-radius: 18px 0 0 18px;
-}
-.ways a:last-of-type {
-  border-radius: 0 18px 18px 0;
-}
-.ways a:focus-visible {
-  outline: 3px solid #123b70;
-  outline-offset: -3px;
-}
-.ways a + a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 20%;
-  height: 60%;
-  width: 1px;
-  background: #bed6ec;
-}
 .ways a::before {
   content: "";
-  width: 27px;
-  height: 27px;
+  width: 2em;
+  height: 1.8em;
   background: url("./hello/ways.svg") left center / 400% 100% no-repeat;
   transform-origin: 50% 80%;
 }
@@ -445,19 +418,16 @@ section {
 .ways a:last-of-type::before {
   background-position: right center;
 }
-.ways:not(.drag) a:hover,
-.ways a:focus,
-.ways a.aim {
-  background: #d3ebff;
-}
 .ways:not(.drag) a:hover::before,
 .ways a:focus::before,
 .ways a.aim::before {
   transform: translateY(-1px) rotate(-6deg) scale(1.08);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .hats a::before,
   .hats a::after,
-  .ways a::before {
+  .ways a::before,
+  .ways a::after {
     transition: transform 0.18s ease-out;
   }
 }
@@ -1069,8 +1039,9 @@ body:not(.on) .remote {
 .what {
   max-width: 46ch;
   margin: 0 clamp(280px, 26vw, 400px) 1em 0;
-  font-size: clamp(20px, 1.8vw, 32px);
-  line-height: 1.35;
+  font:
+    500 clamp(18px, 1.6vw, 28px)/1.4 "Golos",
+    sans-serif;
   text-wrap: pretty;
 }
 .what strong {
@@ -1078,22 +1049,31 @@ body:not(.on) .remote {
 }
 .list h2 {
   grid-column: 1;
-  justify-self: center;
-  margin-bottom: clamp(14px, 2.8vh, 34px);
-  color: #ffd86b;
+  margin-bottom: clamp(10px, 2vh, 24px);
+  color: #fff;
+  text-transform: uppercase;
   white-space: nowrap;
   font:
-    400 clamp(28px, min(3.1vw, 5.4vh), 60px) / 1.04 "Dela",
+    900 clamp(35px, min(var(--wide) * 0.0528, 8.6vh), 97px) / 0.86 "Sofia",
     sans-serif;
 }
-/* Слева стопка подарков и Аркадий, справа ролик. Сверху остаётся место под телевизор. */
+/* Красные буквы на синем не читаются, поэтому слово белое на красной плашке, как открытая строка чарта */
+.list h2 span {
+  display: inline-block;
+  margin: -0.1em 0 -0.07em;
+  padding: 0.1em 0.26em 0.07em 0.14em;
+  background: var(--red);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.2em) 100%, 0 100%);
+}
+/* Чарт как на музыкальном канале нулевых: слева места с седьмого по первое, справа ролик с титром */
 .track {
   --room: calc(100vh - var(--bar, 0px));
   --wide: calc(100vw - var(--side));
   --tv: clamp(216px, 15vw + 54px, 302px);
-  /* Над стопкой заголовок, под ней Аркадий с репликой. */
+  --red: #f5210f;
+  --black: #0b0d1a;
+  /* Над чартом заголовок, под ним Аркадий с репликой. */
   --h: clamp(44px, min((var(--room) - max(256px, var(--room) * 0.36)) / 7, var(--wide) * 0.115), 116px);
-  --bow: min(var(--h), calc(var(--wide) * 0.052));
   height: 440vh;
 }
 .list {
@@ -1121,29 +1101,6 @@ body:not(.on) .remote {
 article {
   display: contents;
 }
-/* У каждого подарка своя бумага: ноты, вопросы, мандарины, усы, снежинки, сердца */
-[data-say="music"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' opacity='.11'%3E%3Cg fill='%23fff'%3E%3Cpath d='M9 4l11-2v13h-2V6l-7 1v10H9z'/%3E%3Cellipse cx='8' cy='17' rx='3.500' ry='2.600'/%3E%3Cellipse cx='17' cy='15' rx='3.500' ry='2.600'/%3E%3C/g%3E%3Cg transform='translate%2824 24%29'%3E%3Cg fill='%23fff'%3E%3Cpath d='M9 4l11-2v13h-2V6l-7 1v10H9z'/%3E%3Cellipse cx='8' cy='17' rx='3.500' ry='2.600'/%3E%3Cellipse cx='17' cy='15' rx='3.500' ry='2.600'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-}
-[data-say="battle"] {
-  --p: repeating-linear-gradient(120deg, rgba(216, 40, 60, 0.09) 0 12px, rgba(216, 40, 60, 0) 12px 30px);
-}
-[data-say="guess"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' opacity='.11'%3E%3Cpath d='M6 8q0-5 5-5t5 5q0 3-5 5v2' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='11' cy='20' r='2' fill='%23fff'/%3E%3Cg transform='translate%2822 22%29'%3E%3Cpath d='M6 8q0-5 5-5t5 5q0 3-5 5v2' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='11' cy='20' r='2' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
-}
-[data-say="rest"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' viewBox='0 0 50 50' opacity='.2'%3E%3Ccircle cx='12' cy='14' r='7.500' fill='%23fff'/%3E%3Cpath d='M12 7q2-6 9-5-2 6-9 5z' fill='%23fff'/%3E%3Cg transform='translate%2825 25%29'%3E%3Ccircle cx='12' cy='14' r='7.500' fill='%23fff'/%3E%3Cpath d='M12 7q2-6 9-5-2 6-9 5z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
-}
-[data-say="ask"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='40' viewBox='0 0 68 40' opacity='.11'%3E%3Cpath d='M17 6C12 2 8 5 6 9 5 12 2 12 0 10c1 7 12 8 17 1 5 7 16 6 17-1-2 2-5 2-6-1-2-4-6-7-11-3z' fill='%23fff'/%3E%3Cg transform='translate%2834 20%29'%3E%3Cpath d='M17 6C12 2 8 5 6 9 5 12 2 12 0 10c1 7 12 8 17 1 5 7 16 6 17-1-2 2-5 2-6-1-2-4-6-7-11-3z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
-}
-[data-say="quiet"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' opacity='.2'%3E%3Cpath d='M11 3v16M4 7l14 8M18 7L4 15M8 4l3 3 3-3M8 18l3-3 3 3' stroke='%234b8fe0' stroke-width='1.800' fill='none' stroke-linecap='round'/%3E%3Cg transform='translate%2824 24%29'%3E%3Cpath d='M11 3v16M4 7l14 8M18 7L4 15M8 4l3 3 3-3M8 18l3-3 3 3' stroke='%234b8fe0' stroke-width='1.800' fill='none' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
-}
-[data-say="moment"] {
-  --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' opacity='.11'%3E%3Cpath d='M11 19C1 12 3 4 7 4q3 0 4 3 1-3 4-3c4 0 6 8-4 15z' fill='%23fff'/%3E%3Cg transform='translate%2822 22%29'%3E%3Cpath d='M11 19C1 12 3 4 7 4q3 0 4 3 1-3 4-3c4 0 6 8-4 15z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
-}
-/* Как на шарах в шапке: плотная подпись прямо на бумаге. */
 article h3 {
   grid-column: 1;
   font:
@@ -1152,101 +1109,57 @@ article h3 {
 }
 article h3 button {
   position: relative;
-  z-index: 0;
   display: block;
-  width: var(--w);
-  height: calc(100% - 4px);
-  margin: 4px 0 0 var(--x);
+  width: 96%;
+  height: calc(100% - 7px);
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--t);
+  background: #fff;
+  color: var(--black);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--h) * 0.36) 100%, 0 100%);
   font: inherit;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
 article h3 i {
   position: absolute;
-  display: block;
-}
-/* Перчатка переезжает между коробками, не перекрывая подпись. */
-article h3 .pick {
-  z-index: 3;
-  width: min(17%, calc(var(--bow) * 0.95));
-  height: 80%;
-  left: 0;
-  top: 19%;
-  margin-left: max(-11%, calc(var(--bow) * -0.65));
-  background: url("./hello/pick-hand.svg") center / contain no-repeat;
-  pointer-events: none;
-}
-.lid {
-  z-index: 1;
-  left: 0;
-  right: 0;
-  top: 2px;
-  height: 23%;
-  background: var(--b);
-  transform-origin: 0 100%;
-}
-.box {
-  left: 2%;
-  right: 2%;
-  top: 22%;
-  bottom: 0;
-  background: var(--p), var(--b);
-  clip-path: polygon(0 0, 100% 0, 99.6% 96%, 56% 100%, 0.4% 98%);
-}
-.lid > i,
-.box > i {
+  left: 3.5%;
   top: 0;
   bottom: 0;
-  left: calc(var(--bow) * 0.47);
-  width: calc(var(--bow) * 0.26);
-  background: var(--r);
-}
-.box > i {
-  margin-left: -2%;
-}
-.lid svg {
-  position: absolute;
-  left: calc(var(--bow) * 0.1);
-  top: calc(var(--bow) * -0.18);
-  width: var(--bow);
-  fill: var(--r);
-  transform-origin: 50% 55%;
+  font-size: min((var(--h) - 7px) * 1.4, var(--wide) * 0.074);
+  font-style: normal;
+  line-height: calc((var(--h) - 7px) * 1.16);
+  letter-spacing: -0.02em;
 }
 article h3 span {
   position: absolute;
-  z-index: 2;
-  left: calc(var(--bow) * 1.06);
-  right: 3%;
-  top: 22%;
+  left: min(var(--h) * 1.5, var(--wide) * 0.079);
+  top: 0;
   bottom: 0;
-  margin: auto;
-  width: max-content;
   height: 1em;
-  text-transform: uppercase;
+  margin: auto;
   letter-spacing: 0.012em;
-  white-space: nowrap;
-}
-[data-say="music"] h3 span {
-  font-size: min(1.32em, var(--h) * 0.67);
 }
 [data-say="moment"] h3 span {
   font-size: 0.88em;
 }
-article h3 button:hover .lid {
-  transform: translateY(-2px);
+article h3 button:hover {
+  transform: translateX(1.5%);
+}
+article h3 button:focus-visible {
+  outline: none;
+}
+article h3 button:focus-visible span {
+  text-decoration: underline;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.14em;
 }
 article.open h3 button {
-  z-index: 2;
-  transform: translateX(3%);
-}
-article.open h3 .lid {
-  transform: translateY(-3px) rotate(-0.75deg);
-}
-article.open .lid svg {
-  transform: translateY(-5%) scale(1.08);
+  width: 100%;
+  background: var(--red);
+  color: #fff;
+  transform: translateX(4%);
 }
 .show {
   display: none;
@@ -1255,76 +1168,108 @@ article.open .lid svg {
   display: block;
   grid-column: 2;
   grid-row: 1 / -1;
-  align-self: center;
 }
-.gift {
-  position: relative;
-  z-index: 0;
+/* Номер места и пара слов о передаче, слева от маленького телевизора */
+.about {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(12px, 1.3vw, 24px);
   min-height: var(--tv);
-  padding: 0 calc(clamp(280px, 26vw, 400px) + 14px) 16px 0;
+  padding-right: calc(clamp(280px, 26vw, 400px) + 14px);
+  color: #fff;
 }
-/* Заголовок передачи на ленте из той же бумаги, что и подарок. */
-.gift b {
-  --f: clamp(24px, 2.35vw, 58px);
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: max-content;
-  height: calc(var(--f) * 1.4);
-  margin-left: calc(var(--f) * 0.35);
-  padding: 0 0.9em 0 1.2em;
-  color: var(--t);
+.about b {
+  flex: none;
   font:
-    900 var(--f) / 1 "Sofia",
+    900 calc(var(--tv) * 0.8) / 0.76 "Sofia",
     sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.012em;
-  white-space: nowrap;
-  transform: rotate(-1.5deg);
+  letter-spacing: -0.03em;
 }
-.gift b::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--p), var(--b);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.44em) 50%, 100% 100%, 0 100%);
-}
-.gift b svg {
-  position: absolute;
-  left: -0.4em;
-  top: 50%;
-  width: 1.4em;
-  fill: var(--r);
-  transform: translateY(-46%);
-}
-[data-say="moment"] .gift span {
-  font-size: 0.7em;
-  line-height: 0.95;
-}
-.gift p,
-.show .toon p,
-.bubble {
-  font-family: "Golos", sans-serif;
-  font-weight: 600;
-}
-.gift p {
-  --s: clamp(17px, 1.3vw, 25px);
-  min-height: calc(var(--s) * 4.2);
-  margin-top: calc(var(--s) * 0.9);
-  color: #fff3d9;
-  font-size: var(--s);
-  line-height: 1.4;
-  text-wrap: balance;
+.about p {
+  margin: 0;
+  font:
+    600 clamp(16px, var(--wide) * 0.0132, 24px)/1.36 "Golos",
+    sans-serif;
+  text-wrap: pretty;
 }
 .show [data-toon] {
-  max-width: max(300px, calc((var(--room) - var(--tv) - 214px) * 1.77));
-  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: max(300px, calc((var(--room) - var(--tv) - 118px) * 1.77));
+  /* Правый край вровень с маленьким телевизором: тот стоит в 20 пикселях от края */
+  margin-right: calc(20px - var(--pad));
 }
-/* Аркадий под подарками */
+.show .toon .frame,
+.show .toon p {
+  grid-area: 1 / 1;
+}
+.show .toon .frame {
+  box-sizing: border-box;
+  border: 7px solid var(--black);
+  border-radius: 0;
+}
+/* Титр клипа: передача, под ней что в кадре, снизу цветная полоска */
+.show .toon p {
+  z-index: 1;
+  display: block;
+  align-self: end;
+  box-sizing: border-box;
+  width: 78%;
+  min-height: 0;
+  margin: 0 0 -8px -14px;
+  padding: 12px 56px 24px 24px;
+  background:
+    linear-gradient(90deg, #fff 52%, #0a46d8 52% 64%, #ffd800 64% 76%, #0b0d1a 76% 88%, #21d4ee 88%) 0 100% / 100% 13px
+      no-repeat,
+    var(--red);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+  font:
+    600 clamp(15px, var(--wide) * 0.0122, 21px)/1.3 "Golos",
+    sans-serif;
+}
+.show .toon p::before {
+  content: var(--title);
+  display: block;
+  margin-bottom: 4px;
+  font:
+    900 clamp(27px, var(--wide) * 0.0255, 46px) / 1 "Sofia",
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* Плеер из тех же косых плашек */
+.show .deck {
+  gap: 14px;
+  margin-top: 20px;
+}
+.show .deck .run {
+  width: 66px;
+  height: 46px;
+  margin: 0;
+  padding-right: 10px;
+  border-radius: 0;
+  background: #fff;
+  color: var(--black);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.show .steps {
+  gap: 6px;
+  margin: 0 5px 0 0;
+}
+.show .steps i {
+  height: 12px;
+  border-radius: 0;
+  transform: skewX(-19deg);
+}
+.show .steps button {
+  padding-top: 0;
+}
+.show .steps u {
+  border-radius: 0;
+  background: #ffd86b;
+}
+/* Аркадий под чартом. Реплика подписана титром, как у гостя в студии */
 .side {
   grid-column: 1;
   align-self: end;
@@ -1338,37 +1283,51 @@ article.open .lid svg {
   width: min(36%, var(--room) * 0.17, 194px);
   flex: none;
 }
-.bubble {
+.says {
   align-self: center;
+  flex: 1;
+  margin-right: 4%;
   min-width: 0;
+}
+.says b {
+  display: inline-block;
+  padding: 5px 20px 4px 12px;
+  background: var(--red);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  font:
+    900 clamp(15px, var(--wide) * 0.0135, 22px) / 1 "Sofia",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+  white-space: nowrap;
+}
+.says p {
+  margin: 0;
+  padding: 10px 30px 11px 12px;
+  background: var(--black);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+  font:
+    600 clamp(14px, var(--wide) * 0.0122, 20px)/1.32 "Golos",
+    sans-serif;
   overflow-wrap: anywhere;
-  background: var(--cream);
-  color: var(--ink);
-  font-size: clamp(14px, var(--wide) * 0.013, 20px);
-  line-height: 1.3;
-  font-weight: 700;
-  padding: 10px 12px 10px 26px;
-  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 16px 66%, 0 54%, 16px 42%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  article h3 button,
-  .lid,
-  .lid svg {
-    transition:
-      transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
-      opacity 0.2s;
+  article h3 button {
+    transition: transform 0.22s ease-out;
   }
   .open .show [data-toon] {
-    animation: gift 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+    animation: cut 0.3s ease-out;
   }
-  @keyframes gift {
+  @keyframes cut {
     from {
       opacity: 0;
-      transform: translateX(-60px) scale(0.7) rotate(-4deg);
+      transform: translateX(-36px);
     }
   }
 }
-/* Низкий экран и телевизор: ничего не держим, подарки открывают нажатием */
+/* Низкий экран и телевизор: ничего не держим, места открывают нажатием */
 .telly .track {
   height: auto;
 }
@@ -1395,60 +1354,41 @@ article.open .lid svg {
   }
 }
 /* На планшете и рядом с пультом весь блок начинается под мини-телевизором. */
-@media (min-width: 761px) and (max-width: 1140px), (min-width: 761px) and (max-aspect-ratio: 14/10) {
-  .list h2 {
-    font-size: clamp(26px, var(--wide) * 0.034, 64px);
-  }
+@media (min-width: 761px) and (max-width: 1100px) {
   .open .show {
-    align-self: start;
     padding-top: var(--tv);
   }
-  .gift {
+  .about {
     min-height: 0;
-    padding: 0 0 16px;
+    padding: 0 0 18px;
   }
-  .gift b {
-    --f: clamp(28px, var(--wide) * 0.036, 54px);
+  .about b {
+    font-size: calc(var(--wide) * 0.115);
   }
-  .gift p {
-    --s: clamp(16px, var(--wide) * 0.0175, 28px);
-    min-height: calc(var(--s) * 2.8);
-    margin-top: 12px;
+  .about p {
+    min-height: 5.44em;
+    font-size: clamp(16px, var(--wide) * 0.0175, 28px);
   }
   .show [data-toon] {
-    max-width: max(280px, calc((var(--room) - var(--tv) - 338px) * 1.77));
+    max-width: max(280px, calc((var(--room) - var(--tv) - 260px) * 1.77));
   }
 }
 @media (min-width: 1101px) {
   .on .open .show {
-    align-self: start;
     padding-top: var(--tv);
   }
-  .on .gift {
+  .on .about {
     min-height: 0;
-    padding: 0 0 10px;
+    padding: 0 0 16px;
+  }
+  .on .about b {
+    font-size: calc(var(--wide) * 0.1);
+  }
+  .on .about p {
+    min-height: 4.08em;
   }
   .on .show [data-toon] {
-    max-width: max(280px, calc((var(--room) - var(--tv) - 360px) * 1.77));
-  }
-  .on .gift p {
-    min-height: calc(var(--s) * 2.8);
-  }
-}
-@media (min-width: 761px) and (max-height: 839px) {
-  .show .gift {
-    padding-bottom: 8px;
-  }
-  .show .gift b {
-    --f: clamp(24px, 2.5vw, 32px);
-  }
-  .show .gift p {
-    --s: 16px;
-    margin-top: 8px;
-  }
-  .show .toon p {
-    margin: 6px 0;
-    font-size: 15px;
+    max-width: max(280px, calc((var(--room) - var(--tv) - 236px) * 1.77));
   }
 }
 /* На высоком планшете под двумя колонками есть место для ведущего в полный размер. */
@@ -1464,19 +1404,18 @@ article.open .lid svg {
   .side .host {
     width: min(var(--room) * 0.17, 194px);
   }
-  .bubble {
-    max-width: 20em;
+  .says p {
+    max-width: 22em;
     font-size: clamp(16px, 2.1vw, 22px);
   }
 }
-/* Телефон: подарок сверху, стопка под ним */
+/* Телефон: ролик сверху, чарт под ним */
 @media (max-width: 760px) {
   .track {
     /* Отменяем scroll-padding страницы: над роликом начинается заголовок предыдущего экрана. */
     scroll-margin-top: -24px;
     --tv: max(168px, min(28.125vw, 169px) + 70px);
     --h: clamp(40px, 5.3vh, 52px);
-    --bow: var(--h);
   }
   .program {
     padding-top: 28px;
@@ -1494,14 +1433,29 @@ article.open .lid svg {
     margin: 0;
     left: 0;
     bottom: calc(100% + 4px);
-    font-size: clamp(30px, 9vw, 60px);
+    font-size: min(12.7vw, 78px);
+  }
+  /* Плашка на высоком телефоне выше --h, поэтому номер ставим по её середине. */
+  article h3 i {
+    left: 12px;
+    height: 1em;
+    margin: auto 0;
+    font-size: min(var(--h) * 1.28, var(--h) * 2.36 - 48px);
+    line-height: 1;
+  }
+  article h3 span {
+    left: calc(var(--h) * 1.5);
+  }
+  article.open h3 button {
+    width: 97.5%;
+    transform: translateX(2.5%);
   }
   .list::before {
     display: none;
   }
   .list {
     grid-template-columns: minmax(0, 1fr);
-    /* На высоком телефоне делим остаток под роликом между семью подарками. */
+    /* На высоком телефоне делим остаток под роликом между семью местами. */
     grid-template-rows: auto repeat(7, minmax(var(--h), 1fr));
     padding: 14px 0 16px;
   }
@@ -1512,31 +1466,22 @@ article.open .lid svg {
   .show {
     margin-bottom: 25px;
   }
-  .gift {
-    justify-content: flex-start;
-    padding: 0 calc(max(188px, min(50vw, 300px)) + 26px) 10px 0;
+  .about {
+    display: block;
+    padding: 0 calc(max(188px, min(50vw, 300px)) + 12px) 0 0;
   }
-  .gift b {
-    --f: clamp(18px, 7vw - 6px, 28px);
-    width: auto;
-    height: calc(var(--f) * 1.95);
-    margin: 0;
-    padding: 0;
-    color: #ffd86b;
-    line-height: 0.94;
-    white-space: normal;
-    transform: none;
+  /* Номер стоит на чёрной плашке, она выезжает из-за края экрана до маленького телевизора. */
+  .about b {
+    display: block;
+    height: 0.69em;
+    font-size: min(21vw, 130px);
+    line-height: 0.76;
   }
-  .gift b::before,
-  .gift b svg {
-    display: none;
-  }
-  [data-say="moment"] .gift span {
-    font-size: 1em;
-  }
-  .gift p {
-    min-height: 108px;
-    margin-top: 8px;
+  .about p {
+    margin: 0 0 8px calc(var(--pad) * -1);
+    padding: 7px 9px 8px var(--pad);
+    background: var(--black);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
     font-size: clamp(12px, 3.35vw, 15px);
     line-height: 1.25;
     text-wrap: wrap;
@@ -1546,8 +1491,24 @@ article.open .lid svg {
     max-width: calc((var(--room) - var(--tv) - 7 * var(--h) - 56px) * 1.77);
     margin: auto;
   }
+  .show .toon p {
+    width: 94%;
+    margin: 0 0 -9px -7px;
+    padding: 8px 30px 16px 13px;
+    background-size:
+      100% 9px,
+      auto;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+    font-size: clamp(11px, 3.3vw, 18px);
+  }
+  .show .toon p::before {
+    margin-bottom: 2px;
+    font-size: clamp(19px, 5.6vw, 34px);
+  }
+  .show .toon .frame {
+    border-width: 5px;
+  }
   .show .toon .deck,
-  .show .toon p,
   .side {
     display: none;
   }
@@ -1557,19 +1518,15 @@ article.open .lid svg {
   .track {
     --tv: 236px;
   }
-  .gift {
+  .about {
     padding-right: 0;
   }
-  .gift b {
-    --f: min(24px, (100vw - 254px) / 4.25);
-    width: calc(100% - 214px);
+  .about b {
     height: 168px;
   }
-  [data-say="moment"] .gift span {
-    font-size: 0.75em;
-  }
-  .gift p {
+  .about p {
     min-height: 3.75em;
+    padding-right: 24px;
     font-size: 13px;
   }
 }
@@ -2619,22 +2576,10 @@ footer img {
   }
 }
 /* На узком экране и рядом с открытым пультом — короткие подписи. */
-@media (min-width: 761px) and (max-width: 860px) {
-  .bar .hats a {
-    padding: 0 8px;
-    font-size: 15px;
-  }
-  .bar .ways a {
-    font-size: 11.5px;
-  }
-}
-@media (max-width: 1150px) {
-  .hats a {
-    padding: 0 12px;
-    font-size: 16px;
-  }
-}
 @media (max-width: 1040px), (pointer: coarse) and (max-height: 500px) {
+  .bar {
+    --f: min(38px, (100vw - var(--side)) * 0.034);
+  }
   .hats span:first-child {
     display: none;
   }
@@ -2643,12 +2588,8 @@ footer img {
   }
 }
 @media (min-width: 1101px) and (max-width: 1500px) {
-  .on .hats a {
-    padding: 0 8px;
-    font-size: 15px;
-  }
-  .on .ways a {
-    font-size: 11.5px;
+  .on .bar {
+    --f: min(38px, (100vw - var(--side)) * 0.034);
   }
   .on .hats span:first-child {
     display: none;
@@ -2661,14 +2602,16 @@ footer img {
   .where {
     margin: 0;
   }
-  .where .ways a {
-    font-size: min(3.35vw, 13px);
+  .where .ways {
+    --f: min(8.2vw, 38px);
+    max-width: 540px;
+    margin: 8px auto 0;
   }
-  .hats a::before {
-    left: 7px;
-    right: 7px;
-    top: -8px;
-    height: 16px;
+  .where .ways a {
+    padding-bottom: 11px;
+  }
+  .where .ways a::after {
+    bottom: 3px;
   }
   .garland {
     height: 22px;
@@ -2677,29 +2620,17 @@ footer img {
   .garland i {
     display: none;
   }
+  /* Меню той же ширины, что логотип под ним */
   .bar {
+    --f: min(5.9vw, 35px);
     justify-content: center;
-    padding: 40px 3.5vw 3px;
+    padding: 46px 0 0;
+    margin-bottom: -6px;
   }
   .hats {
-    display: grid;
-    grid-template-columns: 30fr 19fr 25fr 26fr;
-    width: 100%;
-    max-width: 580px;
-    gap: min(2.2vw, 13px);
-  }
-  .hats a {
-    padding: 0;
-    height: clamp(38px, 9.75vw, 46px);
-    border-radius: 14px;
-    border-width: 2px;
-    font-size: min(3.77vw, 17px);
-  }
-  .hats a::after {
-    width: 30px;
-    height: 32px;
-    left: -8px;
-    top: -15px;
+    justify-content: space-between;
+    gap: 0;
+    width: min(89vw, 540px);
   }
   footer a {
     display: inline-block;
@@ -2775,10 +2706,6 @@ footer img {
 .telly .here {
   outline: 6px solid #fff;
   outline-offset: 4px;
-}
-.telly .ways .here {
-  outline: 4px solid #123b70;
-  outline-offset: -4px;
 }
 /* Из вопросов в справку */
 .faq .ask {
@@ -2977,15 +2904,6 @@ footer {
     50% {
       transform: translateY(7px);
     }
-  }
-}
-/* Узкое квадратное окно: подписи переносятся, место под них держим сразу */
-@media (min-width: 761px) and (max-width: 960px) {
-  .gift p {
-    min-height: calc(var(--s) * 4.2);
-  }
-  .show .toon p {
-    min-height: 3em;
   }
 }
 /* Идёт эфир: телевизор с кнопками стоит посередине окна, следующий раздел начинается ниже */

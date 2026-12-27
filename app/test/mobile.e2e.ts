@@ -523,6 +523,8 @@ async function fox() {
       "Firefox: «Назад» возвращает главную",
       await page.until("location.pathname === '/' && window.old !== true && document.querySelector('.hero')"),
     );
+    // Без этого касаемся кнопки раньше, чем скрипт главной её оживил
+    await page.until("document.readyState === 'complete'");
     await page.tap("#start");
     check("Firefox: вернулись в тот же вечер, снова одно касание", await page.until(going));
     // Касание пульта ставит свою ступеньку: первое «Назад» спрашивает, второе уводит на главную
