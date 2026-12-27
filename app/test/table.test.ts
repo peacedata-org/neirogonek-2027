@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { framePools } from "../server/frames.ts";
-import { makeQuiz } from "../server/game.ts";
+import { makeQuiz, speech, type Saved } from "../server/game.ts";
 import { Show } from "../server/show.ts";
 import { RULES } from "../server/rules.ts";
 import type { Song } from "../shared.ts";
@@ -19,6 +19,20 @@ const song: Song = {
 };
 const make = () => new Show([song], TILES, { on: true, mode: "menu" }, () => 0.5, makeQuiz([], new Map()));
 describe("Игры за столом", () => {
+  it("Аркадий представляет изображение и читает варианты без номеров", () => {
+    for (const q of Object.values(framePools).flat()) {
+      const g: Saved = { name: "frame", list: [q], i: 0, phase: "ask", score: [0, 0] };
+      const ask = speech(g)!;
+      expect(q.source).toBeTruthy();
+      expect(ask.startsWith(q.source + ". ")).toBe(true);
+      for (const line of q.text.split("\n").slice(1)) {
+        expect(ask).toContain(line.slice(3));
+        expect(ask).not.toContain(" " + line);
+      }
+      expect(speech(g, 0, "answer")!.startsWith(q.answer.slice(3))).toBe(true);
+      if (q.id === "frame:27") expect(ask).toContain("Картина Питера Брейгеля Старшего «Охотники на снегу».");
+    }
+  });
   it("В каждой десятке по три фильма и мультфильма, все разгадки доступны", () => {
     const quiz = makeQuiz([], new Map());
     const used: string[] = [];

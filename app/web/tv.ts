@@ -1346,6 +1346,8 @@ function drawGame(g: Game | null) {
     !!g.cue ||
       (g.name === "who" && g.phase === "answer" && !!g.answer && say.includes(g.answer)) ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
+      // На карточке есть номера вариантов, а в речи их нет.
+      (!!say && (g.phase === "ask" || g.phase === "answer") && g.text.includes("\n2. ")) ||
       // В реплике переносов строк нет, а в карточке с вариантами есть
       (!!say && !end && (say.endsWith(g.text.replace(/\s+/g, " ")) || (!!g.note && say.endsWith(g.note)))),
   );

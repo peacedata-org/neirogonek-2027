@@ -138,12 +138,11 @@ try {
     await card(id, "ask");
     if (["frame", "world", "fib", "potter"].includes(id)) {
       // Аркадий читает то, что и так на экране: подпись закрыла бы варианты.
-      // Ждём, пока в ней будет сам вопрос, а не конец правил. Прячет её display, прозрачность остаётся прежней
-      await tv.waitForFunction(() => {
-        const flat = (key: string) => document.querySelector(key)!.textContent!.replace(/\s+/g, " ").trim();
-        const sub = flat("#sub");
-        return !!document.querySelector("#tv.talk") && !!sub && flat("#ask").startsWith(sub);
-      });
+      // У вопроса с вариантами своя озвучка. Ждём начала речи на карточке вопроса.
+      await tv.waitForFunction(
+        () => !!document.querySelector("#tv.talk #game.ask") && !!document.querySelector("#sub")?.textContent?.trim(),
+      );
+      await tv.waitForTimeout(300);
       if (await tv.locator("#sub").isVisible()) errors.push(id + " подпись повторяет вопрос");
       await tv.screenshot({ path: shots + "/" + id + "-talk.jpg" });
     }

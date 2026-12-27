@@ -14,6 +14,8 @@ export type Question = {
   id: string;
   kind: string;
   topic?: string;
+  /** Что за фрагмент показывает ведущий. Название, выдающее ответ, остаётся в note. */
+  source?: string;
   text: string;
   /** Крупный текст, который Аркадий не читает вслух */
   big?: boolean;
@@ -278,11 +280,27 @@ export function viewGame(g: Saved): Game {
   };
 }
 
+// Номера нужны для голосования, а вслух отделяем варианты паузами.
+// Убираем только метки в начале строк, не числа в самих ответах.
+const unnumber = (line: string) => line.replace(/^[123]\. /, "");
+function choices(q: Question) {
+  const lines = q.text.split("\n");
+  if (q.source) {
+    // Название фильма на экране часто уже есть в самом вопросе.
+    const ask = lines[0]!.replace(
+      / (?:в|из) (?:(?:фильме|мультфильме|отеле) )?(?:«[^»]+»|фильме Кэмерона|Простоквашино)\?$/,
+      "?",
+    );
+    lines[0] = q.source + ". " + ask;
+  }
+  return lines.map((line) => unnumber(line).replace(/([^.!?…])$/, "$1.")).join(" ");
+}
+
 /** Правила вида уже прозвучали на заставке, здесь только сам вопрос. */
 function announce(q: Question, first: boolean): string {
   if (q.kind === "Ребус") return first ? "Что это за песня?" : "И ещё один. Какая песня спряталась здесь?";
   if (q.kind === "Немой клип") return first ? "Смотрим внимательно. Узнали?" : "А этот клип узнаёте?";
-  return q.text;
+  return q.text.includes("\n2. ") ? choices(q) : q.text;
 }
 
 /** Новая рубрика открывается заставкой с правилами, остальные вопросы идут сразу. */
@@ -337,8 +355,10 @@ export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   if (phase === "ask" && g.name === "minority") return q.text + ". Три, два, один!";
   if (phase === "ask" && g.name === "percent") return q.text + " Первыми отвечают " + TEAMS[i % 2] + ".";
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
-  if (phase === "answer")
-    return q.open && RUBRICS[q.kind] ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  if (phase === "answer") {
+    const answer = q.text.includes("\n2. ") ? unnumber(q.answer) : q.answer;
+    return q.open && RUBRICS[q.kind] ? null : `${answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  }
   if (phase === "react") return g.react ?? null;
   if (phase === "title") return RUBRICS[q.kind]?.say ?? null;
   return announce(q, g.list[i - 1]?.kind !== q.kind);
