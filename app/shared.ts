@@ -31,6 +31,8 @@ export type Song = Brief & {
   shift: number;
   words: boolean;
   gain: number;
+  /** В начале клипа тишина: под лампу проектора не годится */
+  quietStart?: boolean;
   /** Версия файла клипа, часть его адреса */
   v?: string;
   /** Вместо клипа неподвижная картинка */
@@ -151,8 +153,10 @@ export type State = {
 /** Что Аркадий запомнил о компании в этой комнате */
 export type Fact = { id: string; text: string };
 
-/** Клип, который гость попросил по ссылке */
-export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string };
+/** Песня в списке пульта, ответ /songs. moods: ключи вида «настр:танцы», как в Tuning.pills */
+export type Listed = Brief & { moods: string[]; adult?: true };
+/** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона. fail приходит только ему */
+export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string; mine?: true };
 /** Свой вопрос. Ответ на пульты не отправляем: с них смотрят и игроки */
 export type Own = { id: string; text: string };
 
@@ -180,6 +184,8 @@ export type View = State & {
   facts?: Fact[];
   own?: Own[];
   asked?: Asked[];
+  /** Песни очереди, которые заказал этот телефон. У каждого телефона свои */
+  orders?: string[];
   tuning?: Tuning;
   parts?: Partial<Record<PartName, unknown>>;
   /** Адрес в домашней сети, если телевизор открыл localhost */
@@ -221,7 +227,8 @@ export type FromServer =
   | { type: "full" }
   | { type: "move"; room: string };
 
-export type Command = { a: string; x?: string | number; lesson?: boolean };
+/** after: у "place" песня, сразу после которой поставить x */
+export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean };
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
 export type Report = {

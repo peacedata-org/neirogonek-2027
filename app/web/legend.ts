@@ -16,6 +16,8 @@ export const tab = (page: string, name: string): Step => ({
   name,
   text: `Откройте внизу «${name}»`,
 });
+/** «Гости» лежат внутри «Ещё» */
+export const GUESTS: Step[] = [tab("more", "Ещё"), { at: "#toGuests", name: "Гости", text: "Нажмите «Гости»" }];
 const inGame = (p: View) => p.mode === "game";
 export const game = (k: number, choose: string): Step[] => [
   { ...tab("home", "Игры"), when: (p) => !inGame(p) },
@@ -38,9 +40,9 @@ export const LEGENDS: Record<string, Legend> = {
       tab("music", "Музыка"),
       { at: "#lists [data-l=all]", name: "Все песни", text: "Откройте «Все песни»" },
       {
-        at: "#lists:has([data-l=all][aria-selected=true]) ~ #list .row button",
+        at: "#list.all .row:not(.on) button, #list.found .row:not(.on) button",
         name: "Песня",
-        text: "Нажмите песню: в очередь. ▶: сразу",
+        text: "Нажмите на песню: встанет в очередь",
       },
     ],
   },
@@ -70,7 +72,7 @@ export const LEGENDS: Record<string, Legend> = {
   moment: {
     how: "Как устроить момент",
     steps: [
-      tab("guests", "Гости"),
+      ...GUESTS,
       { at: "#moment .quiet", name: "Особый момент", text: "Откройте «Особый момент»" },
       { at: "#moment [name=to]", name: "Имя", text: "Впишите имя, ниже есть репетиция" },
     ],

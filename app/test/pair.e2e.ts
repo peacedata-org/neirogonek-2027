@@ -73,7 +73,8 @@ try {
   check("передача открылась", await tv.locator("#story h1").isVisible());
   await tv.screenshot({ path: `${shots}/story.png` });
   await r.screenshot({ path: `${shots}/story-remote.png` });
-  await r.locator('[data-t="guests"]').click();
+  await r.locator('[data-t="more"]').click();
+  await r.locator("#toGuests").click();
   await r.screenshot({ path: `${shots}/guests.png` });
   await r.locator('[data-t="music"]').click();
   await r.locator("#tune").click();

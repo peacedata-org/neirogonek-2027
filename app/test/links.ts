@@ -145,28 +145,23 @@ try {
   await r.waitForTimeout(500);
   await tv.keyboard.press("Enter");
   await r.click("[data-t=music]");
-  await r.fill("#link input", "https://evil.com/x");
+  await r.fill("#find", "https://evil.com/x");
+  check("чужую ссылку объясняем", (await r.locator("#link").innerText()).includes("Берём клипы с YouTube"));
+  await r.fill("#find", REAL);
   await r.click("#link button");
   await r.waitForTimeout(300);
-  check("чужую ссылку объясняем", (await r.locator("#asked").innerText()).includes("Нужна ссылка"));
-  await r.click("#asked button");
-  await r.fill("#link input", REAL);
-  await r.click("#link button");
-  await r.waitForTimeout(300);
-  check("пульт показывает, что качает", (await r.locator("#asked .fact").count()) === 1);
+  check("пульт показывает, что качает", (await r.locator("#list .clip").count()) === 1);
   const started = Date.now();
-  // Пока клип готовится, у строки нет кнопки «Убрать»
   const seen = new Set<string>();
   while (Date.now() - started < 400_000) {
-    const row = r.locator("#asked .fact");
-    if (!(await row.count()) || (await r.locator("#asked button").count())) break;
+    const row = r.locator("#list .clip");
+    if (!(await row.count()) || (await r.locator("#list .clip.fail").count())) break;
     seen.add((await row.locator("small").allInnerTexts()).join());
     await r.waitForTimeout(250);
   }
   console.log("    шаги:", [...seen].join(" → "));
-  const note = await r.locator("#asked").innerText();
+  const note = (await r.locator("#list .clip").allInnerTexts()).join();
   check(`скачался за ${Math.round((Date.now() - started) / 1000)} с ${note}`, !note);
-  await r.click("[data-l=up]");
   const id = linkId(cleanLink(REAL)!);
   const part = await fetch(`${base}/clip/${id}`, { headers: { Range: "bytes=1000-1999" } });
   check("клип отдаётся по кускам", part.status === 206);
@@ -177,7 +172,7 @@ try {
     "    файл:",
     (await run(["ffprobe", ...probe, `${data}/links/${id}/ready.mp4`], { ms: 20_000 })).out.replace(/\n/g, " "),
   );
-  console.log("    в очереди:", (await r.locator(".row").first().innerText()).replace(/\n/g, " | "));
+  console.log("    в очереди:", (await r.locator("#list .row.q").first().innerText()).replace(/\n/g, " | "));
   await r.click("#music [data-a=next]");
   await tv.waitForTimeout(2500);
   const v = await tv.evaluate(() => {
@@ -189,7 +184,8 @@ try {
   const t = await tv.evaluate(() => document.querySelector("video")!.currentTime);
   check("клип гостя играет и перематывается", !v.paused && !v.error && t > 40);
 
-  await r.click("[data-t=guests]");
+  await r.click("[data-t=more]");
+  await r.click("#toGuests");
   for (const [q, a] of [
     ["Кто печёт пирог?", "Оля"],
     ["Кто спит в эфире?", "Соня"],

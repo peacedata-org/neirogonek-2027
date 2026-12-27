@@ -3,7 +3,7 @@ import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
-import { ADULT, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
+import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, MENU_PAGES, menuPage, PANEL } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type {
@@ -32,6 +32,8 @@ type Saved = State & {
   taste: Taste;
   /** Отложенные свайпом: стоят в самом конце очереди */
   later: string[];
+  /** Поставленные рукой: стоят, где поставили, даже если настроение другое */
+  held: string[];
   /** Для какой части вечера сложена очередь */
   phase: Phase | null;
   game: SavedGame | null;
@@ -57,8 +59,10 @@ type Random = () => number;
 const TWICE = 2500;
 /** Сколько сердечек помнит один вечер */
 const LOVED = 200;
-/** Сколько песен вперёд видно на пульте */
-const SHOWN = 40;
+/** Сколько песен вперёд видно. Заказов больше: пульту показываем их все */
+export const SHOWN = 40;
+/** Столько помним отменённое, если ту же песню следом ещё и смахнули */
+const UNDO = 60_000;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -117,11 +121,15 @@ export class Show {
     saved: Partial<Saved> = {},
     private random: Random = Math.random,
     private quiz: Quiz = () => [],
+    /** Чей заказ: код телефона по песне, пока она стоит в заказах или играет.
+     *  Лежит отдельно от `s`: всё оттуда рассылается гостям, а коды никому не показываем */
+    public owners: Record<string, string> = {},
   ) {
     if (!songs.length) throw new Error("Для эфира нет ни одной песни");
     songs = [...songs, ...(saved.mine ?? [])];
     this.songs = new Map(songs.map((s) => [s.id, s]));
-    this.s = {
+    // Перечислены все поля: незнакомое из файла вечера не берём, иначе его разослали бы гостям
+    const fresh: { [K in keyof Required<Saved>]: Saved[K] } = {
       on: false,
       mode: "studio",
       prev: "clip",
@@ -151,18 +159,22 @@ export class Show {
       mine: [],
       loved: [],
       later: [],
+      held: [],
+      wide: undefined,
       eve: null,
       eveOff: 0,
       zoneFix: null,
       since: 1, // первая перебивка уже после первой песни
       sayn: 0,
-      ...saved,
       again: null,
       panel: null,
       intro: false,
       say: null,
       order: [],
     };
+    const { again, panel, intro, say, order } = fresh;
+    const ours = Object.entries(saved).filter(([key]) => Object.hasOwn(fresh, key));
+    this.s = { ...fresh, ...Object.fromEntries(ours), again, panel, intro, say, order };
     // В сохранённом вечере могли остаться снятая с эфира игра или прежние карточки.
     if (this.s.sel >= tiles.length + 3) this.s.sel = 0;
     const g = this.s.game;
@@ -197,22 +209,32 @@ export class Show {
         random,
       ),
     ];
-    const cur = this.s.order.indexOf(old[this.s.i] ?? "");
-    if (cur >= 0) this.s.i = cur;
-    else Object.assign(this.s, { i: Math.min(this.s.i, this.s.order.length - 1), pos: 0, dur: 0, q: 0 });
+    // Клипы гостей живут сутки. Исчез заказанный: заказов меньше. Исчез тот, что играл: вступает следующий, как после «Дальше»
+    const { i, q, n } = this.s;
+    const left = (from: number, to: number) => old.slice(from, to).filter((id) => known.has(id)).length;
+    const orders = left(i + 1, i + 1 + q);
+    Object.assign(this.s, { i: Math.min(left(0, i), this.s.order.length - 1), q: orders });
+    const gone = old.length > 0 && !known.has(old[i] ?? "");
+    if (gone) Object.assign(this.s, { q: Math.max(0, orders - 1), n: n + 1, pos: 0, dur: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
     const first = old.length ? undefined : this.opening();
     if (first) this.s.order = [first, ...this.s.order.filter((id) => id !== first)];
     // Песни добавились: очередь складываем заново, иначе новые стояли бы в самом конце
     this.tune(kept.length < this.s.order.length);
+    this.turn = this.ordered;
+    this.settle();
+    // Клип исчез, а следом без заказа стояла запрещённая 18+
+    if (gone && !orders && !this.allowed(this.cur.id)) this.jump();
   }
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
   private opening(): string | undefined {
-    const list = FIRST.filter((id) => this.songs.has(id) && this.fits(id));
+    const sounds = (id: string) => !this.songs.get(id)!.quietStart;
+    const list = FIRST.filter((id) => this.songs.has(id) && sounds(id) && this.fits(id));
     if (list.length) return list[Math.floor(this.random() * list.length)];
-    return this.arrange(this.s.order.filter(this.fits))[0];
+    const usual = this.arrange(this.s.order.filter(this.fits));
+    return usual.find(sounds) ?? usual[0];
   }
   private hour = () => (Date.now() / 3_600_000 + this.zone / 60) % 24;
   private arrange(ids: string[], before: string[] = []) {
@@ -224,33 +246,50 @@ export class Show {
     return [0, 1, 2].flatMap((r) => all.filter((id) => rank(id) === r));
   }
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
+  private allowed = (id: string) => allowed(this.songs.get(id)!, this.s.taste);
+  /** Песня может стоять впереди: подходит по настроению или её поставили рукой. Запрет 18+ и рука не отменяет */
+  private stays = (id: string) => this.allowed(id) && (this.s.held.includes(id) || this.fits(id));
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
    *  Подходящие кончились: берём уже сыгранные. */
   private tune(anew = false) {
     const s = this.s;
-    let k = s.i + 1 + s.q;
+    const k = s.i + 1 + s.q;
+    let soon = 0;
     const phase = phaseAt(this.hour());
     if (phase !== s.phase) {
       // Настало другое время вечера: ближайшие песни гости уже видят, меняем дальше
-      if (!anew && s.phase && byDefault(s.taste)) k += SOON;
+      if (!anew && s.phase && byDefault(s.taste)) soon = SOON;
       anew ||= byDefault(s.taste);
       s.phase = phase;
     }
-    if (!anew && s.order[k] && s.order.slice(k, k + SHOWN).every(this.fits)) return;
+    if (!anew && s.order[k] && s.order.slice(k, k + SHOWN).every(this.stays)) return;
     const now = s.order.slice(s.i, k);
     let head = s.order.slice(0, s.i);
     const tail = s.order.slice(k);
-    let good = tail.filter(this.fits);
+    // Под такое настроение песен нет совсем: играет что угодно, кроме запрещённого
+    const ok = [...tail, ...head].some(this.stays) ? this.stays : this.allowed;
+    let good = tail.filter(ok);
     if (!good.length) {
       anew = true;
-      good = head.filter(this.fits);
-      head = head.filter((id) => !this.fits(id));
+      good = head.filter(ok);
+      head = head.filter((id) => !ok(id));
     }
     if (!good.length) return;
-    if (anew) good = this.arrange(good, now);
-    const rest = tail.filter((id) => !this.fits(id));
-    s.order = [...head, ...now, ...good, ...rest];
+    if (anew) {
+      const stay = good.map((id, n) => n < soon || s.held.includes(id));
+      const others = this.arrange(
+        good.filter((_, n) => !stay[n]),
+        [...now, ...good.slice(0, soon)],
+      );
+      good = good.map((id, n) => (stay[n] ? id : others.shift()!));
+    }
+    s.order = [...head, ...now, ...good, ...tail.filter((id) => !ok(id))];
     s.i = head.length;
+  }
+  /** Гости сменили настроение или перемешали очередь: складываем её заново, поставленных рукой больше нет */
+  private retune() {
+    this.s.held = [];
+    this.tune(true);
   }
   /** Карточки вкусов. Считаем заново, только когда сменились вкусы или песни */
   private cards: { key: string; made: Tuning } | null = null;
@@ -269,6 +308,15 @@ export class Show {
     return this.at(this.s.i);
   }
 
+  /** Что звучит дальше, как это видят на пульте */
+  private get up(): Song[] {
+    const { i, q, order } = this.s;
+    const up = Array.from({ length: Math.min(order.length - 1, Math.max(SHOWN, q)) }, (_, k) => this.at(i + 1 + k));
+    // Дальше неподходящих не показываем: до них очередь не дойдёт
+    const end = up.findIndex((x, k) => k >= Math.max(1, q) && !this.stays(x.id));
+    return end > 0 ? up.slice(0, end) : up;
+  }
+
   view(): Omit<View, "remotes" | "tvs" | "home" | "voice" | "thinking" | "facts" | "opener"> {
     const {
       prev: _p,
@@ -279,12 +327,13 @@ export class Show {
       taste: _t,
       phase: _h,
       later: _l,
+      held: _d,
       eveOff: _e,
       zoneFix: _z,
       game,
       story,
-      i,
-      order,
+      i: _i,
+      order: _r,
       shift,
       hist,
       ...state
@@ -302,10 +351,7 @@ export class Show {
         moved: shift[clip] ?? 0,
       };
     };
-    const up = Array.from({ length: Math.min(order.length - 1, SHOWN) }, (_, k) => this.at(i + 1 + k));
-    // Дальше неподходящих не показываем: до них очередь не дойдёт
-    const end = up.findIndex((x, k) => k >= Math.max(1, this.s.q) && !fits(x, this.s.taste));
-    if (end > 0) up.length = end;
+    const { up } = this;
     return {
       type: "state",
       ...state,
@@ -336,7 +382,7 @@ export class Show {
     Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
   }
 
-  private jump(d: number, ended = false) {
+  private jump(back = false, ended = false) {
     const s = this.s;
     // Пролистанное в историю не пишем
     if (ended || s.pos >= 20) {
@@ -344,12 +390,39 @@ export class Show {
       s.hist = [...s.hist, [this.cur.id, hhmm(this.zone)] as [string, string]].slice(-200);
     }
     // Песня доиграла под голос ведущего: он договаривает уже поверх новой
-    if (s.intro && !ended) this.quiet();
-    s.i = (s.i + d + s.order.length) % s.order.length;
-    s.q = d > 0 ? Math.max(0, s.q - 1) : 0;
-    if (d > 0) this.tune();
+    // В приветствии названа первая песня: переключили её — объявление тоже снимаем
+    if ((s.intro && !ended) || (s.say && s.say === entrance(this.cur))) this.quiet();
+    if (back) this.stepBack();
+    else {
+      s.i = (s.i + 1) % s.order.length;
+      s.q = Math.max(0, s.q - 1);
+      this.tune();
+    }
     this.wake(this.cur.id);
+    this.away.delete(this.cur.id);
+    this.settle();
     Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
+  }
+
+  /** «Назад»: прерванная песня пойдёт следующей. Есть заказы: она встаёт перед ними, а сами они остаются как были */
+  private stepBack() {
+    const s = this.s;
+    const { id } = this.cur;
+    // Перед первой песней стоит последняя. Запрещённые 18+ пропускаем
+    const before = Array.from({ length: s.order.length - 1 - s.q }, (_, k) => this.at(s.i - 1 - k).id);
+    const last = before.find(this.allowed);
+    // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
+    if (!last) return;
+    // Прерванная 18+ при запрете была заказом, им и остаётся
+    if (s.q || !this.allowed(id)) {
+      this.remember(id);
+      this.turn = [id, ...this.turn.filter((x) => x !== id)];
+      s.q++;
+    } else this.hold(id);
+    // Заказы идут сразу за текущей, поэтому не мы к прошлой, а она к нам
+    const order = s.order.filter((x) => x !== last);
+    s.i = order.indexOf(id);
+    s.order = order.toSpliced(s.i, 0, last);
   }
 
   /** Ставит песню на место `to` после текущей и возвращает её прежнее расстояние от текущей. */
@@ -368,24 +441,26 @@ export class Show {
     return [...this.songs.values()].find((s) => s.clip === clip);
   }
 
-  /** Клип по ссылке: встаёт в конец заказов. */
-  addSong(song: Song) {
+  /** Клип по ссылке: встаёт в конец заказов. who: чей телефон его прислал */
+  addSong(song: Song, who?: string) {
     const s = this.s;
     if (!this.songs.has(song.id)) {
       this.songs.set(song.id, song);
       s.mine = [...s.mine, song];
       s.order.push(song.id);
     }
-    this.do({ a: "add", x: song.id });
+    this.do({ a: "add", x: song.id }, who);
   }
 
   /** Песню снова ждут: она больше не отложена */
   private wake(id: string) {
     const { s } = this;
-    if (s.later.includes(id)) s.later = s.later.filter((k) => k !== id);
+    if (!s.later.includes(id)) return;
+    s.later = s.later.filter((k) => k !== id);
+    this.away.delete(id);
   }
-  /** Откуда свайпом унесли песню: пригодится для «Вернуть» */
-  private away = new Map<string, { far: number; ordered: boolean; loved: boolean }>();
+  /** Песни, которые унесли свайпом, и отменённые заказы: пригодится для «Вернуть» */
+  private away = new Map<string, { far: number; ordered: boolean; loved: boolean; owner?: string; at: number }>();
 
   /** Сердечко: песня встаёт сразу за заказами и прежними любимыми. Место уже сыгранной не меняем */
   private love(id: string) {
@@ -403,11 +478,72 @@ export class Show {
 
   /** Где песня стояла до заказа: отменят, и она туда вернётся. Сыгранной место в самом конце */
   private place = new Map<string, number>();
+  private remember(id: string) {
+    const at = this.s.order.indexOf(id);
+    this.place.set(id, at > this.s.i ? at : Infinity);
+  }
 
   private queued(id: string) {
     const far = this.s.order.indexOf(id) - this.s.i;
     return far > 0 && far <= this.s.q;
   }
+  private get ordered() {
+    const { order, i, q } = this.s;
+    return order.slice(i + 1, i + 1 + q);
+  }
+  /** Заказы в том порядке, в каком их делали, вместе с отменёнными. Очередь идёт в нём же, поэтому по нему видно,
+   *  куда вернуть отменённый, даже если песни за это время сменились */
+  private turn: string[];
+  private order(id: string, to: number, who?: string) {
+    this.s.q++;
+    this.move(id, to);
+    if (who) this.owners[id] = who;
+  }
+  /** Песню перетащили и поставили сразу после `after`. Среди заказов она заказ, ниже них играет сама по себе */
+  private put(id: string, after: string, who?: string) {
+    const s = this.s;
+    const seen = [this.cur, ...this.up].map((x) => x.id);
+    if (id === after || !seen.includes(after) || !(seen.includes(id) || s.later.includes(id))) return false;
+    // Очередь идёт по кругу: после последней песни снова сыгранные
+    const { length } = s.order;
+    const [from, far] = [id, after].map((x) => (s.order.indexOf(x) - s.i + length) % length) as [number, number];
+    const to = from < far ? far : far + 1;
+    if (to === from) return false;
+    const was = this.queued(id);
+    const q = s.q - (was ? 1 : 0);
+    // Заказ остаётся им и в конце заказов, а новая песня становится заказом, только если встала перед каким-нибудь
+    const ordered = to <= (was ? q + 1 : q);
+    if (!ordered && !this.allowed(id)) return false;
+    // Ставят за сыгранной: всё до неё снова впереди
+    const k = s.order.indexOf(after) + 1;
+    if (k <= s.i) Object.assign(s, { order: [...s.order.slice(k), ...s.order.slice(0, k)], i: s.i - k });
+    this.wake(id);
+    this.away.delete(id);
+    if (!was) this.remember(id);
+    this.turn = this.turn.filter((x) => x !== id);
+    this.move(id, to);
+    s.q = q + (ordered ? 1 : 0);
+    if (ordered) {
+      this.turn.splice(to > 1 ? this.turn.indexOf(this.at(s.i + to - 1).id) + 1 : 0, 0, id);
+      if (!was && who) this.owners[id] = who;
+    } else this.place.delete(id);
+    this.hold(id);
+    this.settle();
+    return true;
+  }
+  private hold(id: string) {
+    this.s.held = [...this.s.held.filter((x) => x !== id), id];
+  }
+  /** Сыгранные и отменённые заказы уже ничьи. Тот, что играет, пока чей-то: «Назад» вернёт его в очередь.
+   *  Сыгранные, убранные и исчезнувшие рукой больше не поставлены */
+  private settle() {
+    const { owners } = this;
+    this.s.held = this.s.held.filter((id) => id !== this.cur.id && !this.away.has(id) && this.songs.has(id));
+    const live = [this.cur.id, ...this.ordered];
+    this.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
+  }
+  /** Песни очереди, которые заказал этот телефон */
+  ordersOf = (who: string) => this.ordered.filter((id) => this.owners[id] === who);
 
   /** Начинает игру или возвращается в недоигранную. */
   private play(name: SavedGame["name"]): boolean {
@@ -644,8 +780,8 @@ export class Show {
     return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
   }
 
-  /** Одна команда пульта. true, если что-то поменялось. */
-  do({ a, x }: Command): boolean {
+  /** Одна команда пульта. true, если что-то поменялось. who: код телефона, с которого она пришла */
+  do({ a, x, after }: Command, who?: string): boolean {
     const s = this.s;
     const other = typeof x === "string" && this.songs.has(x) && x !== this.cur.id ? x : null;
     switch (a) {
@@ -774,10 +910,10 @@ export class Show {
       case "next":
         // Новая песня уже играет под голосом: пропускаем только разговор
         if (s.intro && s.since >= 0) this.quiet();
-        else this.jump(1);
+        else this.jump();
         return true;
       case "prev":
-        this.jump(-1);
+        this.jump(true);
         return true;
       case "seek":
         if (typeof x !== "number" || !Number.isFinite(x) || !s.dur) return false;
@@ -793,15 +929,18 @@ export class Show {
       case "add":
         if (!other || this.queued(other)) return false;
         this.wake(other);
-        this.place.set(other, s.order.indexOf(other) > s.i ? s.order.indexOf(other) : Infinity);
-        s.q++;
-        this.move(other, s.q);
+        this.away.delete(other);
+        this.remember(other);
+        this.turn = [...this.turn.filter((id) => id !== other), other];
+        this.order(other, s.q + 1, who);
         return true;
+      case "place":
+        return !!other && typeof after === "string" && this.put(other, after, who);
       case "playNow":
         if (!other) return false;
         if (!this.queued(other)) s.q++;
         this.move(other, 1);
-        this.jump(1);
+        this.jump();
         return true;
       case "love":
         return typeof x === "string" && this.songs.has(x) && this.love(x);
@@ -810,38 +949,51 @@ export class Show {
         const far = other ? s.order.indexOf(other) - s.i : 0;
         if (!other || far < 1) return false;
         const ordered = this.queued(other);
-        this.away.set(other, { far, ordered, loved: s.loved.includes(other) });
+        const now = Date.now();
+        // Только что отменили или уже смахнули с другого телефона: вернуть надо то, что было до этого
+        const was = this.away.get(other);
+        const old = was && now - was.at < UNDO ? was : { far, ordered, loved: false, owner: this.owners[other] };
+        this.away.set(other, { ...old, loved: old.loved || s.loved.includes(other), at: now });
         if (ordered) s.q--;
         s.loved = s.loved.filter((id) => id !== other);
         s.later = [...s.later.filter((id) => id !== other), other];
         this.move(other, s.order.length);
+        this.settle();
         this.tune();
         return true;
       }
       case "recall": {
-        const was = other && s.later.includes(other) ? this.away.get(other) : undefined;
-        if (!other || !was) return false;
+        const was = other ? this.away.get(other) : undefined;
+        if (!other || !was || (!was.ordered && !this.allowed(other))) return false;
         this.away.delete(other);
         this.wake(other);
         if (was.loved) s.loved = [...s.loved, other];
-        const to = was.ordered ? Math.min(was.far, s.q + 1) : Math.max(was.far, s.q + 1);
-        if (was.ordered) s.q++;
-        this.move(other, to);
+        if (was.ordered) {
+          const before = this.turn.slice(0, this.turn.indexOf(other)).filter((id) => this.queued(id));
+          if (!this.place.has(other)) this.remember(other);
+          this.order(other, before.length + 1, was.owner);
+        } else {
+          this.move(other, Math.max(was.far, s.q + 1));
+          this.hold(other);
+          this.tune(); // настроение могли сменить: за неподходящими её не видно
+        }
         return true;
       }
       case "drop":
         if (!other || !this.queued(other)) return false;
+        this.away.set(other, { far: 0, ordered: true, loved: false, owner: this.owners[other], at: Date.now() });
         s.q--;
         // Отменили, значит скоро не ждут, даже если песня и без заказа была бы следующей
         this.move(other, Math.max(s.q + 10, (this.place.get(other) ?? 0) - s.i));
         this.place.delete(other);
+        this.settle();
         this.tune();
         return true;
       case "shuffle": {
         // Заказанное и уже сыгранное остаётся на местах
         const k = s.i + 1 + s.q;
         s.order = [...s.order.slice(0, k), ...this.arrange(s.order.slice(k))];
-        this.tune(true);
+        this.retune();
         return true;
       }
       case "want": {
@@ -851,14 +1003,14 @@ export class Show {
         if (x === "clear") s.taste = {};
         else if (key === ADULT) {
           s.taste = { ...s.taste, [key]: s.taste[key] ? 0 : 1 };
-          this.tune(true);
+          this.retune();
           // Выключили, пока такая песня звучит: сразу переходим к следующей
-          if (!this.fits(this.cur.id)) this.jump(1);
+          if (!this.allowed(this.cur.id)) this.jump();
           return true;
         } else if (want === undefined || !this.tuning.pills.some((p) => p.key === key)) return false;
         else if (want) s.taste = { ...s.taste, [key]: want };
         else delete s.taste[key];
-        this.tune(true);
+        this.retune();
         return true;
       }
       case "eve": {
@@ -884,7 +1036,7 @@ export class Show {
     if (r.n !== this.s.n) return false;
     if (r.ended) {
       const talk = line && !r.broken && !r.alone && this.between;
-      this.jump(1, !r.broken);
+      this.jump(false, !r.broken);
       if (talk) {
         this.say(line, true);
         this.s.since = 0;

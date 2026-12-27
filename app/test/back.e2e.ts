@@ -84,10 +84,24 @@ try {
   await pult.locator("#tune").tap();
   same("закрывает выбор настроения", await press(pult), "/remote music");
   check("и показывает «Музыку» целиком", await pult.locator("#tune").isVisible());
+  await pult.locator("#find").tap();
+  await pult.locator("#find").fill("абба");
+  same("закрывает поиск", await press(pult), "/remote music");
+  check(
+    "и поле снова на месте, пустое",
+    (await pult.locator("#tune").isVisible()) && (await pult.locator("#find").inputValue()) === "",
+  );
   same("второй раз подряд, без касаний, уже на «Пульт»", await press(pult), "/remote screen");
   await tab("more");
   await pult.locator("#teach").tap();
   same("из роликов туда, откуда их открыли", await press(pult), "/remote more");
+  await pult.locator("#toGuests").tap();
+  const lit = pult.locator(".dock [aria-selected=true]");
+  check("в «Гостях» горит «Ещё»", (await lit.getAttribute("data-t")) === "more");
+  same("из «Гостей» тоже в «Ещё»", await press(pult), "/remote more");
+  await pult.locator("#toGuests").tap();
+  await tab("more");
+  check("нажатие на «Ещё» закрывает «Гостей»", await pult.locator("#toGuests").isVisible());
   await tab("music");
   await pult.evaluate(() => {
     document.querySelector<HTMLElement>("#forget")!.hidden = false;
@@ -120,7 +134,9 @@ try {
   const solo = await phone("/m");
   await solo.locator("#begin:not([disabled])").tap();
   await solo.locator("#screen").waitFor();
-  await solo.locator(".dock [data-t=guests]").tap();
+  await solo.locator(".dock [data-t=more]").tap();
+  await solo.locator("#toGuests").tap();
+  same("эфир на телефоне: из «Гостей» в «Ещё»", await press(solo), "/m more");
   same("эфир на телефоне: с вкладки на «Пульт»", await press(solo), "/m screen");
   same("и просит нажать ещё раз", await press(solo), "/m screen ещё раз?");
   await solo.screenshot({ path: `${process.argv[2] ?? tmpdir()}/back-solo.png` });

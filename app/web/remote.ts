@@ -1,11 +1,11 @@
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
-import type { Asked, Brief, Entry, Fact, Help, Own, PartName, Tuning, View } from "../shared.ts";
+import type { Brief, Entry, Fact, Help, Listed, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
-import { holdBack } from "./back.ts";
+import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
-import { $, all, HEART, icon, playFace } from "./dom.ts";
+import { $, all, icon, playFace } from "./dom.ts";
 import { visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN } from "./legend.ts";
@@ -15,6 +15,8 @@ import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
 import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
 import { moodArt, MOODS } from "./moods.ts";
+import { button, mountMusic } from "./music.ts";
+import { word } from "./plural.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
@@ -26,10 +28,7 @@ import { local, setZone } from "./zone.ts";
 
 visit();
 
-type Tab = "up" | "all" | "hist";
 let S: View | null = null;
-let songs = new Map<string, Brief>();
-let tab: Tab = "up";
 
 // Код комнаты из QR запоминаем, чтобы пульт открывался и без него
 /** Эфир, который идёт на лендинге. Пульт у него тот же, только свой домашний вечер телефон из-за него не забывает */
@@ -42,6 +41,7 @@ const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
 const hurry = solo && given === "play";
 if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
+if (solo) keepPath();
 let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
 const coming = solo ? lazy(() => import("./phone.ts"), true) : null;
@@ -122,11 +122,11 @@ function act(a: string, x?: string | number) {
   const lesson =
     !!tour.length &&
     !legend &&
-    (((a === "add" || a === "playNow") && aim?.matches("#list .row button")) ||
-      (a === "right" && aim?.matches(".pad [data-a=right]")));
+    ((a === "add" && aim?.matches("#list .row button")) || (a === "right" && aim?.matches(".pad [data-a=right]")));
   if (!post({ do: { a, x, lesson: lesson || undefined } })) lost();
 }
 
+const music = mountMusic({ act, post: (m) => post(m), lost });
 for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);
 /** Идёт клип: пульт работает как у плеера */
 const player = () => !!S && S.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
@@ -227,12 +227,15 @@ for (const b of all("#who button")) {
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
 const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
 function open(page: string) {
+  const again = page === "music" && !$("music").hidden;
+  if (!$("music").hidden) music.close();
   for (const p of PAGES) $(p).hidden = p !== page;
-  // У СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
+  // У гостей, СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
   if (document.querySelector(`[data-t=${page}]`))
     for (const b of all("[data-t]")) b.setAttribute("aria-selected", String(b.dataset.t === page)); // ariaSelected знают не все
   if (page === "screen") invite("");
-  scrollTo(0, 0);
+  if (page === "music" && !again) music.open();
+  else scrollTo(0, 0);
 }
 /** Игру начал кто-то другой, а здесь заняты: вкладку не меняем, а зовём полоской и точкой у «Пульта» */
 const call = document.createElement("button");
@@ -252,20 +255,15 @@ function invite(text: string) {
 }
 for (const b of all("[data-t]"))
   b.onclick = () => {
+    leaveTip(); // карточка занимает место: убираем до того, как список вернётся на своё
     open(b.dataset.t!);
     tipFor(b.dataset.t!);
   };
 const OPEN: Record<string, () => void> = {
-  find() {
-    open("music");
-    document.querySelector<HTMLElement>("[data-l=all]")!.click();
-    $("find").scrollIntoView({ block: "center" });
-    $("find").focus();
-  },
-  link() {
-    open("music");
-    $("link").scrollIntoView({ block: "center" });
-    $("link").querySelector("input")!.focus();
+  guests() {
+    leaveTip();
+    open("guests");
+    tipFor("guests");
   },
   toast() {
     open("host");
@@ -277,15 +275,6 @@ $("start").onclick = () => {
   if (!S?.on) act("ok");
   open("screen");
 };
-for (const b of all("[data-l]"))
-  b.onclick = () => {
-    tab = b.dataset.l as Tab;
-    for (const x of all("[data-l]")) x.ariaSelected = String(x === b);
-    $("find").hidden = tab !== "all";
-    $("mix").hidden = tab !== "up";
-    drawList();
-  };
-
 // Разговор с Аркадием
 
 function ask(text: string) {
@@ -408,7 +397,13 @@ function drawTuning(t?: Tuning) {
   const chosen = list.filter((p) => p.want > 0).map((p) => p.name);
   const songs = t.fit ? `Песен: ${t.fit}` : "Таких песен нет, играем всё подряд";
   const few = t.fit > 0 && t.fit < 15 ? ", будут повторяться" : "";
-  $("tune").querySelector("small")!.textContent = `${chosen.join(", ") || "Всего понемногу"}. ${songs}`;
+  $("tune").querySelector("small")!.textContent =
+    t.fit || !chosen.length ? `Подбираем сами: ${chosen.join(", ").toLowerCase() || "всего понемногу"}` : songs;
+  const pics = list.filter((p) => p.want > 0).map((p) => p.key);
+  const art = (pics.length ? pics : ["настр:новогоднее", "настр:танцы"]).slice(0, 2);
+  const box = document.querySelector<HTMLElement>("#tune .pics")!;
+  if (box.dataset.key !== art.join()) box.innerHTML = art.map(moodArt).join("");
+  box.dataset.key = art.join();
   $("tuned").lastElementChild!.textContent = songs + few;
 }
 for (const b of all("#lang button"))
@@ -431,16 +426,8 @@ $("tuned").onclick = () => {
 $("adult").onclick = () => act("want", "+возраст:18");
 $("wipe").onclick = () => act("want", "clear");
 
-// Свои песни и вопросы
+// Свои вопросы
 
-$<HTMLFormElement>("link").onsubmit = (e) => {
-  e.preventDefault();
-  const field = $("link").querySelector("input")!;
-  if (!field.value.trim()) return;
-  if (!post({ link: field.value })) return lost();
-  field.value = "";
-  field.blur();
-};
 $<HTMLFormElement>("own").onsubmit = (e) => {
   e.preventDefault();
   const [text, answer] = [...$("own").querySelectorAll("input")] as [HTMLInputElement, HTMLInputElement];
@@ -471,18 +458,12 @@ function line(title: string, note: string, onDrop?: () => void) {
 const drop = (id: string) => () => {
   if (!post({ drop: id })) lost();
 };
-function drawOwn(own: Own[], asked: Asked[]) {
+function drawOwn(own: Own[]) {
   $("ownTip").textContent = own.length
     ? "Аркадий зачитает их вперемешку. Ответы на пультах не видны"
     : "Придумайте вопросы о своей компании, Аркадий проведёт по ним игру";
   $("owns").replaceChildren(...own.map((q) => line(q.text, "", drop(q.id))));
   $("ownGo").hidden = !own.length;
-  $("asked").replaceChildren(
-    ...asked
-      .filter((x) => x.state !== "ready")
-      .map((x) => (x.state === "wait" ? line(x.title, x.note ?? "") : line(x.title, x.note ?? "", drop(x.id)))),
-  );
-  for (const x of asked) if (x.state === "ready") songs.set(x.id, x);
 }
 
 // Передачи: каждая часть рисует себя сама
@@ -509,7 +490,7 @@ const part = (name: PartName, mount: typeof mountNews) => {
 const parts: Record<Exclude<PartName, "guide">, (view: unknown) => void> = {
   news: part("news", mountNews),
   party: part("party", mountParty),
-  moment: part("moment", (root, send) => mountMoment(root, send, { songs: () => songs, act })),
+  moment: part("moment", (root, send) => mountMoment(root, send, { songs: () => music.songs, act })),
 };
 
 // Перемотка
@@ -534,7 +515,7 @@ function drawTrip(t: number) {
   const at = way.getPointAtLength(gone);
   $("sled").style.transform = `translate(${at.x}px,${at.y}px)`;
   way.style.strokeDashoffset = String(far - gone);
-  const [where, eta] = !S.on
+  const [where, eta = ""] = !S.on
     ? ["Сани поданы", "Ждём вас"]
     : S.mode === "tv"
       ? ["Вышли посмотреть ТВ", "Двигатель греется"]
@@ -544,13 +525,15 @@ function drawTrip(t: number) {
           ? ["Водитель рассказывает", "Слушаем"]
           : S.paused
             ? ["Стоим у ёлки", "Пауза"]
-            : left < 25
-              ? ["Почти приехали", `${Math.ceil(left)} с`]
-              : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
+            : !S.dur
+              ? ["Тронулись", "Поехали"] // клип ещё открывается, длину скажет телевизор
+              : left < 25
+                ? ["Почти приехали", `${Math.ceil(left)} с`]
+                : [t < 25 ? "Тронулись" : "Мчим с песней", `Ещё ${clock(left)}`];
   // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
   $("where").textContent = S.song.title;
   $("song").textContent = S.song.artist ? `${S.song.artist}. ${where}` : where!;
-  $("eta").textContent = eta!;
+  $("eta").textContent = eta;
 }
 function drawTime() {
   if (!S) return;
@@ -609,162 +592,6 @@ vol.onchange = () => {
   act("vol", Number(vol.value));
 };
 
-// Списки песен
-
-const TIPS: Record<Tab, string> = {
-  up: "Сердечко: сыграет пораньше. Смахните песню вбок, и она уйдёт в конец очереди",
-  all: "Песня: в очередь, ещё раз: отменить. Сердечко: пораньше. Стрелка: включить сейчас",
-  hist: "Песня: в очередь, ещё раз: отменить. Сердечко: любимая. Стрелка: включить сейчас",
-};
-const plain = (t: string) => t.toLowerCase().replaceAll("ё", "е");
-function listed(p: View): { song: Brief; time?: string }[] {
-  const get = (id: string, time?: string) => {
-    const song = songs.get(id);
-    return song ? [{ song, time }] : [];
-  };
-  // Сверху то, что играет: видно, куда уходит очередь
-  if (tab === "up") return [p.song.id, ...p.up].flatMap((id) => get(id));
-  if (tab === "hist") return p.hist.flatMap(([id, time]) => get(id, time));
-  const words = plain($<HTMLInputElement>("find").value).split(/\s+/);
-  return [...songs.values()]
-    .filter((s) => words.every((w) => plain(name(s)).includes(w)))
-    .sort((a, b) => name(a).localeCompare(name(b), "ru"))
-    .map((song) => ({ song }));
-}
-function button(label: string, onclick: () => void) {
-  const b = document.createElement("button");
-  b.ariaLabel = label;
-  b.onclick = onclick;
-  return b;
-}
-/** Песня доиграла: очередь едет вверх, а не подменяется на глазах */
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-let drawn: Tab | "" = "";
-function slide(change: () => void) {
-  const same = drawn === tab;
-  drawn = tab;
-  const rows = () => [...$("list").children] as HTMLElement[];
-  const was = new Map(rows().map((e) => [e.dataset.id, e.offsetTop]));
-  change();
-  if (!same || calm.matches || tab !== "up" || !was.size || !$("list").offsetParent) return;
-  for (const e of rows()) {
-    const from = was.get(e.dataset.id);
-    const way = from === undefined ? 0 : from - e.offsetTop;
-    if (from !== undefined && !way) continue;
-    const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${way}px)` };
-    e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
-  }
-}
-/** Дважды подряд по песне это нетерпение, а не отмена заказа */
-let tapped = { id: "", at: 0 };
-/** Песню тянут пальцем: список под ним не перерисовываем */
-let held: HTMLElement | null = null;
-function drawList() {
-  if (!S || held) return;
-  const p = S;
-  const queue = p.up.slice(0, p.q);
-  const list = listed(p);
-  const empty = tab === "hist" ? "Здесь появятся сыгранные песни" : "Ничего не нашлось";
-  $("tip").textContent = list.length ? TIPS[tab] : empty;
-  const rows = list.map(({ song, time }) => {
-    const k = queue.indexOf(song.id);
-    const on = p.song.id === song.id && tab !== "hist";
-    const row = document.createElement("div");
-    row.dataset.id = song.id;
-    row.className = `row${on ? " on" : k >= 0 ? " q" : ""}`;
-    const main = button(`${k >= 0 ? "Отменить заказ" : "Поставить в очередь"}: ${song.title}`, () => {
-      if (on || (tapped.id === song.id && Date.now() - tapped.at < 600)) return;
-      tapped = { id: song.id, at: Date.now() };
-      act(k >= 0 ? "drop" : "add", song.id);
-    });
-    const title = document.createElement("b");
-    const note = document.createElement("small");
-    title.textContent = song.title;
-    const prefix = k >= 0 ? `Заказ ${k + 1}. ` : time ? `${time}. ` : "";
-    note.textContent = on ? (noTv ? "Ждёт телевизор" : "Сейчас играет") : prefix + song.artist;
-    main.append(title, note);
-    const loved = p.loved.includes(song.id);
-    const like = button(`${loved ? "Убрать сердечко" : "Поставить пораньше"}: ${song.title}`, () =>
-      act("love", song.id),
-    );
-    like.className = "heart";
-    like.ariaPressed = String(loved);
-    like.innerHTML = icon(HEART);
-    row.append(main, like);
-    if (on) return row;
-    const drop = k >= 0 && tab === "up";
-    const side = drop
-      ? button(`Убрать из очереди: ${song.title}`, () => act("drop", song.id))
-      : button(`Включить сейчас: ${song.title}`, () => act("playNow", song.id));
-    side.innerHTML = icon(drop ? "M6 6l12 12M18 6L6 18" : "M8 5v14l11-7z");
-    row.append(side);
-    return row;
-  });
-  slide(() => $("list").replaceChildren(...rows));
-}
-$("find").oninput = drawList;
-
-/** Свайп по песне в «Маршруте» уносит её в самый конец очереди */
-const FAR = 90;
-let grip: { row: HTMLElement; id: number; x: number; y: number } | null = null;
-let swiped = 0;
-const list = $("list");
-const pull = (row: HTMLElement, by: number) => {
-  row.style.transform = by ? `translateX(${by}px)` : "";
-  row.classList.toggle("far", Math.abs(by) > FAR);
-};
-function release(gone: boolean) {
-  const row = held;
-  grip = null;
-  held = null;
-  if (!row) return;
-  swiped = Date.now();
-  const by = new DOMMatrix(getComputedStyle(row).transform).m41;
-  const to = gone && Math.abs(by) > FAR ? Math.sign(by) * innerWidth : 0;
-  const { id = "" } = row.dataset;
-  pull(row, 0);
-  const move = row.animate([{ transform: `translateX(${by}px)` }, { transform: `translateX(${to}px)` }], {
-    duration: calm.matches ? 0 : 180,
-    easing: "ease-out",
-    fill: to ? "forwards" : "none",
-  });
-  if (!to) return drawList();
-  act("later", id);
-  $("undo").dataset.id = id;
-  $("undo").firstElementChild!.textContent = `«${songs.get(id)?.title}» теперь в конце очереди`;
-  $("undo").hidden = false;
-  clearTimeout(undoing);
-  undoing = setTimeout(() => ($("undo").hidden = true), 6000);
-  // Связь пропала, и песня осталась на месте: возвращаем строку
-  setTimeout(() => move.cancel(), 1500);
-}
-let undoing: ReturnType<typeof setTimeout> | undefined;
-$("undo").lastElementChild!.addEventListener("click", () => {
-  $("undo").hidden = true;
-  act("recall", $("undo").dataset.id);
-});
-list.addEventListener("pointerdown", (e) => {
-  const row = (e.target as Element).closest<HTMLElement>(".row");
-  if (tab === "up" && row && !row.classList.contains("on") && e.isPrimary && !e.button)
-    grip = { row, id: e.pointerId, x: e.clientX, y: e.clientY };
-});
-window.addEventListener("pointermove", (e) => {
-  if (!grip || e.pointerId !== grip.id) return;
-  const by = e.clientX - grip.x;
-  if (!held) {
-    const down = Math.abs(e.clientY - grip.y);
-    if (down > 12 && down > Math.abs(by)) grip = null;
-    if (!grip || Math.abs(by) < 12) return;
-    held = grip.row;
-    list.setPointerCapture(e.pointerId);
-  }
-  pull(held, by);
-});
-window.addEventListener("pointerup", (e) => e.pointerId === grip?.id && release(true));
-window.addEventListener("pointercancel", (e) => e.pointerId === grip?.id && release(false));
-// Палец отпустили на кнопке: это был свайп, а не нажатие
-list.addEventListener("click", (e) => Date.now() - swiped < 350 && (e.stopPropagation(), e.preventDefault()), true);
-
 // Состояние эфира
 
 const press = (selector: string, on: boolean) => all(selector).forEach((b) => (b.ariaPressed = String(on)));
@@ -786,11 +613,6 @@ function status(p: View) {
   if (p.intro) return "Аркадий объявляет";
   return p.paused ? "Пауза" : "Сейчас играет";
 }
-const word = (n: number, one: string, few: string, many: string) => {
-  const t = n % 100;
-  if (t > 10 && t < 15) return many;
-  return n % 10 === 1 ? one : n % 10 > 1 && n % 10 < 5 ? few : many;
-};
 let fresh: ReturnType<typeof setTimeout> | undefined;
 /** Плитки те же, что в меню телевизора. Нажали, и передача пошла: стрелки не нужны */
 function channel(root: string, k: number) {
@@ -873,7 +695,6 @@ function toButtons(p: View, old: View | null) {
   const title = p.mode === "story" ? p.story?.title : (TILES.find((x) => x.game === now)?.name ?? "Вопросы о своих");
   invite(`Началось: ${title}`);
 }
-let listKey = "";
 /** Лендинг уже знает, что эфир начался */
 let aired = false;
 function show(p: View) {
@@ -922,22 +743,23 @@ function show(p: View) {
   for (const b of all("[data-a=sms]")) b.ariaPressed = String(p.sms);
   $("smsOn").lastElementChild!.textContent = p.sms ? "Вкл" : "Выкл";
   const { moved, words } = p.song;
-  const [value, hint] = $("moved").querySelector("p")!.children as unknown as [HTMLElement, HTMLElement];
-  value.textContent = `${moved > 0 ? "+" : moved < 0 ? "−" : ""}${String(Math.abs(moved)).replace(".", ",")} с`;
-  hint.textContent = !words
-    ? "У этой песни слов нет"
-    : moved > 0
-      ? "Слова позже"
-      : moved < 0
-        ? "Слова раньше"
-        : "Слова вовремя?";
+  const shift = `${String(Math.abs(moved)).replace(".", ",")}\u00a0с`;
+  $("words").querySelector("small")!.textContent = !p.kar
+    ? "выключены"
+    : !words
+      ? "у этой песни нет"
+      : moved
+        ? `сдвиг ${shift}`
+        : "включены";
+  // Двигать нечего, пока слов не видно
+  $("moved").hidden = !p.kar || !words;
+  $("moved").querySelector("p")!.textContent = !moved ? "Вовремя?" : `${shift} ${moved > 0 ? "позже" : "раньше"}`;
   press("[data-a=qr]", p.qr);
   $("size").hidden = p.full === undefined;
   $("size")
     .querySelector("path")!
     .setAttribute("d", p.full ? SHRINK : GROW);
   $("size").querySelector("span")!.textContent = p.full ? "Свернуть" : "Весь экран";
-  press("#talks", p.talks);
   press("#hush", !p.talks);
   for (const b of all("[data-go]")) b.ariaPressed = String(p.on && b.dataset.go === p.mode);
   for (const b of all("[data-a=play]")) {
@@ -1014,15 +836,11 @@ function show(p: View) {
   $("reply").textContent = p.thinking ? "Аркадий думает…" : hush || (p.say ?? quietly(p));
   drawFacts(p.facts ?? []);
   drawTuning(p.tuning);
-  drawOwn(p.own ?? [], p.asked ?? []);
+  drawOwn(p.own ?? []);
   for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k](p.parts?.[k]);
   for (const b of all("#ask button:not(#whisper)")) (b as HTMLButtonElement).disabled = p.thinking;
   for (const b of all("[data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
-  const key = (v: View) => [v.song.id, v.q, v.up, v.loved, v.hist.length, v.asked?.length, noTv].join();
-  if (key(p) !== listKey) {
-    listKey = key(p);
-    drawList();
-  }
+  music.show(p, noTv);
   phone?.show(p, old);
   // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия
   if (!old && stored("moved", "sessionStorage")) {
@@ -1049,6 +867,12 @@ function tipFor(page: string) {
   const fits = NOTES[page] && !tour.length && !legend && S?.on && !(solo && page === "screen");
   tip = fits && !shownTips.has(page) && !stored(key) ? page : "";
   if (tip && !save(key, "1")) shownTips.add(page);
+  lesson();
+}
+/** Подсказка прошлой вкладки уходит вместе с ней */
+function leaveTip() {
+  if (!tip) return;
+  tip = "";
   lesson();
 }
 function startTour(list = TOUR, whole = true) {
@@ -1292,12 +1116,14 @@ function closeTop() {
     $("tuned").click();
     return true;
   }
-  // Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
+  if (page === "music" && music.leave()) return true;
+  // Гости, Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
   const tab = document.querySelector<HTMLElement>(".dock [aria-selected=true]")!.dataset.t!;
   if (page === tab && (page === "screen" || (page === "home" && !S?.on))) return false;
   const to = page !== tab ? tab : S?.on ? "screen" : "home";
+  leaveTip();
   open(to);
-  tipFor(to); // подсказка прошлой вкладки уходит вместе с ней
+  tipFor(to);
   return true;
 }
 // На лендинге «Назад» принадлежит самому лендингу
@@ -1352,7 +1178,7 @@ async function start() {
     lost();
     return setTimeout(start, 2000);
   }
-  songs = new Map(((await r.json()) as Brief[]).map((s) => [s.id, s]));
+  music.load((await r.json()) as Listed[]);
   if (coming && !phone)
     phone = await (
       await coming

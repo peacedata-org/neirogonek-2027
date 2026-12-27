@@ -10,7 +10,16 @@ import { hold, holder, ports } from "./hold.ts";
  *  падать, а раньше на 6–8 у Chrome отказывал звук. Берём с запасом: рядом живой эфир и другие агенты */
 const BROWSERS = 5;
 /** Кто открывает не один браузер, а несколько */
-const MANY: Record<string, number> = { moment: 3, e2e: 2, opener: 2, party: 2, subs: 2, vitrina: 2 };
+const MANY: Record<string, number> = {
+  moment: 3,
+  e2e: 2,
+  mobile: 2,
+  music: 2,
+  opener: 2,
+  party: 2,
+  subs: 2,
+  vitrina: 2,
+};
 /** Самые долгие начинаем первыми, чтобы не ждать их в конце. Последняя в списке идёт раньше всех */
 const LONG = ["e2e", "moment", "midnight"];
 /** Дольше ни одна проверка не идёт: значит, повисла */

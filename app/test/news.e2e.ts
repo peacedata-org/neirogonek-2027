@@ -113,7 +113,8 @@ async function studio(port: number, broken: boolean, width: number, height: numb
 async function evening() {
   const { tv, r, now, send, rows, fits, open, right, asked } = await studio(PORT, false, 1920, 1080);
   const title = tv.locator("#story h1");
-  await r.locator('[data-t="guests"]').click();
+  await r.locator('[data-t="more"]').click();
+  await r.locator("#toGuests").click();
   await send("Лишняя новость");
   await send("Мария Петровна испекла пирог с вишней");
   check("новости видны на пульте", (await rows.count()) === 2);
@@ -189,7 +190,8 @@ async function pause() {
 async function spare() {
   const { tv, r, now, send, fits, open, right, asked } = await studio(PORT + 2, true, 1280, 720);
   // Модель сломалась, новости длинные, экран меньше
-  await r.locator('[data-t="guests"]').click();
+  await r.locator('[data-t="more"]').click();
+  await r.locator("#toGuests").click();
   await send("Мария Петровна испекла пирог с вишней");
   await open();
   await r.locator("#news .told:not([hidden])").waitFor();
@@ -198,7 +200,8 @@ async function spare() {
   await r.locator('[data-t="screen"]').click();
   await tv.keyboard.press("Enter");
   await r.locator("#stop").click();
-  await r.locator('[data-t="guests"]').click();
+  await r.locator('[data-t="more"]').click();
+  await r.locator("#toGuests").click();
   await r.locator('#news [aria-label^="Повторить"]').click();
   await r.waitForTimeout(200);
   check("новость можно вернуть в эфир", (await r.locator("#news .list .fact").count()) === 1);

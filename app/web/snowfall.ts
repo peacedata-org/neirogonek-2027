@@ -23,9 +23,7 @@ const REACH = 130;
 const OVER = 40;
 const UNDER = 44;
 
-/** На переключателе одна шапка на все режимы, у меню — на каждой кнопке своя. */
-const MENU = ".hats a, .ways";
-const CAPPED = `.key, .btn, ${MENU}`;
+const CAPPED = ".key, .btn";
 /** Во сколько раз холст плотнее точек страницы */
 const FINE = 2;
 let cover: HTMLImageElement | undefined;
@@ -204,8 +202,7 @@ export function snowfall(canvas: HTMLCanvasElement, shelves: HTMLElement[], hole
         const box = on.getBoundingClientRect();
         if (!box.width || pointer.x < box.left - 8 || pointer.x > box.right + 8) continue;
         const k = box.width / on.offsetWidth || 1;
-        // По меню обычно проводят на уровне надписей, чуть ниже самого снега.
-        if (pointer.y < box.top - 20 * k || pointer.y > (on.matches(MENU) ? box.bottom : box.top + 18 * k)) continue;
+        if (pointer.y < box.top - 20 * k || pointer.y > box.top + 18 * k) continue;
         const own = caps.get(on) ?? cap(on);
         if (!own) continue;
         caps.set(on, own);

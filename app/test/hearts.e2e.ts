@@ -1,4 +1,4 @@
-/** Сердечки и свайп в «Маршруте», пальцем и мышью. Запуск: bun run test hearts */
+/** Сердечки и свайп в «Очереди», пальцем и мышью. Запуск: bun run test hearts */
 import { chromium, type Page } from "playwright-core";
 import { base, shots } from "./site.ts";
 
@@ -75,7 +75,7 @@ try {
   check("свайп влево уносит песню", !(await ids(phone)).includes(b) && (await ids(phone))[2] === c);
   check("нажатием он не считается", !(await phone.locator("#list .row.q").count()));
   await phone.screenshot({ path: `${shots}/hearts-undo.png` });
-  await phone.locator("#undo button").tap();
+  await phone.locator("#strip button").tap();
   await phone.waitForTimeout(900);
   check("«Вернуть» ставит на место", (await ids(phone)).slice(1, 4).join() === [a, b, c].join());
   await swipe(3, 170);
@@ -104,6 +104,7 @@ try {
   await other.mouse.up();
   await other.waitForTimeout(900);
   check("мышью тоже", !(await ids(other)).includes(gone));
+  check("и это не заказ", !(await phone.locator("#list .row.q").count()));
   await phone.locator("#lists [data-l=all]").click();
   await phone.locator("#list .row").nth(2).locator("button").first().tap();
   await phone.waitForTimeout(500);
@@ -111,7 +112,12 @@ try {
   check("нажатие на песню по-прежнему заказывает", (await ordered.count()) === 1);
   await phone.screenshot({ path: `${shots}/order.png` });
   const cancel = async (p: Page, how: "tap" | "click") => {
-    await p.locator("#list .row.q button").nth(0)[how]();
+    // В списках свой заказ отменяет второе нажатие, в «Очереди» любой заказ снимает крестик
+    const own = await p.locator("#lists [data-l=all][aria-selected=true]").count();
+    await p
+      .locator(own ? "#list .row.q button" : "#list .row.q .side")
+      .first()
+      [how]();
     await p.waitForTimeout(500);
     return !(await p.locator("#list .row.q").count());
   };
@@ -125,7 +131,7 @@ try {
   await song.tap();
   await phone.waitForTimeout(500);
   check("быстрое двойное нажатие это один заказ", (await ordered.count()) === 1);
-  check("отменить можно и в «Маршруте», с другого телефона", await cancel(other, "click"));
+  check("крестик в «Очереди» снимает его и с другого телефона", await cancel(other, "click"));
   check("и на первом он пропал", !(await ordered.count()));
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);

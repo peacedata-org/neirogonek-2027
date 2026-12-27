@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Line, Song } from "../shared.ts";
+import { linkIn } from "../sites.ts";
 import { explain, Fail, type Kind } from "./errors.ts";
 import { readJson, version, writeJson } from "./files.ts";
 import { fixKeyframes } from "./keyframes.ts";
@@ -60,6 +61,8 @@ export const TIMES = {
   patience: 30 * SECOND,
   /** Столько не трогаем YouTube после проверки на робота */
   robot: 1800 * SECOND,
+  /** Столько ещё качаем ролик, который больше никто не ждёт: вдруг попросят снова */
+  grace: 5 * SECOND,
 };
 
 const VK = /(?:video|clip)(-?\d+_\d+)/;
@@ -67,14 +70,9 @@ const YOUTUBE = /^[\w-]{11}$/;
 
 /** Приводит ссылку к одному виду: всегда ровно один ролик, чтобы загрузчик не пошёл обходить канал. */
 export function readLink(raw: string): { link: string } | { why: Kind } {
-  const trimmed = raw.trim();
-  // Приложения часто «делятся» названием вместе со ссылкой
-  const text = /https?:\/\/\S+/i.exec(trimmed)?.[0] ?? trimmed;
-  const full = /^https?:\/\//i.test(text) ? text : `https://${text}`;
-  if (trimmed.length > 500 || !URL.canParse(full)) return { why: "link" };
-  const url = new URL(full);
-  const host = url.hostname.replace(/^(www|m|music|new)\./, "");
-  if (url.port || url.username) return { why: "link" };
+  const found = linkIn(raw);
+  if (!found?.site || found.url.href.length > 500) return { why: "link" };
+  const { url, host } = found;
   const path = url.pathname.replace(/\/+$/, "");
   const query = url.searchParams;
   const one = (link: string | null | undefined | false) => (link ? { link } : { why: "list" as const });
@@ -137,12 +135,12 @@ export function parseVtt(text: string): Line[] {
 type Info = { title?: string; track?: string; artist?: string; uploader?: string };
 type Found = Info & { _type?: string; duration?: number; is_live?: boolean; live_status?: string };
 export type Stage = "queue" | "look" | "load" | "long" | "prep" | "slow";
-export type Download = (
-  link: string,
-  folder: string,
-  signal: AbortSignal,
-  report: (stage: Stage) => void,
-) => Promise<Info>;
+/** На каком шаге дело и как называется ролик, если это уже узнали */
+export type Report = (stage: Stage, title?: string) => void;
+export type Download = (link: string, folder: string, signal: AbortSignal, report: Report) => Promise<Info>;
+
+const short = (x: string | undefined, max: number) => (x ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const titleOf = ({ track, title }: Info) => short(track, 80) || short(title, 80);
 
 const isLong = (duration: number | undefined) => (duration ?? 0) > LONG;
 
@@ -220,7 +218,7 @@ async function attempt(
   link: string,
   folder: string,
   signal: AbortSignal,
-  report: (stage: Stage) => void,
+  report: Report,
   base: string[],
   env: Record<string, string | undefined>,
 ) {
@@ -231,7 +229,7 @@ async function attempt(
   check(found);
   writeFileSync(`${folder}/info.json`, looked.out);
   const long = isLong(found.duration);
-  report(long ? "long" : "load");
+  report(long ? "long" : "load", titleOf(found));
   // Второй раз площадку не спрашиваем, качаем по уже полученным сведениям
   const load = [...base, "--merge-output-format", "mp4", "-o", `${folder}/clip.%(ext)s`];
   load.push("--load-info-json", `${folder}/info.json`);
@@ -294,11 +292,10 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
     .sort((a, b) => Number(b.includes(".ru")) - Number(a.includes(".ru")))[0];
   const lines = subs ? parseVtt(await Bun.file(`${folder}/${subs}`).text()) : [];
   if (lines.length) writeJson(`${folder}/words.json`, { status: "check", lines });
-  const short = (x: string | undefined, max: number) => (x ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   const song: Song = {
     id: `link:${clip}`,
     artist: short(info.artist, 60),
-    title: short(info.track, 80) || short(info.title, 80) || "Клип гостя",
+    title: titleOf(info) || "Клип гостя",
     year: null,
     group: null,
     must: false,
@@ -324,12 +321,7 @@ export async function block(dir: string, link: string) {
 }
 
 /** Помощник: домашний компьютер. Площадки отказывают серверам чаще, чем домашнему интернету, а часть роликов открыта только в своей стране */
-export type Borrow = (
-  link: string,
-  folder: string,
-  signal: AbortSignal,
-  report: (stage: Stage) => void,
-) => Promise<Song>;
+export type Borrow = (link: string, folder: string, signal: AbortSignal, report: Report) => Promise<Song>;
 /** Когда есть смысл попросить помощника. Удалённый или длинный ролик и дома такой же */
 const HOPE = new Set<Kind>(["bot", "geo", "other", "slow"]);
 
@@ -340,14 +332,15 @@ export function borrowFrom(url: string): Borrow {
     await get("/robots.txt", { signal: AbortSignal.timeout(4 * SECOND) });
     type Got = { song: Song } | { why: Kind; detail: string };
     const ask = async (again: boolean) => {
-      const headers = { "X-Lend": "1", ...(again && { "X-Again": "1" }) };
+      // X-Title: умеем принять название раньше самого клипа
+      const headers = { "X-Lend": "1", "X-Title": "1", ...(again && { "X-Again": "1" }) };
       const r = await get("/lend", { method: "POST", body: link, headers });
       if (!r.ok) throw new Fail("other", `помощник ответил ${r.status}`);
-      return (await r.json()) as Got | { long: true };
+      return (await r.json()) as Got | { long: boolean; title?: string };
     };
     let got = await ask(false);
-    // Ролик длинный: помощник говорит об этом сразу, дальше спрашиваем, пока не докачает
-    if ("long" in got) report("long");
+    // Как ролик называется и длинный ли он, помощник говорит сразу. Дальше спрашиваем, пока не докачает
+    if ("long" in got) report(got.long ? "long" : "load", got.title);
     while ("long" in got) got = await ask(true);
     if ("why" in got) throw new Fail(got.why, `у помощника: ${got.detail}`);
     const { song } = got;
@@ -360,7 +353,16 @@ export function borrowFrom(url: string): Borrow {
   };
 }
 
-type Job = { done: Promise<Song>; long?: boolean; stage: Stage; listeners: Set<(stage: Stage) => void> };
+/** listeners: кто ждёт ролик, в разных комнатах это разные люди. Не осталось никого: stop обрывает загрузку */
+type Job = {
+  done: Promise<Song>;
+  long?: boolean;
+  stage: Stage;
+  title?: string;
+  listeners: Set<Report>;
+  stop: AbortController;
+  leaving?: ReturnType<typeof setTimeout>;
+};
 /** Площадка по ссылке: у каждой своя очередь */
 const place = (link: string) => (URL.canParse(link) ? new URL(link).hostname : "");
 const youtube = (link: string) => link.startsWith("https://www.youtube.com/");
@@ -425,8 +427,9 @@ export class Links {
     return existsSync(`${this.dir}/${clip}/song.json`) && existsSync(path) ? path : null;
   }
 
-  /** Ставит в очередь и рассказывает, на каком шаге дело. Отказывает всегда понятной причиной (Fail). */
-  async add(link: string, listen: (stage: Stage) => void = () => {}): Promise<Song> {
+  /** Ставит в очередь и рассказывает, на каком шаге дело. Отказывает всегда понятной причиной (Fail).
+   *  gone: этот гость больше не ждёт. Остальных, кто ждёт тот же ролик, это не касается. */
+  async add(link: string, listen: Report = () => {}, gone?: AbortSignal): Promise<Song> {
     const id = linkId(link);
     const blocked = (await readJson<string[]>(`${this.dir}/blocked.json`)) ?? [];
     if (blocked.includes(id)) throw new Fail("blocked");
@@ -437,6 +440,7 @@ export class Links {
       for (const f of ["song.json", "ready.mp4"]) utimesSync(`${this.dir}/${id}/${f}`, now, now);
       return done;
     }
+    gone?.throwIfAborted();
     let job = this.jobs.get(id);
     if (!job) {
       this.notRobot(link);
@@ -444,9 +448,24 @@ export class Links {
       if (this.full) throw new Fail("full");
       job = this.enqueue(link, id);
     }
+    clearTimeout(job.leaving);
     job.listeners.add(listen);
-    listen(job.stage);
-    return job.done;
+    // Пришёл позже остальных: что ролик длинный, ему тоже надо знать
+    if (job.long && job.stage !== "long") listen("long", job.title);
+    listen(job.stage, job.title);
+    if (!gone) return job.done;
+    let left = () => {};
+    const leaving = new Promise<never>((_, reject) => {
+      left = () => {
+        reject(gone.reason as Error);
+        job.listeners.delete(listen);
+        if (job.listeners.size || this.jobs.get(id) !== job) return;
+        job.leaving = setTimeout(() => job.stop.abort(new Fail("other", "никто не ждёт")), this.times.grace);
+      };
+    });
+    gone.addEventListener("abort", left);
+    // Комната помнит свой `gone` и после загрузки, а через него держала бы и все соседние
+    return Promise.race([job.done, leaving]).finally(() => gone.removeEventListener("abort", left));
   }
 
   /** Сколько клипов ждёт очереди вместе с тем, что качается */
@@ -465,31 +484,33 @@ export class Links {
 
   private enqueue(link: string, id: string) {
     const listeners: Job["listeners"] = new Set();
-    const job = { stage: "queue" as Stage, listeners } as Job;
+    const stop = new AbortController();
+    const job = { stage: "queue" as Stage, listeners, stop } as Job;
     let release = () => {};
     const released = new Promise<void>((ok) => (release = ok));
-    const report = (stage: Stage) => {
+    const report: Report = (stage, title) => {
       if (stage === "long" && !job.long) {
         if ([...this.jobs.values()].filter((x) => x.long).length >= LONGS) throw new Fail("busy");
         job.long = true;
         release(); // песни с этой площадки длинного не ждут
       }
       job.stage = stage;
-      listeners.forEach((l) => l(stage));
+      job.title = title || job.title;
+      listeners.forEach((l) => l(stage, job.title));
     };
     this.waiting++;
     this.jobs.set(id, job);
     job.done = new Promise<Song>((resolve, reject) => {
-      let late = false;
-      const timer = setTimeout(() => {
-        late = true;
-        reject(new Fail("queue", "не дождался очереди"));
-      }, this.times.queue);
+      const timer = setTimeout(() => stop.abort(new Fail("queue", "не дождался очереди")), this.times.queue);
+      stop.signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(stop.signal.reason as Error);
+      });
       // Площадки не любят, когда качают подряд: с каждой по одному и с передышкой
       const line = (this.lines.get(place(link)) ?? Promise.resolve()).then(async () => {
-        if (late) return;
+        if (stop.signal.aborted) return;
         clearTimeout(timer);
-        await Promise.race([this.fetch(link, id, report).then(resolve, reject), released]);
+        await Promise.race([this.fetch(link, id, report, stop).then(resolve, reject), released]);
         await Bun.sleep(this.pause);
       });
       this.lines.set(place(link), line);
@@ -497,13 +518,15 @@ export class Links {
     const over = () => {
       this.waiting--;
       this.jobs.delete(id);
+      clearTimeout(job.leaving);
+      listeners.clear();
     };
     job.done.then(over, over);
     return job;
   }
 
   /** Качаем сами, а если площадка отказала серверу, просим помощника */
-  private async make(link: string, id: string, temp: string, signal: AbortSignal, report: (stage: Stage) => void) {
+  private async make(link: string, id: string, temp: string, signal: AbortSignal, report: Report) {
     let why: unknown = new Fail("bot", "недавно уже отказал");
     if (!this.borrow || !youtube(link) || Date.now() >= this.robot)
       try {
@@ -523,17 +546,17 @@ export class Links {
       console.log("Выручил домашний компьютер:", link);
       return song;
     } catch (e) {
+      if (signal.aborted) throw e;
       console.log("Помощник не выручил:", link, e instanceof Error ? e.message : e);
       // Гостю важнее первая причина: про помощника он не знает
       throw why;
     }
   }
 
-  private async fetch(link: string, id: string, report: (stage: Stage) => void): Promise<Song> {
+  private async fetch(link: string, id: string, report: Report, stop: AbortController): Promise<Song> {
     this.notRobot(link); // пока ждали очереди, YouTube мог отказать
     const folder = `${this.dir}/${id}`;
     const temp = `${this.dir}/.${id}`;
-    const stop = new AbortController();
     const over = () => stop.abort(new Fail("slow", "общий предел"));
     let total = setTimeout(over, this.times.total);
     let slow = false;
@@ -548,14 +571,16 @@ export class Links {
     const work = async () => {
       rmSync(temp, { recursive: true, force: true });
       mkdirSync(temp, { recursive: true });
-      const song = await this.make(link, id, temp, stop.signal, (stage) => {
+      const song = await this.make(link, id, temp, stop.signal, (stage, title) => {
         if (stage === "long") {
-          report(stage); // мест для длинных нет: бросит отказ
+          report(stage, title); // мест для длинных нет: бросит отказ
           clearTimeout(total);
           total = setTimeout(over, this.times.longTotal);
+          slow = false;
         }
         if (stage === "prep" || stage === "long") clearTimeout(patience);
-        if (stage === "prep" || (!slow && stage !== "long")) report(stage);
+        if (stage === "prep" || (!slow && stage !== "long")) report(stage, title);
+        else if (title && slow) report("slow", title); // шаг уже не важен, а название ждут
       });
       for (const f of readdirSync(temp)) if (f.startsWith("clip.") || f === "info.json") rmSync(`${temp}/${f}`);
       rmSync(folder, { recursive: true, force: true });

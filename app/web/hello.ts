@@ -15,6 +15,8 @@ import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
 import { here as present } from "./here.ts";
+import { keepPath } from "./back.ts";
+import { leap } from "./leap.ts";
 import { visit } from "./visit.ts";
 import { LEGENDS } from "./legend.ts";
 import { pairing } from "./pair.ts";
@@ -373,7 +375,9 @@ function raise() {
 $("start").onclick = () => {
   if (pocket || telly) {
     goal("air");
-    return location.assign(telly ? "/tv" : "/m#play");
+    if (telly) return location.assign("/tv");
+    if (!leap()) return location.assign("/m#play");
+    return void ($("start").lastChild!.textContent = "Включаю…");
   }
   goal("start");
   wake();
@@ -461,43 +465,29 @@ function about(e: HTMLElement) {
     $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
 }
 
-// Программа: открыта одна передача. Перчатка указывает на выбранный подарок.
+// Программа: чарт из семи передач, открыта одна
 
 const program = $("program");
 let opened = program.querySelector<HTMLElement>("article.open")!;
 /** О чём сейчас раздел: в программе это открытая передача */
 const subject = (e: Element) => (e === program ? opened : (e as HTMLElement));
-const gifts = [...program.querySelectorAll<HTMLElement>("article")];
+const places = [...program.querySelectorAll<HTMLElement>("article")];
 const track = $("track");
 const pin = $("pin");
-const pick = pin.querySelector<HTMLElement>(".pick")!;
 function unwrap(a: HTMLElement) {
   if (a === opened) return;
-  const before = !telly && !still.matches ? pick.getBoundingClientRect() : null;
   for (const x of [opened, a]) {
     x.classList.toggle("open", x === a);
     x.querySelector("button")!.ariaExpanded = String(x === a);
-  }
-  a.querySelector("h3 button")!.append(pick);
-  if (before) {
-    const after = pick.getBoundingClientRect();
-    pick.animate(
-      [
-        { transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` },
-        { transform: "translateX(-22%) rotate(-12deg)", offset: 0.65 },
-        { transform: "none" },
-      ],
-      { duration: 280, easing: "ease-out" },
-    );
   }
   opened = here = a;
   about(a);
   clearTimeout(later);
   later = setTimeout(catchUp, 250);
 }
-/** Стопка стоит на месте, а прокрутка открывает подарки. На телевизоре и низком экране её листают как обычно. */
+/** Чарт стоит на месте, а прокрутка ведёт отсчёт с седьмого места до первого. На телевизоре и низком экране её листают как обычно. */
 const travel = () => (getComputedStyle(pin).position === "sticky" ? track.offsetHeight - pin.offsetHeight : 0);
-/** Нажали на коробку: пока страница доезжает до неё, остальные не открываем */
+/** Нажали на строку: пока страница доезжает до неё, остальные не открываем */
 let going = 0;
 addEventListener(
   "scroll",
@@ -507,22 +497,22 @@ addEventListener(
     if (!way || performance.now() < going || gone <= 0) return;
     // Размеры на экране: на телевизорной ширине страница уменьшена
     const all = track.getBoundingClientRect().height - pin.getBoundingClientRect().height;
-    unwrap(gifts[Math.min(gifts.length - 1, Math.floor((gone / all) * gifts.length))]!);
+    unwrap(places[Math.min(places.length - 1, Math.floor((gone / all) * places.length))]!);
   },
   { passive: true },
 );
-gifts.forEach((a, k) => {
+places.forEach((a, k) => {
   a.querySelector("button")!.onclick = () => {
     unwrap(a);
     if (!travel()) {
-      // На коротком телефоне за нижними подарками прокручивают дальше ролика.
+      // На коротком телефоне за нижними местами прокручивают дальше ролика.
       if (!telly && compact.matches && track.getBoundingClientRect().top < 0) track.scrollIntoView({ block: "start" });
       return;
     }
     going = performance.now() + 900;
     const box = track.getBoundingClientRect();
     const all = box.height - pin.getBoundingClientRect().height;
-    scrollBy({ top: box.top + (all * (k + 0.5)) / gifts.length, behavior: "smooth" });
+    scrollBy({ top: box.top + (all * (k + 0.5)) / places.length, behavior: "smooth" });
   };
 });
 const topics = new IntersectionObserver(
@@ -649,13 +639,18 @@ if (pocket) {
   $("screen").onclick = (e) => !$("start").contains(e.target as Node) && $("start").click();
 }
 toons();
+keepPath();
 visit();
 present(fresh(), room);
 if (!telly) consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
-addEventListener("click", (e) => {
+addEventListener("click", (e: MouseEvent) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>("a");
-  if (a && /^\/(pc|tv|m)(#|$)/.test(a.getAttribute("href")!)) goal("air");
+  const to = a?.getAttribute("href") ?? "";
+  if (/^\/(pc|tv|m)(#|$)/.test(to)) goal("air");
+  // Ссылку просят открыть рядом: это обычный переход
+  const plain = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  if (to === "/m#play" && plain && leap()) e.preventDefault();
 });
 if (!telly)
   snowfall(

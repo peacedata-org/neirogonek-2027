@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
+import { firefox, found } from "./firefox.ts";
 import { agree } from "./sure.ts";
 import { PORT } from "./port.ts";
 
@@ -18,9 +19,9 @@ const base = `http://127.0.0.1:${PORT}`;
 for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
 
 let failed = 0;
-function check(what: string, ok: boolean) {
+function check(what: string, ok: boolean, more = "") {
   if (!ok) failed++;
-  console.log(ok ? "  ok" : "FAIL", what);
+  console.log(ok ? "  ok" : "FAIL", what, ok ? "" : more);
 }
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 // Как на настоящем телефоне: до нажатия звука нет
@@ -242,8 +243,8 @@ async function games() {
     [430, 932],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
-    for (const tab of ["home", "music", "guests", "more", "screen"]) {
-      await page.tap(`.dock [data-t=${tab}]`);
+    for (const tab of ["home", "music", "more", "guests", "screen"]) {
+      await page.tap(tab === "guests" ? "#toGuests" : `.dock [data-t=${tab}]`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (wide > 0) check(`ширина ${w}: ${tab} едет вбок на ${wide}`, false);
     }
@@ -277,7 +278,8 @@ async function games() {
   check("лёжа: касание достаёт плеер", await page.locator(".acts [data-a=next]").isVisible());
   await page.screenshot({ path: `${shots}/mobile-land.png` });
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.tap(".dock [data-t=guests]");
+  await page.tap(".dock [data-t=more]");
+  await page.tap("#toGuests");
   await page.locator("#own input").first().tap();
   // Клавиатура ужимает страницу
   await page.setViewportSize({ width: 360, height: 340 });
@@ -295,6 +297,27 @@ async function games() {
     });
   check("клавиатура: поле ничем не закрыто", hit);
   await page.screenshot({ path: `${shots}/mobile-typing.png` });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.locator("#own input").first().blur();
+  await page.tap(".dock [data-t=music]");
+  await wait(300);
+  const at = (x: string) => page.locator(x).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  const under = await page.locator("#air").evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
+  check(
+    "«Музыка» начинается с поля сразу под кадром",
+    Math.abs((await at("#find")) - under - 10) < 4 && !(await page.locator("#trip").isVisible()),
+  );
+  await page.screenshot({ path: `${shots}/mobile-music.png` });
+  await page.tap("#find");
+  await page.setViewportSize({ width: 360, height: 340 });
+  await wait(300);
+  check("поиск: поле у верхнего края, кадр не мешает", (await at("#find")) < 16);
+  check("поиск: эфир играет дальше", !(await look(page)).paused);
+  await page.screenshot({ path: `${shots}/mobile-find.png` });
+  await page.tap("#out");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await wait(300);
+  check("вышли: кадр на месте", (await at("#air")) === 0);
 }
 
 /** Второй телефон и телевизор */
@@ -475,6 +498,83 @@ async function landing() {
   );
 }
 
+/** iPhone разрешение с лендинга не переносит: вторая кнопка просит только звук */
+async function denied() {
+  const page = await phone(390, 780);
+  await page.addInitScript(() => Object.defineProperty(AudioContext.prototype, "state", { get: () => "suspended" }));
+  await page.goto(`${base}/`);
+  await page.tap("#start");
+  await page.waitForURL("**/m");
+  const button = page.locator("#begin:enabled", { hasText: "Включить звук" });
+  await button.waitFor();
+  await page.screenshot({ path: `${shots}/mobile-denied.png` });
+  check("звук не перенёсся: вечер ждёт", (await look(page)).paused);
+  await button.tap();
+  await page.locator("#veil").waitFor({ state: "hidden", timeout: 1000 });
+  await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 0.5, null, { timeout: 20_000 });
+  check("звук не перенёсся: второе касание включает эфир", !(await look(page)).muted);
+}
+
+/** Настоящий Firefox: звук он пускает только документу, которого коснулись, и на новую страницу разрешение не переносит */
+async function fox() {
+  if (!found) return console.log("  ?? Firefox не установлен");
+  const browser = await firefox(PORT + 5);
+  try {
+    const page = await browser.page(390, 780);
+    /** Эфир на странице: клип или опенинг идёт со звуком, а заслонки с кнопкой нет */
+    const going = `(() => {
+      const v = document.querySelector("#air iframe")?.contentDocument.querySelector("video");
+      return document.getElementById("veil")?.hidden && v && !v.paused && !v.muted && v.currentTime > 0.5;
+    })()`;
+    const at = () => page.run<string>("location.pathname + location.hash");
+    await page.go(`${base}/`);
+    check(
+      "Firefox: до касания звука нет",
+      (await page.run("navigator.getAutoplayPolicy('mediaelement')")) !== "allowed",
+    );
+    await page.run("void (window.old = true)");
+    await page.tap("#start");
+    check("Firefox: одно касание, и эфир идёт со звуком", await page.until(going));
+    check("Firefox: адрес как после перехода", (await at()) === "/m", await at());
+    check("Firefox: от главной ничего не осталось", await page.run("!document.querySelector('.hero, #snowfall')"));
+    await page.shot(`${shots}/mobile-firefox.png`);
+    const wide = "document.documentElement.scrollWidth <= innerWidth && !!document.querySelector('.dock').offsetHeight";
+    check("Firefox: пульт под кадром на месте", await page.run(wide));
+    await page.step(-1);
+    check(
+      "Firefox: «Назад» возвращает главную",
+      await page.until("location.pathname === '/' && window.old !== true && document.querySelector('.hero')"),
+    );
+    // Без этого касаемся кнопки раньше, чем скрипт главной её оживил
+    await page.until("document.readyState === 'complete'");
+    await page.tap("#start");
+    check("Firefox: вернулись в тот же вечер, снова одно касание", await page.until(going));
+    // Касание пульта ставит свою ступеньку: первое «Назад» спрашивает, второе уводит на главную
+    await page.tap(".dock [data-t=screen]");
+    await page.step(-1);
+    check(
+      "Firefox: «Назад» в эфире сначала переспрашивает",
+      await page.until("document.querySelector('#leave:not(:empty)')", 3000),
+    );
+    await page.step(-1);
+    check(
+      "Firefox: второе «Назад» уводит на главную",
+      await page.until(
+        "location.pathname === '/' && document.querySelector('.hero') && document.readyState === 'complete'",
+      ),
+    );
+    await page.step(1);
+    check(
+      "Firefox: «Вперёд» открывает эфир",
+      await page.until("location.pathname === '/m' && document.getElementById('begin')"),
+    );
+    await page.reload();
+    check("Firefox: обновили страницу, это эфир", await page.until("document.querySelector('#begin:enabled')"));
+  } finally {
+    await browser.close();
+  }
+}
+
 async function withoutStorage() {
   const page = await phone(390, 780);
   await page.addInitScript(() => {
@@ -505,11 +605,14 @@ async function withoutStorage() {
   await page.locator("#hold").tap();
   await tv.locator("#tv.off").waitFor({ state: "attached", timeout: 8000 });
   check("без хранилища: после обновления пульт поставил телевизор на паузу", page.url() === `${base}/remote`);
-  const guests = page.locator(".dock [data-t=guests]");
-  await guests.tap();
+  const guests = async () => {
+    await page.tap(".dock [data-t=more]");
+    await page.tap("#toGuests");
+  };
+  await guests();
   await page.tap("#got");
   await page.tap(".dock [data-t=home]");
-  await guests.tap();
+  await guests();
   check("без хранилища: подсказку показали один раз", await page.locator("#lesson").isHidden());
 
   const full = await phone(390, 780);
@@ -529,7 +632,7 @@ async function withoutStorage() {
   );
 }
 
-const parts = { evening1, games, guests, dark, scan, iphone, hasty, landing, withoutStorage };
+const parts = { evening1, games, guests, dark, scan, iphone, hasty, landing, denied, fox, withoutStorage };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
