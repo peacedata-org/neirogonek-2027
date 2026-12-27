@@ -575,7 +575,7 @@ async function seek(ms: number) {
     moving,
     adjusted,
   });
-  if (ms === 300)
+  if (ms === 200)
     check(
       "клип вырвался вперёд и подождал песню на паузе",
       hand.some((x) => moving && x.t > moving.t && !x.on && x.at - x.song.at > 0.15 && x.rate === 1),
@@ -915,7 +915,8 @@ try {
     cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
     cut("другая песня", (_, send) => send("next"), "new"),
   ]);
-  await Promise.all([...[300, 1000, 2000].map(seek), pult(PORT + 4, "кино"), pult(PORT + 2, "без кино"), pultNext()]);
+  await Promise.all([200, 1000, 2000].map(seek)); // 300 мс это ровно граница, на которой клип ждёт или не ждёт песню
+  await Promise.all([pult(PORT + 4, "кино"), pult(PORT + 2, "без кино"), pultNext()]);
 } finally {
   await Promise.all([free.close(), strict.close()]);
   for (const s of servers) s.kill();
