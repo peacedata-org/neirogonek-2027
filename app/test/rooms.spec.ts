@@ -172,6 +172,20 @@ test.concurrent("вечер ушёл из памяти: старый повер�
   expect([saved.q, saved.facts]).toEqual([1, []]);
 });
 
+test.concurrent("порядок меняет любой телефон: заказ остаётся за хозяином, своя песня встаёт в заказы", async () => {
+  const { anna, boris } = await studio().evening();
+  const [a, b, c] = anna.view().up.slice(20) as [string, string, string];
+  await anna.send({ do: { a: "add", x: a } });
+  await anna.send({ do: { a: "add", x: b } });
+  await boris.send({ do: { a: "place", x: b, after: anna.view().song.id } });
+  await boris.send({ do: { a: "place", x: c, after: b } });
+  expect([anna.view().up.slice(0, anna.view().q), anna.view().orders, boris.view().orders]).toEqual([
+    [b, c, a],
+    [b, a],
+    [c],
+  ]);
+});
+
 test.concurrent("шаги загрузки телевизору не шлём", async () => {
   const { fake, evening } = studio();
   const { tv, anna, boris } = await evening();
