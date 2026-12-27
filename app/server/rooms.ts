@@ -48,7 +48,7 @@ import {
 import type { Part } from "./parts/part.ts";
 import { pulse } from "./pulse.ts";
 import { entrance, opener, TIRED } from "./hello.ts";
-import { Show, SHOWN } from "./show.ts";
+import { Show, SHOWN, SILENT } from "./show.ts";
 import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
 import type { Trivia } from "./trivia.ts";
@@ -99,7 +99,6 @@ const MINE = 20; // своих клипов на комнату
 const ASKED = 12; // готовых и не вышедших ссылок, которые помним
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
 const WHISPER = 200; // знаков в одном секрете на ухо
-const SILENT = 12_000; // экран говорит раз в пять секунд. Молчит столько: его слово больше не в счёт
 const STANDS = 3000; // за столько миллисекунд место песни не может не сдвинуться
 const APART = 1.5; // на столько секунд экраны расходятся и без беды. Больше: экран отстал
 const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
@@ -479,8 +478,27 @@ class Room {
   }
 
   leave(ws: Socket) {
-    if (this.clients.delete(ws)) this.publish();
+    this.roll();
+    if (this.clients.delete(ws)) {
+      if (ws === this.lead) this.lead = this.playing(this.show.s.pos);
+      // Играть больше некому: песня ждёт на том месте, где экран закрыли
+      if (!this.lead) this.show.halt();
+      this.publish();
+    }
     this.count();
+  }
+
+  /** Место песни сейчас. В полночь и когда все ждут клип, она стоит */
+  private roll() {
+    this.show.roll(this.eveOn || !!this.lag.still);
+  }
+  /** Экран, который играет и не отстал от места pos */
+  private playing(pos: number) {
+    const found = [...this.clients].find((x) => {
+      const its = this.word(x);
+      return its && !its.stuck && its.pos + (Date.now() - its.at) / 1000 > pos - APART;
+    });
+    return found ?? null;
   }
 
   /** Слово экрана об этой песне, если оно свежее. О прошлой песне уже не в счёт */
@@ -513,12 +531,8 @@ class Room {
     this.lead = ws;
     if (!stuck && !behind) return true;
     // Завис или отстал, а другой играет: роль сразу его, иначе очнувшийся потянет того назад
-    const other = [...this.clients].find((x) => {
-      const its = this.word(x);
-      return x !== ws && its && !its.stuck && its.pos + (now - its.at) / 1000 > Math.max(pos, s.pos) - APART;
-    });
-    this.lead = other ?? ws;
-    return !other;
+    this.lead = this.playing(Math.max(pos, s.pos)) ?? ws;
+    return this.lead === ws;
   }
 
   /** Сколько экранов ждёт клип. На паузе, в полночь и на «На ТВ» песня и не должна идти */
@@ -547,6 +561,7 @@ class Room {
       return;
     }
     if (typeof m !== "object" || m === null) return;
+    this.roll();
     if ("do" in m && m.do) {
       this.press(ws, m.do);
       return this.did(ws, m.id);
@@ -614,8 +629,7 @@ class Room {
     const command = this.show.moment ? this.parts.moment.guard(c, me, tv, this.led) : c;
     const { on: wasOn, paused } = this.show.s;
     if (!command || !this.show.do(command, me)) return;
-    // Пауза началась или кончилась: кто стоял до неё, расскажет заново
-    if (this.show.s.paused !== paused) for (const { data } of this.clients) if (data.last) data.last.n = 0;
+    if (this.show.s.paused !== paused) this.rested();
     this.watch.did(command);
     this.publish(undefined, command.lesson === true ? "lesson" : undefined);
     void this.compose();
@@ -623,6 +637,12 @@ class Room {
     if (!wasOn) void this.introduce();
     if (this.show.script !== before) void this.read();
     this.save();
+  }
+  /** Пауза началась или кончилась. Кто ждал клип, расскажет заново, остальные стояли вместе со всеми */
+  private rested() {
+    const { n, pos } = this.show.s;
+    for (const { data } of this.clients)
+      if (data.last?.n === n) data.last = { ...data.last, n: data.last.stuck ? 0 : n, pos, at: Date.now() };
   }
   /** Ответы нажавшим, которые ждут рассылку */
   private answers: (() => void)[] = [];
@@ -643,13 +663,14 @@ class Room {
     // Второй экран сам ничего не решает, только сообщает, что песня кончилась
     if (!this.leads(ws, r) && (!r.ended || r.broken)) return;
     if (r.broken) {
+      this.show.halt();
       // Вечер ещё не включили: первые песни берегут для гостей
       if (!this.show.s.on) return;
       this.watch.fail(this.show);
       if (!r.ended) return; // экран ждёт и пробует сам, песня та же
     }
     const usable = pair === this.pair && (!news || this.parts.news.holds(news));
-    if (this.show.report(r, usable ? text : null)) {
+    if (this.show.report({ ...r, stuck: ws.data.last!.stuck }, usable ? text : null)) {
       // Перебивка пошла в эфир: эти факты и новости комната услышала
       if (this.show.s.intro && !before) {
         this.breaks++;
@@ -715,6 +736,7 @@ class Room {
   /** Раз в секунду: пора ли начинать, кончилось ли, не появилась ли запись. */
   tick() {
     if (this.empty) return;
+    this.roll();
     this.relag();
     const now = Date.now();
     const { show } = this;
@@ -915,6 +937,7 @@ class Room {
   }
   private turnAfter(key: string, seconds: number) {
     this.turn.timer = setTimeout(() => {
+      this.roll();
       if (this.turn.key !== key || this.eveOn || !this.show.do({ a: "ok" })) return;
       this.publish();
       this.save();
@@ -1111,6 +1134,7 @@ class Room {
   private gap = () => Math.max(60, this.clients.size * 6);
 
   private get time() {
+    this.roll();
     const { n, pos, dur } = this.show.s;
     return JSON.stringify({ type: "progress", n, pos, dur } satisfies FromServer);
   }
@@ -1147,6 +1171,7 @@ class Room {
   private deliver() {
     const { to } = this;
     this.to = new Set();
+    this.roll();
     const { zone } = this.show;
     const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
     const remotes = this.clients.size - tvs;

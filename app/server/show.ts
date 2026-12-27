@@ -58,6 +58,10 @@ type Random = () => number;
 const TWICE = 2500;
 /** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
 const TOGETHER = 2500;
+/** Экран говорит, где песня, раз в пять секунд. Молчит столько миллисекунд: его слово больше не в счёт */
+export const SILENT = 12_000;
+/** Столько миллисекунд после перемотки ещё может прийти отчёт о прежнем месте */
+const PASSED = 5000;
 /** Сколько сердечек помнит один вечер */
 const LOVED = 200;
 /** Сколько песен вперёд видно. Заказов больше: пульту показываем их все */
@@ -357,6 +361,34 @@ export class Show {
 
   private go(mode: Mode) {
     Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
+  }
+
+  /** До какого времени место песни уже посчитано */
+  private counted = Date.now();
+  /** Сколько ещё верим, что эта песня идёт. Ноль: ждём слова экрана */
+  private trust = { n: 0, ms: 0 };
+  /** Когда перематывали */
+  private sought = 0;
+  /** Песня стоит, пока экран не скажет, что пошла */
+  halt() {
+    this.trust.ms = 0;
+  }
+  /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: экраны заняты другим или ждут клип */
+  roll(stands = false) {
+    const { s, trust } = this;
+    // Вместо песни отрывок или мультик. Потом клип откроется заново, и экран скажет, с какого места
+    const away = s.mode === "game" ? s.game && viewGame(s.game).media : s.mode === "story" && s.story?.name === "guide";
+    if (away) this.halt();
+    const now = Date.now();
+    if (stands || !s.on || s.paused || s.mode === "tv" || this.moment || trust.n !== s.n || !trust.ms) {
+      this.counted = now;
+      return;
+    }
+    // Считаем целыми десятыми, остаток ждёт следующего раза: иначе при частых нажатиях время бы замерло
+    const tenths = Math.max(0, Math.floor(Math.min(now - this.counted, trust.ms) / 100));
+    this.counted += tenths * 100;
+    trust.ms -= tenths * 100;
+    s.pos = round(Math.min(s.dur, s.pos + tenths / 10));
   }
 
   private jump(back = false, ended = false) {
@@ -876,6 +908,8 @@ export class Show {
       case "seek":
         if (typeof x !== "number" || !Number.isFinite(x) || !s.dur) return false;
         s.pos = round(clamp(x, 0, s.dur - 1));
+        this.sought = Date.now();
+        this.halt();
         s.seek++;
         return true;
       case "shift": {
@@ -1001,8 +1035,15 @@ export class Show {
       }
       return true;
     }
+    if (r.stuck) this.halt();
     // Клип ещё не открылся, места у экрана нет: прежнее не стираем
     if (!seconds(r.dur)) return false;
+    const now = Date.now();
+    // Отчёт разминулся с перемоткой, он ещё о прежнем месте
+    if (now - this.sought < PASSED && Math.abs(seconds(r.pos) - this.s.pos) > PASSED / 1000) return false;
+    this.sought = 0;
+    this.counted = now;
+    this.trust = { n: r.n, ms: r.stuck ? 0 : SILENT };
     this.s.pos = seconds(r.pos);
     this.s.dur = seconds(r.dur);
     if (!r.near || !line || this.s.intro || !this.between) return false;

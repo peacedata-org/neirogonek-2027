@@ -351,12 +351,12 @@ async function pair() {
   return { ...all, room, first, second, anna, boris, say, lag, next };
 }
 const stuck = { stuck: true };
-/** Куда экран просили перейти: по этим сообщениям он догоняет и отматывает */
-const told = (tv: { news: () => FromServer[] }) => tv.news().flatMap((m) => (m.type === "progress" ? [m.pos] : []));
-const time = (phone: { news: () => FromServer[] }) => {
-  const last = phone.news().findLast((m): m is Progress | View => m.type === "progress" || m.type === "state")!;
-  return last.pos;
-};
+/** Куда экран просили перейти: по этим сообщениям он догоняет и отматывает. Песня идёт, поэтому сравниваем целые секунды */
+const told = (tv: { news: () => FromServer[] }) =>
+  tv.news().flatMap((m) => (m.type === "progress" ? [Math.floor(m.pos)] : []));
+const exact = (phone: { news: () => FromServer[] }) =>
+  phone.news().findLast((m): m is Progress | View => m.type === "progress" || m.type === "state")!.pos;
+const time = (phone: { news: () => FromServer[] }) => Math.floor(exact(phone));
 
 test.concurrent("ответ на нажатие приходит только нажавшему и после нового состояния", async () => {
   const { anna, boris, first } = await pair();
@@ -471,11 +471,11 @@ test.concurrent("оба зависли и очнулись по очереди: 
   // Первым очнулся отставший: сначала догоняет, время назад не идёт
   await say(first, 52.5);
   expect([lag(), time(anna), told(first).at(-1)]).toEqual([1, 82, 82]);
-  await say(first, 82.4);
-  expect([lag(), time(anna)]).toEqual([1, 82.4]);
+  await say(first, 84);
+  expect([lag(), time(anna)]).toEqual([1, 84]);
   // Второй очнулся следом: ведёт уже первый
   await say(second, 82.1);
-  expect([lag(), time(anna)]).toEqual(["идёт", 82.4]);
+  expect([lag(), time(anna)]).toEqual(["идёт", 84]);
 });
 
 test.concurrent("завис ведущий, а второй экран открыт до обновления и о зависании не говорит", async () => {
@@ -490,11 +490,11 @@ test.concurrent("завис ведущий, а второй экран откр�
   second.silent(5000);
   await say(second, 55);
   expect(lag()).toBe("стоит");
-  await say(first, 55.1);
-  expect([lag(), time(anna)]).toEqual([1, 55.1]);
+  await say(first, 57);
+  expect([lag(), time(anna)]).toEqual([1, 57]);
   second.silent(5000);
   await say(second, 55.4);
-  expect([lag(), time(anna)]).toEqual(["идёт", 55.1]);
+  expect([lag(), time(anna)]).toEqual(["идёт", 57]);
 });
 
 test.concurrent("новость о зависании приходит всем один раз, один экран это «стоит»", async () => {
@@ -532,16 +532,84 @@ test.concurrent("ведущий закрылся: часы достаются и
   await first.leave();
   await say(second, 50.2);
   expect([time(anna), told(third).at(-1)]).toEqual([80, 80]);
-  await say(third, 80.5);
-  expect([time(anna), told(second).at(-1)]).toEqual([80.5, 80.5]);
+  await say(third, 82);
+  expect([time(anna), told(second).at(-1)]).toEqual([82, 82]);
   // Остался один отставший: время идёт по нему, другого уже нет
   await third.leave();
   await say(second, 51);
   expect(time(anna)).toBe(51);
   // Гости отмотали назад: это не отставание
   await anna.send({ do: { a: "seek", x: 10 } });
-  await say(second, 10.1);
-  expect(time(anna)).toBe(10.1);
+  // Отчёт с прежнего места был уже в пути: ползунок не отскакивает
+  await say(second, 51.5);
+  expect(time(anna)).toBe(10);
+  await say(second, 11);
+  expect(time(anna)).toBe(11);
+});
+
+/** Песня прошла около стольких секунд. Проверки идут разом, поэтому с запасом */
+const about = (x: number, want: number) => {
+  expect(x).toBeGreaterThanOrEqual(want - 0.15);
+  expect(x).toBeLessThan(want + 1);
+};
+test.concurrent("нажал любой гость: время у всех настоящее, а не с последнего отчёта экрана", async () => {
+  const { room, enter, first, anna, boris, say } = await pair();
+  await say(first, 50);
+  await wait(900);
+  await boris.send({ do: { a: "vp" } });
+  for (const x of [anna, boris, first]) about(x.view().pos, 51);
+  expect(anna.view().pos).toBe(boris.view().pos);
+  // Вошёл новый телефон или телевизор: и ему сразу настоящее
+  await wait(500);
+  const late = await enter(room, "tv-late", true);
+  await wait();
+  about(late.view().pos, 51.6);
+  // Пауза: место то, где нажали, и дальше оно стоит
+  await anna.send({ do: { a: "play", x: 0 } });
+  const { pos } = anna.view();
+  about(pos, 51.7);
+  await wait(700);
+  await boris.send({ do: { a: "vm" } });
+  expect([anna.view().pos, boris.view().pos]).toEqual([pos, pos]);
+  // Сняли паузу: пошло с этого места, хотя экран ещё ничего не сказал
+  await anna.send({ do: { a: "play", x: 1 } });
+  await wait(600);
+  await boris.send({ do: { a: "vp" } });
+  about(anna.view().pos, pos + 0.7);
+});
+
+test.concurrent("клип ждут все или экран закрыли: время в сообщениях стоит", async () => {
+  const { first, second, anna, say, lag } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  await say(second, 50.1, stuck);
+  await say(first, 50.2, stuck);
+  expect(lag()).toBe("стоит");
+  await wait(600);
+  await anna.send({ do: { a: "vp" } });
+  expect(anna.view().pos).toBe(50.2);
+  // Пошло, и экраны закрыли: место запомнили то, где закрыли
+  await say(first, 50.3);
+  await wait(500);
+  for (const x of [first, second]) await x.leave();
+  await wait();
+  const { pos } = anna.view();
+  about(pos, 50.8);
+  await wait(500);
+  await anna.send({ do: { a: "vm" } });
+  expect(anna.view().pos).toBe(pos);
+});
+
+test.concurrent("ведущий споткнулся и о зависании сказать не успел: второго назад не тянет", async () => {
+  const { first, second, anna, say } = await pair();
+  await say(first, 50);
+  await say(second, 50);
+  await say(first, 60);
+  second.silent(10_000);
+  await say(first, 58);
+  await say(second, 60.4);
+  expect(told(second)).toEqual([50, 60]);
+  expect([time(anna), told(first).at(-1)]).toEqual([60, 60]);
 });
 
 test.concurrent("песня сменилась, пока экран стоял: считаем заново", async () => {
@@ -560,8 +628,8 @@ test.concurrent("песня сменилась, пока экран стоял: 
   await say(first, 0, { ...stuck, dur: undefined });
   await say(second, 0, { ...stuck, dur: undefined });
   expect([lag(), anna.view().n, time(anna)]).toEqual(["стоит", n + 1, 0]);
-  await say(second, 0.2);
-  expect([lag(), time(anna)]).toEqual([1, 0.2]);
+  await say(second, 1);
+  expect([lag(), time(anna)]).toEqual([1, 1]);
 });
 
 test.concurrent("зависший экран закрыли или он пропал молча: его больше не ждём", async () => {
