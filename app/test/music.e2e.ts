@@ -319,6 +319,16 @@ async function orders() {
   check("«Сейчас» включает её сразу", (await b.locator("#where").textContent()) === three.title);
   check("остальные заказы на месте", (await up(b)).join() === [one, two, four].map((s) => s.id).join(), await up(b));
 
+  // «Назад»: прерванная песня первая, заказы целы
+  await b.locator("#music [data-a=prev]").tap();
+  await nap(b, 900);
+  const kept = [three, one, two, four].map((s) => s.id).join();
+  check("«Назад» не сбрасывает заказы", (await up(b)).join() === kept, await up(b));
+  check("и свои остаются своими", (await row(a, one).getAttribute("class"))!.includes("mine"));
+  await b.locator("#music [data-a=next]").tap();
+  await nap(b, 900);
+  check("«Дальше» возвращает прерванную", (await b.locator("#where").textContent()) === three.title);
+
   // Сердечко
   const like = b.locator("#list .row:not(.on):not(.q)").nth(3);
   const id = (await like.getAttribute("data-id"))!;

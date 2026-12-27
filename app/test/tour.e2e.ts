@@ -12,8 +12,8 @@ const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-ge
 const browser = await chromium.launch({ channel: "chrome", args });
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-/** Идёт за рукой. Возвращает тексты шагов */
-async function walk(page: Page, at: Page | Frame, snap: string) {
+/** Идёт за рукой. Возвращает тексты шагов. meet: что сделать, когда шаг показали */
+async function walk(page: Page, at: Page | Frame, snap: string, meet?: (step: string) => Promise<void>) {
   const path: string[] = [];
   const end = Date.now() + 60_000;
   while (Date.now() < end) {
@@ -23,6 +23,7 @@ async function walk(page: Page, at: Page | Frame, snap: string) {
       path.push(text);
       if ([1, 4, 6, 10, 21].includes(path.length) || /Аркади[йя]|Позовите/.test(text))
         await page.screenshot({ path: `${shots}/tour-${snap}-${path.length}.png` });
+      await meet?.(text);
     }
     // Карточка под ответом: идём к кнопке, а после неё дальше, не обратно к Аркадию
     if (text.startsWith("Аркадий говорит")) {
@@ -94,7 +95,15 @@ async function evening(steps?: string[]) {
 }
 /** Из «Ещё»: полный, по всем кнопкам */
 async function whole() {
-  const phone = await (await evening())(true);
+  const open = await evening();
+  const phone = await open(true);
+  // Сосед заранее заказал песни, а на шаге с заказом нажмёт «Назад»: заказов станет больше, но не от ученика
+  const near = await open(true);
+  await near.locator(".dock [data-t=music]").click();
+  for (let i = 0; i < 6; i++) {
+    await near.locator("#list .row:not(.on):not(.q) .side").nth(i).click();
+    await wait(700);
+  }
   await phone.locator(".dock [data-t=more]").waitFor();
   await wait(600);
   check("кто уже прошёл, того не учим", await phone.locator("#lesson").isHidden());
@@ -102,7 +111,18 @@ async function whole() {
   await phone.locator("#teach").click();
   await phone.locator("#tour").click();
   check("полный: по всем кнопкам", (await card(phone)) === "Кнопка 1 из 32");
-  const path = await walk(phone, phone, "whole");
+  let met = false;
+  const path = await walk(phone, phone, "whole", async (step) => {
+    if (!step.startsWith("Нажмите на песню")) return;
+    met = true;
+    const count = () => near.locator("#lists button").first().innerText();
+    const was = await count();
+    await near.locator("#music [data-a=prev]").click();
+    await wait(700);
+    check(`чужое «Назад» добавило песню в «Заказали» (${was})`, (await count()) !== was);
+    check("но шаг с заказом не засчитан", (await phone.locator("#lesson b").innerText()).trim() === step);
+  });
+  check("шаг с заказом был", met);
   check(`полный: пройдены все кнопки (${path.length})`, path.length >= 32);
 }
 async function home() {

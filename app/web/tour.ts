@@ -42,6 +42,8 @@ const screen = (at: string, text: string, done: Stop["done"], more: Partial<Stop
 const player = { player: true, tv: true };
 /** Песня, которую ещё не заказали */
 const FREE = "#list .row:not(.on):not(.q) button";
+/** Заказов стало больше. От «Назад» тоже, но тогда и песня другая */
+const ordered = (p: View, old: View) => p.n === old.n && p.q > old.q;
 
 export const TOUR: Stop[] = [
   { at: "#start, .pad .ok, #begin", text: "Начинаем эфир: нажмите сюда", done: (p) => p.on, loud: true },
@@ -107,7 +109,7 @@ export const TOUR: Stop[] = [
     at: FREE,
     text: "Нажмите на песню: встанет в очередь",
     page: "music",
-    done: (p, old) => p.q > old.q,
+    done: ordered,
   },
   { at: ".dock [data-t=guests]", text: "«Гости»: всё про вашу компанию", here: shown("guests") },
   {
@@ -141,7 +143,7 @@ export const QUICK: Stop[] = [
     at: FREE,
     text: "Нажмите на любую: она встанет в очередь",
     page: "music",
-    done: (p, old) => p.q > old.q || (p.n > old.n && !$("music").hidden),
+    done: (p, old) => ordered(p, old) || (p.n > old.n && !$("music").hidden),
     ...part,
   },
   screen(
