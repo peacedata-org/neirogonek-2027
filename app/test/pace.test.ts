@@ -30,11 +30,32 @@ test("отчёт опоздал: назад не прыгаем, а сходим
   expect(worst(go, 5)).toBe(0);
   expect(go(0)).toBeCloseTo(108);
 });
-test("экран впереди: догоняем без прыжка", () => {
+test("экран впереди: встаём рядом сразу", () => {
   const { go, tell } = start();
   go(5);
-  expect(tell({ pos: 107 })).toBeCloseTo(105);
+  expect(tell({ pos: 107 })).toBeCloseTo(107);
   expect(go(5)).toBeCloseTo(112);
+});
+test("вечер открылся кино: пока длины нет, время стоит, а первое место ставим сразу", () => {
+  let now = 0;
+  const pace = new Pace(() => now);
+  pace.tell({ n: 1, seek: 0, pos: 0, going: false, still: true });
+  now += 15;
+  expect(pace.get()).toBe(0);
+  pace.tell({ n: 1, seek: 0, pos: 6.7, going: true });
+  expect(pace.get()).toBeCloseTo(6.7);
+  now += 5;
+  expect(pace.get()).toBeCloseTo(11.7);
+});
+test("долгая пауза в счёт не идёт: вперёд встаём сразу, назад сходимся", () => {
+  const { go, tell } = start();
+  tell({ going: false });
+  go(60);
+  expect(tell({ going: true, pos: 106 })).toBeCloseTo(106);
+  tell({ going: false });
+  go(60);
+  expect(tell({ going: true, pos: 105 })).toBeCloseTo(106);
+  expect(go(5)).toBeCloseTo(110);
 });
 test("разошлись сильно: верим экрану сразу", () => {
   const { go, tell } = start();
@@ -166,6 +187,25 @@ test("своя перемотка не дошла: возвращаемся к �
   tell({ pos: 105 });
   pace.free();
   expect(pace.get()).toBeCloseTo(105);
+});
+test("перемотка на паузе не дошла: возвращаемся, хотя новостей не было", () => {
+  const { pace, go, tell } = start(50);
+  tell({ going: false });
+  pace.set(95);
+  go(8);
+  pace.free();
+  expect(pace.get()).toBeCloseTo(50);
+  expect(go(120)).toBeCloseTo(50);
+  pace.set(52);
+  pace.free();
+  expect(pace.get()).toBeCloseTo(50);
+});
+test("перемотка на ходу не дошла, новостей не было: песня тем временем шла", () => {
+  const { pace, go } = start(50);
+  pace.set(95);
+  go(3);
+  pace.free();
+  expect(pace.get()).toBeCloseTo(53);
 });
 test("перемотали, а тут новая песня: берём её время", () => {
   const { pace, tell } = start();
