@@ -210,7 +210,7 @@ for (const b of all("#open, #who button")) {
   const give = () => {
     cancel();
     if ((b as HTMLButtonElement).disabled || !b.offsetWidth) return;
-    if (open) act("open");
+    if (open) act(S?.mode === "game" && S.game?.phase === "pose" && S.role === undefined ? "actor" : "open");
     else act("score", Number(b.dataset.x));
     if (needsHold()) navigator.vibrate?.([30, 40, 60]);
   };
@@ -800,7 +800,6 @@ function show(p: View) {
     (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
   const g = p.mode === "game" ? p.game : null;
   $("open").classList.toggle("hold", g?.phase === "ask" && (!g.casual || g.name === "faces"));
-  $("fist").hidden = !(g?.name === "fingers" && g.phase === "ask" && g.step >= 4);
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
@@ -844,9 +843,16 @@ function show(p: View) {
                 : g.phase === "end"
                   ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
                   : `${solo ? "" : `${kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+    if (g.phase === "pose") {
+      $("ptext").textContent = p.role
+        ? `Ваша роль: ${p.role}. Покажите лицом, без слов!`
+        : p.role === ""
+          ? "Роль уже у актёра. Смотрите на него!"
+          : "Кто играет? Только актёр нажимает кнопку.";
+    }
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
-    $("open").hidden = g.casual ? voting || g.phase === "end" : g.phase !== "ask" && !rules && !react;
+    $("open").hidden = g.casual ? voting || p.role === "" || g.phase === "end" : g.phase !== "ask" && !rules && !react;
     $("open").textContent = rules ? "Мы готовы" : g.nextLabel ? g.nextLabel : react ? "Дальше" : "Показать ответ";
     $("who").hidden = !!g.casual || g.phase !== "answer";
     for (const k of [0, 1] as const) {

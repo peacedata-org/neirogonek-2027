@@ -133,7 +133,20 @@ try {
     await remote.click("#open");
     if (id === "faces") {
       await card(id, "pose");
+      const guest = await browser.newPage();
+      await guest.addInitScript(() => localStorage.setItem("taught", "1"));
+      await guest.goto(base + "/remote#" + room);
+      await guest.click(".dock [data-t=screen]");
+      await guest.locator("#open", { hasText: "Я актёр" }).waitFor();
       await remote.click("#open");
+      await remote.locator("#ptext", { hasText: "Ваша роль:" }).waitFor();
+      const secret = (await remote.innerText("#ptext")).split("Ваша роль: ")[1]!.split(". Покажите")[0]!;
+      await guest.locator("#ptext", { hasText: "уже у актёра" }).waitFor();
+      assert.ok(secret && !(await guest.innerText("#screen")).includes(secret));
+      assert.ok(!(await tv.innerText("#game")).includes(secret));
+      await guest.close();
+      await remote.click("#open");
+      await tv.locator("#game.ask #ask", { hasText: secret }).waitFor();
     }
     await card(id, "ask");
     if (["frame", "world", "fib", "potter"].includes(id)) {
@@ -166,14 +179,9 @@ try {
           .waitFor();
         await card(id + "-" + i, "ask");
       }
-      if (id === "fingers") {
-        await remote.click("#fist");
-        await card(id, "end");
-        assert.match(await tv.innerText("#ask"), /Человек, который умеет жить/);
-      } else {
-        await remote.click("#open");
-        await card(id, "end");
-      }
+      await remote.click("#open");
+      await card(id, "end");
+      if (id === "fingers") assert.match(await tv.innerText("#ask"), /Человек, который умеет жить/);
     } else {
       if (id === "who") await vote(id);
       else if (id === "faces") await remote.click("#open", { delay: 650 });
@@ -194,7 +202,8 @@ try {
         const key = id + "-" + i;
         if (id === "faces") {
           await card(key, "pose");
-          await tv.keyboard.press("Enter");
+          await remote.locator("#open", { hasText: "Я актёр" }).click();
+          await remote.locator("#open", { hasText: "Показать варианты" }).click();
         }
         await card(key, "ask");
         if (id === "frame" && i === 1) {

@@ -17,7 +17,7 @@ describe("странные картины", () => {
       .flatMap((q) => [q.picture, q.reveal].filter((f): f is string => !!f));
     expect(readdirSync(DIR).toSorted()).toEqual([...ART.map((p) => p.file), ...extra].toSorted());
     for (const file of extra) {
-      expect(file).toMatch(/^(globe|frame|scene|potter)\d+\.webp$/);
+      expect(file).toMatch(/^(globe|frame|scene|potter|fingers)\d+\.webp$/);
       expect(statSync(DIR + "/" + file).size).toBeLessThan(150_000);
     }
     for (const { file } of ART) {

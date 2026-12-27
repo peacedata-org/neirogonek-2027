@@ -357,6 +357,7 @@ function countFail(link: string, e: unknown) {
 
 class Room {
   private clients = new Set<Socket>();
+  private actor?: Socket;
   private talk: Turn[] = [];
   private asks = 0;
   private thinking = false;
@@ -474,6 +475,7 @@ class Room {
   }
 
   leave(ws: Socket) {
+    if (this.actor === ws) this.actor = undefined;
     if (this.clients.delete(ws)) this.publish();
     this.count();
   }
@@ -503,6 +505,15 @@ class Room {
       const before = this.show.script;
       const { me, tv } = ws.data;
       const command = this.show.moment ? this.parts.moment.guard(m.do, me, tv, this.led) : m.do;
+      const s = this.show.s;
+      if (s.mode === "game" && s.game?.phase === "pose" && command) {
+        if (command.a === "actor") {
+          if (tv || this.actor || s.paused || this.eveOn) return;
+          this.actor = ws;
+          return this.publish();
+        }
+        if ((command.a === "open" || command.a === "ok") && ws !== this.actor) return;
+      }
       const wasOn = this.show.s.on;
       if (!command || !this.show.do(command, me)) return;
       this.watch.did(command);
@@ -883,6 +894,7 @@ class Room {
     if (!g || mode !== "game" || g.phase === "end") return;
     const { phase, i } = g;
     if (g.name === "who" && phase === "rules") for (const word of COUNTDOWN) void this.voice.say(word);
+    if (g.name === "faces") void this.voice.say(speech(g, i, "pose")!);
     const lines = finals[g.name]
       ? [speech(g, i, "ask"), speech(g, i, "answer"), speech(g, i + 1, "ask"), speech(g, i, "end")]
       : phase === "answer"
@@ -1066,6 +1078,7 @@ class Room {
   }
   /** only: коды телефонов, если остальных новость не касается */
   private publish(only?: string | string[], cause?: "ended" | "lesson") {
+    if (this.show.s.mode !== "game" || this.show.s.game?.phase !== "pose") this.actor = undefined;
     this.watch.see(this.show, cause);
     this.arm();
     if (only === undefined) this.to = "all";
@@ -1094,6 +1107,10 @@ class Room {
       midnight,
       opener: opener.ready,
     };
+    if (this.actor && view.game?.phase === "pose") {
+      view.game.text = "Роль у актёра. Убираем руки за спину. Играть можно только лицом!";
+      view.game.nextLabel = "Показать варианты";
+    }
     if (view.story && this.show.moment) view.story.help = !this.led;
     const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
     // Общее для всех собираем один раз, своё у телефона только клипы, заказы и «parts»
@@ -1113,7 +1130,9 @@ class Room {
         tuning: this.show.tuning,
       } satisfies FromServer).slice(0, -1);
       const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
-      const own = { asked: this.clipsFor(me), orders: this.show.ordersOf(me), parts } satisfies Partial<View>;
+      const game = this.show.s.game;
+      const role = this.actor && game ? (ws === this.actor ? game.list[game.i]!.pose : "") : undefined;
+      const own = { asked: this.clipsFor(me), orders: this.show.ordersOf(me), parts, role } satisfies Partial<View>;
       ws.send(`${phone},${JSON.stringify(own).slice(1)}`);
     }
   }

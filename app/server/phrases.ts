@@ -64,6 +64,7 @@ export function phrases(quiz: Quiz, songs: Song[] = []): string[] {
       list[i] = q;
       const g: Saved = { name, list, i, phase: "ask", score: [0, 0] };
       out.push(speech(g, i, "title"), speech(g, i, "answer"));
+      if (name === "faces") out.push(speech(g, i, "pose"));
       out.push(speech(g, i, "ask"));
       if (!first && i) {
         list[i - 1] = q;

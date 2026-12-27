@@ -164,8 +164,10 @@ describe("Игры за столом", () => {
         expect(view().step).toBe(i);
         if (t.game === "faces") {
           expect(view().phase).toBe("pose");
-          expect(s.script).toBeNull();
-          expect(view().text).toBe(q.answer.slice(3));
+          expect(s.script).toBeTruthy();
+          expect(q.pose).toBe(q.answer.slice(3));
+          expect(JSON.stringify(view())).not.toContain(q.pose!);
+          expect(s.script).not.toContain(q.pose!);
           act("open");
           expect(view().text.split("\n")).toHaveLength(3);
           expect(view().text.split("\n")).toContain(q.answer);
@@ -195,6 +197,8 @@ describe("Игры за столом", () => {
             expect(view().answer).toBeNull();
           }
           expect(s.autoAdvance()).toBe(true);
+          expect(view().text).toBe(q.lead);
+          expect(s.script).toContain(view().text);
           expect(s.script).toContain(q.answer);
           expect(view().cue).toBeUndefined();
         } else act("open");
@@ -248,13 +252,28 @@ describe("Игры за столом", () => {
     expect(RULES.percent.say).toContain("США");
     expect(RULES.percent.text).toContain("США");
   });
-  it("пятый палец открывает звание досрочно", () => {
+  it("десять историй на две руки, после пятой досрочного финала нет", () => {
     const s = make();
     s.do({ a: "tile", x: TILES.findIndex((t) => t.game === "fingers") });
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       s.do({ a: "ok" });
-      expect(s.do({ a: "up" })).toBe(i === 4);
+      expect(s.view().game).toMatchObject({ step: i, phase: "ask", total: 10 });
+      expect(s.do({ a: "up" })).toBe(false);
     }
+    s.do({ a: "open" });
     expect(s.view().game?.text).toBe("Человек, который умеет жить");
+  });
+  it("Кто из нас: десять партий без повторов вопросов, подводок и званий", () => {
+    const quiz = makeQuiz([], new Map());
+    const used: string[] = [];
+    const cards = Array.from({ length: 10 }, () => {
+      const round = quiz("who", used, Math.random);
+      expect(round).toHaveLength(8);
+      used.push(...round.map((q) => q.id));
+      return round;
+    }).flat();
+    for (const key of ["text", "lead", "answer"] as const) {
+      expect(new Set(cards.map((q) => q[key])).size).toBe(80);
+    }
   });
 });

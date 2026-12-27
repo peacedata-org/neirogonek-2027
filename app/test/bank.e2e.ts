@@ -1,7 +1,7 @@
 /** Текст всех карточек командных игр в телевизионной вёрстке, включая длинные пояснения. */
 import { chromium } from "playwright-core";
 import { base } from "./site.ts";
-import { decks } from "../server/table.ts";
+import { decks, faceCards } from "../server/table.ts";
 import { strict as assert } from "node:assert";
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 try {
@@ -10,7 +10,16 @@ try {
   await tv.evaluate(async () => {
     await document.fonts.ready;
   });
-  const cards = [...decks.world, ...decks.percent, ...decks.fib, ...decks.potter, ...decks.frame];
+  const cards = [
+    ...decks.world,
+    ...decks.percent,
+    ...decks.fib,
+    ...decks.potter,
+    ...decks.frame,
+    ...decks.who,
+    ...decks.fingers,
+    ...faceCards(Math.random),
+  ];
   const errors = await tv.evaluate(async (list) => {
     const screen = document.querySelector<HTMLElement>("#tv")!;
     screen.dataset.m = "game";
@@ -24,16 +33,22 @@ try {
       screen.className = q.picture ? "shown art" : "shown";
       put("#topic", q.topic ?? "");
       put("header span", "Оливье 10 : 10 Шуба");
-      put("#ask", q.text);
       if (game === "potter" && q.picture) {
         const pic = box.querySelector<HTMLImageElement>("#pic")!;
         pic.src = "/art/" + q.picture;
         await pic.decode();
       }
       let start: DOMRect | undefined;
-      for (const phase of game === "potter" ? ["ask", "answer", "react"] : ["ask", "answer"]) {
+      for (const phase of game === "fingers"
+        ? ["ask"]
+        : game === "potter"
+          ? ["ask", "answer", "react"]
+          : ["ask", "answer"]) {
+        put("#ask", phase === "answer" && q.lead ? q.lead : q.text);
         put("header b", phase === "ask" ? (q.source ?? q.kind) : q.kind);
+        screen.classList.toggle("art", !!q.picture || (phase === "answer" && !!q.reveal));
         box.className = phase;
+        box.classList.toggle("casual", ["fingers", "faces", "who"].includes(game));
         box.classList.toggle("wordy", q.text.length > 100);
         box.classList.toggle("options", q.text.includes("\n"));
         box.classList.toggle("potter", game === "potter");

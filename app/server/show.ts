@@ -676,9 +676,8 @@ export class Show {
     }
     if (finals[g.name]) {
       if (g.name === "who" && g.phase === "ask") return false;
-      if (g.name === "fingers" && a === "up" && g.i >= 4) g.phase = "end";
-      else if (a !== "open" && a !== "ok") return false;
-      else if (g.phase === "pose") g.phase = "ask";
+      if (a !== "open" && a !== "ok") return false;
+      if (g.phase === "pose") g.phase = "ask";
       else if (g.phase === "ask" && g.name === "faces") g.phase = "answer";
       else if (g.i + 1 === g.list.length) g.phase = "end";
       else {

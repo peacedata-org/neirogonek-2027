@@ -1311,7 +1311,6 @@ function drawGame(g: Game | null) {
   // Подсказываем те кнопки, что сейчас в руках: на телефоне они называются по-своему
   const phone = !!S && S.remotes > 0;
   const place = `Вопрос ${g.step + 1} из ${g.total}`;
-  const finish = g.name === "fingers" && g.step >= 4 ? "   ▲ Пять пальцев!" : "";
   const turn = g.name === "percent" ? `${g.step + 1}/${g.total} · Сначала ${g.teams[g.step % 2]}` : place;
   const hint = {
     pose: "",
@@ -1329,21 +1328,27 @@ function drawGame(g: Game | null) {
   const casual = g.casual && !start && !end;
   write(
     box.querySelector("footer")!,
-    g.name === "who" && g.phase === "ask"
-      ? g.cue
-        ? ""
-        : "Выберите гостя и дождитесь отсчёта"
-      : casual
-        ? phone
-          ? `На телефоне: «${g.nextLabel}»`
-          : `ОК: ${g.nextLabel}${finish}`
-        : hint[g.phase],
+    g.phase === "pose"
+      ? phone
+        ? "Роль видна только на телефоне актёра"
+        : "Подключите телефон по QR-коду"
+      : g.name === "who" && g.phase === "ask"
+        ? g.cue
+          ? ""
+          : "Выберите гостя и дождитесь отсчёта"
+        : casual
+          ? phone
+            ? `На телефоне: «${g.nextLabel}»`
+            : `ОК: ${g.nextLabel}`
+          : hint[g.phase],
   );
   // Вопрос уже на экране, субтитры его не повторяют
   const say = (S && S.say) || "";
   tv.classList.toggle(
     "shown",
     !!g.cue ||
+      (g.name === "fingers" && g.phase === "ask") ||
+      (g.name === "faces" && (g.phase === "pose" || g.phase === "ask")) ||
       (g.name === "who" && g.phase === "answer" && !!g.answer && say.includes(g.answer)) ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       // На карточке есть номера вариантов, а в речи их нет.

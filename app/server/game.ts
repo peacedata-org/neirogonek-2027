@@ -20,6 +20,10 @@ export type Question = {
   /** Крупный текст, который Аркадий не читает вслух */
   big?: boolean;
   answer: string;
+  /** Подводка к званию в «Кто из нас?». */
+  lead?: string;
+  /** Разговорная версия ситуации в «Загибай пальцы». */
+  line?: string;
   note?: string;
   picture?: string;
   /** Полный кадр остаётся на сервере до раскрытия. */
@@ -195,6 +199,7 @@ export function makeQuiz(
       // Сначала новые, а кончились: самые давние
       return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
+    if (name === "who") return take(decks.who, 8);
     if (name === "faces") return shuffled(faceCards(random), random);
     if (name === "potter")
       return potterRounds.flatMap((pools) =>
@@ -207,7 +212,7 @@ export function makeQuiz(
       const { movies, cartoons, other } = framePools;
       return shuffled([...take(movies, 3), ...take(cartoons, 3), ...take(other, 4)], random);
     }
-    if (name === "world" || name === "percent" || name === "fib") return take(decks[name], 10);
+    if (name === "world" || name === "percent" || name === "fib" || name === "fingers") return take(decks[name], 10);
     if (Object.hasOwn(decks, name)) return shuffled(decks[name as keyof typeof decks], random);
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
@@ -241,19 +246,19 @@ export function viewGame(g: Saved): Game {
     ...(final
       ? {
           casual: true,
-          nextLabel: pose ? "Показать варианты" : g.name === "faces" && g.phase === "ask" ? "Показать ответ" : "Дальше",
+          nextLabel: pose ? "Я актёр" : g.name === "faces" && g.phase === "ask" ? "Показать ответ" : "Дальше",
         }
       : {}),
     kind:
       rules?.title ??
-      (pose ? "Покажите только лицом" : g.name === "faces" && g.phase === "ask" ? "Можно смотреть!" : q.kind),
+      (pose ? "Кто в кадре?" : g.name === "faces" && g.phase === "ask" ? "Мотор! Что играет актёр?" : q.kind),
     text:
       finish ||
       rules?.text ||
       (pose
-        ? q.pose!
-        : g.name === "who" && open
-          ? "Кому досталось больше всего голосов? Вам присваивается звание…"
+        ? "Актёр, возьмите телефон и нажмите «Я актёр». Остальные, не подглядывайте!"
+        : open && q.lead
+          ? q.lead
           : q.text),
     big: !rules && !!q.big,
     answer: open ? q.answer : null,
@@ -339,13 +344,26 @@ export const COUNTDOWN = ["Показывайте!", "Один!", "Два!", "Т
 export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   const q = g.list[i];
   if (!q) return null;
+  if (phase === "end" && g.name === "fingers")
+    return "Покажите обе руки! У кого больше всего загнутых пальцев? Перед нами человек, который умеет жить! Если вас несколько, обнимайтесь!";
   if (phase === "end") return finals[g.name] ?? verdict(g);
-  if (phase === "pose") return null;
-  if (phase === "ask" && g.name === "faces") return "Можно повернуться! Какой вариант вам показывают?";
-  if (phase === "ask" && g.name === "fingers") return "Загните палец, если вы " + q.text;
+  if (phase === "pose")
+    return i
+      ? "Следующая проба! Кто готов сыграть? Берите пульт!"
+      : "Тишина на площадке! Первый актёр, ваша роль на телефоне.";
+  if (phase === "ask" && g.name === "faces")
+    return [
+      "Камера! Мотор! Господа зрители, что сейчас происходит?",
+      "Крупный план! Следим за бровями. Есть версии?",
+      "Мотор! Актёр работает без дублёра. Что он играет?",
+      "Внимание на лицо! Какая из трёх историй перед нами?",
+      "Снимаем! Руки оставьте на столе, пусть глаза говорят.",
+      "Финальная сцена! Зал, ваш последний шанс угадать!",
+    ][i]!;
+  if (phase === "answer" && g.name === "faces") return `${q.pose}! ${q.note ?? "Снято! Аплодисменты!"}`;
+  if (phase === "ask" && q.line) return q.line;
   if (g.name === "who" && phase === "ask" && i === g.i && g.count !== undefined) return COUNTDOWN[g.count]!;
-  if (g.name === "who" && phase === "answer")
-    return `Кому досталось больше всего голосов? Вам присваивается звание «${q.answer}»!`;
+  if (phase === "answer" && q.lead) return `${q.lead} «${q.answer}»!`;
   if (phase === "ask" && g.name === "minority") return q.text + ". Три, два, один!";
   if (phase === "ask" && g.name === "percent") return q.text + " Первыми отвечают " + TEAMS[i % 2] + ".";
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
