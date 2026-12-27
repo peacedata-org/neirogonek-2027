@@ -2,6 +2,7 @@ import { music } from "./music.js";
 import { studio } from "./studio.js";
 import { program } from "./program.js";
 import { phone } from "./phone.js";
+import { skin, printMark } from "./signal.js";
 
 // Вложенный экран создаём в документе пульта: его размеры задаёт тот же #air, что на настоящем телефоне.
 function frame(container, url) {
@@ -79,7 +80,7 @@ function common(tv, id, layers) {
   if (id !== "Z7") add("Фон студии", ".gr-back");
 }
 
-async function television(doc, id, take, inPhone) {
+async function television(doc, id, take, inPhone, modern) {
   const tv = doc.getElementById("tv");
   tv.classList.remove("idle");
   doc.body.classList.toggle("solo", inPhone);
@@ -88,11 +89,19 @@ async function television(doc, id, take, inPhone) {
   video.poster = "/take" + take + ".webp";
 
   const scene = { M1: "S1", M2: "S1", M3: "M3", M4: "G10", M5: "G10", M6: "M3", M7: "U3", A8: "S1" }[id] || id;
+  if (modern) await skin(doc, scene);
   let layers;
   if (scene.startsWith("D")) layers = (await import("./boards.js")).boards(doc, scene);
   else if (scene.startsWith("K") || scene === "M3") layers = music(doc, scene);
   else if (/^[GRZ]/.test(scene)) layers = program(doc, scene);
   else layers = studio(doc, scene);
+  if (modern) {
+    printMark(doc, layers);
+    for (const layer of layers) {
+      if (layer[0] === "Синий фон") layer[0] = "Фон заставки";
+      if (layer[0] === "Световая полоса") layer[0] = "Печатная полоса";
+    }
+  }
 
   if (id === "M1" || id === "A8") {
     tv.classList.remove("talk", "open");
@@ -136,7 +145,7 @@ function visible(layers) {
   return result;
 }
 
-export async function mount(container, id, device, take) {
+export async function mount(container, id, device, take, modern = true) {
   const docs = [];
   let screen = container;
   let remote = [];
@@ -152,7 +161,7 @@ export async function mount(container, id, device, take) {
   if (screen) {
     const tv = await frame(screen, nested ? "/frame/tv?solo" : "/frame/tv");
     docs.push(tv);
-    air = await television(tv, id, take, nested);
+    air = await television(tv, id, take, nested, modern);
   }
   await Promise.all(docs.map((doc) => doc.fonts.ready));
 

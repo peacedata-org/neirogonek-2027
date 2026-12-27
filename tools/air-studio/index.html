@@ -78,6 +78,10 @@
           <div id="loading">Собираю кадр…</div>
         </section>
         <div class="foot">
+          <div class="skins" role="group" aria-label="Оформление эфира">
+            <button data-skin="signal" title="Оформление в духе музыкального ТВ нулевых">Нулевые</button>
+            <button data-skin="classic" title="Исходное оформление">Классика</button>
+          </div>
           <div class="row">
             <button id="animate" data-i="play" title="Движение в кадре">Анимация</button><span id="resolution"></span>
           </div>
@@ -86,6 +90,14 @@
             ><button id="more" data-i="plus" title="Увеличить"></button
             ><button id="fit" data-i="fit" title="Вписать в окно"></button>
           </div>
+        </div>
+        <div id="cuts" role="group" aria-label="Переход между клипом и студией" hidden>
+          <strong>Переход</strong>
+          <button data-cut="orbit">Орбита</button>
+          <button data-cut="cassette">Кассета</button>
+          <button data-cut="spark">Разряд</button>
+          <button data-cut="off" title="Без перебивки">Без</button>
+          <button id="switchScene" data-i="play"><span></span></button>
         </div>
         <section id="reel">
           <div class="row">

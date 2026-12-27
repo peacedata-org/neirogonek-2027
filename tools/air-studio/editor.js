@@ -1,6 +1,12 @@
 import { mount } from "./scene.js";
 import { catalog } from "./catalog.js";
 import { icon } from "./icons.js";
+import { playCut } from "./cuts.js";
+
+function side(id) {
+  if (/^(K[1-5]|M3)$/.test(id)) return "clip";
+  if (/^(S[1-7]|K[67]|M2)$/.test(id)) return "studio";
+}
 async function start() {
   const $ = (id) => document.getElementById(id);
   const view = location.pathname === "/view";
@@ -38,9 +44,12 @@ async function start() {
   let undo = [],
     redo = [],
     rendered = "",
+    cutController,
     loading = false,
     picked = {};
-  const key = () => draft.scene + ":" + draft.device;
+  const last = { clip: "K1", studio: "S1" };
+  // Классика сохраняет прежний формат ключа: старые правки остаются у исходной версии.
+  const key = () => draft.scene + ":" + draft.device + (draft.skin === "classic" ? "" : ":signal");
   const edits = () => draft.edits[key()] || {};
   const val = (l) => ({ x: 0, y: 0, scale: 100, ...edits()[l.id] });
   const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -95,6 +104,8 @@ async function start() {
       if (msg.type === "preview" && !view) return;
       if ((pending || drag) && !view) return;
       draft = msg.draft;
+      draft.skin ??= "signal";
+      draft.transition ??= "orbit";
       render();
     };
   }
@@ -138,6 +149,9 @@ async function start() {
   $("more").onclick = () => moveZoom(zoom * 1.2);
   $("fit").onclick = $("zoom").onclick = () => moveZoom(1);
   for (const button of all("[data-device]")) button.onclick = () => navigate({ device: button.dataset.device });
+  for (const button of all("[data-skin]")) button.onclick = () => navigate({ skin: button.dataset.skin });
+  for (const button of all("[data-cut]")) button.onclick = () => navigate({ transition: button.dataset.cut });
+  $("switchScene").onclick = () => navigate({ scene: side(draft.scene) === "studio" ? last.clip : last.studio });
   $("rotate").onclick = () => navigate({ device: draft.device === "wide" ? "phone" : "wide" });
 
   // Все координаты в пикселях выбранного экрана, вне зависимости от масштаба холста.
@@ -218,9 +232,12 @@ async function start() {
       ky = (b.y - a.y) / 100 || 1;
     shift((x + before.x - a.x + (before.w - a.w) / 2) / kx, (y + before.y - a.y + (before.h - a.h) / 2) / ky);
   }
-  function refresh() {
+  function applyEdits() {
     for (const l of [...layers].sort((a, b) => (a.el.contains(b.el) ? -1 : b.el.contains(a.el) ? 1 : 0))) apply(l);
     for (const l of layers) if (l.el.id === "back") l.el.style.backgroundImage = "url(/take" + draft.take + ".webp)";
+  }
+  function refresh() {
+    applyEdits();
     if (running !== !!draft.running) {
       running = !!draft.running;
       animate();
@@ -232,6 +249,11 @@ async function start() {
     }
   }
   async function render() {
+    const next = side(draft.scene);
+    if (next && /^[KS]/.test(draft.scene)) last[next] = draft.scene;
+    $("cuts").hidden = !next || draft.skin !== "signal";
+    $("switchScene").querySelector("span").textContent = next === "studio" ? "К клипу" : "В студию";
+    for (const b of all("[data-cut]")) pressed(b, b.dataset.cut === draft.transition);
     if (rendered === key()) {
       for (const v of videos) {
         const poster = "/take" + draft.take + ".webp";
@@ -241,37 +263,83 @@ async function start() {
       return;
     }
     const current = ++revision;
+    cutController?.abort();
+    cutController = null;
+    const [oldScene, oldDevice, oldSkin] = rendered.split(":");
+    const prev = side(oldScene);
+    const crossing =
+      !loading &&
+      prev &&
+      next &&
+      prev !== next &&
+      draft.transition !== "off" &&
+      oldDevice === draft.device &&
+      oldSkin === "signal" &&
+      draft.skin === "signal";
+    const frame = $("frame");
+    const previous = crossing && frame.firstElementChild;
+    page.classList.toggle("cutting", !!previous);
     rendered = key();
     loading = true;
     selected = null;
+    $("hover").hidden = true;
     layers = [];
     docs = [];
+    videos = [];
     zoom = 1;
     fit();
     const s = scenes.find((x) => x.id === draft.scene);
-    $("loading").hidden = false;
+    $("loading").hidden = !!previous;
+    $("loading").textContent = "Собираю кадр…";
     $("code").textContent = s.id;
     $("title").textContent = s.title;
+    for (const b of all("[data-skin]")) pressed(b, b.dataset.skin === draft.skin);
     $("rotate").hidden = !["phone", "wide"].includes(draft.device);
     for (const b of all("[data-device]"))
       pressed(b, b.dataset.device === (draft.device === "wide" ? "phone" : draft.device));
     if (!view) {
+      list();
+      inspect();
       tree(draft);
       $("reference").src = "/img/" + s.img + ".webp";
     }
     const holder = document.createElement("div");
-    holder.style.cssText = "height:100%;width:100%;visibility:hidden";
-    $("frame").textContent = "";
-    $("frame").append(holder);
+    holder.style.cssText = "position:absolute;left:0;top:0;height:100%;width:100%;visibility:hidden";
+    if (!previous) frame.textContent = "";
+    frame.append(holder);
     try {
-      const result = await mount(holder, s.id, draft.device, draft.take);
+      const result = await mount(holder, s.id, draft.device, draft.take, draft.skin !== "classic");
       if (current !== revision) return;
       docs = result.docs;
       videos = result.videos;
-      await Promise.all(docs.map((doc) => doc.fonts.ready));
-      if (current !== revision) return;
-      holder.style.visibility = "";
       layers = initLayers(result.layers);
+      if (previous) {
+        // Оба макета — статичные стоп-кадры. Накрываем только область эфира, в том числе внутри телефона.
+        applyEdits();
+        const tv = docs[docs.length - 1].getElementById("tv");
+        const { x, y, w, h } = rect({ el: tv });
+        const cover = document.createElement("div");
+        cover.className = "cut";
+        cover.style.cssText =
+          "position:absolute;overflow:hidden;left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px";
+        frame.append(cover);
+        cutController = new AbortController();
+        await playCut(
+          cover,
+          draft.transition,
+          next === "clip",
+          () => {
+            previous.remove();
+            holder.style.visibility = "";
+          },
+          cutController.signal,
+        );
+        cover.remove();
+        if (current !== revision) return;
+        cutController = null;
+      }
+      page.classList.remove("cutting");
+      holder.style.visibility = "";
       selected = layers.find((l) => l.id === picked[key()]) || layers[0];
       loading = false;
       animate();
@@ -282,6 +350,8 @@ async function start() {
       for (const doc of docs) doc.addEventListener("scroll", draw);
     } catch (e) {
       if (current === revision) {
+        page.classList.remove("cutting");
+        $("loading").hidden = false;
         console.error(e);
         $("loading").textContent = "Не удалось открыть " + s.id;
         rendered = "";
@@ -424,6 +494,7 @@ async function start() {
     const last = from.pop();
     to.push({ key: last.key, values: draft.edits[last.key] || {} });
     [draft.scene, draft.device] = last.key.split(":");
+    draft.skin = last.key.endsWith(":signal") ? "signal" : "classic";
     draft.edits[last.key] = last.values;
     send(true);
     render();
@@ -616,7 +687,7 @@ async function start() {
   viewport.onpointerup = viewport.onlostpointercapture = viewport.onpointercancel = stop;
   viewport.onpointerleave = () => hover();
   viewport.onwheel = (e) => {
-    if (view || !docs.length) return;
+    if (view || loading || !docs.length) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) moveZoom(zoom * (e.deltaY > 0 ? 0.9 : 1.1));
     else if (docs[0].getElementById("air") || docs[0].getElementById("off")) docs[0].defaultView.scrollBy(0, e.deltaY);
@@ -627,7 +698,7 @@ async function start() {
     }
   };
   document.addEventListener("keydown", (e) => {
-    if (view || !draft || e.target.closest("input,textarea,select") || $("display").open) return;
+    if (view || loading || !draft || e.target.closest("input,textarea,select") || $("display").open) return;
     if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
       e.preventDefault();
       $(e.shiftKey ? "redo" : "undo").click();

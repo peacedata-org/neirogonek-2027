@@ -1,0 +1,502 @@
+/* Нулевой канал. Знак и типографика остаются отдельными слоями редактора. */
+#ident,
+#still,
+#board .cover,
+#pause {
+  --dots: radial-gradient(circle, rgba(16, 16, 21, 0.29) 0.105rem, transparent 0.126rem);
+  --paper-cut: polygon(0 6%, 99% 0, 100% 89%, 2% 100%);
+}
+
+/* Общий коллаж заставки и экрана, который остаётся в студии. */
+#ident,
+#still {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 562'%3E%3Cpath fill='%23101015' d='m-5 350 57-23-21 26 72-33-46 60 81-18-56 37 96-9L-5 503ZM711 0l17 30 39-30zm134 0 3 21 41-21zM756 562l119-121-11 38 55-16-30 47 108-56 5 108Z'/%3E%3Cpath fill='%23ff4488' d='M280 184 422 160 356 35 460 124 491 4 520 100 635 12 585 147 763 107 615 206 708 282 562 256 629 379 482 307 397 395 412 266 262 328 348 221Z'/%3E%3Cpath fill='%23e2ff39' d='m487 36 42 100 54-66-7 76 107 11-95 55 65 33-109 2-11 86-69-62-109 23 62-86-97-15 109-25-38-79 84 54Z'/%3E%3Cg fill='none' stroke='%2351eee0' stroke-linecap='round'%3E%3Cpath stroke-width='12' d='M249 310c-51-57 500-271 516-193 18 96-547 266-522 195 12-36 128-89 179-113'/%3E%3Cpath stroke-width='4' d='M720 88c-163 0-562 194-490 229 99 48 592-173 518-209'/%3E%3C/g%3E%3Cpath fill='%23fff9e9' d='m207 95 8 40 39 5-39 6-7 40-7-40-40-6 39-5zm579 123 12 41 46 3-44 10-4 49-10-47-51-5 46-9zm-502-52 3 15 15 5-16 2-4 16-2-16-17-4 17-3z'/%3E%3Cpath fill='%23e2ff39' d='M854 73h50l-45 54 28-4-79 80 28-56-26 7Z'/%3E%3Cpath fill='none' stroke='%23fff9e9' stroke-width='6' d='m219 419-30 68 55-34-4 35 48-38m388 27 35-12-19 38 55-23m-601-225-43-53m58 36-8-35m-39 63-35-16'/%3E%3C/svg%3E")
+      center/100% 100% no-repeat,
+    var(--dots) 0 0/0.62rem 0.62rem,
+    var(--violet);
+  overflow: hidden;
+}
+#ident.on i {
+  background: repeating-linear-gradient(45deg, var(--ink) 0 0.45rem, transparent 0.45rem 1rem) !important;
+  inset: -5rem auto auto -5rem !important;
+  height: 15rem;
+  width: 18rem !important;
+  transform: rotate(-18deg) !important;
+}
+#ident svg,
+#still svg {
+  background: var(--paper);
+  border-radius: 50%;
+  box-shadow: 0.48rem 0.6rem 0 var(--ink);
+  transform: rotate(-8deg);
+}
+#ident svg {
+  width: 17rem;
+}
+#ident b,
+#still > span,
+#card > span,
+#pause span {
+  position: relative;
+  font: 400 5.7rem/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.05em;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.55rem 2rem 1.1rem;
+  transform: rotate(-3deg);
+  box-shadow: 0.5rem 0.65rem 0 var(--pink);
+  margin: 2rem 0 0;
+}
+#ident span,
+#still small {
+  position: relative;
+  font: 900 2.15rem/1.15 var(--type);
+  color: var(--ink);
+  background: var(--lime);
+  margin-top: 0.4rem;
+  text-transform: uppercase;
+  padding: 0.5rem 1.6rem;
+  transform: rotate(2deg) translateX(4rem);
+}
+#still {
+  padding-bottom: 3rem;
+}
+#still svg {
+  width: 11.5rem;
+  margin: 0;
+}
+#still > span {
+  font-size: 3.75rem;
+  padding: 0.45rem 1.8rem 0.85rem;
+}
+#still small {
+  font-size: 1.75rem;
+}
+.solo #ident b {
+  font-size: 5.7rem;
+}
+.solo #ident span {
+  font-size: 3rem;
+}
+
+/* Доска за Аркадием. Одна диагональ и пара меток по краям, центр под текст. */
+#board .cover {
+  background:
+    linear-gradient(121deg, transparent 83%, var(--aqua) 83% 86%, var(--ink) 86% 89%, transparent 89%),
+    linear-gradient(111deg, var(--ink) 7%, var(--pink) 7% 9%, transparent 9%),
+    var(--dots) 0 0/0.64rem 0.64rem,
+    var(--violet);
+  color: var(--paper);
+  font-family: var(--type);
+}
+#board .cover:after {
+  content: "";
+  position: absolute;
+  right: 7%;
+  top: 15%;
+  width: 7rem;
+  height: 7rem;
+  transform: rotate(11deg);
+  background: var(--lime);
+  clip-path: polygon(
+    47% 0,
+    58% 34%,
+    89% 8%,
+    67% 42%,
+    100% 50%,
+    65% 58%,
+    85% 96%,
+    54% 66%,
+    47% 100%,
+    41% 65%,
+    8% 93%,
+    33% 55%,
+    0 48%,
+    34% 41%,
+    12% 9%,
+    40% 32%
+  );
+}
+#board #hello {
+  gap: 3.5rem;
+  padding-left: 9rem;
+}
+#board #hello.ready {
+  gap: 0;
+  padding-left: 2rem;
+}
+#hello div b {
+  font: 400 3rem/1.15 var(--display);
+  letter-spacing: -0.04em;
+  width: max-content;
+  padding: 0.5rem 1.5rem 1rem;
+  transform: rotate(-2deg);
+  color: var(--ink);
+  background: var(--lime);
+  clip-path: var(--paper-cut);
+  margin: 0 0 0.8rem -0.45rem;
+}
+#hello small {
+  font-weight: 600;
+  max-width: 34rem;
+  text-wrap: balance;
+}
+#hello.ready div b {
+  margin: 0 auto 1rem;
+}
+#hello.ready small {
+  margin: auto;
+}
+#hello .qr,
+#code .qr {
+  position: relative;
+  border-radius: 0;
+  box-shadow: 0.5rem 0.5rem var(--ink);
+}
+#hello .qr:before,
+#code .qr:before,
+#pad:before {
+  content: "";
+  position: absolute;
+  width: 44%;
+  height: 1.5rem;
+  left: 28%;
+  top: -0.9rem;
+  background: var(--aqua);
+  transform: rotate(-5deg);
+  clip-path: polygon(0 5%, 100% 0, 97% 21%, 100% 50%, 97% 65%, 99% 90%, 0 100%, 3% 70%, 0 50%, 2% 31%);
+}
+#hello .codes {
+  margin-top: 1rem;
+  background: var(--ink);
+  padding: 0.3rem;
+}
+#hello button,
+#enter,
+#keys button,
+#warn button {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.33rem 0.35rem var(--ink);
+  border-radius: 0.18rem;
+  font-family: var(--type);
+  font-weight: 800;
+}
+#hello #first,
+#hello #again:not(.on) {
+  background: var(--paper);
+}
+#enter {
+  font-size: 1.7rem;
+}
+#ways,
+#ways a {
+  border-radius: 0.18rem;
+  font-family: var(--type);
+  font-weight: 700;
+}
+#ways {
+  background: var(--ink);
+}
+#ways .on {
+  background: var(--aqua);
+  color: var(--ink);
+}
+#code,
+#pad {
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 0.2rem;
+  font-family: var(--type);
+  box-shadow:
+    0 0 0 0.36rem var(--ink),
+    0.9rem 0.9rem var(--pink);
+}
+#code b,
+#pad > b {
+  font: 400 2.85rem/1.13 var(--display);
+  letter-spacing: -0.045em;
+}
+#code .codes {
+  background: var(--lime);
+  font-weight: 800;
+  font-size: 1.85rem;
+  padding: 0.35rem 0.65rem;
+}
+#pad:before {
+  width: 18%;
+  left: 41%;
+  background: var(--pink);
+}
+#slots {
+  font-size: 3.8rem;
+  font-weight: 900;
+}
+#keys button {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+#keys .on {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 0 0 0.28rem var(--ink);
+}
+#board #card {
+  gap: 0.6rem;
+  padding-bottom: 5rem;
+}
+#card > span {
+  font-size: 4rem;
+  margin: 0;
+  max-width: 55rem;
+  transform: rotate(-1.8deg);
+}
+#card small {
+  font: 700 2rem/1.16 var(--type);
+  max-width: 46rem;
+  text-wrap: balance;
+  background: var(--lime);
+  color: var(--ink);
+  padding: 0.5rem 1.45rem;
+  transform: rotate(1deg);
+}
+#card small:first-child {
+  background: var(--aqua);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+#card .ic {
+  stroke: var(--ink);
+  background: var(--paper);
+  transform: rotate(7deg);
+  width: 7.8rem;
+  height: 7.8rem;
+  box-shadow: 0.4rem 0.4rem var(--pink);
+}
+@media (max-width: 559px) {
+  .solo #board #card small {
+    font-size: 2.9rem;
+  }
+  .solo #board #card > span {
+    font-size: 4.25rem;
+  }
+}
+/* Сетка каналов. Картинки плиток остаются оригинальными. */
+#menu {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 0.15rem;
+  font-family: var(--type);
+  box-shadow: -0.55rem 0.6rem var(--violet);
+}
+#menu h2 {
+  font: 400 2.15rem/1.26 var(--display);
+  letter-spacing: -0.04em;
+  margin-bottom: 1.1rem;
+}
+#about {
+  margin-left: 1rem;
+  color: var(--ink);
+  background: var(--lime);
+  padding: 0.25rem 0.7rem;
+  font: 700 1.48rem/1.2 var(--type);
+  letter-spacing: 0;
+  transform: rotate(-1.5deg);
+  vertical-align: 0.2rem;
+}
+#tiles .tile {
+  border-radius: 0.1rem;
+}
+#tiles .tile b {
+  font: 750 1.8rem/1.05 var(--type);
+  padding: 0.42rem 0.65rem 0.5rem;
+  background: #27272f;
+  color: var(--paper);
+}
+#tiles .tile i {
+  font: 900 1.55rem/2rem var(--type);
+  color: var(--aqua);
+  background: var(--ink);
+  border-radius: 0;
+}
+#tiles .tile.on {
+  transform: rotate(-2deg) scale(1.035);
+  box-shadow:
+    0 0 0 0.4rem var(--lime),
+    0.72rem 0.76rem 0 var(--pink);
+}
+#tiles .tile.on i,
+#tiles .tile.on b {
+  background: var(--lime);
+  color: var(--ink);
+}
+#extra button {
+  border-radius: 0.18rem;
+  color: var(--paper);
+  background: #33333c;
+  font-weight: 650;
+  font-size: 1.35rem;
+}
+#extra .on {
+  background: var(--lime);
+  color: var(--ink);
+}
+/* Настроечная таблица: переокрашиваем бумагу и чернила, геометрию не меняем. */
+#standby [fill="#eadfb8"],
+#dial [fill="#eadfb8"] {
+  fill: var(--paper);
+}
+#standby [fill="#17241f"],
+#dial [fill="#17241f"] {
+  fill: var(--ink);
+}
+#standby [stroke="#17241f"],
+#dial [stroke="#17241f"] {
+  stroke: var(--ink);
+}
+#standby [fill="#7f8a6b"] {
+  fill: var(--violet);
+}
+#standby [fill="#f6eecf"],
+#dial [fill="#eadfb8"]:first-child {
+  fill: var(--lime);
+}
+#dial [stroke="#c3222f"] {
+  stroke: var(--pink);
+}
+
+/* Экранные подсказки. Важные действия узнаются по жёлтой ленте. */
+#vol,
+#hud,
+#warn,
+#panel {
+  border-radius: 0.18rem;
+  color: var(--paper);
+  background: var(--ink);
+  font-family: var(--type);
+  font-weight: 750;
+  box-shadow: 0.4rem 0.42rem var(--aqua);
+}
+#pause {
+  background: rgba(16, 16, 21, 0.58);
+}
+#pause span {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 5.25rem;
+  padding: 0.75rem 2.2rem 1.5rem;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow:
+    0.6rem 0.65rem var(--ink),
+    1.15rem 1.25rem var(--pink);
+}
+#pause span:before {
+  content: "";
+  margin: 0.75rem 3rem 0 0;
+  width: 1rem;
+  height: 3.95rem;
+  background: var(--ink);
+  box-shadow: 1.6rem 0 var(--ink);
+}
+#vol {
+  font-weight: 750;
+  box-shadow: none;
+}
+#vol i {
+  border-radius: 0;
+  height: 1.5rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 0.8rem, var(--ink) 0.8rem 1rem),
+    linear-gradient(90deg, var(--lime) var(--v), #555563 var(--v));
+}
+#hud {
+  font-size: 2.55rem;
+  font-weight: 800;
+  box-shadow: 0.45rem 0.45rem var(--lime);
+  max-width: 86rem;
+  white-space: normal;
+  text-align: center;
+}
+#hud:before {
+  content: "";
+  position: absolute;
+  width: 2.7rem;
+  height: 1.5rem;
+  left: -1rem;
+  top: -0.4rem;
+  background: var(--pink);
+  transform: rotate(-35deg);
+}
+[data-shot="U5"] #hud {
+  font-weight: 900;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.4rem 0.45rem var(--ink);
+}
+#panel {
+  margin-left: -25rem;
+  bottom: 15rem;
+  width: 50rem;
+  padding: 1.3rem 1.4rem 1.6rem;
+  box-shadow: 0.5rem 0.55rem var(--pink);
+}
+#panel h2 {
+  margin: -3.3rem 0 0.9rem -0.5rem;
+  width: max-content;
+  padding: 0.25rem 1.5rem 0.55rem;
+  font: 400 2.5rem/1.2 var(--display);
+  transform: rotate(-2deg);
+  background: var(--aqua);
+  color: var(--ink);
+}
+#panel div {
+  border-radius: 0;
+  height: 4.7rem;
+  font-size: 2.05rem;
+  font-weight: 600;
+}
+#panel div + div {
+  border-top: 0.1rem solid #424146;
+}
+#panel b {
+  font-weight: 800;
+  color: var(--aqua);
+}
+#panel div.on {
+  background: var(--lime);
+  color: var(--ink);
+  font-weight: 850;
+}
+#panel .on b {
+  color: inherit;
+}
+#warn {
+  box-shadow: 0.4rem 0.4rem var(--pink);
+  font-size: 1.7rem;
+}
+#warn button {
+  font-size: inherit;
+  box-shadow: none;
+}
+@media (max-width: 559px) {
+  .solo #vol {
+    top: 14rem;
+    font-size: 3.2rem;
+  }
+  .solo #hud {
+    font-size: 3.6rem;
+    width: max-content;
+  }
+  .solo #warn {
+    font-size: 3.2rem;
+    max-width: 70rem;
+  }
+  .solo #warn button {
+    margin: 1rem 0 0.4rem;
+  }
+}

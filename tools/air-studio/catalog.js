@@ -192,7 +192,8 @@ export function catalog(scenes, selectScene, selectTake) {
     }
     const edited = new Set();
     for (const [key, values] of Object.entries(draft.edits || {})) {
-      if (values && Object.keys(values).length) edited.add(key.split(":")[0]);
+      if (key.endsWith(":signal") === (draft.skin !== "classic") && values && Object.keys(values).length)
+        edited.add(key.split(":")[0]);
     }
     for (const [id, entry] of entries) entry.row.classList.toggle("changed", edited.has(id));
     reel(current, draft.take);

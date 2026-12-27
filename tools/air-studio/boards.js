@@ -57,6 +57,10 @@ export function boards(doc, id) {
     return el;
   }
 
+  if (doc.documentElement.dataset.shot) {
+    signalBoard(doc, tv, id, part);
+    return layers;
+  }
   if (id === "D1") {
     const green = "#e1fa53";
     part("Метка ТВ", 22, 10, 48, 46, "ТВ", 19).style.color = green;
@@ -108,4 +112,116 @@ export function boards(doc, id) {
     });
   }
   return layers;
+}
+
+// В «Нулевых» каждый образец — живой текст, включая подписи и коды красок.
+function signalBoard(doc, tv, id, part) {
+  const vars = doc.defaultView.getComputedStyle(doc.documentElement);
+  const paint = (key) => "var(--" + key + ")";
+  const paper = paint("paper"),
+    ink = paint("ink");
+  tv.style.background = "radial-gradient(circle,#34343b .095rem,transparent .11rem) 0 0/.88rem .88rem," + ink;
+  function line(name, x, y, w, h, text, size, style = {}) {
+    const node = part(name, x, y, w, h, text, size);
+    Object.assign(node.style, { fontFamily: "var(--type)", fontWeight: 700, color: paper, ...style });
+    return node;
+  }
+  const heading = id === "D1" ? "ШРИФТЫ" : "ПАЛИТРА";
+  line("Заголовок листа", 32, 25, 300, 58, heading, 39, {
+    fontFamily: "var(--display)",
+    fontWeight: 400,
+    letterSpacing: "-.04em",
+    color: ink,
+    background: paint("lime"),
+    justifyContent: "center",
+    transform: "rotate(-2deg)",
+    boxShadow: ".52rem .45rem var(--pink)",
+  });
+  line("Название оформления", 654, 30, 392, 48, "НУЛЕВЫЕ  /  " + id, 23, {
+    justifyContent: "flex-end",
+    fontWeight: 850,
+    letterSpacing: ".07em",
+  });
+  if (id === "D1") {
+    const samples = [
+      ["Название песни", "Dela", 3.35, 400, "СНЕГ ДО УТРА", "ink", "lime"],
+      ["Караоке", "Golos", 3.64, 850, "До самого утра", "lime", "ink"],
+      ["СМС-чат", "Golos", 1.56, 650, "Включите песню про снег!", "ink", "paper"],
+      ["Субтитры", "Golos", 2.7, 750, "Аркадий на связи", "paper", "ink"],
+      ["Игра", "Dela", 4.35, 400, "Кто угадал?", "paper", "violet"],
+      ["Особый момент", "Vow", 4.2, 600, "Вега и Орион", "paper", "#211845"],
+    ];
+    samples.forEach(([role, font, size, weight, text, fg, bg], i) => {
+      const x = 33 + (i % 2) * 519,
+        y = 116 + Math.floor(i / 2) * 157;
+      line(role + " · раздел", x, y, 236, 36, role, 21, { fontWeight: 800 });
+      line(
+        role + " · параметры",
+        x + 217,
+        y,
+        276,
+        36,
+        font + "   " + String(size).replace(".", ",") + " rem  /  " + weight,
+        17,
+        {
+          color: paint("aqua"),
+          justifyContent: "flex-end",
+        },
+      );
+      line(role + " · образец", x, y + 42, 493, 97, text, size * 10.8, {
+        fontFamily: font + ", sans-serif",
+        fontWeight: weight,
+        fontStyle: font === "Vow" ? "italic" : "normal",
+        letterSpacing: font === "Dela" ? "-.034em" : "-.02em",
+        color: paint(fg),
+        background: bg.startsWith("#") ? bg : paint(bg),
+        paddingLeft: rem(23),
+        transform: i === 0 ? "rotate(-1.5deg)" : "none",
+        boxShadow: bg === "ink" ? "inset 0 0 0 .18rem #404048" : "none",
+      });
+    });
+    return;
+  }
+  const colors = [
+    ["lime", "Лайм", "Титр песни, активная строка"],
+    ["pink", "Розовый", "Имя в чате, акценты"],
+    ["aqua", "Мята", "Анонсы, рубрики новостей"],
+    ["ink", "Тушь", "Фон титров, игровые доски"],
+    ["paper", "Бумага", "Текст, фон сообщений"],
+    ["violet", "Фиолетовый", "Заставки, куранты"],
+  ];
+  colors.forEach(([key, name, detail], i) => {
+    const x = 32 + (i % 3) * 342,
+      y = 125 + Math.floor(i / 3) * 235;
+    const color = key === "ink" || key === "violet" ? paper : ink;
+    line(name + " · цвет", x, y, 329, 218, "", 20, {
+      background: paint(key),
+      boxShadow: key === "ink" ? "inset 0 0 0 .2rem #4c4c54" : "none",
+    });
+    line(name + " · название", x + 16, y + 12, 298, 55, name, 31, {
+      fontFamily: "var(--display)",
+      fontWeight: 400,
+      color,
+      letterSpacing: "-.04em",
+    });
+    line(
+      name + " · код",
+      x + 18,
+      y + 68,
+      294,
+      36,
+      vars
+        .getPropertyValue("--" + key)
+        .trim()
+        .toUpperCase(),
+      24,
+      { fontFamily: "monospace", color },
+    );
+    line(name + " · роль", x + 18, y + 138, 294, 68, detail, 20, {
+      whiteSpace: "normal",
+      color,
+      alignItems: "flex-end",
+      fontWeight: 650,
+    });
+  });
 }

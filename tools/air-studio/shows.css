@@ -1,0 +1,385 @@
+/* Рубрики. Студия остаётся за доской, клип и подписи двигаются независимо. */
+html[data-shot^="G"] #game,
+html[data-shot^="R"] #story {
+  --signal: var(--lime);
+  --raster: radial-gradient(circle, #383840 0.13rem, transparent 0.15rem);
+  border-radius: 0;
+  background:
+    var(--raster) right bottom / 0.8rem 0.8rem repeat-y,
+    var(--ink);
+  color: var(--paper);
+  font-family: var(--type);
+  box-shadow: 0.48rem 0.48rem 0 var(--signal);
+}
+html[data-shot^="R"] #story {
+  --signal: var(--aqua);
+  --raster: radial-gradient(circle, #aca99e 0.11rem, transparent 0.13rem);
+  color: var(--ink);
+  background-color: var(--paper);
+}
+html[data-shot^="G"] #game header,
+html[data-shot^="R"] #story header {
+  align-items: center;
+  font-weight: 850;
+  line-height: 1.15;
+  font-size: 1.93rem;
+  letter-spacing: -0.025em;
+}
+html[data-shot^="G"] #game header b,
+html[data-shot^="R"] #story header b {
+  background: var(--signal);
+  color: var(--ink);
+  padding: 0.36rem 1.25rem 0.4rem;
+  text-transform: uppercase;
+  font-size: 1.72rem;
+  letter-spacing: 0.01em;
+  font-weight: 900;
+  transform: rotate(-1.6deg);
+  clip-path: polygon(0 6%, 100% 0, 98% 95%, 2% 100%);
+}
+html[data-shot^="G"] #game header span,
+html[data-shot^="R"] #story header span {
+  flex: none;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 0;
+  padding: 0.4rem 1.15rem;
+  box-shadow: 0.35rem 0.32rem 0 var(--pink);
+  font-weight: 850;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+html[data-shot^="R"] #story header span {
+  color: var(--paper);
+  background: var(--ink);
+}
+html[data-shot^="G"] #game footer,
+html[data-shot^="R"] #story footer {
+  font-size: 1.7rem;
+  font-weight: 600;
+  color: inherit;
+  line-height: 1.25;
+}
+html[data-shot^="G"] #game footer:not(:empty)::before,
+html[data-shot^="R"] #story footer::before {
+  content: "";
+  display: inline-block;
+  margin-right: 0.8rem;
+  width: 1.45rem;
+  height: 1.15rem;
+  background: var(--pink);
+  clip-path: polygon(0 0, 50% 50%, 50% 0, 100% 50%, 50% 100%, 50% 50%, 0 100%);
+}
+
+/* Вступление и игра. У названия рубрики и финала один оттиск звезды. */
+html[data-shot^="G"] #game.rules {
+  background: linear-gradient(var(--ink) 20.4rem, var(--paper) 20.4rem);
+  color: var(--ink);
+}
+html[data-shot^="G"] #game.rules header b {
+  font: 400 3.6rem/1.26 var(--display);
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+html[data-shot^="G"] #game.rules header {
+  padding: 1.2rem 0 1rem;
+}
+html[data-shot^="G"] #intro b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 3.3rem;
+}
+html[data-shot^="G"] #tv #game.rules #ans {
+  color: inherit;
+  font-weight: 550;
+}
+html[data-shot^="G"] #game.title,
+html[data-shot^="G"] #game.end {
+  --raster: radial-gradient(circle, #4a2bb5 0.18rem, transparent 0.2rem);
+  background:
+    var(--raster) 0 0 / 1rem 1rem,
+    var(--violet);
+}
+html[data-shot^="G"] #game.title #emblem::before,
+html[data-shot^="G"] #game.end #ask::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: var(--ink);
+  width: 31rem;
+  height: 22rem;
+  left: 50%;
+  top: -1.6rem;
+  margin-left: -15.5rem;
+  clip-path: polygon(
+    0 43%,
+    24% 40%,
+    11% 11%,
+    36% 24%,
+    46% 0,
+    56% 24%,
+    87% 2%,
+    76% 34%,
+    100% 38%,
+    78% 53%,
+    94% 84%,
+    65% 71%,
+    60% 100%,
+    45% 77%,
+    20% 99%,
+    26% 64%,
+    1% 72%,
+    19% 50%
+  );
+}
+html[data-shot^="G"] #game.title #emblem {
+  z-index: 1;
+}
+html[data-shot^="G"] #emblem svg {
+  transform: rotate(-8deg);
+}
+html[data-shot^="G"] #emblem b,
+html[data-shot^="G"] #game.end #ask {
+  font: 400 4.5rem/1.08 var(--display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--lime);
+  text-shadow: 0.26rem 0.3rem var(--ink);
+  transform: rotate(-3deg);
+}
+html[data-shot^="G"] #game.title #ask {
+  font-size: 2.45rem;
+  bottom: 3.3rem;
+}
+html[data-shot^="G"] #game.end #ask {
+  z-index: 1;
+  top: 19.5rem;
+  font-size: 7.8rem;
+}
+html[data-shot^="G"] #game.end #ask::before {
+  background: var(--pink);
+  top: -10rem;
+  width: 50rem;
+  height: 29rem;
+  margin-left: -25rem;
+}
+html[data-shot^="G"] #game #ans {
+  color: var(--lime);
+  font-weight: 850;
+  letter-spacing: -0.025em;
+}
+html[data-shot^="G"] .film #game #ans {
+  font-size: 2.46rem;
+}
+html[data-shot^="G"] .art #pic {
+  border-radius: 0;
+  outline: 0.24rem solid var(--paper);
+}
+html[data-shot="G7"] #game #ask {
+  font-size: 8rem;
+  top: 16.4rem;
+  background: var(--paper);
+  transform: rotate(-3deg);
+  box-shadow: 0.6rem 0.65rem var(--pink);
+  margin: 0 4.5rem;
+  padding: 1.4rem 0;
+}
+html[data-shot="G3"] #game #ask,
+html[data-shot="G4"] #game #ask,
+html[data-shot="G5"] #game #ask {
+  font: 400 4.35rem/1.14 var(--display);
+  letter-spacing: -0.03em;
+  top: 12rem;
+  margin-top: 0;
+}
+html[data-shot="G4"] #tv #game.answer #ask,
+html[data-shot="G5"] #tv #game.react #ask {
+  margin-top: 7.6rem;
+}
+html[data-shot="G4"] #game.answer #ans,
+html[data-shot="G5"] #game.react #note {
+  align-self: center;
+  padding: 0.6rem 1.5rem;
+  background: var(--lime);
+  color: var(--ink);
+  transform: rotate(-1.4deg);
+  font-weight: 800;
+}
+html[data-shot="G5"] #game.react #note {
+  background: var(--aqua);
+  font-weight: 650;
+}
+
+/* Новостная полоса. Номинации с длинным словом остаются наборным текстом. */
+html[data-shot^="R"] #story h1 {
+  font: 400 3.75rem/1.14 var(--display);
+  letter-spacing: -0.03em;
+}
+html[data-shot^="R"] #story.big h1 {
+  color: var(--ink);
+  font-size: 5.7rem;
+  transform: rotate(-2deg);
+  text-shadow: 0.24rem 0.3rem var(--aqua);
+}
+html[data-shot="R9"] #story h1 {
+  font: 900 3.53rem/1.09 var(--type);
+}
+html[data-shot="R5"] #story header b {
+  text-transform: none;
+  font-size: 1.65rem;
+  letter-spacing: -0.02em;
+}
+html[data-shot^="R"] #story p {
+  font-size: 2.45rem;
+  line-height: 1.29;
+  font-weight: 500;
+}
+html[data-shot^="R"] #story .note {
+  font-size: 1.98rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--paper);
+  background: var(--ink);
+  border-left: 0.72rem solid var(--pink);
+  border-radius: 0;
+}
+html[data-shot^="R"] #story.toon header {
+  font-size: 1.65rem;
+}
+html[data-shot^="R"] #story.toon h1 {
+  font-size: 2.6rem;
+  margin-top: 30rem;
+}
+html[data-shot^="R"] #story.toon p {
+  font-size: 1.99rem;
+  line-height: 1.2;
+}
+
+/* В портретной версии на доске только тема и счёт. */
+html[data-shot^="G"] #wall,
+html[data-shot^="R"] #wall {
+  font-family: var(--type);
+  color: var(--paper);
+  background: var(--ink);
+}
+html[data-shot^="G"] #wall b,
+html[data-shot^="R"] #wall b {
+  color: var(--lime);
+  font: 400 3.9rem/1.12 var(--display);
+  letter-spacing: -0.03em;
+}
+html[data-shot^="R"] #wall b {
+  margin: 9rem 2rem 0;
+  color: var(--aqua);
+  font: 900 4.1rem/1.15 var(--type);
+}
+html[data-shot^="G"] #wall strong {
+  background: var(--aqua);
+  color: var(--ink);
+  font: 400 8.2rem/1.12 var(--display);
+  border-radius: 0;
+  transform: rotate(-3deg);
+}
+html[data-shot^="G"] #wall strong + i + strong {
+  background: var(--pink);
+  transform: rotate(3deg);
+}
+html[data-shot^="G"] #wall small {
+  margin-top: 0.8rem;
+  font-size: 3.6rem;
+}
+
+/* Куранты: часы становятся пластинкой. Меняются только неподвижные точки
+   и краска; стрелки и залпы остаются самостоятельными слоями. */
+html[data-shot^="Z"] #tv #eve {
+  background:
+    linear-gradient(103deg, transparent 0 42%, var(--ink) 42.1%),
+    radial-gradient(circle, #522cc2 0.24rem, transparent 0.26rem) 0 0/1rem 1rem,
+    var(--violet);
+  color: var(--paper);
+  font-family: var(--type);
+}
+html[data-shot^="Z"] #eve .dial {
+  top: 11rem;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5rem var(--ink),
+    0 0 0 1.67rem #393942,
+    0 0 0 3rem var(--ink),
+    0 0 0 3.16rem #393942,
+    0 0 0 5.2rem var(--ink);
+  background: var(--ink);
+}
+html[data-shot^="Z"] #eve .dial circle {
+  fill: var(--lime);
+}
+html[data-shot^="Z"] #eve .dial circle:nth-child(2) {
+  fill: var(--ink);
+}
+html[data-shot^="Z"] #eve .dial g {
+  stroke: var(--paper);
+}
+html[data-shot^="Z"] #eve .dial svg > path:last-of-type {
+  stroke: var(--pink);
+}
+html[data-shot^="Z"] #eve .say {
+  top: 14.5rem;
+}
+html[data-shot^="Z"] #eve .say > * {
+  transform: rotate(-4deg);
+}
+html[data-shot^="Z"] #eve.come .say {
+  top: 18rem;
+}
+html[data-shot^="Z"] #eve .say span {
+  width: fit-content;
+  margin: auto;
+  color: var(--ink);
+  background: var(--lime);
+  font-weight: 900;
+  font-size: 3.85rem;
+  text-transform: uppercase;
+  padding: 0.55rem 1.4rem;
+}
+html[data-shot^="Z"] #eve .say b {
+  color: var(--paper);
+  font: 400 17rem/1.05 var(--display);
+  letter-spacing: -0.04em;
+  text-shadow: 0.45rem 0.5rem var(--pink);
+}
+html[data-shot^="Z"] #eve.come .say b {
+  font-size: 6.2rem;
+}
+html[data-shot^="Z"] #eve i path {
+  stroke: var(--aqua);
+}
+html[data-shot^="Z"] #eve i:nth-of-type(2) path {
+  stroke: var(--pink);
+}
+html[data-shot^="Z"] #eve i:nth-of-type(3) {
+  top: 33rem;
+}
+html[data-shot^="Z"] #eve i:nth-of-type(3) path {
+  stroke: var(--lime);
+}
+html[data-shot^="Z"] #eve-notice,
+html[data-shot^="Z"] #eve-credit {
+  font: 800 1.7rem/1.2 var(--type);
+  background: var(--aqua);
+  color: var(--ink);
+  border-radius: 0;
+  text-transform: uppercase;
+  box-shadow: 0.35rem 0.35rem var(--ink);
+}
+html[data-shot^="Z"] #moment-tv {
+  background: linear-gradient(165deg, var(--ink) 20%, #211845 78%, #47235a);
+  color: var(--paper);
+}
+html[data-shot^="Z"] #moment-tv .say span,
+html[data-shot^="Z"] #moment-tv .say i {
+  color: #ffd4e8;
+}
+html[data-shot^="Z"] #moment-tv .keys {
+  font-family: var(--type);
+  color: var(--paper);
+}
