@@ -177,8 +177,17 @@ try {
   const queue = () => pult.locator("#list .row.q").count();
   await pult.locator("#lists [data-l=all]").click();
   const row = pult.locator("#list .row:not(.on):not(.q)");
-  // Этот ролик у нас уже есть: качать из сети нечего
-  const clip = (await screen.locator("video").first().getAttribute("src"))!.split("/").pop()!;
+  // Ролик с соседнего телевизора у нас уже есть: качать из сети нечего. Первая песня у вечеров бывает одна, а ту, что
+  // играет, в очередь не поставить: тогда берём следующую
+  const file = async (at: Pult) =>
+    /clip\/([^?]+)/.exec((await at.locator("video").first().getAttribute("src")) ?? "")?.[1] ?? "";
+  const [taken, near] = [await file(tv), await file(screen)];
+  if (near === taken) {
+    await phone.locator(PLACES["Музыка"]).click();
+    await phone.locator("#music [data-a=next]").click();
+    await until(async () => !["", taken].includes(await file(screen)));
+  }
+  const clip = await file(screen);
   await row.nth(1).locator("button").first().click();
   check("песня из списка встала в очередь", await until(async () => (await queue()) === 1));
   await pult.locator("#find").fill(`https://youtu.be/${clip}`);
@@ -220,6 +229,7 @@ try {
   await land.screenshot({ path: `${shots}/лендинг-смс.png` });
   await land.waitForTimeout(5500); // браузер помнит прошлое нажатие 5 секунд, а запросы проверки считает нажатиями
   await guest.locator("#size", { hasText: "Весь экран" }).click();
+  await land.waitForTimeout(500); // начни мы смотреть раньше команды, браузер счёл бы нажатием и это
   await tv.locator("#hud", { hasText: "нажмите на телевизор" }).waitFor();
   await land.locator("#screen").click();
   check(

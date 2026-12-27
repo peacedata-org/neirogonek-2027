@@ -104,6 +104,7 @@ try {
   await other.mouse.up();
   await other.waitForTimeout(900);
   check("мышью тоже", !(await ids(other)).includes(gone));
+  check("и это не заказ", !(await phone.locator("#list .row.q").count()));
   await phone.locator("#lists [data-l=all]").click();
   await phone.locator("#list .row").nth(2).locator("button").first().tap();
   await phone.waitForTimeout(500);

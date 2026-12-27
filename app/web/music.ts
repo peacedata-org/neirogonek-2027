@@ -188,7 +188,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     if (then) then();
     else if (was?.strip && !strip.hidden) {
       clearTimeout(quiet);
-      quiet = setTimeout(fade, 6000);
+      quiet = setTimeout(hush, 6000);
       drawStrip();
     }
   }
@@ -231,12 +231,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     line = "";
     strip.hidden = true;
   }
-  /** Полоска ушла из-под пальца: второе касание туда же не должно попасть в то, что было под ней */
+  /** Нажали, и полоска ушла: второе касание туда же не должно попасть в то, что было под ней */
   let left = { at: 0, box: new DOMRect() };
-  function fade() {
-    left = { at: Date.now(), box: strip.getBoundingClientRect() };
-    hush();
-  }
   window.addEventListener(
     "click",
     (e) => {
@@ -256,14 +252,14 @@ export function mountMusic({ act, post, lost }: Tools) {
     knob.textContent = label;
     strip.hidden = false;
     clearTimeout(quiet);
-    quiet = setTimeout(fade, ms);
+    quiet = setTimeout(hush, ms);
     drawStrip();
   }
   function drawStrip() {
     if (strip.hidden || press?.strip) return;
     const text = typeof line === "string" ? line : line();
     const span = strip.firstElementChild!;
-    if (!text) fade();
+    if (!text) hush();
     else if (span.textContent !== text) span.textContent = text;
   }
   knob.onclick = () => {
@@ -271,7 +267,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     const does = was ? was.go : ready();
     if (does) {
       const still = typeof line === "string" || line(); // песня могла заиграть или уйти, пока держали палец
-      fade();
+      left = { at: Date.now(), box: strip.getBoundingClientRect() };
+      hush();
       if (still) does();
     }
     settle(was);
@@ -747,6 +744,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     view: () => [lists.getBoundingClientRect().bottom, document.querySelector(".dock")!.getBoundingClientRect().top],
     took: hush,
     swept(row, gone) {
+      release(); // палец увёл строку, а не нажал на неё
       if (!gone) return draw();
       const id = idOf(row);
       act("later", id);
@@ -762,6 +760,7 @@ export function mountMusic({ act, post, lost }: Tools) {
       });
     },
     placed(row, after, was) {
+      release();
       landed = was;
       if (after === null) draw();
       else move(idOf(row), after);
