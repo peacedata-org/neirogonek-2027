@@ -243,8 +243,8 @@ async function games() {
     [430, 932],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
-    for (const tab of ["home", "music", "guests", "more", "screen"]) {
-      await page.tap(`.dock [data-t=${tab}]`);
+    for (const tab of ["home", "music", "more", "guests", "screen"]) {
+      await page.tap(tab === "guests" ? "#toGuests" : `.dock [data-t=${tab}]`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (wide > 0) check(`ширина ${w}: ${tab} едет вбок на ${wide}`, false);
     }
@@ -278,7 +278,8 @@ async function games() {
   check("лёжа: касание достаёт плеер", await page.locator(".acts [data-a=next]").isVisible());
   await page.screenshot({ path: `${shots}/mobile-land.png` });
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.tap(".dock [data-t=guests]");
+  await page.tap(".dock [data-t=more]");
+  await page.tap("#toGuests");
   await page.locator("#own input").first().tap();
   // Клавиатура ужимает страницу
   await page.setViewportSize({ width: 360, height: 340 });
@@ -602,11 +603,14 @@ async function withoutStorage() {
   await page.locator("#hold").tap();
   await tv.locator("#tv.off").waitFor({ state: "attached", timeout: 8000 });
   check("без хранилища: после обновления пульт поставил телевизор на паузу", page.url() === `${base}/remote`);
-  const guests = page.locator(".dock [data-t=guests]");
-  await guests.tap();
+  const guests = async () => {
+    await page.tap(".dock [data-t=more]");
+    await page.tap("#toGuests");
+  };
+  await guests();
   await page.tap("#got");
   await page.tap(".dock [data-t=home]");
-  await guests.tap();
+  await guests();
   check("без хранилища: подсказку показали один раз", await page.locator("#lesson").isHidden());
 
   const full = await phone(390, 780);

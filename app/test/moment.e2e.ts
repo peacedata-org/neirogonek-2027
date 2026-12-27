@@ -107,7 +107,8 @@ try {
     await agree(page);
     const got = listen(page);
     await page.goto(`${base}/remote#${room}`);
-    await page.locator('[data-t="guests"]').click();
+    await page.locator('[data-t="more"]').click();
+    await page.locator("#toGuests").click();
     await page.waitForTimeout(300);
     return { page, got };
   };
@@ -199,7 +200,8 @@ try {
     await a.page.waitForTimeout(400);
     check("спрятано: вкладка как нетронутая", (await look(a.page)) === untouched);
     await a.page.reload();
-    await a.page.locator('[data-t="guests"]').click();
+    await a.page.locator('[data-t="more"]').click();
+    await a.page.locator("#toGuests").click();
     await a.page.locator("#moment .quiet").click();
     await a.page.waitForTimeout(500);
     const values = () =>
@@ -421,7 +423,8 @@ try {
         .every((x) => (JSON.parse(x) as { say: unknown }).say === null),
     );
     await tv.screenshot({ path: `${shots}/tv-8-back.png` });
-    await a.page.locator('[data-t="guests"]').click();
+    await a.page.locator('[data-t="more"]').click();
+    await a.page.locator("#toGuests").click();
     await a.page.locator("#moment .quiet").click();
     await a.page.locator("#moment .show").click();
     await a.page.waitForTimeout(400);

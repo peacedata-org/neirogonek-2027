@@ -1,9 +1,8 @@
 /** «Показать кнопку»: дорога к настоящей кнопке пульта для тем справки (help.ts, поле show). Общие с лендингом лежат в legend.ts. */
-import { game, LEGENDS, type Legend, type Step, tab } from "./legend.ts";
+import { game, GUESTS, LEGENDS, type Legend, type Step, tab } from "./legend.ts";
 
 const screen = tab("screen", "Пульт");
 const music = tab("music", "Музыка");
-const guests = tab("guests", "Гости");
 const more = tab("more", "Ещё");
 const host: Step[] = [
   tab("home", "Игры"),
@@ -119,23 +118,23 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
     art: { how: "Как начать игру", steps: game(3, "Нажмите «Нейросеть сошла с ума»") },
     movies: { how: "Как начать игру", steps: game(4, "Нажмите «Кино наоборот»") },
     karaoke: tile("Как включить караоке", 1, "Караоке"),
-    news: early("Как прислать новость", guests, {
+    news: early("Как прислать новость", ...GUESTS, {
       at: "#news form",
       name: "Новость",
       text: "Напишите и нажмите «Прислать»",
     }),
     missions: early(
       "Как получить задание",
-      guests,
-      { at: "#party .add", name: "Гости", text: "Впишите имена всех за столом" },
+      ...GUESTS,
+      { at: "#party .add", name: "Имена", text: "Впишите имена всех за столом" },
       { at: "#party .free button", name: "Своё имя", text: "Нажмите на своё имя" },
     ),
-    awards: early("Как вручить премию", guests, {
+    awards: early("Как вручить премию", ...GUESTS, {
       at: "#party .add",
-      name: "Гости",
+      name: "Имена",
       text: "Впишите имена, потом плитка «Премия»",
     }),
-    own: early("Как добавить вопрос", guests, { at: "#own", name: "Вопрос", text: "Впишите вопрос и ответ" }),
+    own: early("Как добавить вопрос", ...GUESTS, { at: "#own", name: "Вопрос", text: "Впишите вопрос и ответ" }),
     contact: early("Куда написать", more, {
       at: "#evening ~ .talk summary",
       name: "Обратная связь",

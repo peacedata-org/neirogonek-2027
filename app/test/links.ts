@@ -184,7 +184,8 @@ try {
   const t = await tv.evaluate(() => document.querySelector("video")!.currentTime);
   check("клип гостя играет и перематывается", !v.paused && !v.error && t > 40);
 
-  await r.click("[data-t=guests]");
+  await r.click("[data-t=more]");
+  await r.click("#toGuests");
   for (const [q, a] of [
     ["Кто печёт пирог?", "Оля"],
     ["Кто спит в эфире?", "Соня"],

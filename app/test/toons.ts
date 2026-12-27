@@ -21,15 +21,18 @@ async function render(key: string) {
   });
   await page.goto(`${base}/`);
   await page.waitForTimeout(700);
-  const lengths = await page.evaluate((k) => {
+  const lengths = await page.evaluate(async (k) => {
     const box = document.querySelector<HTMLElement>(`[data-toon="${k}"]`)!;
-    document.body.replaceChildren(box, document.querySelector(".host")!.parentElement!);
+    document.body.replaceChildren(box, document.querySelector(".side")!);
     const css = document.createElement("style");
     css.textContent = `body > :not(.toon){display:none!important} .toon{position:fixed!important;inset:0;margin:0!important;transform:none!important;opacity:1!important;animation:none!important;z-index:99}
 .toon .frame{position:fixed!important;inset:0;border-radius:0!important} .toon > :not(.frame){position:fixed;top:200vh}`;
     document.head.append(css);
     const steps = [...box.querySelectorAll<HTMLButtonElement>(".steps button")];
-    if (box.classList.contains("play")) box.querySelector<HTMLButtonElement>(".run")!.click();
+    // Сценка идёт сама, как только попала на экран. Дожидаемся этого и ставим на паузу: дальше кадры листаем мы
+    for (let i = 0; i < 100 && !box.classList.contains("play"); i++) await new Promise((ok) => setTimeout(ok, 50));
+    box.querySelector<HTMLButtonElement>(".run")!.click();
+    if (box.classList.contains("play")) throw new Error("сценка не остановилась");
     /** Когда каждое движение началось, в общем времени ролика */
     const born = new Map<Animation, number>();
     Object.assign(window, {

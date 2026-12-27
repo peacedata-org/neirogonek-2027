@@ -55,7 +55,8 @@ class Pult {
   }
   open(page: string) {
     for (const p of ["home", "music", "screen", "guests", "more", "host", "learn"]) this.$(`#${p}`).hidden = p !== page;
-    for (const b of this.all(".dock [data-t]")) b.setAttribute("aria-selected", String(b.dataset.t === page));
+    for (const b of this.all(".dock [data-t]"))
+      b.setAttribute("aria-selected", String(b.dataset.t === (page === "guests" ? "more" : page)));
     this.$(".scroll").scrollTop = 0;
   }
   /** Режим эфира: «Клип», «Мы едим», «На ТВ» */
@@ -273,21 +274,21 @@ const SCENES: Record<string, Step[]> = {
     { text: "Экраны идут вместе", tv: "clip" },
   ],
   tabs: [
-    { text: "«Игры»: игры, передачи и Аркадий. Внизу пять вкладок, нажмите «Музыка»", tv: "clip", at: tab("music") },
+    { text: "«Игры»: игры, передачи и Аркадий. Внизу четыре вкладки, нажмите «Музыка»", tv: "clip", at: tab("music") },
     {
       text: "Здесь все песни, очередь и слова. Теперь «Пульт»",
       tv: "clip",
       at: tab("screen"),
       make: (p) => p.open("music"),
     },
-    { text: "Пауза, громкость и режимы. Дальше «Гости»", tv: "clip", at: tab("guests"), make: (p) => p.open("screen") },
+    { text: "Пауза, громкость и режимы. И наконец «Ещё»", tv: "clip", at: tab("more"), make: (p) => p.open("screen") },
     {
-      text: "Имена, новости и свои вопросы. И наконец «Ещё»",
+      text: "Эта справка, ролики, код вечера и наша почта. Загляните в «Гости»",
       tv: "clip",
-      at: tab("more"),
-      make: (p) => p.open("guests"),
+      at: "#toGuests",
+      make: (p) => p.open("more"),
     },
-    { text: "Ролики, эта справка, код вечера и наша почта", tv: "clip", make: (p) => p.open("more") },
+    { text: "Имена, новости и свои вопросы", tv: "clip", make: (p) => p.open("guests") },
   ],
   volume: [
     { text: "Откройте «Пульт»", tv: "clip", at: tab("screen") },
@@ -497,7 +498,8 @@ const SCENES: Record<string, Step[]> = {
     },
   ],
   news: [
-    { text: "Откройте «Гости»", tv: "clip", at: tab("guests") },
+    { text: "Откройте «Ещё»", tv: "clip", at: tab("more") },
+    { text: "Нажмите «Гости»", tv: "clip", at: "#toGuests", make: (p) => p.open("more") },
     {
       text: "Напишите новость и нажмите «Прислать»",
       tv: "clip",
@@ -513,8 +515,10 @@ const SCENES: Record<string, Step[]> = {
     { text: "И вот она в эфире", tv: "news", make: (p) => p.html("#news .list", "") },
   ],
   mission: [
+    { text: "Откройте «Ещё»", tv: "clip", at: tab("more") },
+    { text: "Нажмите «Гости»", tv: "clip", at: "#toGuests", make: (p) => p.open("more") },
     {
-      text: "На вкладке «Гости» впишите всех за столом",
+      text: "Впишите всех за столом",
       tv: "clip",
       at: "#party .add button",
       make: (p) => (p.open("guests"), type(p, "#party .add", "Вера")),

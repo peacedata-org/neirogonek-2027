@@ -111,7 +111,10 @@ export const TOUR: Stop[] = [
     page: "music",
     done: ordered,
   },
-  { at: ".dock [data-t=guests]", text: "«Гости»: всё про вашу компанию", here: shown("guests") },
+  { at: ".dock [data-t=home]", text: "«Игры»: здесь игры и передачи", here: shown("home") },
+  { at: "#plays", text: "Нажали на плитку, и она уже на телевизоре", page: "home", look: true },
+  { at: ".dock [data-t=more]", text: "«Ещё»: справка, ролики, код вечера, связь с нами", here: shown("more") },
+  { at: "#toGuests", text: "«Гости»: всё про вашу компанию", page: "more", here: shown("guests") },
   {
     at: "#party .add",
     text: "Впишите всех за столом: по именам раздаются миссии и награды",
@@ -120,9 +123,6 @@ export const TOUR: Stop[] = [
   },
   { at: "#news form", text: "Ваша новость: Аркадий объявит её в эфире", page: "guests", look: true },
   { at: "#own", text: "Вопросы о своих: из них выйдет игра про вас", page: "guests", look: true },
-  { at: ".dock [data-t=home]", text: "«Игры»: здесь игры и передачи", here: shown("home") },
-  { at: "#plays", text: "Нажали на плитку, и она уже на телевизоре", page: "home", look: true },
-  { at: ".dock [data-t=more]", text: "«Ещё»: справка, ролики, код вечера, связь с нами", here: shown("more") },
 ];
 
 /** Спросить Аркадия и увидеть ответ: шаги у обоих туториалов общие */
@@ -204,12 +204,14 @@ export const NOTES: Record<string, { at: string; text: string }> = {
   more: { at: "#teach", text: "Здесь справка и ролики. А ещё можно пройти по всем кнопкам подряд" },
 };
 
-const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", guests: "Гости" };
+const TABS: Record<string, string> = { screen: "Пульт", music: "Музыка", home: "Игры", more: "Ещё" };
 /** Куда показать прямо сейчас: гость мог уйти на другую вкладку, в игру или поставить паузу */
 export function aimAt(stop: Stop, p: View): { at: string; text: string } {
   if (stop.page && $(stop.page).hidden) {
-    const text = `Откройте внизу «${TABS[stop.page]}»`;
-    return { at: `.dock [data-t=${stop.page}]`, text };
+    // «Гости» открывают из «Ещё»
+    if (stop.page === "guests" && !$("more").hidden) return { at: "#toGuests", text: "Нажмите «Гости»" };
+    const page = stop.page === "guests" ? "more" : stop.page;
+    return { at: `.dock [data-t=${page}]`, text: `Откройте внизу «${TABS[page]}»` };
   }
   if (stop.page !== "screen") return stop;
   if (p.on && p.paused && p.mode !== "tv")

@@ -14,7 +14,10 @@ try {
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
   const room = await tv.evaluate(() => localStorage.getItem("room"));
   const phone = await browser.newPage({ viewport: { width: 390, height: 750 }, deviceScaleFactor: 1.5 });
-  await phone.addInitScript(() => localStorage.setItem("taught", "1"));
+  await phone.addInitScript(() => {
+    localStorage.setItem("taught", "1");
+    for (const x of ["screen", "guests", "more"]) localStorage.setItem(`tip-${x}`, "1");
+  });
   await phone.goto(`${base}/remote#${room}`);
   await phone.waitForTimeout(1200);
   const tab = (name: string) => phone.locator(`.dock [data-t=${name}]`).click();
@@ -77,7 +80,8 @@ try {
   });
   await shoot("host");
 
-  await tab("guests");
+  await tab("more");
+  await phone.locator("#toGuests").click();
   await phone.locator("#moment .quiet").click();
   const fields = phone.locator("#moment .prep :is(input:not([name=find]), textarea):visible");
   const words = ["Вера", "Гена", "Ты вкуснее любого пирога"];

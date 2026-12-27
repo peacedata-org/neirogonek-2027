@@ -37,6 +37,7 @@ async function phone(path: string, taught = true) {
   return page;
 }
 const tab = (page: Page, name: string) => page.locator(`.dock [data-t=${name}]`).click();
+const guests = async (page: Page) => (await tab(page, "more"), page.locator("#toGuests").click());
 const open = (page: Page, name: string) => page.locator(`#${name}`).isVisible();
 const tile = (page: Page, name: string) => page.locator("#home button", { hasText: name }).first().click();
 const called = (page: Page) => page.locator("#call").isVisible();
@@ -80,7 +81,7 @@ try {
   await tab(guest, "home");
   await guest.locator("#home [data-open=host]").first().click();
   await guest.locator("#text").fill("Аркадий, а");
-  await tab(host, "guests");
+  await guests(host);
   const [text, answer] = [host.locator("#own input").first(), host.locator("#own input").last()];
   await text.fill("Кто проспал бой курантов?");
   await answer.fill("Дядя Витя");
@@ -110,7 +111,7 @@ try {
   const solo = await phone("/m");
   await solo.locator("#begin:enabled").click();
   await solo.waitForTimeout(1500);
-  await tab(solo, "guests");
+  await guests(solo);
   const evening = await solo.evaluate(() => localStorage.getItem("solo"));
   const second = await phone(`/remote#${evening}`);
   await second.locator("#screen").waitFor();

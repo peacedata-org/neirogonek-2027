@@ -145,12 +145,14 @@ async function home() {
   const strong = first.locator("#lesson strong");
   await first.locator("#lesson").waitFor({ state: "hidden", timeout: 9000 });
   // Дальше подсказки по одной, когда вкладку открыли сами
-  await first.locator(".dock [data-t=guests]").click();
+  await first.locator(".dock [data-t=more]").click();
+  await first.locator("#toGuests").click();
   check("на новой вкладке подсказка", (await strong.innerText()) === "Подсказка");
   await first.screenshot({ path: `${shots}/tour-tip.png` });
   await first.locator("#got").click();
   await first.locator(".dock [data-t=home]").click();
-  await first.locator(".dock [data-t=guests]").click();
+  await first.locator(".dock [data-t=more]").click();
+  await first.locator("#toGuests").click();
   await wait(500);
   check("и только один раз", await first.locator("#lesson").isHidden());
   await first.reload();

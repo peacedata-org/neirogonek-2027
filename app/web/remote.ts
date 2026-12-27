@@ -230,7 +230,7 @@ function open(page: string) {
   const again = page === "music" && !$("music").hidden;
   if (!$("music").hidden) music.close();
   for (const p of PAGES) $(p).hidden = p !== page;
-  // У СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
+  // У гостей, СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
   if (document.querySelector(`[data-t=${page}]`))
     for (const b of all("[data-t]")) b.setAttribute("aria-selected", String(b.dataset.t === page)); // ariaSelected знают не все
   if (page === "screen") invite("");
@@ -260,6 +260,11 @@ for (const b of all("[data-t]"))
     tipFor(b.dataset.t!);
   };
 const OPEN: Record<string, () => void> = {
+  guests() {
+    leaveTip();
+    open("guests");
+    tipFor("guests");
+  },
   toast() {
     open("host");
     ask("Скажи тост для нашей компании.");
@@ -1099,7 +1104,7 @@ function closeTop() {
     return true;
   }
   if (page === "music" && music.leave()) return true;
-  // Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
+  // Гости, Аркадий, СМС-чат и ролики возвращают туда, откуда их открыли. Главный экран до эфира это «Игры» с большой кнопкой
   const tab = document.querySelector<HTMLElement>(".dock [aria-selected=true]")!.dataset.t!;
   if (page === tab && (page === "screen" || (page === "home" && !S?.on))) return false;
   const to = page !== tab ? tab : S?.on ? "screen" : "home";

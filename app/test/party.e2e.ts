@@ -57,7 +57,8 @@ try {
     await agree(page);
     const got = listen(page);
     await page.goto(`${base}/remote#${room}`);
-    await page.locator('[data-t="guests"]').click();
+    await page.locator('[data-t="more"]').click();
+    await page.locator("#toGuests").click();
     await page.waitForTimeout(400);
     return { page, got };
   };
@@ -163,7 +164,8 @@ try {
     check("задания прячутся", !(await a.page.locator("#party .card p").count()));
     await a.page.screenshot({ path: `${shots}/phone-hidden.png`, fullPage: true });
     await a.page.reload();
-    await a.page.locator('[data-t="guests"]').click();
+    await a.page.locator('[data-t="more"]').click();
+    await a.page.locator("#toGuests").click();
     await a.page.waitForTimeout(500);
     const cards = a.page.locator("#party .card");
     check("после перезагрузки телефон помнит своих агентов", (await cards.count()) === 2);

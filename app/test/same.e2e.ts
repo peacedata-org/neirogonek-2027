@@ -71,8 +71,8 @@ const PLACES = {
   Пульт: ".dock [data-t=screen]",
   "СМС-чат": "#screen [data-open=texting]",
   Музыка: ".dock [data-t=music]",
-  Гости: ".dock [data-t=guests]",
   Ещё: ".dock [data-t=more]",
+  Гости: "#toGuests",
   "Как это работает": "#teach",
   Игры: ".dock [data-t=home]",
   Аркадий: "#home .w[data-open=host]",
@@ -83,6 +83,7 @@ async function walk(at: Pult, page: Page, snap: string) {
   const even = await at.addStyleTag({ content: "#reply, #where, #song { display: none !important }" });
   for (const [name, button] of Object.entries(PLACES)) {
     if (name === "СМС-чат") await at.locator(PLACES["Пульт"]).click();
+    if (name === "Как это работает") await at.locator(PLACES["Ещё"]).click();
     await at.locator(button).click();
     if (name === "Ещё") await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
     await page.waitForTimeout(250);
