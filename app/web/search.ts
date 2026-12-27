@@ -38,20 +38,21 @@ const said = new Map(
 const known = (word: string) => said.get(word) ?? [];
 
 const SOUNDS = new Map(
-  `shch-sh sch-sh tch-ch chr-kr ch-ch sh-sh zh-j kh-h gh-g ph-f rh-r th-t wh-v ck-k qu-kv ee-i ea-i oo-u ou-u q-k c-k w-v x-ks y-i
-  дж-j тч-ch а-a б-b в-v г-g д-d е-e ж-j з-z и-i к-k л-l м-m н-n о-o п-p р-r с-s т-t у-u ф-f х-h ц-ts ч-ch ш-sh щ-sh ъ- ы-i ь- э-e ю-iu я-ia`
+  `shch-w sch-w tch-c chr-kr ch-c sh-w zh-j kh-h gh-g ph-f rh-r th-t wh-v ck-k qu-kv ee-i ea-i oo-u ou-u q-k c-k w-v x-ks y-i
+  дж-j тч-c а-a б-b в-v г-g д-d е-e ж-j з-z и-i к-k л-l м-m н-n о-o п-p р-r с-s т-t у-u ф-f х-h ц-ts ч-c ш-w щ-w ъ- ы-i ь- э-e ю-iu я-ia`
     .split(/\s+/)
     .map((x) => x.split("-") as [string, string]),
 );
 const LETTERS = /shch|sch|tch|chr|[cszkgprtw]h|ck|qu|ee|ea|oo|ou|дж|тч|[qcwxyа-я]/g;
-/** Как слово звучит, одними и теми же буквами для кириллицы и латиницы: «квин» и «queen» это kvin */
+/** Как слово звучит, одними и теми же буквами для кириллицы и латиницы: «квин» и «queen» это kvin. «Ш» и «ч» тоже
+ *  одной буквой, w и c: «марс» не начало «маршрутки» */
 const sound = (word: string) =>
   word
     .replace(/c(?=[eiy])/g, "s")
     .replace(LETTERS, (x) => SOUNDS.get(x)!)
     .replace(/([a-z])\1+/g, "$1");
 
-/** Песня, готовая к поиску: слова через пробел, по краям тоже пробелы. words: без слитных, raw: как написано,
+/** Песня, готовая к поиску: слова через пробел, по краям тоже пробелы. words: слова самой песни, raw: все написания,
  *  key: как звучит, near: где ищем опечатки, names и sounds: артист и название целиком */
 type Ready = { words: string; raw: string; key: string; near: string[]; names: string[]; sounds: string[] };
 const readied = new WeakMap<Listed, Ready>();
@@ -66,7 +67,7 @@ function ready(song: Listed) {
   const near = words.map(sound);
   const names = [artist.words, title.words].map((x) => x.join(" "));
   it = {
-    words: ` ${words.join(" ")} `,
+    words: ` ${own.join(" ")} `,
     raw: ` ${[...words, ...more].join(" ")} `,
     key: ` ${[...near, ...more.map(sound)].join(" ")} `,
     near,
@@ -95,8 +96,8 @@ const loose =
   (song, w) =>
     fit(song, w) || (song.near.some(w.like) ? 1 : 0);
 
-/** Сколько опечаток между запросом и словом или его началом. Соседние буквы местами это одна */
-function typos(a: string, b: string, start: boolean) {
+/** Сколько опечаток между запросом и началом слова. Соседние буквы местами это одна */
+function typos(a: string, b: string) {
   let before: number[] = [];
   let last = Array.from({ length: b.length + 1 }, (_, k) => k);
   for (let i = 1; i <= a.length; i++) {
@@ -110,20 +111,33 @@ function typos(a: string, b: string, start: boolean) {
     }
     [before, last] = [last, row];
   }
-  return start ? Math.min(...last) : last[b.length]!;
+  return Math.min(...last);
 }
-/** Слово с опечаткой. Короткие так не ищем: подошло бы что угодно. Пять букв сверяем со словом целиком, а не с началом */
+/** Одна мелкая описка: соседние буквы местами, похожий звук, другая гласная на конце или, в шести буквах, пропуск */
+const ALIKE = /^([ao]+|[ei]+|[mn]+|[bp]+|[dt]+|[fv]+|[gk]+|[sz]+|[jw]+)$/;
+function slip(a: string, b: string) {
+  let k = 0;
+  while (k < a.length && a[k] === b[k]) k++;
+  const same = (skipA: number, skipB: number) => a.slice(k + skipA) === b.slice(k + skipB);
+  if (a.length !== b.length) return a.length > 5 && a.length + 1 === b.length && same(0, 1);
+  const pair = `${a[k]}${b[k]}`;
+  const last = k === a.length - 1;
+  if (same(1, 1)) return ALIKE.test(pair) || (last && /^[aeiou]+$/.test(pair));
+  return a[k] === b[k + 1] && a[k + 1] === b[k] && same(2, 2);
+}
+/** Слово с опечаткой. Короткие так не ищем, а в пяти и шести буквах прощаем только мелочь и сверяем слово целиком:
+ *  иначе «стинг» это swing, а «салат» это sabbath */
 function like(raw: string, key: string) {
-  const max = raw.length < 5 ? 0 : raw.length < 9 ? 1 : 2;
-  if (!max || !key) return () => false;
+  const size = Math.min(raw.length, key.length);
+  if (size < 5) return () => false;
+  const max = size < 9 ? 1 : 2;
   // Слова у песен повторяются, каждое сверяем один раз
   const met = new Map<string, boolean>();
   return (x: string) => {
     let ok = met.get(x);
     if (ok === undefined) {
-      // Первую букву путают редко, а без неё «оливье» это «alive»
-      const worth = x.length >= key.length - max && (x[0] === key[0] || raw.length > 6);
-      ok = worth && typos(key, x, raw.length > 5) <= max;
+      // Первую букву путают редко, а без неё «оливье» это alive
+      ok = x[0] === key[0] && (size < 7 ? slip(key, x) : x.length >= key.length - max && typos(key, x) <= max);
       met.set(x, ok);
     }
     return ok;
