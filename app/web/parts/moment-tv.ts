@@ -158,7 +158,7 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
         if (Math.abs(a.volume - to) > 0.002) a.volume = Math.max(0, Math.min(1, a.volume + (to - a.volume) * speed));
         if (!to && a.volume < 0.01 && !a.paused) a.pause();
       };
-      for (const a of theme) ease(a, yes ? 0 : level, yes ? 0.2 : on ? 0.07 : 0.16);
+      for (const a of theme) ease(a, yes ? 0 : level, yes ? 0.2 : on && !speaking ? 0.07 : 0.16);
       ease(finale, yes ? level : 0, on ? 0.35 : 0.16);
       const a = theme[lead]!;
       if (on && !yes && !paused && !a.paused && a.currentTime >= LOOP) turn();
