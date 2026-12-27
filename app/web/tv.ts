@@ -1284,7 +1284,7 @@ function drawGame(g: Game | null) {
   box.classList.toggle("signal", !!g.cue && g.cue.length > 1);
   box.classList.toggle("options", !end && g.phase !== "rules" && g.text.includes("\n"));
   write($("topic"), g.topic ?? "");
-  write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
+  write(box.querySelector("header b")!, end ? "Итоги" : (g.source ?? g.kind));
   write(
     box.querySelector("header span")!,
     g.casual ? (end ? "" : `${g.step + 1} / ${g.total}`) : `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`,

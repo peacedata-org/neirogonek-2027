@@ -351,6 +351,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
           ]
         : [
             // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
+            ["p", g.source],
             ["strong", g.phase === "react" ? "" : (g.cue ?? g.answer)],
             ["p", rules && !g.casual ? `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»` : ""],
             [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(rules ? rules[0] : g.text)],

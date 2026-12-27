@@ -55,6 +55,7 @@ export type Tuning = {
 /** Отрывок клипа для вопроса */
 export type Media = { clip: string; at: number; gain: number; mute: boolean; v?: string };
 export type Game = {
+  source?: string;
   name: GameName;
   /** Игры за столом без командного счёта. */
   casual?: boolean;

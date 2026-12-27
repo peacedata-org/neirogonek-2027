@@ -235,6 +235,7 @@ export function viewGame(g: Saved): Game {
     g.phase === "rules" ? RULES[g.name] : g.phase === "title" ? { ...RUBRICS[q.kind]!, title: q.kind } : null;
   return {
     name: g.name,
+    ...(g.phase === "ask" && q.source ? { source: q.source } : {}),
     ...(!rules && g.phase !== "end" && q.topic ? { topic: q.topic } : {}),
     ...(g.count !== undefined ? { cue: g.count ? String(g.count) : COUNTDOWN[0] } : {}),
     ...(final
@@ -285,14 +286,7 @@ export function viewGame(g: Saved): Game {
 const unnumber = (line: string) => line.replace(/^[123]\. /, "");
 function choices(q: Question) {
   const lines = q.text.split("\n");
-  if (q.source) {
-    // Название фильма на экране часто уже есть в самом вопросе.
-    const ask = lines[0]!.replace(
-      / (?:в|из) (?:(?:фильме|мультфильме|отеле) )?(?:«[^»]+»|фильме Кэмерона|Простоквашино)\?$/,
-      "?",
-    );
-    lines[0] = q.source + ". " + ask;
-  }
+  if (q.source) lines[0] = q.source + ". " + lines[0];
   return lines.map((line) => unnumber(line).replace(/([^.!?…])$/, "$1.")).join(" ");
 }
 

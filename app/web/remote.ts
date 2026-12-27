@@ -812,7 +812,7 @@ function show(p: View) {
   // Кнопки сменились на том же месте
   if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) freshen();
   if (g) {
-    const kind = g.topic ? `${g.kind} · ${g.topic}` : g.kind;
+    const kind = g.source ?? (g.topic ? `${g.kind} · ${g.topic}` : g.kind);
     const voting = g.name === "who" && g.phase === "ask";
     $("ptext").textContent =
       voting && !solo

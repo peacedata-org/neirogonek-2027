@@ -147,6 +147,9 @@ try {
       await tv.screenshot({ path: shots + "/" + id + "-talk.jpg" });
     }
     if (id === "frame") {
+      const source = await tv.innerText("#game header b");
+      assert.ok(source && source !== "Что за кадром?");
+      assert.ok((await remote.innerText("#ptext")).includes(source));
       await remote.screenshot({ path: shots + "/frame-phone.jpg" });
       assert.match(await tv.innerText("#ask"), /\?\n1\. /);
       assert.equal(await tv.innerText("#ans"), "");

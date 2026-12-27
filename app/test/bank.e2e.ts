@@ -22,7 +22,6 @@ try {
     for (const q of list) {
       const game = q.id.split(":")[0]!;
       screen.className = q.picture ? "shown art" : "shown";
-      put("header b", q.kind);
       put("#topic", q.topic ?? "");
       put("header span", "Оливье 10 : 10 Шуба");
       put("#ask", q.text);
@@ -33,6 +32,7 @@ try {
       }
       let start: DOMRect | undefined;
       for (const phase of game === "potter" ? ["ask", "answer", "react"] : ["ask", "answer"]) {
+        put("header b", phase === "ask" ? (q.source ?? q.kind) : q.kind);
         box.className = phase;
         box.classList.toggle("wordy", q.text.length > 100);
         box.classList.toggle("options", q.text.includes("\n"));
