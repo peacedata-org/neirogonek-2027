@@ -1039,6 +1039,40 @@ describe("нажатие при плохой связи", () => {
       expect(s.s.n).toBe(2);
     }
   });
+  it("«ОК» с телевизора: в песне просит паузу и дважды её не переключит, в меню и играх x ничего не значит", () => {
+    const s = start();
+    s.do({ a: "ok", x: 0 });
+    expect([s.s.on, s.s.paused]).toEqual([true, false]);
+    for (const [x, paused] of [
+      [0, true],
+      [0, true],
+      [1, false],
+      [1, false],
+    ] as const) {
+      s.do({ a: "ok", x });
+      expect(s.s.paused).toBe(paused);
+    }
+    s.do({ a: "ok" });
+    s.do({ a: "ok" });
+    expect(s.s.paused).toBe(false);
+    // Экран был на песне, а кто-то уже открыл меню, настройки или игру
+    s.s.own = [{ id: "q", text: "Кто печёт пирог?", answer: "Оля" }];
+    for (const x of [0, 1, undefined]) {
+      s.do({ a: "go", x: "clip" });
+      s.s.panel = 0;
+      s.do({ a: "ok", x });
+      expect([s.s.panel, s.s.paused]).toEqual([0, false]);
+      s.do({ a: "go", x: "menu" });
+      s.s.sel = TILES.findIndex((t) => t.action === "karaoke");
+      s.do({ a: "ok", x });
+      expect([s.s.mode, s.s.paused]).toEqual(["clip", false]);
+      s.do({ a: "own" });
+      const { phase } = s.s.game!;
+      s.do({ a: "ok", x });
+      expect([s.s.mode, s.s.game!.phase === phase, s.s.paused]).toEqual(["game", false, false]);
+      s.do({ a: "stop" });
+    }
+  });
   it("выключатель делает, что просили, и второй раз ничего не меняет", () => {
     const s = lit();
     for (const a of ["mute", "kar", "sms", "qr", "talks"] as const)
@@ -1186,6 +1220,26 @@ describe("время песни между отчётами экрана", () =>
       s.report({ n: 1, pos: 57, dur: 200 });
       expect(after(s, 1)).toBe(58);
     }
+  });
+  it("на паузе место после перемотки не растёт: старый отчёт её не отменяет, как бы ни опоздал", () => {
+    const s = lit();
+    s.do({ a: "play", x: 0 });
+    s.do({ a: "seek", x: 48 });
+    after(s, 2.1);
+    s.report({ n: 1, pos: 50, dur: 200 });
+    expect(s.s.pos).toBe(48);
+    s.report({ n: 1, pos: 48, dur: 200 });
+    s.do({ a: "play", x: 1 });
+    expect(after(s, 1)).toBe(49);
+    // Перемотали, секунду песня шла, и её остановили: отчёт отсюда честный, из прежнего места нет
+    s.do({ a: "seek", x: 40 });
+    after(s, 1);
+    s.do({ a: "play", x: 0 });
+    after(s, 2);
+    s.report({ n: 1, pos: 42, dur: 200 });
+    expect(s.s.pos).toBe(40);
+    s.report({ n: 1, pos: 40.9, dur: 200 });
+    expect(s.s.pos).toBe(40.9);
   });
   it("перемотали и сразу сменили песню: новая от перемотки не глохнет", () => {
     const s = lit();

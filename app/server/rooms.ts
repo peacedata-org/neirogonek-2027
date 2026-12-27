@@ -103,6 +103,7 @@ const WHISPER = 200; // знаков в одном секрете на ухо
 const STANDS = 3000; // за столько миллисекунд место песни не может не сдвинуться
 const BLINK = 300; // а столько оно может стоять и у здорового клипа
 const APART = 1.5; // на столько секунд экраны расходятся и без беды. Больше: экран отстал
+const REFUSED = 3; // столько песен подряд не открылось: дальше сами не листаем
 const FAR = 10; // за столько секунд до конца экран без связи мог уже и доиграть песню
 const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
 /** Что видит гость, пока клип готовится */
@@ -529,6 +530,7 @@ class Room {
     const broken = r.broken === true || (stuck && !!was?.broken);
     ws.data.last = { n: r.n, pos, at: now, moved, stuck, broken };
     if (r.n !== s.n) return false;
+    if (!stuck && pos > 0 && r.dur) this.refused.times = 0;
     if (this.peak.n !== s.n) this.peak = { n: s.n, pos: 0, at: now };
 
     const lead = this.lead && this.lead !== ws && this.clients.has(this.lead) ? this.word(this.lead) : undefined;
@@ -683,6 +685,10 @@ class Room {
     else answer();
   }
 
+  /** Сколько раз подряд песню сменили из-за сломанного клипа, и какая после этого идёт.
+   *  Заиграла или гость сменил её сам: считаем заново. Экраны считают врозь, поэтому последнее слово здесь */
+  private refused = { n: 0, times: 0 };
+
   /** Экран говорит, как идёт песня */
   private reported(ws: Socket, r: Report) {
     const { pair, text, facts, news } = this.line;
@@ -710,6 +716,10 @@ class Room {
       this.watch.fail(this.show);
       if (!r.ended) return; // экран ждёт и пробует сам, песня та же
       if (this.hope(ws)) return;
+      const { n, times } = this.refused;
+      const past = n === r.n ? times : 0;
+      if (past + 1 >= REFUSED) return;
+      this.refused = { n: r.n + 1, times: past + 1 };
     }
     const usable = pair === this.pair && (!news || this.parts.news.holds(news));
     const stuck = !!ws.data.last?.stuck;

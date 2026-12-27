@@ -369,8 +369,9 @@ export class Show {
   private counted = Date.now();
   /** Сколько ещё верим, что эта песня идёт. Ноль: ждём слова экрана */
   private trust = { n: 0, ms: 0 };
-  /** Какую песню и когда перемотали. Экран сказал, что он на новом месте: at снова ноль */
-  private sought = { n: 0, at: 0 };
+  /** Какую песню и когда перемотали, ran: сколько миллисекунд она с тех пор могла идти.
+   *  Экран сказал, что он на новом месте: at снова ноль */
+  private sought = { n: 0, at: 0, ran: 0 };
   /** Песня стоит, пока экран не скажет, что пошла */
   halt() {
     this.trust.ms = 0;
@@ -386,12 +387,12 @@ export class Show {
     return on && !paused && mode !== "tv" && !this.cutaway && !this.moment;
   }
   /** Отчёт разминулся с перемоткой: он ещё о прежнем месте.
-   *  Кто перемотал, тот не раньше нового места и ушёл от него не дальше, чем прошло времени */
+   *  Кто перемотал, тот не раньше нового места и ушёл от него не дальше, чем прошло времени. На паузе оно не идёт */
   outdated({ n, pos }: Report) {
-    const passed = Date.now() - this.sought.at;
-    if (typeof pos !== "number" || n !== this.sought.n || passed >= PASSED) return false;
+    const { sought } = this;
+    if (typeof pos !== "number" || n !== sought.n || Date.now() - sought.at >= PASSED) return false;
     const ahead = seconds(pos) - this.s.pos;
-    return ahead < -ROUGH || ahead > passed / 1000 + ROUGH;
+    return ahead < -ROUGH || ahead > sought.ran / 1000 + ROUGH;
   }
   /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: на экранах полночь */
   roll(stands = false) {
@@ -399,6 +400,7 @@ export class Show {
     if (this.cutaway) this.halt();
     const now = Date.now();
     if (stands || !this.goes || trust.n !== s.n || !trust.ms) {
+      if (!stands && this.goes) this.sought.ran += now - this.counted;
       this.counted = now;
       return;
     }
@@ -837,7 +839,7 @@ export class Show {
         if (s.mode === "game") return this.inGame(a);
         if (s.mode === "story") return this.inStory(a);
         if (s.panel !== null) return this.inPanel(a);
-        if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play" });
+        if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play", x });
         if (s.mode !== "menu") return this.do({ a: "menu" });
         const tile = this.tiles[s.sel];
         if (!tile) return this.do({ a: ["guide", "qr", "wide"][s.sel - this.tiles.length]! });
@@ -926,7 +928,7 @@ export class Show {
       case "seek":
         if (typeof x !== "number" || !Number.isFinite(x) || !s.dur) return false;
         s.pos = round(clamp(x, 0, s.dur - 1));
-        this.sought = { n: s.n, at: Date.now() };
+        this.sought = { n: s.n, at: Date.now(), ran: 0 };
         this.halt();
         s.seek++;
         return true;

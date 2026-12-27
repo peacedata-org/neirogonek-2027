@@ -244,6 +244,8 @@ function take(m: View) {
 const wish = (a: string) => {
   if (!S) return;
   if (a === "play") return S.paused ? 1 : 0;
+  // Во время песни ОК это пауза. Но что на экране, решает сервер: вдруг там уже меню, тогда он на это не смотрит
+  if (a === "ok" && isPlayer()) return 0;
   if (a === "mute" || a === "kar" || a === "sms" || a === "qr" || a === "talks") return S[a] ? 0 : 1;
 };
 /** n: какую песню видел человек, когда нажал. Пока нажатие шло, она сменилась: сервер его отбросит */
@@ -1928,6 +1930,5 @@ onkeydown = (e) => {
     heldTimer = setTimeout(release, 900);
     return;
   }
-  // ОК во время песни сервер сам поймёт как паузу
   act(waits ? "play" : a);
 };

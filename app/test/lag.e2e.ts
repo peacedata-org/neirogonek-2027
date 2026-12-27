@@ -468,7 +468,7 @@ async function keys() {
   };
   await press("перемотка долгим нажатием", hold, { a: "seek", n: 10 });
   await press("пробел: просит паузу", key("Space"), { a: "play", x: 0 });
-  await press("ОК во время песни остаётся ОК: что на экране, знает сервер", key("Enter"), { a: "ok" });
+  await press("ОК во время песни остаётся ОК и просит паузу", key("Enter"), { a: "ok", x: 0 });
   await press("M: просит тишину", key("m"), { a: "mute", x: 1 });
   await press("K: слова", key("k"), { a: "kar", x: real.kar ? 0 : 1 });
   await press("Q: код", key("q"), { a: "qr", x: 1 });
@@ -496,6 +496,7 @@ async function keys() {
 
   // Первая команда ещё в пути, и на экране всё прежнее. Вторую выбираем не по нему
   await x.show({ mode: "clip" });
+  await inRow(x, "два ОК подряд: оба просят одного", ["Enter", "Enter"], "ok0 ok0");
   await inRow(x, "«Назад» и сразу ОК: выбор в меню, а не пауза", ["Escape", "Enter"], "back ok");
   await x.show({});
   await inRow(x, "«Назад» и сразу держат стрелку: песню не мотаем", ["Escape", "+ArrowRight", "+ArrowRight", "-ArrowRight"], "back right right"); // prettier-ignore
@@ -512,7 +513,7 @@ async function inRow(x: Awaited<ReturnType<typeof fake>>, what: string, keys: st
     else await x.page.keyboard.press(key);
   await Bun.sleep(1000);
   const got = x.sent.slice(k).flatMap((m) => (m.do ? [m.do] : []));
-  check(what, got.map((c) => c.a).join(" ") === want, got);
+  check(what, got.map((c) => (c.a === "ok" ? `ok${c.x ?? ""}` : c.a)).join(" ") === want, got);
 }
 
 /** Экран просит нажать ОК и включить снова, а сам уже пробует: это не пауза на весь вечер */
@@ -707,11 +708,11 @@ async function rot() {
   n = await next(Infinity, Infinity);
 
   A.net.junk = B.net.junk = true;
-  B.net.slow = 3000; // второй узнаёт о беде позже
+  B.net.slow = 6000; // второй узнаёт о беде позже, и до трёх они считают по-разному
   const from = Date.now();
   act("next");
   const waits = async () =>
-    (await Promise.all([said(A), said(B)])).every((x) => x.startsWith("Браузер не открывает клипы"));
+    now().n === n + 3 && (await Promise.all([said(A), said(B)])).every((x) => /^(Браузер|Клип) не откры/.test(x));
   check("оба битые: после третьего клипа оба стоят и ждут", await soon(waits, 45_000), [await said(A), await said(B)]);
   await Bun.sleep(15_000);
   const went = time.filter((t, i) => t.at > from && t.n !== time[i - 1]?.n);

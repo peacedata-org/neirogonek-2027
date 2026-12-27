@@ -804,6 +804,49 @@ test.concurrent("клип сломан на всех экранах: песня 
   expect(now()).toBe(3);
 }, 15_000);
 
+test.concurrent("битые клипы подряд: после третьей песни стоим, пока кто-то не заиграет или гость не нажмёт", async () => {
+  const { first, second, anna, say, next } = await pair();
+  const lost = { pos: undefined, dur: undefined, broken: true };
+  await say(first, 50);
+  await next();
+  const { n } = anna.view();
+  const now = () => anna.view().n - n;
+  /** Сломан у обоих. Первый уже насчитал своё и сам песню больше не меняет, второй считает иначе */
+  const fall = async (ended = true) => {
+    await say(first, 0, { ...lost, ended });
+    await say(second, 0, { ...lost, ended: true });
+  };
+  await fall();
+  await fall();
+  expect(now()).toBe(2);
+  for (const ended of [false, true, true]) await fall(ended);
+  expect(now()).toBe(2);
+  // Файл открылся, но с места не сдвинулся: это ещё не «играет»
+  await say(second, 0);
+  await fall();
+  expect(now()).toBe(2);
+  // Гость листает дальше сам: снова три попытки
+  await next();
+  expect(now()).toBe(3);
+  for (let i = 0; i < 4; i++) await fall();
+  expect(now()).toBe(5);
+  // Клип починился и заиграл, хотя бы и не у ведущего
+  await say(second, 4);
+  for (let i = 0; i < 4; i++) await fall();
+  expect(now()).toBe(7);
+});
+
+test.concurrent("два «ОК» телевизора подряд это одна пауза", async () => {
+  const { first, anna, say } = await pair();
+  await say(first, 50);
+  for (let i = 0; i < 2; i++) await first.post({ do: { a: "ok", x: 0 } });
+  await wait();
+  expect(anna.view().paused).toBe(true);
+  for (let i = 0; i < 2; i++) await first.post({ do: { a: "play", x: 1 } });
+  await wait();
+  expect(anna.view().paused).toBe(false);
+});
+
 test.concurrent("у одного клип сломан, у второго ждёт сеть: немного подождём и сменим", async () => {
   const { first, second, anna, say } = await pair();
   const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
