@@ -264,7 +264,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     box.replaceChildren(text, mark);
     if (x.mine || x.state === "fail") {
       const b = button(`${x.state === "wait" ? "Не качать" : "Убрать"}: ${x.title}`, () => {
-        if (!post({ drop: x.id })) lost();
+        if (!post({ drop: x.id })) return lost();
+        hush();
       });
       b.className = "side";
       b.innerHTML = icon(CROSS);

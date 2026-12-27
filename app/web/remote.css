@@ -1101,6 +1101,16 @@ input::placeholder {
   #tune .pics svg:last-child {
     display: none;
   }
+  #lists .tabs {
+    grid-auto-columns: auto;
+  }
+  #lists .tabs button {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .row.q small {
+    white-space: normal;
+  }
 }
 #find:focus-visible {
   outline-offset: -3px;
@@ -1509,7 +1519,7 @@ input::placeholder {
   color: #21201f;
   stroke-width: 2.6;
 }
-.clip small {
+.row.clip small {
   white-space: normal;
 }
 .clip.fail small {

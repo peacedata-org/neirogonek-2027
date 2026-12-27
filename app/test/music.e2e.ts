@@ -59,6 +59,9 @@ async function find(p: Page, text: string) {
   await p.locator("#find").fill(text);
   await nap(p, 200);
 }
+/** Обрезаны ли надписи: не влезли или заняли больше трёх строк */
+const cut = (p: Page, at: string) =>
+  p.locator(at).evaluateAll((all) => all.map((e) => e.scrollWidth > e.clientWidth || e.clientHeight > 60));
 /** Ищет песню по полному названию и нажимает на неё */
 const row = (p: Page, s: Listed) => p.locator(`#list [data-id=${JSON.stringify(s.id)}]`);
 async function order(p: Page, s: Listed) {
@@ -378,12 +381,12 @@ async function clips() {
   };
   await send("https://www.youtube.com/@abba");
   check("канал: причина на полоске", (await strip(guest)).includes("Это канал или плейлист"), await strip(guest));
-  check("и строкой в очереди", (await guest.locator("#list .clip.fail").count()) === 1);
+  check("и строкой в очереди, целиком", (await cut(guest, "#list .clip.fail small")).join() === "false");
   check("сосед отказа не видит", !(await near.locator("#list .clip.fail").count()) && !(await strip(near)));
   await guest.screenshot({ path: `${shots}/music-refused.png` });
   await guest.locator("#list .clip.fail .side").tap();
   await nap(guest);
-  check("прочитали и убрали", !(await guest.locator("#list .clip.fail").count()));
+  check("прочитали и убрали", !(await guest.locator("#list .clip.fail").count()) && !(await strip(guest)));
 
   // Ролик, который у нас уже есть. Включаем эфир, запоминаем клип и уходим с него
   await guest.locator(".dock [data-t=home]").tap();
@@ -406,6 +409,23 @@ async function clips() {
     (await strip(guest)) === `«${title}» следующая`,
     await strip(guest),
   );
+
+  // Узкий телефон
+  await guest.setViewportSize({ width: 320, height: 640 });
+  const pair = songs.filter((s) => s.title !== title).slice(0, 2);
+  for (const s of pair) await order(guest, s);
+  const told = await row(guest, pair[1]!).locator("small").innerText();
+  check(
+    "320: видно, через сколько сыграет",
+    told.endsWith("через 2 песни") && !(await cut(guest, "#list .q small")).includes(true),
+    told,
+  );
+  await guest.screenshot({ path: `${shots}/music-narrow.png` });
+  await guest.locator("#out").tap();
+  const lines = await guest
+    .locator("#lists button")
+    .evaluateAll((all) => all.map((e) => [e.textContent, e.clientHeight, e.scrollWidth - e.clientWidth]));
+  check("320: вкладки в одну строку", !lines.some(([, h, over]) => Number(h) > 48 || Number(over) > 0), lines);
 }
 const done = await Promise.allSettled([search(), orders(), clips()]);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
