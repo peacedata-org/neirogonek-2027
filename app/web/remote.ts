@@ -735,13 +735,13 @@ function show(p: View) {
   for (const b of all("[data-a=sms]")) b.ariaPressed = String(p.sms);
   $("smsOn").lastElementChild!.textContent = p.sms ? "Вкл" : "Выкл";
   const { moved, words } = p.song;
-  const shift = `${String(Math.abs(moved)).replace(".", ",")} с`;
+  const shift = `${String(Math.abs(moved)).replace(".", ",")}\u00a0с`;
   $("words").querySelector("small")!.textContent = !p.kar
     ? "выключены"
     : !words
       ? "у этой песни нет"
       : moved
-        ? `сдвинуты на ${shift}`
+        ? `сдвиг ${shift}`
         : "включены";
   // Двигать нечего, пока слов не видно
   $("moved").hidden = !p.kar || !words;

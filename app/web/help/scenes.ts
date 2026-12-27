@@ -384,7 +384,7 @@ const SCENES: Record<string, Step[]> = {
     {
       text: "Клип скачивается, обычно до минуты",
       tv: "clip",
-      at: ".clip",
+      at: ".clip > span",
       make: (p) => {
         p.find("");
         p.$("#link").hidden = true;
@@ -464,7 +464,7 @@ const SCENES: Record<string, Step[]> = {
       tv: "words",
       make: (p) => (
         p.text("#moved p", "0,2 с раньше"),
-        p.text("#words summary small", "сдвинуты на 0,2 с"),
+        p.text("#words summary small", "сдвиг 0,2\u00a0с"),
         p.scroll("#finder")
       ),
     },

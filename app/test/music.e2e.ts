@@ -228,11 +228,11 @@ async function search() {
   if (await shift.isVisible()) {
     await p.locator("#moved button", { hasText: "спешат" }).tap();
     await nap(p, 300);
-    check("«Слова спешат»: показываем их позже", (await shift.locator("p").innerText()) === "0,2 с позже");
+    check("«Слова спешат»: показываем их позже", (await shift.locator("p").innerText()) === "0,2\u00a0с позже");
     await p.locator("#moved button", { hasText: "отстают" }).tap();
     await p.locator("#moved button", { hasText: "отстают" }).tap();
     await nap(p, 300);
-    check("«Слова отстают»: раньше", (await shift.locator("p").innerText()) === "0,2 с раньше");
+    check("«Слова отстают»: раньше", (await shift.locator("p").innerText()) === "0,2\u00a0с раньше");
   } else
     check(
       "у первой песни слов нет, и сдвига нет",
