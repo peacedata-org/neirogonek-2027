@@ -108,7 +108,7 @@ export function mountHand({ list, free, places, view, took, swept, placed }: Too
     const [top, bottom] = view();
     const over = Math.min(0, y - top - EDGE) + Math.max(0, y - bottom + EDGE);
     const { top: first } = list.getBoundingClientRect();
-    const last = kids().at(-1)!.getBoundingClientRect().bottom;
+    const last = list.lastElementChild!.getBoundingClientRect().bottom;
     const room = over < 0 ? first < top : last > bottom;
     const step = Math.round(Math.max(-1, Math.min(1, over / EDGE)) * FAST * Math.min(40, time - clock));
     clock = time;

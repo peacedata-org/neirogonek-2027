@@ -89,8 +89,13 @@ export function mountMusic({ act, post, lost }: Tools) {
     const k = spot(id);
     return k < 0 ? "" : `${called(id)}${male ? " готов," : ""} ${nth(k, male)}`;
   }
+  /** Где песня сейчас */
+  function tell(id: string) {
+    if (id === S?.song.id) say(`${called(id)} уже играет`);
+    else if (spot(id) >= 0) turn(id);
+  }
   const right = (id: string) => act("playNow", id);
-  const back = (id: string) => () => act("recall", id);
+  const back = (id: string) => () => (spot(id) < 0 ? act("recall", id) : turn(id));
 
   function order(id: string) {
     act("add", id);
@@ -112,6 +117,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     const q = k < 0 ? now.q : now.q - 1;
     // Заказ остаётся заказом среди заказов, а песня из автоподбора становится им, только если обогнала чей-то
     const asked = k < 0 ? at < q : at <= q;
+    // Без 18+ такой песне место только среди заказов
+    if (k >= 0 && !asked && songs.get(id)?.adult && S?.tuning?.adult.on === false) return null;
     const orders = now.orders.filter((x) => x !== id || asked);
     if (asked && k < 0) orders.push(id);
     return { ...now, up: [...up.slice(0, at), id, ...up.slice(at)], q: asked ? q + 1 : q, orders };
@@ -122,7 +129,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     const was = spot(id);
     if (!post({ do: { a: "place", x: id, after } })) lost();
     guess(next);
-    if (was >= 0 && spot(id) < 0) say(`${called(id)} больше не заказ`);
+    // Сервер не согласился: песня снова среди заказов, и говорить не о чем
+    if (was >= 0 && spot(id) < 0) say(() => (spot(id) < 0 ? `${called(id)} больше не заказ` : ""));
     else if (was < 0 && spot(id) >= 0) turn(id);
   }
   /** Какая заказанная песня по счёту, и кнопка, чтобы не ждать */
@@ -134,14 +142,12 @@ export function mountMusic({ act, post, lost }: Tools) {
     );
   /** Дважды подряд по песне это нетерпение, а не отмена заказа */
   let tapped = { id: "", at: 0 };
-  function tap(id: string) {
+  function tap(id: string, what: Deed) {
     if (tapped.id === id && Date.now() - tapped.at < 600) return;
     tapped = { id, at: Date.now() };
-    if (id === S?.song.id) return say(`${called(id)} уже играет`);
-    const k = spot(id);
-    if (k < 0) order(id);
-    else if (shown() !== "up" && now.orders.includes(id)) cancel(id);
-    else turn(id);
+    if (what === "add") order(id);
+    else if (what === "drop") cancel(id);
+    else tell(id);
   }
   function love(id: string) {
     const on = now.loved.includes(id);
@@ -149,8 +155,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     act("love", id);
     guess({ loved: on ? now.loved.filter((x) => x !== id) : [...now.loved, id] });
     if (on) return hush();
-    if (id === S?.song.id) return say(`${called(id)} уже играет`);
-    if (spot(id) >= 0) return turn(id);
+    if (id === S?.song.id || spot(id) >= 0) return tell(id);
     say(() => {
       // Ответ пришёл, а рядом песни нет: под нынешнее настроение сама она не заиграет
       const far = S !== was && !now.up.includes(id);
@@ -158,38 +163,122 @@ export function mountMusic({ act, post, lost }: Tools) {
     });
   }
 
+  // ——— Палец на кнопке ———
+
+  /** Пока палец на кнопке, другой телефон мог сменить её смысл, а под палец приехать другая строка. Поэтому помним, на
+   *  что нажали, и делаем только это. С клавиатуры и из программ для незрячих нажатия приходят без пальца */
+  type Press = { at: Element; row: HTMLElement | null; deed: Deed; strip: boolean; go?: () => void };
+  let press: Press | null = null;
+  let over: ReturnType<typeof setTimeout> | undefined;
+  /** Что сказать, когда уберут палец с полоски: под ним она не меняется */
+  let next: (() => void) | null = null;
+  const inside = (box: DOMRect, { clientX: x, clientY: y }: MouseEvent) =>
+    x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  const rowAt = (e: Event) => (e.target as Element).closest<HTMLElement>("#list .row");
+  /** Палец убрали. Отвечает, на что он нажимал */
+  function release() {
+    const was = press;
+    clearTimeout(over);
+    press = null;
+    return was;
+  }
+  function settle(was = release()) {
+    const then = next;
+    next = null;
+    if (then) then();
+    else if (was?.strip && !strip.hidden) {
+      clearTimeout(quiet);
+      quiet = setTimeout(fade, 6000);
+      drawStrip();
+    }
+  }
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      settle();
+      const at = e.target as Element;
+      const row = rowAt(e);
+      const mine = strip.contains(at);
+      if (mine) clearTimeout(quiet);
+      press = { at, row, deed: deed(row?.dataset.id, at), strip: mine, go: mine ? ready() : undefined };
+    },
+    true,
+  );
+  window.addEventListener("pointercancel", () => settle(), true);
+  window.addEventListener(
+    "pointerup",
+    () => {
+      clearTimeout(over);
+      over = setTimeout(settle, 400); // click приходит следом, но не сразу
+    },
+    true,
+  );
+
   // ——— Полоска внизу: что вышло из нажатия и что можно сделать ещё ———
 
   const strip = $("strip");
+  const knob = strip.lastElementChild as HTMLButtonElement;
+  /** Столько не нажимается кнопка, которая только что появилась или сменила смысл: второе касание было не ей */
+  const NEW = 550;
   let line: string | (() => string) = "";
+  let go: (() => void) | undefined;
+  let born = 0;
+  const ready = () => (Date.now() - born < NEW ? undefined : go);
   let quiet: ReturnType<typeof setTimeout> | undefined;
   function hush() {
+    if (press?.strip) return void (next = hush);
     clearTimeout(quiet);
     line = "";
     strip.hidden = true;
   }
+  /** Полоска ушла из-под пальца: второе касание туда же не должно попасть в то, что было под ней */
+  let left = { at: 0, box: new DOMRect() };
+  function fade() {
+    left = { at: Date.now(), box: strip.getBoundingClientRect() };
+    hush();
+  }
+  window.addEventListener(
+    "click",
+    (e) => {
+      if (!e.detail || !strip.hidden || Date.now() - left.at > NEW || !inside(left.box, e)) return;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   /** Текст функцией живёт вместе с очередью. Вернула пустой: говорить больше не о чем */
-  function say(text: string | (() => string), label = "", go?: () => void, ms = 6000) {
-    const b = strip.lastElementChild as HTMLButtonElement;
+  function say(text: string | (() => string), label = "", does?: () => void, ms = 6000) {
+    if (press?.strip) return void (next = () => say(text, label, does, ms));
     line = text;
-    b.hidden = !label;
-    b.textContent = label;
-    b.onclick = () => {
-      hush();
-      go?.();
-    };
+    go = does;
+    born = Date.now();
+    knob.hidden = !label;
+    knob.textContent = label;
     strip.hidden = false;
     clearTimeout(quiet);
-    quiet = setTimeout(hush, ms);
+    quiet = setTimeout(fade, ms);
     drawStrip();
   }
   function drawStrip() {
-    if (strip.hidden) return;
+    if (strip.hidden || press?.strip) return;
     const text = typeof line === "string" ? line : line();
     const span = strip.firstElementChild!;
-    if (!text) hush();
+    if (!text) fade();
     else if (span.textContent !== text) span.textContent = text;
   }
+  knob.onclick = () => {
+    const was = release();
+    const does = was ? was.go : ready();
+    if (does) {
+      const still = typeof line === "string" || line(); // песня могла заиграть или уйти, пока держали палец
+      fade();
+      if (still) does();
+    }
+    settle(was);
+  };
+  // Ввод держат: это одно нажатие, а не много
+  for (const box of [list, strip])
+    box.addEventListener("keydown", (e) => e.repeat && e.key === "Enter" && e.preventDefault());
 
   // ——— Строка песни ———
 
@@ -255,18 +344,48 @@ export function mountMusic({ act, post, lost }: Tools) {
     side.ariaLabel = `${k < 0 ? "Заказать" : up ? "Убрать из очереди" : mine ? "Отменить заказ" : "Уже в очереди"}: ${song.title}`;
     side.querySelector("path")!.setAttribute("d", k < 0 ? PLUS : up ? CROSS : DONE);
   }
-  /** Под пальцем список мог сдвинуться: считаем ту песню, на которую нажали, а не ту, что под ним сейчас */
-  let under: Element | null = null;
-  list.addEventListener("pointerdown", (e) => (under = e.target as Element));
-  list.addEventListener("click", (e) => {
-    const at = e.detail && under && list.contains(under) ? under : (e.target as Element);
+  /** Что сделает кнопка в строке, если нажать на неё сейчас */
+  type Deed = "" | "add" | "drop" | "tell" | "love" | "unlove" | "grip";
+  function deed(id: string | undefined, at: Element): Deed {
+    const b = at.closest("button");
+    if (!id || !b) return "";
+    if (b.className === "grip") return "grip";
+    if (b.className === "heart") return now.loved.includes(id) ? "unlove" : "love";
+    if (id === S?.song.id) return "tell";
+    if (spot(id) < 0) return "add";
+    // В «Очереди» убирает крестик, в остальных списках второе нажатие снимает свой заказ
+    return (shown() === "up" ? b.className === "side" : now.orders.includes(id)) ? "drop" : "tell";
+  }
+
+  /** Нажали на кнопку at. was: какой она была, когда на неё лёг палец */
+  function hit(at: Element, was?: Deed) {
     const id = at.closest<HTMLElement>(".row")?.dataset.id;
     // Второе касание по полю не должно заказать песню, которая встала под палец
     if (!id || !songs.has(id) || Date.now() - moved < 450) return;
-    if (at.closest(".heart")) love(id);
-    else if (at.closest(".grip")) say("Потяните вверх или вниз, и песня встанет на другое место");
-    else if (at.closest(".side") && shown() === "up" && spot(id) >= 0) cancel(id);
-    else if (at.closest("button")) tap(id);
+    const what = deed(id, at);
+    if (was && was !== what) return tell(id);
+    if (what === "grip") return say("Потяните вверх или вниз, и песня встанет на другое место");
+    if (what === "love" || what === "unlove") love(id);
+    else if (what) tap(id, what);
+    // Сейчас строки поедут, и второе касание попало бы в соседнюю
+    if (shown() === "up" && what !== "tell") moved = Date.now();
+  }
+  list.addEventListener(
+    "click",
+    (e) => {
+      if (!press || press.row === rowAt(e)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      // Поверх строки мог проехать заголовок, а сама она под пальцем и осталась
+      const { row, at, deed } = release()!;
+      if (row?.isConnected && deed && inside(row.getBoundingClientRect(), e)) hit(at, deed);
+    },
+    true,
+  );
+  list.addEventListener("click", (e) => {
+    const was = release();
+    if (was?.deed) hit(was.at, was.deed);
+    else hit(e.target as Element);
   });
 
   list.addEventListener("keydown", (e) => {
@@ -379,7 +498,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     const out: [string, Listed[]][] = [];
     for (const s of songs) {
       const at = letter(s);
-      if (out.at(-1)?.[0] === at) out.at(-1)![1].push(s);
+      const last = out[out.length - 1];
+      if (last?.[0] === at) last[1].push(s);
       else out.push([at, [s]]);
     }
     return out.map(([at, songs]) => part(songs, at));
@@ -575,13 +695,16 @@ export function mountMusic({ act, post, lost }: Tools) {
   $("clear").onclick = () => {
     field.value = "";
     field.focus();
+    hush();
     draw();
+    scrollTo(0, 0);
   };
   // Листают найденное: клавиатура больше не нужна, а места станет вдвое больше
   list.addEventListener("touchmove", () => finding && field.blur(), { passive: true });
   $<HTMLFormElement>("finder").onsubmit = (e) => {
     e.preventDefault();
-    if (linkOf(field.value.trim())) add();
+    const link = linkOf(field.value.trim());
+    if (link && "site" in link) add();
     else field.blur();
   };
   function drawLink(link: ReturnType<typeof linkOf>) {
