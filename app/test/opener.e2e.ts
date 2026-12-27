@@ -418,6 +418,53 @@ async function lamp() {
   check("сервер знает честное место песни", Math.abs(p.seen.view!.pos - now) < 6, { now, pos: p.seen.view!.pos });
   check("лампа: ошибок нет", !errors.length, errors);
 }
+/** Вечер включили с телефона. Пока на экране кино или заставка, клипу рано: пульт не жалуется и «Дальше» слушается */
+async function pult(port: number, name: string) {
+  const { log, until, ask } = await open(port);
+  const context = await free.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await context.addInitScript(() => localStorage.setItem("taught", "1"));
+  const p = await context.newPage();
+  await p.goto(`http://127.0.0.1:${port}/remote#${await ask("localStorage.getItem('room')")}`);
+  await p.locator("#start").tap();
+  await p.locator(".dock [data-t=music]").tap();
+  const look = () =>
+    p.evaluate(() => {
+      const text = (at: string) => document.querySelector(at)!.textContent!;
+      const [m, s] = text("#seek span").split(":");
+      return {
+        next: text(".acts [data-a=next] span"),
+        line: text("#song") + text("#now small"),
+        t: Number(m) * 60 + Number(s),
+      };
+    });
+  const seen: Awaited<ReturnType<typeof look>>[] = [];
+  const began = until((x) => !x.opener && !x.ident && x.src === "clip" && x.on && x.at > 0.5);
+  for (let over = false; !over; await Bun.sleep(200)) {
+    seen.push(await look());
+    over = await Promise.race([began.then(() => true), Bun.sleep(1).then(() => false)]);
+  }
+  const bad = seen.find((x) => x.next !== "Дальше" || /загружа|интернет/i.test(x.line));
+  check(`пульт, ${name}: про загрузку клипа молчит (${seen.length})`, seen.length > 12 && !bad, bad ?? seen.length);
+  check(`пульт, ${name}: время до песни стоит`, !seen.slice(0, -5).some((x) => x.t), seen.at(-1));
+  await Bun.sleep(1500);
+  const [{ t }, { at }] = [await look(), (await log()).at(-1)!];
+  check(`пульт, ${name}: секунды те же, что на экране`, Math.abs(at - t) < 2.5, { t, at });
+  await context.close();
+}
+/** «Дальше» с пульта обрывает кино сразу, даже на третьей секунде */
+async function pultNext() {
+  const { until, ask } = await open(PORT + 4);
+  const context = await free.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await context.addInitScript(() => localStorage.setItem("taught", "1"));
+  const p = await context.newPage();
+  await p.goto(`http://127.0.0.1:${PORT + 4}/remote#${await ask("localStorage.getItem('room')")}`);
+  await p.locator("#start").tap();
+  await p.locator(".dock [data-t=music]").tap();
+  await until((x) => x.opener && x.at > 2);
+  await p.locator(".acts [data-a=next]").tap();
+  check("пульт: «Дальше» обрывает кино сразу", await until((x) => !x.opener && x.src === "clip" && x.on, 2500));
+  await context.close();
+}
 /** Звука песни сервер не дал: вечер ровно как без лампы */
 async function noTune(status: number) {
   const { tv, errors, log, until } = await open(PORT + 4);
@@ -868,7 +915,7 @@ try {
     cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
     cut("другая песня", (_, send) => send("next"), "new"),
   ]);
-  await Promise.all([300, 1000, 2000].map(seek));
+  await Promise.all([...[300, 1000, 2000].map(seek), pult(PORT + 4, "кино"), pult(PORT + 2, "без кино"), pultNext()]);
 } finally {
   await Promise.all([free.close(), strict.close()]);
   for (const s of servers) s.kill();

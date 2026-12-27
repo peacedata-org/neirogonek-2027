@@ -124,7 +124,9 @@ const presses = mountPresses({
 let wished = 0;
 const STARTS = ["tile", "own", "guide"];
 /** Эти помнят, какую песню человек видел. Идёт уже другая: нажатие опоздало, и сервер его отбросит */
-const SONG = ["next", "prev", "seek", "shift"];
+const SONG = ["next", "prev", "seek", "shift", "playNow"];
+/** После этих нажатий на экране уже не песня */
+const TURNS = ["up", "down", "back", "menu", "go", ...STARTS];
 type More = {
   after?: string;
   /** Какая песня была, когда нажали */
@@ -156,7 +158,8 @@ function act(a: string, x?: string | number, { after, n, at = pressed(), still, 
     drawKeys(S);
     return false;
   }
-  if (a === "ok" && like) a = "play";
+  // «Меню» ещё в пути: песни на экране уже не будет, и что значит «Окей», решит сервер
+  if (a === "ok" && like && !TURNS.some((x) => presses.waits(x))) a = "play";
   const m = {
     a,
     x: wish(a, S) ?? x,
@@ -175,14 +178,16 @@ const music = mountMusic({ act, post: (m) => post(m), lost });
 for (const b of all("[data-a]")) b.onclick = () => act(b.dataset.a!, b.dataset.x ? Number(b.dataset.x) : undefined);
 /** Идёт клип: пульт работает как у плеера */
 const player = () => !!S && S.on && (S.mode === "clip" || S.mode === "rest") && S.panel === null;
-/** Когда началась эта песня */
+/** Когда песня сменилась у нас на глазах. 0: вечер с неё начался или пульт открыли уже при ней */
 let turned = 0;
 /** Песня уже новая, а клип телевизор ещё открывает. Первую секунду об этом молчим: обычно её хватает.
+ *  Вечер начинается с кино или заставки, клипу рано: тут верим только самому телевизору.
  *  hold: начало, пока кнопка «Дальше» ждёт. Потом она снова живая: вдруг эта песня не откроется совсем */
 function loads(hold = false) {
   if (!S?.on || S.paused || S.dur || S.intro || !S.tvs || noTv || midnightOn(S)) return false;
-  const t = performance.now() - turned;
-  return (S.mode === "clip" || S.mode === "rest") && t > 1000 && (!hold || t < 5000);
+  if (S.mode !== "clip" && S.mode !== "rest") return false;
+  const t = turned && performance.now() - turned;
+  return hold ? t > 1000 && t < 5000 : t > 1000 || !!S.still;
 }
 // Влево и вправо: коротко это песня, подержать это перемотка
 for (const b of all(".pad [data-a=left], .pad [data-a=right]")) {
@@ -603,11 +608,12 @@ function hear(p: View) {
     !(p.mode === "game" && p.game?.media) &&
     p.tvs > 0 &&
     p.dur > 0;
-  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, still: p.still });
+  // Длины нет: клип ещё не открылся, своего времени у нас быть не может
+  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, still: p.still || !p.dur });
 }
 /** Клипу не хватает интернета. Пусто: всё идёт */
 function slack(p: View) {
-  if (loads() && (loads(true) || !p.still)) return solo ? "Загружаем клип" : "Телевизор загружает клип";
+  if (loads()) return solo ? "Загружаем клип" : "Телевизор загружает клип";
   if (p.still) return solo ? "Ждём интернет" : "Телевизор ждёт интернет";
   return !p.late ? "" : p.late > 1 ? "Экраны отстали, догонят сами" : "Один экран отстал, догонит сам";
 }
@@ -634,10 +640,10 @@ function drawTrip(t: number) {
           ? ["Водитель рассказывает", "Слушаем"]
           : S.paused
             ? ["Стоим у ёлки", "Пауза"]
-            : S.still
-              ? [poor, "Стоим"]
-              : !S.dur
-                ? [poor || "Тронулись", poor ? "Скоро поедем" : "Поехали"] // длину скажет телевизор
+            : !S.dur
+              ? [poor || "Тронулись", poor ? "Скоро поедем" : "Поехали"] // длину скажет телевизор
+              : S.still
+                ? [poor, "Стоим"]
                 : left < 25
                   ? [poor || "Почти приехали", `${Math.ceil(left)} с`]
                   : [poor || (t < 25 ? "Тронулись" : "Мчим с песней"), `Ещё ${clock(left)}`];
@@ -835,8 +841,8 @@ function show(p: View) {
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
   if (p.on) $("resume").hidden = true;
-  if (old?.n !== p.n) turned = performance.now();
-  if (old && !old.on && p.on) opening = p.n;
+  if (old?.n !== p.n) turned = old?.on ? performance.now() : 0;
+  if (!old?.on && p.on) opening = p.n;
   hear(p);
   off();
   drawAway(p, old);

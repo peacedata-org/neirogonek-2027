@@ -1,6 +1,6 @@
 /** Плохая связь у пульта: одно нажатие это одна песня, кнопка ждёт и отпускает, время не прыгает назад.
  *  Запуск: bun run test slow */
-import { chromium, type Page, type WebSocketRoute } from "playwright-core";
+import { chromium, type Frame, type Page, type WebSocketRoute } from "playwright-core";
 import type { Command, FromServer, ToServer, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
 import { base, shots } from "./site.ts";
@@ -54,7 +54,7 @@ class Net {
     const server = page.connectToServer();
     page.onMessage((m) => {
       const x = JSON.parse(String(m)) as ToServer;
-      if ("do" in x) this.sent.push(x.do);
+      if ("do" in x && x.id) this.sent.push(x.do); // номер ноль это проверка связи, а не нажатие
       if ("do" in x && this.lose) return;
       this.carry("up", () => server.send(m));
     });
@@ -135,7 +135,7 @@ async function evening(clips?: (page: Page) => Promise<void>) {
   return { tv, open, begin };
 }
 type Pult = { p: Page; net: Net };
-const tab = (p: Page, name: string) => p.locator(`.dock [data-t=${name}]`).tap();
+const tab = (p: Page | Frame, name: string) => p.locator(`.dock [data-t=${name}]`).tap();
 const label = (p: Page, a: string) => p.locator(`.acts [data-a=${a}] span`).innerText();
 const waits = (p: Page, at = "button.wait") => p.locator(at).count();
 const strip = async (p: Page) => ((await p.locator("#strip").isVisible()) ? p.locator("#strip span").innerText() : "");
@@ -373,6 +373,150 @@ async function missed() {
   const { n } = net.view;
   await p.locator(NEXT).tap();
   check("и снова работает", await until(() => net.view.n === n + 1, 3000));
+
+  // На паузе отчётов нет: о месте песни пульт помнит сам
+  await until(() => net.view.pos > 0, 15_000);
+  await p.locator("#hold").evaluate((e: HTMLElement) => e.click());
+  await until(() => net.view.paused);
+  await nap(500);
+  const was = await seconds(p);
+  net.lose = true;
+  await p.locator('[data-s="15"]').tap();
+  check("перемотка на паузе видна сразу", (await seconds(p)) >= was + 14);
+  await nap(9000);
+  const now = await seconds(p);
+  check("не дошла: время снова то, что в эфире", now === was, [was, now]);
+}
+
+/** Нажали несколько раз или вдвоём, а связь плохая: выходит ровно то, что просили последним */
+async function twice() {
+  const { begin, open } = await evening();
+  const { p, net } = await begin();
+  const boris = await open();
+  await tab(boris.p, "music");
+  await tab(p, "music");
+  await nap(500);
+  for (let k = 1; k < 4; k++) {
+    await p.locator("#list .row:not(.on):not(.q) button").first().tap();
+    await until(() => net.view.q === k);
+    await nap(800); // касание сразу за прошлым «Музыка» не считает: строки только что сдвинулись
+  }
+  const [a, b, c] = net.view.up;
+  net.take();
+  net.lag = 1200;
+  await p.locator(`#list [data-id=${JSON.stringify(c)}] .grip`).focus();
+  await p.keyboard.press("ArrowUp");
+  await nap(150);
+  await p.keyboard.press("ArrowUp");
+  await until(() => net.view.up[0] === c, 5000);
+  check(
+    "песню подняли на два места, не дожидаясь ответа",
+    net.view.up.slice(0, 3).join() === [c, a, b].join(),
+    net.sent,
+  );
+  check("ушло два шага", net.names() === "place,place", net.sent);
+  await nap(2500);
+  net.lag = 0;
+
+  // «Сейчас» дошло, ответ пропал, а сосед эту песню уже пролистнул
+  await p.locator("#list .row:not(.on):not(.q) button").first().tap();
+  await until(() => net.view.q === 4);
+  await nap(900);
+  net.take();
+  net.deaf = true;
+  const { n } = net.view;
+  await p.locator("#strip button", { hasText: "Сейчас" }).tap();
+  check("«Сейчас» включило песню", await until(() => net.view.n === n + 1, 3000));
+  await nap(3000);
+  await boris.p.locator(NEXT).tap();
+  await until(() => net.view.n === n + 2, 3000);
+  await net.cut();
+  await until(async () => !(await waits(p)), 8000);
+  await nap(1200);
+  check(
+    "пролистнутую песню после обрыва снова не включаем",
+    net.view.n === n + 2 && net.names() === "playNow" && net.sent[0]!.n === n,
+    net.sent,
+  );
+
+  // Громкость крутили, пока связь пропадала
+  await tab(p, "screen");
+  net.take();
+  net.lose = true;
+  for (const x of ["95", "5"]) {
+    await p.locator("#vol").fill(x);
+    await nap(400);
+  }
+  await net.cut();
+  check("громкость после обрыва: последняя", await until(() => net.view.vol === 5, 8000), net.sent);
+  check("и только она", net.sent.filter((x) => x.x === 95).length === 1, net.sent);
+
+  // «Меню» ещё в пути, а палец уже на «Окей»: это выбор в меню, а не пауза песни, которая пока видна на пульте
+  await until(async () => !(await waits(p)), 5000);
+  await nap(500);
+  net.take();
+  net.lag = 700;
+  await p.locator("#screen .side [data-a=menu]").tap();
+  await nap(200);
+  await p.locator(".pad .ok").tap();
+  await until(() => net.view.mode !== "clip" && net.sent.length > 1, 4000);
+  await nap(1500);
+  check("«Меню» и сразу «Окей»: выбираем, а не ставим паузу", net.names() === "menu,ok" && !net.view.paused, net.sent);
+}
+
+/** «Нажатие не дошло» видно, где бы человек ни был: на любой вкладке, на телефоне с эфиром и на лендинге */
+async function seen() {
+  const { begin, open } = await evening();
+  await (await begin()).p.context().close();
+  const look = async (name: string, page: Page, net: Net, at: Page | Frame = page) => {
+    net.lose = true;
+    await at.locator(name in TABS ? NEXT : "#screen [data-a=mute]").tap();
+    if (name in TABS) await at.locator(`.dock [data-t=${TABS[name]}]`).tap();
+    const box = at.locator("#strip");
+    const shown = await until(async () => (await box.isVisible()) && (await box.innerText()).trim() === MISSED, 13_000);
+    // Не только есть на странице, но и ничем не закрыта и вся в окне
+    const clear =
+      shown &&
+      (await box.evaluate((e) => {
+        const { left, right, top, bottom, x, y, width, height } = e.getBoundingClientRect();
+        const over = document.elementFromPoint(x + width / 2, y + height / 2);
+        return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && e.contains(over);
+      }));
+    await page.screenshot({ path: `${shots}/slow-missed-${name}.png` });
+    check(`${name}: «Нажатие не дошло» видно`, clear, { shown, clear });
+  };
+  const TABS: Record<string, string> = { Игры: "home", Пульт: "screen", Ещё: "more" };
+  const land = async () => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true });
+    await c.addInitScript(() => localStorage.setItem("taught", "1"));
+    const page = await c.newPage();
+    const net = new Net();
+    await page.routeWebSocket(
+      (url) => url.pathname === "/live" && url.searchParams.get("as") !== "tv",
+      (ws) => net.route(ws),
+    );
+    await page.goto(base);
+    await page.locator("body.live").waitFor();
+    await page.locator("#start").click();
+    await page.locator("body.on").waitFor();
+    const at = page.frames().find((f) => f.url().endsWith("/remote"))!;
+    await tab(at, "screen");
+    await look("Лендинг", page, net, at);
+  };
+  await Promise.all([
+    ...Object.keys(TABS).map(async (name) => {
+      const { p, net } = await open();
+      await tab(p, "music");
+      await nap(500);
+      await look(name, p, net);
+    }),
+    open({ path: "/m" }).then(async ({ p, net }) => {
+      await p.locator("#begin:enabled").tap();
+      await until(() => net.view?.dur > 0, 15_000);
+      await look("Телефон с эфиром", p, net);
+    }),
+    land(),
+  ]);
 }
 
 /** Прежняя версия сервера: ответа «did» нет, но кнопка не ждёт вечно */
@@ -389,7 +533,8 @@ async function old() {
   net.lag = 400;
   await p.locator("#hush").tap();
   check("прежний сервер: кнопка ждёт", await until(async () => (await waits(p)) > 0, 2000));
-  check("прежний сервер: новое состояние это ответ", await until(async () => !(await waits(p)), 3000));
+  check("прежний сервер: и отпускает сама", await until(async () => !(await waits(p)), 7000));
+  check("прежний сервер: «не дошло» не говорим", (await strip(p)) !== MISSED, await strip(p));
 }
 
 /** Отчёты экрана приходят с разным опозданием: секунды на пульте назад не идут */
@@ -643,7 +788,7 @@ async function fox() {
   void p;
 }
 
-const ALL = { slow, cut, time, good, still, loading, narrow, fox, missed, old };
+const ALL = { slow, cut, time, good, still, loading, narrow, fox, twice, missed, seen, old };
 // Каждой части свой вечер, идут по пять разом. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
 const names = Object.keys(ALL) as (keyof typeof ALL)[];
 const only = process.argv.slice(4) as typeof names;
