@@ -31,6 +31,8 @@ class Net {
   off = false;
   /** Сервер прежней версии: «did» не присылает */
   old = false;
+  /** Отчёты экрана о времени не приходят */
+  dumb = false;
   /** Что дописать к состоянию эфира */
   fake: ((v: View) => void) | null = null;
   /** Последнее состояние, как его видит сам сервер */
@@ -60,7 +62,7 @@ class Net {
       const x = JSON.parse(String(m)) as FromServer;
       if (x.type === "state") this.view = structuredClone(x);
       if (x.type === "progress" && this.view?.n === x.n) Object.assign(this.view, { pos: x.pos, dur: x.dur });
-      if (this.deaf || (this.old && x.type === "did")) return;
+      if (this.deaf || (this.old && x.type === "did") || (this.dumb && x.type === "progress")) return;
       this.carry("down", () => {
         if (this.page !== page) return;
         if (x.type === "state") this.fake?.(x);
@@ -443,29 +445,36 @@ async function still() {
   });
   const { p, net } = one;
   const poke = () => p.locator("#hush").tap();
+  // Пока на экране заставка, время стоит и без нас
+  await until(() => net.view.pos > 0, 20_000);
   await tab(p, "music");
   await nap(1500);
-  net.fake = (v) => (v.still = true);
+  // Клип в проверке идёт, а под нагрузкой встаёт и сам. Поэтому и время, и беду сочиняем целиком
+  await until(async () => (await seconds(p)) > 3);
+  net.dumb = true;
+  const pos = (await seconds(p)) - 2;
+  net.fake = (v) => Object.assign(v, { still: true, pos });
   await poke();
   await nap(700);
   const was = await look(one);
   check("экран ждёт интернет: так и сказано", was.song.endsWith("Телевизор ждёт интернет") && was.eta === "Стоим", was);
   check("и на «Пульте»", was.now === "Телевизор ждёт интернет", was);
+  check("время там же, где экран", was.t === pos, [was.t, pos]);
   await nap(3000);
   const now = await look(one);
   check("секунды, ползунок и сани стоят", now.t === was.t && now.sled === was.sled, [was, now]);
-  net.fake = (v) => (v.late = 1);
+  net.fake = (v) => Object.assign(v, { still: false, late: 1 });
   await poke();
   await nap(700);
   const late = await look(one);
   check("один отстал", late.song.endsWith("Один экран отстал, догонит сам") && late.eta.startsWith("Ещё"), late);
   await nap(2500);
-  check("а время идёт", (await seconds(p)) > late.t);
-  net.fake = (v) => (v.late = 2);
+  check("а время идёт", (await seconds(p)) > late.t, [late.t, await seconds(p), net.view.still, net.view.pos]);
+  net.fake = (v) => Object.assign(v, { still: false, late: 2 });
   await poke();
   await nap(500);
   check("отстали двое", (await look(one)).song.endsWith("Экраны отстали, догонят сами"));
-  net.fake = null;
+  net.fake = (v) => Object.assign(v, { still: false, late: 0 });
   await poke();
   await nap(500);
   check("всё прошло, и строчка прежняя", /(Тронулись|Мчим с песней)$/.test((await look(one)).song));
@@ -478,6 +487,45 @@ async function still() {
   await nap(700);
   const m = await look(solo);
   check("/m: «Ждём интернет»", m.now === "Ждём интернет", m);
+}
+
+/** Подписи длиннее обычных, а страница от них не сдвигается */
+async function narrow() {
+  const { begin, open } = await evening();
+  await begin();
+  const one = async (width: number, path?: string) => {
+    const { p, net } = await open({ width, path });
+    if (path) await p.locator("#begin:enabled").tap();
+    await until(() => net.view?.on && net.view.dur > 0, 15_000);
+    if (!path) await tab(p, "music");
+    await nap(1000);
+    const place = () =>
+      p.evaluate(() =>
+        ["#now", ".acts", "#seek", ".vol", "#finder"].map((x) => {
+          const r = document.querySelector(x)!.getBoundingClientRect();
+          return [r.top + scrollY, r.height].map(Math.round).join("+");
+        }),
+      );
+    const cut = () =>
+      p.locator(".acts [data-busy]").evaluateAll((all) =>
+        all
+          .filter((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const [r, b] = [range.getBoundingClientRect(), e.closest("button")!.getBoundingClientRect()];
+            return r.left < b.left + 1 || r.right > b.right - 1;
+          })
+          .map((e) => e.textContent),
+      );
+    const calm = await place();
+    net.lose = true;
+    for (const a of ["prev", "next", "play"]) await p.locator(`.acts [data-a=${a}]`).tap();
+    await nap(1200);
+    const [busy, wide] = [await place(), await cut()];
+    check(`${path ?? "/remote"} ${width}: кнопки ждут, а страница на месте`, calm.join() === busy.join(), [calm, busy]);
+    check(`${path ?? "/remote"} ${width}: подписи помещаются`, !wide.length, wide);
+  };
+  await Promise.all([one(320), one(390), one(320, "/m"), one(360, "/m"), one(390, "/m")]);
 }
 
 /** Песня уже новая, а клип экран ещё не открыл */
@@ -595,15 +643,19 @@ async function fox() {
   void p;
 }
 
-const ALL = { good, slow, cut, missed, old, time, still, loading, fox };
-// Каждой части свой вечер: идут вместе. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
-const only = process.argv.slice(4) as (keyof typeof ALL)[];
+const ALL = { slow, cut, time, good, still, loading, narrow, fox, missed, old };
+// Каждой части свой вечер, идут по пять разом. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
+const names = Object.keys(ALL) as (keyof typeof ALL)[];
+const only = process.argv.slice(4) as typeof names;
+const queue = only.length ? only : names;
+const work = async () => {
+  for (let k = queue.shift(); k; k = queue.shift()) {
+    const name = k;
+    await ALL[name]().catch((e: unknown) => check(`${name}: ${e instanceof Error ? e.message : String(e)}`, false));
+  }
+};
 try {
-  await Promise.all(
-    (only.length ? only : (Object.keys(ALL) as (keyof typeof ALL)[])).map((k) =>
-      ALL[k]().catch((e: unknown) => check(`${k}: ${e instanceof Error ? e.message : String(e)}`, false)),
-    ),
-  );
+  await Promise.all(Array.from({ length: 5 }, work));
 } finally {
   await browser.close();
 }

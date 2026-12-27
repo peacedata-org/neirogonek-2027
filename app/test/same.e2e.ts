@@ -87,6 +87,8 @@ async function walk(at: Pult, page: Page, snap: string) {
     await at.locator(button).click();
     if (name === "Ещё") await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
     await page.waitForTimeout(250);
+    // Нажатая кнопка ещё сжата: меряем, когда отпустит
+    await at.waitForFunction(() => !document.querySelector(".down, .fade"));
     out[name] = await list(at);
     const spot = snap === "лендинг" ? page.locator("#phone") : page;
     await spot.screenshot({ path: `${shots}/${snap}-${name}.png` });

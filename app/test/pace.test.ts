@@ -41,17 +41,29 @@ test("разошлись сильно: верим экрану сразу", () =
   go(5);
   expect(tell({ pos: 102 })).toBeCloseTo(102);
 });
-test("чужое нажатие приносит старую секунду: время идёт как шло", () => {
+test("чужое нажатие приносит место песни на сейчас: время идёт как шло", () => {
   const { go, tell } = start();
   go(4);
-  expect(tell({})).toBeCloseTo(104);
-  expect(go(1)).toBeCloseTo(105);
+  expect(tell({ pos: 103.8 })).toBeCloseTo(104);
+  expect(tell({ pos: 103.8 })).toBeCloseTo(104);
+  expect(go(5)).toBeCloseTo(108.8);
 });
-test("после обрыва состояние приносит секунду из прошлого отчёта: назад не идём", () => {
+test("клип встал: место экрана ставим сразу, даже если оно позади", () => {
   const { go, tell } = start();
   go(7);
-  expect(tell({ pos: 103, old: true })).toBeCloseTo(107);
-  expect(tell({ pos: 111, old: true })).toBeCloseTo(111);
+  expect(tell({ pos: 105, going: false, still: true })).toBeCloseTo(105);
+  expect(go(30)).toBeCloseTo(105);
+  expect(tell({ going: true, still: false })).toBeCloseTo(105);
+  expect(go(1)).toBeCloseTo(106);
+});
+test("перемотали, а клип у экрана встал: ждём там же, где он", () => {
+  const { pace, go, tell } = start();
+  pace.set(150);
+  go(3);
+  tell({ seek: 1, pos: 150, going: false, still: true });
+  pace.free();
+  expect(pace.get()).toBeCloseTo(150);
+  expect(go(3)).toBeCloseTo(150);
 });
 test("новостей нет: считаем восемь секунд и встаём", () => {
   const { go, tell } = start();
@@ -59,7 +71,7 @@ test("новостей нет: считаем восемь секунд и вс�
   expect(tell({})).toBeCloseTo(108);
   expect(tell({ pos: 120 })).toBeCloseTo(120);
 });
-test("экран встал: стоим и мы, потом с того же места", () => {
+test("экран на паузе: стоим и мы, потом с того же места", () => {
   const { go, tell } = start();
   go(5);
   expect(tell({ pos: 103.5, going: false })).toBeCloseTo(105);
@@ -92,6 +104,60 @@ test("своя перемотка: старые отчёты в пути нас 
   expect(pace.get()).toBeCloseTo(152);
   expect(worst(go, 5)).toBe(0);
   expect(go(0)).toBeCloseTo(155);
+});
+/** Нажали +15 трижды. Дорога в одну сторону road секунд, отчёты раз в пять. Сколько раз время шагнуло назад */
+function road(way: number) {
+  const { pace, go, tell } = start(5);
+  let [last, back] = [0, 0];
+  const run = (s: number) => {
+    for (let k = 0; k < s * 10; k++) {
+      const x = go(0.1);
+      back = Math.max(back, last - x);
+      last = x;
+    }
+  };
+  for (let k = 0; k < 3; k++) pace.set(pace.get() + 15);
+  expect(pace.get()).toBeCloseTo(50);
+  last = pace.get();
+  run(way);
+  tell({ pos: 5 + way / 2 }); // отчёт, который вышел раньше нажатия
+  run(way);
+  for (let k = 1; k < 4; k++) {
+    pace.tell({ n: 1, seek: k, pos: 5 + 15 * k, going: true });
+    if (k === 3) pace.free();
+    tell({ seek: k, pos: 5 + 15 * k });
+  }
+  for (const at of [1, 5, 10, 15]) {
+    run(at === 1 ? 1 : at === 5 ? 4 : 5);
+    tell({ pos: 50 + at });
+  }
+  run(5);
+  return { back, off: last - 70 };
+}
+test("своя перемотка на плохой связи: экран тронулся позже нас, назад не прыгаем", () => {
+  for (const way of [0.1, 1.2, 1.5, 3]) {
+    const { back, off } = road(way);
+    expect(back).toBe(0);
+    expect(off).toBeCloseTo(0);
+  }
+});
+test("ответ на перемотку потерялся: новость состарилась, учитываем и это", () => {
+  const { pace, go, tell } = start();
+  pace.set(150);
+  go(1);
+  tell({ seek: 1, pos: 150 });
+  go(6);
+  pace.free();
+  expect(pace.get()).toBeCloseTo(157);
+  expect(go(5)).toBeCloseTo(161);
+});
+test("перемотали сразу после чужой и дальней: верим экрану", () => {
+  const { pace, go, tell } = start();
+  pace.set(150);
+  go(1);
+  tell({ seek: 2, pos: 20 });
+  pace.free();
+  expect(pace.get()).toBeCloseTo(20);
 });
 test("своя перемотка не дошла: возвращаемся к экрану", () => {
   const { pace, go, tell } = start();

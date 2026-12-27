@@ -256,21 +256,28 @@ function drawPad(p: View, old: View | null) {
 function drawNow() {
   if (!S || waiting) return;
   const text = status(S);
-  if ($("now").firstElementChild!.textContent !== text) put("now", 0, text);
+  const line = $("now").firstElementChild!;
+  if (line.textContent !== text) line.textContent = text;
+  line.toggleAttribute("data-busy", text === WEAK || text === slack(S));
 }
 /** Подписи кнопок плеера: нажатие ещё в пути, телевизор открывает клип или всё как обычно */
 function drawKeys(p: View) {
-  const sign = (at: string, text: string) => {
-    for (const x of all(at)) if (x.textContent !== text) x.textContent = text;
+  /** busy: чем кнопка занята. Пусто: обычная подпись */
+  const sign = (at: string, busy: string, text: string) => {
+    for (const x of all(at)) {
+      if (x.textContent !== (busy || text)) x.textContent = busy || text;
+      x.toggleAttribute("data-busy", !!busy);
+    }
   };
-  const load = loads(true) && "Загружаем";
-  const busy = "Переключаем";
-  sign("[data-a=next] span", presses.waits("next", true) ? busy : load || "Дальше");
-  sign("[data-a=prev] span", presses.waits("prev", true) ? busy : "Назад");
-  const play = presses.waits("play", true) ? (presses.asked("play") ? "Включаем" : "Ставим паузу") : "";
-  sign("[data-a=play] span", play || (p.paused ? "Продолжить" : "Пауза"));
+  // На телефоне с эфиром кнопок в ряду четыре, длинные слова туда не помещаются
+  const [turning, stopping] = solo ? ["Листаем", "На паузу"] : ["Переключаем", "Ставим паузу"];
+  const load = loads(true) ? "Загружаем" : "";
+  sign("[data-a=next] span", presses.waits("next", true) ? turning : load, "Дальше");
+  sign("[data-a=prev] span", presses.waits("prev", true) ? turning : "", "Назад");
+  const play = !presses.waits("play", true) ? "" : presses.asked("play") ? "Включаем" : stopping;
+  sign("[data-a=play] span", play, p.paused ? "Продолжить" : "Пауза");
   const on = player();
-  sign(".pad [data-a=right] small", on ? load || PAD.right[3] : "");
+  sign(".pad [data-a=right] small", on ? load : "", on ? PAD.right[3] : "");
   const ok = document.querySelector<HTMLElement>(".pad .ok")!;
   const face = on ? playFace(p.paused, play) : "Окей";
   if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
@@ -584,8 +591,8 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
 const position = () => (S ? Math.max(0, Math.min(S.dur, pace.get())) : 0);
 /** Эфир только включили: на экране заставка, и первая песня ещё не тронулась. Её номер */
 let opening = -1;
-/** Новости о времени песни. report: это сам отчёт экрана, а не секунда, которую принесло состояние эфира */
-function hear(p: View, report = false) {
+/** Новости о времени песни */
+function hear(p: View) {
   if (p.n !== opening || p.pos > 0) opening = -1;
   const going =
     p.on &&
@@ -596,7 +603,7 @@ function hear(p: View, report = false) {
     !(p.mode === "game" && p.game?.media) &&
     p.tvs > 0 &&
     p.dur > 0;
-  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, old: !report && !p.still });
+  pace.tell({ n: p.n, seek: p.seek, pos: p.pos, going, still: p.still });
 }
 /** Клипу не хватает интернета. Пусто: всё идёт */
 function slack(p: View) {
@@ -636,8 +643,9 @@ function drawTrip(t: number) {
                   : [poor || (t < 25 ? "Тронулись" : "Мчим с песней"), `Ещё ${clock(left)}`];
   // Крупно всегда песня, шутка про дорогу мелко рядом с артистом
   $("where").textContent = S.song.title;
-  const line = presses.far() ? WEAK : where!;
-  $("song").textContent = S.song.artist ? `${S.song.artist}. ${line}` : line;
+  // О связи говорим вместо артиста: рядом с длинным именем строка обрезалась бы на самом важном
+  const line = presses.far() ? WEAK : where === poor ? poor : "";
+  $("song").textContent = line || (S.song.artist ? `${S.song.artist}. ${where}` : where!);
   $("eta").textContent = eta;
 }
 function drawTime() {
@@ -1308,7 +1316,7 @@ async function start() {
       if (m.type === "full" || S?.n !== m.n) return;
       const opened = !S.dur && m.dur > 0;
       Object.assign(S, { pos: m.pos, dur: m.dur });
-      hear(S, true);
+      hear(S);
       drawTime();
       if (opened) drawKeys(S);
     },

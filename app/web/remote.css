@@ -700,6 +700,28 @@ input::placeholder {
 .pad .again small {
   color: inherit;
 }
+/* Подпись «Переключаем» длиннее обычной, но ряд от неё не растёт */
+.acts [data-busy] {
+  display: block;
+  margin: 0 -8px;
+  white-space: nowrap;
+}
+#now [data-busy] {
+  margin-right: -14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  #now [data-busy] {
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .solo .acts [data-busy] {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
 /* В круге полоска выше и короче: у самого края ей не поместиться */
 .pad button {
   --side: 30%;
@@ -713,6 +735,10 @@ input::placeholder {
 #over button {
   --side: 32%;
   --low: 8px;
+}
+#hush {
+  --side: 22%;
+  --low: 1px;
 }
 .ok,
 .y,

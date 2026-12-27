@@ -51,12 +51,16 @@ function up(b: HTMLElement) {
 }
 type Finger = { b: HTMLElement; x: number; y: number; soon?: ReturnType<typeof setTimeout> };
 const fingers = new Map<number, Finger>();
+function press(f: Finger) {
+  f.soon = undefined;
+  down(f.b);
+}
 function lift(id: number, tapped: boolean) {
   const f = fingers.get(id);
   if (!f) return;
   fingers.delete(id);
   clearTimeout(f.soon);
-  if (tapped && f.soon && !timers.has(f.b)) down(f.b);
+  if (tapped && f.soon) down(f.b);
   up(f.b);
 }
 window.addEventListener(
@@ -67,7 +71,7 @@ window.addEventListener(
     if (!b || b.disabled || e.button || b.matches(PLAIN)) return;
     const f: Finger = { b, x: e.clientX, y: e.clientY };
     fingers.set(e.pointerId, f);
-    if (e.pointerType !== "mouse" && b.closest(ROLLS)) f.soon = setTimeout(down, SURE, b);
+    if (e.pointerType !== "mouse" && b.closest(ROLLS)) f.soon = setTimeout(press, SURE, f);
     else down(b);
   },
   true,
