@@ -6,7 +6,7 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
-import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
+import { address, bequeath, carry, claim, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
 import { leave, lyrics, nearest, note, reach, ready, stock, stocked } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -30,6 +30,7 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { closeSound, effect, openSources, sound, source } from "./sound.ts";
+import carrier from "./stock.ts?worker&url";
 import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie } from "./players.ts";
@@ -584,8 +585,8 @@ let began = "";
 function reopen(anew = player.src.startsWith("blob:")) {
   const at = player.currentTime;
   if (S && anew) {
-    forget(playing);
     player.src = address(playing);
+    forget(playing);
   } else player.load();
   player.currentTime = at;
   run();
@@ -1742,6 +1743,7 @@ function settle() {
   if (settled || !here || !post.open() || !fine()) return;
   if (!welcome() && giveUp("not wanted any more")) return;
   settled = true;
+  claim();
   sing();
 }
 const swap = makeSwap({
@@ -1773,6 +1775,7 @@ const swap = makeSwap({
     missed = S = null;
     spoiled = true;
     cue = "";
+    claim();
     seat(video);
     seated();
     drawLock?.watch();
@@ -1832,9 +1835,12 @@ every(second, 1000);
 // На телефоне и главной часто листают песни. Берём одну следующую со второй половины текущей.
 const oneAhead = !!(demo || inPhone);
 const saver = oneAhead && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-if (!saver)
+if (!saver) {
+  // Видео из WebKit по ссылке из воркера здесь не проверить, а беда с местом бывает только на Android
+  if (!/^Apple/.test(navigator.vendor)) carry(home as typeof window, carrier);
   every(() => {
-    if (!S?.on) return;
+    // Эфир ещё не наш: запасом распоряжается прежняя страница
+    if (!S?.on || (heir && !settled)) return;
     // Пока идёт опенинг, первый клип вечера скачивается целиком: в студии он пойдёт сразу
     if (opening) {
       if (!demo && opening === "on" && video.currentTime > 3 && video.readyState > 3) stock([], [S.song], true);
@@ -1844,8 +1850,10 @@ if (!saver)
     const calm = oneAhead
       ? !document.hidden && !video.paused && loaded === S.n && video.currentTime > video.duration / 2
       : video.currentTime > 4 || video.paused;
-    stock([playing, S.song.clip], oneAhead ? S.next.slice(0, 1) : S.next, video.readyState > 3 && calm);
+    // Песня идёт звуком, экран телефона погас: в видео ещё стоит прошлый клип
+    stock([playing, filmed, S.song.clip], oneAhead ? S.next.slice(0, 1) : S.next, video.readyState > 3 && calm);
   }, 1000);
+}
 if (inPhone)
   void lazy(() => import("./solo.ts"), true).then((x) => {
     const trouble = () => (minor() ? "" : halted);
