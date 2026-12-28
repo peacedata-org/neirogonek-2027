@@ -22,6 +22,23 @@ function paint(node, palette) {
   for (const [key, color] of Object.entries(palette)) node.style.setProperty("--" + key, color);
 }
 
+// Сами кнопки остаются на месте: показ, таймер мыши и обработчики принадлежат плееру.
+export function cornerKeys(doc, pc) {
+  const keys = [
+    ["again2", "R", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM19 14h2v3M14 20h3M20 20h1"],
+    ["full", "F", "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"],
+  ];
+  for (const [id, key, path] of keys) {
+    const button = doc.getElementById(id);
+    const name = button.textContent.replace(/ \([RF]\)$/, "");
+    button.title = pc ? name + " (" + key + ")" : name;
+    button.setAttribute("aria-label", name);
+    if (pc) button.setAttribute("aria-keyshortcuts", key);
+    button.classList.add("corner-key");
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><kbd aria-hidden="true">${pc ? key : ""}</kbd>`;
+  }
+}
+
 // Эфир поверх мобильного пульта: загрузка, запуск и плеер.
 export function airOverlay(doc, shot) {
   doc.documentElement.dataset.shot = shot;

@@ -4,6 +4,7 @@ import { pcDock } from "./pc-dock.js";
 import { catalog } from "./catalog.js";
 import { icon } from "./icons.js";
 import { playCut } from "./cuts.js";
+import { cutDirection } from "./sweep.js";
 import { fitTrack } from "./signal.js";
 import { createPlayer } from "./fx-player.js";
 import { answerCues } from "./fx-percussion.js";
@@ -14,7 +15,8 @@ import { watchCues, remote, sceneCue, revealAnswer } from "./fx-actions.js";
 
 function side(id) {
   if (/^(K[1-5]|M3)$/.test(id)) return "clip";
-  if (/^(S[1-7]|K6|M2)$/.test(id)) return "studio";
+  if (id === "S5") return "rest";
+  if (/^(S[1-4]|K6|M2)$/.test(id)) return "studio";
 }
 async function start() {
   const $ = (id) => document.getElementById(id);
@@ -288,7 +290,7 @@ async function start() {
   }
   async function render() {
     const next = side(draft.scene);
-    if (next && /^[KS]/.test(draft.scene)) last[next] = draft.scene;
+    if (next && next !== "rest" && /^[KS]/.test(draft.scene)) last[next] = draft.scene;
     $("cuts").hidden = !next || draft.skin === "classic";
     $("switchScene").querySelector("span").textContent = next === "studio" ? "К клипу" : "В студию";
     for (const b of all("[data-cut]")) pressed(b, b.dataset.cut === draft.transition);
@@ -308,12 +310,10 @@ async function start() {
     cutController?.abort();
     cutController = null;
     const [oldScene, oldDevice, oldSkin] = rendered.split(":");
-    const prev = side(oldScene);
+    const direction = cutDirection(side(oldScene), next);
     const crossing =
       !loading &&
-      prev &&
-      next &&
-      prev !== next &&
+      direction &&
       draft.transition !== "off" &&
       oldDevice === draft.device &&
       oldSkin === draft.skin &&
@@ -370,7 +370,7 @@ async function start() {
         await playCut(
           cover,
           draft.transition,
-          next === "clip",
+          direction,
           () => {
             previous.remove();
             holder.style.visibility = "";

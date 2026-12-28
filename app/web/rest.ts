@@ -1,4 +1,4 @@
-/** «Мы едим»: огонь, Соня, снег и нолик шевелятся от одного таймера.
+/** «Мы едим»: огонь, Соня и снег шевелятся от одного таймера.
  *  Десяток CSS-анимаций шагал вразнобой, и телевизор собирал экран 58 раз в секунду. Здесь все слои сдвигаются разом. */
 import { $, all } from "./dom.ts";
 
@@ -19,7 +19,7 @@ const SNORE = 5.4;
 
 export function makeRest() {
   const one = (at: string) => document.querySelector<HTMLElement>(at)!;
-  const [glow, body, head, logo] = [$("glow"), one("#cat .body"), one("#cat .head"), one("#logo svg")];
+  const [glow, body, head] = [$("glow"), one("#cat .body"), one("#cat .head")];
   const [flames, snores, flakes] = [[...all("#fire svg")], [...all("#cat b")], [...all("#snow i")]];
   let t = 0;
   function tick() {
@@ -39,7 +39,6 @@ export function makeRest() {
       e.style.transform = `translate(${mix(0, 3.5, up)}rem,${mix(1.5, -6, up)}rem) scale(${mix(0.6, 1.3, up)})`;
     });
     flakes.forEach((e, i) => (e.style.transform = `translate3d(0,${mix(0, 28, (t / (i ? 32 : 16)) % 1)}rem,0)`));
-    logo.style.transform = `scale(${mix(0.96, 1.04, swing(t, 1.9))})`;
   }
   let timer: ReturnType<typeof setInterval> | undefined;
   return (on: boolean) => {

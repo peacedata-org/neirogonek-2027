@@ -1530,20 +1530,10 @@ function drawPlate(ahead = false) {
   write(title!, song.title);
   write(artist!, song.artist);
 }
-function spinLogo() {
-  const logo = $("logo");
-  logo.classList.remove("spin");
-  logo.getBoundingClientRect(); // перезапуск анимации
-  logo.classList.add("spin");
-  setTimeout(() => logo.classList.remove("spin"), 1200);
-}
-/** Нулевой канал здоровается: подмигнул и повернулся */
+/** Нулевой канал раз в минуту подмигивает. */
 function hello() {
   $("logo").classList.add("hi");
-  setTimeout(() => {
-    $("logo").classList.remove("hi");
-    spinLogo();
-  }, 700);
+  setTimeout(() => $("logo").classList.remove("hi"), 700);
 }
 function announce() {
   if (!S || stage() !== "clip" || ident) return;
@@ -1558,7 +1548,6 @@ function announce() {
   if (on || !previewing) drawPlate(last);
   if (on === visible) return;
   $("now").classList.toggle("show", on);
-  if (on) spinLogo();
 }
 
 // Отсчёт

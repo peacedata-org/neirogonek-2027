@@ -246,7 +246,6 @@ body {
   top: 1.8rem;
   width: 6.6rem;
   z-index: 9;
-  perspective: 40rem;
   transition: opacity 0.4s;
 }
 #logo i,
@@ -254,20 +253,30 @@ body {
   display: block;
   width: 100%;
 }
-/* Нолик дышит, раз в минуту подмигивает и поворачивается.
-   Дышит обёртка: движение самого <svg> телевизор считает процессором, 60 раз в секунду, и под клипом тоже */
-#logo {
-  animation: breathe 1.9s steps(14) infinite alternate;
-}
-[data-m="rest"] #logo {
-  animation: none;
-}
-[data-m="rest"] #logo svg {
-  will-change: transform;
-}
-#zero .hole,
-#zero .wink {
-  transition: 0.12s;
+/* Два удара с интервалом 0,5 с и пауза. Двигаем только обёртку, не сам SVG. */
+@media (prefers-reduced-motion: no-preference) {
+  #logo {
+    animation: heartbeat 2.5s steps(3) infinite;
+  }
+  #zero .hole,
+  #zero .wink {
+    transition: 0.12s;
+  }
+  @keyframes heartbeat {
+    0%,
+    15%,
+    20%,
+    35%,
+    100% {
+      transform: scale(1);
+    }
+    5% {
+      transform: scale(1.055);
+    }
+    25% {
+      transform: scale(1.035);
+    }
+  }
 }
 #logo.hi .hole {
   transform: scaleY(0.1);
@@ -275,25 +284,6 @@ body {
 }
 #logo.hi .wink {
   opacity: 1;
-}
-@keyframes breathe {
-  from {
-    transform: scale(0.96);
-  }
-  to {
-    transform: scale(1.04);
-  }
-}
-#logo.spin i {
-  animation: spin 1.1s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-@keyframes spin {
-  from {
-    transform: rotateY(-360deg);
-  }
-  to {
-    transform: none;
-  }
 }
 [data-m="menu"] #logo {
   opacity: 0;

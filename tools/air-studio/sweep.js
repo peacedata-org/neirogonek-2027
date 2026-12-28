@@ -1,13 +1,21 @@
 // Движение общее, а сами рисунки и краски редактора в эфирный скрипт не попадают.
 export const tilt = { orbit: -11, cassette: 9, spark: -14 };
 
+// Слева направо, как в .tiles.four на пульте. «На ТВ» переключается без перебивки.
+const buttons = ["clip", "studio", "rest"];
+export function cutDirection(from, to) {
+  const a = buttons.indexOf(from);
+  const b = buttons.indexOf(to);
+  // Знак — направление движения: к кнопке слева полотно въезжает с левого края.
+  return a < 0 || b < 0 ? 0 : Math.sign(a - b);
+}
+
 export function prepareSheet(sheet) {
   sheet.style.cssText = "position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;will-change:transform";
   sheet.setAttribute("aria-hidden", "true");
 }
 
-export function sweep(box, sheet, name, reverse, swap, signal, onStart) {
-  const sign = (reverse ? -1 : 1) * (name === "cassette" ? -1 : 1);
+export function sweep(box, sheet, name, sign, swap, signal, onStart) {
   box.appendChild(sheet);
   const pose = (x, easing = "linear") => ({
     transform: "translate3d(" + x * sign + "%,0,0) skewX(" + tilt[name] + "deg)",

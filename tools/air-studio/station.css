@@ -331,6 +331,62 @@ html:not([data-shot="A3"]) body:not(.solo) #tv.idle .entry-row {
   height: 1.8rem;
   background: radial-gradient(circle, currentColor 0.2rem, transparent 0.22rem) 0 0 / 0.6rem 0.6rem;
 }
+/* Угол эфира. Не задаём кнопкам display: их убирают плеер и режим полного экрана. */
+#tv #full.corner-key,
+#tv #again2.corner-key {
+  bottom: 1.9rem;
+  right: 1.45rem;
+  width: 5.2rem;
+  height: 3.65rem;
+  padding: 0;
+  white-space: nowrap;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0.31rem solid var(--ink);
+  border-radius: 0.3rem;
+  line-height: 1;
+}
+body:not(.wide) #tv #again2.corner-key {
+  right: 6.95rem;
+}
+#tv.idle #full.corner-key {
+  width: 6.4rem;
+  height: 4.5rem;
+}
+.corner-key svg {
+  width: 2rem;
+  height: 2rem;
+  vertical-align: middle;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.corner-key kbd:not(:empty) {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 0.4rem;
+  width: 1.55rem;
+  border-radius: 0.18rem;
+  background: var(--ink);
+  color: var(--paper);
+  font: 800 1.15rem/1.76rem var(--type);
+}
+#tv #full.corner-key:hover,
+#tv #again2.corner-key:hover {
+  background: var(--lime);
+}
+/* Под караоке остаётся полоса в 3.18rem. */
+#tv[data-m="clip"] .corner-key#full,
+#tv[data-m="clip"] .corner-key#again2 {
+  bottom: 0.25rem;
+  height: 2.7rem;
+}
+#tv[data-m="rest"].talk #full,
+#tv[data-m="rest"].talk #again2 {
+  bottom: 11rem;
+}
 #keys button:last-child:not(.on) {
   color: var(--aqua);
 }

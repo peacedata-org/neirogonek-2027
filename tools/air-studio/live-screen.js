@@ -1,6 +1,7 @@
 // Только локальная примерка. Разметку, видео, опенинг и управление оставляет приложению.
-import { printMark, fitTrack } from "./signal.js";
+import { cornerKeys, printMark, fitTrack } from "./signal.js";
 import { fillClock } from "./snow-clock.js";
+import { tubeDial } from "./tube-dial.js";
 import { series } from "./series.js";
 import { local } from "../../app/web/zone.ts";
 import "./live-cut.js";
@@ -8,6 +9,7 @@ import "./live-cut.js";
 const root = document.documentElement;
 const tv = document.getElementById("tv");
 const $ = (id) => document.getElementById(id);
+cornerKeys(document, location.pathname === "/pc");
 for (const caption of document.querySelectorAll("#tiles .tile b")) {
   if (caption.textContent.length > 18) caption.classList.add("long");
 }
@@ -93,6 +95,21 @@ document.addEventListener("visibilitychange", snow);
 snow();
 
 const game = document.getElementById("game");
+// S6: источник времени — штатный dial.ts. Наблюдаем только три подписи, не стрелки часов.
+function mountCountdown() {
+  const dial = $("dial");
+  const labels = Array.from(dial.querySelectorAll("text"));
+  if (labels.length !== 3) return;
+  for (const el of [dial.children[0], dial.children[1], ...labels]) el.style.display = "none";
+  const group = document.createElementNS(dial.namespaceURI, "g");
+  group.setAttribute("transform", "translate(190 190)");
+  dial.append(group);
+  const draw = tubeDial(group);
+  const refresh = () => draw(labels.map((label) => label.textContent));
+  const changes = new MutationObserver(refresh);
+  for (const label of labels) changes.observe(label, { childList: true });
+  refresh();
+}
 const story = document.getElementById("story");
 const tag = story.querySelector("header b");
 const eve = { host: "Z1", clock: "Z2", party: "Z3", film: "Z7" };
@@ -134,6 +151,7 @@ function shot() {
 let current = "";
 let art = [];
 function sync() {
+  if (tv.dataset.m === "tv" && !$("dial").querySelector("#tube-globe")) mountCountdown();
   const id = shot();
   if (id) {
     if (root.dataset.shot !== id) root.dataset.shot = id;

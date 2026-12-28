@@ -2,7 +2,7 @@ import { music } from "./music.js";
 import { studio } from "./studio.js";
 import { program } from "./program.js";
 import { phone } from "./phone.js";
-import { skin, airOverlay, printMark, fitTrack } from "./signal.js";
+import { skin, airOverlay, cornerKeys, printMark, fitTrack } from "./signal.js";
 
 // Вложенный экран создаём в документе пульта: его размеры задаёт тот же #air, что на настоящем телефоне.
 function frame(container, url) {
@@ -96,6 +96,13 @@ async function television(doc, id, take, inPhone, theme, device) {
   else if (scene.startsWith("K") || scene === "M3") layers = music(doc, scene);
   else if (/^[GRZ]/.test(scene)) layers = program(doc, scene);
   else layers = studio(doc, scene, device);
+  if (modern && device === "pc" && /^(A1|A2|U2)$/.test(id)) {
+    cornerKeys(doc, true);
+    for (const key of tv.querySelectorAll(".corner-key")) {
+      key.hidden = false;
+      layers.push([key.title, key]);
+    }
+  }
   if (modern) printMark(doc, layers);
 
   if (id === "M1" || id === "A8") {

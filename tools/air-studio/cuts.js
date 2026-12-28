@@ -68,7 +68,7 @@ function edition(palette) {
 
 // Две фазы: даже при задержке главного потока кадр меняется только под закрытой шторкой.
 // Полотно чуть шире кадра — наклонные края не откроют углы при смене сцены.
-export function playCut(box, name, reverse, swap, signal, onStart, palette) {
+export function playCut(box, name, direction, swap, signal, onStart, palette) {
   const cut = (palette ? edition(palette) : cuts)[name];
   if (!cut || !box.animate || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     swap();
@@ -84,5 +84,5 @@ export function playCut(box, name, reverse, swap, signal, onStart, palette) {
     "position:absolute;width:55%;height:auto;left:50%;top:50%;transform:translate(-50%,-50%) skewX(" +
     -tilt[name] +
     "deg)";
-  return sweep(box, sheet, name, reverse, swap, signal, onStart);
+  return sweep(box, sheet, name, direction, swap, signal, onStart);
 }

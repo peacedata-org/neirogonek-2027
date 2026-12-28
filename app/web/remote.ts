@@ -1109,7 +1109,9 @@ function lesson() {
   const p = S;
   const about = WAYS[legend];
   const box = $("lesson");
-  box.hidden = !about && !tour.length && !tip && Date.now() > bye;
+  // Пока гость выбирает вечер, не зовём его нажать «Поехали».
+  const choosing = quick && !$("home").hidden && !$("resume").hidden;
+  box.hidden = !about && (choosing || (!tour.length && !tip && Date.now() > bye));
   box.lastElementChild!.textContent = about ? "Закрыть" : tour.length ? "Пропустить туториал" : "";
   (box.lastElementChild as HTMLElement).hidden = !about && !tour.length;
   $("got").hidden = true;
@@ -1309,12 +1311,18 @@ async function offer() {
       .then((r) => r.json() as Promise<Entry>)
       .catch((): Entry => ({ room: null }));
     if (!x.room) continue;
-    if (!S?.on) $("resume").hidden = false;
+    if (!S?.on) {
+      $("resume").hidden = false;
+      lesson();
+    }
     $("again").onclick = () => {
+      if (!post({ move: id })) return lost();
       save("moved", "1", "sessionStorage");
-      post({ move: id });
     };
-    $("anew").onclick = () => ($("resume").hidden = true);
+    $("anew").onclick = () => {
+      $("resume").hidden = true;
+      lesson();
+    };
     return;
   }
 }

@@ -1,4 +1,5 @@
 import * as menu from "/menu.js";
+import { tubeDial } from "./tube-dial.js";
 
 // Статичные состояния index.html. Все размеры, рамки и слои берём из штатного tv.css.
 export function studio(doc, id, device) {
@@ -356,6 +357,9 @@ function standby(doc, layer) {
       </g>
       <circle r="11" fill="#17241f"/><circle r="4" fill="#eadfb8"/>
     </g></g>`;
+  if (doc.documentElement.dataset.skin === "chrome") {
+    tubeDial(dial.firstElementChild.firstElementChild)(["До Нового года", "3 дн.", "12 ч 40 мин"]);
+  }
   layer("Время до праздника", dial.firstElementChild);
   layer("Стрелочные часы", dial.lastElementChild);
 }
