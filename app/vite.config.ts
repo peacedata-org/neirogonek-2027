@@ -1,4 +1,5 @@
 import { defineConfig } from "vite-plus";
+import { stamp } from "./mark.ts";
 import { renderHelp } from "./web/help/render.ts";
 
 const server = "http://localhost:2028";
@@ -22,6 +23,18 @@ export default defineConfig({
           return (
             guard && html.replace('<script type="module"', `<script type="module" src="/${guard.fileName}"></script>$&`)
           );
+        },
+      },
+    },
+    {
+      // Последним: метка это отпечаток страницы, в которой уже всё на месте
+      name: "mark",
+      enforce: "post",
+      generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+          for (const x of Object.values(bundle))
+            if (x.type === "asset" && x.fileName.endsWith(".html")) x.source = stamp(String(x.source));
         },
       },
     },

@@ -115,6 +115,7 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(midnight|parts\/midnight-plan)\.ts$|^web\/parts\/midnight/, ["midnight"]],
   [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
+  [/^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe)\.ts$|^test\/release\.ts$/, ["fresh", "deploy"]],
 ];
 /** Эти файлы проверяет быстрая, браузер им не нужен */
 const QUIET =

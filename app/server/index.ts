@@ -13,6 +13,7 @@ import { crew, patrol } from "./llm.ts";
 import { isBot, kindOf } from "./device.ts";
 import { watchPlaces, where } from "./geo.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
+import { makeFresh } from "./fresh.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
@@ -125,7 +126,8 @@ function ranged(file: Blob, range: string | null, type: string) {
   });
 }
 
-const ping = () => JSON.stringify({ type: "ping", now: Date.now() } satisfies FromServer);
+const fresh = makeFresh(DIST, DATA);
+const ping = (more: object = {}) => JSON.stringify({ type: "ping", now: Date.now(), ...more } satisfies FromServer);
 const sockets = new Map<string, number>();
 let connected = 0;
 const admin = new Admin(process.env.ADMIN_KEY, {
@@ -370,7 +372,7 @@ const server = Bun.serve<Client>({
       connected++;
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
-      ws.send(ping()); // часы нужны телевизору сразу
+      ws.send(ping({ pages: fresh.pages() })); // часы нужны телевизору сразу
       if (ws.data.sms) {
         ws.subscribe("sms");
         ws.send(JSON.stringify(sms.air()));
@@ -406,6 +408,7 @@ const server = Bun.serve<Client>({
   },
 });
 setInterval(() => server.publish("all", ping()), 4000);
+fresh.watch(() => server.publish("all", ping({ pages: fresh.pages() })));
 sms.tell = (news) => void server.publish("sms", JSON.stringify(news));
 
 console.log(

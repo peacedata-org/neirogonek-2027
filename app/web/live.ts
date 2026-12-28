@@ -1,4 +1,5 @@
 import type { FromServer, ToServer } from "../shared.ts";
+import { news } from "./fresh.ts";
 import { trace } from "./tag.ts";
 import { sync } from "./time.ts";
 
@@ -38,8 +39,9 @@ export function live(
       if (late && Date.now() - late.at < patience) ws?.send(JSON.stringify(late.m));
       late = null;
       const m = JSON.parse(String(e.data)) as FromServer;
-      if (m.type !== "ping") onMessage(m);
-      else if (m.now) sync(m.now);
+      if (m.type !== "ping") return onMessage(m);
+      if (m.now) sync(m.now);
+      if (m.pages) news(m.pages);
     };
     ws.onclose = drop;
   }

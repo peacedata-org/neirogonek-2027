@@ -13,6 +13,7 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
+import { queue, renew, stale } from "./fresh.ts";
 import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
@@ -25,6 +26,7 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
+import { quiet } from "./ripe.ts";
 import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
 import { linked } from "./time.ts";
 import { setZone, zone } from "./zone.ts";
@@ -1650,7 +1652,20 @@ const smsFree = () =>
   !ident &&
   !eve.scene &&
   Date.now() > tillUntil;
+/** Когда экран трогали в последний раз. Курсор отмечает onpointermove */
+let touched = 0;
+for (const x of ["keydown", "pointerdown"]) addEventListener(x, () => (touched = performance.now()), true);
+/** Вечер не включён, и рядом никого: терять нечего, новую версию берём простым обновлением */
+const restful = () =>
+  quiet({
+    off: !!S && !S.on && linked(),
+    wide: filled(),
+    open: padOpen() || $("warn").classList.contains("on") || Date.now() < wanted,
+    calm: performance.now() - touched,
+  });
 function second() {
+  const mark = demo || inPhone ? "" : stale("tv");
+  if (mark && queue(mark)) void renew("tv", mark, restful, () => reloadRoom("room", room));
   watching(!!S && S.on && !S.paused);
   metrika(!!S && S.on && !S.paused);
   if (moment.on) return bubble.step(false);
@@ -1827,6 +1842,7 @@ for (const id of ["first", "learn"])
 /** Указатель и кнопка видны, только пока двигают мышь или курсор пульта. */
 let still: ReturnType<typeof setTimeout> | undefined;
 onpointermove = () => {
+  touched = performance.now();
   document.body.classList.remove("still");
   clearTimeout(still);
   still = setTimeout(() => document.body.classList.add("still"), 3000);
