@@ -23,7 +23,9 @@ const MANY: Record<string, number> = {
   party: 2,
   slow: 2,
   subs: 2,
+  "swap-back": 2,
   "swap-fail": 2,
+  "swap-rush": 2,
   "swap-wait": 2,
   vitrina: 2,
 };
@@ -65,7 +67,10 @@ for (const [part, about] of Object.entries({
   air: "звук, полный экран, кнопки и пульт в Chrome",
   fox: "то же в настоящем Firefox",
   wait: "игра, передача, пауза и другое, посреди чего страницу не меняют",
-  fail: "новая не открылась, не заиграла, сервер упал",
+  telly: "телевизор, где звук разрешают каждому плееру отдельно",
+  rush: "нажатия, пока новая страница подключается",
+  fail: "новая не открылась, отдали не ту, сервер упал, рубильники",
+  back: "новая взяла плееры и не заиграла: они возвращаются",
 }))
   CHECKS[`swap-${part}`] = { file: "swap.e2e.ts", about: `Выкладка посреди вечера: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {
@@ -128,7 +133,7 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
   [
-    /^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe|swap|shell|heir|home|pins)\.ts$|^test\/release\.ts$/,
+    /^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe|swap|shell|heir|home|pins|players)\.ts$|^test\/release\.ts$/,
     ["fresh", "swap", "deploy"],
   ],
 ];
