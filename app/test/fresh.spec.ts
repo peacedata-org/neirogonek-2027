@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { markOf, stamp } from "../mark.ts";
 import { makeFresh, OFF, SWAP_OFF } from "../server/fresh.ts";
+import { swapPath } from "../shared.ts";
 
 const dir = mkdtempSync(`${tmpdir()}/fresh-`);
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -32,4 +33,23 @@ test("сервер называет метки своей сборки, а с р
 
 test("сборки нет или она старая: обновлять не на что", () => {
   expect(makeFresh(`${dir}/нет`, dir).pages()).toMatchObject({ tv: "", remote: "" });
+});
+
+test("страницу для рамки сервер отдаёт только свою и только пока менять велено", () => {
+  const [dist, data] = [`${dir}/dist2`, `${dir}/data2`];
+  for (const x of [dist, data]) mkdirSync(x);
+  writeFileSync(`${dist}/index.html`, stamp(page("index")));
+  const it = () => makeFresh(dist, data);
+  const mine = swapPath(it().pages().tv);
+  expect(mine).toMatch(/^\/swap\/1\/\w{12}$/);
+  expect(it().gives(mine)).toBe(true);
+  for (const x of [swapPath("abcdef123456"), swapPath(""), `${mine}/`, "/swap/1", "/tv"])
+    expect(it().gives(x)).toBe(false);
+  for (const off of [SWAP_OFF, OFF]) {
+    writeFileSync(`${data}/${off}`, "");
+    expect(it().gives(mine)).toBe(false);
+    rmSync(`${data}/${off}`);
+  }
+  // Сборки нет: пустая метка не подходит ни к чему
+  expect(makeFresh(`${dir}/нет`, data).gives(swapPath(""))).toBe(false);
 });
