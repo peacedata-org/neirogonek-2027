@@ -27,7 +27,9 @@ function down(b: HTMLElement) {
   // Широкая кнопка сжимается на столько же точек, что и маленькая, а не прыгает на полэкрана
   b.style.setProperty("--press", String(Math.max(0.9, 1 - 14 / (b.offsetWidth || 1))));
   const gold = getComputedStyle(b).backgroundColor === "rgb(255, 221, 0)";
-  b.style.setProperty("--hit", b.matches(FILLS) ? "transparent" : gold ? "#fff" : "#fd0");
+  const fills = b.matches(FILLS);
+  b.classList.toggle("gold-hit", gold && !fills);
+  b.style.setProperty("--hit", fills ? "transparent" : "var(--gold)");
   b.classList.remove("fade");
   b.classList.add("down");
 }
@@ -40,7 +42,7 @@ function up(b: HTMLElement) {
       b.classList.remove("down");
       b.classList.add("fade");
       x.timer = setTimeout(() => {
-        b.classList.remove("fade");
+        b.classList.remove("fade", "gold-hit");
         b.style.removeProperty("--press");
         b.style.removeProperty("--hit");
         timers.delete(b);

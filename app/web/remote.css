@@ -23,6 +23,7 @@
   --off: #8a8784; /* выключенный тумблер */
   --line: #e4e1dd;
   --gold: #ffdd00;
+  --gold-hit: #e9680c;
   --blue: #1f6bff;
   --sky: #cfe6ff;
   --sky-ink: #33506f;
@@ -136,6 +137,10 @@ button.fade::before {
   border-radius: inherit;
   background: var(--hit, var(--gold));
   opacity: 0.75;
+}
+button.gold-hit::before {
+  background: var(--gold-hit);
+  opacity: 1;
 }
 button.fade::before {
   animation: fade 0.35s forwards;
@@ -2492,9 +2497,6 @@ form.code button {
   font-size: 16px;
 }
 /* «Дальше» вспыхивает целиком от press.ts, «Показать ответ» заполняется за время удержания. */
-#open::before {
-  background: #29cfb2;
-}
 #open.hold {
   isolation: isolate;
 }
@@ -2522,7 +2524,7 @@ form.code button {
   border-radius: 0;
   opacity: 1;
   animation: none;
-  background: #e9680c;
+  background: var(--gold-hit);
   transform: translateX(-100%);
 }
 #who i {
