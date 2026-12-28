@@ -22,8 +22,8 @@ type Tv = {
   /** Чем сейчас звучит песня: клип или его звуковая дорожка */
   player: () => HTMLMediaElement;
   listen: (radio: HTMLMediaElement | null) => boolean;
-  /** Ставит в видео клип песни, которая сейчас идёт дорожкой */
-  film: () => void;
+  /** Ставит в видео клип песни, которая сейчас идёт дорожкой. false: песня уже меняется */
+  film: () => boolean;
 };
 /** Чем пульт управляет напрямую: сообщением нельзя, iPhone разрешает звук только внутри самого нажатия */
 export type Screen = {
@@ -190,13 +190,14 @@ export function mount(all: Tv) {
     video.playbackRate = 1;
   }
   /** Всё, после чего догонять незачем: другая песня, перемотка, пауза, «Без звука», игра */
-  const mark = (s = state()) => s && [s.n, s.seek, s.on, s.paused, s.mute, s.mode].join();
+  const mark = (s = state()) => s && [s.n, s.seek, s.on, s.paused, s.mute || !s.vol, s.mode].join();
   function comeBack() {
     if (chase) return true;
     const s = state();
     // Эфир и так молчит, или страницы не видно, а клип ушёл в окошко: тянуть нечего
-    const sings = player() === radio && !radio.paused && radio.readyState > 2 && s?.on && !s.paused && !s.mute;
-    if (!sings || idle || parent.document.hidden) return listen(null);
+    const sings =
+      player() === radio && !radio.paused && radio.readyState > 2 && s?.on && !s.paused && !s.mute && s.vol > 0;
+    if (!sings || idle || parent.document.hidden || !film()) return listen(null);
     const was = mark();
     const began = performance.now();
     let from = 0;
@@ -208,8 +209,8 @@ export function mount(all: Tv) {
       close = 0;
       from = video.currentTime = radio.currentTime + lead;
     };
-    film();
-    video.volume = 0.001; // при полном нуле Chrome выключает вывод звука и потом заводит его заново
+    // При полном нуле Chrome выключает вывод звука и потом заводит его заново. iPhone понимает только ноль
+    video.volume = fixed ? 0 : 0.001;
     meet(0.4);
     void video.play().catch(() => {});
     chase = setInterval(() => {

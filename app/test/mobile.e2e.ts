@@ -558,6 +558,38 @@ async function seam(pinned = false) {
   act("mute", 0);
   await wait(1500);
 
+  // Громкость ноль: клип не звучит даже еле слышно
+  await sleep();
+  act("vol", 0);
+  await wait(400);
+  await away(page, false);
+  const loud = await air(page).evaluate(async () => {
+    const e = document.querySelector("video")!;
+    let most = 0;
+    for (let i = 0; i < 150; i++) {
+      if (!e.paused) most = Math.max(most, e.volume);
+      await new Promise((ok) => setTimeout(ok, 20));
+    }
+    return most;
+  });
+  check("стык: громкость ноль, клип молчит совсем", loud === 0 && !(await look(page)).paused, String(loud));
+  act("vol", 60);
+  await wait(1500);
+
+  // «Вперёд» в фоне и сразу обратно: песня ещё затихает, прошлый клип открывать незачем
+  await sleep();
+  const past = (await radio(page)).src.split("/tune/")[1]!.slice(0, 11);
+  act("next");
+  await wait(250);
+  await away(page, false);
+  const fine = () => x.v.sings && x.r.paused && !x.v.src.includes(past);
+  for (const end = Date.now() + 9000; ;) {
+    x = await whole(); // новая песня пошла сразу клипом: дорожка осталась на прошлой и молчит
+    if (fine() || Date.now() > end) break;
+    await wait(100);
+  }
+  check("стык: «вперёд» и сразу к экрану, звучит новая песня", fine(), JSON.stringify(x));
+
   // Клип не загрузился: дальше как всегда, пробуем снова сами
   await sleep();
   broken = true;

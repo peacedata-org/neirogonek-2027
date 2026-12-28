@@ -678,11 +678,15 @@ function open(clip: string) {
 }
 /** Клип, который стоит именно в видео */
 let filmed = "";
-/** Клип песни, которая пока идёт дорожкой: пусть откроется заранее. Погоню за ней ведёт solo.ts */
+/** Клип песни, которая пока идёт дорожкой: пусть откроется заранее. Погоню за ней ведёт solo.ts.
+ *  false: песня уже меняется, открывать прошлую незачем */
 function film() {
-  if (filmed === playing && !video.error) return;
-  fresh = true;
-  video.src = urlOf((filmed = playing));
+  if (leaving || loaded !== S?.n) return false;
+  if (filmed !== playing || video.error) {
+    fresh = true;
+    video.src = urlOf((filmed = playing));
+  }
+  return true;
 }
 /** Экран телефона погас: видео браузер останавливает, а звук нет. Песня переходит на звуковую дорожку с того же места.
  *  Пусто: обратно на клип. false: сейчас идёт не песня, слушать нечего */
@@ -700,8 +704,8 @@ function listen(radio: HTMLMediaElement | null) {
     fresh = true;
     open(playing);
   }
-  // Клип мог сам догнать дорожку: лишняя перемотка снова дала бы тишину
-  if (radio || Math.abs(to.currentTime - at) > 0.3) to.currentTime = at;
+  // Клип мог сам догнать дорожку: лишняя перемотка снова дала бы тишину. Доиграл раньше неё: без перемотки не пойдёт
+  if (radio || to.ended || Math.abs(to.currentTime - at) > 0.3) to.currentTime = at;
   run(); // сначала новый звук, потом тишина в старом: между ними браузер мог бы усыпить страницу
   was.pause();
   return true;
