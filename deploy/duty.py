@@ -28,7 +28,7 @@ CALLS = 24
 ALARMS = 12
 # Разбудили, а записи так и не разобраны: зовём ещё раз
 AGAIN = 3600
-# Сайт не открылся: через столько секунд смотрим ещё раз. Идёт выкладка: ждём дольше, перезапуск это не поломка
+# Сломалось: через столько секунд смотрим ещё раз. Идёт выкладка: ждём дольше, перезапуск это не поломка
 SOON, LATER = 10, 40
 
 
@@ -41,6 +41,8 @@ def sign(x):
 
 def news(book, entries, now):
     """Что появилось в журнале с прошлого раза. Кладёт это в book["open"], new: о записи ещё не звонили"""
+    # Журнал читаем в первый раз: всё, что было до дежурства, уже видели
+    first = "seen" not in book
     seen, todo = book.setdefault("seen", {}), book.setdefault("open", {})
     for x in entries:
         if x["level"] == "info":
@@ -48,7 +50,8 @@ def news(book, entries, now):
         name, was = sign(x), seen.get(x["key"])
         known = any(y["name"] == name for y in seen.values())
         if (was is None and not known) or (was and x["n"] - was["n"] >= MORE):
-            todo[x["key"]] = {**x, "new": True}
+            if not first:
+                todo[x["key"]] = {**x, "new": True}
             seen[x["key"]] = {"name": name, "n": x["n"], "at": now}
         elif was is None:
             seen[x["key"]] = {"name": name, "n": x["n"], "at": now}
@@ -56,31 +59,40 @@ def news(book, entries, now):
     book["seen"] = {k: v for k, v in seen.items() if now - v["at"] < 30 * 86400 or k in todo}
 
 
-def alarm(book, key, text, now):
-    book.setdefault("open", {})[key] = {"level": "warn" if key == watch.CROWDED else "bad", "source": "Здоровье", "text": text, "last": now * 1000, "alarm": True, "new": True}
+def known(book, key):
+    """Звонили ли уже об этой поломке. Сторож видел, что с тех пор она проходила: значит, это другая"""
+    at = book.setdefault("down", {}).get(key)
+    return at is not None and at >= watch.load().get(key, {}).get("clean", 0)
 
 
-def harm(book, broken, rooms, now):
-    """Что сломалось с прошлого раза. Поломка видна, пока она есть. Прошла и вернулась: это снова новость"""
-    down, names = book.get("down", []), [watch.name(what) for what in broken]
-    for name, (what, about) in zip(names, broken.items()):
-        if name not in down:
-            alarm(book, name, f"{what}. {about}", now)
+def alarm(book, key, text, looked):
+    level = "warn" if key == watch.CROWDED else "bad"
+    entry = {"level": level, "source": "Здоровье", "text": " ".join(text.split()), "last": looked * 1000, "alarm": True, "new": True}
+    book.setdefault("open", {})[key] = entry
+    book["down"][key] = looked
+
+
+def harm(book, broken, rooms, sure, looked):
+    """Что сломалось с прошлого раза. sure: что было сломано и в прошлый взгляд, по одному разу не звоним"""
+    now = {watch.name(what) for what in broken}
+    for what, about in broken.items():
+        key = watch.name(what)
+        if key in sure and not known(book, key):
+            alarm(book, key, f"{what}. {about}", looked)
+    if rooms:
+        told = known(book, watch.CROWDED)
+        if watch.crowd(told, rooms):
+            now.add(watch.CROWDED)
+            if not told:
+                alarm(book, watch.CROWDED, watch.crowded(rooms)[1], looked)
     # Сколько комнат, не узнали: о прежних поломках тоже ничего не известно, кроме того, что сайт открылся
-    book["down"] = names if rooms else [*names, *(x for x in down if x not in names and x != watch.DOWN)]
-    book["crowd"] = watch.crowd(book.get("crowd", False), rooms, lambda what, about: letter(book, what, about, now))
+    book["down"] = {k: at for k, at in book.get("down", {}).items() if k in now or (not rooms and k != watch.DOWN)}
 
 
-def letter(book, what, about, now):
+def letter(book, what, text, looked):
     """Сторож пишет об этом хозяину. Он видел две неудачи подряд, поэтому сами уже не перепроверяем"""
-    text = " ".join(about.split())
-    if what.startswith(watch.CROWDED):
-        if not book.get("crowd"):
-            alarm(book, watch.CROWDED, text, now)
-        book["crowd"] = True
-    elif watch.name(what) not in book.setdefault("down", []):
-        alarm(book, watch.name(what), text, now)
-        book["down"].append(watch.name(what))
+    if not known(book, watch.name(what)):
+        alarm(book, watch.name(what), text, looked)
 
 
 def due(book, now):
@@ -108,13 +120,6 @@ def deploying():
         return time.time() - (watch.DATA / "deploy.log").stat().st_mtime < 60
     except OSError:
         return False
-
-
-def journal(key):
-    with watch.ask(f"{watch.SITE}/admin/enter", key.encode(), {"Origin": watch.SITE}) as r:
-        cookie = r.headers["Set-Cookie"].split(";")[0]
-    with watch.ask(f"{watch.SITE}/admin/journal", headers={"Cookie": cookie}) as r:
-        return json.load(r)
 
 
 def ring(hook):
@@ -163,12 +168,16 @@ def main():
     key = env.get("ADMIN_KEY")
     if not env.get("DUTY_HOOK") or not key:
         sys.exit("В data/.env нет DUTY_HOOK или ADMIN_KEY, образец в .env.example")
-    looked, found, going, entries = time.time(), None, {}, None
+    looked, found, entries, sure = time.time(), None, None, set()
     if call != "letter":
-        # fast: первую неудачу уже видел сторож
-        if call != "fast":
+        if call == "fast":
+            # Первую неудачу видел сторож, она у него записана
+            sure = set(watch.load())
+        else:
             found = watch.look(key)
-        if call == "fast" or (found and watch.DOWN in found[0]):
+            sure = {watch.name(what) for what in found[0]} if found else set()
+        going = {}
+        if call == "fast" or sure:
             time.sleep(LATER if deploying() else SOON)
             looked, going = time.time(), watch.roads()
             found = watch.look(key)
@@ -176,35 +185,30 @@ def main():
             return print("Дома нет интернета, пропускаю")
         if watch.DOWN not in found[0]:
             try:
-                entries = journal(key)
+                entries = watch.within(watch.SITED, lambda: watch.admin(key, "journal"))
             except (OSError, ValueError, AttributeError) as e:
                 print(f"Журнал не прочитал, попробую в следующий раз: {watch.why(e)}")
-        found = watch.explain(found[0], going), found[2]
+        found = watch.explain(found[0], going), found[2], sure
     with locked():
         report(env, sys.argv[2:4], found, entries, looked)
 
 
 def report(env, words, found, entries, looked):
-    """Записывает новое и звонит. words: о чём письмо сторожа, found: что сломано и сколько комнат, looked: когда смотрели"""
+    """Записывает новое и звонит. words: о чём письмо сторожа, found: для harm, looked: когда смотрели"""
     now = time.time()
-    if not BOOK.exists():
-        # Всё, что было до дежурства, уже видели
-        if entries is None:
-            return print("Дежурство ещё не началось: сначала нужен журнал")
-        book = {}
-        harm(book, *found, now)
-        news(book, entries, now)
-        return save({**book, "open": {}})
-    book = json.loads(BOOK.read_text())
+    book = json.loads(BOOK.read_text()) if BOOK.exists() else {}
+    if isinstance(book.get("down"), list):  # так писали до 28 декабря 2026
+        book["down"] = dict.fromkeys(book["down"], looked)
     # Другой запуск смотрел позже нас: по прежнему взгляду о той же поломке позвонили бы ещё раз. Время из будущего: часы переводили
     late = looked < book.get("looked", 0) <= now
     if not late:
         book["looked"] = looked
     if not found:
-        letter(book, *words, now)
+        letter(book, *words, looked)
     elif not late:
-        harm(book, *found, now)
-    news(book, entries or [], now)
+        harm(book, *found, looked)
+    if entries is not None:
+        news(book, entries, now)
     purse = due(book, now)
     if purse == "full" and book["full"]:
         print("Звонки на сегодня кончились")

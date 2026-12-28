@@ -10,11 +10,13 @@
 
 import json
 import os
+import queue
 import re
 import shlex
 import smtplib
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -31,8 +33,11 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 SURE = 2
 DOWN = "Сайт не открывается"
 FINE = "Наладилось"
-# Столько секунд ждём ответа другой дорогой
-ROADS = 6
+# Сроки в секундах, каждый на всё дело целиком. Худший случай: сайт 10, интернет 6, вызов дежурства 3, другие дороги 5, звонок 4,
+# письму остаётся 22. Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
+SITED, NET, LAUNCH, ROADS, BELL, END = 10, 6, 3, 5, 4, 50
+# Меньше этого письму не оставляем: лучше не ждать звонка
+MAIL = 10
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
 CROWD, CALM = 150, 100
 CROWDED = "Много гостей"
@@ -50,16 +55,45 @@ def ask(url, data=None, headers=None):
     return opener.open(urllib.request.Request(url, data, headers or {}), timeout=10)
 
 
+def within(seconds, work):
+    """Ответ work за срок или TimeoutError. У urllib и smtplib срок свой на каждый шаг: имя, связь, ключи, порция ответа. Вместе набегает минута"""
+    said = queue.SimpleQueue()
+
+    def run():
+        try:
+            said.put((work(), None))
+        except Exception as e:
+            said.put((None, e))
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        answer, error = said.get(timeout=seconds)
+    except queue.Empty:
+        raise TimeoutError(f"не ответил за {seconds:.0f} с") from None
+    if error:
+        raise error
+    return answer
+
+
 def online():
-    for url in OTHERS:
+    """Отвечает ли хоть кто-то ещё. Спрашиваем всех разом"""
+    said = queue.SimpleQueue()
+
+    def reach(url):
         try:
             ask(url).close()
-            return True
         except urllib.error.HTTPError:
-            return True
-        except OSError:
             pass
-    return False
+        except OSError:
+            return said.put(False)
+        said.put(True)
+
+    for url in OTHERS:
+        threading.Thread(target=reach, args=(url,), daemon=True).start()
+    try:
+        return within(NET, lambda: any(said.get() for _ in OTHERS))
+    except TimeoutError:
+        return False
 
 
 def why(e):
@@ -73,8 +107,8 @@ def why(e):
 
 def roads():
     """Спрашивает сайт другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт explain"""
-    page = ["curl", "-fsS", "-m", "5", "-o", "/dev/null", f"{SITE}/tv"]
-    asks = {"server": ["ssh", "-oBatchMode=yes", "-oConnectTimeout=4", "neirogonek", shlex.join([*page, "--connect-to", "::127.0.0.1:"])]}
+    page = ["curl", "-fsS", "-m", "4", "-o", "/dev/null", f"{SITE}/tv"]
+    asks = {"server": ["ssh", "-oBatchMode=yes", "-oConnectTimeout=3", "neirogonek", shlex.join([*page, "--connect-to", "::127.0.0.1:"])]}
     ways = urllib.request.getproxies()
     if ways.get(SITE.split(":")[0]) or ways.get("all"):
         asks["proxy"] = [*page, "--noproxy", ""]
@@ -112,11 +146,18 @@ def explain(broken, going):
     return {f"{DOWN} из дома, а сервер отвечает": f"{broken[DOWN]}. {about}"}
 
 
+def admin(key, page):
+    with ask(f"{SITE}/admin/enter", key.encode(), {"Origin": SITE}) as r:
+        cookie = r.headers["Set-Cookie"].split(";")[0]
+    with ask(f"{SITE}/admin/{page}", headers={"Cookie": cookie}) as r:
+        return json.load(r)
+
+
 def look(key):
     """Что сломано: {название: что делать}, что ещё не в порядке и сколько комнат занято: (занято, всего) или None, если не узнать.
     Вместо всего None: сказать нельзя, дома нет интернета."""
     try:
-        ask(f"{SITE}/tv").close()
+        within(SITED, lambda: ask(f"{SITE}/tv").close())
     except (OSError, ValueError) as e:
         print(f"Сайт не открылся: {why(e)}")
         if not online():
@@ -125,14 +166,11 @@ def look(key):
     if not key:
         return {}, (), None
     try:
-        with ask(f"{SITE}/admin/enter", key.encode(), {"Origin": SITE}) as r:
-            cookie = r.headers["Set-Cookie"].split(";")[0]
-        with ask(f"{SITE}/admin/data", headers={"Cookie": cookie}) as r:
-            data = json.load(r)
-            signs = data["signs"]
-            rooms = data["census"]["taken"], data["limit"]
-            # warn гости не замечают, ради него не будим. Но пока он есть, поломка не прошла
-            return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs], rooms
+        data = within(SITED, lambda: admin(key, "data"))
+        signs = data["signs"]
+        rooms = data["census"]["taken"], data["limit"]
+        # warn гости не замечают, ради него не будим. Но пока он есть, поломка не прошла
+        return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs], rooms
     except urllib.error.HTTPError as e:
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
         return {}, (), None
@@ -143,61 +181,93 @@ def look(key):
 
 def name(what):
     # «Обрывов: 7» и «Обрывов: 9» это одна и та же поломка. И «не открывается», какой дорогой ни спроси
-    return DOWN if what.startswith(DOWN) else re.sub(r"\d+([.,]\d+)?", "N", what)
+    return next((x for x in (DOWN, CROWDED) if what.startswith(x)), None) or re.sub(r"\d+([.,]\d+)?", "N", what)
 
 
-def step(book, found, near, now, tell):
-    """found: сломано, near: ещё не в порядке. Обновляет книгу поломок. tell(тема, текст) бросает OSError, если письмо не ушло: тогда повторим через минуту."""
+def load():
+    """Что сломано по мнению сторожа. Читает и дежурство: clean говорит, когда поломки ещё не было, так оно узнаёт повторную"""
+    try:
+        book = json.loads(BOOK.read_text())
+    except (OSError, ValueError):
+        return {}
+    if book.get(CROWDED) is True:  # так писали до 28 декабря 2026
+        book[CROWDED] = {"clean": 0, "told": True}
+    return book
+
+
+def save(book):
+    part = BOOK.with_suffix(".part")
+    try:
+        part.write_text(json.dumps(book, ensure_ascii=False))
+        os.replace(part, BOOK)
+    except OSError as e:
+        print(f"Состояние не записал: {type(e).__name__}")
+
+
+def crowd(told, rooms):
+    """Наплыв ли это. Уже сказали: он длится, пока не станет меньше CALM"""
+    return rooms[0] >= (CALM if told else CROWD)
+
+
+def crowded(rooms):
+    taken, limit = rooms
+    return (
+        f"{CROWDED}: занято {taken} комнат из {limit}",
+        f"Занято {taken} комнат из {limit}. Когда места кончатся, новые гости увидят «Студия полна», "
+        f"а у тех, кто уже смотрит, всё продолжится.\n\n"
+        f"Будет 200 и число растёт: пора брать второй сервер под клипы. Debian 13, от 1 ядра и 2 ГБ памяти, диск от 30 ГБ, "
+        f"канал 1 Гбит/с, трафик без лимита.\nКак поставить: docs/mirrors.md\n\n{SITE}/admin",
+    )
+
+
+def count(book, found, near, rooms, last, now):
+    """found: сломано, near: ещё не в порядке, last: прошлая проверка. Обновляет книгу поломок, отдаёт новые"""
     found = {name(what): (what, todo) for what, todo in found.items()}
     near = {name(what) for what in near}
+    fresh = [key for key in found if key not in book]
     for key, (what, todo) in found.items():
-        p = book.setdefault(key, {"since": now, "seen": 0, "told": False})
+        p = book.setdefault(key, {"since": now, "clean": last, "seen": 0, "told": False})
         p.update(what=what, todo=todo, seen=p["seen"] + 1, clear=0)
     for key, p in list(book.items()):
-        if key not in found:
-            # Пока сайт лежит, об остальном ничего не известно
-            if DOWN in found:
-                continue
-            # Память была 97%, стала 96%: ещё не наладилось
-            if p["told"] and key in near:
-                p["clear"] = 0
-                p.pop("ended", None)
-                continue
+        if key in found:
+            p.pop("ended", None)
+        elif key == CROWDED or DOWN in found:
+            continue  # пока сайт лежит, об остальном ничего не известно
+        elif not p["told"]:
+            del book[key]
+        elif key in near:  # память была 97%, стала 96%: ещё не наладилось
+            p["clear"] = 0
+            p.pop("ended", None)
+        else:
             p["clear"] += 1
             p.setdefault("ended", now)
-            if not p["told"]:
-                del book[key]
-            elif p["clear"] >= SURE:
-                minutes = max(1, round((p["ended"] - p["since"]) / 60))
-                tell(f"{FINE}: {p['what']}", f"Поломка длилась около {minutes} мин.\n\n{SITE}/admin")
-                del book[key]
+    if rooms and crowd(book.get(CROWDED, {}).get("told"), rooms):
+        book.setdefault(CROWDED, {"clean": last, "told": False})
+    elif rooms:
+        book.pop(CROWDED, None)
+    return fresh
+
+
+def letters(book, rooms):
+    """Что пора написать хозяину: [(поломка, тема, текст)]"""
+    out, lies = [], DOWN in book and not book[DOWN]["clear"]
+    for key, p in book.items():
+        if key == CROWDED:
+            if rooms and not p["told"]:
+                out.append((key, *crowded(rooms)))
+        elif lies and key != DOWN:
             continue
-        p.pop("ended", None)
-        if p["seen"] >= SURE and not p["told"]:
+        elif p["told"] and p["clear"] >= SURE:
+            minutes = max(1, round((p["ended"] - p["since"]) / 60))
+            out.append((key, f"{FINE}: {p['what']}", f"Поломка длилась около {minutes} мин.\n\n{SITE}/admin"))
+        elif not p["told"] and p["seen"] >= SURE:
             # Домашний компьютер живёт по своему поясу, а сервер и страница хозяина по Москве
             at = time.strftime("%H:%M", time.gmtime(p["since"] + 3 * 3600))
-            tell(p["what"], f"{p['what']}, с {at} МСК.\n\n{p['todo']}.\n\n{SITE}/admin")
-            p["told"] = True
+            out.append((key, p["what"], f"{p['what']}, с {at} МСК.\n\n{p['todo']}.\n\n{SITE}/admin"))
+    return out
 
 
-def crowd(told, rooms, tell):
-    """Писали ли уже о наплыве. rooms: (занято, всего) или None"""
-    if not rooms:
-        return told
-    taken, limit = rooms
-    if taken >= CROWD and not told:
-        tell(
-            f"{CROWDED}: занято {taken} комнат из {limit}",
-            f"Занято {taken} комнат из {limit}. Когда места кончатся, новые гости увидят «Студия полна», "
-            f"а у тех, кто уже смотрит, всё продолжится.\n\n"
-            f"Будет 200 и число растёт: пора брать второй сервер под клипы. Debian 13, от 1 ядра и 2 ГБ памяти, диск от 30 ГБ, "
-            f"канал 1 Гбит/с, трафик без лимита.\nКак поставить: docs/mirrors.md\n\n{SITE}/admin",
-        )
-        return True
-    return told and taken >= CALM
-
-
-def post(env, subject, text):
+def post(env, subject, text, seconds=30):
     m = EmailMessage()
     m["Subject"] = f"Нейрогонёк: {subject}"
     m["From"] = env["MAIL_USER"]
@@ -205,23 +275,27 @@ def post(env, subject, text):
     m["Date"] = formatdate(localtime=True)
     m["Message-ID"] = make_msgid(domain=env["MAIL_USER"].split("@")[-1])
     m.set_content(text)
-    with smtplib.SMTP_SSL(env["MAIL_HOST"], 465, timeout=20) as s:
-        s.login(env["MAIL_USER"], env["MAIL_PASSWORD"])
-        s.send_message(m)
+
+    def send():
+        with smtplib.SMTP_SSL(env["MAIL_HOST"], 465, timeout=seconds) as s:
+            s.login(env["MAIL_USER"], env["MAIL_PASSWORD"])
+            s.send_message(m)
+
+    within(seconds, send)
     print(f"Письмо: {subject}")
 
 
-def wake(env, *call):
+def wake(env, *call, wait=0):
     """Запускает дежурство, не дожидаясь пятиминутки. Отдельной задачей: простой потомок погас бы вместе со сторожем.
-    "fast": мы увидели поломку в первый раз, перепроверь и звони. "letter", тема, текст: сейчас уйдёт письмо, звони сразу. Этого звонка ждём, но не дольше пяти секунд"""
+    "fast": мы увидели поломку в первый раз, перепроверь и звони. "letter", тема, текст: сейчас уйдёт письмо, звони сразу. wait: столько секунд ждём, пока позвонит"""
     if not env.get("DUTY_HOOK"):
         return
     # Сторожа запустили на пробу с другим сайтом и папкой: дежурство возьмёт их же, а не настоящие
     same = [f"--setenv=WATCH_SITE={SITE}", f"--setenv=WATCH_DATA={DATA.resolve()}"]
     task = ["systemd-run", "--user", "--quiet", "--collect", f"--unit=neirogonek-duty-{call[0]}-{time.time_ns()}", "--description=Нейрогонёк: быстрый звонок дежурному"]
-    limits = ["--property=RuntimeMaxSec=4min", "--property=Nice=10", *(["--wait"] if call[0] == "letter" else [])]
+    limits = ["--property=RuntimeMaxSec=4min", "--property=Nice=10", *(["--wait"] if wait else [])]
     try:
-        subprocess.run([*task, *limits, *same, str(Path(__file__).resolve().with_name("duty.py")), *call], check=True, timeout=5)
+        subprocess.run([*task, *limits, *same, str(Path(__file__).resolve().with_name("duty.py")), *call], check=True, timeout=wait or LAUNCH)
     except (OSError, subprocess.SubprocessError) as e:
         print(f"Быстрый звонок дежурному не вышел: {type(e).__name__}")
 
@@ -232,41 +306,43 @@ def main():
         sys.exit("В data/.env нет почты: MAIL_HOST, MAIL_USER, MAIL_PASSWORD, образец в .env.example")
     if "--test" in sys.argv:
         return post(env, "проверка почты", f"Сторож умеет писать. Сломается сайт, письмо придёт сюда.\n\n{SITE}/admin")
+    end = time.monotonic() + END
     found = look(env.get("ADMIN_KEY"))
     if found is None:
         return print("Дома нет интернета, пропускаю")
-    try:
-        book = json.loads(BOOK.read_text())
-    except (OSError, ValueError):
-        book = {}
     broken, near, rooms = found
-    if any(name(what) not in book for what in broken):
+    now = time.time()
+    last = BOOK.stat().st_mtime if BOOK.exists() else now
+    book = load()
+    fresh = count(book, broken, near, rooms, last, now)
+    # Сразу: дежурство прочитает отсюда, а мы не потеряем счёт, что бы ни случилось с письмом
+    save(book)
+    if fresh:
         wake(env, "fast")
     if DOWN in broken:
         broken = explain(broken, roads())
+        [(what, todo)] = broken.items()
+        book[DOWN].update(what=what, todo=todo)
+        save(book)
     for what, todo in broken.items():
         print(f"Сломано: {what}. {todo}")
-
-    def tell(subject, text):
-        if not subject.startswith(FINE):
-            wake(env, "letter", subject, text)
-        post(env, subject, text)
-
-    told = book.pop(CROWDED, False)
-    # Врозь: не ушло одно письмо, другое всё равно пробуем
-    try:
-        told = crowd(told, rooms, tell)
-    except (OSError, smtplib.SMTPException) as e:
-        print(f"Письмо о гостях не ушло, повторю через минуту: {e}")
-    try:
-        step(book, broken, near, time.time(), tell)
-    except (OSError, smtplib.SMTPException) as e:
-        print(f"Письмо не ушло, повторю через минуту: {e}")
-    if told:
-        book[CROWDED] = True
-    part = BOOK.with_suffix(".part")
-    part.write_text(json.dumps(book, ensure_ascii=False))
-    os.replace(part, BOOK)
+    mail = letters(book, rooms)
+    for i, (key, subject, text) in enumerate(mail):
+        # Письма делят оставшееся время поровну: застряло одно, успеет другое
+        share = lambda: max(0.1, end - time.monotonic()) / (len(mail) - i)
+        fine = subject.startswith(FINE)
+        if not fine:
+            wake(env, "letter", subject, text, wait=BELL if share() > BELL + MAIL else 0)
+        try:
+            post(env, subject, text, share())
+        except (OSError, smtplib.SMTPException) as e:
+            print(f"Письмо не ушло, повторю через минуту: {why(e)}")
+            continue
+        if fine:
+            del book[key]
+        else:
+            book[key]["told"] = True
+        save(book)
 
 
 if __name__ == "__main__":
