@@ -2,6 +2,7 @@
  *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
 import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
+import type { Place } from "./geo.ts";
 import { Homes } from "./health.ts";
 import { pulse } from "./pulse.ts";
 import type { Show } from "./show.ts";
@@ -99,10 +100,10 @@ export class Watch {
     pulse.count("broken");
     pulse.tally(`broken:${named(show.cur.id)}`);
   }
-  opened(kind: Kind, robot = false) {
+  opened(kind: Kind, robot = false, place?: Place | null) {
     this.human ||= !robot;
     this.robot = !this.human;
-    if (!this.off) pulse.step(this.room, "open", kind);
+    if (!this.off) pulse.step(this.room, "open", kind, place);
   }
   paired(robot = false) {
     if (!this.off && !robot) pulse.step(this.room, "pair");
@@ -112,8 +113,8 @@ export class Watch {
     const tag = this.off ? "" : tags.admit(raw);
     if (tag) pulse.tagged(this.room, tag, Date.now() - ago * 1000);
   }
-  minute() {
-    if (!this.off) pulse.listened(this.room);
+  minute(place?: Place | null) {
+    if (!this.off) pulse.listened(this.room, place);
   }
 }
 

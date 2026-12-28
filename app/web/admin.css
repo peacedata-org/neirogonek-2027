@@ -515,6 +515,7 @@ main > footer a {
 #helpers,
 #tour,
 #games,
+#geo,
 #guests,
 #studio {
   display: grid;
@@ -663,6 +664,32 @@ main > footer a {
 #ways tr:last-child > * {
   color: var(--dim);
   font-weight: 400;
+}
+/* Откуда смотрят: провайдер своей колонкой, а на телефоне рядом с областью */
+.from th:first-child,
+.from tr > :nth-child(2) {
+  width: 26%;
+}
+.from tr > :nth-child(2) {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.from td:nth-child(2) {
+  font-weight: 400;
+}
+.from td:nth-child(3) {
+  font-weight: 700;
+}
+.from em {
+  display: none;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+#geo button {
+  justify-self: start;
+}
+#geo a {
+  color: inherit;
 }
 /* Раздел сворачивается, у свёрнутого видно главное число */
 details.card > summary {
@@ -1220,6 +1247,44 @@ em {
   }
   .sheet {
     font-size: 15px;
+  }
+  /* «Калининградская область» рядом с четырьмя числами не помещается: место строкой, числа под ним */
+  .from,
+  .from tbody {
+    display: block;
+  }
+  .from tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .from tr:last-child {
+    border-bottom: 0;
+  }
+  .from tr > * {
+    padding: 2px 0;
+    border: 0;
+  }
+  .from tr > :first-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .from tr:first-child > :first-child,
+  .from tr > :nth-child(2) {
+    display: none;
+  }
+  .from em {
+    display: inline;
+  }
+  .from tr:first-child th {
+    font-size: 12px;
+  }
+  /* Место на свёрнутой длинное: спрятанное, оно ломало бы заголовок на две строки */
+  #f-geo[open] .key {
+    width: 0;
+    overflow: hidden;
+    white-space: nowrap;
   }
   .stat b {
     font-size: 22px;

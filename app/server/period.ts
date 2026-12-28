@@ -1,6 +1,7 @@
 /** Числа страницы хозяина за срок: любые сутки, 7 или 30 дней. Что творится прямо сейчас, добавляет admin.ts */
 import { DAY, dateOf, dayFrom, dayOf, HOUR } from "../day.ts";
 import type { AdminData, Lines, Named, SongDay } from "../shared.ts";
+import { HOSTS } from "./geo.ts";
 import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { Tags } from "./tags.ts";
 
@@ -34,6 +35,26 @@ export function songDays(rows: Row[], id?: string): SongDay[] {
     if (name.startsWith("lessonSkip:")) d.lessonSkips += sum;
   }
   return [...days.values()];
+}
+
+/** Имя счётчика и число в строке «Откуда смотрят» */
+const GEO = { open: "evenings", min: "minutes", drop: "drops", stall: "stalls" } as const;
+const PLACES = 200;
+/** Строки таблицы: в имени счётчика geo:ЧТО:ОБЛАСТЬ|ПРОВАЙДЕР */
+export function places(rows: Row[]) {
+  const map = new Map<string, AdminData["geo"][number]>();
+  for (const { name, sum } of rows) {
+    const [, what, area, net] = /^geo:(\w+):([^|]*)\|(.*)$/.exec(name) ?? [];
+    if (!what || !Object.hasOwn(GEO, what)) continue;
+    const key = `${area}|${net}`;
+    const none = { area: area!, net: net!, host: net === HOSTS, evenings: 0, minutes: 0, drops: 0, stalls: 0 };
+    const line = map.get(key) ?? none;
+    line[GEO[what as keyof typeof GEO]] += sum;
+    map.set(key, line);
+  }
+  return [...map.values()]
+    .sort((a, b) => b.evenings - a.evenings || b.minutes - a.minutes || b.drops - a.drops || b.stalls - a.stalls)
+    .slice(0, PLACES);
 }
 
 export function period(
@@ -213,6 +234,7 @@ export function period(
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
     returns: from >= RETURNS ? from : to > RETURNS ? RETURNS : null,
     minutes: total("minutes"),
+    geo: places(daily),
     songDays: songDays(daily),
     songs: [...songIds].map((id) => ({
       name: name(id),

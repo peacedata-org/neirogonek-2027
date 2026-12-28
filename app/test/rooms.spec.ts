@@ -8,6 +8,7 @@ import { linkId, Links, type Report } from "../server/links.ts";
 import { STUDIO } from "../server/limits.ts";
 import { TILES } from "../tiles.ts";
 import { Midnight } from "../server/midnight.ts";
+import { pulse, SPAN } from "../server/pulse.ts";
 import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
@@ -71,7 +72,7 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
     new Midnight(dir),
     {} as never,
   );
-  async function enter(room: string, me: string, tv = false) {
+  async function enter(room: string, me: string, tv = false, more: Partial<Client> = {}) {
     const all: string[] = [];
     let view: View | undefined;
     const send = (x: string) => {
@@ -79,7 +80,7 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
       const m = JSON.parse(x) as View;
       if (m.type === "state") view = m;
     };
-    const data: Partial<Client> = { room, tv, me, ip: room, kind: "phone" };
+    const data: Partial<Client> = { room, tv, me, ip: room, kind: "phone", ...more };
     const ws = { data, send, close() {}, readyState: 1 } as never;
     await rooms.open(ws);
     return {
@@ -977,4 +978,43 @@ test.concurrent("в загадке с отрывком и в уроке песн
   expect([anna.view().game!.media, lag(), await stands()]).toEqual([media, "идёт", "идёт"]);
   await anna.send({ do: { a: "go", x: "tv" } });
   expect(await stands()).toBe("идёт");
+});
+
+test.concurrent("откуда смотрят: вечер на первый экран, минуты на ведущий, остановка на свой, проба и робот никуда", async () => {
+  const { rooms, enter } = studio();
+  const room = crypto.randomUUID();
+  const at = (area: string) => ({ place: { area, net: "Сеть", host: false } });
+  const got = () =>
+    ["А", "Б", "В"].map((x) =>
+      ["open", "min", "stall"].map((what) =>
+        pulse.read(SPAN.day, 0, `geo:${what}:Город ${x}|Сеть`).reduce((s, r) => s + r.sum, 0),
+      ),
+    );
+  const first = await enter(room, "", true, at("Город А"));
+  const second = await enter(room, "", true, at("Город Б"));
+  await first.send({ do: { a: "ok" } });
+  const { n } = first.view();
+  await second.send({ tv: { n, pos: 10, dur: 200 } });
+  await first.send({ tv: { n, pos: 9.5, dur: 200, stuck: true } });
+  await rooms.minute();
+  expect(got()).toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 0]]); // prettier-ignore
+  await first.leave();
+  await rooms.minute();
+  expect(got()).toEqual([[1, 0, 1], [0, 2, 0], [0, 0, 0]]); // prettier-ignore
+  // Места у проб и программ нет, оно и не появляется
+  for (const more of [{ demo: true }, { robot: true }]) {
+    const x = await enter(crypto.randomUUID(), "", true, { ...more, place: null });
+    await x.send({ do: { a: "ok" } });
+  }
+  await rooms.minute();
+  expect(got()).toEqual([[1, 0, 1], [0, 3, 0], [0, 0, 0]]); // prettier-ignore
+  // Ведёт программа, а человек смотрит рядом: минута его
+  const mixed = crypto.randomUUID();
+  const robot = await enter(mixed, "", true, { robot: true, place: null });
+  await enter(mixed, "", true, at("Город В"));
+  await robot.send({ do: { a: "ok" } });
+  await robot.send({ tv: { n: robot.view().n, pos: 5, dur: 200 } });
+  await second.leave();
+  await rooms.minute();
+  expect(got()[2]).toEqual([1, 1, 0]);
 });

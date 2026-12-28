@@ -2,11 +2,12 @@
  *  Запуск: bun run test admin, или одна часть: bun run test admin-look.
  *  flow: вход, счёт, перезапуск. look: вид с выдуманным месяцем в базе, days: прошлые сутки, bare: почти пустая страница. */
 import { Database } from "bun:sqlite";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE, PLACE } from "../day.ts";
 import type { AdminData } from "../shared.ts";
+import { ASN, CITY } from "./mmdb.ts";
 import { PORT } from "./port.ts";
 
 const part = process.argv[2] ?? "flow";
@@ -226,6 +227,21 @@ const enter = (key: string, ip = "5.5.5.5", origin = base) =>
 
 /** Столько минут назад сервер на десять минут пропадал: на графике там дыра */
 const HOLE = [70, 60] as const;
+/** Место, доля вечеров и обрывов на вечер */
+const PLACES = (
+  [
+    ["Москва", "Ростелеком", 0.14, 0.05],
+    ["Москва", "МТС", 0.12, 0.4],
+    ["Санкт-Петербург", "Ростелеком", 0.08, 0.05],
+    ["Калининградская область", "Билайн", 0.06, 0.7],
+    ["Карачаево-Черкесия", "Ростелеком", 0.05, 0.2],
+    ["Ханты-Мансийский АО", "Nizhnevolzhskie Telecommunication Networ", 0.04, 0.1],
+    ["Нижегородская область", "Дом.ру", 0.04, 0.1],
+    ["Россия", "Датацентр или VPN", 0.03, 0.9],
+    ["Нидерланды", "Датацентр или VPN", 0.03, 0.8],
+    ["Соединенные Штаты", "Датацентр или VPN", 0.01, 0.8],
+  ] as [string, string, number, number][]
+).concat(Array.from({ length: 20 }, (_, i) => ["Самарская область", `Сеть ${i + 1}`, 0.013, (i % 5) / 10]));
 /** Выдуманная неделя: вечером людно, ночью пусто */
 function invent() {
   const db = new Database(`${data}/show.db`);
@@ -330,6 +346,19 @@ function invent() {
   }
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
+  // Откуда смотрят: у каждого места своя доля вечеров, вместе не больше, чем открыли. Имена бывают и очень длинные
+  for (const [i, [area, net, share, bad]] of PLACES.entries())
+    for (const day in total["way:open:tv"]) {
+      const all = ["tv", "pc", "phone"].reduce((s, k) => s + (total[`way:open:${k}`]![Number(day)] ?? 0), 0);
+      const n = Math.floor(all * share);
+      for (const [what, x] of [
+        ["open", n],
+        ["min", n * (20 + ((i * 7) % 50))],
+        ["drop", Math.round(n * bad)],
+        ["stall", Math.round(n * bad * 1.7)],
+      ] as const)
+        if (x) put.run(2, Number(day), `geo:${what}:${area}|${net}`, x, x, 1);
+    }
   for (const key in gauges) {
     const [day, name] = key.split(" ");
     put.run(2, Number(day), name!, gauges[key]!.sum, gauges[key]!.n, gauges[key]!.max);
@@ -400,7 +429,11 @@ async function flow() {
   server.kill();
   await server.exited;
 
-  server = await serve({ ADMIN_KEY: KEY });
+  // Базы свежие, поэтому сервер ничего не качает
+  mkdirSync(`${data}/geo`);
+  writeFileSync(`${data}/geo/city.mmdb`, CITY);
+  writeFileSync(`${data}/geo/asn.mmdb`, ASN);
+  server = await serve({ ADMIN_KEY: KEY, GEO: "1" });
   servers.push(server);
   const front = await fetch(`${base}/admin`);
   const head = (k: string) => front.headers.get(k) ?? "";
@@ -500,6 +533,7 @@ async function flow() {
   ws.close();
 
   await marks(own.headers.Cookie, numbers);
+  await whence(own.headers.Cookie, numbers);
   d = await numbers();
   const [kept, came] = [d.links, JSON.stringify(d.people)];
 
@@ -517,7 +551,18 @@ async function flow() {
     ![room, pass.code, "СЕКРЕТ", "5.5.5.7", KEY].some((x) => tables.includes(x)) && !raw.includes(KEY),
   );
   check("в журнале сервера нет ключа", !log.includes(KEY));
-  server = await serve({ ADMIN_KEY: KEY });
+  // Клипы, караоке и обложки здесь ссылками на настоящие. Обход папок в Bun в ссылки заходит, поэтому идём сами
+  const within = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
+      f.isDirectory() ? within(`${dir}/${f.name}`) : f.isFile() ? [`${dir}/${f.name}`] : [],
+    );
+  const files = within(data);
+  const traces = files.filter((f) => OUTSIDE.test(readFileSync(f, "latin1")));
+  check(
+    `адреса зрителей не остались ни в одном из ${files.length} файлов и в журнале сервера ${traces.join()}`,
+    files.includes(`${data}/show.db`) && !traces.length && !OUTSIDE.test(log),
+  );
+  server = await serve({ ADMIN_KEY: KEY, GEO: "1" });
   servers.push(server);
   d = await numbers();
   check(
@@ -527,13 +572,89 @@ async function flow() {
   check("ссылки и их числа пережили выкладку", JSON.stringify(d.links) === JSON.stringify(kept));
   server.kill(9);
   await server.exited;
-  server = await serve({ ADMIN_KEY: KEY });
+  server = await serve({ ADMIN_KEY: KEY, GEO: "1" });
   servers.push(server);
   d = await numbers();
   check(
     "внезапная смерть видна сверху",
     d.signs.some((s) => s.what.includes("внезапно")),
   );
+}
+
+/** Начала адресов из документации, с которых приходят гости в whence() */
+const OUTSIDE = /192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|2001:db8/i;
+/** Откуда смотрят: место узнаём при подключении, а сам адрес дальше не идёт */
+async function whence(Cookie: string, numbers: () => Promise<AdminData>) {
+  const agent = "Mozilla/5.0 (Linux; Android 9; MiTV) Chrome/138.0 Safari/537.36";
+  const [MOSCOW, PITER, ALTAI, RENTED] = ["192.0.2.10", "192.0.2.200", "2001:db8:1:2:3:4:5:6", "198.51.100.7"];
+  const join = async (room: string, ip: string, more = "&as=tv") => {
+    const s = new WebSocket(`ws://localhost:${PORT}/live?room=${room}${more}`, {
+      headers: { "User-Agent": agent, "X-Forwarded-For": ip },
+    } as unknown as string[]) as WebSocket & { terminate(): void };
+    let n = 0;
+    s.onmessage = (e) => {
+      const m = JSON.parse(String(e.data)) as { type: string; n?: number };
+      if (m.type === "state") n = m.n!;
+    };
+    await new Promise((ok) => (s.onopen = ok));
+    await wait(150);
+    return Object.assign(s, { say: (m: object) => s.send(JSON.stringify({ tv: { n, pos: 5, dur: 200, ...m } })) });
+  };
+  const table = async () =>
+    (await numbers()).geo.map((x) => [x.area, x.net, x.evenings, x.drops, x.stalls].join(" ")).sort();
+  check("из домашней сети места не узнать", (await table()).length === 0);
+  const before = (await numbers()).ways.tv[0]!;
+  const first = await join("whence0000000001", MOSCOW);
+  const second = await join("whence0000000001", PITER);
+  const altai = await join("whence0000000002", ALTAI);
+  const rented = await join("whence0000000003", RENTED);
+  const others = [
+    await join("whence0000000004", PITER, "&as=tv&demo"),
+    await join("whence0000000005", PITER, "&as=tv&robot"),
+    await join("whence0000000001", PITER, ""),
+  ];
+  let list = await table();
+  const three = ["Алтайский край Сеть  дома 1 0 0", "Москва Билайн 1 0 0", "Россия Датацентр или VPN 1 0 0"];
+  check(
+    `два экрана это один вечер, проба, программа и пульт не в счёт: ${list.join("; ")}`,
+    list.join() === three.join(),
+  );
+  check("вечеров столько же, сколько на всей странице", (await numbers()).ways.tv[0] === before + 3);
+  first.send(JSON.stringify({ do: { a: "ok" } }));
+  await wait(200);
+  second.say({ stuck: true });
+  await wait(50);
+  second.say({ pos: 6 });
+  await wait(50);
+  for (const s of [second, ...others]) s.terminate(); // связь пропала
+  first.close(); // а здесь страницу закрыли
+  await wait(300);
+  list = await table();
+  check(
+    `остановка и обрыв на месте своего экрана: ${list.join("; ")}`,
+    list.join() === [...three, "Санкт-Петербург Ростелеком 0 1 1"].join(),
+  );
+  // Ошибка со страницы: видно, что из датацентра, а чьего и где, нет
+  for (const [ip, fail] of [
+    [RENTED, "far away"],
+    [MOSCOW, "near home"],
+  ] as const)
+    await fetch(`${base}/beat`, {
+      method: "POST",
+      body: JSON.stringify({ fail, page: "screen" }),
+      headers: { Origin: base, "User-Agent": agent, "X-Forwarded-For": ip },
+    });
+  const journal = await (await fetch(`${base}/admin/journal`, { headers: { Cookie } })).text();
+  const at = (text: string) =>
+    (JSON.parse(journal) as { text: string; place: string }[]).find((x) => x.text === text)?.place;
+  check(
+    `в журнале помечен только датацентр: ${at("far away")}`,
+    at("far away") === "Chrome 138, телевизор, датацентр или VPN" && at("near home") === "Chrome 138, телевизор",
+  );
+  check("в журнале нет ни области, ни провайдера", !/Москва|Билайн|Selectel/.test(journal));
+  check("адресов нет ни в числах, ни в журнале", !OUTSIDE.test(journal + JSON.stringify(await numbers())));
+  altai.close();
+  rented.close();
 }
 
 /** Ссылки с метками: от списка хозяина до включённого эфира */
@@ -689,6 +810,66 @@ async function marks(Cookie: string, numbers: () => Promise<AdminData>) {
 async function unfold(page: Page, name: string) {
   const fold = page.locator(`#f-${name}`);
   if ((await fold.getAttribute("open")) === null) await fold.locator("> summary").click();
+}
+/** Откуда смотрят: двенадцать строк, остальные по кнопке, датацентры отдельно, на телефоне ничего не срезано */
+async function origins(page: Page, scheme: string) {
+  const size = page.viewportSize()!.width;
+  const card = page.locator("#f-geo");
+  await card.scrollIntoViewIfNeeded();
+  if ((await card.getAttribute("open")) === null)
+    check(
+      `${size}: на свёрнутой самое частое место`,
+      (await card.locator(".key").innerText()) === "Москва, Ростелеком",
+    );
+  await unfold(page, "geo");
+  const [homes, hosts] = [card.locator("table").first(), card.locator("table").last()];
+  const lines = (t: Locator) =>
+    t.locator("tr").evaluateAll((all) => all.slice(1).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, " ")));
+  const few = await lines(homes);
+  await card.screenshot({ path: `${shots}/geo-${size}-${scheme}.png` });
+  check(
+    `${size}: строк ${few.length}, первая ${few[0]}, датацентры отдельно`,
+    few.length === 12 && few[0]!.startsWith("Москва Ростелеком ") && (await lines(hosts)).length === 3,
+  );
+  const more = card.locator("button");
+  check(`${size}: ${await more.innerText()}`, (await more.innerText()) === "Ещё 15" && (await more.count()) === 1);
+  await more.click();
+  await page.waitForTimeout(2300);
+  check(`${size}: раскрыли, и обновление не свернуло`, (await lines(homes)).length === 27 && !(await more.count()));
+  const [seen, all] = await Promise.all([
+    card
+      .locator("tr td:nth-child(3)")
+      .evaluateAll((x) => x.reduce((s, e) => s + Number(e.textContent!.replace(/\D/g, "")), 0)),
+    page
+      .locator("#ways td:nth-child(2)")
+      .first()
+      .evaluate((e) => Number(e.textContent!.replace(/\D/g, ""))),
+  ]);
+  check(`${size}: вечеров в таблице ${seen}, на странице ${all}`, seen > 0 && seen <= all);
+  const cut = await card.evaluate((box) => {
+    const right = box.getBoundingClientRect().right;
+    /** Ширина самого текста, а не ячейки: слово, которое вылезло, рамку не сдвигает */
+    const wide = (e: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return range.getBoundingClientRect();
+    };
+    const cells = [...box.querySelectorAll("th, td")].filter((e) => e.checkVisibility() && e.textContent);
+    return cells
+      .filter((e) => {
+        const [text, cell] = [wide(e), e.getBoundingClientRect()];
+        return text.left < cell.left - 1 || text.right > cell.right + 1 || text.right > right;
+      })
+      .map((e) => e.textContent);
+  });
+  check(`${size}: слова не вылезают из своих колонок ${cut.join("; ")}`, !cut.length);
+  check(
+    `${size}: ссылка на базу стоит`,
+    await card
+      .locator('a[href="https://db-ip.com"]')
+      .evaluate((e) => (e as HTMLElement).innerText === "IP Geolocation by DB-IP"),
+  );
+  await card.screenshot({ path: `${shots}/geo-${size}-${scheme}-all.png` });
 }
 /** Собрать ссылку руками, скопировать, скачать карточку, раскрыть дни, убрать */
 async function maker(page: Page) {
@@ -1287,6 +1468,10 @@ async function days() {
     await go(dateOf(day(THIN)), long(day(THIN)));
     const nil = await unfolded(page, "песни по разу-другому");
     check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи");
+    check(
+      "откуда смотрели, в тот день не считали",
+      (await page.locator("#geo").innerText()).startsWith("Считаем с 28 декабря, в эти сутки никого"),
+    );
     const lines = await page
       .locator("#songs .part")
       .evaluateAll((all) =>
@@ -2066,6 +2251,7 @@ async function look() {
   // Снимки раздела без наложений: та же страница, другой срок
   await wide.getByRole("button", { name: "7 дней" }).click();
   await wide.waitForTimeout(700);
+  await origins(wide, "light");
   await maker(wide);
   await maker(await open(390, "light", "7 дней"));
   const night = await open(390, "dark", "30 дней");
@@ -2080,6 +2266,7 @@ async function look() {
       free > 100 && moved > free * 0.8,
     );
   }
+  await origins(night, "dark");
   await unfold(night, "studio");
   await night.waitForTimeout(500);
   check("390: раскрыли раздел, график появился", (await drawnOn()) === 3);
@@ -2128,7 +2315,11 @@ async function look() {
   await narrow.waitForTimeout(1500); // обновление не вернуло прежнее окно
   check("360: переключили на «Не прошли»", (await seen.count()) === 1 && (await seen.innerText()).includes("недобро"));
   await chat(narrow).screenshot({ path: `${shots}/sms-360-dark.png` });
-  for (const name of ["ways", "studio", "links", "songs", "games", "tour", "helpers", "machine", "journal"])
+  await narrow.getByRole("button", { name: "30 дней" }).click();
+  await narrow.waitForTimeout(900);
+  await origins(narrow, "dark");
+  await narrow.getByRole("button", { name: "Сегодня" }).click();
+  for (const name of ["ways", "studio", "geo", "links", "songs", "games", "tour", "helpers", "machine", "journal"])
     await unfold(narrow, name);
   await narrow.waitForTimeout(500);
   await narrow.screenshot({ path: `${shots}/admin-360-dark-open.png`, fullPage: true });
@@ -2144,7 +2335,7 @@ async function look() {
     .evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 43).length);
   check("кнопки на телефоне не мельче 44 точек", !small);
   await Promise.all([
-    open(360, "light"),
+    open(360, "light", "7 дней").then((p) => origins(p, "light")),
     open(1440, "light", "30 дней").then((p) => whole(p, "1440-light-30")),
     open(1440, "dark", "30 дней").then((p) =>
       p.locator("#f-links").screenshot({ path: `${shots}/links-1440-dark-30.png` }),

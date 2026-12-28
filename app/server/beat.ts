@@ -2,6 +2,7 @@
 import { DAY, dateOf, dayFrom, dayOf, PLACE } from "../day.ts";
 import type { Song } from "../shared.ts";
 import { browserOf, isBot, type Kind, kindOf } from "./device.ts";
+import { where } from "./geo.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
 import { pulse } from "./pulse.ts";
@@ -90,7 +91,10 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     const { own, same } = which(page === "clip" ? clip : undefined, sec, songs);
     // Испорченный файл и обрыв связи у одной песни это разные записи: вторая не должна затереть первую
     const reason = same && `${same} ${/^(ABORTED|NETWORK|DECODE|SOURCE)\b/.exec(fail)?.[0] ?? "OTHER"}`;
-    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true, own, reason);
+    // За VPN клипы часто рвутся не по нашей вине. Область и провайдера в журнал не пишем
+    const far = where(ip)?.host ? ", датацентр или VPN" : "";
+    const place = `${spot}${browserOf(agent)}, ${DEVICE[kind]}${far}`;
+    journal.note("warn", source, fail.slice(0, 400), place, true, own, reason);
   } else return false;
   return true;
 }

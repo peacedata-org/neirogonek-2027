@@ -361,6 +361,16 @@ export type AdminData = {
   /** С какого времени в этом сроке считаем вернувшихся. null: тогда ещё не считали */
   returns: number | null;
   minutes: number;
+  /** Откуда смотрят, частые сверху. host: датацентр или VPN, область зрителя за ним не видна */
+  geo: {
+    area: string;
+    net: string;
+    host: boolean;
+    evenings: number;
+    minutes: number;
+    drops: number;
+    stalls: number;
+  }[];
   songDays: SongDay[];
   songs: {
     name: string;

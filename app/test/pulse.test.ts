@@ -3,10 +3,12 @@ import { PLACE } from "../day.ts";
 import { same, ticket, valid } from "../server/admin.ts";
 import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
+import { HOSTS, use } from "../server/geo.ts";
 import { Homes, signs, type Vitals } from "../server/health.ts";
 import { clean, Journal, journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
+import { Stalls } from "../server/stalls.ts";
 import { census, type Glance, Watch } from "../server/watch.ts";
 import type { Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
@@ -38,6 +40,7 @@ function shelf() {
         .reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
   };
 }
+const place = (area: string, net: string) => ({ area, net, host: false });
 const sum = (p: Pulse, name: string, span: 0 | 1 | 2 = SPAN.day) =>
   p
     .read(span, 0, name)
@@ -155,6 +158,38 @@ describe("счётчики", () => {
     expect(p.read(SPAN.hour, 0, "way:pair:pc").map((r) => r.at)).toEqual([NOON + HOUR]);
   });
 
+  it("место: два экрана в одном вечере это один вечер, назавтра снова один, на день, когда его открыли", () => {
+    let now = NOON;
+    const p = new Pulse(() => now);
+    const [home, dacha] = [place("Москва", "Билайн"), place("Тверская область", "МТС")];
+    p.step(ROOM, "pair");
+    p.step(ROOM, "open", "tv", home);
+    p.step(ROOM, "open", "pc", dacha);
+    p.step(ROOM, "on");
+    p.listened(ROOM, dacha);
+    p.listened(ROOM);
+    p.step("другой вечер 0001", "open", "tv", null);
+    expect([sum(p, "geo:open:Москва|Билайн"), sum(p, "geo:open:Тверская область|МТС")]).toEqual([1, 0]);
+    expect([sum(p, "geo:min:Тверская область|МТС"), sum(p, "minutes")]).toEqual([1, 2]);
+    now += DAY;
+    p.step(ROOM, "open", "tv", dacha);
+    p.step(ROOM, "open", "tv", dacha);
+    const days = p.read(SPAN.day, 0, "geo:open:").map((r) => [r.at, r.name, r.sum]);
+    expect(days).toEqual([
+      [dayOf(NOON), "geo:open:Москва|Билайн", 1],
+      [dayOf(NOON) + DAY, "geo:open:Тверская область|МТС", 1],
+    ]);
+    // Мельче суток не пишем: по часу и провайдеру маленького города вечер можно было бы узнать
+    for (const span of [SPAN.minute, SPAN.hour]) expect(p.read(span, 0, "geo:")).toEqual([]);
+  });
+  it("разделители в чужих именах строку не ломают", () => {
+    const p = new Pulse(() => NOON);
+    p.placed("drop", place("Москва|x", "Сеть: | дома"));
+    p.placed("drop", null);
+    p.placed("drop", undefined);
+    expect(p.read(SPAN.day, 0, "geo:").map((r) => r.name)).toEqual(["geo:drop:Москваx|Сеть  дома"]);
+  });
+
   it("минуты прослушивания открывают шаги 5 и 30", () => {
     const p = new Pulse(() => NOON);
     p.step(ROOM, "open", "tv");
@@ -195,6 +230,100 @@ describe("счётчики", () => {
     p.gauge("rooms", 30);
     p.gauge("rooms", NaN);
     expect(p.read(SPAN.minute, 0, "rooms")[0]).toMatchObject({ sum: 40, n: 2, max: 30 });
+  });
+});
+
+describe("клип ждёт сеть", () => {
+  let now = 0;
+  /** Комната, где идёт песня n. got: сколько остановок посчитано у каждого места с прошлого раза */
+  function room(name: string) {
+    now = NOON;
+    const s = new Stalls(() => now);
+    const [a, b] = [`${name} А`, `${name} Б`];
+    const got = () => [a, b].map((x) => sum(pulse, `geo:stall:${x}|Сеть`));
+    return { s, a: () => ({ place: place(a, "Сеть") }), b: () => ({ place: place(b, "Сеть") }), got };
+  }
+  it("один раз на песню и экран: пошёл снова, стоит долго, песню сменили, экран закрыли", () => {
+    const { s, a, b, got } = room("раз");
+    const [one, two] = [a(), b()];
+    s.hear(one, { n: 1, stuck: true }, 1);
+    expect(got()).toEqual([0, 0]); // рано: вдруг клип не открылся
+    now += 3000;
+    s.hear(one, { n: 1, pos: 5 }, 1);
+    for (let i = 0; i < 5; i++, now += 5000) s.hear(one, { n: 1, stuck: true }, 1);
+    expect(got()).toEqual([1, 0]);
+    s.hear(two, { n: 1, stuck: true }, 1);
+    now += 5000;
+    s.hear(two, { n: 1, stuck: true }, 1);
+    expect(got()).toEqual([1, 0]);
+    now += 5000;
+    s.hear(two, { n: 1, stuck: true }, 1);
+    expect(got()).toEqual([1, 1]);
+    s.hear(one, { n: 2, stuck: true }, 2);
+    s.hear(two, { n: 3 }, 3); // «Дальше»: ждать не стали
+    expect(got()).toEqual([2, 1]);
+    s.hear(one, { n: 3, stuck: true }, 3);
+    s.leave(one);
+    s.leave(two);
+    expect(got()).toEqual([3, 1]);
+  });
+  it("клип не открылся: это не сеть, хотя сначала экран говорит просто, что стоит", () => {
+    const { s, a, got } = room("сломан");
+    const one = a();
+    s.hear(one, { n: 1, stuck: true }, 1);
+    now += 4000;
+    s.hear(one, { n: 1, stuck: true }, 1);
+    now += 1000;
+    s.hear(one, { n: 1, broken: true, stuck: true }, 1);
+    for (let i = 0; i < 5; i++, now += 5000) s.hear(one, { n: 1, stuck: true }, 1);
+    s.hear(one, { n: 2, stuck: true }, 2);
+    s.hear(one, { n: 2, broken: true, ended: true }, 2);
+    s.hear(one, { n: 3 }, 3);
+    s.leave(one);
+    expect(got()).toEqual([0, 0]);
+  });
+  it("связь оборвалась вместе с клипом: вернувшийся экран второй раз не считаем, а соседний считаем", () => {
+    const { s, a, got } = room("обрыв");
+    const back = (old?: object) => {
+      const fresh = a();
+      if (old) s.leave(old);
+      s.hear(fresh, { n: 1, stuck: true }, 1);
+      now += 9000;
+      s.hear(fresh, { n: 1, stuck: true }, 1);
+      return fresh;
+    };
+    const first = back();
+    expect(got()).toEqual([1, 0]);
+    const second = back(first);
+    // Сервер ещё не знает, что прежняя связь оборвалась
+    now += 11_000;
+    const third = back();
+    expect(got()).toEqual([1, 0]);
+    s.leave(second);
+    // Два телевизора в одном доме, оба на связи
+    const near = a();
+    s.hear(near, { n: 1, stuck: true }, 1);
+    now += 4000;
+    s.hear(third, { n: 1, stuck: true }, 1);
+    now += 4000;
+    s.hear(near, { n: 1, stuck: true }, 1);
+    expect(got()).toEqual([2, 0]);
+  });
+  it("пульт, проба и слова о другой песне не в счёт", () => {
+    const { s, a, got } = room("чужие");
+    const was = pulse.read(SPAN.day, 0, "geo:stall:").length;
+    for (const who of [{}, { place: null }]) {
+      s.hear(who, { n: 1, stuck: true }, 1);
+      now += 9000;
+      s.hear(who, { n: 1, stuck: true }, 1);
+      s.leave(who);
+    }
+    const one = a();
+    s.hear(one, { n: 7, stuck: true }, 1);
+    now += 9000;
+    s.hear(one, { n: 7, stuck: true }, 1);
+    s.leave(one);
+    expect([pulse.read(SPAN.day, 0, "geo:stall:").length - was, ...got()]).toEqual([0, 0, 0]);
   });
 });
 
@@ -461,6 +590,21 @@ describe("вести со страниц", () => {
         ].sort(),
       );
       expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
+    });
+    it("из-за VPN: видно в записи, а страна и провайдер нет", () => {
+      const ask = (org: string) => {
+        use({
+          city: { get: () => ({ country: { iso_code: "NL" } }) } as never,
+          asn: { get: () => ({ autonomous_system_organization: org }) },
+        });
+        return news(() => hear({ fail: WHY, page: "clip", clip: two.clip }, TV, "192.0.2.77", songs)).map(
+          (x) => x.place,
+        );
+      };
+      const [far, near] = [ask("Hetzner Online GmbH"), ask("Ziggo B.V.")];
+      use({});
+      expect([far, near]).toEqual([[`Chrome 138, телевизор, ${HOSTS.replace("Д", "д")}`], ["Chrome 138, телевизор"]]);
+      expect(JSON.stringify(journal.list())).not.toMatch(/Hetzner|Ziggo|Нидерланды|192\.0/);
     });
     it("выдуманная причина новых записей не плодит", () => {
       const made = ["DECODER, x", "DECODEDECODE", "ZZZZ", "zzzz", "NONE, address"];

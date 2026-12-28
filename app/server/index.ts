@@ -11,6 +11,7 @@ import { beat } from "./beat.ts";
 import { Brain } from "./brain.ts";
 import { crew, patrol } from "./llm.ts";
 import { isBot, kindOf } from "./device.ts";
+import { watchPlaces, where } from "./geo.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
@@ -69,6 +70,7 @@ const rooms = new Rooms(
   sms,
 );
 const { crashed } = keep(DATA, rooms);
+watchPlaces(DATA);
 patrol(env);
 const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);
@@ -222,6 +224,8 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const agent = req.headers.get("user-agent") ?? "";
   const via = url.searchParams.get("via") ?? "";
   const kind = kindOf(agent, via, url.searchParams.has("touch"));
+  const demo = url.searchParams.has("demo");
+  const robot = url.searchParams.has("robot") || isBot(agent);
   const raw = url.searchParams.get("tag");
   const ago = Number(url.searchParams.get("ago") ?? NaN);
   const zone = tv ? clockAt(url.searchParams.get("zone"), Number(url.searchParams.get("clock")), host) : undefined;
@@ -234,16 +238,17 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       tv,
       zone,
       home,
-      demo: url.searchParams.has("demo"),
+      demo,
       // Страница, открытая до обновления, про СМС-чат не знает
       sms: tv && url.searchParams.has("sms"),
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
       // Страница, открытая до обновления, про inside молчит. Почти все такие пульты нарисованы на лендинге
-      inside: !tv && url.searchParams.has("demo") && url.searchParams.get("inside") !== "0",
+      inside: !tv && demo && url.searchParams.get("inside") !== "0",
       told: url.searchParams.has("told"),
-      robot: url.searchParams.has("robot") || isBot(agent),
+      robot,
+      place: tv && !demo && !robot ? where(ip) : null,
       tag: raw && ago >= 0 ? { raw, ago } : undefined,
     },
   })
@@ -371,7 +376,10 @@ const server = Bun.serve<Client>({
       const { tv, demo, solo, robot } = ws.data;
       // Телефон с эфиром обрывается, когда гаснет его экран. Это не беда сети, и связей у него две, считаем одну
       if (code === 1006 && !demo && !robot && (tv || !solo)) pulse.count(tv && !solo ? "drop:screen" : "drop:remote");
-      if (code === 1006 && !demo && !robot && tv && !solo) admin.torn(ws.data.room);
+      if (code === 1006 && !demo && !robot && tv && !solo) {
+        admin.torn(ws.data.room);
+        pulse.placed("drop", ws.data.place);
+      }
       const left = (sockets.get(ws.data.ip) ?? 1) - 1;
       if (left > 0) sockets.set(ws.data.ip, left);
       else sockets.delete(ws.data.ip);

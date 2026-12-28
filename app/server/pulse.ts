@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { DAY, dayOf, HOUR, LIVES, MINUTE } from "../day.ts";
 import type { Kind } from "./device.ts";
+import type { Place } from "./geo.ts";
 
 export { DAY, dayOf, HOUR, MINUTE };
 
@@ -100,6 +101,12 @@ export class Pulse {
   tally = guard((name: string, at: number = this.clock()) =>
     this.spread(name, { sum: 1, n: 1, max: 1 }, at, [SPAN.day]),
   );
+  /** Откуда экран: только область и провайдер. Имена взяты из чужой базы, наши разделители из них вырезаем */
+  placed = guard((what: "open" | "min" | "drop" | "stall", place: Place | null | undefined, at?: number) => {
+    if (!place) return;
+    const [area, net] = [place.area, place.net].map((x) => x.replace(/[|:]/g, ""));
+    this.tally(`geo:${what}:${area}|${net}`, at);
+  });
   /** Показание: сколько комнат, памяти, миллисекунд */
   gauge = guard((name: string, value: number) => {
     if (!Number.isFinite(value)) return;
@@ -120,7 +127,7 @@ export class Pulse {
     return old ?? null;
   }
   /** Шаг вечера. Каждый считаем один раз за сутки и пишем на час, когда вечер открыли */
-  step = guard((room: string, step: string, kind: Kind = "tv") => {
+  step = guard((room: string, step: string, kind: Kind = "tv", place?: Place | null) => {
     const id = shortRoom(room);
     const at = this.clock();
     const mark = this.known(id) ?? { id, at, seen: at, kind, steps: "", minutes: 0 };
@@ -139,6 +146,7 @@ export class Pulse {
     mark.steps = `${mark.steps} ${step}`.trim();
     const steps = mark.steps.split(" ");
     if (!steps.includes("open")) return;
+    if (step === "open") this.placed("open", place, mark.at);
     for (const x of step === "open" ? steps : [step]) {
       if (x.startsWith(WAS) && x !== `${WAS}on`) continue;
       // Эфир здесь уже включали в другие сутки: вернулись
@@ -186,12 +194,13 @@ export class Pulse {
     this.dirty.add(mark.id);
   });
   /** Ещё минуту слушали этот вечер */
-  listened = guard((room: string) => {
+  listened = guard((room: string, place?: Place | null) => {
     const mark = this.known(shortRoom(room));
     if (!mark) return;
     mark.minutes++;
     mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
     this.count("minutes");
+    this.placed("min", place);
     // Вечер продолжили в другие сутки: первая песня была не в них
     if (mark.minutes === 5 && mark.firstSong && dayOf(mark.firstAt!) === dayOf(mark.at))
       this.tally(`stayed:${mark.firstSong}`, mark.firstAt);

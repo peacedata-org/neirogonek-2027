@@ -22,6 +22,7 @@ import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
+import type { Place } from "./geo.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
@@ -51,6 +52,7 @@ import { entrance, opener, TIRED } from "./hello.ts";
 import { Show, SHOWN, SILENT } from "./show.ts";
 import type { SmsChat } from "./sms.ts";
 import { Soon } from "./soon.ts";
+import { Stalls } from "./stalls.ts";
 import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { readers } from "./readers.ts";
@@ -80,6 +82,8 @@ export type Client = {
   told?: boolean;
   /** Страницу открыла программа */
   robot?: boolean;
+  /** Область и провайдер экрана, для счёта. У проб, программ и пультов пусто */
+  place?: Place | null;
   /** Метка ссылки и сколько секунд назад по ней пришли */
   tag?: { raw: string; ago: number };
   /** Отказ «Студия полна» уже посчитан */
@@ -376,6 +380,7 @@ class Room {
   private lead: Socket | null = null;
   /** Докуда ведущие довели эту песню. at: когда о ней сказали первое слово */
   private peak = { n: 0, pos: 0, at: 0 };
+  private stalls = new Stalls();
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
@@ -456,7 +461,9 @@ class Room {
   /** Раз в минуту: слушают ли сейчас */
   minute() {
     const { heard, screens } = this.glance();
-    if (heard && screens.length) this.watch.minute();
+    // Ведущего ещё нет или его открыла программа: берём любой экран с местом
+    const seen = [this.lead, ...this.clients].find((x) => x?.data.place);
+    if (heard && screens.length) this.watch.minute(seen?.data.place);
   }
 
   /** Телефон, который ведёт «Особый момент», на связи */
@@ -471,10 +478,10 @@ class Room {
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
-    const { tv, kind, solo, robot, tag, demo } = ws.data;
+    const { tv, kind, solo, robot, tag, demo, place } = ws.data;
     // Пробу продолжили на своём телевизоре: теперь это настоящий вечер
     if (tv && !demo) this.known.demo = this.watch.demo = false;
-    if (tv) this.watch.opened(kind, robot);
+    if (tv) this.watch.opened(kind, robot, place);
     else if (!solo) this.watch.paired(robot);
     if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
@@ -485,6 +492,7 @@ class Room {
 
   leave(ws: Socket) {
     this.roll();
+    this.stalls.leave(ws.data);
     if (this.clients.delete(ws)) {
       if (ws === this.lead) this.lead = this.near(this.show.s.pos) ?? null;
       // Играть больше некому: песня ждёт на том месте, где экран закрыли
@@ -693,6 +701,7 @@ class Room {
   private reported(ws: Socket, r: Report) {
     const { pair, text, facts, news } = this.line;
     const before = this.show.s.intro;
+    this.stalls.hear(ws.data, r, this.show.s.n);
     if (r.ended && !r.broken) {
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась.
       // Решил, что связи нет, и ушёл вперёд один, а другой ещё в середине: ничего не кончилось

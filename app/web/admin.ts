@@ -640,6 +640,8 @@ function draw(d: AdminData) {
     limit: { name: "Предел", value: d.limit },
   });
 
+  drawGeo(d);
+
   // Под каталогом оставляем только сбои и события урока.
   const played = add(d.songs.map((s) => Math.max(0, s.played - s.lessonSkips)));
   const lists = [];
@@ -875,6 +877,63 @@ function draw(d: AdminData) {
   });
   $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
 }
+
+/** Сколько строк таблицы видно, пока не попросили остальные */
+const ROWS = 12;
+/** Какие таблицы раскрыты целиком: обновление не должно их сворачивать */
+const whole = new Set<string>();
+/** Область и провайдер. Датацентры отдельно: зритель за ними не там, где они стоят */
+function drawGeo({ geo, view }: AdminData) {
+  const [homes, hosts] = [geo.filter((x) => !x.host), geo.filter((x) => x.host)];
+  const most = homes[0] ?? hosts[0];
+  key("geo", most ? (most.host ? most.area : `${most.area}, ${most.net}`) : "никого");
+  const hours = (minutes: number) => {
+    const h = minutes / 60;
+    return !h || h >= 10 ? num(h) : Math.max(0.1, h).toFixed(1).replace(".", ",");
+  };
+  const table = (id: string, list: AdminData["geo"], ...heads: [string, string]) => {
+    const seen = whole.has(id) ? list : list.slice(0, ROWS);
+    const rest = make("button", "", `Ещё ${num(list.length - seen.length)}`) as HTMLButtonElement;
+    rest.type = "button";
+    rest.dataset.whole = id;
+    return [
+      sheet(
+        [...heads, "Вечера", "Часы", "Обрывы", "Клип вставал"],
+        // На телефоне колонка провайдера не помещается: там он рядом с областью
+        seen.map((x) => [
+          make("div", "", `${x.area} `, ...(x.host ? [] : [make("em", "", x.net)])),
+          x.host ? "" : x.net,
+          num(x.evenings),
+          hours(x.minutes),
+          num(x.drops),
+          num(x.stalls),
+        ]),
+        "from",
+      ),
+      ...(seen.length < list.length ? [rest] : []),
+    ];
+  };
+  const source = make("a", "", "IP Geolocation by DB-IP") as HTMLAnchorElement;
+  Object.assign(source, { href: "https://db-ip.com", target: "_blank", rel: "noopener" });
+  put(
+    "geo",
+    ...(homes.length ? table("homes", homes, "Откуда", "Провайдер") : []),
+    ...(hosts.length ? [make("h3", "", "Датацентры и VPN"), ...table("hosts", hosts, "Страна", "")] : []),
+    ...(most ? [] : [none(`Считаем с 28 декабря, ${view.past ? "в эти сутки" : "пока"} никого`)]),
+    make(
+      "p",
+      "none",
+      "Мобильный интернет база часто приписывает Москве, а с VPN видна страна VPN. ",
+      source, // ссылку на базу требует её лицензия
+    ),
+  );
+}
+$("geo").onclick = (e) => {
+  const id = (e.target as Element).closest<HTMLElement>("[data-whole]")?.dataset.whole;
+  if (!id) return;
+  whole.add(id);
+  drawGeo(last!);
+};
 /** Свёрнутый список со своим итогом. С нулём раскрывать нечего, это просто строка */
 export function part(title: string, total: number, inside: Node, open = false) {
   const head = [make("span", "", title), make("b", "", num(total))];

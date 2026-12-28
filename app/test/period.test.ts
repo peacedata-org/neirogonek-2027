@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { DAY, dateOf, dayFrom, dayOf, HOUR } from "../day.ts";
+import { HOSTS } from "../server/geo.ts";
 import { period, spanOf } from "../server/period.ts";
 import { Pulse, type Row, SPAN } from "../server/pulse.ts";
 import { Tags } from "../server/tags.ts";
@@ -250,6 +251,41 @@ describe("прошлые сутки", () => {
     expect(d.guests).toEqual([1, null, 0]);
     expect(d.starts[2]! - d.starts[0]!).toBe(2 * HOUR);
     expect(world("2026-12-25T06:00").look("day").guests).toEqual([0]);
+  });
+});
+
+describe("откуда смотрят", () => {
+  const at = (area: string, net: string) => ({ area, net, host: net === HOSTS });
+  const [msk1, msk2, tver, rent] = [at("Москва", "Билайн"), at("Москва", "МТС"), at("Тверь", "МТС"), at("США", HOSTS)];
+
+  it("строка на область и провайдера, частые сверху, вечеров не больше, чем на всей странице", () => {
+    const w = world("2026-12-28T12:00");
+    for (const [i, x] of [msk1, tver, tver, rent, null].entries()) w.p.step(`вечер ${i}`, "open", "tv", x);
+    for (let i = 0; i < 90; i++) w.p.listened("вечер 1", tver);
+    for (let i = 0; i < 3; i++) w.p.placed("drop", msk1);
+    w.p.placed("stall", rent);
+    w.at("2026-12-29T12:00");
+    w.p.step("вечер 0", "open", "tv", msk2);
+    w.p.placed("drop", msk1);
+    const line = (x: object, evenings: number, minutes = 0, drops = 0, stalls = 0) => {
+      return { ...x, evenings, minutes, drops, stalls };
+    };
+    const first = [line(tver, 2, 90), line(msk1, 1, 0, 3), line(rent, 1, 0, 0, 1)];
+    expect(w.look("2026-12-28").geo).toEqual(first);
+    expect(w.look("day").geo).toEqual([line(msk2, 1), line(msk1, 0, 0, 1)]);
+    const week = w.look("week");
+    expect(week.geo).toEqual([line(tver, 2, 90), line(msk1, 1, 0, 4), line(rent, 1, 0, 0, 1), line(msk2, 1)]);
+    const all = Object.values(week.ways).reduce((s, x) => s + x[0]!, 0);
+    expect([week.geo.reduce((s, x) => s + x.evenings, 0), all]).toEqual([5, 6]);
+    expect(w.look("2026-12-27").geo).toEqual([]);
+  });
+
+  it("строк не больше двухсот, чужие и испорченные имена не мешают", () => {
+    const w = world("2026-12-28T12:00");
+    for (let i = 0; i < 250; i++) for (let k = 0; k <= i; k++) w.p.placed("open", at("Москва", `Сеть ${i}`));
+    for (const x of ["geo:open:без черты", "geo:нет:Москва|МТС", "geo:constructor:Москва|МТС", "geo:"]) w.p.tally(x);
+    const { geo } = w.look("day");
+    expect([geo.length, geo[0]!.net, geo[0]!.evenings, geo.at(-1)!.evenings]).toEqual([200, "Сеть 249", 250, 51]);
   });
 });
 
