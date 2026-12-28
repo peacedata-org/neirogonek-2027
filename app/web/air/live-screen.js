@@ -1,7 +1,7 @@
 import { cornerKeys, printMark, fitTrack } from "./marks.js";
 import { pathname } from "../home.ts";
 import { tubeDial } from "./tube-dial.js";
-import { series } from "./series.js";
+import { series, sizeName } from "./series.js";
 import { questionSet } from "./questions.js";
 import "./screen.css";
 import "./live-cut.js";
@@ -137,8 +137,17 @@ function gameShot() {
   if (c.contains("long") || c.contains("wordy") || c.contains("dense") || ask.textContent.length > 75) return "G-long";
   return c.contains("answer") ? "G4" : c.contains("react") ? "G5" : "G3";
 }
+// При откате общий плеер возвращается из рамки в основное окно. Наблюдение
+// за всем поддеревом #tv удерживало через плеер документ удалённой рамки.
+const specials = new MutationObserver(sync);
+let watched = null;
 function shot() {
   const special = tv.querySelector("#moment-tv.on");
+  if (special !== watched) {
+    specials.disconnect();
+    watched = special;
+    if (special) specials.observe(special, { attributes: true, attributeFilter: ["data-k", "class"] });
+  }
   if (special) return moment[special.dataset.k] || "Z4";
   if (eve[tv.dataset.eve]) return eve[tv.dataset.eve];
   if (tv.dataset.m === "game") return gameShot();
@@ -178,6 +187,7 @@ function sync() {
     if (root.dataset.shot !== id) root.dataset.shot = id;
   } else if (/^[GRZ]/.test(root.dataset.shot)) delete root.dataset.shot;
   const key = id.startsWith("R") && !document.body.classList.contains("solo") ? id : "";
+  if (key === "R4" || key === "R5") sizeName(story, key);
   if (key === current) return;
   current = key;
   for (const node of art) node.remove();
@@ -201,6 +211,4 @@ observer.observe(tv, {
 });
 for (const el of [story, game]) observer.observe(el, { attributes: true, attributeFilter: ["class"] });
 observer.observe(tag, { childList: true, subtree: true, characterData: true });
-const specials = new MutationObserver(sync);
-specials.observe(tv, { attributes: true, attributeFilter: ["data-k"], subtree: true });
 sync();

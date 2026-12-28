@@ -693,7 +693,9 @@ async function load() {
   const css = (await Promise.all(sheets.map(async (x) => (await fetch(new URL(x, location.origin))).text()))).join(
     "\n",
   );
-  for (const e of page.querySelectorAll("script, #moment")) e.remove();
+  // В показах нет подключения: сразу открываем пульт в том же состоянии, что после tune("done").
+  for (const e of page.querySelectorAll("script, #moment, #tuning")) e.remove();
+  page.querySelector("#off")!.classList.remove("connecting");
   // Внутри показа нет ни html, ни body: их правила достаются обёртке
   const own = css.replace(/:root/g, ":host").replace(/(^|[},\s])body(?=[\s{.,])/g, "$1.body");
   return `<style>${own}${FRAME}</style><div class="body"><div class="scroll">${page.querySelector("body > svg")!.outerHTML}${page.querySelector("main")!.outerHTML}</div>${page.querySelector(".dock")!.outerHTML}${page.querySelector("#off")!.outerHTML}<div id="hand" hidden><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 5a5 5 0 0 1 10 0v20l12 3q6 2 5 8l-3 14q-2 8-10 8H20q-5 0-8-5L3 38q-2-4 2-6t7 1l5 5z" fill="#fff" stroke="#21201f" stroke-width="3" stroke-linejoin="round"/></svg></div></div>`;

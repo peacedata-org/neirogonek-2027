@@ -1385,7 +1385,10 @@ body {
   z-index: 4;
   transform: translate(9.95rem, 12.5rem) scale(0.467);
 }
-[data-m="game"] #clip {
+/* Рамка за ведущим меняет размер сразу. Клип должен оставаться внутри неё
+   и при повороте экрана, и при открытии пульта рядом с эфиром. */
+[data-m="game"] #clip,
+[data-m="story"] #clip {
   transition: none;
 }
 [data-m="game"] #logo,
@@ -1877,7 +1880,6 @@ body {
 [data-m="story"].film #clip {
   z-index: 4;
   transform: translate(7.7rem, 7.6rem) scale(0.515);
-  transition: none;
 }
 #story.toon h1 {
   margin: 30.6rem 0 0.4rem;

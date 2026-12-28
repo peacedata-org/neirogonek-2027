@@ -53,6 +53,9 @@ html[data-shot^="G"] #game header span,
   color: var(--paper);
   background: var(--ink);
 }
+[data-shot^="R"] #story header span:empty {
+  display: none;
+}
 html[data-shot^="G"] #game footer,
 [data-shot^="R"] #story footer {
   font-size: 1.7rem;
@@ -61,7 +64,7 @@ html[data-shot^="G"] #game footer,
   line-height: 1.25;
 }
 html[data-shot^="G"] #game footer:not(:empty)::before,
-[data-shot^="R"] #story footer::before {
+[data-shot^="R"] #story footer:not(:empty)::before {
   content: "";
   display: inline-block;
   margin-right: 0.8rem;

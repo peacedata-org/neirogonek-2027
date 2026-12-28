@@ -69,10 +69,18 @@ function tape(doc, id, layers, preview) {
   if (preview) artwork(doc.getElementById("rest"), "finder", "Рамка камеры", "<b>REC</b><i>31.12.26</i>", layers);
 }
 
+export function sizeName(story, id) {
+  const title = story.querySelector("h1");
+  const length = title.textContent.length;
+  title.classList.toggle("short", id === "R4" && length <= 4);
+  title.classList.toggle("long", (id === "R4" || id === "R5") && length > 7);
+}
+
 export function series(doc, id, layers, preview = true) {
   if (id === "R3" || id === "R6") return tape(doc, id, layers, preview);
   const [theme, name, svg] = shows[id];
   const story = doc.getElementById("story");
+  if (preview) sizeName(story, id);
   const wall = preview ? doc.getElementById("wall") : null;
   const board = wall?.offsetWidth ? wall : story;
   // На узком экране подробности уже под видео, оформляем только монитор студии.

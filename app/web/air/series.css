@@ -53,6 +53,7 @@
 }
 #story[data-series] h1 {
   font: 400 3.75rem/1.1 var(--display);
+  overflow-wrap: break-word;
   letter-spacing: -0.034em;
   text-shadow: none;
   transform: none;
@@ -64,6 +65,7 @@
 }
 #story[data-series] .note {
   font: 750 1.87rem/1.16 var(--type);
+  max-width: calc(100% - 4.9rem);
   padding: 0.5rem 1rem;
   left: 2.45rem;
   right: auto;
@@ -144,17 +146,21 @@
 [data-shot="R2"] #story[data-series="sitcom"] h1 {
   top: 13.6rem;
   right: 31rem;
-  font-size: 3.07rem;
+  font-size: 2.7rem;
 }
 [data-shot="R2"] [data-series="sitcom"] .show-art {
   top: 7.3rem;
   width: 30rem;
 }
 [data-shot="R2"] #story[data-series="sitcom"] p {
-  top: 28.7rem;
-  font-size: 2.13rem;
+  top: 28.1rem;
+  font-size: 1.89rem;
+  line-height: 1.17;
+  overflow-wrap: break-word;
 }
 #story[data-series="sitcom"] .note {
+  bottom: 5.2rem;
+  font-size: 1.72rem;
   transform: rotate(-1.5deg);
   background: #ed3743;
   color: var(--paper);
@@ -217,12 +223,15 @@
   top: 12.45rem;
 }
 #story[data-series="staff"] h1 {
-  top: 15rem;
+  top: 14rem;
   right: 25rem;
   font-size: 4.05rem;
 }
-#story[data-series="staff"].big h1 {
-  font-size: 7rem;
+[data-shot="R4"] #story[data-series] h1.short {
+  font-size: 6.5rem;
+}
+[data-shot="R4"] #story[data-series] h1.long {
+  font-size: 3.1rem;
 }
 #story[data-series="staff"] p {
   top: 25.5rem;
@@ -242,8 +251,8 @@
   letter-spacing: 0.04em;
 }
 [data-shot="R8"] #story[data-series] h1 {
-  top: 14rem;
-  font-size: 3.55rem;
+  top: 13rem;
+  font-size: 3rem;
 }
 [data-shot="R8"] #story[data-series] p {
   top: 36rem;
@@ -344,6 +353,27 @@
   top: 37.5rem;
   font-size: 2.15rem;
   letter-spacing: -0.02em;
+}
+[data-shot="R5"] #story[data-series] h1.long {
+  font-size: 3.65rem;
+  top: 27rem;
+  transform: skewX(-8deg);
+}
+/* У короткой заставки премии под текстом есть ещё подсказка. У длинной
+   номинации это место занимает заголовок. Набираем обе строки по порядку. */
+[data-shot="R9"] #tv #story[data-series] {
+  padding-top: 27.5rem;
+}
+[data-shot="R9"] #story[data-series] h1,
+[data-shot="R9"] #story[data-series] p {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  flex: none;
+}
+[data-shot="R9"] #story[data-series] p {
+  margin-top: 1rem;
 }
 #story[data-series="customs"] header span {
   box-shadow: 0.32rem 0.32rem #ffc514;

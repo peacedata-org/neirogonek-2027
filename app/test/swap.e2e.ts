@@ -804,9 +804,17 @@ async function back() {
       const s = await studio(`${dir}/back${i}`, PORT + i);
       const x = await screen(browser, s.base, PC, { each: true });
       await sing(x);
+      // Chrome считает и SVG-картинки. До обоих замеров показываем титр с его лентой.
+      x.phone.act("seek", 2);
+      check(
+        `${name}: до обновления показан титр`,
+        await until(() => x.run(`!!document.querySelector("#now.show .scratch")`)),
+      );
+      await sing(x);
       const docs = (await heap(x)).docs;
       await s.deploy(spoil(`back${i}`, code));
       check(`${name}: ждёт`, await waits(x), await x.look());
+      await x.run('void (window.failedDoc = new WeakRef(document.querySelector("iframe").contentDocument))');
       x.phone.tvs.length = 0;
       const { n } = x.phone.last()!;
       const born = Date.now();
@@ -834,7 +842,8 @@ async function back() {
       const last = (await next(x)).at(-1)!;
       check(`${name}: и следующая песня на прежней странице`, last.in === "A" && last.sounds && !last.warn, last);
       const left = (await heap(x)).docs;
-      check(`${name}: от неудачной ничего не осталось в памяти`, left <= docs, [docs, left]);
+      const released = (await x.run("!window.failedDoc.deref()")) === true;
+      check(`${name}: от неудачной ничего не осталось в памяти`, released && left <= docs, { docs, left, released });
       x.phone.end();
       await s.stop();
     }),

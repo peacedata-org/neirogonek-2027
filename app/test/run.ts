@@ -128,6 +128,7 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
   [/^server\/(links|tint|rate)\.ts$/, ["links", "dup"]],
+  [/^test\/story-fit\.ts$/, ["news", "party"]],
   [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
   [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],
   [/^server\/parts\/moment(-slides)?\.ts$|^web\/parts\/moment/, ["moment"]],

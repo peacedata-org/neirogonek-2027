@@ -68,6 +68,9 @@ try {
   await tv.screenshot({ path: `${shots}/pair-code.png` });
   const r = await phone();
   check("подключился новый пульт, код убран", !(await tv.locator("#code").isVisible()));
+  // Между подключением и плитками передач есть строка «Вопросы от своих».
+  await tv.keyboard.press("ArrowUp");
+  await tv.locator("#collect.on").waitFor();
   await tv.keyboard.press("ArrowUp");
   await selectTile(tv, "missions");
   await tv.keyboard.press("Enter");
