@@ -290,10 +290,12 @@ async function rough(base: string) {
   check("игра кончилась: песня та же, из запаса, и перематывается", back && (await x.seeks(60, 20)), await x.look());
   await x.full(3);
   net = "hang";
+  const before = asked;
   await x.next();
   await x.sing();
-  await until(() => workers() === 3);
-  check("клип едет в третьем воркере", workers() === 3 && (await x.look()).kept.length === 2, workers());
+  // Три воркера бывает и до смены песни, поэтому ждём ещё и новую закачку, ту, что зависла
+  const stuck = async () => asked > before && workers() === 3 && (await x.look()).kept.length === 2;
+  check("клип едет в третьем воркере", await until(stuck), [asked - before, workers(), (await x.look()).kept]);
   // Мы дошли до песни раньше, чем она доехала
   await x.next();
   await x.next();
