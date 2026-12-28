@@ -1,6 +1,7 @@
 /** Откуда смотрят: сервер сам превращает сетевой адрес в область и провайдера, наружу адрес не уходит.
  *  Здесь его не печатаем и не запоминаем даже ненадолго: поиск занимает микросекунды, беречь нечего.
  *  Базы DB-IP Lite, лицензия CC BY 4.0: ссылка на db-ip.com стоит на странице хозяина */
+import { once } from "node:events";
 import { createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
 import { pipeline } from "node:stream/promises";
@@ -246,7 +247,9 @@ async function download(kind: keyof typeof KINDS, part: string, now: Date, get: 
   let r = await from(0);
   if (r.status === 404) r = await from(1);
   if (!r.ok || !r.body) throw new Error(`DB-IP ответил ${r.status}`);
-  await pipeline(r.body, createGunzip(), capped, createWriteStream(part));
+  const file = createWriteStream(part);
+  await once(file, "open"); // скачивание сорвётся раньше, и файл появится уже после уборки
+  await pipeline(r.body, createGunzip(), capped, file);
 }
 /** Открывает то, что лежит на диске, и докачивает, чего нет или что устарело. false: не вышло, прежние базы работают */
 export async function refresh(dir: string, get = load, now = Date.now()) {
