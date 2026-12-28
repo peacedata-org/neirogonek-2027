@@ -1953,6 +1953,11 @@ article.open h3 button {
   height: 24px;
   fill: #ffb400;
 }
+/* Пустая звезда: на тёмном и на белой карточке цвет берёт от текста */
+.stars .none {
+  fill: currentColor;
+  opacity: 0.2;
+}
 .rate {
   display: flex;
   align-items: center;
