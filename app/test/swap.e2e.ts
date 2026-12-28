@@ -909,6 +909,24 @@ async function edge() {
       check(`${name}: успела показаться`, await until(() => said(it.x, "here"), 4000), (await it.x.look()).words);
       await kept(name, it.x, "lost the link");
     },
+    /** То же, но на миг позже: «играю» уже сказано, прежнюю отпускают. Возвращать эфир некому, новая справляется сама */
+    async "связь моргнула вслед за «играю»"(name, it) {
+      const { x } = it;
+      const code = `let ws; const Real = WebSocket;
+        window.WebSocket = class extends Real { constructor(url) { super(url); ws = this; } };
+        ${after("plays", "ws.close();")}`;
+      await turn(name, it, spoil("wink", code));
+      check(`${name}: эфир у новой`, await until(async () => (await x.look()).in === "wink", 6000), await x.look());
+      await Bun.sleep(1500);
+      const now = await x.look();
+      check(`${name}: назад не просится`, now.words.includes("plays") && !now.words.includes("fail"), now.words);
+      check(`${name}: поёт`, now.sounds && now.frames === 1 && !now.warn, now);
+      check(`${name}: и снова на связи`, await until(() => x.phone.last()!.tvs === 1, 5000));
+      await sing(x);
+      const last = (await next(x)).at(-1)!;
+      check(`${name}: слушается пульта`, last.in === "wink" && last.sounds, last);
+      check(`${name}: хозяину писать не о чем`, !x.fails.length, x.fails);
+    },
     /** Плееры уже отдали, а сервер говорит: не меняйтесь */
     async "рубильник повернули в последний миг"(name, it) {
       const code = `window.WebSocket = class extends WebSocket {

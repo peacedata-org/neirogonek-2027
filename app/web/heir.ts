@@ -14,12 +14,17 @@ export function giveUp(why: string) {
   return true;
 }
 
+/** Песня пошла. С этого слова эфир наш: прежнюю страницу окно сейчас отпустит, и возвращать его уже некому */
+export function sing() {
+  settled = true;
+  tell(home, "plays");
+}
+
 /** Говорит окну, что готова, и ждёт своей очереди. start: плееры свободны, выходим в эфир. mine: прежняя страница ушла */
 export function wait(start: (kit: Kit) => void, mine: () => void) {
   hear(() => home, {
     go: ({ kit }) => start((kit || {}) as Kit),
     yours() {
-      settled = true;
       silent(false);
       mine();
     },

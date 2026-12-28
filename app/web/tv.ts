@@ -15,7 +15,7 @@ import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { queue, renew, stale, welcome } from "./fresh.ts";
-import { giveUp, wait } from "./heir.ts";
+import { giveUp, sing, wait } from "./heir.ts";
 import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
@@ -1739,7 +1739,7 @@ function settle() {
   if (settled || !here || !post.open() || !fine()) return;
   if (!welcome() && giveUp("not wanted any more")) return;
   settled = true;
-  inform(home, "plays");
+  sing();
 }
 const swap = makeSwap({
   room: () => room,
