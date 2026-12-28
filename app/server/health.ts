@@ -1,4 +1,5 @@
 import { MINUTE } from "../day.ts";
+import type { Idle } from "./idle.ts";
 import type { Role } from "./llm.ts";
 
 /** Одна строка для хозяина: всё хорошо или что сломалось и что с этим делать. Только правила, без сети и базы. */
@@ -14,6 +15,8 @@ export type Vitals = {
   /** Клип не открылся на экране, и в скольких вечерах */
   broken: number;
   failed: number;
+  /** Сколько клип стоит у зрителей. Пороги в idle.ts */
+  idle: Idle;
   /** Отказов подряд */
   voice: number;
   brain: number;
@@ -38,8 +41,15 @@ export type Vitals = {
   /** Почему не пишется статистика */
   trouble: string;
 };
-/** bad: гости это видят. warn: пока терпимо */
-export type Sign = { level: "bad" | "warn"; what: string; todo: string };
+/** bad: гости это видят. warn: пока терпимо. since: когда началось, если знаем точнее, чем тот, кто спросил */
+export type Sign = { level: "bad" | "warn"; what: string; todo: string; since?: number };
+
+/** Какой клип спросить сторожу. Через десять секунд, когда дежурный перепроверяет, это уже другой: пропавший файл одной
+ *  песни не выдаёт себя за беду со всеми */
+export function probe(songs: readonly { clip: string; v?: string }[], now: number) {
+  const song = songs[Math.floor(now / 5000) % songs.length];
+  return song ? `/clip/${song.clip}${song.v ? `?v=${song.v}` : ""}` : "";
+}
 
 /** Беда в стольких вечерах сразу: дело уже не в чьём-то одном доме */
 const HOMES = 3;
@@ -110,6 +120,15 @@ export function signs(v: Vitals): Sign[] {
     `Клипы не открываются у многих. Вечеров за 10 минут: ${v.failed} из ${v.rooms}`,
     "Откройте эфир с телефона. Не идёт: проверьте диск и Caddy. Причина в журнале: «Клип не открылся»",
   );
+  const { level, homes, of, share, where, since } = v.idle;
+  // Клипы не открываются совсем, об этом уже сказано строкой выше: второго письма о той же беде не надо
+  if (level)
+    out.push({
+      level: everywhere ? "warn" : level,
+      what: `Клипы подолгу стоят. Вечеров за 10 минут: ${homes} из ${of}`,
+      todo: `Из каждых 100 минут просмотра клип стоит ${Math.round(share * 100)}. ${where}. Откройте эфир с телефона без Wi-Fi: стоит и там, дело в сервере или его канале`,
+      since,
+    });
   say(
     "bad",
     v.lag >= 1000,

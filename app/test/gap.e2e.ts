@@ -1,5 +1,6 @@
 /** Пауза между клипами: клип задержали на известное время, и экран называет то же число. Реплика Аркадия в ожидание не
  *  входит, пауза с пульта не считается, а страница хозяина показывает то же самое. Запуск: bun run test gap */
+import { Database } from "bun:sqlite";
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
@@ -161,6 +162,19 @@ try {
     [skip, Date.now() - pressed],
   );
 
+  // Стрелкой в настройках сделали громче, а следом песню сменили с телефона: стрелка её не листала
+  await goes();
+  await page.keyboard.press("ArrowUp");
+  await until(() => now().panel !== null);
+  await page.keyboard.press("ArrowRight");
+  await Bun.sleep(1800);
+  const loud = next();
+  act("next");
+  const far = await loud;
+  check(`громче стрелкой, потом «дальше» с телефона: пауза ${far?.all}`, !!far && !far.lost && far.all < 1.5, far);
+  await page.keyboard.press("Escape");
+  await until(() => now().panel === null, 8000);
+
   // Пауза с пульта посреди песни: не смена. А потом пауза, пока следующий клип ещё грузится
   await goes();
   const quiet = gaps.length;
@@ -262,6 +276,16 @@ try {
     d.gaps.pages.length === 1 && d.gaps.pages[0]!.since > 0 && d.gaps.pages[0]!.n === all.length,
     d.gaps.pages,
   );
+  // Секунды простоя те же, что ждали клип. Минут просмотра могло ещё не набраться, поэтому смотрим в базу
+  server.kill();
+  await server.exited;
+  const db = new Database(`${data}/show.db`, { readonly: true });
+  const [halt] = db.query("SELECT sum(sum) AS s FROM pulse_cells WHERE span = 1 AND name LIKE 'halt:sec:%'").all() as {
+    s: number;
+  }[];
+  db.close();
+  const waited = gaps.reduce((s, x) => s + (x.wait >= 1 ? x.wait : 0), 0);
+  check(`простой ${halt?.s.toFixed(1)} с, ждали клип ${waited.toFixed(1)} с`, Math.abs(halt!.s - waited) < 2, halt);
   check("лишнего в запас и в паузы не попало", d.gaps.lost === all.filter((x) => x.lost).length, d.gaps);
   check("ошибок на странице нет", !errors.length, errors);
   phone.close();

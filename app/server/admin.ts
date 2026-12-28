@@ -7,7 +7,8 @@ import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
 import * as gaps from "./gaps.ts";
 import * as guests from "./guests.ts";
-import { Homes, signs } from "./health.ts";
+import { Homes, probe, signs } from "./health.ts";
+import { makeIdle } from "./idle.ts";
 import { journal } from "./journal.ts";
 import { Limit, places } from "./limits.ts";
 import type { Links } from "./links.ts";
@@ -291,6 +292,7 @@ export class Admin {
     this.rips.add(room);
   }
 
+  private idle = makeIdle(pulse);
   private vitals(census: Census) {
     const now = Date.now();
     const recent = pulse.read(SPAN.minute, now - 15 * MINUTE);
@@ -317,6 +319,7 @@ export class Admin {
       torn: this.rips.size,
       broken: sum("broken", 10),
       failed: stalled.size,
+      idle: this.idle(this.world.started, journal.version),
       voice: bad("voice"),
       brain: bad("brain"),
       models: this.world.models.map((m) => ({ ...m, down: lies(m.name) })),
@@ -368,6 +371,7 @@ export class Admin {
       started,
       version: journal.version,
       signs: this.vitals(census),
+      probe: probe(this.world.songs, now),
       census,
       limit: places(mirrors.share),
       mirrors: mirrors.report(),

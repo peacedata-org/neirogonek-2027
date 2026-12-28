@@ -48,10 +48,12 @@ const times = (n: number, s: number) => Array.from({ length: n }, () => s);
 
 describe("что прислал экран", () => {
   it("числа режем, лишнего не берём", () => {
-    const gap = { all: 3, wait: 1, kept: true, first: false, swap: false, lost: false };
+    const gap = { all: 3, wait: 1, talk: 0, kept: true, first: false, swap: false, lost: false };
     expect(sane({ all: 3, wait: 1, kept: true, name: "Маша" })).toEqual(gap);
     expect(sane({ all: 3, wait: 9, kept: 1, lost: true })).toEqual({ ...gap, wait: 3, kept: false, lost: true });
-    expect(sane({ all: 1e9, wait: 1e9 })).toMatchObject({ all: 600, wait: 600 });
+    expect(sane({ all: 1e9, wait: 1e9, talk: 1e9 })).toMatchObject({ all: 600, wait: 600, talk: 600 });
+    expect(sane({ all: 9, wait: 5, talk: 7 })).toMatchObject({ wait: 5, talk: 5 }); // под голос не дольше, чем ждали
+    expect(sane({ all: 9, wait: 5, talk: -1 })).toMatchObject({ talk: 0 });
   });
   it.each([
     [undefined],

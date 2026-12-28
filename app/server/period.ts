@@ -95,6 +95,16 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
   );
   // Показания «сейчас» к прошлым суткам не относятся
   const last = (key: string) => (past ? null : (pulse.now.get(key) ?? null));
+  /** Простой по столбикам: у счётчиков в имени метка страницы, складываем все */
+  const idle = (list: Row[]) => {
+    const add = (prefix: string) => list.reduce((s, r) => s + (r.name.startsWith(prefix) ? r.sum : 0), 0);
+    const minutes = add("halt:min:");
+    return minutes ? Math.min(1, add("halt:sec:") / 60 / minutes) : null;
+  };
+  const halts = Map.groupBy(
+    rows.filter((r) => r.name.startsWith("halt:")),
+    (r) => r.at,
+  );
   const service = (key: string) => ({
     ok: total(`${key}:ok`),
     bad: total(`${key}:bad`),
@@ -152,6 +162,10 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
       rateLine: mean("sent:rate"),
       answerLine: mean("answer"),
       dropBars: bars("drop:screen"),
+      idle: idle(daily),
+      stops: [...top("halt:stop:").values()].reduce((a, b) => a + b, 0),
+      firsts: [...top("halt:first:").values()].reduce((a, b) => a + b, 0),
+      idleLine: starts.map((t) => idle(halts.get(t) ?? [])),
       day: past
         ? {
             cpu: range("cpu"),

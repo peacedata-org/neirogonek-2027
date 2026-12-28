@@ -5,6 +5,7 @@ import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
 import { HOSTS, use } from "../server/geo.ts";
 import { Homes, signs, type Vitals } from "../server/health.ts";
+import { CALMLY } from "../server/idle.ts";
 import { clean, FAR, Journal, journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
@@ -248,7 +249,7 @@ describe("клип ждёт сеть", () => {
   /** Комната, где идёт песня n. got: сколько остановок посчитано у каждого места с прошлого раза */
   function room(name: string) {
     now = NOON;
-    const s = new Stalls(() => now);
+    const s = new Stalls("", () => now);
     const [a, b] = [`${name} А`, `${name} Б`];
     const got = () => [a, b].map((x) => sum(pulse, `geo:stall:${x}|Сеть`));
     return { s, a: () => ({ place: place(a, "Сеть") }), b: () => ({ place: place(b, "Сеть") }), got };
@@ -757,6 +758,7 @@ const FINE: Vitals = {
   torn: 0,
   broken: 0,
   failed: 0,
+  idle: CALMLY,
   voice: 0,
   brain: 0,
   models: [],

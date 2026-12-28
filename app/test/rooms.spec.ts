@@ -7,6 +7,7 @@ import { Fail, SAY } from "../server/errors.ts";
 import { linkId, Links, type Report } from "../server/links.ts";
 import { STUDIO } from "../server/limits.ts";
 import { TILES } from "../tiles.ts";
+import { idle } from "../server/idle.ts";
 import { Midnight } from "../server/midnight.ts";
 import type { Brain } from "../server/brain.ts";
 import { ownComment } from "../server/own-comment.ts";
@@ -1295,6 +1296,112 @@ test.concurrent("в загадке с отрывком и в уроке песн
   expect([anna.view().game!.media, lag(), await stands()]).toEqual([media, "идёт", "идёт"]);
   await anna.send({ do: { a: "go", x: "tv" } });
   expect(await stands()).toBe("идёт");
+});
+
+/** Простой и просмотр страницы с этой меткой: у каждой проверки своя, соседние идут одновременно */
+function halts(mark: string) {
+  pulse.page(mark, `${mark.slice(0, 7)} 2026-12-28`);
+  const sum = (what: string) => pulse.read(SPAN.day, 0, `halt:${what}:${mark}`).reduce((all, { sum }) => all + sum, 0);
+  return { stood: () => sum("sec"), watched: () => sum("min"), stops: () => sum("stop") + sum("first") };
+}
+const LIE = { all: 600, wait: 600, kept: false };
+
+test.concurrent("простой: экран не насчитает больше, чем его смотрели, и о чужой песне не расскажет", async () => {
+  const { rooms, enter } = studio();
+  const mark = "0a0a0a0a0a0a";
+  const { stood, watched } = halts(mark);
+  const born: number[] = [];
+  const all: Awaited<ReturnType<typeof enter>>[] = [];
+  /** Сколько секунд все вечера вместе на связи */
+  const real = () => born.reduce((all, at) => all + (Date.now() - at) / 1000, 0);
+  for (let i = 0; i < 3; i++) {
+    born.push(Date.now());
+    const tv = await enter(crypto.randomUUID(), "", true, { mark });
+    all.push(tv);
+    const was = stood();
+    // Вечер ещё не включили: смотреть нечего
+    await tv.send({ tv: { n: tv.view().n, pos: 1, dur: 200, gap: LIE } });
+    expect(stood()).toBe(was);
+    await tv.send({ do: { a: "ok" } });
+    const { n } = tv.view();
+    for (const x of [n, n, n, n + 1, n + 40, n - 7, -1, 0.5])
+      await tv.send({ tv: { n: x, pos: 1, dur: 200, gap: LIE } });
+  }
+  expect(idle(pulse, Date.now()).level).toBe(null); // троих лжецов мало, чтобы разбудить хозяина
+  // Один вечер закрыли раньше, чем прошла минута: его время тоже в счёте
+  await all[0]!.leave();
+  await wait(LINGER * 4);
+  await rooms.minute();
+  expect(stood()).toBeGreaterThan(0);
+  expect(stood()).toBeLessThanOrEqual(watched() * 60 + 0.001);
+  expect(watched() * 60).toBeLessThan(real());
+});
+
+test.concurrent("простой: песня с чужим номером не в счёт", async () => {
+  const { enter } = studio();
+  const mark = "0b0b0b0b0b0b";
+  const { stood } = halts(mark);
+  const tv = await enter(crypto.randomUUID(), "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await wait(300);
+  const { n } = tv.view();
+  for (const x of [n + 1, n + 40, n - 7, -1, 0, 0.5]) await tv.send({ tv: { n: x, pos: 1, dur: 200, gap: LIE } });
+  expect(stood()).toBe(0);
+});
+
+test.concurrent("простой: сервер перезапустили, пока ждали клип, и дважды это время не сложено", async () => {
+  const first = studio();
+  const mark = "0c0c0c0c0c0c";
+  const { stood } = halts(mark);
+  const room = crypto.randomUUID();
+  const tv = await first.enter(room, "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await tv.send({ do: { a: "next" } });
+  await wait(200);
+  const born = Date.now();
+  // Та же страница вернулась к новому серверу и рассказывает обо всём ожидании, а прежний его уже сложил
+  const back = await studio(first.dir).enter(room, "", true, { mark });
+  await wait();
+  expect(back.view()).toMatchObject({ on: true, mode: "clip" });
+  const was = stood();
+  await back.send({ tv: { n: back.view().n, pos: 0.1, dur: 200, gap: { all: 13, wait: 13, kept: false } } });
+  expect(stood() - was).toBeLessThan((Date.now() - born) / 1000);
+});
+
+test.concurrent("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {
+  const media = { clip: "c", at: 5, gain: 1, mute: false };
+  const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
+  const { rooms, enter } = studio(undefined, quiz);
+  const mark = "0d0d0d0d0d0d";
+  const { stood, watched, stops } = halts(mark);
+  const tv = await enter(crypto.randomUUID(), "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await tv.send({ do: { a: "go", x: "menu" } });
+  await rooms.minute();
+  const [seen, was] = [watched(), stood()];
+  const stop = async (pos: number) => {
+    await tv.send({ tv: { n: tv.view().n, pos, dur: 200, stuck: true } });
+    await tv.send({ tv: { n: tv.view().n, pos: pos + 0.2, dur: 200 } });
+  };
+  await stop(20);
+  expect(tv.view().mode).toBe("menu");
+  await tv.send({ do: { a: "tile", x: "battle" } });
+  expect(tv.view().mode).toBe("game");
+  await tv.send({ do: { a: "next" } });
+  await stop(30);
+  await rooms.minute();
+  expect([watched() - seen, stood() - was, stops()]).toEqual([0, 0, 0]);
+  // Вернулись к клипу: считаем снова, и не с меню, а с возвращения
+  const born = Date.now();
+  await tv.send({ do: { a: "go", x: "clip" } });
+  await wait(200);
+  await stop(40);
+  await rooms.minute();
+  const real = (Date.now() - born) / 1000;
+  for (const s of [stood() - was, (watched() - seen) * 60]) {
+    expect(s).toBeGreaterThan(0);
+    expect(s).toBeLessThanOrEqual(real);
+  }
 });
 
 test.concurrent("откуда смотрят: зритель и минуты на ведущий экран, остановка на свой, проба и робот никуда", async () => {

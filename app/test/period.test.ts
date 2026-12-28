@@ -115,6 +115,34 @@ describe("срок", () => {
   });
 });
 
+describe("простой", () => {
+  it("доля времени просмотра по часам и за весь срок, метки страниц складываем", () => {
+    const w = world("2026-12-24T19:30");
+    const watch = (minutes: number, stood: number, mark: string) => {
+      w.p.count(`halt:min:${mark}`, minutes);
+      if (stood) w.p.count(`halt:sec:${mark}`, stood);
+    };
+    watch(60, 0, "none");
+    w.at("2026-12-24T20:10");
+    watch(80, 240, "aaaaaaaaaaaa");
+    watch(20, 60, "none");
+    w.p.count("halt:stop:none", 3);
+    w.p.count("halt:first:aaaaaaaaaaaa");
+    w.at("2026-12-24T21:40");
+    const { machine, starts } = w.look("day");
+    expect([machine.idle, machine.stops, machine.firsts]).toEqual([5 / 160, 3, 1]);
+    const at = (hour: string) => machine.idleLine[starts.indexOf(msk(`2026-12-24T${hour}:00`))];
+    expect([at("19"), at("20"), at("21")]).toEqual([0, 0.05, null]); // в девять никто не смотрел
+    expect(w.look("week").machine.idleLine.at(-1)).toBe(5 / 160);
+  });
+  it("прежние сутки без этих счётчиков: числа нет, а не ноль", () => {
+    const w = world("2026-12-24T19:30");
+    w.p.count("minutes", 500);
+    const { idle, stops, idleLine } = w.look("day").machine;
+    expect([idle, stops, new Set(idleLine)]).toEqual([null, 0, new Set([null])]);
+  });
+});
+
 describe("прошлые сутки", () => {
   /** 23-го сервер впервые включили в 14:00, 24-го он работал весь день */
   function two() {
