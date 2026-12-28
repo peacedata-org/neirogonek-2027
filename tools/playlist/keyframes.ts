@@ -2,4 +2,8 @@
  *  Запуск из корня: bun tools/playlist/keyframes.ts ФАЙЛ [ФАЙЛ...]. Правит файл на месте, кадры и звук не меняются */
 import { fixKeyframes } from "../../app/server/keyframes.ts";
 
-for (const file of process.argv.slice(2)) console.log(`Убрал ложных: ${await fixKeyframes(file)}`, file);
+for (const file of process.argv.slice(2)) {
+  const { n } = await fixKeyframes(file);
+  console.log(n === null ? "Оглавление не разобрал, файл не тронут:" : `Убрал ложных: ${n}`, file);
+  if (n === null) process.exitCode = 1;
+}

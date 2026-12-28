@@ -110,7 +110,8 @@ async function work() {
         );
         renameSync(part, out);
       }
-      await fixKeyframes(out); // ffmpeg и при -c copy возвращает ложные опорные кадры, а essence их не видит
+      // ffmpeg и при -c copy возвращает ложные опорные кадры, а essence их не видит
+      if ((await fixKeyframes(out)).n === null) throw new Error("оглавление не разобрал");
       const [was, now] = await Promise.all([essence(file), essence(out)]);
       if (was !== now || tint(await looks(out)).length) throw new Error(`не совпало\n${was}\n${now}`);
       if (replace) {

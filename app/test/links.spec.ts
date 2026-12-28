@@ -274,9 +274,9 @@ test.concurrent("через домашний компьютер название
   // Площадка отдала 48 кГц, а приставка Яндекс ТВ играет только 44,1
   expect([await rateOf(`${fake}/clip.mp4`), await rateOf(file!)]).toEqual([48_000, 44_100]);
   // Ложные опорные кадры убраны после последней пересборки, и в готовом файле их нет
-  expect(await fixKeyframes(file!)).toBe(0);
+  expect((await fixKeyframes(file!)).n).toBe(0);
   copyFileSync(`${fake}/clip.mp4`, `${data}/raw.mp4`);
-  expect(await fixKeyframes(`${data}/raw.mp4`)).toBeGreaterThan(0);
+  expect((await fixKeyframes(`${data}/raw.mp4`)).n).toBeGreaterThan(0);
 }, 20_000);
 test.concurrent("длинный через домашний компьютер: отмена доходит и туда", async () => {
   const { steps, got, stop } = throughHome(FILM);
