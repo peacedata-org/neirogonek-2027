@@ -32,8 +32,9 @@ const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=user-gestu
 const browser = await chromium.launch({ channel: "chrome", args });
 
 /** Экран, начатый одним нажатием, и телефон рядом. Дальше к пульту телевизора никто не прикасается */
-async function screen() {
+async function screen(prepare = () => {}) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  await page.addInitScript(prepare);
   await page.addInitScript(() => {
     const heard: string[] = [];
     Object.assign(window, { heard });
@@ -80,6 +81,26 @@ async function talk() {
   await Bun.sleep(3500);
   check("после перезагрузки и одного нажатия Аркадий отвечает голосом", (await heard()) === "ok", await heard());
 }
+/** Звуки игр рисует AudioContext. Нет звукового выхода или браузер его не дал: вечер всё равно начинается */
+async function dumb() {
+  const { page, heard } = await screen(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new DOMException("No audio device", "NotSupportedError");
+      }
+    } as unknown as typeof AudioContext;
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await Bun.sleep(8000);
+  const { ident, at } = await page.evaluate(() => ({
+    ident: document.querySelector("#ident")!.classList.contains("on"),
+    at: document.querySelector<HTMLVideoElement>("#v")!.currentTime,
+  }));
+  check("звуковой системы нет: заставка ушла, клип идёт", !ident && at > 1, { ident, at });
+  check("и Аркадий здоровается", (await heard()) === "ok", await heard());
+  check("и ошибок на странице нет", !errors.length, errors);
+}
 /** Реплики короче настоящих, поэтому речь начнётся ближе к бою, минуты через полторы */
 async function midnight() {
   const { send, heard, scene } = await screen();
@@ -107,7 +128,7 @@ async function moment() {
   check("музыка и слова «Особого момента» звучат", /^ok(,ok){4,}$/.test(all), all);
 }
 try {
-  await Promise.all([talk(), midnight(), moment()]);
+  await Promise.all([talk(), midnight(), moment(), dumb()]);
 } finally {
   await browser.close();
   server.kill();

@@ -144,11 +144,15 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   /** Браузер пустит звук без нажатия? iPhone обычно нет: тогда вечер не начинаем, а оставляем кнопку */
   async function allowed() {
     const { AudioContext } = frame.contentWindow as unknown as typeof globalThis;
-    if (!AudioContext) return false;
-    const probe = new AudioContext();
+    let probe: AudioContext;
+    try {
+      probe = new AudioContext();
+    } catch {
+      return false;
+    }
     await Promise.race([probe.resume(), new Promise((ok) => setTimeout(ok, 500))]).catch(() => {});
     const ok = probe.state === "running";
-    void probe.close();
+    void probe.close().catch(() => {});
     return ok;
   }
   function begin() {

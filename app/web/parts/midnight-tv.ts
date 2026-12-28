@@ -2,7 +2,7 @@
 import { type Plan, plan, type Said, type Scene, sceneAt, STROKES, warning } from "../../server/parts/midnight-plan.ts";
 import type { Media, View } from "../../shared.ts";
 import { local } from "../zone.ts";
-import { source } from "../sound.ts";
+import { audio, source } from "../sound.ts";
 import { now } from "../time.ts";
 import { makeStore } from "./midnight-store.ts";
 import "./midnight.css";
@@ -90,7 +90,8 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   function ring(t: number) {
     if (!S || !S.midnight || !p || p.film !== null || t < S.midnight.at - 11_000 || t > p.party + 4000) return;
     if (!ctx) {
-      ctx = new AudioContext();
+      ctx = audio();
+      if (!ctx) return; // без ударов, но полночь идёт дальше
       out = ctx.createGain();
       out.connect(ctx.destination);
     }
@@ -230,7 +231,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
         line = null;
         video.playbackRate = 1;
         tv.classList.remove("talk", "open");
-        if (ctx) void ctx.close();
+        if (ctx) void ctx.close().catch(() => {});
         ctx = out = null;
       }
       if (!quiet) hooks.changed();

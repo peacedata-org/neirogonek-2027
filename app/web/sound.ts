@@ -6,10 +6,18 @@ let last = 0;
 let kept: AudioContext | null = null;
 let nap: ReturnType<typeof setTimeout> | undefined;
 export function keepSound() {
-  kept ??= new AudioContext();
-  wake(kept);
+  kept ??= audio();
+  if (kept) wake(kept);
 }
-/** Телефон бывает занят звонком и звук не даёт. Звуки игры не главное: промолчим, в следующий раз попросим снова */
+/** Телевизор бывает без звукового выхода, а телефон занят звонком. Наши звуки не главное: промолчим, в следующий раз
+ *  попросим снова */
+export function audio() {
+  try {
+    return new AudioContext();
+  } catch {
+    return null;
+  }
+}
 const wake = (ctx: AudioContext) => void ctx.resume().catch(() => {});
 /** Часть телевизоров разрешает звук каждому источнику отдельно и только сразу после нажатия на своём пульте.
  *  Заводим источники заранее, и первое же нажатие открывает их все: голос, речь в полночь, музыку «Особого момента» */
@@ -37,13 +45,14 @@ export function effect(kind: Effect, volume: number) {
 }
 export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number) {
   if (volume <= 0) return;
-  const ctx = kept ?? new AudioContext();
+  const ctx = kept ?? audio();
+  if (!ctx) return;
   // Открытая звуковая система держит около 25 МБ: слабому телевизору это дорого
   if (kept) {
     wake(kept);
     clearTimeout(nap);
     nap = setTimeout(() => void ctx.suspend().catch(() => {}), 4500);
-  } else setTimeout(() => void ctx.close(), 4500);
+  } else setTimeout(() => void ctx.close().catch(() => {}), 4500);
   const t = ctx.currentTime + 0.02;
   const out = ctx.createGain();
   out.gain.value = volume;
