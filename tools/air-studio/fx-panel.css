@@ -92,10 +92,30 @@
   height: 22px;
   color: var(--pad-ink);
 }
+.fx-section:first-of-type .fx-pads {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fx-section:first-of-type button {
+  min-height: 40px;
+  flex-direction: row;
+}
+.fx-section:first-of-type svg {
+  width: 16px;
+  height: 16px;
+}
+.fx-section:nth-of-type(2) {
+  --pad-ink: var(--teal);
+}
 .fx-pads button:hover,
+.fx-pads button[aria-pressed="true"],
 .fx-pads button:focus-visible {
   background: #32333a;
   border-color: var(--pad-ink);
+}
+.fx-pads button[aria-pressed="true"] {
+  color: var(--pad-ink);
+  background: #203534;
 }
 .fx-pads button:active {
   background: var(--pad-ink);

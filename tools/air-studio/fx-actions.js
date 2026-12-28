@@ -1,11 +1,36 @@
 import { TILES } from "/menu.js";
 
+// Состояния из program.js. «Ответ» и решение ведущего — разные события.
+const stages = {
+  G2: "round",
+  G3: "ask",
+  G4: "answer",
+  G5: "win",
+  G6: "ask",
+  G7: "ask",
+  G8: "answer",
+  G9: "end",
+  G10: "answer",
+  G11: "win",
+};
+const feedback = { U1: "#pause", U4: "#panel", U5: "#hud" };
+export function sceneCue(doc, player, scene) {
+  const game = stages[scene];
+  if (game) {
+    const tv = doc.getElementById("tv");
+    const film = tv?.classList.contains("film");
+    if (tv && !(film && game === "ask")) player.game(game, film);
+    return;
+  }
+  const status = feedback[scene] && doc.querySelector(feedback[scene]);
+  if (status?.offsetWidth && status.style.opacity !== "0") player.play("ok");
+}
+
 const cues = new Map([
-  ["label-in", "title"],
   ["tear-in", "sms"],
   ["stamp", "stamp"],
   ["ride-in", "ride"],
-  ["land", "title"],
+  ["land", "land"],
 ]);
 export function watchCues(doc, player, active) {
   let last = -Infinity;
@@ -50,6 +75,6 @@ export function remote(player, toggleSound, screen) {
     doc.getElementById("about").textContent = ok ? "✓ " + TILES[i].name : TILES[i].about;
     if (tile.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       tile.animate([{ opacity: ok ? 0.42 : 0.72 }, { opacity: 1 }], { duration: ok ? 210 : 110 });
-    player.play(ok ? "ok" : back ? "back" : "move");
+    if (ok) player.play("ok");
   });
 }

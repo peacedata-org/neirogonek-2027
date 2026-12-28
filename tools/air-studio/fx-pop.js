@@ -2,7 +2,7 @@
 // одинаковый упругий низ и короткое цифровое отражение после остановки.
 export function popEffect(name, rate = 22050) {
   const ms = (n) => Math.round((n * rate) / 1000);
-  const duration = { title: 535, sms: 355, stamp: 540, ride: 725 }[name];
+  const duration = { land: 535, sms: 355, stamp: 540, ride: 725 }[name];
   if (!duration) return new Float32Array(0);
   const out = new Float32Array(ms(duration));
   const tau = Math.PI * 2;
@@ -46,7 +46,7 @@ export function popEffect(name, rate = 22050) {
     );
   }
 
-  if (name === "title") {
+  if (name === "land") {
     // Переключение канала: короткий подхват, разворот скретча и удар
     // в момент, когда плашка пролетает точку остановки (64% от 420 мс).
     sweep(

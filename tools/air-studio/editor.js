@@ -5,7 +5,7 @@ import { playCut } from "./cuts.js";
 import { fitTrack } from "./signal.js";
 import { createPlayer } from "./fx-player.js";
 import { soundPanel } from "./fx-panel.js";
-import { watchCues, remote } from "./fx-actions.js";
+import { watchCues, remote, sceneCue } from "./fx-actions.js";
 
 function side(id) {
   if (/^(K[1-5]|M3)$/.test(id)) return "clip";
@@ -364,14 +364,7 @@ async function start() {
         watchCues(screen, player, () => current === revision && running);
       animate();
       refresh();
-      if (
-        draft.skin === "signal" &&
-        oldScene &&
-        oldScene !== "U1" &&
-        s.id === "U1" &&
-        screen.getElementById("pause")?.offsetWidth
-      )
-        player.play("pause");
+      if (draft.skin === "signal" && oldScene && oldScene !== s.id) sceneCue(screen, player, s.id);
       fit();
       $("loading").hidden = true;
       $("page").dataset.scene = s.id;

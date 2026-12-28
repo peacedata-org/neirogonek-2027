@@ -1,17 +1,32 @@
+import { chimes, gameSounds } from "./fx-chimes.js";
+
+const gameIcons = {
+  round: "M3 5h18v14H3zM8 5 5 10m10-5-3 5m10-5-3 5M3 10h18",
+  ask: "M7 8a5 5 0 1 1 7 4q-2 1-2 4m0 4h.01",
+  answer: "M2 12Q12 -3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+  win: "M12 2l3 7 7 .5-5 5 1 7-6-3.5L6 21.5l1-7-5-5L9 9Z",
+  miss: "M6 6l12 12M6 18 18 6",
+  end: "M5 22V3h14l-3 5 3 5H5",
+};
+
 const effects = [
+  ["Игры", gameSounds.map(([id, label]) => [id, label, gameIcons[id]])],
   [
-    "Кнопки",
-    [
-      ["move", "Стрелки", "M7 5l-5 7 5 7m10-14 5 7-5 7m-6-7h2"],
-      ["ok", "ОК", "M4 13l5 5L20 6"],
-      ["back", "Назад", "M9 5l-6 6 6 6M3 11h12q6 0 6 6v2"],
-      ["pause", "Пауза", "M7 5h3v14H7zM14 5h3v14h-3z"],
-    ],
+    "Очко в игре · выбери звон",
+    chimes.map(([id, label], i) => [
+      id,
+      label,
+      [
+        "M12 7c-6-3-10 2-9 7 1 10 17 10 18 0 1-5-3-10-9-7ZM12 7Q11 1 20 2Q19 7 12 7Z",
+        "M3 15 14 4q4-4 7 0 2 3-1 6L10 21q-4 3-7-1-2-3 1-5 3-2 5 1 1 3-2 3",
+        "M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3",
+      ][i],
+    ]),
   ],
   [
     "В эфире",
     [
-      ["title", "Титр", "M3 4h18v16H3zM6 13h8m-8 3.5h12"],
+      ["ok", "ОК пульта", "M4 13l5 5L20 6"],
       ["sms", "СМС", "M3 4h18v13H10l-6 4v-4H3zM7 9h10M7 13h6"],
       ["stamp", "Печать", "M7 13h3q.5-2-1-5a3.5 3.5 0 1 1 6 0q-1.5 3-1 5h3l3 4H4zM5 21h14"],
       [
@@ -104,8 +119,10 @@ export function soundPanel(player, view) {
   const slider = dialog.querySelector("#fx-volume");
   const value = dialog.querySelector("output");
   const note = dialog.querySelector("#fx-note");
+  const choices = chimes.map(([id]) => dialog.querySelector('[data-fx="' + id + '"]'));
 
   function paint(failed = false) {
+    choices.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.fx === player.choice)));
     for (const button of [sound, power]) {
       button.setAttribute("aria-pressed", String(on));
       button.title = on ? "Выключить звук эфира" : "Включить звук эфира";
@@ -151,6 +168,8 @@ export function soundPanel(player, view) {
     if (!on) toggle();
     if (!on) return;
     player.stop();
+    player.select(pad.dataset.fx);
+    paint();
     player.play(pad.dataset.fx);
   };
   paint();

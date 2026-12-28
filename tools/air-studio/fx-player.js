@@ -1,12 +1,13 @@
-import { keyEffect } from "./fx-keys.js";
+import { chimes, gameSounds, chimeEffect } from "./fx-chimes.js";
 import { cutEffect } from "./fx-cuts.js";
 import { popEffect } from "./fx-pop.js";
 
 const RATE = 22050;
 const synth = new Map([
-  ...["move", "ok", "back", "pause"].map((name) => [name, keyEffect]),
+  ...[...chimes, ...gameSounds].map(([name]) => [name, chimeEffect]),
+  ["ok", chimeEffect],
   ...["orbit", "cassette", "spark"].map((name) => [name, cutEffect]),
-  ...["title", "sms", "stamp", "ride"].map((name) => [name, popEffect]),
+  ...["land", "sms", "stamp", "ride"].map((name) => [name, popEffect]),
 ]);
 
 // Вызвать enable(true) внутри жеста. Пока звук не включали, контекста и буферов нет.
@@ -15,6 +16,8 @@ export function createPlayer() {
   const slots = new Map();
   let context, output, nap, waking;
   let volume = 0.3;
+  let choice = chimes[0][0],
+    lastGame = -Infinity;
 
   function stop() {
     for (const slot of slots.values()) slot.cancel();
@@ -88,7 +91,8 @@ export function createPlayer() {
     }
   }
 
-  function play(name, signal, offset = 0) {
+  function play(name, signal, offset = 0, quiet = false) {
+    if (name === "win") name = choice;
     const make = synth.get(name);
     if (!make || !context || !volume || document.hidden || signal?.aborted) return;
     // Одна кнопка, одна перебивка, один титр. Даже пока контекст просыпается.
@@ -109,12 +113,14 @@ export function createPlayer() {
       if (source || context.state !== "running") return;
       clearTimeout(deadline);
       if (performance.now() - requested > 70) return cancel();
-      let buffer = buffers.get(name);
+      const key = quiet ? name + ":clip" : name;
+      let buffer = buffers.get(key);
       if (!buffer) {
         const data = make(name, RATE);
+        if (quiet) for (let i = 0; i < data.length; i++) data[i] *= 0.5;
         buffer = context.createBuffer(1, data.length, RATE);
         buffer.getChannelData(0).set(data);
-        buffers.set(name, buffer);
+        buffers.set(key, buffer);
       }
       const elapsed = performance.now() - requested;
       if (elapsed > 70) return cancel();
@@ -122,8 +128,8 @@ export function createPlayer() {
       source.buffer = buffer;
       source.onended = cancel;
       source.connect(output);
-      // Совмещаем удар с кадром. Кнопки всегда звучат с первого семпла.
-      source.start(0, make === keyEffect ? 0 : offset + elapsed / 1000);
+      // У короткого звона важна атака, у перебивки — совпадение с кадром.
+      source.start(0, make === chimeEffect ? 0 : offset + elapsed / 1000);
     }
     slots.set(make, { start, cancel, playing: () => !!source });
     if (context.state !== "running") deadline = setTimeout(cancel, 70);
@@ -136,6 +142,18 @@ export function createPlayer() {
     enable,
     play,
     stop,
+    get choice() {
+      return choice;
+    },
+    select(name) {
+      if (chimes.some(([id]) => id === name)) choice = name;
+    },
+    game(name, overClip) {
+      const now = performance.now();
+      if (now - lastGame < 500 && name !== "win" && name !== "end") return;
+      lastGame = now;
+      play(name, undefined, 0, overClip);
+    },
     volume(value) {
       volume = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
       if (output) output.gain.value = volume;
