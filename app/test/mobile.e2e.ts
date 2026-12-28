@@ -960,7 +960,8 @@ async function lame(name: string, spoil: (x: Route) => unknown) {
   const page = await phone(390, 780);
   let asked = 0;
   await page.route("**/tv", (x) => (asked++ ? x.continue() : void spoil(x)));
-  await page.goto(`${base}/m`);
+  // Полной загрузки не ждём: рамка нарочно зависла
+  await page.goto(`${base}/m`, { waitUntil: "domcontentloaded" });
   const veil = page.locator("#off");
   await page.locator("#off b", { hasText: "Включаю студию" }).waitFor();
   const came = await veil.waitFor({ state: "hidden", timeout: 20_000 }).then(() => true, () => false); // prettier-ignore
