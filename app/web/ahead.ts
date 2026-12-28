@@ -20,6 +20,31 @@ let busy: { clip: string; url: string; stop: AbortController } | null = null;
 let rest = 0;
 /** Эти клипы в запас не влезли, пойдут из сети */
 const huge = new Set<string>();
+/** Сервер клип отдаёт, а в запас он не ложится. На Android запас лежит на диске, места ему отведено 6% раздела, и отпущенные
+ *  клипы освобождают его не сразу, а после сборки мусора. Каждая попытка тянет клип заново, поэтому ждём всё дольше.
+ *  Совсем не бросаем: место появится, а без запаса обрыв связи остановит вечер */
+const PAUSES = [1, 2, 5, 10];
+let slips = 0;
+/** Сколько раз подряд */
+let row = 0;
+function slip() {
+  rest = Date.now() + PAUSES[Math.min(row, PAUSES.length - 1)]! * 60_000;
+  slips++;
+  row++;
+}
+/** Что с запасом и сколько места на диске занял и может занять сайт, для журнала. Сам запас браузер в занятое не считает,
+ *  но по пределу видно, велик ли диск. Не сказал: нули. Слова всегда одни и те же, по ним журнал узнаёт ту же беду */
+export async function stocked() {
+  let size = 0;
+  kept.forEach((x) => (size += x.blob.size));
+  const mb = (bytes = 0) => Math.round(bytes / 1e6);
+  const shelf = `stock ${kept.size} clips, ${mb(size)} MB, slipped ${slips}`;
+  // На старых телевизорах и без https этого нет
+  const { storage } = navigator as { storage?: Partial<StorageManager> };
+  const asked = storage && storage.estimate ? storage.estimate().catch(() => null) : null;
+  const disk = await Promise.race([asked, new Promise<null>((ok) => setTimeout(() => ok(null), 1000))]);
+  return `${shelf}, disk ${mb(disk?.usage)} of ${mb(disk?.quota)} MB`;
+}
 
 /** Версии файлов с сервера. Клип заменили: адрес другой, и старая копия из памяти браузера не встретится с новыми словами */
 const versions: Record<string, string> = {};
@@ -141,8 +166,8 @@ export function closeStock() {
   kept.forEach((_, clip) => forget(clip));
 }
 
-/** Впрок ничего больше не качаем: клип уже здесь или в запас не влезает */
-export const enough = (clip: string) => kept.has(clip) || huge.has(clip);
+/** Впрок ничего больше не качаем: клип уже здесь, в запас не влезает или не ложится раз за разом */
+export const enough = (clip: string) => kept.has(clip) || huge.has(clip) || row > 1;
 
 /** Убирает лишнее и, если `calm`, докачивает недостающее, по одному клипу за раз. */
 export function stock(playing: string[], next: Song[], calm: boolean) {
@@ -162,6 +187,8 @@ async function fetchClip(song: Song, playing: string[]) {
   // Провайдер бывает заморозит связь с зеркалом посреди клипа, и ошибки не будет никогда. Срок с запасом: тянет хотя бы
   // 1 Мбит/с, успеет. Главному серверу срока нет, другого места взять клип тоже нет
   let late = false;
+  /** Клип пошёл: сорвётся теперь, и дело может быть не в связи */
+  let came = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const until = (ms: number) => {
     clearTimeout(timer);
@@ -175,6 +202,7 @@ async function fetchClip(song: Song, playing: string[]) {
     until(10_000);
     const r = await fetch(url, { signal: stop.signal });
     if (!r.ok) throw new Error(String(r.status));
+    came = true;
     let size = Number(r.headers.get("content-length"));
     until(10_000 + (size || ROOM) / 125);
     kept.forEach((x, k) => playing.includes(k) || (size += x.blob.size));
@@ -189,6 +217,7 @@ async function fetchClip(song: Song, playing: string[]) {
       () => null,
     );
     const blob = await r.blob();
+    row = 0;
     clearTimeout(timer);
     let alone = false;
     timer = setTimeout(() => {
@@ -200,8 +229,14 @@ async function fetchClip(song: Song, playing: string[]) {
   } catch {
     rest = Date.now() + 5000; // сеть пропала или очередь сменилась
     if (stop.signal.aborted && !late) rest = 0;
-    // Главный сервер отвечает, значит дело не в связи: берём у него, и сразу
-    else if (foreign(url) && (await reach(clip)) && leave(url)) rest = 0;
+    else {
+      stop.abort(); // клип больше не нужен, а качаться он мог и дальше
+      // Главный сервер отвечает, значит дело не в связи. Качали с зеркала: берём у него, и сразу. Обрыв связи срывом не считаем
+      const answer = foreign(url) || came ? await reach(clip) : 0;
+      if (foreign(url)) {
+        if (answer && leave(url)) rest = 0;
+      } else if (answer === 200 || answer === 206) slip();
+    }
   } finally {
     clearTimeout(timer);
     busy = null;

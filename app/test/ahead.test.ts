@@ -217,3 +217,83 @@ test("слова дошли: они в запасе вместе с клипом
   await pass();
   expect(page.ready("a")).toMatchObject({ lines });
 });
+
+/** Телевизору негде держать клип: он приезжает, а blob() срывается */
+const crammed = () =>
+  Object.assign(new Response(null), { blob: () => Promise.reject(new TypeError("Failed to fetch")) });
+/** Столько секунд страница, как в эфире, раз в секунду просит запас */
+async function evening(seconds: number, next = [song("a"), song("b")]) {
+  for (let i = 0; i < seconds; i++) {
+    page.stock(["x"], next, true);
+    await pass(1000);
+  }
+}
+/** full: сколько раз взяли клип целиком. Два байта для проверки связи страница просит по тому же адресу */
+function fetches(whole: (n: number) => Response, probe: () => Response | Promise<Response>) {
+  const it = { full: 0 };
+  answer = (_, two) => (two ? probe() : whole(++it.full));
+  return it;
+}
+const alive = () => new Response("ок", { status: 206 });
+const shelf = async () => {
+  const said = page.stocked();
+  await pass(1000);
+  return said;
+};
+test("клип не ложится в запас, а сервер на связи: ждём всё дольше, но совсем не бросаем", async () => {
+  const it = fetches(crammed, alive);
+  const seen = [];
+  for (const minutes of [1, 2, 5, 10, 10]) {
+    await evening(10);
+    seen.push(it.full);
+    await evening(minutes * 60 - 20);
+    seen.push(it.full);
+    await evening(10);
+  }
+  expect(seen).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  expect(await shelf()).toBe("stock 0 clips, 0 MB, slipped 5, disk 0 of 0 MB");
+});
+test("новая версия страницы запаса не ждёт, если он срывается раз за разом", async () => {
+  fetches(crammed, alive);
+  await evening(1);
+  expect(page.enough("a")).toBe(false);
+  await evening(61);
+  expect(page.enough("a")).toBe(true);
+});
+test("место нашлось: клип лёг, счёт сброшен, следующий срыв снова ждёт минуту", async () => {
+  const it = fetches((n) => (n === 3 ? new Response("клип") : crammed()), alive);
+  await evening(190);
+  expect([it.full, !!page.ready("a"), page.enough("b")]).toEqual([4, true, false]);
+  await evening(40);
+  expect(it.full).toBe(4);
+  await evening(20);
+  expect(it.full).toBe(5);
+});
+test("связь оборвалась посреди клипа: это не срыв, пробуем каждые пять секунд, готовый запас на месте", async () => {
+  answer = () => new Response("клип");
+  await evening(1, [song("a")]);
+  const it = fetches(crammed, () => Promise.reject(new Error("нет связи")));
+  await evening(60);
+  expect(it.full).toBeGreaterThan(8);
+  expect(!!page.ready("a")).toBe(true);
+  expect(await shelf()).toBe("stock 1 clips, 0 MB, slipped 0, disk 0 of 0 MB");
+  answer = () => new Response("клип");
+  await evening(7);
+  expect(page.ready("b")).toBeDefined();
+});
+test("место на диске: браузер сказал, не умеет, отказал или молчит", async () => {
+  const said = [];
+  for (const estimate of [
+    async () => ({ usage: 12_400_000, quota: 2_640_000_000 }),
+    undefined,
+    () => Promise.reject(new Error("нельзя")),
+    () => new Promise(() => {}),
+  ]) {
+    vi.stubGlobal("navigator", { storage: { estimate } });
+    said.push((await shelf()).split("slipped 0, ")[1]);
+  }
+  vi.stubGlobal("navigator", {});
+  said.push((await shelf()).split("slipped 0, ")[1]);
+  const none = "disk 0 of 0 MB";
+  expect(said).toEqual(["disk 12 of 2640 MB", none, none, none, none]);
+});

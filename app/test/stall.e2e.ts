@@ -37,7 +37,8 @@ type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
  *  only: идёт только первый, в запас ничего не скачать */
 type Net = "good" | "lost" | "junk" | "first" | "only";
-async function visit(browser: Browser, path: string, userAgent: string, start: Net, phone = false) {
+/** full: клип приезжает целиком, а сложить его в запас браузеру негде, и blob() срывается */
+async function visit(browser: Browser, path: string, userAgent: string, start: Net, phone = false, full = false) {
   const more = phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } : {};
   const c = await browser.newContext({ userAgent, viewport: { width: 1280, height: 720 }, ...more });
   // Проверка притворяется гостем, иначе её не считают
@@ -45,7 +46,19 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     Object.defineProperty(navigator, "webdriver", { get: () => false });
     localStorage.setItem("taught", "1");
   });
-  const it = { net: start, asked: [] as string[], fails: [] as { clip?: string; sec?: number }[], reached: false };
+  if (full)
+    await c.addInitScript(() => {
+      Response.prototype.blob = async function () {
+        await this.arrayBuffer();
+        throw new TypeError("Failed to fetch");
+      };
+    });
+  const it = {
+    net: start,
+    asked: [] as string[],
+    fails: [] as { clip?: string; sec?: number; fail?: string }[],
+    reached: false,
+  };
   await c.route(/\/clip\/[\w-]{11}/, async (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.request().url())![1]!;
     if (!it.asked.includes(id)) it.asked.push(id);
@@ -210,8 +223,33 @@ async function switched() {
   await x.c.close();
 }
 
+/** Слабый телевизор: клип приехал, а держать его негде. Раньше страница качала его снова и снова каждые семь секунд */
+async function crammed() {
+  const x = await visit(chrome, "/tv", TV, "good", false, true);
+  const whole: string[] = [];
+  x.page.on("request", (r) => {
+    const id = /clip\/([\w-]{11})/.exec(r.url())?.[1];
+    if (id && r.resourceType() === "fetch" && !r.headers().range) whole.push(id);
+  });
+  await x.page.keyboard.press("Enter");
+  check("запас срывается, а эфир идёт", await soon(x.plays, 25_000));
+  check("клип в запас пробуем", await soon(() => whole.length > 0, 15_000));
+  await Bun.sleep(17_000); // без растущей паузы вышло бы четыре раза
+  check("сорвался: сразу заново не качаем", whole.length === 1, whole);
+  x.it.net = "junk";
+  await cut(x.page);
+  await soon(() => x.it.fails.length > 0);
+  const said = x.it.fails[0]?.fail ?? "";
+  check(
+    "в причине видно, что с запасом",
+    /, server 206, stock 0 clips, 0 MB, slipped 1, disk \d+ of [1-9]\d* MB, first /.test(said),
+    said,
+  );
+  await x.c.close();
+}
+
 try {
-  await Promise.all([untouched(), telly(), keys(), single(), switched()]);
+  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed()]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];

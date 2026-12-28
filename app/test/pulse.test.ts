@@ -615,10 +615,10 @@ describe("вести со страниц", () => {
     });
     it("браузер не пустил видео: одна тихая запись на все песни, а испорченный файл и чужой ответ сервера остаются бедой", () => {
       const why = "SOURCE, address, net 3, ready 0 (MEDIA_ELEMENT_ERROR: Format error)";
-      const shut = `${why}, server 206, first ${why}`;
+      const shut = `${why}, server 206, stock 2 clips, 34 MB, slipped 0, disk 1 of 2640 MB, first ${why}`;
       const list = news(() => {
         for (const s of [one, two]) say({ clip: s.clip, sec: 0, fail: shut }, PC);
-        say({ fail: `opener, ${why}, server 206` }, PC);
+        say({ fail: `opener, ${why}, server 206, stock 0 clips, 0 MB, slipped 1, disk 0 of 0 MB` }, PC);
       });
       expect(list.map((x) => [x.level, x.source, x.n])).toEqual([["info", "Браузер зрителя", 3]]);
       const ours = [
