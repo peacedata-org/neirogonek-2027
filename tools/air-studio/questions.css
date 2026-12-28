@@ -1,9 +1,13 @@
-/* Вопросы от своих: одна дополнительная строка после девяти пронумерованных каналов. */
+/* Вопросы от своих — отдельная строка после всех каналов прокручиваемого меню. */
 #menu #tiles {
-  grid-template-rows: repeat(3, minmax(0, 1fr)) 3.9rem;
+  grid-auto-rows: auto;
+}
+#menu .tile {
+  height: 15rem;
 }
 .own-line {
   grid-column: 1 / -1;
+  height: 3.9rem;
   background: #37373f;
   display: flex;
   align-items: center;

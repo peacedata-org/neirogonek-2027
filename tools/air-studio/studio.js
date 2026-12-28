@@ -109,7 +109,7 @@ export function studio(doc, id, device) {
           ? "Нажмите «Окей», и начнём"
           : "Наведите камеру или откройте на телефоне neirogonek.\u200bdorblustudio.ru\u200b/remote",
       );
-      layer("На весь экран", "#big").lastChild.textContent = "На весь экран";
+      layer("Начать вечер", "#big");
       if (ready) layer("Показать QR-код", "#again", "Показать QR-код");
       else layer("Как это работает", "#first");
     }
@@ -244,6 +244,7 @@ export function studio(doc, id, device) {
       tile.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice">${menu.CHANNELS[i].art}</svg>
         <i>${i + 1}</i><b></b><u></u>`;
       tile.querySelector("b").textContent = name;
+      if (name.length > 18) tile.querySelector("b").classList.add("long");
       tile.querySelector("u").style.animationDelay = "-0.32s";
       tiles.append(tile);
       layer(`${i + 1}. ${name}`, tile);

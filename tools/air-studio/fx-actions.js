@@ -130,10 +130,11 @@ export function remote(player, toggleSound, screen) {
     // У строки «Вопросы от своих» вся ширина сетки. Выходим из неё в средний столбец.
     const row = tiles.length - 1;
     if (delta === 3 && current >= row - 3) i = current === row ? 1 : row;
-    if (delta === -3 && (current === row || current < 3)) i = current === row ? row - 2 : row;
+    if (delta === -3 && (current === row || current < 3)) i = current === row ? row - 1 - ((row - 2) % 3) : row;
     tiles[current].classList.remove("on");
     const tile = tiles[i];
     tile.classList.add("on");
+    tile.scrollIntoView({ block: "nearest" });
     grid.classList.toggle("browsing", !!delta);
     doc.getElementById("about").textContent =
       ok && i !== row ? "✓ " + tile.querySelector("b").textContent : tile.dataset.about;

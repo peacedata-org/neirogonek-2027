@@ -1,5 +1,5 @@
 // Для каждого макета редактор открывает чистый /frame/remote с разметкой p.html без скриптов.
-import { CHANNELS, TILES, TOWER } from "/menu.js";
+import { CHANNELS, MOOD_ICONS, TILES, TOWER } from "/menu.js";
 import { dishes, filmReply, ownTotal, pictureAnswer } from "./program.js";
 
 const play = "M7 4v16l13-8z";
@@ -66,7 +66,7 @@ export function phone(doc, id, docked = false) {
       P8: "learn",
       P9: "home",
     }[id] || "screen";
-  const tab = { texting: "screen", host: "home", learn: "more" }[page] || page;
+  const tab = { texting: "screen", host: "home", learn: "more", guests: collecting ? "home" : "more" }[page] || page;
   const paused = id === "U1" || id === "M6";
   const game = /^[GR]/.test(id) || id === "M4" || id === "M5";
   const off = $("#off");
@@ -268,7 +268,7 @@ export function phone(doc, id, docked = false) {
       R4: ["Агент 1", "Миссия выполнена"],
       R5: ["Премия", "Награды нашли каждого"],
       R6: ["Телефон теперь пульт", "Наведите камеру на код. Нажмите на круг, чтобы поставить эфир на паузу."],
-      R7: ["Агентов пока нет", "Откройте на телефоне вкладку «Гости», впишите всех и раздайте задания."],
+      R7: ["Агентов пока нет", "На телефоне откройте «Ещё» → «Гости», впишите всех и раздайте задания."],
       R8: ["Рассмешите соседа, не рассказывая анекдот", "Чья это работа?"],
       R9: ["В номинации", "«Высокопревосходительство новогоднего стола»"],
     };
@@ -290,7 +290,7 @@ export function phone(doc, id, docked = false) {
         G11: ["Слово ведущему", filmReply],
       }[id] || ["Песня языком чиновника", "Мужчина и женщина в ходе долгого спора установили полную несовместимость."];
     const hint = story
-      ? "Кадр 2 из 7"
+      ? id === "R6" ? "Кадр 1 из 6" : "Кадр 2 из 7"
       : rules
         ? "Аркадий объясняет правила"
         : end
@@ -319,7 +319,8 @@ export function phone(doc, id, docked = false) {
       }
     }
     put("#open", rules ? "Мы готовы" : story || react ? "Дальше" : "Показать ответ");
-    put("#stop", story ? "Закончить передачу" : end ? "Дальше, к песне" : "Закончить игру");
+    const finish = story ? "Закончить передачу" : end ? "Дальше, к песне" : "Закончить игру";
+    put("#stop", id === "R6" ? "Вернуться в меню" : finish);
     if (!wide) {
       layer("Подсказка к ходу", "#ptext");
       layer("Карточка под кадром", card);
@@ -391,7 +392,11 @@ export function phone(doc, id, docked = false) {
   function music() {
     const route = id === "P2";
     const queue = id === "P4";
-    put("#moved small", "Слова вовремя?");
+    const finding = id === "P5";
+    const up = route || queue;
+    const list = $("#list");
+    list.className = up ? "up" : finding ? "found" : "all";
+    $("#tip").hidden = true;
     if (route) {
       const way = $("#way");
       const at = way.getTotalLength() * 0.325;
@@ -402,7 +407,11 @@ export function phone(doc, id, docked = false) {
       put("#where", songs[0][0]);
       put("#song", songs[0][1] + ". Мчим с песней");
       $("#tune").hidden = false;
-      put("#tune small", "Понемногу всего");
+      put("#tune small", "Подбираем сами: всего понемногу");
+      $("#tune .pics").innerHTML = MOOD_ICONS.join("");
+      $("#words").open = true;
+      put("#words summary small", "включены");
+      put("#moved p", "Вовремя?");
       layer("Путь саней", "#trip");
       layer("Сани", "#sled");
       layer("Осталось времени", "#eta");
@@ -411,55 +420,61 @@ export function phone(doc, id, docked = false) {
       layer("Перемотка", "#seek");
       layer("Водитель", ".drv .who");
       buttons("#hush, .acts button");
-      layer("Поиск и ссылка", ".look");
       layer("Настроение", "#tune");
-      layer("Реплики Аркадия", "#talks");
+      layer("Слова песен", "#words summary");
       layer("Караоке", '#music [data-a="kar"]');
+      layer("Синхронизация слов", "#moved");
     } else {
-      for (const node of all("#trip, .sheet, .look, #talks, #music [data-a=kar]")) node.remove();
-      if (id !== "P5") $("#moved").remove();
+      for (const node of all("#trip, .sheet, #words")) node.remove();
     }
-    layer("Синхронизация слов", "#moved");
-    const search = !route && !queue;
-    for (const b of all("#lists button"))
-      b.setAttribute("aria-selected", String(b.dataset.l === (search ? "all" : "up")));
-    $("#find").hidden = !search;
-    $("#mix").hidden = search;
-    if (id === "P5") {
+    layer("Поиск и ссылка", "#finder");
+    if (id === "P3") {
+      const sift = $("#sift");
+      sift.hidden = false;
+      sift.innerHTML = ["Новогоднее", "Танцы"]
+        .map((label, i) => `<button aria-pressed="false">${MOOD_ICONS[i]}<span>${label}</span></button>`)
+        .join("");
+      layer("Фильтр по настроению", sift);
+    }
+    if (finding) {
       $("#find").value = "снег";
-      $("#find").style.outline = "2px solid var(--blue)";
-      doc.body.classList.add("called");
+      $("#clear").hidden = false;
+      doc.body.classList.add("finding", "called");
+      buttons("#out, #clear");
       $(".dock [data-t=screen]").classList.add("airing");
       doc.body.append(make("call", "<span>Началась Музыкальная битва</span><b>К кнопкам</b>", "button"));
       layer("Приглашение в игру", "#call");
+    } else {
+      for (const b of all("#lists button"))
+        b.setAttribute("aria-selected", String(b.dataset.l === (up ? "up" : "all")));
+      layer("Три списка", "#lists");
     }
-    put(
-      "#tip",
-      search ? "Нажмите на песню, чтобы поставить в очередь" : "Смахните песню вбок, чтобы отправить в конец очереди",
-    );
-    layer("Три списка", "#lists");
-    layer("Поиск", "#find");
-    layer("Перемешать", "#mix");
-    layer("Своя ссылка", "#link");
-    layer("Подсказка к списку", "#tip");
     for (const [j, [title, artist]] of songs.entries()) {
-      if (id === "P5" && !title.toLowerCase().includes("снег")) continue;
-      const on = !j && !search;
+      if (finding && !title.toLowerCase().includes("снег")) continue;
+      const on = !j;
+      // Как на пульте, кнопка появляется в заголовке после текущей песни.
+      if (up && j === 1) {
+        const head = doc.createElement("div");
+        head.className = "head";
+        head.innerHTML = '<h3>Дальше сами</h3><button id="mix">Перемешать</button>';
+        list.append(head);
+        layer("Перемешать", "#mix");
+      }
       const row = make(
         "track-" + j,
-        "<button><b>" +
+        "<button><span><b>" +
           title +
-          "</b><small>" +
+          "</b></span><small>" +
           (on ? "Сейчас играет" : artist) +
           '</small></button><button class="heart" aria-pressed="' +
           (j === 1) +
           '">' +
           icon("M12 20.5C5 15.5 3 12 3 8.7A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 9 1.9c0 3.3-2 6.8-9 11.8z") +
           "</button>" +
-          (on ? "" : "<button>" + icon("M8 5v14l11-7z") + "</button>"),
+          (on ? "" : '<button class="side" aria-label="Заказать">' + icon("M12 5v14M5 12h14") + "</button>"),
       );
       row.className = on ? "row on" : "row";
-      $("#list").append(row);
+      list.append(row);
       layer(title, row);
       if (queue && j === 2) {
         row.classList.add("far");
@@ -467,14 +482,15 @@ export function phone(doc, id, docked = false) {
       }
       if (j === 1) {
         layer("Сердечко", row.querySelector(".heart"));
-        layer("Включить сейчас", row.lastChild);
+        layer("Заказать", row.lastChild);
       }
     }
     if (queue) {
-      $("#undo").hidden = false;
-      put("#undo span", "«Вьюга» в конце очереди");
-      layer("Отмена свайпа", "#undo");
-      layer("Вернуть", "#undo button");
+      $("#strip").hidden = false;
+      put("#strip span", "«Вьюга» теперь в конце очереди");
+      put("#strip button", "Вернуть");
+      layer("Отмена свайпа", "#strip");
+      layer("Вернуть", "#strip button");
     }
   }
 
@@ -589,7 +605,7 @@ export function phone(doc, id, docked = false) {
       layer("Отправить", "#sms button");
       layer("Сообщения на экране", "#texting .sms-on");
     }
-    if (!wide) {
+    if (!wide && id !== "P5") {
       layer("Панель вкладок", ".dock");
       for (const button of all(".dock button")) layer("Вкладка «" + button.textContent.trim() + "»", button);
     }

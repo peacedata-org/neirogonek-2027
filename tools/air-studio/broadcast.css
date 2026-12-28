@@ -274,7 +274,7 @@
   color: var(--lime);
 }
 #tv #kar .next {
-  color: var(--paper);
+  color: #a6a6af;
   opacity: 1;
 }
 #tv #count {

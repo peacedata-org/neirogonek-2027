@@ -228,7 +228,7 @@
 }
 #board #hello {
   gap: 3.5rem;
-  padding-left: 9rem;
+  padding-left: 6.5rem;
 }
 #board #hello.ready {
   gap: 0;
@@ -455,25 +455,42 @@ html:not([data-shot="A3"]) body:not(.solo) #tv.idle .entry-row {
   vertical-align: 0.2rem;
 }
 #tiles .tile {
-  border-radius: 0.1rem;
+  --caption: 3rem;
+  border-radius: 0;
+  background: var(--ink);
+}
+/* Край картинки уходит под плашку, в том числе при дробном масштабе ТВ. */
+#tiles .tile > svg {
+  height: calc(100% - var(--caption) + 0.12rem);
 }
 #tiles .tile b {
-  font: 750 1.8rem/1.05 var(--type);
-  padding: 0.42rem 0.65rem 0.5rem;
+  font: 800 1.75rem/var(--caption) var(--type);
+  letter-spacing: -0.042em;
+  white-space: nowrap;
+  text-align: center;
+  height: var(--caption);
+  padding: 0 0.4rem;
   background: #27272f;
   color: var(--paper);
 }
+#tiles .tile b.long {
+  font-size: 1.53rem;
+}
 #tiles .tile i {
-  font: 900 1.55rem/2rem var(--type);
+  font: 900 1.36rem/1.75rem var(--type);
+  min-width: 2.05rem;
+  top: 0.34rem;
+  right: 0.34rem;
   color: var(--aqua);
   background: var(--ink);
   border-radius: 0;
 }
 #tiles .tile.on {
-  transform: rotate(-2deg) scale(1.035);
+  transform: none;
+  background: var(--lime);
   box-shadow:
-    0 0 0 0.4rem var(--lime),
-    0.72rem 0.76rem 0 var(--pink);
+    0 0 0 0.3rem var(--lime),
+    0.54rem 0.54rem 0 var(--pink);
 }
 #tiles .tile.on i,
 #tiles .tile.on b {

@@ -3,6 +3,7 @@ import { resolve, join } from "node:path";
 import { networkInterfaces } from "node:os";
 import { transformWithOxc } from "../../app/node_modules/vite-plus";
 import { CHANNELS } from "../../app/web/channels.ts";
+import { moodArt } from "../../app/web/moods.ts";
 import { TOWER } from "../../app/web/parts/tower.ts";
 import { TILES, PANEL } from "../../app/tiles.ts";
 import qrcode from "../../app/node_modules/qrcode-generator";
@@ -65,8 +66,10 @@ const ip = Object.values(networkInterfaces())
   .flat()
   .find((x) => x?.family === "IPv4" && /^192\.168\./.test(x.address))?.address;
 const STANDBY = await Bun.file(join(web, "standby.svg")).text();
+const MOOD_ICONS = ["настр:новогоднее", "настр:танцы"].map(moodArt);
 const menu =
-  "export const {CHANNELS,TILES,PANEL,TOWER,STANDBY}=" + JSON.stringify({ CHANNELS, TILES, PANEL, TOWER, STANDBY });
+  "export const {CHANNELS,TILES,PANEL,TOWER,STANDBY,MOOD_ICONS}=" +
+  JSON.stringify({ CHANNELS, TILES, PANEL, TOWER, STANDBY, MOOD_ICONS });
 const raw = (s: string) => Bun.file(join(web, s)).text();
 const optional = async (name: string) => (existsSync(join(cache, name)) ? Bun.file(join(cache, name)).text() : "");
 async function frame(remote: boolean, solo: boolean) {

@@ -49,7 +49,22 @@
 #menu {
   box-shadow: -0.55rem 0.6rem var(--pink);
 }
-#tiles .tile:not(.on) b,
+#tiles .tile b {
+  font-weight: 850;
+}
+#tiles .tile:not(.on) b {
+  background: #202028;
+}
+#tiles .tile.on b::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.46rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: var(--lime);
+  transform: translateX(-50%) rotate(45deg);
+}
 #extra button:not(.on) {
   background: var(--violet);
 }
