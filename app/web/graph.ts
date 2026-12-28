@@ -363,15 +363,16 @@ export class Graph {
     if (!plot || !chart) return;
     this.held = i !== null;
     this.over = i === null ? null : plot.starts[i]!;
-    const main = this.lines[0]?.main ?? this.bars[0]?.main;
-    if (i === null) chart.clearCrosshairPosition();
-    else {
+    if (this.free && i !== null) {
       const seen = chart.timeScale().getVisibleLogicalRange();
       const off = !seen ? 0 : i < seen.from ? i - seen.from : i > seen.to ? i - seen.to : 0;
-      if (this.free && seen && off)
-        chart.timeScale().setVisibleLogicalRange({ from: seen.from + off, to: seen.to + off });
-      if (main) chart.setCrosshairPosition(0, stamp(plot.starts[i]!), main as Any);
+      if (seen && off) chart.timeScale().setVisibleLogicalRange({ from: seen.from + off, to: seen.to + off });
     }
+    // Черту библиотека ставит от первого видимого числа. Нет ни одного: падает с «Value is null», поэтому обходимся без черты
+    const drawn = [...this.lines.flatMap((x) => [x.main, x.hope]), ...this.bars.map((x) => x.main as unknown as Any)];
+    const main = i === null ? undefined : drawn.find((x) => x.priceToCoordinate(0) !== null);
+    if (main) chart.setCrosshairPosition(0, stamp(plot.starts[i!]!), main);
+    else chart.clearCrosshairPosition();
     this.say();
   }
 

@@ -2503,7 +2503,29 @@ async function days() {
         pan.view.from < twenty.view.from && close.starts.length < pan.starts.length,
       );
     }
+    if (width === 390 && scheme === "light") await blank(phone);
     await phone.context().close();
+  };
+  /** Песен за срок не было, на графике пауз ни одного числа. Палец и стрелки его не роняют (29 декабря: «Value is null») */
+  const blank = async (phone: Page) => {
+    const errors: string[] = [];
+    phone.on("pageerror", (e) => errors.push(e.message));
+    await phone.route(/\/admin\/gaps(\/tape)?\?/, async (r) => {
+      const d = (await (await r.fetch()).json()) as { usual: unknown[]; worst: unknown[] };
+      await r.fulfill({ json: { ...d, usual: d.usual.map(() => null), worst: d.worst.map(() => null) } });
+    });
+    await phone.locator("#gaps-range").getByRole("button", { name: "24ч", exact: true }).tap();
+    await phone.locator("#gaps-plot .blank").waitFor();
+    await phone.touchscreen.tap(...(await column(phone, 12, 24, "#gaps-plot")));
+    const time = phone.locator("#gaps-plot .readout time");
+    const last = await time.innerText();
+    await phone.locator("#gaps-plot .plot").focus();
+    for (let i = 0; i < 3; i++) await phone.keyboard.press("ArrowLeft");
+    const chosen = await time.innerText();
+    check(
+      `пустой график под пальцем и стрелками: с «${last}» на «${chosen}» ${errors.join("; ")}`,
+      !errors.length && chosen !== last,
+    );
   };
   // Телефоны, обе темы
   const other = async (width: number, scheme: "light" | "dark") => {
