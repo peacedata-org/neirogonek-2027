@@ -293,12 +293,23 @@ body:not(.solo) #tv #now.show ~ #count {
   text-shadow: none;
 }
 #tv #kar div {
-  background: var(--ink);
   color: var(--paper);
   width: max-content;
   max-width: 100%;
   padding: 0.03em 0.43em 0.12em;
   margin: auto;
+}
+/* Наклоняем только плашки. Текст и замеры высоты строк остаются прежними. */
+#tv #kar div::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--ink);
+  transform: skew(-5deg, -0.38deg);
 }
 #tv #kar .cur {
   color: var(--lime);
@@ -309,6 +320,10 @@ body:not(.solo) #tv #now.show ~ #count {
 #tv #kar .next {
   color: #a6a6af;
   opacity: 1;
+  transform: translateY(calc(var(--y, 0px) + 0.9rem)) scale(0.68);
+}
+#tv #kar .next::before {
+  transform: skew(5deg, 0.45deg);
 }
 #tv #count {
   color: var(--lime);
