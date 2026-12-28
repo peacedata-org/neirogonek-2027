@@ -2,6 +2,7 @@
 """Сторож: раз в минуту смотрит на сайт с домашнего компьютера и пишет хозяину на почту, если он сломался.
 
 Письмо приходит после двух неудач подряд и ещё одно, когда всё наладилось. Обычная выкладка в две неудачи не укладывается.
+Отдельное письмо, когда занято много комнат: пора думать о втором сервере.
 Настройки в data/.env, образец в .env.example. Запускает его deploy/timer.sh.
 --test: прислать пробное письмо.
 """
@@ -26,6 +27,9 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 # Столько проверок подряд, прежде чем поверить поломке или починке
 SURE = 2
 DOWN = "Сайт не открывается"
+# Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
+CROWD, CALM = 150, 100
+CROWDED = "Много гостей"
 
 
 def settings():
@@ -53,28 +57,31 @@ def online():
 
 
 def look(key):
-    """Что сломано: {название: что делать}, и что ещё не в порядке. None: сказать нельзя, дома нет интернета."""
+    """Что сломано: {название: что делать}, что ещё не в порядке и сколько комнат занято: (занято, всего) или None, если не узнать.
+    Вместо всего None: сказать нельзя, дома нет интернета."""
     try:
         ask(f"{SITE}/tv").close()
     except (OSError, ValueError) as e:
         if not online():
             return None
-        return {DOWN: f"Причина: {e}. Проверьте сервер: docker compose ps и docker compose logs app"}, ()
+        return {DOWN: f"Причина: {e}. Проверьте сервер: docker compose ps и docker compose logs app"}, (), None
     if not key:
-        return {}, ()
+        return {}, (), None
     try:
         with ask(f"{SITE}/admin/enter", key.encode(), {"Origin": SITE}) as r:
             cookie = r.headers["Set-Cookie"].split(";")[0]
         with ask(f"{SITE}/admin/data", headers={"Cookie": cookie}) as r:
-            signs = json.load(r)["signs"]
+            data = json.load(r)
+            signs = data["signs"]
+            rooms = data["census"]["taken"], data["limit"]
             # warn гости не замечают, ради него не будим. Но пока он есть, поломка не прошла
-            return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs]
+            return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs], rooms
     except urllib.error.HTTPError as e:
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
-        return {}, ()
+        return {}, (), None
     except (OSError, ValueError, KeyError, AttributeError) as e:
         print(f"Здоровье не узнал: {e}")
-        return {}, ()
+        return {}, (), None
 
 
 def name(what):
@@ -116,6 +123,23 @@ def step(book, found, near, now, tell):
             p["told"] = True
 
 
+def crowd(told, rooms, tell):
+    """Писали ли уже о наплыве. rooms: (занято, всего) или None"""
+    if not rooms:
+        return told
+    taken, limit = rooms
+    if taken >= CROWD and not told:
+        tell(
+            f"{CROWDED}: занято {taken} комнат из {limit}",
+            f"Занято {taken} комнат из {limit}. Когда места кончатся, новые гости увидят «Студия полна», "
+            f"а у тех, кто уже смотрит, всё продолжится.\n\n"
+            f"Будет 200 и число растёт: пора брать второй сервер под клипы. Debian 13, от 1 ядра и 2 ГБ памяти, диск от 30 ГБ, "
+            f"канал 1 Гбит/с, трафик без лимита.\n\n{SITE}/admin",
+        )
+        return True
+    return told and taken >= CALM
+
+
 def post(env, subject, text):
     m = EmailMessage()
     m["Subject"] = f"Нейрогонёк: {subject}"
@@ -143,10 +167,20 @@ def main():
         book = json.loads(BOOK.read_text())
     except (OSError, ValueError):
         book = {}
+    broken, near, rooms = found
+    tell = lambda subject, text: post(env, subject, text)
+    told = book.pop(CROWDED, False)
+    # Врозь: не ушло одно письмо, другое всё равно пробуем
     try:
-        step(book, *found, time.time(), lambda subject, text: post(env, subject, text))
+        told = crowd(told, rooms, tell)
+    except (OSError, smtplib.SMTPException) as e:
+        print(f"Письмо о гостях не ушло, повторю через минуту: {e}")
+    try:
+        step(book, broken, near, time.time(), tell)
     except (OSError, smtplib.SMTPException) as e:
         print(f"Письмо не ушло, повторю через минуту: {e}")
+    if told:
+        book[CROWDED] = True
     part = BOOK.with_suffix(".part")
     part.write_text(json.dumps(book, ensure_ascii=False))
     os.replace(part, BOOK)
