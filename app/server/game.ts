@@ -190,7 +190,8 @@ export function makeQuiz(
       // Сначала новые, а кончились: самые давние
       return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
-    if (name === "frame") return dealFrames(used, random).map((q) => (q.film ? screened(q, q.film) : q));
+    if (name === "frame")
+      return dealFrames(used, random, (film) => !!scene(film)).map((q) => (q.film ? screened(q, q.film) : q));
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
     const out: Question[] = [];

@@ -938,22 +938,25 @@ export const ECHOES = [
   [82, 87],
 ].map((pair) => pair.map((n) => frame.find((q) => q.id === `frame:${300 + n}`)!));
 
-/** Десятка вопросов: сначала те, которых здесь ещё не было. Реклама идёт парой в середине, перекличка одна на игру */
-export function dealFrames(used: string[], random: () => number): Question[] {
+/** Десятка вопросов: сначала те, которых здесь ещё не было. Реклама идёт парой в середине, перекличка одна на игру.
+ *  filmed: есть ли у рекламы ролик. Такие показываем первыми */
+export function dealFrames(used: string[], random: () => number, filmed: (film: string) => boolean): Question[] {
   const heard = new Map(used.map((id, i) => [id, i]));
   const mixed = <T>(list: T[]) =>
     list
       .map((x) => ({ x, at: random() }))
       .sort((a, b) => a.at - b.at)
       .map(({ x }) => x);
-  const echo = mixed(ECHOES.filter((pair) => !pair.some((q) => heard.has(q.id))))[0] ?? [];
+  const bare = new Set(frame.filter((q) => q.film && !filmed(q.film)));
+  const echo = mixed(ECHOES.filter((pair) => !pair.some((q) => heard.has(q.id) || bare.has(q))))[0] ?? [];
   const out = [...echo];
   for (const [genre, count] of MIX) {
     const pool = frame.filter((q) => q.genre === genre && !echo.includes(q));
     const old = pool.filter((q) => heard.has(q.id)).sort((a, b) => heard.get(a.id)! - heard.get(b.id)!);
     // Новые кончились: берём наугад из тех, что звучали давно. Самые давние подряд вернули бы целую прошлую партию
     const long = Math.max(count, Math.ceil(old.length / 2));
-    const queue = [...mixed(pool.filter((q) => !heard.has(q.id))), ...mixed(old.slice(0, long)), ...old.slice(long)];
+    const fresh = mixed(pool.filter((q) => !heard.has(q.id))).sort((a, b) => +bare.has(a) - +bare.has(b));
+    const queue = [...fresh, ...mixed(old.slice(0, long)), ...old.slice(long)];
     let need = count - echo.filter((q) => q.genre === genre).length;
     for (const q of queue) {
       if (!need) break;

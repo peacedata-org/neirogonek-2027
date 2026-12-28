@@ -97,6 +97,23 @@ describe("Что за кадром?", () => {
     expect(ids(deal(previousFrames(first))).filter((id) => first.includes(id))).toEqual([]);
   });
 
+  it("Реклама с роликом идёт первой, без ролика только потом, и ни одна не повторяется", () => {
+    const ready = ["реклама 05", "реклама 26", "реклама 36", "реклама 76"];
+    const some = makeQuiz([], new Map(), (film) => (ready.includes(film) ? "1" : null));
+    for (let round = 0; round < 100; round++) {
+      const used: string[] = [];
+      const clips: number[] = [];
+      for (let game = 0; game < 9; game++) {
+        const list = some("frame", used, Math.random);
+        const ads = list.filter((q) => q.kind === ADS);
+        expect(ads.filter((q) => used.includes(q.id))).toEqual([]);
+        clips.push(ads.filter((q) => q.open).length);
+        used.push(...ids(list));
+      }
+      expect(clips).toEqual([2, 2, 0, 0, 0, 0, 0, 0, 0]);
+    }
+  });
+
   it("После рекламы играет сам ролик: Аркадий молчит, шутит уже после него. Ролика нет: говорит сразу", () => {
     const ads = frame.filter((q) => q.kind === ADS);
     expect(new Set(ads.map((q) => q.film)).size).toBe(ads.length);
