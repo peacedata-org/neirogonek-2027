@@ -436,6 +436,26 @@ async function telly() {
     await until(async () => phone.last()!.vol === vol - 15 && (await x.look()).vol < was - 0.05, 4000),
     [vol, phone.last()!.vol, was, (await x.look()).vol],
   );
+  // Другая раскладка: знаки чужие, клавиши на тех же местах
+  const type = (key: string, code: string) =>
+    x.page.evaluate(
+      (k) => {
+        const w = (document.querySelector("iframe")?.contentWindow ?? window) as Window & typeof globalThis;
+        w.dispatchEvent(new w.KeyboardEvent("keydown", { ...k, cancelable: true }));
+      },
+      { key, code },
+    );
+  const quiet = phone.last()!.vol;
+  await type("´", "Equal");
+  check("«+» в чужой раскладке: громче", await until(() => phone.last()!.vol === quiet + 5, 4000), phone.last()!.vol);
+  await type("ß", "Minus");
+  check("«−» в чужой раскладке: тише", await until(() => phone.last()!.vol === quiet, 4000), phone.last()!.vol);
+  await type("+", "BracketRight");
+  await type("ь", "KeyM");
+  check("«ь» это M: без звука", await until(() => phone.last()!.mute, 4000));
+  check("немецкий «+» на месте «]» громкость не трогает", phone.last()!.vol === quiet, phone.last()!.vol);
+  await type("ь", "KeyM");
+  await until(() => !phone.last()!.mute);
   // Песня со словами: они появляются под клипом
   for (let i = 0; i < 20 && !phone.last()!.song.words; i++) {
     const { n } = phone.last()!;
