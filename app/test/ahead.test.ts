@@ -392,6 +392,15 @@ test("файл заменили посреди закачки: начинаем 
   expect(it.asks.slice(5)).toEqual(["3", "0", "1", "2", "3", "3", "4"]);
   expect(!!page.ready("a")).toBe(true);
 });
+test("диск полон, а у файла нет метки: целиком его качаем не чаще, чем раньше", async () => {
+  const it = clips(
+    () => 0,
+    () => "",
+  );
+  await evening(220, [song("a")]);
+  // Второй раз через 10 секунд, дальше через 30, 60 и 120. Один раз спросили кусок
+  expect(it.asks).toEqual(["весь", "0", "весь", "весь", "весь"]);
+});
 test("у файла нет метки: чем он был до обрыва, не проверить, и куски не склеиваем", async () => {
   const it = clips(torn(), () => "");
   await evening(40, [song("a")]);
@@ -424,7 +433,7 @@ test.each<[string, Parameters<typeof odd>[0]]>([
   // Кусками попробовали один раз
   expect(it.asks.filter((x) => x === "0").length).toBeLessThan(3);
   const tries = it.asks.filter((x) => x === "весь").length;
-  expect([tries > 5, tries < 10]).toEqual([true, true]);
+  expect([tries > 3, tries < 8]).toEqual([true, true]);
 });
 test("после обрыва сервер временно ответил 503: уже скачанные куски не теряем", async () => {
   const it = clips(torn());

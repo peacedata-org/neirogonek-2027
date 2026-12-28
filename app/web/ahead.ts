@@ -26,7 +26,9 @@ const PAUSES = [5, 5, 5, 30, 60, 120];
 let slips = 0;
 /** Сколько раз подряд */
 let row = 0;
-function slip() {
+function slip(url: string) {
+  // Целиком клип каждый раз едет с нуля, и быстрых попыток у него одна
+  if (solid.has(url)) row = Math.max(row, 3);
   rest = Date.now() + PAUSES[Math.min(row, PAUSES.length - 1)]! * 1000;
   slips++;
   row++;
@@ -306,7 +308,7 @@ async function fetchClip(song: Song, playing: string[]) {
       const answer = await reach(clip);
       if (foreign(url)) {
         if (answer && leave(url)) rest = 0;
-      } else if (!cut() && (answer === 200 || answer === 206)) slip();
+      } else if (!cut() && (answer === 200 || answer === 206)) slip(url);
     }
     if (cut()) rest = 0;
     stop.abort(); // клип не лёг, а качаться он мог и дальше

@@ -34,16 +34,18 @@ const env = {
 };
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 
-/** Сервер, который бросает связь посреди клипа. Ответ начат как положено, поэтому страница узнаёт об этом только в конце */
+/** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
+ *  поэтому страница узнаёт об этом только в конце */
 const TORN = 3_000_000;
-const ripped = createServer(async (req, res) => {
-  const file = Bun.file(`${REAL}/clips/${req.url!.slice(1)}.mp4`);
+const caddy = createServer(async (req, res) => {
+  const [, id, torn] = req.url!.split("/");
+  const file = Bun.file(`${REAL}/clips/${id}.mp4`);
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
   const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
   const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
   res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
-  const body = Buffer.from(await file.slice(from, Math.min(to + 1, from + TORN)).arrayBuffer());
-  if (to + 1 - from <= TORN) res.end(body);
+  const body = Buffer.from(await file.slice(from, torn ? Math.min(to + 1, from + TORN) : to + 1).arrayBuffer());
+  if (!torn || to + 1 - from <= TORN) res.end(body);
   else res.write(body, () => setTimeout(() => res.destroy(), 100));
 }).listen(PORT + 1, "127.0.0.1");
 
@@ -85,8 +87,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
         headers: { "Content-Range": "bytes 0-8/9" },
         body: "not video",
       });
-    if (it.net === "torn" && r.request().resourceType() === "fetch")
-      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/${id}` });
+    if ((it.net === "torn" || full) && r.request().resourceType() === "fetch")
+      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/${id}${it.net === "torn" ? "/torn" : ""}` });
     return r.continue();
   });
   const page = await c.newPage();
@@ -314,7 +316,7 @@ try {
 } finally {
   await Promise.all([chrome.close(), safari?.close()]);
   server.kill();
-  ripped.close();
+  caddy.close();
   rmSync(data, { recursive: true });
 }
 process.exit(failed ? 1 : 0);
