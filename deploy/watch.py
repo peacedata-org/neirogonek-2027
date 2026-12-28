@@ -3,6 +3,7 @@
 
 Письмо приходит после двух неудач подряд и ещё одно, когда всё наладилось. Обычная выкладка в две неудачи не укладывается.
 Отдельное письмо, когда занято много комнат: пора думать о втором сервере.
+Дежурного агента зовёт раньше письма, уже после первой неудачи: см. wake.
 Настройки в data/.env, образец в .env.example. Запускает его deploy/timer.sh.
 --test: прислать пробное письмо.
 """
@@ -10,7 +11,9 @@
 import json
 import os
 import re
+import shlex
 import smtplib
+import subprocess
 import sys
 import time
 import urllib.error
@@ -27,6 +30,9 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 # Столько проверок подряд, прежде чем поверить поломке или починке
 SURE = 2
 DOWN = "Сайт не открывается"
+FINE = "Наладилось"
+# Столько секунд ждём ответа другой дорогой
+ROADS = 6
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
 CROWD, CALM = 150, 100
 CROWDED = "Много гостей"
@@ -56,15 +62,66 @@ def online():
     return False
 
 
+def why(e):
+    """Причина для журнала и письма, без адресов"""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    e = getattr(e, "reason", None) or e
+    text = e if isinstance(e, str) else f"{type(e).__name__}: {e}"
+    return re.sub(r"\S*(\w\.\w|:\d|//)\S*", "…", text)
+
+
+def roads():
+    """Спрашивает сайт другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт explain"""
+    page = ["curl", "-fsS", "-m", "5", "-o", "/dev/null", f"{SITE}/tv"]
+    asks = {"server": ["ssh", "-oBatchMode=yes", "-oConnectTimeout=4", "neirogonek", shlex.join([*page, "--connect-to", "::127.0.0.1:"])]}
+    ways = urllib.request.getproxies()
+    if ways.get(SITE.split(":")[0]) or ways.get("all"):
+        asks["proxy"] = [*page, "--noproxy", ""]
+    going = {}
+    for road, ask in asks.items():
+        try:
+            going[road] = subprocess.Popen(ask, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as e:
+            print(f"Другой дорогой не спросил: {type(e).__name__}")
+    return going
+
+
+def explain(broken, going):
+    """Сайт не открылся. Открылся другой дорогой: значит, сервер жив, так и скажем"""
+    end = time.monotonic() + ROADS
+    # Прокси важнее: по нему видно, что сайт открывается снаружи
+    while DOWN in broken and time.monotonic() < end and any(p.poll() is None for p in going.values()):
+        if "proxy" in going and going["proxy"].poll() == 0:
+            break
+        time.sleep(0.1)
+    good = [road for road, p in going.items() if p.poll() == 0]
+    for p in going.values():
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    if DOWN not in broken:
+        return broken
+    if not good:
+        return {DOWN: f"{broken[DOWN]}. Другой дорогой тоже не открылся. Проверьте сервер: docker compose ps и docker compose logs app"}
+    about = (
+        "Через прокси открывается: пропала дорога от дома до сервера, сам он ни при чём"
+        if "proxy" in good
+        else "Сервер свою страницу открывает: беда в дороге до него. Проверьте с телефона без Wi-Fi, у всех ли так"
+    )
+    return {f"{DOWN} из дома, а сервер отвечает": f"{broken[DOWN]}. {about}"}
+
+
 def look(key):
     """Что сломано: {название: что делать}, что ещё не в порядке и сколько комнат занято: (занято, всего) или None, если не узнать.
     Вместо всего None: сказать нельзя, дома нет интернета."""
     try:
         ask(f"{SITE}/tv").close()
     except (OSError, ValueError) as e:
+        print(f"Сайт не открылся: {why(e)}")
         if not online():
             return None
-        return {DOWN: f"Причина: {e}. Проверьте сервер: docker compose ps и docker compose logs app"}, (), None
+        return {DOWN: f"Причина: {why(e)}"}, (), None
     if not key:
         return {}, (), None
     try:
@@ -80,13 +137,13 @@ def look(key):
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
         return {}, (), None
     except (OSError, ValueError, KeyError, AttributeError) as e:
-        print(f"Здоровье не узнал: {e}")
+        print(f"Здоровье не узнал: {why(e)}")
         return {}, (), None
 
 
 def name(what):
-    # «Обрывов: 7» и «Обрывов: 9» это одна и та же поломка
-    return re.sub(r"\d+([.,]\d+)?", "N", what)
+    # «Обрывов: 7» и «Обрывов: 9» это одна и та же поломка. И «не открывается», какой дорогой ни спроси
+    return DOWN if what.startswith(DOWN) else re.sub(r"\d+([.,]\d+)?", "N", what)
 
 
 def step(book, found, near, now, tell):
@@ -112,7 +169,7 @@ def step(book, found, near, now, tell):
                 del book[key]
             elif p["clear"] >= SURE:
                 minutes = max(1, round((p["ended"] - p["since"]) / 60))
-                tell(f"Наладилось: {p['what']}", f"Поломка длилась около {minutes} мин.\n\n{SITE}/admin")
+                tell(f"{FINE}: {p['what']}", f"Поломка длилась около {minutes} мин.\n\n{SITE}/admin")
                 del book[key]
             continue
         p.pop("ended", None)
@@ -154,6 +211,21 @@ def post(env, subject, text):
     print(f"Письмо: {subject}")
 
 
+def wake(env, *call):
+    """Запускает дежурство, не дожидаясь пятиминутки. Отдельной задачей: простой потомок погас бы вместе со сторожем.
+    "fast": мы увидели поломку в первый раз, перепроверь и звони. "letter", тема, текст: сейчас уйдёт письмо, звони сразу. Этого звонка ждём, но не дольше пяти секунд"""
+    if not env.get("DUTY_HOOK"):
+        return
+    # Сторожа запустили на пробу с другим сайтом и папкой: дежурство возьмёт их же, а не настоящие
+    same = [f"--setenv=WATCH_SITE={SITE}", f"--setenv=WATCH_DATA={DATA.resolve()}"]
+    task = ["systemd-run", "--user", "--quiet", "--collect", f"--unit=neirogonek-duty-{call[0]}-{time.time_ns()}", "--description=Нейрогонёк: быстрый звонок дежурному"]
+    limits = ["--property=RuntimeMaxSec=4min", "--property=Nice=10", *(["--wait"] if call[0] == "letter" else [])]
+    try:
+        subprocess.run([*task, *limits, *same, str(Path(__file__).resolve().with_name("duty.py")), *call], check=True, timeout=5)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Быстрый звонок дежурному не вышел: {type(e).__name__}")
+
+
 def main():
     env = settings()
     if not all(env.get(k) for k in ("MAIL_HOST", "MAIL_USER", "MAIL_PASSWORD")):
@@ -168,7 +240,18 @@ def main():
     except (OSError, ValueError):
         book = {}
     broken, near, rooms = found
-    tell = lambda subject, text: post(env, subject, text)
+    if any(name(what) not in book for what in broken):
+        wake(env, "fast")
+    if DOWN in broken:
+        broken = explain(broken, roads())
+    for what, todo in broken.items():
+        print(f"Сломано: {what}. {todo}")
+
+    def tell(subject, text):
+        if not subject.startswith(FINE):
+            wake(env, "letter", subject, text)
+        post(env, subject, text)
+
     told = book.pop(CROWDED, False)
     # Врозь: не ушло одно письмо, другое всё равно пробуем
     try:

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Пока включён этот компьютер: копия сервера домой раз в 10 минут и сторож раз в минуту, он пишет на почту о поломках.
-# Дежурство раз в пять минут: новое в журнале будит агента (deploy/duty.py)
+# Дежурство раз в пять минут: новое в журнале будит агента (deploy/duty.py). О поломке его сразу зовёт сторож
 # Включить: deploy/timer.sh, выключить: deploy/timer.sh off. Почта для сторожа в data/.env, образец в .env.example
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -44,7 +44,7 @@ END
 }
 unit $copy "копия сервера домой" "\"$root/deploy/sync.sh\" copy" 5min "*:0/10"
 unit $watch "сторож сайта" "\"$root/deploy/watch.py\"" 55s "*:*:20"
-unit $duty "дежурство по журналу" "\"$root/deploy/duty.py\"" 3min "*:2/5"
+unit $duty "дежурство по журналу" "\"$root/deploy/duty.py\"" 4min "*:2/5"
 systemctl --user daemon-reload
 systemctl --user enable --now $copy.timer
 if grep -q '^MAIL_PASSWORD=.' "$root/data/.env" 2>/dev/null; then
