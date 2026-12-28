@@ -72,6 +72,23 @@ test("клип заменили под тем же номером: чиним с
   expect(song.v).toBe(version(file));
   expect(song.gain).toBeLessThan(was.gain);
 });
+test("клип заменили посреди подготовки: громкость прежнего новому не достаётся", async () => {
+  put(second);
+  const { gain } = await load();
+  for (const moment of ["Проверяю новые клипы", "Меряю громкость"]) {
+    put(first);
+    heard = (text) => {
+      if (!text.startsWith(moment)) return;
+      heard = () => {};
+      put(second);
+    };
+    await load().finally(() => (heard = () => {}));
+    const song = await load();
+    expect(song.gain).toBe(gain);
+    expect(song.v).toBe(version(file));
+    expect(await lies(file)).toBe(0);
+  }
+});
 test("прежняя запись, просто число: проверяем один раз и запоминаем версию", async () => {
   put(first);
   writeFileSync(`${data}/keyframes.json`, JSON.stringify({ [CLIP]: 49 }));

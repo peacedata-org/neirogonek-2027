@@ -98,14 +98,44 @@ export async function loadSongs(data: string): Promise<Song[]> {
     const was = (fixed[clip] as Partial<Fixed> | null | undefined)?.v;
     return typeof was === "string" ? was === versionIfAny(path(clip)) : null;
   };
-  const todo = songs.map((s) => s.clip).filter((c) => loud[c] == null || known(c) === false);
-  if (todo.length) {
-    console.log(`Меряю громкость новых клипов: ${todo.length}`);
+  const still = (await readJson<Record<string, boolean | undefined>>(`${data}/still.json`)) ?? {};
+  const clips = songs.map((s) => s.clip);
+  const swapped = new Set(clips.filter((c) => known(c) === false));
+  const fresh = clips.filter((c) => still[c] === undefined || !known(c));
+  const todo = clips.filter((c) => loud[c] == null || swapped.has(c));
+  const each = async (list: string[], work: (clip: string) => Promise<void>) => {
+    const left = [...list];
     const worker = async () => {
-      for (let c = todo.pop(); c; c = todo.pop()) loud[c] = await loudness(path(c));
+      for (let c = left.pop(); c; c = left.pop()) await work(c);
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
+  };
+  // Перемотку чиним и версию запоминаем раньше замеров. Заменят клип посреди них, версия останется прежней,
+  // и следующий запуск измерит новый файл. Наоборот старая громкость навсегда досталась бы новому
+  if (fresh.length) console.log(`Проверяю новые клипы: ${fresh.length}`);
+  await each(fresh, async (c) => {
+    try {
+      const { n, v } = await fixKeyframes(path(c));
+      // ffmpeg и при -c copy возвращает ложные опорные кадры
+      if (n === null) console.log(`Оглавление не разобрал, перемотка осталась как есть: ${c}`);
+      else fixed[c] = { n, v };
+    } catch (e) {
+      // На сервере клипы закрыты от записи. Эфир важнее: клип играет как есть, в следующий раз попробуем снова
+      console.log(`Перемотку не починил: ${c}.`, e instanceof Error ? e.message : e);
+    }
+  });
+  if (todo.length) {
+    console.log(`Меряю громкость новых клипов: ${todo.length}`);
+    await each(todo, async (c) => void (loud[c] = await loudness(path(c))));
     writeJson(`${data}/loudness.json`, loud);
+  }
+  if (fresh.length) {
+    // Не картинка ли это вместо видео
+    await each(fresh, async (c) => {
+      if (still[c] === undefined || swapped.has(c)) still[c] = await isStill(path(c));
+    });
+    writeJson(`${data}/still.json`, still);
+    writeJson(`${data}/keyframes.json`, fixed); // последним: оборвёмся раньше, и всё узнаем заново
   }
   for (const s of songs) {
     const l = loud[s.clip];
@@ -119,28 +149,6 @@ export async function loadSongs(data: string): Promise<Song[]> {
     if (n === null) console.log("Перемотку опенинга не проверил: файл не разобрал или не смог починить");
     for (const s of songs)
       if (FIRST.includes(s.id)) s.quietStart = ((await loudness(path(s.clip), undefined, 3)) ?? 0) < -50;
-  }
-  // Новые и заменённые клипы: чиним перемотку и узнаём, не картинка ли это. ffmpeg и при -c copy возвращает ложные опорные кадры
-  const still = (await readJson<Record<string, boolean | undefined>>(`${data}/still.json`)) ?? {};
-  const fresh = songs.map((s) => s.clip).filter((c) => still[c] === undefined || !known(c));
-  const prepare = async () => {
-    for (let c = fresh.pop(); c; c = fresh.pop()) {
-      if (still[c] === undefined || known(c) === false) still[c] = await isStill(path(c));
-      try {
-        const { n, v } = await fixKeyframes(path(c));
-        if (n === null) console.log(`Оглавление не разобрал, перемотка осталась как есть: ${c}`);
-        else fixed[c] = { n, v };
-      } catch (e) {
-        // На сервере клипы закрыты от записи. Эфир важнее: клип играет как есть, в следующий раз попробуем снова
-        console.log(`Перемотку не починил: ${c}.`, e instanceof Error ? e.message : e);
-      }
-    }
-  };
-  if (fresh.length) {
-    console.log(`Проверяю новые клипы: ${fresh.length}`);
-    await Promise.all([prepare(), prepare(), prepare(), prepare()]);
-    writeJson(`${data}/still.json`, still);
-    writeJson(`${data}/keyframes.json`, fixed);
   }
   const ready = songs.filter((s) => {
     const v = versionIfAny(path(s.clip)); // после починки: она меняет файл
