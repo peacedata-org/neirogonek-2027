@@ -22,13 +22,14 @@ let rest = 0;
 const huge = new Set<string>();
 /** Сервер клип отдаёт, а в запас он не ложится. На Android запас лежит на диске, места ему отведено 6% раздела, и отпущенные
  *  клипы освобождают его не сразу, а после сборки мусора. Каждая попытка тянет клип заново, поэтому ждём всё дольше.
- *  Совсем не бросаем: место появится, а без запаса обрыв связи остановит вечер */
-const PAUSES = [1, 2, 5, 10];
+ *  Но так же выглядит и плохой Wi-Fi: клип оборвался, а сервер через миг на связи. Там запас нужнее всего, поэтому
+ *  больше двух минут не ждём. Секунды */
+const PAUSES = [5, 30, 60, 120];
 let slips = 0;
 /** Сколько раз подряд */
 let row = 0;
 function slip() {
-  rest = Date.now() + PAUSES[Math.min(row, PAUSES.length - 1)]! * 60_000;
+  rest = Date.now() + PAUSES[Math.min(row, PAUSES.length - 1)]! * 1000;
   slips++;
   row++;
 }
@@ -166,8 +167,8 @@ export function closeStock() {
   kept.forEach((_, clip) => forget(clip));
 }
 
-/** Впрок ничего больше не качаем: клип уже здесь, в запас не влезает или не ложится раз за разом */
-export const enough = (clip: string) => kept.has(clip) || huge.has(clip) || row > 1;
+/** Впрок ничего больше не качаем: клип уже здесь, в запас не влезает или не ложится раз за разом. Пара обрывов не в счёт */
+export const enough = (clip: string) => kept.has(clip) || huge.has(clip) || row >= PAUSES.length;
 
 /** Убирает лишнее и, если `calm`, докачивает недостающее, по одному клипу за раз. */
 export function stock(playing: string[], next: Song[], calm: boolean) {
@@ -227,16 +228,18 @@ async function fetchClip(song: Song, playing: string[]) {
     const lines = await words;
     if (!stop.signal.aborted || alone) keep({ clip, blob, lines });
   } catch {
-    rest = Date.now() + 5000; // сеть пропала или очередь сменилась
-    if (stop.signal.aborted && !late) rest = 0;
-    else {
-      stop.abort(); // клип больше не нужен, а качаться он мог и дальше
-      // Главный сервер отвечает, значит дело не в связи. Качали с зеркала: берём у него, и сразу. Обрыв связи срывом не считаем
-      const answer = foreign(url) || came ? await reach(clip) : 0;
+    rest = Date.now() + 5000; // сеть пропала
+    /** Очередь сменилась или страница ушла из эфира. Бывает и пока ждём ответа сервера: клип уже не нужен, и это не срыв */
+    const cut = () => stop.signal.aborted && !late;
+    if (!cut() && (foreign(url) || came)) {
+      // Главный сервер молчит: это связь. Отвечает, а качали с зеркала: берём у него, и сразу
+      const answer = await reach(clip);
       if (foreign(url)) {
         if (answer && leave(url)) rest = 0;
-      } else if (answer === 200 || answer === 206) slip();
+      } else if (!cut() && (answer === 200 || answer === 206)) slip();
     }
+    if (cut()) rest = 0;
+    stop.abort(); // клип не лёг, а качаться он мог и дальше
   } finally {
     clearTimeout(timer);
     busy = null;

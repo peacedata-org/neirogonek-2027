@@ -235,14 +235,14 @@ async function crammed() {
   check("запас срывается, а эфир идёт", await soon(x.plays, 25_000));
   check("клип в запас пробуем", await soon(() => whole.length > 0, 15_000));
   await Bun.sleep(17_000); // без растущей паузы вышло бы четыре раза
-  check("сорвался: сразу заново не качаем", whole.length === 1, whole);
+  check("раз за разом клип не качаем", whole.length === 2 && whole[0] === whole[1], whole);
   x.it.net = "junk";
   await cut(x.page);
   await soon(() => x.it.fails.length > 0);
   const said = x.it.fails[0]?.fail ?? "";
   check(
     "в причине видно, что с запасом",
-    /, server 206, stock 0 clips, 0 MB, slipped 1, disk \d+ of [1-9]\d* MB, first /.test(said),
+    /, server 206, stock 0 clips, 0 MB, slipped 2, disk \d+ of [1-9]\d* MB, first /.test(said),
     said,
   );
   await x.c.close();

@@ -228,53 +228,72 @@ async function evening(seconds: number, next = [song("a"), song("b")]) {
     await pass(1000);
   }
 }
-/** full: сколько раз взяли клип целиком. Два байта для проверки связи страница просит по тому же адресу */
+/** at: на какой секунде брали клип целиком. Два байта для проверки связи страница просит по тому же адресу */
 function fetches(whole: (n: number) => Response, probe: () => Response | Promise<Response>) {
-  const it = { full: 0 };
-  answer = (_, two) => (two ? probe() : whole(++it.full));
+  const it = { at: [] as number[] };
+  answer = (_, two) => (two ? probe() : whole(it.at.push(Date.now() / 1000)));
   return it;
 }
+/** Паузы между попытками такие. Страница смотрит раз в секунду, отсюда две лишние */
+const paused = ({ at }: { at: number[] }, want: number[]) => {
+  const gaps = at.slice(1).map((t, i) => t - at[i]!);
+  expect(gaps.map((gap, i) => (gap >= want[i]! && gap <= want[i]! + 2 ? want[i] : gap))).toEqual(want);
+};
 const alive = () => new Response("ок", { status: 206 });
 const shelf = async () => {
   const said = page.stocked();
   await pass(1000);
   return said;
 };
-test("клип не ложится в запас, а сервер на связи: ждём всё дольше, но совсем не бросаем", async () => {
+test("клип оборвался или не лёг, а сервер на связи: ждём всё дольше, но не больше двух минут", async () => {
   const it = fetches(crammed, alive);
-  const seen = [];
-  for (const minutes of [1, 2, 5, 10, 10]) {
-    await evening(10);
-    seen.push(it.full);
-    await evening(minutes * 60 - 20);
-    seen.push(it.full);
-    await evening(10);
-  }
-  expect(seen).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-  expect(await shelf()).toBe("stock 0 clips, 0 MB, slipped 5, disk 0 of 0 MB");
+  await evening(480);
+  paused(it, [5, 30, 60, 120, 120, 120]);
+  expect(await shelf()).toBe("stock 0 clips, 0 MB, slipped 7, disk 0 of 0 MB");
 });
-test("новая версия страницы запаса не ждёт, если он срывается раз за разом", async () => {
-  fetches(crammed, alive);
-  await evening(1);
-  expect(page.enough("a")).toBe(false);
-  await evening(61);
-  expect(page.enough("a")).toBe(true);
+test("после удачи счёт с нуля", async () => {
+  const it = fetches((n) => (n === 4 ? new Response("клип") : crammed()), alive);
+  await evening(145);
+  // Четвёртый раз лёг первый клип, дальше очередь второго
+  paused(it, [5, 30, 60, 0, 5, 30]);
+  expect(!!page.ready("a")).toBe(true);
 });
-test("место нашлось: клип лёг, счёт сброшен, следующий срыв снова ждёт минуту", async () => {
-  const it = fetches((n) => (n === 3 ? new Response("клип") : crammed()), alive);
-  await evening(190);
-  expect([it.full, !!page.ready("a"), page.enough("b")]).toEqual([4, true, false]);
-  await evening(40);
-  expect(it.full).toBe(4);
+test("новая версия страницы ждёт запаса после пары обрывов, но не вечно", async () => {
+  const it = fetches(crammed, alive);
+  await evening(90);
+  expect([it.at.length, page.enough("a")]).toEqual([3, false]);
   await evening(20);
-  expect(it.full).toBe(5);
+  expect([it.at.length, page.enough("a")]).toEqual([4, true]);
+});
+test("пока ждали ответа сервера, очередь сменилась: это не срыв, новый клип берём сразу", async () => {
+  let reply = (_: Response) => {};
+  const it = fetches(
+    (n) => (n === 1 ? crammed() : new Response("клип")),
+    () => new Promise((ok) => (reply = ok)),
+  );
+  await evening(1, [song("a")]);
+  page.stock(["a"], [song("b")], true);
+  reply(alive());
+  await pass();
+  await evening(1, [song("b")]);
+  expect([it.at.length, !!page.ready("b")]).toEqual([2, true]);
+  expect(await shelf()).toMatch(/slipped 0,/);
+});
+test("пока ждали ответа сервера, страница ушла из эфира: это не срыв", async () => {
+  let reply = (_: Response) => {};
+  fetches(crammed, () => new Promise((ok) => (reply = ok)));
+  await evening(1);
+  page.closeStock();
+  reply(alive());
+  await pass();
+  expect(await shelf()).toMatch(/slipped 0,/);
 });
 test("связь оборвалась посреди клипа: это не срыв, пробуем каждые пять секунд, готовый запас на месте", async () => {
   answer = () => new Response("клип");
   await evening(1, [song("a")]);
   const it = fetches(crammed, () => Promise.reject(new Error("нет связи")));
   await evening(60);
-  expect(it.full).toBeGreaterThan(8);
+  expect(it.at.length).toBeGreaterThan(8);
   expect(!!page.ready("a")).toBe(true);
   expect(await shelf()).toBe("stock 1 clips, 0 MB, slipped 0, disk 0 of 0 MB");
   answer = () => new Response("клип");
