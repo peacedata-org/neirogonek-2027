@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ADS, frame, MIX, previousFrames } from "../server/frames.ts";
+import { ADS, ECHOES, frame, MIX, previousFrames } from "../server/frames.ts";
 import { makeQuiz, opening, reaction, sceneId, speech, viewGame, type Saved } from "../server/game.ts";
 describe("Что за кадром?", () => {
   it("Аркадий представляет изображение и читает варианты без номеров", () => {
@@ -64,23 +64,13 @@ describe("Что за кадром?", () => {
     }
   });
 
-  it("Перекличка идёт по порядку: сначала маленький Кевин, потом взрослый", () => {
-    let met = 0;
-    for (let round = 0; round < 300; round++) {
+  it("Переклички идут по порядку: сначала маленький Кевин, потом взрослый. Хотя бы одна есть в каждой первой игре", () => {
+    for (let round = 0; round < 1000; round++) {
       const list = ids(quiz("frame", [], Math.random));
-      for (const [a, b] of [
-        [321, 325],
-        [332, 337],
-        [352, 355],
-        [382, 387],
-      ]) {
-        const [first, second] = [list.indexOf(`frame:${a}`), list.indexOf(`frame:${b}`)];
-        if (first < 0 || second < 0) continue;
-        met++;
-        expect(first).toBeLessThan(second);
-      }
+      const pairs = ECHOES.map((pair) => pair.map((q) => list.indexOf(q.id))).filter((pair) => !pair.includes(-1));
+      expect(pairs.length).toBeGreaterThan(0);
+      for (const [first, second] of pairs) expect(first).toBeLessThan(second!);
     }
-    expect(met).toBeGreaterThanOrEqual(300);
   });
 
   it("Пока у жанра есть новые вопросы, старые не повторяются, а потом прошлая игра целиком не вернётся", () => {

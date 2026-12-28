@@ -1442,7 +1442,7 @@ test.concurrent("простой: в меню и игре песня только
   await wait(200);
   await stop(40);
   await rooms.minute();
-  const real = (Date.now() - born) / 1000;
+  const real = (Date.now() - born) / 1000 + 1e-9; // дробные секунды складываются с хвостом
   for (const s of [stood() - was, (watched() - seen) * 60]) {
     expect(s).toBeGreaterThan(0);
     expect(s).toBeLessThanOrEqual(real);

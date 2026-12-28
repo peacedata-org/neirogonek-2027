@@ -30,6 +30,7 @@ const borders: Record<string, [number, number]> = {
   308: [131, 0],
   318: [160, 0],
   354: [394, 0],
+  372: [155, 0],
 };
 const framing = Object.entries(borders)
   .map(([id, [x, y]]) => {
