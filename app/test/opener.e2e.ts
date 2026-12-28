@@ -920,7 +920,11 @@ try {
       landing(),
       mobileLanding(),
       mobile(),
-      fallback(PORT + 1, "битый файл", /^opener, SOURCE, address, .*, server 206$/),
+      fallback(
+        PORT + 1,
+        "битый файл",
+        /^opener, SOURCE, address, .*, server 206, stock \d+ clips, \d+ MB, slipped 0, disk \d+ of \d+ MB$/,
+      ),
       fallback(PORT + 2, "файла нет", null),
     ]);
     await Promise.all([

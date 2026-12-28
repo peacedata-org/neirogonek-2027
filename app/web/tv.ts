@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
-import { leave, lyrics, nearest, note, reach, ready, stock } from "./ahead.ts";
+import { leave, lyrics, nearest, note, reach, ready, stock, stocked } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -594,7 +594,9 @@ function broke() {
   const why = cause(player);
   if (opening) {
     // Гость ответа сервера не ждёт: вечер начинается сразу, запись в журнал уходит следом
-    void reach("opener").then((answer) => tell(`opener, ${why}, server ${answer || "silent"}`));
+    void Promise.all([reach("opener"), stocked()]).then(([answer, shelf]) =>
+      tell(`opener, ${why}, server ${answer || "silent"}, ${shelf}`),
+    );
     return noOpener();
   }
   if (leave(player.src)) return reopen(true);
@@ -626,9 +628,10 @@ async function refused(why: string) {
   const clip = loaded > 0 ? playing : "";
   const sec = Math.floor(player.currentTime);
   const first = began;
-  const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
+  const [answer, shelf] = await Promise.all([reach(playing), stocked(), new Promise((ok) => setTimeout(ok, 1500))]);
   const lost = !answer || answer >= 429;
-  tell(`${why}, server ${answer || "silent"}, first ${first}`, clip, sec);
+  // Запас раньше первой причины: длинную строку журнал режет с конца
+  tell(`${why}, server ${answer || "silent"}, ${shelf}, first ${first}`, clip, sec);
   if (cue !== was || !player.error) return;
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе
