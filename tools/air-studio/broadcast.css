@@ -330,25 +330,6 @@
   border-radius: 0;
 }
 
-/* Логотип остаётся родным. Вырезка и отметка времени — на полях кадра. */
-#tv #logo {
-  width: 5.7rem;
-  left: 2.9rem;
-  top: 2.4rem;
-  isolation: isolate;
-}
-#logo::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  background: var(--paper);
-  left: -5%;
-  top: -1%;
-  width: 110%;
-  height: 107%;
-  transform: rotate(-8deg);
-  clip-path: polygon(5% 22%, 39% 4%, 58% 10%, 96% 3%, 88% 40%, 97% 63%, 82% 86%, 56% 100%, 32% 98%, 8% 78%, 0 48%);
-}
 #tv #clock {
   right: 2.8rem;
   top: 1.65rem;
@@ -502,11 +483,6 @@
   .solo #tv #kar {
     font-size: 4.7rem;
     bottom: 2.6rem;
-  }
-  .solo #tv #logo {
-    width: 7.8rem;
-    left: 2.2rem;
-    top: 2.1rem;
   }
   .solo #tv #clock {
     width: 20rem;

@@ -162,9 +162,12 @@ export async function mount(container, id, device, take, modern = true) {
     remote = parts.layers;
   }
   if (screen) {
-    const tv = await frame(screen, nested ? "/frame/tv?solo" : "/frame/tv");
+    // A1–A4 показывают подключение к ТВ даже внутри рамки телефона.
+    // Обычный /m скрывает эту доску, клавиатуру и QR: пульт уже под рукой.
+    const soloMode = nested && !/^A[1-4]$/.test(id);
+    const tv = await frame(screen, soloMode ? "/frame/tv?solo" : "/frame/tv");
     docs.push(tv);
-    air = await television(tv, id, take, nested, modern, device);
+    air = await television(tv, id, take, soloMode, modern, device);
   }
   await Promise.all(docs.map((doc) => doc.fonts.ready));
   if (modern && screen) fitTrack(docs[docs.length - 1]);

@@ -24,13 +24,6 @@
   width: 18rem !important;
   transform: rotate(-18deg) !important;
 }
-#ident svg,
-#still svg {
-  background: var(--paper);
-  border-radius: 50%;
-  box-shadow: 0.48rem 0.6rem 0 var(--ink);
-  transform: rotate(-8deg);
-}
 #ident svg {
   width: 17rem;
 }
