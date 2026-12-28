@@ -565,12 +565,13 @@ wire(video);
 async function refused(why: string) {
   const was = cue;
   refusals.add(was); // сразу: пока спрашиваем сервер, песню мог сменить другой экран с той же бедой
-  // И клип запоминаем сразу. Отрывок в игре и мультик в уроке не песня, хотя файл у них бывает тот же
+  // И клип, и с чего всё началось, запоминаем сразу: следующая песня может упасть, пока ждём. Отрывок в игре и мультик в уроке не песня, хотя файл у них бывает тот же
   const clip = loaded > 0 ? playing : "";
   const sec = Math.floor(player.currentTime);
+  const first = began;
   const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
   const lost = !answer || answer >= 429;
-  tell(`${why}, server ${answer || "silent"}, first ${began}`, clip, sec);
+  tell(`${why}, server ${answer || "silent"}, first ${first}`, clip, sec);
   if (cue !== was || !player.error) return;
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе

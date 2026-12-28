@@ -392,6 +392,10 @@ describe("вести со страниц", () => {
       );
       expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
     });
+    it("выдуманная причина новых записей не плодит", () => {
+      const made = ["DECODER, x", "DECODEDECODE", "ZZZZ", "zzzz", "NONE, address"];
+      expect(news(() => made.forEach((fail) => say({ clip: two.clip, fail }))).map((x) => x.n)).toEqual([made.length]);
+    });
     it("чужой номер и подделка в журнал не попадают", () => {
       const fakes = [
         "Vasya-Pupki",
