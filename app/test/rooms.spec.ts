@@ -12,7 +12,7 @@ import { pulse, SPAN } from "../server/pulse.ts";
 import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
-import type { FromServer, Progress, Report as Said, Song, View } from "../shared.ts";
+import { gameTurn, type FromServer, type Progress, type Report as Said, type Song, type View } from "../shared.ts";
 
 const songs = Array.from({ length: 60 }, (_, i) => ({
   id: `Артист ${i} — Песня ${i}`,
@@ -55,7 +55,7 @@ class Fake {
 const wait = (ms = 90) => Bun.sleep(ms);
 const LINGER = 40;
 STUDIO.linger = LINGER;
-function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
+function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = [], seconds: number | null = null) {
   const fake = new Fake(`${dir}/links`);
   const rooms = new Rooms(
     songs,
@@ -66,7 +66,7 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
       between: async () => null,
       answer: () => wait(LINGER * 6).then(() => ({ say: "Угу", remember: ["Кот Барсик"] })),
     } as never,
-    { ready: () => null, seconds: () => null, say: async () => null } as never,
+    { ready: () => (seconds ? "voice" : null), seconds: () => seconds, say: async () => null } as never,
     fake.links,
     new Trivia(`${dir}/show.db`),
     new Midnight(dir),
@@ -130,6 +130,58 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   expect(tv.view().game?.name).toBe("frame");
   await remote.send({ do: { a: "tile", x: 0 } });
   expect(tv.view().game?.name).toBe("battle");
+  rooms.finish();
+});
+
+test.concurrent("после очка ждём, пока Аркадий договорит на всех оставшихся экранах", async () => {
+  const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
+  const { enter, rooms, evening } = studio(undefined, quiz, 0.1);
+  const { room, tv, anna } = await evening();
+  const second = await enter(room, "second", true);
+  const third = await enter(room, "third", true);
+  await tv.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "tile", x: "battle" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "score", x: 0 } });
+  const { sayn: reaction } = tv.view();
+  const turn = gameTurn("open", anna.view());
+  await tv.post({ reaction, speaking: true });
+  await second.post({ reaction, speaking: true });
+  await third.post({ reaction, speaking: true });
+  await anna.post({ reaction, speaking: true }); // пульт не воспроизводит реплику
+  await wait(2800); // расчётное время уже вышло
+  await tv.post({ reaction, speaking: false });
+  await third.leave();
+  await second.send({ reaction: reaction - 1, speaking: false });
+  expect(tv.view().game?.phase).toBe("react");
+  await second.send({ reaction, speaking: false });
+  expect(tv.view().game).toMatchObject({ phase: "ask", step: 1 });
+  await anna.send({ do: { a: "open", turn } });
+  expect(tv.view().game?.phase).toBe("ask");
+  rooms.finish();
+});
+
+test.concurrent("два пульта и телевизор: одно очко и один переход, даже если нажатия пришли вразнобой", async () => {
+  const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
+  const { rooms, evening } = studio(undefined, quiz);
+  const { tv, anna, boris } = await evening();
+  await tv.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "tile", x: "battle" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "open" } });
+  const score = { do: { a: "score", x: 0, turn: gameTurn("score", anna.view()) } };
+  const ok = { do: { a: "ok", turn: gameTurn("ok", tv.view()) } };
+  await anna.post(score);
+  await tv.send(ok);
+  expect(tv.view().game).toMatchObject({ phase: "react", score: [1, 0] });
+  const next = { do: { a: "open", turn: gameTurn("open", boris.view()) } };
+  await boris.post(next);
+  await anna.send(next);
+  expect(anna.view().game).toMatchObject({ phase: "ask", step: 1 });
+  await anna.send({ do: { a: "open" } });
+  await boris.send(score); // та же кнопка, но уже другой вопрос
+  expect(boris.view().game).toMatchObject({ phase: "answer", score: [1, 0] });
   rooms.finish();
 });
 

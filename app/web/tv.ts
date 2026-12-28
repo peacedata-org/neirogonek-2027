@@ -5,7 +5,7 @@ import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
-import type { Entry, Game, Media, Progress, View } from "../shared.ts";
+import { gameTurn, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -215,6 +215,7 @@ function full() {
 const WIDE = TILES.length + 2;
 
 const bubble = makeBubble();
+let reconnected = false;
 const post = live(
   () =>
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
@@ -230,11 +231,15 @@ const post = live(
   () => {
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
+    reconnected = true;
     others = null; // снова без связи: возвращаться пока не к кому
   },
 );
 function take(m: View) {
   moved = false;
+  // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
+  if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
+  reconnected = false;
   $("hello").classList.remove("full");
   if (demo) parent.postMessage("open", location.origin);
   show(m);
@@ -256,7 +261,7 @@ const act = (
   n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
 ) => {
   if (a === "back" || !isPlayer()) moved = true;
-  post({ do: { a, x, n } });
+  post({ do: { a, x, n, turn: gameTurn(a, S) } });
 };
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
 let moved = false;
@@ -799,6 +804,7 @@ let ducked = false;
 let line = "";
 let lineAt = 0;
 let spoken = false;
+let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
 /** До этого момента громкость едет плавно, а не прыгает */
@@ -838,6 +844,10 @@ function duck(on: boolean) {
 }
 /** Замолчать и вернуть клип с музыкой. */
 function hush() {
+  if (reaction !== undefined) {
+    post({ reaction, speaking: false });
+    reaction = undefined;
+  }
   entrance = null;
   clearTimeout(talking);
   talking = undefined; // запоздалый playing в enter() не должен вернуть отменённое приветствие
@@ -865,6 +875,10 @@ function speak() {
   voice.volume = voiceVolume();
   voice.onended = finishTalk;
   talking = setTimeout(finishTalk, 40_000);
+  if (S?.mode === "game" && S.game?.phase === "react") {
+    reaction = S.sayn;
+    post({ reaction, speaking: true });
+  }
   voice.play().catch((e: Error) => {
     if (e.name === "AbortError") return;
     if (e.name === "NotAllowedError" && !demo && !inPhone) {

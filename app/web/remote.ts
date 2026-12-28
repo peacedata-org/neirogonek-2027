@@ -2,6 +2,7 @@ import "./old.ts";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
+import { gameTurn } from "../shared.ts";
 import type { Brief, Entry, Fact, Help, Listed, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { holdBack, keepPath } from "./back.ts";
@@ -167,6 +168,7 @@ function act(a: string, x?: string | number, { after, n, at = pressed(), still, 
     after,
     lesson: lesson || undefined,
     n: arrow || SONG.includes(a) ? (n ?? S.n) : undefined,
+    turn: gameTurn(a, S),
   };
   const on = [...all(a === "go" ? `[data-go="${x}"]` : `[data-a="${a}"]`)].filter(
     (b) => String(b.dataset.x ?? m.x) === String(m.x),
@@ -289,8 +291,9 @@ function drawKeys(p: View) {
   if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
   drawNow();
 }
-/** Раскрытие ответа и очки защищены от случайного касания. Столько же в remote.css. */
+/** Ответ, очки и пропуск реплики защищены от случайного касания. Столько же в remote.css. */
 const HOLD = 500;
+let cancelHold: (() => void) | undefined;
 for (const b of all("#open, #who button")) {
   const open = b.id === "open";
   const needsHold = () => !open || b.classList.contains("hold");
@@ -299,6 +302,7 @@ for (const b of all("#open, #who button")) {
   const cancel = () => {
     clearTimeout(timer);
     b.classList.remove("held");
+    if (cancelHold === cancel) cancelHold = undefined;
   };
   const give = () => {
     cancel();
@@ -309,22 +313,17 @@ for (const b of all("#open, #who button")) {
   };
   b.onpointerdown = (e) => {
     if (e.button || !e.isPrimary) return;
-    cancel();
+    cancelHold?.();
     held = needsHold();
     if (!held) return;
-    const g = S?.game;
+    cancelHold = cancel;
     navigator.vibrate?.(12);
     b.classList.add("held");
-    timer = setTimeout(() => {
-      // За полсекунды другой пульт мог сменить вопрос или открыть ответ.
-      const now = S?.game;
-      if (S?.mode === "game" && now && g && now.name === g.name && now.step === g.step && now.phase === g.phase) give();
-      else cancel();
-    }, HOLD);
+    timer = setTimeout(give, HOLD);
   };
   b.onpointerup = b.onpointerleave = b.onpointercancel = cancel;
   b.oncontextmenu = (e) => e.preventDefault();
-  // После удержания отпускание не должно нажать уже появившуюся кнопку «Дальше».
+  // Отпускание после удержания не должно нажать новую кнопку под пальцем.
   // С клавиатуры и из программ для незрячих оставляем обычную активацию.
   b.onclick = (e) => {
     if (!e.detail || (!held && !needsHold())) give();
@@ -933,7 +932,11 @@ function show(p: View) {
   ))
     (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
   const g = p.mode === "game" ? p.game : null;
-  $("open").classList.toggle("hold", g?.phase === "ask");
+  // Пока держали «Дальше», Аркадий мог сам закончить реплику или игру перелистали с другого пульта.
+  const prev = old?.game;
+  const changed = g && prev && (prev.name !== g.name || prev.step !== g.step || prev.phase !== g.phase);
+  if (!g || stop || changed) cancelHold?.();
+  $("open").classList.toggle("hold", g?.phase === "ask" || g?.phase === "react");
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
@@ -960,8 +963,15 @@ function show(p: View) {
         : "Закончить передачу";
   }
   // Кнопки сменились на том же месте
-  if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) freshen();
+  if (changed) freshen();
   if (g) {
+    // У длинного названия своя высота, а меняется только последняя строка.
+    const hint =
+      g.phase === "answer"
+        ? "Кто угадал? Подержите кнопку"
+        : g.phase === "react"
+          ? "Слово ведущему"
+          : "Дайте всем подумать";
     $("ptext").textContent =
       g.phase === "rules"
         ? `${g.kind}. Аркадий объясняет\u00a0правила`
@@ -969,7 +979,7 @@ function show(p: View) {
           ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"
             ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${solo ? "" : `${g.source ?? g.kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+            : `${solo ? "" : `${g.source ?? g.kind}. `}Вопрос ${g.step + 1} из ${g.total}.${solo ? " " : "\n"}${hint}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.phase !== "ask" && !rules && !react;

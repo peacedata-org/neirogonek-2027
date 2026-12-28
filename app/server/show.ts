@@ -4,7 +4,7 @@ import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL, tileKey } from "../tiles.ts";
-import { hhmm, MOSCOW } from "../shared.ts";
+import { gameTurn, hhmm, MOSCOW } from "../shared.ts";
 import type {
   Command,
   Mode,
@@ -796,8 +796,9 @@ export class Show {
     return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
   }
 
-  /** Нажатие опоздало: человек видел другую песню */
-  missed = ({ n }: Command) => n !== undefined && n !== this.s.n;
+  /** Нажатие опоздало: человек видел другую песню или игру уже перелистнули. */
+  missed = ({ n, a, turn }: Command) =>
+    (n !== undefined && n !== this.s.n) || (turn !== undefined && turn !== gameTurn(a, this.s));
   /** Выключатель. want: чего хотят, 1 или 0, и опоздавшее второе нажатие первого не отменит. Без want переключаем */
   private flip(key: "mute" | "kar" | "sms" | "qr" | "talks" | "paused", want: unknown = this.s[key] ? 0 : 1) {
     if ((want !== 0 && want !== 1) || this.s[key] === !!want) return false;

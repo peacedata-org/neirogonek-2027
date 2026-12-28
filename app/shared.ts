@@ -216,9 +216,21 @@ export type FromServer =
 
 /** after: у "place" песня, сразу после которой поставить x.
  *  n: какая песня шла, когда нажали (State.n). Идёт уже другая: нажатие опоздало, сервер его отбрасывает.
+ *  turn: какой вопрос и шаг видели на пульте или телевизоре. Запоздалое «Дальше» не должно раскрыть ответ.
  *  У play, mute, kar, sms, qr и talks x это то, чего хотят: 1 включить, 0 выключить (у play 1 играть, 0 пауза). Без x переключаем.
  *  У ok x то же, что у play, но только пока на экране песня: в меню, настройках и играх сервер на него не смотрит */
-export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean; n?: number };
+export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean; n?: number; turn?: string };
+
+/** У сервера номер вопроса — i, у экранов и пультов — step. */
+export function gameTurn(
+  a: string,
+  s: { mode: Mode; game: (Pick<Game, "name" | "phase"> & ({ i: number } | { step: number })) | null } | null,
+) {
+  if (s?.mode !== "game" || !s.game || !/^(open|score|ok|left|right|up|down)$/.test(a)) return;
+  const g = s.game;
+  return `${g.name}:${"step" in g ? g.step : g.i}:${g.phase}`;
+}
+
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  stuck: клип должен идти, а стоит, ждёт данных из сети. Пошёл: сразу шлём без него.
  *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
@@ -250,6 +262,8 @@ export type ToServer =
   | { part: PartName; data: unknown }
   /** Экран развернули или свернули */
   | { full: boolean }
+  /** Телевизор начал или закончил реплику после очка. reaction — номер реплики (sayn). */
+  | { reaction: number; speaking: boolean }
   | { tv: Report };
 
 export type Tile = {

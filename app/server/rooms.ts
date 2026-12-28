@@ -400,7 +400,11 @@ class Room {
   private asked: Guest[] = [];
   private parts;
   private preparing = false;
-  private turn: { key: string; timer?: ReturnType<typeof setTimeout> } = { key: "" };
+  private turn: {
+    key: string;
+    timer?: ReturnType<typeof setTimeout>;
+    reaction?: { id: number; playing: Set<Socket>; waiting: boolean };
+  } = { key: "" };
 
   constructor(
     private id: string,
@@ -510,6 +514,7 @@ class Room {
     this.roll();
     this.stalls.leave(ws.data);
     if (this.clients.delete(ws)) {
+      this.spoke(ws);
       if (ws === this.lead) this.lead = this.near(this.show.s.pos) ?? null;
       // Играть больше некому: песня ждёт на том месте, где экран закрыли
       if (!this.lead) this.show.halt();
@@ -618,6 +623,12 @@ class Room {
       if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
       ws.data.full = m.full;
       return this.publish();
+    } else if ("reaction" in m && ws.data.tv) {
+      const r = this.turn.reaction;
+      if (!r || r.id !== m.reaction) return;
+      if (m.speaking === true) r.playing.add(ws);
+      else if (m.speaking === false) this.spoke(ws);
+      return;
     } else if ("tv" in m && m.tv && ws.data.tv) {
       this.reported(ws, m.tv);
       return this.relag();
@@ -997,11 +1008,12 @@ class Room {
   /** Кадр держим, пока Аркадий не договорит и его не успеют прочитать, потом листаем сами. */
   private arm() {
     const { slide, script } = this.show;
-    const { story, game, mode, paused, on, say } = this.show.s;
+    const { story, game, mode, paused, on, say, sayn } = this.show.s;
+    const reacting = mode === "game" && game?.phase === "react";
     const place = slide
       ? `${story!.name}${story!.i}`
       : mode === "game" && game && ["react", "title", "end"].includes(game.phase)
-        ? `${game.phase}${game.i}`
+        ? `${game.phase}${game.i}${reacting ? ":" + sayn : ""}`
         : "";
     // Слова есть, но ещё не звучат: ждём, пока подготовится голос
     const wait = this.empty || paused || this.eveOn || !on || (script && !say && this.turn.key !== place);
@@ -1011,14 +1023,32 @@ class Room {
     this.turn = { key };
     if (!key || slide?.stay === 0) return;
     // На телевизоре реплика начинается чуть позже, и после неё нужна пауза
-    const talk = script ? (this.voice.seconds(script) ?? 3 + script.length / 15) + 2.6 : 0;
+    const duration = script ? this.voice.seconds(script) : null;
+    if (reacting && duration) {
+      this.turn.reaction = { id: sayn, playing: new Set(), waiting: false };
+    }
+    const talk = script ? (duration ?? 3 + script.length / 15) + 2.6 : 0;
     const read = slide ? Math.max(6, 4 + `${slide.title}${slide.text ?? ""}`.length / 14) : 0;
     this.turnAfter(key, Math.max(talk, slide?.stay ?? read, game?.phase === "end" ? 10 : 0));
+  }
+  private spoke(ws: Socket) {
+    const r = this.turn.reaction;
+    if (!r?.playing.delete(ws) || !r.waiting || r.playing.size) return;
+    clearTimeout(this.turn.timer);
+    this.turnAfter(this.turn.key, 0);
   }
   private turnAfter(key: string, seconds: number) {
     this.turn.timer = setTimeout(() => {
       this.roll();
-      if (this.turn.key !== key || this.eveOn || !this.show.do({ a: "ok" })) return;
+      if (this.turn.key !== key || this.eveOn) return;
+      // На медленных экранах звук может отстать. Ждём окончания, но не навсегда,
+      // если браузер завис или потерял связь. Явное «Дальше» обходит таймер.
+      const r = this.turn.reaction;
+      if (r && r.playing.size && !r.waiting) {
+        r.waiting = true;
+        return this.turnAfter(key, 12);
+      }
+      if (!this.show.do({ a: "ok" })) return;
       this.publish();
       this.save();
       void this.compose(); // после «Особого момента» могла вернуться несобранная передача

@@ -580,6 +580,9 @@ input::placeholder {
   padding: 13px 86px 13px 16px;
   min-height: 84px;
 }
+.gaming #now {
+  line-height: 1.25; /* Три строки с подсказкой умещаются в ту же высоту, что две без неё. */
+}
 #now small {
   color: #ffdc6b;
 }
@@ -965,6 +968,7 @@ input::placeholder {
 #ptext {
   min-height: 3em;
   line-height: 1.5;
+  white-space: pre-line;
   display: flex;
   align-items: flex-end;
 }
@@ -2496,7 +2500,7 @@ form.code button {
   padding: 6px 2px;
   font-size: 16px;
 }
-/* «Дальше» вспыхивает целиком от press.ts, «Показать ответ» заполняется за время удержания. */
+/* Ответ и пропуск реплики заполняются за время удержания. В передачах «Дальше» срабатывает сразу. */
 #open.hold {
   isolation: isolate;
 }
