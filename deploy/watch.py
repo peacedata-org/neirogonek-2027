@@ -167,14 +167,15 @@ def clip(path):
 
 
 def probe(path):
-    """Отдаются ли клипы: {} или поломка"""
+    """Отдаются ли клипы: {} или поломка. None: сказать нельзя, дома нет интернета"""
     try:
         within(CLIP, lambda: clip(path))
     except (OSError, ValueError, http.client.HTTPException) as e:
         print(f"Клип не отдался: {why(e)}")
         # Страница только что открылась. Но интернет дома мог пропасть и в эту секунду
-        if isinstance(e, (urllib.error.HTTPError, ValueError)) or online():
-            return {CLIPS: f"Причина: {why(e)}. Страницы при этом открываются, а песни у зрителей не начнутся. Проверьте на сервере Caddy, диск и папку с клипами"}
+        if not isinstance(e, (urllib.error.HTTPError, ValueError)) and not online():
+            return None
+        return {CLIPS: f"Причина: {why(e)}. Страницы при этом открываются, а песни у зрителей не начнутся. Проверьте на сервере Caddy, диск и папку с клипами"}
     return {}
 
 
@@ -205,7 +206,8 @@ def look(key):
         print(f"Здоровье не узнал: {why(e)}")
         return {}, {}, None
     # Прежний сервер о пробе не знает
-    return {**(probe(path) if path else {}), **broken}, near, rooms
+    clips = probe(path) if path else {}
+    return None if clips is None else ({**clips, **broken}, near, rooms)
 
 
 def name(what):
@@ -260,21 +262,27 @@ def count(book, found, near, rooms, last, now):
     """found: сломано, near: ещё не в порядке, last: прошлая проверка. Обновляет книгу поломок, отдаёт новые"""
     found = {name(what): (what, todo) for what, todo in found.items()}
     near = {name(what): since for what, since in near.items()}
+    # Сайт лежит или /admin не ответил: обо всём, кроме самого сайта, ничего не известно
+    unsure = rooms is None
     for key in found:
         # Успела пройти, а «Наладилось» так и не ушло: теперь это другая поломка
         if book.get(key, {}).get("clear", 0) >= SURE:
             del book[key]
     held = {key for key in found if quiet(book, found, key)}
-    fresh = [key for key in found if key not in book and key not in held]
+    fresh = [key for key in found if not book.get(key, {}).get("seen") and key not in held]
     for key, (what, todo) in found.items():
-        # Сервер знает начало точнее: сам он видит беду, когда её уже набралось
-        p = book.setdefault(key, {"since": min(now, near.get(key) or now), "clean": last, "seen": 0, "told": False})
+        p = book.setdefault(key, {"clean": last, "seen": 0, "told": False})
+        if not p["seen"]:
+            # Сервер знает начало точнее: сам он видит беду, когда её уже набралось
+            p["since"] = min(now, near.get(key) or now)
         p.update(what=what, todo=todo, seen=-TAIL if key in held else p["seen"] + 1, clear=0)
     for key, p in list(book.items()):
         if key in found:
             p.pop("ended", None)
-        elif key == CROWDED or DOWN in found:
-            continue  # пока сайт лежит, об остальном ничего не известно
+        elif key == CROWDED or (unsure and key != DOWN):
+            # Лёг сайт: две неудачи подряд уже не выйдут, счёт начинаем заново. Не ответил один /admin: ничего не меняем
+            if DOWN in found and 0 < p.get("seen", 0) < SURE:
+                p["seen"] = 0
         elif not p["told"]:
             del book[key]
         elif key in near and p["clear"] < SURE:  # память была 97%, стала 96%: ещё не наладилось

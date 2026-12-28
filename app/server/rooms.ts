@@ -525,8 +525,15 @@ class Room {
   /** Раз в минуту: слушают ли сейчас */
   minute() {
     const { heard, screens } = this.glance();
-    if (heard && screens.length) this.watch.minute(this.watch.place(), (this.lead ?? this.tvs[0])?.data.mark);
+    if (heard && screens.length) this.watch.minute(this.watch.place());
+    this.viewed();
   }
+  /** Сколько ещё смотрели клипы. На какой странице, помним и после того, как экран закрыли */
+  private viewed() {
+    this.watched();
+    this.watch.viewed(this.stalls.minutes(), this.page);
+  }
+  private page: string | undefined;
 
   /** Телефон, который ведёт «Особый момент», на связи */
   private get led() {
@@ -538,7 +545,10 @@ class Room {
     const { tvs } = this;
     if (!tvs.length && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
     if (ws.readyState !== WebSocket.OPEN) return;
+    this.watched();
     this.clients.add(ws);
+    this.watched();
+    this.stalls.join(ws.data);
     this.count();
     const { tv, kind, solo, robot, tag, demo, place } = ws.data;
     // Пробу продолжили на своём телевизоре: теперь это настоящий вечер
@@ -564,11 +574,21 @@ class Room {
       if (!this.lead) this.show.halt();
       this.publish();
     }
+    this.watched();
     this.count();
   }
 
+  /** Часы, по которым считаем простой и просмотр: идут, пока на экране смотрят клип */
+  private watched() {
+    const { on, paused, mode } = this.show.s;
+    const clip = on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
+    const { tvs } = this;
+    if (tvs.length) this.page = (this.lead ?? tvs[0])!.data.mark;
+    this.stalls.tick(clip && tvs.length > 0);
+  }
   /** Место песни сейчас. В полночь она стоит */
   private roll() {
+    this.watched();
     this.show.roll(this.eveOn);
     // Клип убрали с экранов: прежние слова о нём ничего не значат
     if (this.show.cutaway) for (const { data } of this.clients) if (data.last) data.last.n = 0;
@@ -1349,6 +1369,7 @@ class Room {
   private closed = false;
   close() {
     this.finish();
+    this.viewed(); // закрыли раньше, чем прошла минута: простой уже сложен, без минут он весил бы больше
     this.closed = true;
   }
   private write() {

@@ -1,7 +1,8 @@
 /** Простой: сколько клип стоял, хотя ему пора идти. Складываем оба вида, зрителю всё равно, какой из них: клипа ждали
  *  между песнями (web/gap.ts) или он встал посреди песни (stalls.ts). По доле простоя решаем, пора ли будить хозяина.
- *  Счётчики с меткой страницы: halt:sec секунды, halt:min минуты просмотра, halt:stop клип встал посреди песни,
- *  halt:first встал самый первый клип на странице. halt:eve:ОТПЕЧАТОК:МЕТКА секунды одного вечера, живут только в минутах */
+ *  Счётчики с меткой страницы: halt:sec секунды, halt:min минуты, когда на экране смотрели клип, halt:stop клип встал
+ *  посреди песни, halt:first встал самый первый клип на странице. halt:eve:ОТПЕЧАТОК:МЕТКА секунды одного вечера, живут
+ *  только в минутах */
 import { dateOf, dayOf, HOUR, MINUTE } from "../day.ts";
 import { MOSCOW } from "../shared.ts";
 import { type Pulse, pulse, type Row, shortRoom, SPAN } from "./pulse.ts";
@@ -35,8 +36,8 @@ export function stood(room: string, who: Who, seconds: number, to = pulse) {
   to.count(`halt:sec:${mark}`, seconds);
   to.brief(`halt:eve:${shortRoom(room)}:${mark}`, seconds);
 }
-/** Ещё минуту смотрели этот вечер */
-export const watched = (who: Who | undefined, to = pulse) => to.count(`halt:min:${to.own(who?.mark)}`);
+/** В этом вечере ещё столько минут смотрели клипы. Меню, игры и передачи сюда не входят: простоя там тоже не считаем */
+export const watched = (who: Who, minutes = 1, to = pulse) => to.count(`halt:min:${to.own(who.mark)}`, minutes);
 
 /** level: bad это тревога, warn: пора взглянуть или беда ещё не прошла. share: доля простоя, homes: в скольких вечерах
  *  стояли, of: сколько вечеров шло. since: когда началось. where: с какой версии страницы */
@@ -55,22 +56,26 @@ export function idle(pulse: Pulse, now: number, started = 0, version = ""): Idle
   const rows = pulse.read(SPAN.minute, now - WINDOW, ["halt:eve:", "halt:min:"]);
   const spent = (since: number) => {
     const eves = new Map<string, number>();
-    const minutes = new Map<number, number>();
+    const rooms = new Map<number, number>();
+    let seen = 0;
     for (const r of rows) {
       if (r.at < now - since) continue;
       const eve = /^halt:eve:(\w+):/.exec(r.name)?.[1];
-      if (eve) eves.set(eve, (eves.get(eve) ?? 0) + r.sum);
-      else minutes.set(r.at, (minutes.get(r.at) ?? 0) + r.sum);
+      if (eve) {
+        eves.set(eve, (eves.get(eve) ?? 0) + r.sum);
+        continue;
+      }
+      seen += r.sum * 60;
+      rooms.set(r.at, (rooms.get(r.at) ?? 0) + r.n); // каждый вечер отчитывается раз в минуту
     }
     const list = [...eves.values()];
     const all = list.reduce((a, b) => a + b, 0);
-    const seen = [...minutes.values()].reduce((a, b) => a + b, 0) * 60;
     const part = (s: number) => (seen ? Math.min(1, s / seen) : 0);
     return {
       share: part(all),
       others: part(all - Math.max(0, ...list)),
       homes: list.filter((s) => s >= EACH).length,
-      of: Math.max(0, ...minutes.values()),
+      of: Math.max(0, ...rooms.values()),
     };
   };
   const [long, short] = [spent(WINDOW), spent(FRESH)];

@@ -116,10 +116,12 @@ export class Watch {
     const tag = this.off ? "" : tags.admit(raw);
     if (tag) pulse.tagged(this.room, tag, Date.now() - ago * 1000);
   }
-  minute(place?: Place | null, mark?: string) {
-    if (this.off) return;
-    pulse.listened(this.room, place);
-    watched({ mark });
+  minute(place?: Place | null) {
+    if (!this.off) pulse.listened(this.room, place);
+  }
+  /** Ещё столько минут на экране смотрели клип */
+  viewed(minutes: number, mark?: string) {
+    if (!this.off && minutes > 0) watched({ mark }, minutes);
   }
 }
 

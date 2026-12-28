@@ -288,12 +288,34 @@ test("клипы не отдаются: письмо об этом, а о том
   ]);
 });
 
+test("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {
+  const code = `${IDLE}book()\nfor x in (dead(), down, down, dead(), ok, ok, ok): turn(x)`;
+  expect(await play(code)).toEqual(["З", "З", "П", "", "Н", "", ""]);
+  // Сайт поднялся, а клипов так и нет: теперь две неудачи подряд настоящие
+  const still = `${IDLE}book()\nfor x in (dead(), down, down, dead(), dead(), ok, ok): turn(x)`;
+  expect(await play(still)).toEqual(["З", "З", "П", "", "ПН", "", "Н"]);
+});
+
+test("/admin не ответил, а страница открывается: о поломке ничего не известно, «Наладилось» не пишем", async () => {
+  const blind = "blind = ({}, {}, None)";
+  for (const bad of ["idle(3)", "dead()", "red()"]) {
+    const code = `${IDLE}${blind}\nbook()\nfor x in (${bad}, ${bad}, blind, blind, blind, ${bad}, blind, ok, ok): turn(x)`;
+    expect(await play(code)).toEqual(["З", "П", "", "", "", "", "", "", "Н"]);
+  }
+  // Ещё не решили: и счёт на том же месте
+  expect(await play(`${IDLE}${blind}\nbook()\nfor x in (dead(), blind, dead()): turn(x)`)).toEqual(["З", "", "П"]);
+  // А сам сайт открылся, и об этом известно
+  expect(await play(`${IDLE}${blind}\nbook()\nfor x in (down, down, blind, blind): turn(x)`)).toEqual([
+    ...["З", "П", "", "Н"],
+  ]);
+});
+
 test("клипы отдались, но всё равно стоят: через несколько минут пишем и об этом", async () => {
   const code = `${IDLE}book()\nfor x in (dead(idle(5)), dead(idle(5)), *[idle(5)] * 12): turn(x)`;
   const said = await play(code);
   expect(said.slice(0, 4)).toEqual(["З", "П", "", "Н"]);
   expect(said.slice(4).join("")).toBe("ЗП");
-  expect(said.indexOf("ЗП")).toBeGreaterThan(6);
+  expect(said.lastIndexOf("З")).toBeGreaterThan(6);
 });
 
 test("проба клипа: ошибка, не клип, домашний интернет, прежний сервер", async () => {
@@ -321,7 +343,9 @@ test("проба клипа: ошибка, не клип, домашний ин�
     };
     const look = async (online = true) => {
       const code = `watch.online = lambda: ${online ? "True" : "False"}\nwatch.CLIP = 0.5\nout.append(watch.look("x"))`;
-      const [[broken, near, rooms]] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
+      const [seen] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
+      if (!seen) return "неизвестно";
+      const [broken, near, rooms] = seen;
       expect([near, rooms]).toEqual([{ [sign.what]: 9, "Память 97%": null }, [5, 200]]);
       return Object.entries(broken).map(([what, about]) => `${what}: ${String(about).split(". ")[0]}`);
     };
@@ -339,7 +363,7 @@ test("проба клипа: ошибка, не клип, домашний ин�
     expect(await look()).toEqual(bad("ValueError: вместо клипа пришло другое, байт: 15"));
     clip = () => Bun.sleep(3000).then(() => new Response(""));
     expect(await look()).toEqual(bad("TimeoutError: не ответил за 0 с"));
-    expect(await look(false)).toEqual([memory]); // дома как раз пропал интернет
+    expect(await look(false)).toBe("неизвестно"); // дома как раз пропал интернет
   } finally {
     site.stop(true);
   }

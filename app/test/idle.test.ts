@@ -16,13 +16,36 @@ describe("сколько секунд клип стоял", () => {
   let now = NOON;
   let base = 0;
   beforeEach(() => void (base = sum(pulse, "halt:sec:")));
-  /** Комната, где идёт песня. took: сколько секунд набралось */
+  /** Комната, где идёт песня. Экран сначала минуту смотрит, потом говорит. took: сколько секунд набралось */
   function room() {
     const s = new Stalls("AbCdEfGh12345678", () => now);
-    const said = (who: object, r: Omit<Report, "n"> = {}, { n = 1, talk = false } = {}) =>
-      s.hear(who, { n, ...r }, n, talk);
+    let clip = true;
+    const known = new Set<object>();
+    const meet = (who: object) => {
+      s.tick(clip);
+      if (known.has(who)) return;
+      known.add(who);
+      s.join(who);
+      now += MINUTE;
+      s.tick(clip);
+    };
+    /** n: какая песня в комнате, of: о какой говорит экран */
+    const said = (
+      who: object,
+      r: Omit<Report, "n"> = {},
+      { n = 1, talk = false, of = n }: { n?: number; talk?: boolean; of?: number } = {},
+    ) => {
+      meet(who);
+      s.hear(who, { n: of, ...r }, n, talk);
+    };
+    /** Клип на экране сменили на меню или паузу, on: вернули */
+    const turn = (on: boolean) => {
+      s.tick(clip);
+      s.tick((clip = on));
+    };
     /** Клип стоит столько секунд: экран говорит об этом с третьей и потом раз в пять, и сразу, как пошёл */
     const stops = (who: object, seconds: number, more: { pos?: number; talk?: boolean; n?: number } = {}) => {
+      meet(who);
       const [from, { pos = 60, ...rest }] = [now, more];
       for (let t = 2; t < seconds; t += 5) {
         now = from + t * 1000;
@@ -30,7 +53,7 @@ describe("сколько секунд клип стоял", () => {
       }
       now = from + seconds * 1000;
     };
-    return { s, said, stops, took: () => Math.round((sum(pulse, "halt:sec:") - base) * 10) / 10 };
+    return { s, said, stops, turn, took: () => Math.round((sum(pulse, "halt:sec:") - base) * 10) / 10 };
   }
   it("встал посреди песни на 23 секунды: все они и в счёте", () => {
     const { said, stops, took } = room();
@@ -67,19 +90,24 @@ describe("сколько секунд клип стоял", () => {
     expect(took()).toBe(15);
   });
   it("ждали клип, поставили на паузу с пульта, продолжили: ожидание до паузы сложено один раз", () => {
-    const { said, stops, took } = room();
+    const { said, stops, turn, took } = room();
     const tv = {};
     said(tv, { pos: 200 });
     stops(tv, 9, { pos: 0, n: 2 });
+    turn(false);
     said(tv, { pos: 0 }, { n: 2 }); // пауза: клипу стоять положено
     now += 60_000;
+    turn(true);
+    now += 500;
     said(tv, { pos: 0.1, gap: { all: 10, wait: 9.5, kept: false } }, { n: 2 });
     expect(took()).toBe(9.5);
     // То же, но песню пропустили, не дождавшись
     now += 200_000;
     stops(tv, 9, { pos: 0, n: 3 });
+    turn(false);
     said(tv, { pos: 0 }, { n: 3 });
     now += 60_000;
+    turn(true);
     said(tv, { pos: 0.1, gap: { all: 10, wait: 9, kept: false, lost: true } }, { n: 4 });
     expect(took()).toBe(18.5);
   });
@@ -135,17 +163,76 @@ describe("сколько секунд клип стоял", () => {
   it("два телевизора в одном вечере стоят вместе: это одно ожидание", () => {
     const { said, took } = room();
     const [a, b] = [{}, {}];
+    for (const x of [a, b]) said(x, { pos: 50 });
     for (let t = 0; t < 4; t++, now += 5000) for (const x of [a, b]) said(x, { pos: 60, stuck: true });
     for (const x of [a, b]) said(x, { pos: 61 });
     expect(took()).toBe(22);
   });
   it("экран пропал, пока клип стоял: верим ему недолго", () => {
-    const { s, stops, took } = room();
+    const { s, stops, turn, took } = room();
     const tv = {};
     stops(tv, 13);
     now += 300_000;
+    turn(true);
     s.leave(tv);
     expect(took()).toBe(20); // двенадцать до последнего слова и восемь после
+  });
+  it("врёт о паузах: дольше, чем смотрели после прошлого отчёта, не выйдет, а чужая песня не в счёт", () => {
+    const { s, said, turn, took } = room();
+    const LIE = { all: 600, wait: 600, kept: false };
+    const tv = {};
+    said(tv, {}, { n: 5 });
+    for (const of of [1, 3, 6, 40, 0, -1, 4.5]) said(tv, { pos: 1, gap: LIE }, { n: 5, of });
+    expect(took()).toBe(0);
+    said(tv, { pos: 1, gap: { all: 1, wait: 0.2, kept: true } }, { n: 5 });
+    now += 20_000;
+    for (let i = 0; i < 3; i++) said(tv, { pos: 1, gap: LIE }, { n: 5 });
+    expect(took()).toBe(20);
+    // Вечер стоял на паузе или в меню: этого времени у экрана нет
+    turn(false);
+    now += 300_000;
+    for (let i = 0; i < 3; i++) said(tv, { pos: 1, gap: LIE }, { n: 5 });
+    turn(true);
+    now += 5000;
+    said(tv, { pos: 1, gap: LIE }, { n: 6 });
+    expect(took()).toBe(25);
+    expect(Math.round(s.minutes() * 60)).toBe(85); // и минута до того, как экран заговорил
+    expect(s.minutes()).toBe(0);
+  });
+  it("сервер перезапустили посреди ожидания: лучше недосчитать", () => {
+    const before = room();
+    const tv = { screen: "abcdefghijklmnop" };
+    before.said(tv, { pos: 200 });
+    before.stops(tv, 12, { pos: 0, n: 2 });
+    before.said(tv, { pos: 0, stuck: true }, { n: 2 });
+    expect(before.took()).toBe(12);
+    // Новый сервер прежнего счёта не помнит. Экран вернулся к нему и через секунду рассказал обо всём ожидании
+    const s = new Stalls("AbCdEfGh12345678", () => now);
+    const back = { ...tv };
+    s.join(back);
+    s.tick(true);
+    now += 1000;
+    s.tick(true);
+    s.hear(back, { n: 2, pos: 0.1, gap: { all: 13, wait: 13, kept: false } }, 2);
+    expect(before.took()).toBe(13);
+  });
+  it("в меню песня только фон: стоит она там или нет, считаем с возвращения к клипу", () => {
+    const { said, stops, turn, took } = room();
+    const tv = {};
+    said(tv, { pos: 50 });
+    turn(false);
+    stops(tv, 23);
+    expect(took()).toBe(0);
+    turn(true);
+    stops(tv, 11);
+    said(tv, { pos: 60.5 });
+    expect(took()).toBe(11);
+    // Встал при зрителе, а потом открыли меню: до меню и считаем
+    stops(tv, 9, { pos: 90 });
+    turn(false);
+    stops(tv, 30, { pos: 90 });
+    said(tv, { pos: 91 });
+    expect(took()).toBe(20);
   });
   it("проба на лендинге и робот не в счёт", () => {
     const { stops, took } = room();
@@ -193,7 +280,7 @@ function world() {
       const seen: (string | null)[] = [];
       for (let i = 0; i < minutes; i++) {
         bad.forEach((s, k) => {
-          watched({ mark }, p);
+          watched({ mark }, 1, p);
           if (s) stood(`room${k}`, { mark }, s, p);
         });
         seen.push(it.look().level);
