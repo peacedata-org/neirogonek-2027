@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { explain, type Kind, SAY } from "../server/errors.ts";
 import { check, cleanLink, readLink } from "../server/links.ts";
+import { sound } from "../server/rate.ts";
 import { clipFrom, linkIn } from "../sites.ts";
 
 const ID = "9a7881df5ce273173b49fdeedbf16e1f";
@@ -128,4 +129,18 @@ describe("ошибки гостю", () => {
     expect(why({ live_status: "is_upcoming" })).toBe(SAY.live);
     expect(why({ _type: "playlist" })).toBe(SAY.list);
   });
+});
+
+test("звук клипа гостя всегда 44,1 кГц: на 48 приставка Яндекс ТВ роняет плеер", () => {
+  const aac = (sample_rate: string) => ({ codec_name: "aac", sample_rate });
+  const pressed = ["-c:a", "aac", "-b:a", "128k", "-ar", "44100"];
+  expect(sound(true, aac("44100"))).toEqual(["-c:a", "copy"]);
+  for (const args of [
+    sound(true, aac("48000")),
+    sound(true, { codec_name: "opus", sample_rate: "44100" }),
+    sound(true),
+    sound(false, aac("44100")),
+    sound(false, aac("48000")),
+  ])
+    expect(args).toEqual(pressed);
 });
