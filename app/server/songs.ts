@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import type { Song } from "../shared.ts";
 import { fixKeyframes } from "./keyframes.ts";
 import { readJson, version, writeJson } from "./files.ts";
+import { checkRates } from "./rate.ts";
 import type { Tags } from "./taste.ts";
 import { run } from "./spawn.ts";
 import { FIRST } from "./first.ts";
@@ -127,5 +128,7 @@ export async function loadSongs(data: string): Promise<Song[]> {
     s.still = still[s.clip];
     s.v = version(`${data}/clips/${s.clip}.mp4`); // после починки: она меняет файл
   }
+  const files = [`${data}/opener.mp4`, ...songs.map((s) => `${data}/clips/${s.clip}.mp4`)];
+  void checkRates(files.filter((f) => existsSync(f)));
   return songs;
 }

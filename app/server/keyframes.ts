@@ -5,7 +5,7 @@ import { run } from "./spawn.ts";
 
 type Box = { at: number; size: number };
 
-async function find(f: FileHandle, from: number, to: number, path: string[]): Promise<Box | null> {
+export async function find(f: FileHandle, from: number, to: number, path: string[]): Promise<Box | null> {
   const head = Buffer.alloc(16);
   for (let at = from; at + 8 <= to;) {
     await f.read(head, 0, 16, at);
