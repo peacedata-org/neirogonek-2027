@@ -692,6 +692,10 @@ body {
   width: 7rem;
   height: 7rem;
 }
+.collecting #card strong,
+#collected {
+  color: var(--gold);
+}
 #hello {
   grid-template-columns: auto 1fr;
   gap: 2.4rem;
@@ -1467,11 +1471,36 @@ body {
   display: grid;
   padding: 1rem;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 15rem;
   gap: 1rem;
+}
+/* Последняя строка — общая игра. Выбрать её можно и до старта, чтобы собрать вопросы. */
+.own-line {
+  grid-column: 1 / -1;
+  height: 3.9rem;
+  background: #394355;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.15rem;
+  color: #fff;
+  font: inherit;
+  font-size: 1.94rem;
+  border: 0;
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+.own-line span {
+  font-size: 1.6rem;
+}
+.own-line.ready {
+  background: #126053;
+}
+.own-line.on {
+  box-shadow: 0 0 0 0.34rem var(--gold);
 }
 /* Плитка похожа на канал: своя картинка, номер зелёным, как на старом телевизоре */
 .tile {
+  height: 15rem;
   position: relative;
   overflow: hidden;
   border-radius: 0.9rem;

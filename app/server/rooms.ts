@@ -5,6 +5,7 @@ import type { ServerWebSocket } from "bun";
 import {
   type Command,
   hhmm,
+  OWN_MAX,
   type Asked,
   type Fact,
   type FromServer,
@@ -16,6 +17,7 @@ import {
 } from "../shared.ts";
 import { clipFrom, linkIn } from "../sites.ts";
 import { TILES } from "../tiles.ts";
+import { reading } from "../web/pieces.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { previousFrames } from "./frames.ts";
@@ -30,6 +32,7 @@ import { letter, postman } from "./letters.ts";
 import { type Door, holds, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
+import { ownComment } from "./own-comment.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
 import type { Air } from "./parts/moment.ts";
 import {
@@ -70,6 +73,8 @@ export type Client = {
   previous?: string;
   /** На телевизоре до обновления нет первой плитки «Что за кадром?». */
   legacyMenu?: boolean;
+  /** Телевизор не знает широкой строки «Вопросы от своих». */
+  noCollect?: boolean;
   zone?: number;
   home?: string;
   demo?: boolean;
@@ -104,7 +109,6 @@ type Socket = ServerWebSocket<Client>;
 const KEEP = 3 * 24 * 3600_000;
 const MAX = 2000;
 const FACTS = 40;
-const OWN = 40; // своих вопросов на комнату
 const MINE = 20; // своих клипов на комнату
 const ASKED = 12; // готовых и не вышедших ссылок, которые помним
 const LEAD = 75; // за сколько секунд до конца песни готовим перебивку
@@ -127,6 +131,26 @@ const STAGES: Record<Stage, string> = {
 
 /** Ссылка гостя. by: с каких телефонов её прислали, stop: отменить загрузку */
 type Guest = Asked & { by: Set<string>; stop: AbortController };
+
+/** В очереди только ссылка на вопрос. Ответ гостя не нужен ни автору подводки, ни голосу. */
+type Comment = {
+  id: string;
+  n: number;
+  sayn?: number;
+  line?: string;
+  spoken?: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+};
+
+function shortly(work: Promise<string | null>, ms: number) {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<null>((done) => {
+    timer = setTimeout(done, ms, null);
+  });
+  return Promise.race([work, timeout])
+    .catch(() => null)
+    .finally(() => clearTimeout(timer));
+}
 
 /** Память передач и чьи заказы. Незнакомое здесь прежняя версия сервера никому не показывает: откат не раскроет коды */
 type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string> };
@@ -650,8 +674,10 @@ class Room {
         typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "";
       const text = clean(m.own.text, 220);
       const answer = clean(m.own.answer, 90);
-      if (!text || !answer || this.show.s.own.length >= OWN) return;
-      this.show.s.own = [...this.show.s.own, { id: crypto.randomUUID(), text, answer }];
+      if (!text || !answer || this.show.s.own.length >= OWN_MAX) return;
+      const id = crypto.randomUUID();
+      this.show.s.own = [...this.show.s.own, { id, text, answer }];
+      if (this.collecting()) this.comments.push({ id, n: this.show.s.own.length });
       this.publish();
     } else if ("move" in m && typeof m.move === "string") {
       // Новый экран переезжает в прошлый вечер вместе с телефоном, который его помнит
@@ -660,9 +686,11 @@ class Room {
         if (c.data.tv || c === ws) c.send(JSON.stringify({ type: "move", room: m.move } satisfies FromServer));
       return;
     } else if ("drop" in m && typeof m.drop === "string") {
+      const count = this.show.s.own.length;
       this.show.s.own = this.show.s.own.filter((q) => q.id !== m.drop);
+      this.discardComments(m.drop);
       this.dismiss(m.drop, ws.data.me);
-      this.publish(this.phones);
+      this.publish(this.show.s.own.length === count ? this.phones : undefined);
     } else if ("part" in m && typeof m.part === "string" && Object.hasOwn(this.parts, m.part)) {
       const before = this.show.script;
       const had = this.show.moment;
@@ -689,8 +717,9 @@ class Room {
     const command = this.show.moment ? this.parts.moment.guard(c, me, tv, this.led) : c;
     const { on: wasOn, paused, seek } = this.show.s;
     // Стрелки на телефоне двигают выделение на телевизоре.
-    const screen = tv ? ws : this.show.s.mode === "menu" && [...this.clients].find((c) => c.data.tv);
-    if (!command || !this.show.do(command, me, !!screen && screen.data.legacyMenu)) return;
+    const screen = tv ? ws : this.show.s.mode === "menu" ? [...this.clients].find((c) => c.data.tv) : undefined;
+    if (!command || !this.show.do(command, me, screen?.data)) return;
+    if (command.a === "hush") this.discardComments();
     if (this.show.s.seek !== seek || this.show.s.paused !== paused) this.moved(this.show.s.paused !== paused);
     this.watch.did(command);
     this.publish(undefined, command.lesson === true ? "lesson" : undefined);
@@ -1056,6 +1085,80 @@ class Room {
     }, seconds * 1000);
   }
 
+  // Сбор «Вопросов от своих». Два телефона могут прислать вопросы почти одновременно.
+  private comments: Comment[] = [];
+  private voiceRetry = 0;
+
+  private collecting() {
+    const { on, mode, card, talks } = this.show.s;
+    return on && mode === "studio" && card === TILES.length && talks && !this.eveOn && !this.closed && !this.empty;
+  }
+
+  private discardComments(id?: string) {
+    const first = this.comments[0];
+    if (!first) return;
+    this.comments = id === undefined ? [] : this.comments.filter((c) => c.id !== id);
+    if (this.comments[0] === first) return;
+    clearTimeout(first.timer);
+    // У другой реплики (например, правил) уже свой номер. Её не трогаем.
+    if (first.spoken && first.sayn === this.show.s.sayn && this.show.s.say) this.show.do({ a: "hush" });
+  }
+
+  /** Только голова очереди может занять микрофон. Смена кадра или чужая реплика отменяет ожидание. */
+  private comment() {
+    const first = this.comments[0]!;
+    const { sayn, paused } = this.show.s;
+    if (!this.collecting() || (first.sayn !== undefined && first.sayn !== sayn)) return this.discardComments();
+    if (paused) {
+      clearTimeout(first.timer);
+      first.timer = undefined;
+      return;
+    }
+    if (first.sayn === undefined) {
+      first.sayn = sayn;
+      void this.prepareComment(first);
+      return;
+    }
+    if (!first.line || first.timer) return;
+    if (!first.spoken) {
+      this.show.say(first.line);
+      first.sayn = this.show.s.sayn;
+      first.spoken = true;
+    }
+    // Оставляем время на рассылку, появление Аркадия (450 мс) и паузу после слов (600 мс).
+    const seconds = this.voice.seconds(first.line) ?? reading(first.line);
+    first.timer = setTimeout(
+      () => {
+        this.discardComments(first.id);
+        this.publish();
+      },
+      seconds * 1000 + 1200 + this.gap(),
+    );
+  }
+
+  private async prepareComment(first: Comment) {
+    const { text, answer } = this.show.s.own.find((q) => q.id === first.id)!;
+    const { line, fallback } = await ownComment(
+      text,
+      first.n,
+      (task, max) =>
+        Date.now() >= this.voiceRetry && this.asks++ < ASKS && this.allowed()
+          ? shortly(this.brain.write(task, [], max, hhmm(this.show.zone)), 1800)
+          : null,
+      answer,
+    );
+    if (this.comments[0] !== first) return;
+    let voice = this.voice.ready(line);
+    if (!voice && Date.now() >= this.voiceRetry) {
+      voice = await shortly(this.voice.say(line), 1800);
+      if (this.comments[0] !== first) return;
+      if (!voice) this.voiceRetry = Date.now() + 15_000;
+    }
+    // Для заготовки deliver() заберёт голос из кэша, а без него останутся субтитры.
+    first.line = readable(voice ? line : fallback);
+    this.publish();
+  }
+
   /** Читает вопрос или ответ. Пока голос готовился, могли уйти дальше: тогда молчит. */
   private async read() {
     const text = this.show.script;
@@ -1172,6 +1275,7 @@ class Room {
 
   private async ask(text: string, me: string, solo: boolean) {
     if (!text || this.thinking) return;
+    this.discardComments();
     if (this.asks++ >= ASKS) return this.tired();
     this.thinking = true;
     this.publish();
@@ -1212,6 +1316,7 @@ class Room {
     this.disk.ask();
   }
   finish() {
+    this.discardComments();
     this.disk.finish();
   }
   /** Вечер ушёл из памяти. Его могли уже открыть заново из файла, поэтому сюда больше не пишем */
@@ -1272,6 +1377,7 @@ class Room {
   }
   /** only: коды телефонов, если остальных новость не касается */
   private publish(only?: string | string[], cause?: "ended" | "lesson") {
+    if (this.comments.length) this.comment();
     this.watch.see(this.show, cause);
     this.arm();
     if (only === undefined) this.to = "all";
@@ -1307,27 +1413,21 @@ class Room {
     if (view.story && this.show.moment) view.story.help = !this.led;
     const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
     // Общее для всех собираем один раз, своё у телефона только клипы, заказы и «parts»
-    let screen = "";
-    let legacy = "";
+    const screens: string[] = [];
     let phone = "";
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
       if (tv) {
-        if (ws.data.legacyMenu) {
-          const sel = Math.max(0, state.sel - 1);
-          const card = state.card === null ? null : state.card - 1;
-          ws.send(
-            (legacy ||= JSON.stringify({
-              ...state,
-              sel,
-              card,
-              up: state.up.slice(0, SHOWN),
-              home,
-            } satisfies FromServer)),
-          );
-        } else
-          ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
+        const layout = ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2;
+        ws.send(
+          (screens[layout] ??= JSON.stringify({
+            ...state,
+            ...this.show.menuFor(ws.data),
+            up: state.up.slice(0, SHOWN),
+            home,
+          } satisfies FromServer)),
+        );
         continue;
       }
       phone ||= JSON.stringify({

@@ -3,6 +3,7 @@ import { cornerKeys, printMark, fitTrack } from "./signal.js";
 import { fillClock } from "./snow-clock.js";
 import { tubeDial } from "./tube-dial.js";
 import { series } from "./series.js";
+import { questionSet } from "./talk.js";
 import { local } from "../../app/web/zone.ts";
 import "./live-cut.js";
 import "./live-rules.js";
@@ -96,6 +97,24 @@ document.addEventListener("visibilitychange", snow);
 snow();
 
 const game = document.getElementById("game");
+// G0. Берём из макета только декорации. Текст, счётчик и голос ведёт сам эфир.
+const card = $("card");
+let fan;
+function questions() {
+  const score = $("collected");
+  if (!score || !tv.classList.contains("collecting")) return;
+  if (!fan) {
+    fan = document.createElement("section");
+    fan.className = "inbox";
+    fan.innerHTML = questionSet();
+  }
+  if (fan.parentNode !== card) card.prepend(fan);
+  // Три цветных карточки означают, что минимум набран. Общее число остаётся на плашке.
+  const filled = Math.min(3, Number(score.textContent.match(/\d+/)?.[0] || 0));
+  if (fan.dataset.filled !== String(filled)) fan.dataset.filled = filled;
+}
+new MutationObserver(questions).observe(card, { childList: true, subtree: true });
+questions();
 // S6: источник времени — штатный dial.ts. Наблюдаем только три подписи, не стрелки часов.
 function mountCountdown() {
   const dial = $("dial");

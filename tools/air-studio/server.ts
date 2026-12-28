@@ -71,7 +71,6 @@ const menu =
   "export const {CHANNELS,TILES,PANEL,TOWER,STANDBY,MOOD_ICONS}=" +
   JSON.stringify({ CHANNELS, TILES, PANEL, TOWER, STANDBY, MOOD_ICONS });
 const raw = (s: string) => Bun.file(join(web, s)).text();
-const optional = async (name: string) => (existsSync(join(cache, name)) ? Bun.file(join(cache, name)).text() : "");
 async function frame(remote: boolean, solo: boolean) {
   const css = remote
     ? ["phone", "parts/party", "parts/news", "parts/midnight-remote", "parts/moment-remote"]
@@ -89,11 +88,7 @@ async function frame(remote: boolean, solo: boolean) {
       links +
         "<style>*,*::before,*::after{transition:none!important}html:not(.running) *,html:not(.running) *::before,html:not(.running) *::after{animation-play-state:paused!important}html{scrollbar-width:none}::-webkit-scrollbar{display:none}</style></head>",
     );
-  if (remote)
-    html = html
-      .replace('<div id="off">', '<div id="off">' + (await optional("tuning.html")))
-      .replace("</head>", "<style>" + (await optional("tuning.css")) + "</style></head>");
-  else html = html.replace("</body>", '<script type="module" src="/clock.js"></script></body>');
+  if (!remote) html = html.replace("</body>", '<script type="module" src="/clock.js"></script></body>');
   return html;
 }
 let clock = "";

@@ -49,31 +49,101 @@
 #menu {
   box-shadow: -0.55rem 0.6rem var(--pink);
 }
+#menu #about:empty {
+  display: none;
+}
+#tiles .tile i {
+  right: 0.53rem;
+  top: 0.46rem;
+  padding: 0.04rem 0.26rem 0.1rem;
+  min-width: 2.2rem;
+  color: var(--ink);
+  background: var(--pink);
+  font: 400 1.4rem/1.82rem var(--display);
+  box-shadow: 0 0 0 0.14rem var(--ink), 0.22rem 0.27rem var(--ink);
+  transform: rotate(5deg);
+}
+#tiles .tile:nth-child(even) i {
+  transform: rotate(-5deg);
+}
+/* Верхний край как у срезанной полоски бумаги. Нижний край остаётся ровным. */
 #tiles .tile b {
   font-weight: 850;
+  background: #24232d;
 }
-#tiles .tile:not(.on) b {
-  background: #202028;
-}
-#tiles .tile.on b::before {
+#tiles .tile b::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: -0.46rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  background: var(--lime);
-  transform: translateX(-50%) rotate(45deg);
+  left: 0;
+  right: 0;
+  top: -0.34rem;
+  height: 0.8rem;
+  background: inherit;
+  transform: skewY(-1.6deg);
+  z-index: -1;
 }
-#extra button:not(.on) {
+#tiles .tile:nth-child(even) b::before {
+  transform: skewY(1.6deg);
+}
+/* Служебные клавиши под каналами. На жёлтой клавише значок остаётся чёрным. */
+#extra button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.48rem;
+  font: 780 1.28rem/1.15 var(--type);
+  letter-spacing: -0.03em;
   background: var(--violet);
+  border-radius: 0;
+}
+#extra button::before {
+  content: "";
+  width: 2.32rem;
+  height: 2.32rem;
+  flex: none;
+  margin-right: 0.7rem;
+  background: var(--paper) center / 1.84rem auto no-repeat;
+  box-shadow: 0.2rem 0.2rem var(--pink);
+  transform: rotate(-5deg);
+}
+#extra #learn::before {
+  content: "?";
+  color: var(--ink);
+  font: 400 1.8rem/2.2rem var(--display);
+}
+#extra #pair::before {
+  transform: rotate(4deg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23100f15' stroke-width='2'%3E%3Cpath d='M1 1h5v5H1zM12 1h5v5h-5zM1 12h5v5H1zM9 0v5m0 2v3H0m11-1h4v3h3m-9 0v5h4m-1-6v3m2 3h4'/%3E%3C/svg%3E");
+}
+#extra #wide::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23100f15' stroke-width='3'%3E%3Cpath d='M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6'/%3E%3C/svg%3E");
+}
+#extra button.on {
+  color: var(--ink);
+  background: var(--lime);
+  box-shadow: 0.25rem 0.28rem var(--pink);
+}
+#extra button.on::before {
+  background-color: var(--pink);
+  box-shadow: 0.2rem 0.2rem var(--ink);
 }
 #tiles .own-line {
   background: var(--stage);
   color: var(--paper);
+  border-radius: 0;
 }
 #tiles .own-line span {
   color: var(--aqua);
+}
+#tiles .own-line.ready {
+  background: var(--aqua);
+  color: var(--ink);
+}
+#tiles .own-line.ready span {
+  color: inherit;
+}
+#tiles .own-line.on {
+  box-shadow: 0 0 0 0.34rem var(--lime);
 }
 
 /* Клип и СМС: сохраняем форму исходного знака и плотное поле под сообщением. */

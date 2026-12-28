@@ -410,7 +410,8 @@ html.pinned {
     margin-bottom: 1px;
   }
   /* В игре и передаче кнопки нужны всё время. Стоят у стола Аркадия, вопрос слева не закрывают */
-  .solo.gamer main {
+  .solo.gamer main,
+  .solo.questions main {
     left: auto;
     right: calc(50vw - min(50vw, 88.89vh) + 8px);
     width: calc(min(100vw, 177.78vh) * 0.33);
@@ -420,6 +421,26 @@ html.pinned {
     border-radius: 20px;
     transform: none;
     visibility: visible;
+  }
+  .solo.questions main > #guests {
+    --lift: var(--soft);
+    display: block !important;
+    max-height: calc(100vh - 34px);
+    overflow: auto;
+  }
+  .solo.questions #guests #ownCard {
+    padding: 4px;
+    background: var(--bg);
+    margin: 0;
+  }
+  .solo.questions #ownCard h2,
+  .solo.questions #ownCard h2 + p {
+    display: none;
+  }
+  .solo.questions #guests input,
+  .solo.questions #guests button {
+    min-height: 46px;
+    font-size: 16px;
   }
   .solo #play {
     margin: 0;

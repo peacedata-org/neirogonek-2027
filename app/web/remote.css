@@ -1,3 +1,5 @@
+@import "./tuning.css";
+
 @font-face {
   font-family: "Golos";
   font-weight: 400 900;
@@ -330,6 +332,25 @@ input::placeholder {
   width: 100%;
   margin-top: 10px;
 }
+#mine {
+  padding: 14px 32px 14px 16px;
+  text-align: left;
+}
+#mine small {
+  margin-top: 4px;
+  line-height: 1.25;
+}
+#mine::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: calc(50% - 5px);
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
 #start {
   min-height: 60px;
   margin: 0;
@@ -574,23 +595,14 @@ input::placeholder {
 /* Пульт */
 #now {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: #0f3c8c;
   color: #fff;
   border-radius: 22px;
   padding: 13px 86px 13px 16px;
   min-height: 84px;
-}
-.gaming #now {
-  line-height: 1.25; /* Три строки с подсказкой умещаются в ту же высоту, что две без неё. */
-}
-#now small {
-  color: #ffdc6b;
-}
-#now small:empty {
-  display: none;
-}
-#now small:empty + b {
-  margin-top: 10px;
 }
 #now b,
 #now span {
@@ -720,17 +732,7 @@ input::placeholder {
   margin: 0 -8px;
   white-space: nowrap;
 }
-#now [data-busy] {
-  margin-right: -14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 @media (max-width: 345px) {
-  #now [data-busy] {
-    font-size: 12px;
-    line-height: 17px;
-  }
   .solo .acts [data-busy] {
     font-size: 11px;
     line-height: 14px;
@@ -1838,10 +1840,25 @@ input::placeholder {
 .fact button {
   background: none;
 }
+/* При передаче пульта по кругу не показываем чужие вопросы и сведения о гостях. */
+.questions #guests > :not(#ownCard),
+.questions #guests #ownManage {
+  display: none;
+}
+#ownTip {
+  font-weight: 600;
+  margin: 12px 4px;
+}
 #own {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin-bottom: 8px;
+}
+#ownManage summary {
+  cursor: pointer;
+  padding: 16px 4px 8px;
+  font-size: 14px;
+  color: var(--dim);
 }
 #forget,
 #ownGo {
@@ -2129,7 +2146,15 @@ input::placeholder {
     opacity: 0;
   }
 }
-#off b {
+#off.connecting {
+  padding: 8px;
+  background: var(--violet, #061d47);
+}
+#off.connecting > :not(#tuning),
+#off:not(.connecting) #tuning {
+  display: none;
+}
+#off > b {
   font-size: 25px;
   font-weight: 700;
 }
@@ -2168,7 +2193,8 @@ input::placeholder {
 #guests .fact button {
   background: none !important;
 }
-#guests form button {
+#guests form:not(#own) button,
+#guests #own button.y {
   background: var(--gold) !important;
   color: #21201f;
 }
@@ -2494,7 +2520,7 @@ form.code button {
   }
 }
 #play #who {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1.2fr 1.2fr 1fr 1fr;
 }
 #who button {
   padding: 6px 2px;
@@ -2547,18 +2573,18 @@ form.code button {
   transform: none;
   transition: transform 0.5s linear;
 }
-#who span {
+#who span,
+#who svg {
   position: relative;
 }
-#who .held span,
-#who .held small {
-  color: #21201f;
-}
-#who small {
+#who svg {
   display: block;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--dim);
+  width: 100%;
+  height: 24px;
+  margin: 0 auto 2px;
+}
+#who .held span {
+  color: #21201f;
 }
 #ask #whisper {
   grid-column: 1 / -1;

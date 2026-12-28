@@ -155,7 +155,6 @@ export function phone(doc, id, docked = false) {
   }
 
   function player() {
-    put("#now small", paused ? "Пауза" : "Сейчас играет");
     put("#now b", "Декабрь — Снег до утра");
     put("#now span", "Дальше: Фонари — Тёплые окна");
     $("#now").classList.toggle("waits", paused);
@@ -496,26 +495,16 @@ export function phone(doc, id, docked = false) {
 
   function questions() {
     const ready = id === "G0+";
-    const card = $("#guests section");
-    card.id = "ownCard";
+    const card = $("#ownCard");
     if (collecting) {
       doc.body.classList.add("gamer");
       $("#guests").classList.add("questions");
       for (const node of all("#guests > div")) node.hidden = true;
     }
-    put("#ownCard h2", "Вопросы от своих");
-    $("#ownTip").before(
-      make(
-        "ownHelp",
-        "Передавайте телефон по кругу. Каждый может добавить один или несколько вопросов с ответами.",
-        "p",
-      ),
-    );
-    $("#ownHelp").className = "tip";
     put("#ownTip", ready ? `Можно играть · ${ownTotal} вопросов` : "Собрано: 2 · для старта минимум 3");
     if (ready) {
-      $("#own").after(make("ownNote", "Вопрос принят! Добавьте ещё один или передайте телефон дальше.", "p"));
-      $("#ownNote").className = "tip";
+      put("#ownNote", "Вопрос принят! Добавьте ещё один или передайте телефон дальше.");
+      $("#ownNote").hidden = false;
       layer("Вопрос принят", "#ownNote");
     }
     $("#ownGo").hidden = false;

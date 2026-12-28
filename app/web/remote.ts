@@ -2,16 +2,17 @@ import "./old.ts";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
-import { gameTurn } from "../shared.ts";
+import { gameTurn, OWN_MAX, OWN_MIN } from "../shared.ts";
 import type { Brief, Entry, Fact, Help, Listed, Own, PartName, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
+import { addDishes } from "./dishes.ts";
 import { $, all, icon, playFace } from "./dom.ts";
 import { metrika, visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN } from "./legend.ts";
-import { paths } from "./paths.ts";
+import { paths, prepareQuestions } from "./paths.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
@@ -27,6 +28,7 @@ import { mount as mountParty } from "./parts/party.ts";
 import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
+import { tune } from "./tuning.ts";
 import { TILES, tileKey } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
 
@@ -44,7 +46,6 @@ const given = location.hash.slice(trial ? 6 : 1);
 const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
 const hurry = solo && given === "play";
-if (solo) document.querySelector("#off b")!.textContent = "Готовлю студию…"; // телевизора тут и не ждут
 if (solo) keepPath();
 let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
@@ -128,7 +129,7 @@ const STARTS = ["tile", "own", "guide"];
 /** Эти помнят, какую песню человек видел. Идёт уже другая: нажатие опоздало, и сервер его отбросит */
 const SONG = ["next", "prev", "seek", "shift", "playNow"];
 /** После этих нажатий на экране уже не песня */
-const TURNS = ["up", "down", "back", "menu", "go", ...STARTS];
+const TURNS = ["up", "down", "back", "menu", "go", "collect", ...STARTS];
 type More = {
   after?: string;
   /** Какая песня была, когда нажали */
@@ -233,7 +234,6 @@ const PAD = {
   right: ["M9 6l6 6-6 6", "Вправо", "M18 6v12M5 6l9 6-9 6z", "Дальше"],
   down: ["M6 9l6 6 6-6", "Вниз", "M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3", "Вернуться"],
 } as const;
-const SECOND = { left: "прошлая песня", right: "следующая песня", down: "вернуться" };
 let waiting: ReturnType<typeof setTimeout> | undefined;
 function drawPad(p: View, old: View | null) {
   const on = player();
@@ -252,21 +252,7 @@ function drawPad(p: View, old: View | null) {
     for (const b of all(".pad button")) b.classList.toggle("again", b.dataset.a === a);
   };
   mark(p.again?.a);
-  if (!p.again) return drawNow();
-  put("now", 0, `Ещё раз: ${SECOND[p.again.a]}`);
-  waiting = setTimeout(() => {
-    waiting = undefined;
-    mark();
-    drawNow();
-  }, 2500);
-}
-/** Строка над песней. «Ещё раз» не перебиваем */
-function drawNow() {
-  if (!S || waiting) return;
-  const text = status(S);
-  const line = $("now").firstElementChild!;
-  if (line.textContent !== text) line.textContent = text;
-  line.toggleAttribute("data-busy", !!text && (text === WEAK || text === slack(S)));
+  if (p.again) waiting = setTimeout(mark, 2500);
 }
 /** Подписи кнопок плеера: нажатие ещё в пути, телевизор открывает клип или всё как обычно */
 function drawKeys(p: View) {
@@ -289,8 +275,8 @@ function drawKeys(p: View) {
   const ok = document.querySelector<HTMLElement>(".pad .ok")!;
   const face = on ? playFace(p.paused, play) : "Окей";
   if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
-  drawNow();
 }
+addDishes($("who"));
 /** Ответ, очки и пропуск реплики защищены от случайного касания. Столько же в remote.css. */
 const HOLD = 500;
 let cancelHold: (() => void) | undefined;
@@ -332,9 +318,12 @@ for (const b of all("#open, #who button")) {
 for (const b of all(".continueGame")) b.onclick = () => act("go", "game");
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
 const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
-function open(page: string) {
+function open(page: string, questions = false) {
   const again = page === "music" && !$("music").hidden;
   if (!$("music").hidden) music.close();
+  document.body.classList.toggle("questions", questions);
+  manage.open = false;
+  if (page === "guests" && !sending) ownNote();
   for (const p of PAGES) $(p).hidden = p !== page;
   // У гостей, СМС-чата, Аркадия и роликов своей вкладки нет: горит та, откуда их открыли
   if (document.querySelector(`[data-t=${page}]`))
@@ -532,44 +521,103 @@ $("tuned").onclick = () => {
 $("adult").onclick = () => act("want", "+возраст:18");
 $("wipe").onclick = () => act("want", "clear");
 
-// Свои вопросы
-
-$<HTMLFormElement>("own").onsubmit = (e) => {
-  e.preventDefault();
-  const [text, answer] = [...$("own").querySelectorAll("input")] as [HTMLInputElement, HTMLInputElement];
-  if (!text.value.trim()) return text.focus();
-  if (!answer.value.trim()) return answer.focus();
-  if (!post({ own: { text: text.value, answer: answer.value } })) return lost();
-  text.value = answer.value = "";
-  text.focus();
+// Свои вопросы: один телефон передают по кругу. У ведущего в «Гостях» есть ещё список для удаления.
+const collecting = (p: View | null) => p?.mode === "studio" && p.card === TILES.length;
+function questions() {
+  leaveTip();
+  open("guests", true);
+}
+$("mine").onclick = async () => {
+  if (!collecting(S)) {
+    if (!(await canSwitch("Вопросы от своих"))) return;
+    act("collect");
+  }
+  questions();
 };
-function line(title: string, note: string, onDrop?: () => void) {
+const ownForm = $<HTMLFormElement>("own");
+const [question, answer] = [...ownForm.querySelectorAll("input")] as [HTMLInputElement, HTMLInputElement];
+const manage = $<HTMLDetailsElement>("ownManage");
+let sending: { text: string; before: Set<string>; timer: ReturnType<typeof setTimeout> } | null = null;
+function ownNote(text = "") {
+  $("ownNote").hidden = !text;
+  $("ownNote").textContent = text;
+}
+ownForm.oninput = () => ownNote();
+ownForm.addEventListener("focusin", () => (manage.open = false));
+ownForm.onsubmit = (e) => {
+  e.preventDefault();
+  if (sending) return;
+  const text = question.value.replace(/\s+/g, " ").trim();
+  if (!text) return question.focus();
+  if (!answer.value.trim()) return answer.focus();
+  if (!post({ own: { text, answer: answer.value } })) return lost();
+  const own = S?.own ?? [];
+  sending = {
+    text,
+    before: new Set(own.map((q) => q.id)),
+    timer: setTimeout(() => {
+      sending = null;
+      ownNote("Пока нет подтверждения. Проверьте связь и попробуйте ещё раз.");
+      drawOwn(S?.own ?? []);
+    }, 12000),
+  };
+  ownNote("Сохраняем вопрос…");
+  drawOwn(own);
+};
+function ownLine(q: Own) {
   const row = document.createElement("div");
   row.className = "fact";
   const text = document.createElement("span");
-  text.textContent = title;
-  if (note) {
-    const small = document.createElement("small");
-    small.textContent = note;
-    text.append(small);
-  }
-  row.append(text);
-  if (onDrop) {
-    const b = button(`Убрать: ${title}`, onDrop);
-    b.innerHTML = icon("M6 6l12 12M18 6L6 18");
-    row.append(b);
-  }
+  text.textContent = q.text;
+  const b = button(`Убрать: ${q.text}`, () => {
+    if (!post({ drop: q.id })) lost();
+  });
+  b.innerHTML = icon("M6 6l12 12M18 6L6 18");
+  row.append(text, b);
   return row;
 }
-const drop = (id: string) => () => {
-  if (!post({ drop: id })) lost();
-};
+function ownList() {
+  $("owns").textContent = "";
+  if (manage.open) $("owns").append(...(S?.own ?? []).map(ownLine));
+}
+manage.addEventListener("toggle", ownList);
 function drawOwn(own: Own[]) {
-  $("ownTip").textContent = own.length
-    ? "Аркадий зачитает их вперемешку. Ответы на пультах не видны"
-    : "Придумайте вопросы о своей компании, Аркадий проведёт по ним игру";
-  $("owns").replaceChildren(...own.map((q) => line(q.text, "", drop(q.id))));
-  $("ownGo").hidden = !own.length;
+  const n = own.length;
+  const full = n >= OWN_MAX;
+  const ready = n >= OWN_MIN;
+  const count = ready ? `${n} ${word(n, "вопрос", "вопроса", "вопросов")}` : `${n} из ${OWN_MIN}`;
+  $("mine").classList.toggle("y", ready);
+  put("mine", 1, `${count} · ${ready ? "Можно играть" : "Добавить вопросы на пульте"}`);
+  $("ownTip").textContent = ready ? `Можно играть · ${count}` : `Собрано для старта: ${count}`;
+  // Сосед мог прислать свой вопрос одновременно. Очищаем поля только при получении своей новой записи.
+  if (sending) {
+    const { text, before, timer } = sending;
+    const added = own.findIndex((q) => q.text === text && !before.has(q.id));
+    const accepted = added >= 0;
+    if (accepted || full) {
+      clearTimeout(timer);
+      sending = null;
+      if (accepted) {
+        ownForm.reset();
+        question.blur();
+        answer.blur();
+      }
+      const received =
+        `Вопрос принят под № ${added + 1}.` + (full ? "" : " Добавьте ещё один или передайте телефон дальше.");
+      ownNote(accepted ? received : "Все места уже заняты.");
+    }
+  }
+  question.readOnly = answer.readOnly = !!sending;
+  const add = ownForm.querySelector("button")!;
+  add.classList.toggle("y", !ready);
+  add.disabled = !!sending || full;
+  add.textContent = full ? `Собрано максимум: ${OWN_MAX}` : "Добавить вопрос";
+  const go = $<HTMLButtonElement>("ownGo");
+  go.disabled = !ready || !!sending;
+  go.classList.toggle("go", ready);
+  manage.hidden = !n;
+  if (!n) manage.open = false;
+  if (manage.open) ownList();
 }
 
 // Передачи: каждая часть рисует себя сама
@@ -748,27 +796,16 @@ const GROW = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
 const SHRINK = "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5";
 /** На паузе пульт заперт: случайное касание ничего не перелистнёт. Остаются «Продолжить» и громкость */
 const locked = (p: View) => p.on && p.paused && p.mode !== "tv" && p.story?.name !== "moment";
-function status(p: View) {
-  if (!$("away").hidden) return trial ? "Эфир закрыт" : "Телевизор не подключён";
-  if (presses.far()) return WEAK;
-  if (!p.on) return "Нажмите «Окей», чтобы начать";
-  if (midnightOn(p)) return "Полночь, пульт отдыхает";
-  if (p.mode === "tv") return "Эфир ждёт";
-  if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
-  if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
-  if (p.mode === "game") return p.game?.media ? "Идёт игра, песня подождёт" : "";
-  if (p.mode === "story" && p.story?.name === "guide") return "Идёт урок, песня на паузе";
-  if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
-  if (p.intro) return "Аркадий объявляет";
-  return p.paused ? "Пауза" : slack(p) || "Сейчас играет";
-}
 let fresh: ReturnType<typeof setTimeout> | undefined;
+async function canSwitch(name: string) {
+  const g = S?.mode === "game" && S.game?.phase !== "end" ? S.game : null;
+  return !g || sure(`Включить «${name}»?`, "Включить", `Сейчас идёт «${g.kind}», она закончится`);
+}
 /** Плитки те же, что в меню телевизора. Нажали, и передача пошла: стрелки не нужны */
 function channel(root: string, k: number) {
   const tile = TILES[k]!;
   const b = button(`${tile.name}: ${tile.about}`, async () => {
-    const g = S?.mode === "game" && S.game?.phase !== "end" ? S.game : null;
-    if (g && !(await sure(`Включить «${tile.name}»?`, "Включить", `Сейчас идёт «${g.kind}», она закончится`))) return;
+    if (!(await canSwitch(tile.name))) return;
     act("tile", tileKey(tile));
     if (tile.action === "karaoke") open("screen");
   });
@@ -786,7 +823,6 @@ function drawHome(p: View) {
   document.querySelector(".ok")!.classList.toggle("first", !p.on);
   const g = p.game;
   $("score").textContent = g ? `${g.teams[0]} ${g.score[0]} : ${g.score[1]} ${g.teams[1]}` : "";
-  $("mine").hidden = !p.own?.length;
 }
 /** Карточка с обратным отсчётом: этапы вечера закрашиваются 31 декабря по часам. */
 const steps = [...$("more").querySelectorAll(".deal li")];
@@ -830,6 +866,8 @@ const airing = (v: View | null) =>
   (v?.mode === "game" && v.game?.name) || (v?.mode === "story" && v.story?.name !== "moment" && v.story?.name) || "";
 /** Началась игра. Кто её попросил, сразу видит кнопки. Кто выбирал на «Играх», тоже. Остальных не дёргаем: зовём */
 function toButtons(p: View, old: View | null) {
+  if (collecting(p) && !collecting(old) && !tour.length && !legend && (!$("screen").hidden || !$("home").hidden))
+    questions();
   const now = airing(p);
   if (!now) return invite("");
   const own = Date.now() - wished < 8000;
@@ -837,12 +875,14 @@ function toButtons(p: View, old: View | null) {
   if (!own && now === airing(old) && !anew) return;
   wished = 0;
   if (!$("screen").hidden) return;
-  const free = !($("home").hidden && $("learn").hidden) && !tour.length && (demo || !legend);
+  const here = now === "own" && document.body.classList.contains("questions");
+  const free = (here || !$("home").hidden || !$("learn").hidden) && !tour.length && (demo || !legend);
   if (own || free) {
+    leaveTip();
     open("screen");
     return freshen();
   }
-  const title = p.mode === "story" ? p.story?.title : (TILES.find((x) => x.game === now)?.name ?? "Вопросы о своих");
+  const title = p.mode === "story" ? p.story?.title : (TILES.find((x) => x.game === now)?.name ?? "Вопросы от своих");
   invite(`Началось: ${title}`);
 }
 /** Лендинг уже знает, что эфир начался */
@@ -861,12 +901,11 @@ function show(p: View) {
   off();
   drawAway(p, old);
   drawTime();
-  drawNow();
   // В уроке музыка молчит: видно, что песня стоит и никуда не делась
   const quiet = p.mode === "tv" || (p.mode === "story" && p.story?.name === "guide");
   $("now").classList.toggle("waits", p.on && (p.paused || quiet || !$("away").hidden));
-  put("now", 1, name(p.song));
-  put("now", 2, `Дальше: ${name(p.next[0]!)}`);
+  put("now", 0, name(p.song));
+  put("now", 1, `Дальше: ${name(p.next[0]!)}`);
   setVol(p);
   drawHome(p);
   drawMidnight(p);
@@ -985,11 +1024,7 @@ function show(p: View) {
     $("open").hidden = g.phase !== "ask" && !rules && !react;
     $("open").textContent = rules ? "Мы готовы" : react ? "Дальше" : "Показать ответ";
     $("who").hidden = g.phase !== "answer";
-    for (const k of [0, 1] as const) {
-      const small = document.createElement("small");
-      small.textContent = "Команда";
-      $("who").children[k]!.lastElementChild!.replaceChildren(small, g.teams[k]);
-    }
+    for (const k of [0, 1] as const) $("who").children[k]!.lastElementChild!.textContent = g.teams[k];
     $("stop").textContent = g.phase === "end" ? "Дальше, к песне" : rules ? "Вернуться назад" : "Закончить игру";
   }
   $("reply").textContent = p.thinking ? "Аркадий думает…" : hush || (p.say ?? quietly(p));
@@ -1117,7 +1152,9 @@ function hint(how: string, path: string[], at: number, text: string) {
 function lesson() {
   if (!S) return;
   const p = S;
-  const about = WAYS[legend];
+  // Пока идёт конкурс или передача, вопросы готовят в «Гостях», не переключая эфир.
+  const busy = p.mode === "game" || p.mode === "story";
+  const about = legend === "own" && busy ? prepareQuestions : WAYS[legend];
   const box = $("lesson");
   // Пока гость выбирает вечер, не зовём его нажать «Поехали».
   const choosing = quick && !$("home").hidden && !$("resume").hidden;
@@ -1139,7 +1176,6 @@ function lesson() {
     // Кнопка на месте, но сейчас не нажмётся: сначала снимаем паузу или выходим из игры
     const step = steps[k]!;
     const shut = [...all(step.at)].find((e) => e.offsetParent) as HTMLButtonElement | undefined;
-    const busy = p.mode === "game" || p.mode === "story";
     let wait: { at: string; text: string } | null = null;
     if (step.when && !step.when(p))
       wait = {
@@ -1337,19 +1373,42 @@ async function offer() {
   }
 }
 if (given) void offer();
-const noRoom = () => off("Наведите камеру на телевизор", "Или введите код вечера, его видно на любом пульте", true);
+function noRoom() {
+  tune("done");
+  off("Наведите камеру на телевизор", "Или введите код вечера, его видно на любом пульте", true);
+}
+async function loadSongs(): Promise<Listed[]> {
+  // При обрыве, в том числе посреди JSON, повторяем только запрос песен, не создавая второй экран.
+  for (;;) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 12_000);
+    try {
+      const r = await fetch("/songs", { signal: stop.signal });
+      if (r.ok) return (await r.json()) as Listed[];
+    } catch {
+      // Следующая попытка ниже.
+    } finally {
+      clearTimeout(timer);
+    }
+    tune("retry");
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+}
 async function start() {
   if (!room) return noRoom();
-  const r = await fetch("/songs").catch(() => null);
-  if (!r?.ok) {
-    lost();
-    return setTimeout(start, 2000);
-  }
-  music.load((await r.json()) as Listed[]);
-  if (coming && !phone)
+  tune("connect");
+  const catalog = loadSongs().then((list) => {
+    music.load(list);
+    if (coming && !phone) tune("songs");
+  });
+  if (coming) {
     phone = await (
       await coming
     ).mount({ room, act, open, off, hurry, state: () => S, send: (a, x) => post({ do: { a, x } }) });
+    tune("screen");
+  }
+  await catalog;
+  tune("control");
   post = live(
     () =>
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
@@ -1359,6 +1418,7 @@ async function start() {
       if (m.type === "gone") return solo ? void setTimeout(() => location.reload(), 3000) : noRoom();
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") {
+        if (!S) tune("done");
         show(m);
         return presses.state(m);
       }
@@ -1374,7 +1434,7 @@ async function start() {
       if (opened) drawKeys(S);
     },
     () => {
-      if (!S) return;
+      if (!S) return tune("retry");
       presses.lost();
       // Что там с телевизором, без связи не узнать: отсчёт начнём заново, когда она вернётся
       clearTimeout(leaving);

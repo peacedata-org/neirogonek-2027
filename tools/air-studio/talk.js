@@ -32,6 +32,21 @@ function microphone(flip) {
   </g>`;
 }
 
+function questionCard(x, y, angle, color, scale = 1) {
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})" stroke="#101015">
+    <path d="M-52 -56h104v93h-36l-23 23v-23h-45z" fill="${color}" stroke-width="5"/>
+    <path d="M-17 -22q0 -17 17 -17 18 0 18 14 0 11 -18 17v8M0 11v9" fill="none" stroke-width="10"/>
+  </g>`;
+}
+
+export function questionSet(cards = [
+  questionCard(207, 125, -17, "#51eee0"),
+  questionCard(418, 125, 17, "#e2ff39"),
+  questionCard(312, 101, 0, "#ff4488"),
+]) {
+  return `${set}<svg viewBox="0 0 625 265" aria-hidden="true">${cards.join("")}</svg>`;
+}
+
 // Показываем, сколько вопросов уже есть, без пустых мест и чужих ответов.
 export function collect(doc, layers, ready) {
   const phone = doc.body.classList.contains("solo");
@@ -47,25 +62,20 @@ export function collect(doc, layers, ready) {
     : "Про детство записал. Фотографии пока не достаём!";
   const wall = doc.getElementById("wall");
   const board = wall?.offsetWidth ? wall : doc.getElementById("intro");
-  const card = (x, y, angle, color) =>
-    `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${ready ? 0.85 : 1})" stroke="#101015">
-      <path d="M-52 -56h104v93h-36l-23 23v-23h-45z" fill="${color}" stroke-width="5"/>
-      <path d="M-17 -22q0 -17 17 -17 18 0 18 14 0 11 -18 17v8M0 11v9" fill="none" stroke-width="10"/>
-    </g>`;
   const count = ready ? ownTotal : 2;
   const colors = ["#51eee0", "#e2ff39", "#ff4488", "#fff9e9"];
   const cards = Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
-    return card(
+    return questionCard(
       312 + offset * (ready ? 67 : 130),
       106 + offset * offset * 3,
       offset * (ready ? 5 : 20),
       colors[i % colors.length],
+      ready ? 0.85 : 1,
     );
   });
   board.innerHTML = `<section class="inbox">
-    ${set}
-    <svg viewBox="0 0 625 265" aria-hidden="true">${cards.join("")}</svg>
+    ${questionSet(cards)}
     <span>Вопросов: ${count}</span>
   </section>`;
   layers.push(

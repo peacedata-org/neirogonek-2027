@@ -138,6 +138,8 @@ export type Fact = { id: string; text: string };
 export type Listed = Brief & { moods: string[]; adult?: true };
 /** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона. fail приходит только ему */
 export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string; mine?: true };
+export const OWN_MIN = 3;
+export const OWN_MAX = 40;
 /** Свой вопрос. Ответ на пульты не отправляем: с них смотрят и игроки */
 export type Own = { id: string; text: string };
 
@@ -165,6 +167,8 @@ export type View = State & {
   thinking: boolean;
   /** Есть опенинг: вечер открывается им, а не заставкой */
   opener: boolean;
+  /** До начала игры телевизору нужно только число вопросов. */
+  ownCount?: number;
   /** Приходит только пультам */
   facts?: Fact[];
   own?: Own[];

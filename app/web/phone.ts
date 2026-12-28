@@ -9,6 +9,7 @@ import { LEGENDS } from "./legend.ts";
 import { midnightOn } from "./parts/midnight.ts";
 import type { Screen } from "./solo.ts";
 import { TOUR } from "./tour.ts";
+import { tune } from "./tuning.ts";
 
 type Remote = {
   room: string;
@@ -241,6 +242,12 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   // Лёжа видна только вкладка «Пульт», и то поверх кадра. Встали обратно: открываем ту, что была
   let was = "";
   function turn() {
+    // Вопрос и ответ дописывают в обеих ориентациях на том же пульте.
+    if (document.body.classList.contains("questions")) {
+      was = "";
+      touch(false);
+      return;
+    }
     const now = document.querySelector<HTMLElement>(".dock [aria-selected=true]")?.dataset.t ?? "screen";
     if (lying.matches) {
       was = now;
@@ -338,7 +345,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     const c = p.mode === "story" && p.story?.name !== "moment" ? p.story?.slide : null;
     read.hidden = !g && !c;
     read.classList.toggle("large", !!g?.big && g.phase !== "rules");
-    // Что угадываем и за что очко, команды перед ними пишем сами
+    // Как на телевизоре: задание, команды, за что очко
     const rules = g?.phase === "rules" ? g.text.split("\n") : null;
     const home = (x?: string | null) => (x ?? "").replaceAll("«Окей»", "«Дальше»");
     const lines: [string, string | null | undefined][] = g
@@ -348,8 +355,8 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
             // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
             ["p", g.source],
             ["strong", g.phase === "react" ? "" : g.answer],
-            ["p", rules && `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»`],
             [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(rules ? rules[0] : g.text)],
+            ["p", rules && `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»`],
             ["p", rules ? rules[1] : home(g.note)],
           ]
       : c
@@ -370,13 +377,15 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   const ready = new Promise<void>((ok) =>
     addEventListener("message", (e) => {
       if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
-      if (e.data === "full") off("Студия полна", "Гостей больше, чем стульев. Место освободится, и эфир откроется сам");
+      if (e.data === "full") {
+        tune("full");
+        off("Студия полна", "Гостей больше, чем стульев. Место освободится, и эфир откроется сам");
+      }
       if (e.data === "small") smallChanged();
       if (e.data === "silent" && document.hidden) leave(false);
       if (e.data === "ready") ok();
     }),
   );
-  off("Включаю студию…", "Секунду");
   await ready;
   document.body.classList.toggle("fixed", !!screen()?.fixed);
   $("small").hidden = !screen()?.small.can;

@@ -5,7 +5,7 @@ import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
-import { gameTurn, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
+import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -213,12 +213,14 @@ function full() {
 
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
+/** Служебные кнопки сохранили номера. Для широкой строки запоминаем, из какого столбца пришли. */
+const COLLECT = TILES.length + 3;
 
 const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -1158,10 +1160,10 @@ function drawLink(next: string) {
   for (const e of all(".qr")) e.innerHTML = svg;
 }
 
-for (const t of TILES) {
+const collect = $("collect");
+for (const [n, t] of TILES.entries()) {
   const e = document.createElement("div");
   e.className = "tile";
-  const n = $("tiles").children.length;
   e.dataset.n = String(n);
   const { art } = CHANNELS[n]!;
   e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
@@ -1171,8 +1173,13 @@ for (const t of TILES) {
     unblock();
     act("tile", tileKey(t));
   };
-  $("tiles").append(e);
+  collect.before(e);
 }
+collect.onclick = (e) => {
+  e.stopPropagation();
+  unblock();
+  act("collect");
+};
 
 // Шаг сетки: 15rem плитка и 1rem зазор. Колесо и касания прокручивают её сами.
 function scrollTiles(sel: number, animate: boolean) {
@@ -1180,7 +1187,7 @@ function scrollTiles(sel: number, animate: boolean) {
   const row = Math.floor(sel / 3);
   const from = Math.max(0, Math.min(row - 1, Math.ceil(TILES.length / 3) - 2.5));
   view.scrollTo({
-    top: (from * 16 * tv.clientWidth) / 100,
+    top: sel >= COLLECT ? view.scrollHeight : (from * 16 * tv.clientWidth) / 100,
     behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
   });
 }
@@ -1340,26 +1347,50 @@ function show(p: View) {
             ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
             : `Наведите камеру или откройте на телефоне ${address}`;
   $("code").classList.toggle("on", p.on && p.qr);
-  $("learn").classList.toggle("on", p.sel === TILES.length);
-  $("pair").classList.toggle("on", p.sel === TILES.length + 1);
-  $("wide").classList.toggle("on", p.sel === WIDE);
-  const picked = TILES[p.sel];
-  write($("about"), picked ? picked.about : "");
   if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 
+  const menu = p.mode === "menu";
+  const collecting = studio && p.card === TILES.length;
   const tile = p.card === null ? null : TILES[p.card];
-  $("card").classList.toggle("on", !!tile);
-  if (tile) {
+  $("card").classList.toggle("on", !!tile || collecting);
+  tv.classList.toggle("collecting", collecting);
+  if (menu || collecting) {
+    const count = p.ownCount ?? 0;
+    const enough = count >= OWN_MIN;
+    const collected = enough ? `Вопросов: ${count}` : `${count} из ${OWN_MIN}`;
+    if (menu) {
+      collect.classList.toggle("ready", enough);
+      write(collect.lastElementChild!, `${enough ? "Можно играть" : "Добавьте вопросы на пульте"} · ${collected}`);
+      if (old?.mode !== "menu" || old.sel !== p.sel) {
+        $("learn").classList.toggle("on", p.sel === TILES.length);
+        $("pair").classList.toggle("on", p.sel === TILES.length + 1);
+        $("wide").classList.toggle("on", p.sel === WIDE);
+        write($("about"), p.sel >= COLLECT ? "Игра про вас" : (TILES[p.sel]?.about ?? ""));
+        [...$("tiles").children].forEach((e, i) =>
+          e.classList.toggle("on", e === collect ? p.sel >= COLLECT : i === p.sel),
+        );
+        if (p.sel < TILES.length || p.sel >= COLLECT) scrollTiles(p.sel, old?.mode === "menu");
+      }
+    } else {
+      // Пока телефон передают по кругу, меняются только число и подсказка.
+      if (!$("collected"))
+        $("card").innerHTML = `<span>Вопросы от своих</span>
+          <small>Пульт → Игры → Вопросы от своих</small>
+          <strong>Передайте телефон по кругу</strong>
+          <small>Пусть каждый напишет вопрос и ответ.<br>Можно добавить несколько.</small>
+          <b id="collected"></b><small id="ownHint"></small>`;
+      const start = count >= OWN_MAX ? "Нажмите ОК, чтобы начать" : "Добавьте ещё вопросы или нажмите ОК, чтобы начать";
+      write($("collected"), collected);
+      write($("ownHint"), enough ? start : "Для старта нужно три вопроса");
+    }
+  } else if (tile) {
     const note = tile.action === "orders" ? "Откройте на пульте «Музыка» и выберите песню" : "Ещё репетируем";
     $("card").innerHTML = `${icon(tile.icon)}<span>${tile.name}</span><small>${note}</small>`;
   }
-  [...$("tiles").children].forEach((e, i) => e.classList.toggle("on", i === p.sel));
 
   // Аркадий смотрит на выбранную плитку
-  const menu = p.mode === "menu";
   const extra = p.sel >= TILES.length;
-  if (menu && !extra && (old?.mode !== "menu" || old.sel !== p.sel)) scrollTiles(p.sel, old?.mode === "menu");
-  const col = extra ? p.sel - TILES.length : p.sel % 3;
+  const col = p.sel >= COLLECT ? 1 : extra ? p.sel - TILES.length : p.sel % 3;
   const row = extra ? 2 : Math.min(Math.floor(p.sel / 3), 1.5);
   tv.style.setProperty("--px", menu ? `${col - 7}px` : "0px");
   tv.style.setProperty("--py", menu ? `${(row - 1) * 4}px` : "0px");
@@ -1385,9 +1416,22 @@ function show(p: View) {
 
 // Игра
 
+/** В «Вопросах от своих» вместо гонга оставляем песню, только если она уже звучит. */
+const songAudible = () =>
+  loaded > 0 &&
+  !player.paused &&
+  !player.muted &&
+  player.volume > 0 &&
+  !player.ended &&
+  !player.seeking &&
+  !player.error &&
+  player.readyState >= 3 &&
+  !stands();
+
 /** Звук на каждый поворот игры. Поверх отрывка из клипа молчим: его надо угадать. */
 function cheer(was: Game, g: Game) {
   if (was.phase === g.phase && was.step === g.step) return;
+  if (g.name === "own" && g.phase === "ask" && songAudible()) return;
   const scored = g.score[0] + g.score[1] > was.score[0] + was.score[1];
   const kind =
     g.phase === "react"
@@ -1462,10 +1506,13 @@ function drawGame(g: Game | null) {
   write(box.querySelector("footer")!, hint[g.phase]);
   // Вопрос уже на экране, субтитры его не повторяют
   const say = (S && S.say) || "";
+  const readsOwn =
+    g.name === "own" && g.phase === "answer" && g.answer && say === `${g.answer.replace(/[.!?]+$/, "")}.`;
   tv.classList.toggle(
     "shown",
     // Вопрос и варианты уже на экране, Аркадий читает их без номеров.
     cinema ||
+      !!readsOwn ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
   );

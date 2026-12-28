@@ -32,6 +32,11 @@ function seeded(seed: number) {
   return () => (x = (x * 48271) % 2147483647) / 2147483647;
 }
 const start = (saved = {}) => new Show(SONGS, TILES, saved, seeded(1));
+const questions = () => [
+  { id: "1", text: "Кто печёт пирог?", answer: "Оля" },
+  { id: "2", text: "Кто наряжал ёлку?", answer: "Игорь" },
+  { id: "3", text: "Кто принёс мандарины?", answer: "Рома" },
+];
 /** Тот же вечер после перезапуска. gone: клипы, которых больше нет */
 const reopen = (s: Show, gone: string[] = [], owners = s.owners, list = SONGS) => {
   const saved = JSON.parse(JSON.stringify({ ...s.s, pos: 50, dur: 200 })) as typeof s.s;
@@ -895,7 +900,7 @@ describe("музыка", () => {
     });
     it("игра идёт дальше, а песня из «Особого момента» прерванную и заказы не теряет", () => {
       const { s, second, now, a, b, c } = evening();
-      s.s.own = [{ id: "q", text: "Кто печёт пирог?", answer: "Оля" }];
+      s.s.own = questions();
       s.do({ a: "own" });
       s.do({ a: "ok" });
       const { phase } = s.s.game!;
@@ -1058,7 +1063,7 @@ describe("нажатие при плохой связи", () => {
     s.do({ a: "ok" });
     expect(s.s.paused).toBe(false);
     // Экран был на песне, а кто-то уже открыл меню, настройки или игру
-    s.s.own = [{ id: "q", text: "Кто печёт пирог?", answer: "Оля" }];
+    s.s.own = questions();
     for (const x of [0, 1, undefined]) {
       s.do({ a: "go", x: "clip" });
       s.s.panel = 0;
@@ -1521,7 +1526,7 @@ describe("свои песни и вопросы", () => {
     const again = start(JSON.parse(JSON.stringify(s.s)));
     expect(again.view().up[0]).toBe("link:x");
     expect(s.do({ a: "own" })).toBe(false);
-    s.s.own = [{ id: "1", text: "Кто печёт пирог?", answer: "Оля" }];
+    s.s.own = questions();
     s.do({ a: "own" });
     s.do({ a: "ok" }); // правила
     expect([s.s.mode, s.view().game!.text, s.view().game!.answer]).toEqual(["game", "Кто печёт пирог?", null]);
@@ -1683,8 +1688,12 @@ describe("меню", () => {
   it("неполный ряд не мешает подняться к премии и вернуться к уроку", () => {
     const s = start({ mode: "menu", on: true, sel: TILES.length });
     s.do({ a: "up" });
+    expect(s.s.sel).toBe(TILES.length + 3);
+    s.do({ a: "up" });
     expect(s.s.sel).toBe(tileIndex("awards"));
     expect(s.do({ a: "right" })).toBe(false);
+    s.do({ a: "down" });
+    expect(s.s.sel).toBe(TILES.length + 3);
     s.do({ a: "down" });
     expect(s.s.sel).toBe(TILES.length);
   });
@@ -1701,7 +1710,7 @@ describe("меню", () => {
     s.do({ a: "go", x: "rest" });
     s.do({ a: "menu" });
     expect(s.s.mode).toBe("menu");
-    // Вверх с верхнего ряда и вниз с нижнего: «Как это работает», «Показать QR-код», «На весь экран»
+    // Вверх с верхнего ряда: «Как это работает», «Показать QR-код», «На весь экран»
     s.do({ a: "up" });
     expect(s.s.sel).toBe(TILES.length);
     expect(s.do({ a: "left" })).toBe(false);
@@ -1712,7 +1721,13 @@ describe("меню", () => {
     s.do({ a: "back" });
     expect([s.s.qr, s.s.mode]).toEqual([false, "menu"]);
     s.do({ a: "up" });
+    s.do({ a: "ok" });
+    expect([s.s.mode, s.s.card]).toEqual(["studio", TILES.length]);
+    expect(s.do({ a: "ok" })).toBe(false);
+    s.do({ a: "back" });
+    s.do({ a: "up" });
     expect(s.s.sel).toBe(tileIndex("movies"));
+    s.do({ a: "down" });
     s.do({ a: "down" });
     s.do({ a: "right" });
     expect(s.s.sel).toBe(TILES.length + 2);

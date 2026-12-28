@@ -30,6 +30,7 @@ const styles = [
   "live-rules",
   "live-frame",
   "chrome-shows",
+  "live-collect",
 ];
 const fonts = new Map<string, string>();
 // Поля с рамкой внутри исходных кадров 1280×720. Пара «загадка / ответ»

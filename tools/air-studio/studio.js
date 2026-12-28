@@ -238,6 +238,7 @@ export function studio(doc, id, device) {
     const pick = 1;
     layer("Описание выбора", "#about", menu.TILES[pick].about).style.display = "inline-block";
     const tiles = layer("Сетка каналов", "#tiles");
+    const own = get("#collect");
     menu.TILES.forEach(({ name }, i) => {
       const tile = doc.createElement("div");
       tile.className = i === pick ? "tile on" : "tile";
@@ -247,14 +248,11 @@ export function studio(doc, id, device) {
       tile.querySelector("b").textContent = name;
       if (name.length > 18) tile.querySelector("b").classList.add("long");
       tile.querySelector("u").style.animationDelay = "-0.32s";
-      tiles.append(tile);
+      tiles.insertBefore(tile, own);
       layer(`${i + 1}. ${name}`, tile);
     });
-    const own = doc.createElement("div");
-    own.className = "own-line";
     own.dataset.about = "Пульт → Игры → Вопросы от своих";
-    own.innerHTML = "<b>Вопросы от своих</b><span>Добавьте ещё один вопрос на пульте</span>";
-    tiles.append(own);
+    own.lastElementChild.textContent = "Добавьте вопросы на пульте · 2 из 3";
     layer("Вопросы от своих", own);
     layer("Подсказка к сбору вопросов", own.lastChild);
     layer("Справка", "#learn");

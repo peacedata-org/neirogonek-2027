@@ -1,0 +1,149 @@
+/* G0. Доска на том же месте, где появятся правила. Справа остаются монитор и ведущий. */
+#tv.collecting #board {
+  left: 2.2rem;
+  top: 5%;
+  width: 62.5rem;
+  height: 90%;
+  z-index: 3;
+  box-shadow: 0.45rem 0.45rem var(--lime);
+}
+#tv.collecting #logo,
+#tv.collecting #now,
+#tv.collecting #card::after {
+  display: none;
+}
+#tv.collecting #board #card.on {
+  padding: 0;
+  gap: 0;
+  grid-template: 24rem 6.4rem 5.7rem 1fr 5rem / 100%;
+  align-items: center;
+  background: var(--paper);
+  color: var(--ink);
+}
+#tv.collecting .inbox {
+  grid-area: 1 / 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+#tv.collecting .inbox svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+#tv.collecting .inbox[data-filled="0"] g,
+#tv.collecting .inbox[data-filled="1"] g:not(:first-child),
+#tv.collecting .inbox[data-filled="2"] g:nth-child(2) {
+  opacity: 0.38;
+}
+#tv.collecting #board #card > span {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  margin: 0.85rem;
+  padding: 0.2rem 0.9rem 0.35rem;
+  font: 400 1.65rem/1.16 var(--display);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  background: var(--silver);
+  box-shadow: 0.28rem 0.28rem var(--ink);
+}
+#tv.collecting #collected {
+  grid-area: 1 / 1;
+  align-self: end;
+  margin-bottom: 0.9rem;
+  padding: 0.1rem 1.55rem 0.48rem;
+  font: 900 4.55rem/1.06 var(--type);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.46rem 0.5rem var(--pink);
+  transform: rotate(-1.6deg);
+}
+#tv.collecting #card strong {
+  grid-area: 2 / 1;
+  align-self: end;
+  margin: 0 1.3rem 0.7rem;
+  color: var(--ink);
+  font: 400 2.88rem/1.16 var(--display);
+  letter-spacing: -0.04em;
+}
+#tv.collecting #board #card small {
+  background: none;
+  transform: none;
+  max-width: none;
+  padding: 0 1.6rem;
+  font: 600 2.22rem/1.23 var(--type);
+  color: var(--ink);
+}
+#tv.collecting #card small:nth-of-type(2) {
+  grid-area: 3 / 1;
+}
+#tv.collecting #board #card #ownHint {
+  grid-area: 4 / 1;
+  font-weight: 850;
+  max-width: 46rem;
+}
+#tv.collecting #board #card small:first-of-type {
+  grid-area: 5 / 1;
+  width: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  font: 750 2.02rem/5rem var(--type);
+}
+#tv.collecting #card small:first-of-type::before {
+  content: "▶▶";
+  font-size: 1.25rem;
+  color: var(--pink);
+  margin-right: 0.8rem;
+  vertical-align: 0.2rem;
+}
+#tv.collecting #sub {
+  left: 66%;
+  right: 1%;
+  bottom: 1.4rem;
+  font-size: 2.15rem;
+  line-height: 1.39;
+}
+
+/* Встроенный экран: маршрут и условие старта уже есть на пульте.
+   Под карточкой оставляем место для субтитров, справа в альбомном режиме — для формы. */
+.solo #tv.collecting #board {
+  height: 38rem;
+}
+.solo #tv.collecting #board #card.on {
+  grid-template-rows: 24rem 7rem 7rem;
+}
+.solo #tv.collecting #board #card #ownHint,
+.solo #tv.collecting #board #card small:first-of-type {
+  display: none;
+}
+.solo #tv.collecting #cap {
+  bottom: 1.2rem;
+  font-size: 2.9rem;
+  line-height: 1.36;
+}
+@media (max-width: 499px) {
+  .solo #tv.collecting #board #card.on {
+    grid-template-rows: 25rem 13rem;
+  }
+  .solo #tv.collecting #board #card > span {
+    font-size: 2.45rem;
+  }
+  .solo #tv.collecting #card strong {
+    align-self: center;
+    font-size: 4.15rem;
+    max-width: 52rem;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .solo #tv.collecting #collected {
+    font-size: 5.9rem;
+  }
+  .solo #tv.collecting #cap {
+    font-size: 3.3rem;
+  }
+}

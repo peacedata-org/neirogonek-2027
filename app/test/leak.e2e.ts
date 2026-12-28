@@ -81,6 +81,8 @@ try {
 
   // Свой вопрос: ответ никому, пока ведущий его не открыл
   anna.send({ own: { text: "Как звали первого кота", answer: "ОТВЕТ-БАРСИК" } });
+  boris.send({ own: { text: "Кто принёс ёлку?", answer: "Коля" } });
+  boris.send({ own: { text: "Кто испёк пирог?", answer: "Лена" } });
   await wait();
   anna.send({ whisper: "ШЁПОТ-ПРО-ПИРОГ" });
   await wait();
