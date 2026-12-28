@@ -74,6 +74,8 @@ export type Client = {
   zone?: number;
   home?: string;
   demo?: boolean;
+  /** Номер экрана. Страница на нём меняется на новую (web/swap.ts), и пока это длится, связей с ним две */
+  screen?: string;
   /** Развёрнут ли экран. Поля нет: браузер не умеет */
   full?: boolean;
   /** Умеет показывать СМС-чат */
@@ -429,7 +431,7 @@ class Room {
     const air: Air = {
       ready: () => {
         const { on, mode } = this.show.s;
-        const tv = [...this.clients].some((c) => c.data.tv);
+        const tv = this.tvs.length > 0;
         return this.show.moment || this.eveOn ? "busy" : !tv ? "away" : !on ? "off" : mode === "tv" ? "quiet" : "ok";
       },
       begin: (slides, song) => this.show.begin(slides, song),
@@ -444,12 +446,18 @@ class Room {
 
   /** Можно ли ещё тратить на эту комнату ответы модели. Нет: Аркадий обходится заготовками */
   private allowed() {
-    const host = [...this.clients].find((c) => c.data.tv) ?? [...this.clients][0];
+    const host = this.tvs[0] ?? [...this.clients][0];
     return !!host && LIMITS.lines.ok(host.data.ip);
   }
 
   get size() {
     return this.clients.size;
+  }
+  /** Экраны. Две связи с одним это один экран, и говорим мы с той, что пришла последней */
+  private get tvs() {
+    const list = new Map<unknown, Socket>();
+    for (const c of this.clients) if (c.data.tv) list.set(c.data.screen ?? c, c);
+    return [...list.values()];
   }
   get used() {
     return this.show.s.used;
@@ -470,7 +478,7 @@ class Room {
     const { on, mode, paused } = this.show.s;
     const all = [...this.clients].map((c) => c.data);
     const { demo } = this.known;
-    const tvs = all.filter((c) => c.tv);
+    const tvs = this.tvs.map((c) => c.data);
     const doing = !on ? "wait" : paused ? "pause" : mode;
     // На /m и на лендинге пульт там же, где эфир: вторым устройством его не считаем
     const pults = all.filter((c) => !c.tv && !c.solo && !c.inside);
@@ -495,16 +503,18 @@ class Room {
 
   join(ws: Socket) {
     // Второй экран может стоять в другом городе: полночь у вечера одна, по первому
-    const alone = ![...this.clients].some((c) => c.data.tv);
-    if (alone && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
+    const { tvs } = this;
+    if (!tvs.length && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
     const { tv, kind, solo, robot, tag, demo, place } = ws.data;
     // Пробу продолжили на своём телевизоре: теперь это настоящий вечер
     if (tv && !demo) this.known.demo = this.watch.demo = false;
-    if (tv) this.watch.opened(kind, robot, place);
-    else if (!solo) this.watch.paired(robot);
+    // Новая страница на том же экране: вечер открыли не сейчас
+    const same = !!ws.data.screen && tvs.some((c) => c.data.screen === ws.data.screen);
+    if (tv && !same) this.watch.opened(kind, robot, place);
+    else if (!tv && !solo) this.watch.paired(robot);
     if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
     this.publish();
@@ -605,7 +615,7 @@ class Room {
   }
 
   private count() {
-    this.known.tvs = [...this.clients].filter((c) => c.data.tv).length;
+    this.known.tvs = this.tvs.length;
   }
 
   receive(ws: Socket, text: string) {
@@ -1124,7 +1134,7 @@ class Room {
     const topics = pickTopics(text, fresh);
     if (!topics.length) return;
     const { on, mode, paused, mute } = show.s;
-    const tvs = [...this.clients].filter((c) => c.data.tv).length;
+    const tvs = this.tvs.length;
     return { topics, now: { on, mode, paused, mute, doing: doing(show.s), solo, tvs } };
   }
   /** Под ответом на телефоне спросившего появятся точные шаги и кнопка справки */
@@ -1260,8 +1270,8 @@ class Room {
     this.to = new Set();
     this.roll();
     const { zone } = this.show;
-    const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
-    const remotes = this.clients.size - tvs;
+    const tvs = this.tvs.length;
+    const remotes = [...this.clients].filter((ws) => !ws.data.tv).length;
     const sizes = [...this.clients].map((ws) => ws.data.full).filter((x) => x !== undefined);
     const full = sizes.length ? sizes.includes(true) : undefined;
     const { say } = this.show.s;

@@ -248,6 +248,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       demo,
       // Страница, открытая до обновления, про СМС-чат не знает
       sms: tv && url.searchParams.has("sms"),
+      screen: (tv && /^[a-z]{16}$/.exec(url.searchParams.get("screen") ?? "")?.[0]) || undefined,
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
