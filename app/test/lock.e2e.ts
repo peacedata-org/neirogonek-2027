@@ -199,6 +199,8 @@ async function whole(name: string, path: string, more: Parameters<typeof open>[1
   await press(f, "nexttrack");
   v = await tv.see((x) => !x.paused);
   say("игра на паузе: «вперёд» продолжает, а не открывает ответ", !v.paused && v.game!.phase === "ask", v.game);
+  // Пульт узнаёт об этом на миг раньше страницы, а она пока приняла бы нажатие за то же «играть»
+  await until(f, (x) => x.state === "playing");
   await press(f, "nexttrack");
   v = await tv.see((x) => x.game?.phase === "answer");
   await Bun.sleep(300);
