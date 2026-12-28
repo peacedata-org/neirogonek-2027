@@ -1,38 +1,15 @@
-// У передачи один короткий жест на остановке рисунка. До него — тишина:
-// fx-actions.js начинает звук вместе с анимацией и учитывает её смещение.
+// Один короткий щелчок кнопки: упругий корпус и более быстрый отклик защёлки.
 export function popEffect(name, rate = 22050) {
   if (name === "sms") return sms(rate);
-  const ms = (n) => Math.round((n * rate) / 1000);
-  const duration = { land: 433, stamp: 376, ride: 578 }[name];
-  if (!duration) return new Float32Array(0);
-  const out = new Float32Array(ms(duration));
-
-  // Приглушённое касание: мягкая атака, два быстро затухающих призвука.
-  function tap(at, length, hz, level) {
-    const start = ms(at);
-    const n = ms(length);
-    const step = (2 * Math.PI * hz) / rate;
-    for (let i = 0; i < n; i++) {
-      const t = i / n;
-      const phase = i * step;
-      const envelope = Math.sin(Math.PI * 0.5 * Math.min(1, t * 9)) ** 2 * (1 - t) ** 4;
-      const body = Math.sin(phase);
-      const touch = 0.36 * Math.sin(phase * 2.64) + 0.17 * Math.sin(phase * 4.13);
-      out[start + i] += level * envelope * (body + (1 - t) ** 3 * touch);
-    }
-  }
-
-  if (name === "land") {
-    // Лёгкий отскок плашки на 65% от 540 мс.
-    tap(342, 90, 478, 0.22);
-    tap(394, 38, 521, 0.055);
-  } else if (name === "stamp") {
-    // Сухая кнопка камеры или штампа.
-    tap(302, 73, 614, 0.19);
-  } else {
-    // Два колеса мягко касаются пола.
-    tap(451, 61, 425, 0.095);
-    tap(503, 74, 440, 0.2);
+  if (name !== "click") return new Float32Array(0);
+  const out = new Float32Array(Math.round(rate * 0.028));
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    const phase = 2 * Math.PI * t;
+    const body = Math.sin(phase * 387) + 0.64 * Math.sin(phase * 618);
+    const latch = Math.sin(phase * 1421) + 0.47 * Math.sin(phase * 2085);
+    const attack = 1 - Math.exp(-t * 2700);
+    out[i] = attack * (0.117 * body * Math.exp(-t * 247) + 0.095 * latch * Math.exp(-t * 575));
   }
   return out;
 }

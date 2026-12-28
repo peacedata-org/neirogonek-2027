@@ -1,11 +1,12 @@
 import { mount } from "./scene.js";
+import { pcDock } from "./pc-dock.js";
 import { catalog } from "./catalog.js";
 import { icon } from "./icons.js";
 import { playCut } from "./cuts.js";
 import { fitTrack } from "./signal.js";
 import { createPlayer } from "./fx-player.js";
 import { answerCues } from "./fx-percussion.js";
-import { samples } from "./samples.js";
+import { isReveal, samples } from "./samples.js";
 import { soundPanel } from "./fx-panel.js";
 import { specialSounds } from "./fx-special.js";
 import { watchCues, remote, sceneCue, revealAnswer } from "./fx-actions.js";
@@ -66,6 +67,7 @@ async function start() {
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const viewport = $("canvas"),
     page = $("page");
+  const dock = pcDock(fit, () => !loading && !drag);
   if (view)
     remote(
       player,
@@ -103,7 +105,7 @@ async function start() {
         return;
       }
       if (msg.type === "answer-preview") {
-        if (draft?.scene !== "G4" || draft.skin !== "signal") return;
+        if (!isReveal(draft?.scene) || draft.skin !== "signal") return;
         selectAnswer(msg.cue);
         playScene(true);
         return;
@@ -162,6 +164,7 @@ async function start() {
       width: W + "px",
       height: H + "px",
     });
+    factor = dock.fit(factor, w, h);
     $("frame").style.transform = "scale(" + factor + ")";
     $("frame").style.transformOrigin = "0 0";
     $("frame").style.width = w + "px";
@@ -324,6 +327,7 @@ async function start() {
     docs = [];
     videos = [];
     zoom = 1;
+    dock.show(draft.device, draft.scene);
     fit();
     const s = scenes.find((x) => x.id === draft.scene);
     $("loading").hidden = !!previous;
@@ -384,7 +388,7 @@ async function start() {
       const screen = docs[docs.length - 1];
       special.show(s.id, screen);
       if (draft.skin === "signal" && screen.getElementById("tv"))
-        watchCues(screen, player, () => current === revision && running);
+        watchCues(screen, player, () => current === revision && running && !clicked);
       animate();
       refresh();
       bank?.show(s.id, screen);
@@ -649,13 +653,29 @@ async function start() {
     cancelAnswer = revealAnswer(docs, player, replay, sample, lead);
     return cancelAnswer;
   }
+  const broadcast = () => /^R[1-9]$/.test(draft?.scene);
+  let clicked = false;
+  function auditionClick() {
+    // Уже послушали вручную: отскок начавшейся анимации не должен щёлкнуть второй раз.
+    clicked = true;
+    player.play("click");
+  }
+  $("listenClick").onclick = () => {
+    if (!loading && broadcast() && listen()) auditionClick();
+  };
   function playScene(replay) {
     if (loading || !draft) return;
+    if (broadcast()) {
+      // При анимации щелчок совпадает с отскоком графики (watchCues).
+      if (!running || draft.skin !== "signal" || matchMedia("(prefers-reduced-motion: reduce)").matches)
+        player.play("click");
+      return;
+    }
     if (special.available) {
       if (player.audible) special.play();
       return;
     }
-    const reveal = draft.scene === "G4" && draft.skin === "signal" && (replay || running);
+    const reveal = isReveal(draft.scene) && draft.skin === "signal" && (replay || running);
     if (bank?.scene(draft.scene, replay, reveal)) return;
     if (reveal) previewAnswer(replay);
     else if (!replay && draft.skin === "signal") sceneCue(docs[docs.length - 1], player, draft.scene);
@@ -663,8 +683,9 @@ async function start() {
   function soundChanged() {
     stopAnswer();
     if (!player.audible || loading || !draft) return;
-    if (special.available) special.play();
-    else bank?.scene(draft.scene, true, draft.scene === "G4");
+    if (broadcast()) auditionClick();
+    else if (special.available) special.play();
+    else bank?.scene(draft.scene, true, isReveal(draft.scene));
   }
   if (!view) {
     $("sound").addEventListener("click", soundChanged);
@@ -687,7 +708,7 @@ async function start() {
     if (document.hidden) stopAnswer();
   });
   function previewAnswer(replay = true, sample) {
-    if (loading || draft?.scene !== "G4" || draft.skin !== "signal") return;
+    if (loading || !isReveal(draft?.scene) || draft.skin !== "signal") return;
     stopPreview();
     cancelAnswer = revealAnswer(docs, player, replay, sample);
   }
@@ -709,12 +730,14 @@ async function start() {
     if (!playing && listen()) special.play();
   };
   function animate() {
+    clicked = false;
     drawSpecial();
+    $("broadcastSound").hidden = view || !broadcast();
     if (!running) stopPreview();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
-    $("answers").hidden = view || draft.scene !== "G4" || draft.skin !== "signal";
+    $("answers").hidden = view || !isReveal(draft.scene) || draft.skin !== "signal";
     $("sampleError").hidden = true;
-    if (draft.scene === "G4" && draft.skin === "signal") {
+    if (isReveal(draft.scene) && draft.skin === "signal") {
       $("animate").innerHTML = icon("play") + "Показать ответ";
       $("animate").title = "Повторить появление ответа. Для звука включите динамик рядом";
       $("animate").removeAttribute("aria-pressed");
@@ -731,7 +754,7 @@ async function start() {
     pressed($("animate"), running);
   }
   $("animate").onclick = () => {
-    if (draft.scene === "G4" && draft.skin === "signal") {
+    if (isReveal(draft.scene) && draft.skin === "signal") {
       playScene(true);
       if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "answer-preview", cue: player.answer[0] }));
       return;

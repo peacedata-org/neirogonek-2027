@@ -34,6 +34,17 @@ function microphone(flip) {
 
 // Показываем, сколько вопросов уже есть, без пустых мест и чужих ответов.
 export function collect(doc, layers, ready) {
+  const phone = doc.body.classList.contains("solo");
+  const caption = phone ? doc.createElement("div") : doc.getElementById("sub");
+  if (phone) {
+    caption.id = "cap";
+    caption.append(doc.createElement("span"));
+    doc.getElementById("tv").append(caption);
+  }
+  caption.classList.add("collect-reply");
+  caption.firstElementChild.textContent = ready
+    ? "Про поездки записал. Кто взял с собой весь шкаф?"
+    : "Про детство записал. Фотографии пока не достаём!";
   const wall = doc.getElementById("wall");
   const board = wall?.offsetWidth ? wall : doc.getElementById("intro");
   const card = (x, y, angle, color) =>

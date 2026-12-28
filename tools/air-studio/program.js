@@ -2,10 +2,12 @@
 // Внутри рамки нет сетевого клиента, звука или таймеров. Размеры задают стили самого ТВ.
 // Пример одной партии с вопросами гостей: от сбора до счёта 4 : 4.
 export const ownTotal = 8;
+export const pictureAnswer = "Ворона и Лисица";
+export const filmReply = "«Шуба» угадала! Плюс балл. А теперь припев — все вместе!";
 
 export function program(doc, id) {
   const tv = doc.getElementById("tv");
-  if (!/^(?:G(?:0\+?|[1-9]|1[01])|R[1-9]|Z[1-8])$/.test(id)) return [];
+  if (!/^(?:G(?:[06]\+|[0-9]|1[01])|R[1-9]|Z[1-8])$/.test(id)) return [];
   // На кадре нет кнопок наведения. Класс body.still скрыл бы и курсор редактора.
   for (const button of tv.querySelectorAll("#again2, #full")) button.hidden = true;
   const layers = [];
@@ -113,13 +115,15 @@ export function program(doc, id) {
       if (id === "G5")
         layer("Реплика об исходе", "#note", "Очко команде Оливье. Всё верно. Быстро вы, я даже пошутить не успел.");
       hint(id === "G3" ? ask(1, ownTotal) : id === "G4" ? decision : next);
-    } else if (id === "G6") {
-      game.className = "ask";
+    } else if (id === "G6" || id === "G6+") {
+      const solved = id === "G6+";
+      game.className = solved ? "answer" : "ask";
       tv.classList.add("art");
       titles("Странная живопись", "0 : 0");
       layer("Картина", "#pic").src = "/web/art/p69.webp";
-      layer("Вопрос под рамкой", "#ask", "Какая это басня?");
-      hint(ask(1, 8));
+      if (solved) layer("Ответ под рамкой", "#ans", pictureAnswer);
+      else layer("Вопрос под рамкой", "#ask", "Какая это басня?");
+      hint(solved ? decision : ask(1, 8));
     } else if (id === "G7" || id === "G8") {
       game.className = (id === "G7" ? "ask" : "answer") + " big icons";
       titles("Ребус", "1 : 0");
@@ -140,11 +144,7 @@ export function program(doc, id) {
       titles("Песня языком чиновника", reaction ? "0 : 1" : "0 : 0");
       film("c1");
       if (reaction) {
-        layer(
-          "Реплика под клипом",
-          "#note",
-          "Точно, это она! Очко команде «Шуба». Похоже, я здесь не единственный знаток.",
-        );
+        layer("Реплика под клипом", "#note", filmReply);
       } else {
         layer("Исполнитель и название", "#ans", "Нина Бродская — Звенит январская вьюга");
       }

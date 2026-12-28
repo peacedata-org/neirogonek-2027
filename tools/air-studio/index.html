@@ -7,6 +7,7 @@
     <link rel="icon" href="/web/brand/icon.svg" />
     <link rel="stylesheet" href="/editor.css" />
     <link rel="stylesheet" href="/fx-panel.css" />
+    <link rel="stylesheet" href="/pc-dock.css" />
     <script>
       if (location.pathname === "/view") document.documentElement.className = "viewer";
     </script>
@@ -65,6 +66,7 @@
           <button data-open="right" class="mobile" data-i="layers" title="Слои и свойства"></button>
         </div>
         <section id="canvas">
+          <div id="pc-base" hidden></div>
           <div id="page">
             <div id="frame"></div>
             <div id="safe" hidden></div>
@@ -74,6 +76,44 @@
             <div id="box" hidden>
               <span id="boxtitle"></span><i data-h="nw"></i><i data-h="ne"></i><i data-h="se"></i><i data-h="sw"></i>
             </div>
+          </div>
+          <div id="pc-dock" hidden>
+            <button id="pc-show" aria-controls="pc-panel" aria-expanded="false" aria-keyshortcuts="P">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="6" y="2" width="12" height="20" rx="4" />
+                <circle cx="12" cy="10" r="2.25" />
+                <path d="M10 15h.1m3.9 0h.1M10 18h.1m3.9 0h.1" />
+              </svg>
+              Пульт <kbd>P</kbd>
+            </button>
+            <section id="pc-panel" aria-label="Пульт" aria-hidden="true" inert>
+              <div>
+                <strong
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="6" y="2" width="12" height="20" rx="4" />
+                    <circle cx="12" cy="10" r="2.25" />
+                    <path d="M10 15h.1m3.9 0h.1M10 18h.1m3.9 0h.1" />
+                  </svg>
+                  Пульт</strong
+                >
+                <button id="pc-hide" aria-keyshortcuts="P">Скрыть <kbd>P</kbd></button>
+              </div>
+              <div id="pc-remote"></div>
+            </section>
           </div>
           <img id="reference" alt="Исходный кадр из карты" hidden />
           <div id="loading">Собираю кадр…</div>
@@ -95,6 +135,9 @@
             ><button id="more" data-i="plus" title="Увеличить"></button
             ><button id="fit" data-i="fit" title="Вписать в окно"></button>
           </div>
+        </div>
+        <div id="broadcastSound" hidden>
+          <button id="listenClick" class="primary" data-i="play">Послушать щелчок</button>
         </div>
         <div id="samples" role="group" aria-label="Звук игры и записи для сравнения" hidden></div>
         <div id="answers" role="group" aria-label="Послушать звук появления ответа" hidden>

@@ -4,10 +4,8 @@ const stages = {
   G4: "answer",
   G5: "win",
   G6: "ask",
-  G8: "answer",
+  "G6+": "answer",
   G9: "end",
-  G10: "answer",
-  G11: "win",
 };
 const feedback = { U1: "#pause", U4: "#panel", U5: "#hud" };
 
@@ -85,23 +83,25 @@ export function sceneCue(doc, player, scene) {
   if (status?.offsetWidth && status.style.opacity !== "0") player.play("ok");
 }
 
-const cues = new Map([
-  ["tear-in", "sms"],
-  ["stamp", "stamp"],
-  ["ride-in", "ride"],
-  ["land", "land"],
+// Момент отскока в series.css: 65% от 540 мс, 68% от 580 мс, 78% от 380 мс.
+const clicks = new Map([
+  ["land", 0.351],
+  ["ride-in", 0.394],
+  ["stamp", 0.296],
 ]);
 export function watchCues(doc, player, active) {
   let last = -Infinity;
   doc.addEventListener("animationstart", (event) => {
-    const name = cues.get(event.animationName);
-    if (!name || !active() || performance.now() - last < 90 || document.querySelector("dialog[open]")) return;
+    const delay = clicks.get(event.animationName);
+    const sms = event.animationName === "tear-in";
+    if ((!delay && !sms) || !active() || performance.now() - last < 90 || document.querySelector("dialog[open]"))
+      return;
     for (let el = event.target; el; el = el.parentElement) if (el.style.opacity === "0") return;
     last = performance.now();
-    // animationstart приходит после CSS-задержки. От ударов до отскока у
-    // машины 68% от 580 мс, у печати 78% от 320 мс.
-    const offset = name === "ride" ? 0.115 : name === "stamp" && event.target.closest(".show-art") ? 0.07 : 0;
-    player.play(name, undefined, offset);
+    if (sms) return player.play("sms");
+    // У печати в «Агентах» вход короче, чем у камеры.
+    const short = event.animationName === "stamp" && event.target.closest(".show-art");
+    player.play("click", undefined, short ? 0.25 : delay);
   });
 }
 

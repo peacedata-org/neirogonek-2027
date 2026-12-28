@@ -99,6 +99,22 @@
   font: 700 2.12rem/1.25 var(--type, sans-serif);
   padding: 1.2rem 0;
 }
+/* Реплика на столе ведущего, сбоку от счётчика и подсказки. */
+#tv #sub.collect-reply {
+  left: 66%;
+  right: 1%;
+  bottom: 1.5rem;
+  font-size: 2.2rem;
+}
+/* В горизонтальном телефоне справа форма. Временно накрываем только карточки с вопросительными знаками. */
+@media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .solo #tv #cap.collect-reply {
+    left: 3%;
+    right: 36%;
+    bottom: 34.5rem;
+    font-size: 2.6rem;
+  }
+}
 /* В «Классике» общий стол стоит после объяснения игры. */
 html:not([data-shot]) #game.rules:not(.collecting) {
   background: linear-gradient(#0b1c3a 27rem, #fff3d9 27rem);

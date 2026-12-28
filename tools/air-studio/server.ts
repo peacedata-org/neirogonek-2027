@@ -48,6 +48,17 @@ async function scenes() {
       { id: "G0+", group, img, items, title: "Можно начинать или добавить ещё" },
     );
   }
+  const picture = map.findIndex((scene: { id: string }) => scene.id === "G6");
+  if (picture >= 0) {
+    const { group, img, items, variants } = map[picture];
+    map.splice(picture + 1, 0, {
+      id: "G6+",
+      group,
+      img: variants?.[0]?.[1] ?? img,
+      items,
+      title: "Картина · ответ под рамкой",
+    });
+  }
   return JSON.stringify(map);
 }
 const ip = Object.values(networkInterfaces())
@@ -154,7 +165,7 @@ function listen(hostname: string) {
       if (editor && p.startsWith("/samples/")) {
         const voice = join(cache, "voice");
         if (p === "/samples/voice.json") {
-          const available = ["G1", "G2", "G3", "G4", "G5", "G6", "G9", "G11"].filter((id) =>
+          const available = ["G0", "G0+", "G1", "G2", "G3", "G4", "G5", "G6", "G6+", "G9", "G11"].filter((id) =>
             existsSync(join(voice, id + ".mp3")),
           );
           return text(JSON.stringify(available), "application/json");
@@ -162,7 +173,7 @@ function listen(hostname: string) {
         const path = join(cache, "samples");
         const index = join(path, "index.json");
         if (p === "/samples/index.json") return existsSync(index) ? asset(index) : text("[]", "application/json");
-        const sample = /^\/samples\/(G?\d+\.mp3)$/.exec(p);
+        const sample = /^\/samples\/((?:G[06]\+|G?\d+)\.mp3)$/.exec(p);
         const file = sample && join(sample[1]!.startsWith("G") ? voice : path, sample[1]!);
         if (file && existsSync(file))
           return new Response(Bun.file(file), {

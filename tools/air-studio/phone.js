@@ -1,6 +1,6 @@
 // Для каждого макета редактор открывает чистый /frame/remote с разметкой p.html без скриптов.
 import { CHANNELS, TILES, TOWER } from "/menu.js";
-import { dishes, ownTotal } from "./program.js";
+import { dishes, filmReply, ownTotal, pictureAnswer } from "./program.js";
 
 const play = "M7 4v16l13-8z";
 const pause = "M6 4h4v16H6zM14 4h4v16h-4z";
@@ -18,7 +18,7 @@ const songs = [
   ["Мандарины", "Полюс"],
 ];
 
-export function phone(doc, id) {
+export function phone(doc, id, docked = false) {
   const $ = (sel) => doc.querySelector(sel);
   const all = (sel) => [...doc.querySelectorAll(sel)];
   const put = (sel, text) => {
@@ -47,7 +47,7 @@ export function phone(doc, id) {
     }
   }
 
-  const solo = !/^(P|M[89]$)/.test(id);
+  const solo = !docked && !/^(P|M[89]$)/.test(id);
   const wide = id === "M3" || id === "M5";
   const collecting = id.startsWith("G0");
   const page =
@@ -257,7 +257,7 @@ export function phone(doc, id) {
     $(".dock [data-t=screen]").classList.add("airing");
     $("#play").hidden = false;
     const story = id.startsWith("R");
-    const answer = ["M4", "M5", "G4", "G8", "G10"].includes(id);
+    const answer = ["M4", "M5", "G4", "G6+", "G8", "G10"].includes(id);
     const react = ["G5", "G11", "G2"].includes(id);
     const rules = id === "G1";
     const end = id === "G9";
@@ -283,10 +283,11 @@ export function phone(doc, id) {
         G4: ["Вопрос от своих", "Кто в детстве боялся пылесоса?"],
         G5: ["Очко команде «Оливье»", "Слово ведущему"],
         G6: ["Картина", "Какая это басня?"],
+        "G6+": ["Картина", "Какая это басня?"],
         G7: ["Ребус", "🛣️🔥😈🎸"],
         G8: ["Ребус", "🛣️🔥😈🎸"],
         G9: ["Ничья!", "Оливье 4 : 4 Шуба"],
-        G11: ["Слово ведущему", "Пока команды спорят, клип продолжается."],
+        G11: ["Слово ведущему", filmReply],
       }[id] || ["Песня языком чиновника", "Мужчина и женщина в ходе долгого спора установили полную несовместимость."];
     const hint = story
       ? "Кадр 2 из 7"
@@ -294,10 +295,11 @@ export function phone(doc, id) {
         ? "Аркадий объясняет правила"
         : end
           ? "Итог игры"
-          : (["G3", "G4", "G5"].includes(id) ? `Вопрос 1 из ${ownTotal}. ` : "Вопрос 2 из 10. ") +
+          : (["G3", "G4", "G5", "G6", "G6+"].includes(id) ? `Вопрос 1 из ${ownTotal}. ` : "Вопрос 2 из 10. ") +
             (answer ? "Кто угадал? Подержите кнопку" : react ? "Слово ведущему" : "Дайте всем подумать");
     const reveal =
-      id === "G4" ? "Дядя Гена" : id === "G8" ? "AC/DC — Highway to Hell" : "Нина Бродская — Звенит январская вьюга";
+      { G4: "Дядя Гена", "G6+": pictureAnswer, G8: "AC/DC — Highway to Hell" }[id] ||
+      "Нина Бродская — Звенит январская вьюга";
     const card = make(
       "read",
       (answer ? "<strong>" + reveal + "</strong>" : "<h2>" + title + "</h2>") + "<p>" + line + "</p>",

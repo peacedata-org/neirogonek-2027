@@ -11,7 +11,8 @@ const synth = new Map([
   ["ok", chimeEffect],
   ...answerCues.map(([name]) => [name, answerEffect]),
   ...["orbit", "cassette", "spark"].map((name) => [name, cutEffect]),
-  ...["land", "sms", "stamp", "ride"].map((name) => [name, popEffect]),
+  ["sms", popEffect],
+  ["click", popEffect],
 ]);
 
 // Вызвать enable(true) внутри жеста. Пока звук не включали, контекста и буферов нет.
@@ -125,6 +126,7 @@ export function createPlayer() {
     // Обработчик окончания мог сменить сцену, запустить следующий звук или выключить всё.
     if (slots.has(make) || !audible() || signal?.aborted) return clip?.ended?.();
     const requested = performance.now();
+    const timeout = name === "click" ? Math.max(250, offset * 1000) : 70;
     let source, deadline, level, host, bed;
     const slot = { start, cancel, playing: () => !!source };
     function cancel() {
@@ -155,7 +157,7 @@ export function createPlayer() {
       if (slots.get(make) !== slot || source || context.state !== "running") return;
       if (!audible()) return cancel();
       clearTimeout(deadline);
-      if (performance.now() - requested > 70) return cancel();
+      if (performance.now() - requested > timeout) return cancel();
       const key = quiet ? name + ":clip" : name;
       let buffer = sample || buffers.get(key);
       if (!buffer) {
@@ -166,7 +168,7 @@ export function createPlayer() {
         buffers.set(key, buffer);
       }
       const elapsed = performance.now() - requested;
-      if (elapsed > 70) return cancel();
+      if (elapsed > timeout) return cancel();
       const node = context.createBufferSource();
       try {
         node.buffer = buffer;
@@ -204,6 +206,10 @@ export function createPlayer() {
           } else level.connect(output);
           node.connect(level);
           node.start(now, start, length);
+        } else if (name === "click") {
+          // Отложенный старт без тишины в буфере: при смене сцены stop() отменит и ожидающий щелчок.
+          node.connect(output);
+          node.start(context.currentTime + Math.max(0, offset - elapsed / 1000));
         } else {
           node.connect(output);
           // У короткого звона важна атака, у перебивки — совпадение с кадром.
@@ -217,7 +223,7 @@ export function createPlayer() {
       }
     }
     slots.set(make, slot);
-    if (context.state !== "running") deadline = setTimeout(cancel, 70);
+    if (context.state !== "running") deadline = setTimeout(cancel, timeout);
     signal?.addEventListener("abort", cancel, { once: true });
     wake();
     start();

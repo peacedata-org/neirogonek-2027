@@ -176,6 +176,7 @@ html[data-shot="G5"] #tv #game.react #ask {
   margin-top: 7.6rem;
 }
 html[data-shot="G4"] #game.answer #ans,
+html[data-shot="G6+"] #game.answer #ans,
 html[data-shot="G5"] #game.react #note {
   align-self: center;
   padding: 0.6rem 1.5rem;
@@ -184,8 +185,14 @@ html[data-shot="G5"] #game.react #note {
   transform: rotate(-1.4deg);
   font-weight: 800;
 }
-html[data-shot="G4"] #game.answer #ans {
+html[data-shot="G4"] #game.answer #ans,
+html[data-shot="G6+"] #game.answer #ans {
   box-shadow: 0.5rem 0.5rem var(--pink);
+}
+html[data-shot="G6+"] #game.answer #ans {
+  top: 37.5rem;
+  width: fit-content;
+  margin: 0 auto;
 }
 html[data-shot="G5"] #game.react #note {
   background: var(--aqua);

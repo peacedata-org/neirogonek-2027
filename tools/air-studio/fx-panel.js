@@ -28,12 +28,7 @@ const effects = [
     [
       ["ok", "ОК пульта", "M4 13l5 5L20 6"],
       ["sms", "СМС", "M3 4h18v13H10l-6 4v-4H3zM7 9h10M7 13h6"],
-      ["stamp", "Печать", "M7 13h3q.5-2-1-5a3.5 3.5 0 1 1 6 0q-1.5 3-1 5h3l3 4H4zM5 21h14"],
-      [
-        "ride",
-        "Машина",
-        "M2 16V9h5l4-4h5l3 5 3 2v4h-3m-5 0h-4m-5 0H2m3 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m9 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 9h11",
-      ],
+      ["click", "Щелчок", "M4 13h16v6H4zM8 13V9h8v4M12 2v3M5 5l2 2m12-2-2 2"],
     ],
   ],
   [
@@ -61,6 +56,21 @@ function speaker(on) {
 export function soundPanel(player, view, samples) {
   let on = false;
   let volume = 30;
+  // При сохранении макета студия перезагружает страницу. Настройка принадлежит только этой вкладке.
+  if (!view) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("air-sound"));
+      if (saved && Number.isInteger(saved.volume) && saved.volume >= 0 && saved.volume <= 100) {
+        volume = saved.volume;
+        on = saved.on === true;
+      }
+    } catch {}
+  }
+  function remember() {
+    try {
+      sessionStorage.setItem("air-sound", JSON.stringify({ on, volume }));
+    } catch {}
+  }
   player.volume(volume / 100);
   function flip() {
     const next = !on;
@@ -146,13 +156,32 @@ export function soundPanel(player, view, samples) {
   }
   function toggle() {
     const failed = flip();
+    remember();
     paint(failed);
+  }
+
+  if (on) {
+    // Возвращаем AudioContext внутри первого жеста после перезагрузки, не включая звук в фоне.
+    const restore = () => {
+      if (document.hidden) return;
+      document.removeEventListener("pointerdown", restore, true);
+      document.removeEventListener("keydown", restore, true);
+      document.removeEventListener("click", restore, true);
+      if (on && !player.enable(true)) {
+        on = false;
+        paint(true);
+      }
+    };
+    document.addEventListener("pointerdown", restore, true);
+    document.addEventListener("keydown", restore, true);
+    document.addEventListener("click", restore, true);
   }
 
   sound.onclick = power.onclick = toggle;
   slider.oninput = () => {
     volume = slider.valueAsNumber;
     player.volume(volume / 100);
+    remember();
     paint();
   };
   bank.onclick = () => dialog.showModal();

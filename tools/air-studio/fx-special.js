@@ -1,5 +1,6 @@
 // Редактор: одна короткая проба на кадр. Время вступления Аркадия и уровни из moment-tv.ts.
 const cues = {
+  G1: { label: "Правила Аркадия", file: "G1" },
   Z1: { label: "Обращение Аркадия", file: "Z1" },
   Z2: { label: "Отсчёт", strikes: 7 },
   Z3: { label: "Бой курантов", strikes: 2 },
@@ -45,7 +46,8 @@ function bells(scene, strikes) {
 }
 
 async function decode(name, signal) {
-  const response = await fetch("/special/" + name + ".mp3", { signal });
+  const folder = name === "G1" ? "/samples/" : "/special/";
+  const response = await fetch(folder + name + ".mp3", { signal });
   if (!response.ok) throw new Error("Нет записи " + name);
   const bytes = await response.arrayBuffer();
   if (!signal.aborted) return new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes);
