@@ -1379,12 +1379,15 @@ if (given) void offer();
 const noRoom = () => off("Наведите камеру на телевизор", "Или введите код вечера, его видно на любом пульте", true);
 async function start() {
   if (!room) return noRoom();
-  const r = await fetch("/songs").catch(() => null);
-  if (!r?.ok) {
+  // Связь бывает рвётся и посреди ответа: начало пришло, а списка нет
+  const songs = await fetch("/songs")
+    .then((r) => (r.ok ? (r.json() as Promise<Listed[]>) : null))
+    .catch(() => null);
+  if (!songs) {
     lost();
     return setTimeout(start, 2000);
   }
-  music.load((await r.json()) as Listed[]);
+  music.load(songs);
   if (coming && !phone)
     phone = await (
       await coming
