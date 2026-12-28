@@ -1,5 +1,5 @@
 /** СМС-чат: один на всех, кто смотрит клипы. */
-import type { AdminData, FromServer, Sms, SmsLine } from "../shared.ts";
+import { type AdminData, type FromServer, type Sms, SMS_PAUSE, type SmsLine } from "../shared.ts";
 import { readFileSync } from "node:fs";
 import { writeJson } from "./files.ts";
 import { journal } from "./journal.ts";
@@ -20,6 +20,8 @@ const SHELF = 500;
 type Kept = Sms["list"][number] & { at: number; why: string | null; key: string };
 const DROPPED = "убрано хозяином";
 export type Answer = Extract<FromServer, { type: "sent" }>;
+/** Кто пишет: телефон, адрес и вечер */
+type Author = { me: string; ip: string; room: string };
 
 /** Та же подпись, тот же текст и та же причина: одна строка со счётчиком. Время и место в списке у неё от последнего раза */
 function folded(list: Kept[]) {
@@ -40,6 +42,8 @@ export class SmsChat {
   private phones: Limit;
   private homes: Limit;
   private busy = new Set<string>();
+  /** До какого времени вечер молчит после своего сообщения */
+  private pauses = new Map<string, number>();
   /** Куда сообщать, что список изменился */
   tell: (news: Sms) => void = () => {};
 
@@ -66,6 +70,7 @@ export class SmsChat {
     this.trim();
     this.phones.sweep();
     this.homes.sweep();
+    for (const [room, till] of this.pauses) if (till <= this.now()) this.pauses.delete(room);
   }
   /** Лишнее старое убираем, отмеченное звёздочкой не трогаем */
   private trim() {
@@ -112,7 +117,11 @@ export class SmsChat {
     };
   }
 
-  async send(rawName: unknown, rawText: unknown, me: string, ip: string): Promise<Answer> {
+  /** Сколько мс этому вечеру ещё нельзя писать */
+  wait = (room: string) => Math.max(0, (this.pauses.get(room) ?? 0) - this.now());
+
+  /** paused: пауза вечера началась или её сняли, пора сказать пультам */
+  async send(rawName: unknown, rawText: unknown, { me, ip, room }: Author, paused = () => {}): Promise<Answer> {
     const later = (why: keyof typeof LATER): Answer => ({ type: "sent", ok: false, say: LATER[why] });
     if (!this.on) return later("off");
     const text = tidy(rawText, TEXT);
@@ -120,20 +129,38 @@ export class SmsChat {
     const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\d]/gu, "");
     // «С Новым годом!» пишут все, поэтому повтор это та же подпись с тем же текстом
     const key = plain(text) && `${plain(name)}:${plain(text)}`;
-    const refuse = (why: Why): Answer => ({ type: "sent", ok: false, say: WHY[why], refused: true });
+    const refuse = (why: Why): Answer => ({
+      type: "sent",
+      ok: false,
+      say: WHY[why],
+      ...(why === "retort" ? { retort: true } : { refused: true }),
+    });
     if (!key) return refuse("empty");
+    if (this.wait(room)) return later("pause"); // кнопку обогнали: два телефона разом или старая страница
     if (this.busy.has(me) || !this.phones.ok(me) || !this.homes.ok(ip)) return later("often");
     const same = () => this.list.some((x) => x.key === key && this.fresh(x));
     if (same()) return refuse("again");
     this.busy.add(me);
     const at = this.now(); // модератор отвечает не по порядку, а разговор идёт по порядку
     let why: Why | "ok" | null = quick(name, text);
+    const till = at + SMS_PAUSE;
+    if (why !== "empty") {
+      this.pauses.set(room, till);
+      paused();
+    }
     try {
       why ??= await this.judge(name, text);
     } finally {
       this.busy.delete(me);
     }
-    if (why === null) return later("silent");
+    if (why === null) {
+      // Гость не виноват, пусть повторит. Пока модератор молчал, мог написать сосед: его паузу не трогаем
+      if (this.wait(room) && this.pauses.get(room) === till) {
+        this.pauses.delete(room);
+        paused();
+      }
+      return later("silent");
+    }
     if (!this.on) return later("off");
     if (why === "ok" && same()) return refuse("again");
     const ok = why === "ok";

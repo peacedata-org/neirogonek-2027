@@ -1370,6 +1370,88 @@ input::placeholder {
 #sms .go {
   min-width: 170px;
 }
+/* Пауза после сообщения: луч обходит кнопку и открывает её за собой. Крутим две половинки занавеса через transform,
+   каждая видна только на своей стороне: слабому телефону перерисовывать нечего */
+#sms .go.rest {
+  isolation: isolate;
+  opacity: 1;
+}
+.radar {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.radar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  overflow: hidden;
+}
+.radar i + i {
+  left: 0;
+}
+.radar i::before,
+.radar::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 120px);
+  height: 240px;
+}
+/* Ось на точку за серединой: иначе между половинками виден шов */
+.radar i::before {
+  left: -1px;
+  width: 121px;
+  transform-origin: 0 50%;
+  background: var(--soft);
+  opacity: 0.7;
+  animation: curtain calc(var(--turn) / 2) linear var(--went) both;
+}
+.radar i + i::before {
+  left: auto;
+  right: -1px;
+  transform-origin: 100% 50%;
+  animation-delay: calc(var(--went) + var(--turn) / 2);
+}
+.radar::after {
+  left: calc(50% - 120px);
+  width: 240px;
+  background: conic-gradient(from 1deg, rgba(255, 122, 0, 0) 290deg, rgba(255, 122, 0, 0.6));
+  animation: radar var(--turn) linear var(--went) both;
+}
+@keyframes curtain {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes radar {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .radar i::before {
+    opacity: 0.4;
+  }
+}
+/* Без движения: кнопка открывается четвертями */
+@media (prefers-reduced-motion: reduce) {
+  .radar i::before {
+    animation-timing-function: steps(2);
+  }
+  .radar::after {
+    visibility: hidden;
+  }
+}
 #sent {
   scroll-margin-bottom: calc(92px + env(safe-area-inset-bottom));
   margin: 12px 0;
@@ -1388,6 +1470,10 @@ input::placeholder {
 }
 #sent.no b {
   color: var(--red);
+}
+#sent.retort b {
+  font-size: 26px;
+  line-height: 1.12;
 }
 .opt {
   width: 100%;

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { entrance, opener } from "../server/hello.ts";
 import { Midnight } from "../server/midnight.ts";
 import { Rooms } from "../server/rooms.ts";
+import { SmsChat } from "../server/sms.ts";
 import { Trivia } from "../server/trivia.ts";
 import type { Song, View } from "../shared.ts";
 
@@ -43,7 +44,7 @@ async function evening(delay = 20, mute = false) {
     { file: () => null } as never,
     new Trivia(`${dir}/show.db`),
     new Midnight(dir),
-    {} as never,
+    new SmsChat(`${dir}/sms.json`, async () => null),
   );
   const seen: View[] = [];
   const data = { room: crypto.randomUUID(), tv: true, me: "tv", ip: "127.0.0.1" };

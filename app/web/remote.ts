@@ -470,7 +470,7 @@ $("forget").onclick = async () => {
 
 // СМС-чат
 
-const answered = mountTexting((sms) => post({ sms }) || (lost(), false));
+const texting = mountTexting((sms) => post({ sms }) || (lost(), false));
 
 // Настроение
 
@@ -1399,11 +1399,12 @@ async function start() {
       if (m.type === "move") return enter(m.room);
       if (m.type === "state") {
         show(m);
+        texting.rest(m.smsWait); // не в show: тот перерисовывает и давно пришедшее
         return presses.state(m);
       }
       if (m.type === "did") return presses.did(m.id);
       if (m.type === "help") return aid.show(m);
-      if (m.type === "sent") return answered(m);
+      if (m.type === "sent") return texting.answer(m);
       if (m.type === "sms" || m.type === "mine") return;
       if (m.type === "full" || S?.n !== m.n) return;
       const opened = !S.dur && m.dur > 0;

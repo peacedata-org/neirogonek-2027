@@ -171,6 +171,8 @@ export type View = State & {
   orders?: string[];
   tuning?: Tuning;
   parts?: Partial<Record<PartName, unknown>>;
+  /** Сколько мс этому вечеру ещё нельзя писать в СМС-чат. Поля нет: можно */
+  smsWait?: number;
   /** Приходит только экранам: все зеркала в деле и какие клипы этому вечеру брать с них, а не с главного сервера.
    *  since: когда сервер признал зеркало годным. Сменилось: оно пропадало и вернулось */
   mirrors?: { host: string; since: number; clips: string[] }[];
@@ -189,6 +191,8 @@ export type Progress = { type: "progress"; n: number; pos: number; dur: number }
 export type Entry = { room: string | null; say?: string; voice?: string | null; left?: number; minutes?: number };
 /** СМС-чат: что идёт на экранах. on: хозяин его не выключил */
 export type Sms = { type: "sms"; on: boolean; list: SmsNote[] };
+/** Столько мс вечер молчит после своего сообщения, сколько бы телефонов в нём ни было */
+export const SMS_PAUSE = 10_000;
 /** star: хозяин отметил звёздочкой, не устаревает. boss: написал сам хозяин, подделать нельзя */
 type SmsNote = { id: string; name: string; text: string; star?: true; boss?: true };
 /** Сообщение глазами хозяина. note: почему его нет на экранах. times: сколько таких же отказов в этой строке.
@@ -203,8 +207,8 @@ export type FromServer =
   | Help
   | Progress
   | Sms
-  /** Ответ модератора. refused: не прошло, say: причина */
-  | { type: "sent"; ok: boolean; say: string; refused?: boolean; id?: string }
+  /** Ответ модератора. refused: не прошло, say: причина. retort: не прошло, say: что он на это сказал */
+  | { type: "sent"; ok: boolean; say: string; refused?: boolean; retort?: boolean; id?: string }
   /** Телевизору: это сообщение написали в этой комнате, его показываем раньше чужих */
   | { type: "mine"; id: string }
   /** now: время сервера, по нему телевизор поправляет свои часы. pages приходит при подключении и когда повернули рубильник */
