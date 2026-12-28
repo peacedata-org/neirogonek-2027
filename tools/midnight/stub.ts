@@ -27,7 +27,7 @@ const video = [
   `drawbox=color=white:t=fill:enable='between(t,${speech},${speech + 0.2})'`,
 ].join(",");
 const args = ["-f", "lavfi", "-i", `color=0x123a6b:s=1280x720:r=25:d=${total},${video}`];
-args.push("-f", "lavfi", "-i", `aevalsrc='${[talk, ...strikes].join("+")}':s=48000:d=${total}`);
+args.push("-f", "lavfi", "-i", `aevalsrc='${[talk, ...strikes].join("+")}':s=44100:d=${total}`);
 args.push("-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-shortest", out);
 const code = await Bun.spawn(["ffmpeg", "-v", "error", "-y", ...args], { stderr: "inherit" }).exited;
 if (code) process.exit(code);

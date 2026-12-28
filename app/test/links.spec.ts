@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import type { Song } from "../shared.ts";
 import { Fail } from "../server/errors.ts";
 import { borrowFrom, linkId, Links, type Report } from "../server/links.ts";
+import { rateOf } from "../server/rate.ts";
 
 const data = mkdtempSync(`${tmpdir()}/links-`);
 afterAll(() => rmSync(data, { recursive: true, force: true }));
@@ -206,7 +207,9 @@ const [SONG, FILM, OLD] = [
 beforeAll(async () => {
   mkdirSync(`${fake}/bin`, { recursive: true });
   mkdirSync(`${data}/home/clips`, { recursive: true });
-  const sample = "ffmpeg -loglevel error -f lavfi -i testsrc=d=2:s=320x180:r=10 -f lavfi -i sine=d=2".split(" ");
+  const sample = "ffmpeg -loglevel error -f lavfi -i testsrc=d=2:s=320x180:r=10 -f lavfi -i sine=d=2 -ar 48000".split(
+    " ",
+  );
   await Bun.spawn([...sample, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", `${fake}/clip.mp4`]).exited;
   // Ролик ждёт файла go-…, а сам пишет свой номер процесса в pid-…
   writeFileSync(
@@ -261,7 +264,10 @@ test.concurrent("через домашний компьютер название
   go(SONG);
   const song = await got;
   expect(song.title).toBe("Кошка Соня");
-  expect(links.file(song.clip, "ready.mp4")).toBeTruthy();
+  const file = links.file(song.clip, "ready.mp4");
+  expect(file).toBeTruthy();
+  // Площадка отдала 48 кГц, а приставка Яндекс ТВ играет только 44,1
+  expect([await rateOf(`${fake}/clip.mp4`), await rateOf(file!)]).toEqual([48_000, 44_100]);
 }, 20_000);
 test.concurrent("длинный через домашний компьютер: отмена доходит и туда", async () => {
   const { steps, got, stop } = throughHome(FILM);
