@@ -217,6 +217,7 @@ const say = (worker: Carrier, ask: Ask, signal: AbortSignal, grew = () => {}) =>
     const watch = setInterval(() => ++mute >= MUTE && fail(BROKEN), PULSE);
     const fail = (why: string) => {
       clearInterval(watch);
+      signal.onabort = null; // уже выключен, второй раз незачем
       worker.terminate();
       no(new Error(why));
     };

@@ -119,8 +119,15 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
       it.tries.push(again);
       if (!again) return r.fulfill(await rot(id, r.request().headers().range));
     }
-    if ((it.net === "torn" || full) && r.request().resourceType() === "fetch")
-      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/${id}${it.net === "torn" ? "/torn" : ""}` });
+    if (r.request().resourceType() !== "fetch") return r.continue();
+    const file = `http://127.0.0.1:${PORT + 1}/${id}`;
+    if (it.net === "torn") return r.continue({ url: `${file}/torn` });
+    // Воркер с подменённым blob() на чужой порт Chrome не пускает: ответ приносим сами. Вкладку могли уже закрыть
+    if (full && it.net === "good")
+      return void r
+        .fetch({ url: file })
+        .then((response) => r.fulfill({ response }))
+        .catch(() => {});
     return r.continue();
   });
   const page = await c.newPage();

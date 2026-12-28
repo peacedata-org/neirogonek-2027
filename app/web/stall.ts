@@ -28,6 +28,14 @@ export function makeStill() {
   };
 }
 
+/** Chrome называет пакет, на котором споткнулся декодер, но длинно: до размера журнал не дочитывал, а секунду прятал. По ним
+ *  видно, что виновато. Первый пакет после перемотки, и со свежей закачкой он же: сам декодер. Каждый раз другой: байты */
+export const brief = (message: string) =>
+  message.replace(
+    /Failed to send (\w+) packet for decoding: \{timestamp=(-?\d+)\D+\d+ size=(\d+).*/,
+    (_, kind: string, at: string, size: string) => `${kind} packet at ${(Number(at) / 1e6).toFixed(2)} s, size ${size}`,
+  );
+
 /** Что сказал браузер. Звать сразу: после новой попытки ответ другой */
 export function cause(video: HTMLMediaElement) {
   const { code = 0, message = "" } = video.error || {};
@@ -38,6 +46,6 @@ export function cause(video: HTMLMediaElement) {
   if (!navigator.onLine) words.push("offline");
   if (!able(video)) words.push("no codec");
   // У Chrome и WebKit тут причина словами, у старых телевизоров пусто
-  return `${words.join(", ")}${message ? ` (${message.slice(0, 120)})` : ""}`;
+  return `${words.join(", ")}${message ? ` (${brief(message).slice(0, 120)})` : ""}`;
 }
 export const tell = (what: string, clip?: string, sec?: number) => complain(what, "", "clip", clip, sec);
