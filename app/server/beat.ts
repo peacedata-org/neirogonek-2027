@@ -88,7 +88,9 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     if (!source) return false;
     const spot = /^[\w.-]{1,60}:\d{1,7}(:\d{1,7})?$/.test(String(at)) ? `${String(at)}, ` : "";
     const { own, same } = which(page === "clip" ? clip : undefined, sec, songs);
-    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true, own, same);
+    // Испорченный файл и обрыв связи у одной песни это разные записи: вторая не должна затереть первую
+    const reason = same && `${same} ${/^[A-Z]*/.exec(fail)![0]}`;
+    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true, own, reason);
   } else return false;
   return true;
 }

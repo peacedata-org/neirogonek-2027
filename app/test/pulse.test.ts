@@ -357,6 +357,7 @@ describe("вести со страниц", () => {
     const songs = new Map([one, two].map((s) => [s.clip, s]));
     const WHY =
       "DECODE, address, net 1, ready 1 (PipelineStatus::PIPELINE_ERROR_DECODE), server 206, first DECODE, blob";
+    const LOST = "NETWORK, blob, net 3, ready 0, server silent, first DECODE, blob";
     let ip = 0;
     const say = (more: object, agent = TV, page = "clip") =>
       expect(hear({ fail: WHY, at: "", page, ...more }, agent, `клип ${++ip}`, songs)).toBe(true);
@@ -370,18 +371,25 @@ describe("вести со страниц", () => {
         .filter((x) => x.n);
     };
 
-    it("песню называет каталог, она одна запись, где бы и на чём ни упала", () => {
+    it("песню называет каталог, запись одна на песню, причину и браузер", () => {
       const list = news(() => {
         say({ clip: one.clip, sec: 63 });
         say({ clip: one.clip, sec: 7, fail: WHY.replace("ready 1", "ready 0") });
-        say({ clip: one.clip, sec: 64, fail: "SOURCE, blob, net 3, ready 0, server 206, first DECODE, blob" }, IPHONE);
+        say({ clip: one.clip, sec: 64, fail: LOST });
+        say({ clip: one.clip, sec: 64 }, IPHONE);
         say({ clip: one.clip, sec: 63 });
         say({ clip: two.clip, sec: 63 });
       });
-      expect(list.map((x) => [x.source, x.text, x.n, x.place]).sort((a, b) => Number(b[2]) - Number(a[2]))).toEqual([
-        ["Клип не открылся", `Проверочный хор — Зима 1, AbCdEfGh-01, 63 с: ${WHY}`, 4, "Chrome 138, телевизор"],
-        ["Клип не открылся", `Проверочный хор — Зима 2, AbCdEfGh-02, 63 с: ${WHY}`, 1, "Chrome 138, телевизор"],
-      ]);
+      const [first, second] = ["Проверочный хор — Зима 1, AbCdEfGh-01", "Проверочный хор — Зима 2, AbCdEfGh-02"];
+      expect(list.every((x) => x.source === "Клип не открылся")).toBe(true);
+      expect(list.map((x) => `${x.n} ${x.place} ${x.text}`).sort()).toEqual(
+        [
+          `3 Chrome 138, телевизор ${first}, 63 с: ${WHY}`,
+          `1 Chrome 138, телевизор ${first}, 64 с: ${LOST}`,
+          `1 ${browserOf(IPHONE)}, телефон ${first}, 64 с: ${WHY}`,
+          `1 Chrome 138, телевизор ${second}, 63 с: ${WHY}`,
+        ].sort(),
+      );
       expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
     });
     it("чужой номер и подделка в журнал не попадают", () => {
