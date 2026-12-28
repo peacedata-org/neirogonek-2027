@@ -1580,6 +1580,15 @@ input::placeholder {
 .finding .part h3 {
   top: calc(64px + max(8px, env(safe-area-inset-top)));
 }
+/* До iOS 16 и Chrome 90 clip нет, и подписи за краем строк растягивали страницу. С hidden буквы не прилипают */
+@supports not (overflow: clip) {
+  #list {
+    overflow-x: hidden;
+  }
+  .part h3 {
+    position: static;
+  }
+}
 .head {
   display: flex;
   align-items: center;

@@ -53,10 +53,13 @@ export function grow(change: () => void) {
     hero.append(ghost);
     // Ровно на столько же, на сколько сдвинулся край телевизора: он их толкает
     const to = logo ? `translateY(${Math.min(dy, -at.y / 2)}px)` : `translateX(${Math.min(dx, 0)}px)`;
-    ghost.animate([{ opacity: 1 }, { opacity: 0.9, offset: 0.5 }, { transform: to, opacity: 0 }], {
-      ...move,
-      fill: "forwards",
-    });
+    // До Chrome 84 всё, что меняется, должно быть и в первом кадре, и в последнем, иначе ошибка
+    const frames = [
+      { transform: "none", opacity: 1 },
+      { opacity: 0.9, offset: 0.5 },
+      { transform: to, opacity: 0 },
+    ];
+    ghost.animate(frames, { ...move, fill: "forwards" });
     setTimeout(() => ghost.remove(), TIME);
   }
   const parents = new Map<Element, { x: number; y: number }>();

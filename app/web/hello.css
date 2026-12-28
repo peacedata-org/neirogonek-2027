@@ -2307,7 +2307,7 @@ footer img {
     display: none;
   }
   .remote {
-    --tall: min(66svh, 600px);
+    --tall: min(66vh, 600px);
     top: auto;
     left: 0;
     height: var(--tall);
@@ -2322,6 +2322,11 @@ footer img {
     transform: translateY(calc(var(--tall) - var(--bar)));
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
     box-shadow: 0 -6px 30px #02143680;
+  }
+  @supports (height: 1svh) {
+    .remote {
+      --tall: min(66svh, 600px);
+    }
   }
   .remote.open {
     transform: none;

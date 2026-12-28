@@ -36,7 +36,11 @@
 }
 #over {
   position: absolute;
-  inset: var(--top) 0 0;
+  /* Не inset: с переменной сборка его не разворачивает, а до iOS 14.5 и Chrome 87 его нет */
+  top: var(--top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   background: #0006;
@@ -92,7 +96,10 @@
 }
 #veil {
   position: absolute;
-  inset: var(--top) 0 0;
+  top: var(--top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-content: center;
   justify-items: center;

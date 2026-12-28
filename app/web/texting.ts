@@ -38,7 +38,7 @@ export function mountTexting(send: (sms: Letter) => boolean) {
   text.onkeydown = (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
-    if (!go.disabled) form.requestSubmit();
+    if (!go.disabled) go.click(); // requestSubmit нет до iOS 16
   };
   form.onsubmit = (e) => {
     e.preventDefault();

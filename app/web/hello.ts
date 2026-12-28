@@ -1,4 +1,5 @@
 /** Лендинг: живая проба из настоящих телевизора и пульта, Аркадий с репликами. */
+import "./old.ts";
 import { save, stored } from "./storage.ts";
 import off1 from "./hello/off1.mp3";
 import off2 from "./hello/off2.mp3";

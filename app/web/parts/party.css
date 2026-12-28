@@ -111,6 +111,10 @@
   color: var(--ink);
   overflow: hidden;
 }
+/* До iOS 15.4 браузер не знает dialog и закрытую шторку сам не прячет */
+.picker:not([open]) {
+  display: none;
+}
 .picker[open] {
   display: flex;
   flex-direction: column;

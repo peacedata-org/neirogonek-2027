@@ -568,7 +568,8 @@ export function mountMusic({ act, post, lost }: Tools) {
       const from = tops.get(e);
       if (from !== undefined && Math.abs(from - to[k]!) < 1) return;
       const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${from - to[k]!}px)` };
-      e.animate([start, {}], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
+      const rest = { transform: "none", opacity: 1 }; // до Chrome 84 неполный кадр это ошибка
+      e.animate([{ ...rest, ...start }, rest], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
     });
   }
   let drawn = "";
@@ -771,14 +772,15 @@ export function mountMusic({ act, post, lost }: Tools) {
       send("later", id, { at: null });
       say(`${called(id)} теперь в конце очереди`, "Вернуть", back(id));
       // Строка ещё пригодится: убираем её из списка и возвращаем на место, а не оставляем за краем
-      void gone.finished.then(() => {
+      // Обещания finished нет до Chrome 84
+      gone.onfinish = () => {
         guess({
           up: now.up.filter((x) => x !== id),
           q: now.q - (spot(id) < 0 ? 0 : 1),
           loved: now.loved.filter((x) => x !== id),
         });
         gone.cancel();
-      });
+      };
     },
     placed(row, after, was) {
       release();
