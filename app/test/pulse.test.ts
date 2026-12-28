@@ -542,11 +542,15 @@ describe("вести со страниц", () => {
   it("узнаёт устройство и браузер", () => {
     expect([TV, PC, IPHONE].map((x) => kindOf(x))).toEqual(["tv", "pc", "phone"]);
     expect(kindOf(PC, "m")).toBe("phone");
-    expect([TV, IPHONE, "", `${PC} YaBrowser/24`].map(browserOf)).toEqual([
+    // Движок у Яндекса на телевизоре бывает на годы старше самого браузера
+    const BEAMER =
+      "Mozilla/5.0 (Linux; Android 13; wv) Version/4.0 Chrome/101.0.4951.61 YaBrowser/26.8.1.703 (lite) TV";
+    expect([TV, IPHONE, "", `${PC} YaBrowser/24`, BEAMER].map(browserOf)).toEqual([
       "Chrome 138",
       "Safari 18",
       "браузер неизвестен",
-      "YaBrowser 24",
+      "YaBrowser 24 (Chrome 143)",
+      "YaBrowser 26 (Chrome 101)",
     ]);
   });
   it("принимает только знакомое", () => {
@@ -630,6 +634,13 @@ describe("вести со страниц", () => {
       ];
       for (const fail of ours)
         expect(news(() => say({ clip: one.clip, sec: 0, fail }, PC)).map((x) => x.level)).toEqual(["warn"]);
+    });
+    it("браузер берёт куски клипа не с того места: одна тихая запись, обходим это сами", () => {
+      const list = news(() => {
+        for (let i = 0; i < 2; i++) say({ fail: "clip parts are shifted" });
+      });
+      expect(list.map((x) => [x.level, x.source, x.n])).toEqual([["info", "Браузер зрителя", 2]]);
+      expect(list[0]!.text).toMatch(/^Берёт куски клипа не с того места/);
     });
     it("новая версия посреди вечера не вышла, играет прежняя: запись тихая", () => {
       const list = news(() => say({ fail: "Fresh page: does not play", page: "screen", clip: undefined }, TV));

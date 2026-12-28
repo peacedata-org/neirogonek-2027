@@ -52,8 +52,20 @@ const caddy = createServer(async (req, res) => {
 type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
  *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ.
- *  rotten: у первого клипа с этого адреса испорчены байты */
-type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten";
+ *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места */
+type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted";
+/** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
+ *  Кусок без конца отдаём по мегабайту, целый клип через проверку ехал бы долго */
+async function shift(url: string, range: string) {
+  const [from, to] = [Number(/=(\d+)/.exec(range)![1]), Number(/-(\d+)$/.exec(range)?.[1] ?? Infinity)];
+  const upTo = Math.min(to, from * 2 + 1e6);
+  const r = await fetch(url, { headers: { Range: `bytes=${from}-${upTo}` } });
+  const size = Number(r.headers.get("content-range")?.split("/")[1]);
+  const body = Buffer.from(await r.arrayBuffer()).subarray(from, to === Infinity ? from + 1e6 : undefined);
+  if (r.status !== 206 || !body.length) return null;
+  const headers = { "Content-Range": `bytes ${from}-${from + body.length - 1}/${size}`, "Accept-Ranges": "bytes" };
+  return { status: 206, contentType: "video/mp4", headers, body };
+}
 /** Где в файле начинаются кадры и звук. Перед ними заголовок, у длинных песен он больше 300 КБ */
 async function mdat(file: Blob) {
   for (let at = 0; at < file.size;) {
@@ -101,6 +113,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     reached: false,
     /** Запросы первого клипа при rotten. true: с нового адреса */
     tries: [] as boolean[],
+    /** Запросы по особому адресу: сколько, и сколько из них с середины клипа */
+    skew: { all: 0, inside: 0 },
   };
   await c.route(/\/clip\/[\w-]{11}/, async (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.request().url())![1]!;
@@ -130,8 +144,18 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
         .catch(() => {});
     return r.continue();
   });
+  if (start === "shifted")
+    await c.route(/\/clip\//, async (r) => {
+      const { range } = r.request().headers();
+      const answer = range ? await shift(r.request().url(), range) : null;
+      return answer ? r.fulfill(answer) : range ? r.abort() : r.continue();
+    });
   const page = await c.newPage();
   page.on("request", (r) => {
+    if (/[?&]skew=1/.test(r.url()) && !r.url().includes("/toon.")) {
+      it.skew.all++;
+      if (/=[1-9]\d{5}/.test(r.headers().range ?? "")) it.skew.inside++;
+    }
     const said = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
     if (said.page === "clip") it.fails.push(said);
   });
@@ -266,6 +290,36 @@ async function rotten() {
   check("с того же места, а не сначала", fell > 0.5 && now >= fell - 0.1, { fell, now });
   const past = await soon(async () => (await spot()).now > fell + 3);
   check("и прошла испорченное", past && x.show().n === 1 && !x.it.fails.length, x.it.fails);
+  check("здоровому браузеру особый адрес не достался", x.it.skew.all === 0, x.it.skew);
+  await x.c.close();
+}
+
+/** Яндекс Браузер lite на телевизоре: перемотка приводила в мусор, и клип падал */
+async function shifted() {
+  const x = await visit(chrome, "/tv", TV, "shifted");
+  await x.page.keyboard.press("Enter");
+  check("куски не с того места: эфир пошёл", await soon(x.plays, 25_000));
+  // Скачанное в запас играет и так, а нужен клип из сети
+  const now = () =>
+    x.page.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { at: v.currentTime, src: v.src, error: v.error?.message ?? "" };
+    });
+  const { src } = await now();
+  check("клип взят по особому адресу", src.startsWith("blob:") || src.includes("skew=1"), src);
+  const net = await x.page.evaluate(() => {
+    const v = document.querySelector("video")!;
+    const id = /\/clip\/([\w-]{11})/.exec(v.src)?.[1];
+    if (id) v.currentTime = v.duration * 0.6;
+    return id ? v.duration * 0.6 : 0;
+  });
+  check("клип из сети, перематывать есть что", net > 30, net);
+  const past = await soon(async () => (await now()).at > net + 2, 20_000);
+  check("перемотка на середину: клип идёт", past && !(await now()).error, await now());
+  check("за серединой ходили в сеть", x.it.skew.inside > 0, x.it.skew);
+  const said = x.it.fails.map((f) => f.fail);
+  check("в журнал ушло одно тихое слово", said.join() === "clip parts are shifted", said);
+  check("песня та же", x.show().n === 1, x.show().n);
   await x.c.close();
 }
 
@@ -353,7 +407,7 @@ async function shaky() {
 }
 
 try {
-  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed(), shaky(), rotten()]);
+  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed(), shaky(), rotten(), shifted()]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];

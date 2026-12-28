@@ -58,6 +58,11 @@ neirogonek.dorblustudio.ru {
 	@clip path_regexp id ^/clip/([\w-]{11})$
 	handle @clip {
 		root * /clips
+		# Браузеру, который берёт куски не с того места, клип отдаёт приложение: skewed в app/web/ahead.ts
+		@skew query skew=1
+		handle @skew {
+			import app
+		}
 		@ours file /{re.id.1}.mp4
 		handle @ours {
 			rewrite * /{re.id.1}.mp4

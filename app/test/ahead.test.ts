@@ -858,3 +858,69 @@ test("прежняя страница воркеров не знала: её к�
   await evening(1);
   expect([page.ready("b")!.url, running()]).toEqual(["blob:hand-0", ["blob:hand-0"]]);
 });
+
+/** Сервер на запрос куска: по адресу со skew=1 тело с нуля, по обычному с того места, которое просили */
+const head = new TextEncoder().encode("\0\0\0 ftypisomisomavc1mp41");
+const serve = (url: string, range: string) => {
+  const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range)!.map(Number) as [number, number, number];
+  return { from, body: head.slice(url.includes("skew=1") ? 0 : from, to + 1) };
+};
+const healthy: typeof answer = (url, _probe, _cut, range) => new Response(serve(url, range).body, { status: 206 });
+/** Как Яндекс Браузер lite: начало куска отсчитывает ещё раз, уже по ответу сервера */
+const shifted: typeof answer = (url, _probe, _cut, range) => {
+  const { from, body } = serve(url, range);
+  if (from > body.length) throw new TypeError("Failed to fetch");
+  return new Response(body.slice(from), { status: 206 });
+};
+const addresses = () => {
+  page.note([{ clip: "a", v: "7" }]);
+  return [page.address("a"), page.address("opener"), page.address("b", "/tune/b/40")];
+};
+test("браузер берёт куски не с того места: дальше все клипы по особому адресу, зеркала ему ни к чему", async () => {
+  page.guide(given());
+  await pass();
+  expect(page.nearest("a")).toBe(`${M1}/clip/a`);
+  answer = shifted;
+  await page.weigh();
+  expect(addresses()).toEqual(["/clip/a?v=7&skew=1", "/clip/opener?skew=1", "/tune/b/40?skew=1"]);
+  expect(page.nearest("a")).toBe("/clip/a?v=7&skew=1");
+  const site = "https://show.example.org";
+  const urls = ["/clip/a?v=7", "/clip/a?v=7&skew=1", "/clip/a?skew=1&again=x", "/tune/a"].map((x) => site + x);
+  expect([...urls, `blob:${site}/1`].map(page.bent)).toEqual([true, false, false, false, false]);
+});
+test("такому браузеру запас кусками не берём, даже когда связь рвётся: сошёлся бы только первый", async () => {
+  answer = shifted;
+  await page.weigh();
+  const it = clips(torn());
+  await evening(12, [song("a")]);
+  expect(it.asks.length).toBeGreaterThan(1);
+  expect(new Set(it.asks)).toEqual(new Set(["весь"]));
+});
+test("здоровому браузеру обычный адрес, и спрашиваем один раз", async () => {
+  answer = healthy;
+  await page.weigh();
+  await page.weigh();
+  expect(asked).toEqual(["/clip/toon.ask"]);
+  expect(addresses()).toEqual(["/clip/a?v=7", "/clip/opener", "/tune/b/40"]);
+  expect(page.bent("https://show.example.org/clip/a")).toBe(false);
+});
+test("первый ответ потерялся, а браузер здоров: особый адрес не включаем и в другой раз спросим снова", async () => {
+  let lost = true;
+  answer = (...x) => {
+    if (!lost) return healthy(...x);
+    lost = false;
+    throw new TypeError("Failed to fetch");
+  };
+  await page.weigh();
+  expect([page.address("a"), asked.length]).toEqual(["/clip/a", 2]);
+  await page.weigh();
+  await page.weigh();
+  expect([page.address("a"), asked.length]).toEqual(["/clip/a", 3]);
+});
+test("сервер молчит: ждём недолго, адреса прежние", async () => {
+  answer = (_url, _probe, cut) => cut;
+  let done = false;
+  void page.weigh().then(() => (done = true));
+  await pass(6100);
+  expect([done, page.address("a")]).toEqual([true, "/clip/a"]);
+});

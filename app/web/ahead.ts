@@ -83,8 +83,44 @@ const versions: Record<string, string> = {};
 export function note(list: ({ clip: string; v?: string } | null | undefined)[]) {
   for (const x of list) if (x && x.v) versions[x.clip] = x.v;
 }
-export const address = (clip: string, path = `/clip/${clip}`) =>
-  versions[clip] ? `${path}?v=${versions[clip]}` : path;
+export function address(clip: string, path = `/clip/${clip}`) {
+  const query = [versions[clip] && `v=${versions[clip]}`, skewed && "skew=1"].filter(Boolean).join("&");
+  return query ? `${path}?${query}` : path;
+}
+
+/** Браузер, который сам пересылает запросы страницы (Яндекс Браузер lite на телевизорах), берёт кусок клипа не с того
+ *  места: просим с байта N, а WebView отсчитывает начало ещё раз и отдаёт то, что лежит с 2N. Первый запрос идёт с нуля и
+ *  цел, а перемотка приводит в мусор, и клип падает. Такому браузеру сервер по адресу со skew=1 шлёт тело с нуля
+ *  (ranged в server/index.ts): лишнее он отрежет сам, и всё встанет на место */
+let skewed = false;
+let asking: Promise<void> | null = null;
+/** Этот клип лежит рядом с кодом и есть всегда. Байты с 4-го по 7-й у любого mp4 одни и те же */
+const SAMPLE = "/clip/toon.ask";
+async function sample(url: string) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 3000);
+  try {
+    const r = await fetch(url, { headers: { Range: "bytes=4-7" }, cache: "no-store", signal: stop.signal });
+    return r.status === 206 ? await r.text() : "";
+  } catch {
+    return ""; // нет связи или больной браузер отказал: различит второй запрос
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/** Верно ли браузер берёт куски. Здоровому по ошибке skew=1 не достанется: у него там вышло бы восемь байт вместо четырёх.
+ *  Не дозвонились: спросим в следующий раз */
+export function weigh() {
+  const ask = async () => {
+    if ((await sample(SAMPLE)) === "ftyp") return;
+    skewed = (await sample(`${SAMPLE}?skew=1`)) === "ftyp";
+    if (skewed) complain("clip parts are shifted", "", "clip");
+    else asking = null;
+  };
+  return asking || (asking = ask());
+}
+/** Клип открыт по обычному адресу, а этому браузеру нужен особый */
+export const bent = (url: string) => skewed && !/^blob:|\/tune\/|[?&]skew=1/.test(url);
 
 /** Зеркала: те же клипы на других машинах. Называет их сервер, когда гостей много, но дойдёт до них не каждый провайдер.
  *  Поэтому сначала тихо берём кусок клипа сами, и только потом верим. Подвело: не трогаем, пока сервер не скажет, что оно
@@ -135,7 +171,7 @@ async function taste(host: string) {
 const foreign = (url: string) => /^https?:/.test(url) && url.indexOf(`${location.origin}/`) !== 0;
 /** Откуда брать песню эфира: с зеркала, если оно проверено и песня там есть, иначе с главного сервера */
 export function nearest(clip: string) {
-  const m = holder(clip);
+  const m = skewed ? undefined : holder(clip); // зеркало отдаёт файлы как есть
   const it = m && known[m.host];
   return (m && it && it.good ? m.host : "") + address(clip);
 }
@@ -338,7 +374,8 @@ async function fetchClip(song: Song) {
   const helper = broken < 2 && !byHand && !was && world;
   let worker = was ? was.worker : undefined;
   const part = was ? was.part : blank();
-  const pieces = frail && !foreign(url) && !solid.has(url);
+  // skewed: кусок с середины такой браузер принёс бы не тот
+  const pieces = frail && !skewed && !foreign(url) && !solid.has(url);
   /** Куски от этого клипа есть. more: и в этот раз прибавились */
   let some = !!was;
   let more = false;

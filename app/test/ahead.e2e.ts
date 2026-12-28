@@ -32,7 +32,8 @@ try {
   const clips: string[] = [];
   const bare: string[] = [];
   page.on("request", (r) => {
-    const [, clip, v] = /\/clip\/([^?]+)(\?v=[\w-]+)?$/.exec(r.url()) ?? [];
+    // С точкой это не песня: /clip/toon.ask, по нему страница узнаёт, верно ли браузер берёт куски
+    const [, clip, v] = /\/clip\/([^?.]+)(\?v=[\w-]+)?$/.exec(r.url()) ?? [];
     if (clip) clips.push(clip);
     if (clip && !v && clip !== "opener") bare.push(clip);
   });
@@ -199,7 +200,7 @@ try {
   // На главной запас нужен только тому, кто включил эфир и слушает, а не листает песни.
   const saved: string[] = [];
   page.on("requestfinished", (r) => {
-    if (r.resourceType() === "fetch" && r.url().includes("/clip/")) saved.push(r.url());
+    if (r.resourceType() === "fetch" && /\/clip\/[\w-]{11}/.test(r.url())) saved.push(r.url());
   });
   await page.goto(base);
   await page.locator("body.live").waitFor();

@@ -16,11 +16,14 @@ export function kindOf(agent: string, via = "", touch = false): Kind {
 
 export const isBot = (agent: string) => !agent || /bot\b|crawl|spider|slurp|preview|lighthouse|headless/i.test(agent);
 
-/** «Chrome 79»: по версии видно, старый ли телевизор */
+/** «Chrome 79»: по версии видно, старый ли телевизор. У Яндекса своя версия, а видео показывает движок, и на телевизоре он
+ *  бывает на годы старше: «YaBrowser 26 (Chrome 101)». Без него два разных телевизора в журнале выглядят одним */
 export function browserOf(agent: string) {
+  const engine = /Chrome\/(\d+).* YaBrowser\//.exec(agent);
   const m =
     /(YaBrowser|Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome)\/(\d+)/.exec(
       agent.replace(/Chrome\/\S+ (?=.*(YaBrowser|Edg|OPR)\/)/, ""),
     ) ?? /(Version)\/(\d+).*Safari/.exec(agent);
-  return m ? `${m[1] === "Version" ? "Safari" : m[1]} ${m[2]}` : "браузер неизвестен";
+  if (!m) return "браузер неизвестен";
+  return `${m[1] === "Version" ? "Safari" : m[1]} ${m[2]}${engine ? ` (Chrome ${engine[1]})` : ""}`;
 }
