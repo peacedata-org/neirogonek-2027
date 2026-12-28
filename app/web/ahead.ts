@@ -20,11 +20,9 @@ let busy: { clip: string; url: string; stop: AbortController } | null = null;
 let rest = 0;
 /** Эти клипы в запас не влезли, пойдут из сети */
 const huge = new Set<string>();
-/** Сервер клип отдаёт, а в запас он не ложится. На Android запас лежит на диске, места ему отведено 6% раздела, и отпущенные
- *  клипы освобождают его не сразу, а после сборки мусора. Каждая попытка тянет клип заново, поэтому ждём всё дольше.
- *  Но так же выглядит и плохой Wi-Fi: клип оборвался, а сервер через миг на связи. Там запас нужнее всего, поэтому
- *  больше двух минут не ждём. Секунды */
-const PAUSES = [5, 30, 60, 120];
+/** Сервер клип отдаёт, а в запас не ложится ни байта. На Android запас лежит на диске, места ему отведено 6% раздела, и
+ *  отпущенные клипы освобождают его не сразу, а после сборки мусора. Ждём всё дольше, но не больше двух минут. Секунды */
+const PAUSES = [5, 5, 5, 30, 60, 120];
 let slips = 0;
 /** Сколько раз подряд */
 let row = 0;
@@ -45,6 +43,51 @@ export async function stocked() {
   const asked = storage && storage.estimate ? storage.estimate().catch(() => null) : null;
   const disk = await Promise.race([asked, new Promise<null>((ok) => setTimeout(() => ok(null), 1000))]);
   return `${shelf}, disk ${mb(disk?.usage)} of ${mb(disk?.quota)} MB`;
+}
+
+/** Закачка однажды сорвалась: дальше берём клипы кусками, и пропадает только последний кусок, а не весь клип.
+ *  Обрыв связи и полный диск страница не различит: в обоих случаях клип срывается посередине, а сервер на связи. Зато
+ *  после обрыва куски прибавляются, а на полный диск не лёг бы ни один */
+let frail = false;
+/** Байт в куске. На 1 Мбит/с, пополам с клипом, который играет, это секунд пятнадцать */
+const STEP = 1e6;
+/** Клип, который берём кусками: что уже здесь. Следующая попытка продолжит отсюда */
+type Part = { clip: string; url: string; mark: string; size: number; got: number; blobs: Blob[] };
+let part: Part | null = null;
+type Load = { size: number; take: () => Promise<Blob> };
+async function whole(url: string, signal: AbortSignal): Promise<Load> {
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error(String(r.status));
+  return { size: Number(r.headers.get("content-length")), take: () => r.blob() };
+}
+async function pieces(clip: string, url: string, signal: AbortSignal): Promise<Load> {
+  const p = part && part.url === url ? part : (part = { clip, url, mark: "", size: 0, got: 0, blobs: [] });
+  const ask = async () => {
+    const r = await fetch(url, { headers: { Range: `bytes=${p.got}-${p.got + STEP - 1}` }, signal });
+    const size = Number((r.headers.get("content-range") || "").split("/")[1]);
+    const mark = `${r.headers.get("etag")} ${size}`;
+    // Файл заменили или кусков сервер не отдаёт: начатое не продолжить
+    if (r.status !== 206 || !size || (p.mark && p.mark !== mark)) {
+      part = null;
+      if (r.status === 200) frail = false;
+      throw new Error(`piece ${r.status}`);
+    }
+    Object.assign(p, { size, mark });
+    return r;
+  };
+  let r: Response | null = await ask();
+  const take = async () => {
+    for (; p.got < p.size; r = null) {
+      const blob = await (r || (await ask())).blob();
+      if (!blob.size) throw new Error("empty piece");
+      p.blobs.push(blob);
+      p.got += blob.size;
+      row = 0;
+    }
+    part = null;
+    return new Blob(p.blobs, { type: "video/mp4" });
+  };
+  return { size: p.size, take };
 }
 
 /** Версии файлов с сервера. Клип заменили: адрес другой, и старая копия из памяти браузера не встретится с новыми словами */
@@ -168,6 +211,7 @@ export function inherit(list: unknown) {
 export const bequeath = () => [...kept].map(([clip, { blob, lines }]): Stocked => ({ clip, blob, lines }));
 export function closeStock() {
   over = true;
+  part = null;
   if (busy) busy.stop.abort();
   kept.forEach((_, clip) => forget(clip));
 }
@@ -180,6 +224,7 @@ export function stock(playing: string[], next: Song[], calm: boolean) {
   const want = next.slice(0, 2).filter((s) => !playing.includes(s.clip));
   const needed = (clip: string) => want.some((s) => s.clip === clip);
   kept.forEach((_, clip) => playing.includes(clip) || needed(clip) || forget(clip));
+  if (part && !needed(part.clip)) part = null;
   if (busy && !needed(busy.clip)) busy.stop.abort();
   const song = want.filter((s) => !kept.has(s.clip) && !huge.has(s.clip))[0];
   if (song && calm && !busy && Date.now() > rest) void fetchClip(song, playing);
@@ -195,6 +240,8 @@ async function fetchClip(song: Song, playing: string[]) {
   let late = false;
   /** Клип пошёл: сорвётся теперь, и дело может быть не в связи */
   let came = false;
+  /** Сколько от него уже было */
+  const had = part && part.url === url ? part.got : 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const until = (ms: number) => {
     clearTimeout(timer);
@@ -206,15 +253,15 @@ async function fetchClip(song: Song, playing: string[]) {
   };
   try {
     until(10_000);
-    const r = await fetch(url, { signal: stop.signal });
-    if (!r.ok) throw new Error(String(r.status));
+    const load = await (frail && !foreign(url) ? pieces(clip, url, stop.signal) : whole(url, stop.signal));
     came = true;
-    let size = Number(r.headers.get("content-length"));
+    let { size } = load;
     until(10_000 + (size || ROOM) / 125);
     kept.forEach((x, k) => playing.includes(k) || (size += x.blob.size));
     if (size > ROOM - taken) {
       if (size > ROOM || !taken) huge.add(clip);
       else rest = Date.now() + 60_000;
+      part = null;
       return stop.abort();
     }
     // Слова идут с главного сервера и видео не держат: клип на месте, а их всё нет, ждём ещё десять секунд и берём его без них
@@ -222,7 +269,7 @@ async function fetchClip(song: Song, playing: string[]) {
       (lines) => (stop.signal.aborted ? null : lines),
       () => null,
     );
-    const blob = await r.blob();
+    const blob = await load.take();
     row = 0;
     clearTimeout(timer);
     let alone = false;
@@ -236,7 +283,10 @@ async function fetchClip(song: Song, playing: string[]) {
     rest = Date.now() + 5000; // сеть пропала
     /** Очередь сменилась или страница ушла из эфира. Бывает и пока ждём ответа сервера: клип уже не нужен, и это не срыв */
     const cut = () => stop.signal.aborted && !late;
-    if (!cut() && (foreign(url) || came)) {
+    if (!cut() && part && part.got > had) {
+      rest = 0; // часть клипа прибавилась: это связь, продолжаем сразу
+    } else if (!cut() && (foreign(url) || came)) {
+      if (!foreign(url)) frail = true;
       // Главный сервер молчит: это связь. Отвечает, а качали с зеркала: берём у него, и сразу
       const answer = await reach(clip);
       if (foreign(url)) {
