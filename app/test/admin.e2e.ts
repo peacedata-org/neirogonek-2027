@@ -2004,6 +2004,19 @@ async function days() {
     check("потянули «Зрителей»: один запрос, когда отпустили", await pull(page, "ways", asked.ways!, 5, 24));
     const moved = await agree(page, "ways", "сдвинули", asked.ways!.at(-1)!);
     check("длина прежняя, и это уже прошлое", moved.view.to - moved.view.from === DAY && moved.view.past);
+    // Срок кончился внутри идущего деления: столбик обрезан, но за ним есть куда тянуть, и график не застрянет в прошлом
+    await button("ways", "24ч").click();
+    await agree(page, "ways", "снова 24 часа", "last=24");
+    await pull(page, "ways", asked.ways!, 1, 24);
+    const past = asked.ways!.at(-1)!;
+    await button("ways", "4ч").click();
+    const cut = await agree(page, "ways", "то же по 4 часа", past.replace(/step=\d+/, `step=${4 * HOUR}`));
+    await pull(page, "ways", asked.ways!, -2, cut.starts.length);
+    const back = await agree(page, "ways", "потянули обратно", asked.ways!.at(-1)!);
+    check(`из прошлого вернулись к «сейчас»: ${asked.ways!.at(-1)}`, cut.view.past && !back.view.past);
+    await button("ways", "24ч").click();
+    await agree(page, "ways", "и ещё раз 24 часа", "last=24");
+    await pull(page, "ways", asked.ways!, 5, 24);
     await button("studio", "12ч").click();
     await agree(page, "studio", "12 часов", "last=12");
     await pull(page, "studio", asked.studio!, 4, 12, true);
@@ -2034,6 +2047,25 @@ async function days() {
     await page.waitForTimeout(300);
     check("раскрыли: спросила один раз", asked.ways!.length === quiet + 1);
     await agree(page, "ways", "снова раскрыта", asked.ways!.at(-1)!);
+    // Свернули, пока ответ в пути: ленту свёрнутой не берём. И сразу раскрыли: числа всё равно свежие
+    let tapes = 0;
+    page.on("request", (r) => void (tapes += Number(r.url().includes("/admin/ways/tape"))));
+    const query = asked.ways!.at(-1)!;
+    await page.route("**/admin/ways?*", async (r) => (await wait(400), r.continue()));
+    await button("ways", "4ч").click();
+    await fold("ways", false);
+    await page.waitForTimeout(900);
+    const folded = [asked.ways!.length, tapes];
+    await fold("ways", true);
+    await page.waitForTimeout(900);
+    check(
+      `свернули в пути: лент ${folded[1]}, раскрыли сразу: ещё запросов ${asked.ways!.length - folded[0]!}`,
+      !folded[1] && asked.ways!.length === folded[0]! + 1,
+    );
+    await page.unroute("**/admin/ways?*");
+    await button("ways", "1ч").click();
+    await agree(page, "ways", "снова по часам", query);
+    const calls = asked.ways!.length;
     await fold("ways", false);
     await page.reload();
     await page.locator("#desk").waitFor();
@@ -2042,7 +2074,7 @@ async function days() {
       `обновили со свёрнутой: ${await line.innerText()}, ${await head(page, "ways")}`,
       (await line.innerText()) === "…" &&
         (await head(page, "ways")) === kept.split(";")[0] &&
-        asked.ways!.length === quiet + 1,
+        asked.ways!.length === calls,
     );
     await fold("ways", true);
     await agree(page, "ways", "раскрыли после обновления", asked.ways!.at(-1)!);

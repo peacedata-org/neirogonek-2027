@@ -200,7 +200,7 @@ export function periodCard<C extends Sliced>(my: About<C>) {
   }
   /** Лента: берём, когда к графику потянулись, и дальше держим свежей */
   async function unroll() {
-    if (!card?.starts.length || (asked === card.step && !roll.due())) return;
+    if (shut() || !card?.starts.length || (asked === card.step && !roll.due())) return;
     asked = card.step;
     const got = await roll.ask(`/admin/${name}/tape?step=${asked}`);
     if (!got?.data) return;
@@ -257,7 +257,10 @@ export function periodCard<C extends Sliced>(my: About<C>) {
   fold?.addEventListener("toggle", () => {
     if (!page) return;
     title();
-    if (fold.open && query()) draw(page);
+    // Раскрыли: спрашиваем сразу, даже если только что спрашивали
+    if (!fold.open || !query()) return;
+    marks();
+    void load();
   });
 
   // Рисуем
@@ -291,8 +294,11 @@ export function periodCard<C extends Sliced>(my: About<C>) {
     marks();
   }
 
-  /** Нарисованные столбики, последний наступивший и видимый срок */
-  let line: { bars: Bar[]; till: number; going: boolean; from: number; to: number } | null = null;
+  /** Где деление кончается целиком. Крайние столбики обрезаны сроком, а время за ними есть, и тянуть туда можно */
+  const full = (x: Bar) => barOf(x.at, card!.step) + card!.step;
+  /** Нарисованные столбики, последний наступивший и видимый срок. since: с какого времени есть числа, live: последнее
+   *  деление ещё идёт, хотя бы столбик и обрезали раньше */
+  let line: { bars: Bar[]; since: number; till: number; live: boolean; from: number; to: number } | null = null;
   /** Столбики выбранного срока, вокруг них вся лента, впереди место до шести утра с прогнозом */
   function lay(d: C): NonNullable<typeof line> {
     const { step, view } = d;
@@ -310,31 +316,35 @@ export function periodCard<C extends Sliced>(my: About<C>) {
       });
     }
     const bars = [...map.values()].sort((a, b) => a.at - b.at);
+    const since = Math.min(bars[0]!.at, near ? tape!.starts[0]! : Infinity);
     const till = bars.length - 1;
-    const going = bars[till]!.end > now;
-    if (going) {
+    const next = barOf(bars[till]!.at, step) + step;
+    const live = next > now;
+    if (live) {
       const hopes = my.hopes(d) ?? (tape && my.hopes(tape)) ?? [];
-      for (const at of barsOf(bars[till]!.end, dayOf(now) + DAY, step))
+      for (const at of barsOf(next, dayOf(now) + DAY, step))
         bars.push({ at, end: at + step, values: my.rows.map(() => null), rough: false, likely: null });
-      hopes.forEach((x, i) => bars[till + i] && (bars[till + i]!.likely = x));
+      // Прогноз идущего деления это всё деление, обрезанному он не подходит
+      const cut = bars[till]!.end < next;
+      hopes.forEach((x, i) => bars[till + i] && !(cut && !i) && (bars[till + i]!.likely = x));
     }
     const place = (at: number) => bars.findIndex((x) => barOf(x.at, step) === barOf(at, step));
     const last = bars.length - 1;
     const { period } = want;
     if (seen) {
       const to = period && "to" in period ? place(seen[1] - 1) : Math.min(last, till + margin);
-      return { bars, till, going, from: place(seen[0]), to };
+      return { bars, since, till, live, from: place(seen[0]), to };
     }
     // Сутки показываем целиком, с местом до шести утра: утром график не растягивается в один столб
     const to = view.past ? place(view.to - 1) : view.span === "day" ? last : Math.min(last, till + margin);
-    return { bars, till, going, from: place(view.from), to };
+    return { bars, since, till, live, from: place(view.from), to };
   }
   function plot(d: C) {
     /** Часов за эти сутки уже нет: пустой график показал бы нули, которых не было */
     graph.root.hidden = !d.starts.length;
     if (!d.starts.length) return;
     line = lay(d);
-    const { bars, till, going, from, to } = line;
+    const { bars, till, from, to } = line;
     const hope = bars.some((x) => x.likely);
     graph.set({
       about: my.about,
@@ -342,7 +352,7 @@ export function periodCard<C extends Sliced>(my: About<C>) {
       step: d.step,
       names: bars.map((x) => stretch(x.at, x.end)),
       till,
-      open: going,
+      open: bars[till]!.end > page!.now,
       view: [from, to],
       rough: bars.map((x) => x.rough),
       format: num,
@@ -364,10 +374,10 @@ export function periodCard<C extends Sliced>(my: About<C>) {
   }
   /** Выбрали мышью: срок с first по end, границы ровно по часам. Дошёл до идущего часа: значит, по сейчас */
   function choice(first: number, end: number) {
-    const { bars, till, going } = line!;
+    const { bars, till } = line!;
     const now = barOf(page!.now, HOUR) + HOUR;
-    const live = going && end >= now;
-    const future = live && end > now ? bars.findIndex((x) => x.end >= end) - till : 0;
+    const live = line!.live && end >= now;
+    const future = live && end > now ? bars.findIndex((x) => full(x) >= end) - till : 0;
     set(
       { period: live ? { from: first } : { from: first, to: end }, step: want.step ?? card!.step },
       [first, end],
@@ -378,12 +388,12 @@ export function periodCard<C extends Sliced>(my: About<C>) {
   /** График сдвинули на by мс. Обе границы едут вместе, поэтому длина прежняя. За край чисел не уходим */
   function moved(by: number) {
     if (!card || !line) return;
-    const { bars, till } = line;
+    const { bars, since, till } = line;
     const [first, end] = frame(card, line);
     // Четверть часа это сдвиг на час: период стоит по часам
     const whole = Math.sign(by) * Math.max(HOUR, Math.round(Math.abs(by) / HOUR) * HOUR);
-    const most = Math.max(0, Math.min(bars.at(-1)!.end - end, barOf(bars[till]!.at, HOUR) - first));
-    const far = Math.max(Math.min(0, bars[0]!.at - first), Math.min(most, whole));
+    const most = Math.max(0, Math.min(full(bars.at(-1)!) - end, barOf(bars[till]!.at, HOUR) - first));
+    const far = Math.max(Math.min(0, since - first), Math.min(most, whole));
     if (far) choice(first + far, end + far);
   }
   /** Шкалу растянули: видны столбики от того, что у a, до того, что у b */
