@@ -48,8 +48,10 @@ export const shortRoom = (room: string) => createHash("sha256").update(`комн
 /** Сколько минут слушали */
 export const LISTENED = [5, 30, 60];
 const NAMES = 5000; // разных чисел за минуту: дальше кто-то балуется
-/** Сколько последних страниц помним. На каждую бывает до 42 имён пауз (gaps.ts), и все вместе они в NAMES помещаются */
+/** Сколько последних страниц помним. На каждую бывает до полусотни имён (gaps.ts, idle.ts), и все вместе они в NAMES помещаются */
 const PAGES = 20;
+/** Страница себя не назвала или назвала незнакомо */
+export const NONE = "none";
 /** last: когда сервер начал отдавать её в последний раз. Откатились: позже, чем since */
 type Page = { version: string; since: number; last: number };
 const guard =
@@ -104,6 +106,8 @@ export class Pulse {
   count = guard((name: string, n: number = 1) =>
     this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]),
   );
+  /** Мелочь, которая нужна только сейчас: в часы и сутки не идёт */
+  brief = guard((name: string, n: number) => this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute]));
   /** Событие, у которого много имён (песни, шаги туториала): только по дням */
   tally = guard((name: string, at: number = this.clock()) =>
     this.spread(name, { sum: 1, n: 1, max: 1 }, at, [SPAN.day]),
@@ -135,6 +139,9 @@ export class Pulse {
     }
     return (this.named = new Map([...all].sort(([, a], [, b]) => b.last - a.last).slice(0, PAGES)));
   }
+  /** Метка, под которой считаем этот экран. Метку присылает браузер, и прислать он может что угодно: в базу идут только
+   *  метки страниц, которые мы сами отдавали. Не назвалась или незнакома: NONE */
+  own = (mark?: string) => (mark && this.pages().has(mark) ? mark : NONE);
   /** Сервер запущен и отдаёт эту страницу. Перезапуск с той же страницей ничего не пишет */
   page = guard((mark: string, version: string) => {
     if (!mark) return;

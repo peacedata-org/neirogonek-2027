@@ -1,6 +1,6 @@
 /** Пауза между клипами: что в неё входит, что в ней ожидание клипа и чего не считаем вовсе */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import type { Place } from "../web/gap.ts";
+import type { Place, Talk } from "../web/gap.ts";
 
 type Module = typeof import("../web/gap.ts");
 /** Окно, которое держит эфир. Страницы в нём сменяются, а оно остаётся */
@@ -26,7 +26,7 @@ async function screen() {
     place: "clip" as Place,
     n: 1,
     set: true,
-    talk: false,
+    talk: "" as Talk,
     kept: false,
     goes: false,
     player: { src: "a", currentTime: 0, seeking: false, ended: false },
@@ -105,7 +105,7 @@ describe("что считаем", () => {
   });
   test("«дальше» нажали здесь: пауза от нажатия, а не от ответа сервера", async () => {
     const x = await singing();
-    x.gap.press();
+    x.gap.press("next", true, false);
     x.pass(0.56);
     x.next(true).load().pass(0.16);
     x.go().pass(5);
@@ -113,7 +113,7 @@ describe("что считаем", () => {
   });
   test("нажатие относится к одной смене: следующую сделали с телефона, и прошлое время в неё не входит", async () => {
     const x = await singing();
-    x.gap.press();
+    x.gap.press("next", true, false);
     x.pass(0.24);
     x.next(true).load().pass(0.16);
     x.go().pass(1);
@@ -124,9 +124,48 @@ describe("что считаем", () => {
     expect(first.all).toBeGreaterThan(0.3);
     expect(second.all).toBeLessThan(0.3);
   });
+  test.each<[string, (gap: Screen["gap"]) => void, number]>([
+    [
+      "стрелки делают громче",
+      (g) => ["up", "right", "right", "right"].forEach((a) => g.press(a, a === "up", false)),
+      0.16,
+    ],
+    ["стрелку нажали один раз", (g) => g.press("right", true, false), 0.16],
+    ["вправо, потом влево", (g) => ["right", "left"].forEach((a) => g.press(a, true, false)), 0.16],
+    ["«дальше» прервало Аркадия, а не песню", (g) => g.press("next", true, true), 0.16],
+    ["стрелку нажали дважды: она листает", (g) => ["right", "right"].forEach((a) => g.press(a, true, false)), 2.16],
+    ["«назад»", (g) => g.press("prev", true, false), 2.16],
+  ])("%s, а через две секунды песня сменилась", async (_, press, all) => {
+    const x = await singing();
+    press(x.gap);
+    x.pass(2);
+    x.next(true).load().pass(0.16);
+    x.go().pass(5);
+    told(x, all, 0.16, { kept: true });
+  });
+  test("второе нажатие стрелки опоздало: сервер считает его первым", async () => {
+    const x = await singing();
+    x.gap.press("right", true, false);
+    x.pass(2.8);
+    x.gap.press("right", true, false);
+    x.pass(1);
+    x.next(true).load().pass(0.16);
+    x.go().pass(5);
+    told(x, 0.16, 0.16, { kept: true });
+  });
+  test("клип опоздал, пока Аркадий объявлял песню: ожидание то же, но под голос отмечено отдельно", async () => {
+    const x = await singing();
+    x.end().next().load();
+    x.talk = "song";
+    x.pass(4);
+    x.talk = "";
+    x.pass(2);
+    x.go().pass(5);
+    told(x, 6, 6, { talk: near(4) });
+  });
   test("нажали давно, и ничего не вышло: к этой паузе нажатие не относится", async () => {
     const x = await singing();
-    x.gap.press();
+    x.gap.press("next", true, false);
     x.pass(10);
     x.end().next().load().pass(0.4);
     x.go().pass(5);
@@ -134,9 +173,9 @@ describe("что считаем", () => {
   });
   test("Аркадий договаривает после песни: вся пауза с ним, а ждали мы только клип", async () => {
     const x = await singing();
-    x.talk = true;
+    x.talk = "answer";
     x.end().pass(6);
-    x.talk = false;
+    x.talk = "";
     x.pass(0.24);
     x.next().load().pass(1);
     x.go().pass(5);

@@ -59,9 +59,9 @@ function play(code: string) {
   mkdirSync(`${data}/duty`, { recursive: true });
   writeFileSync(`${data}/.env`, settings);
   const world = `
-down, ok = ({watch.DOWN: "Причина"}, (), None), ({}, (), (5, 200))
-def red(what="Память 97%"): return {what: "Перезапустите"}, [what], (5, 200)
-def busy(n): return {}, (), (n, 200)
+down, ok = ({watch.DOWN: "Причина"}, {}, None), ({}, {}, (5, 200))
+def red(what="Память 97%"): return {what: "Перезапустите"}, {what: None}, (5, 200)
+def busy(n): return {}, {}, (n, 200)
 view, said, lost, entries, mail = [], [], [], [], [True]
 watch.look = lambda key: view.pop(0) if len(view) > 1 else view[0]
 watch.roads = dict
@@ -213,7 +213,7 @@ test("«Наладилось» не ушло, а сайт снова упал: �
   const again = ["З", "П", "", "", "З", "П"];
   expect(await play(`bad = down; ${fixed}; mail[0] = False; turn(bad); mail[0] = True; turn(bad)`)).toEqual(again);
   // Перед возвращением показатель побыл жёлтым
-  const yellow = "mail[0] = False; turn(({}, ['Память 91%'], (5, 200))); turn(bad); mail[0] = True; turn(bad)";
+  const yellow = "mail[0] = False; turn(({}, {'Память 91%': None}, (5, 200))); turn(bad); mail[0] = True; turn(bad)";
   expect(await play(`bad = red(); ${fixed}; ${yellow}`)).toEqual([...again.slice(0, 4), "", "З", "П"]);
 });
 
@@ -233,6 +233,117 @@ test("здоровье мигнуло красным один раз: пятим
     "З",
   ]);
 });
+
+/** Простой: n вечеров из скольки, red: уже тревога, since: с какого времени, по мнению сервера */
+const IDLE = `
+def idle(n, red=True, since=None):
+    what = f"Клипы подолгу стоят. Вечеров за 10 минут: {n} из 9"
+    return ({what: "Из каждых 100 минут просмотра клип стоит 12"} if red else {}), {what: since}, (9, 200)
+def dead(*more):
+    broken, near, rooms = more[0] if more else ok
+    return {watch.CLIPS: "Причина: HTTP 502", **broken}, near, rooms
+`;
+
+test("клипы подолгу стоят: один звонок, одно письмо и одно «Наладилось», сколько бы ни дрожало у порога", async () => {
+  const code = `${IDLE}book()
+for x in (idle(3), idle(4), idle(5), idle(4, False), idle(3), idle(2, False), idle(2, False), ok, idle(2, False), ok, ok, ok): turn(x)`;
+  expect(await play(code)).toEqual(["З", "П", ...Array.from({ length: 8 }, () => ""), "Н", ""]);
+  // Пожелтело и прошло само: никого не будим
+  expect(await play(`${IDLE}book()\nfor x in (ok, idle(2, False), idle(2, False), ok, ok): turn(x)`)).toEqual(
+    Array.from({ length: 5 }, () => ""),
+  );
+});
+
+test("в письме время, с которого это видно серверу, а не сторожу", async () => {
+  const code = `
+texts = []
+now = 1_800_000_000
+what = "Клипы подолгу стоят. Вечеров за 10 минут: 4 из 9"
+book = {}
+for i in range(2): watch.count(book, {what: "Чините"}, {what: now - 600}, (9, 200), now - 60, now + i * 60)
+out.extend(watch.letters(book, (9, 200)))
+later = {}
+watch.count(later, {what: "Чините"}, {what: now + 600}, (9, 200), now - 60, now)  # часы сервера убежали вперёд
+out.append(later[watch.name(what)]["since"] - now)`;
+  const what = "Клипы подолгу стоят. Вечеров за 10 минут: 4 из 9";
+  expect(await py(code)).toEqual([
+    [
+      "Клипы подолгу стоят. Вечеров за N минут: N из N",
+      what,
+      `${what}, с 10:50 МСК.\n\nЧините.\n\nhttp://127.0.0.1:9/admin`,
+    ],
+    0,
+  ]);
+});
+
+test("клипы не отдаются: письмо об этом, а о том, что они ещё и стоят, второго нет", async () => {
+  // Сначала видно простой, потом причину: о причине пишем, она точнее
+  const both = `${IDLE}book()\nfor x in (idle(3), idle(3), dead(idle(5)), dead(idle(5)), idle(5), idle(5), ok, ok): turn(x)`;
+  expect(await play(both)).toEqual(["З", "П", "З", "П", "", "Н", "", "Н"]);
+  // Сначала причину. Простой виден ещё несколько минут после починки, и дежурный о нём не звонит тоже
+  const tail = "for x in (idle(5), idle(5), idle(4), idle(3), ok): turn(x); he(x)";
+  expect(await play(`${IDLE}book()\nfor x in (dead(), dead(idle(5)), dead(idle(5))): turn(x)\n${tail}`)).toEqual([
+    ...["З", "П", ""],
+    ...["", "", "Н", "", "", "", "", "", "", ""],
+  ]);
+});
+
+test("клипы отдались, но всё равно стоят: через несколько минут пишем и об этом", async () => {
+  const code = `${IDLE}book()\nfor x in (dead(idle(5)), dead(idle(5)), *[idle(5)] * 12): turn(x)`;
+  const said = await play(code);
+  expect(said.slice(0, 4)).toEqual(["З", "П", "", "Н"]);
+  expect(said.slice(4).join("")).toBe("ЗП");
+  expect(said.indexOf("ЗП")).toBeGreaterThan(6);
+});
+
+test("проба клипа: ошибка, не клип, домашний интернет, прежний сервер", async () => {
+  let clip: () => Response | Promise<Response> = () => new Response("");
+  let data: object = {};
+  const asked: (string | null)[] = [];
+  const site = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(q) {
+      const { pathname, search } = new URL(q.url);
+      if (pathname === "/tv") return new Response("");
+      if (pathname === "/admin/enter") return new Response("", { headers: { "Set-Cookie": "a=b; Path=/" } });
+      if (pathname === "/admin/data") return Response.json(data);
+      asked.push(`${pathname}${search} ${q.headers.get("range")}`);
+      return clip();
+    },
+  });
+  try {
+    const sign = { level: "warn", what: "Клипы подолгу стоят. Вечеров за 10 минут: 2 из 9", todo: "", since: 9000 };
+    const now = {
+      signs: [sign, { level: "bad", what: "Память 97%", todo: "Чините" }],
+      census: { taken: 5 },
+      limit: 200,
+    };
+    const look = async (online = true) => {
+      const code = `watch.online = lambda: ${online ? "True" : "False"}\nwatch.CLIP = 0.5\nout.append(watch.look("x"))`;
+      const [[broken, near, rooms]] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
+      expect([near, rooms]).toEqual([{ [sign.what]: 9, "Память 97%": null }, [5, 200]]);
+      return Object.entries(broken).map(([what, about]) => `${what}: ${String(about).split(". ")[0]}`);
+    };
+    const memory = "Память 97%: Чините";
+    data = now;
+    expect([await look(), asked]).toEqual([[memory], []]); // прежний сервер, пробы ещё не знает
+    data = { ...now, probe: "/clip/abcdefghijk?v=1" };
+    clip = () => new Response("\0\0\0\x20ftypisom", { status: 206 });
+    expect([await look(), asked]).toEqual([[memory], ["/clip/abcdefghijk?v=1 bytes=0-1023"]]);
+    const bad = (why: string) => [`Клипы не отдаются: Причина: ${why}`, memory];
+    clip = () => new Response("", { status: 502 });
+    expect(await look()).toEqual(bad("HTTP 502"));
+    expect(await look(false)).toEqual(bad("HTTP 502")); // ответил сам сервер, интернет ни при чём
+    clip = () => new Response("<!doctype html>");
+    expect(await look()).toEqual(bad("ValueError: вместо клипа пришло другое, байт: 15"));
+    clip = () => Bun.sleep(3000).then(() => new Response(""));
+    expect(await look()).toEqual(bad("TimeoutError: не ответил за 0 с"));
+    expect(await look(false)).toEqual([memory]); // дома как раз пропал интернет
+  } finally {
+    site.stop(true);
+  }
+}, 20_000);
 
 test("сторож укладывается в срок, что бы ни застряло", async () => {
   // Сроки сжаты в двадцать раз: 50 секунд это 2,5
@@ -274,7 +385,7 @@ class Mail:
     def send_message(self, m): out.append(1)
 smtplib.SMTP_SSL = Mail
 names = [f"Беда {x}" for x in "абвгдежзиклм"]
-watch.look = lambda key: ({x: "Чините" for x in [*names, *extra]}, [], (5, 200))
+watch.look = lambda key: ({x: "Чините" for x in [*names, *extra]}, {}, (5, 200))
 watch.BOOK.write_text(json.dumps({x: {"since": 1, "seen": 1, "told": False, "clear": 0} for x in names}))
 watch.main()
 out[:] = [len(out), len(open(os.environ["WATCH_DATA"] + "/calls").readlines())]`;

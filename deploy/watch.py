@@ -2,12 +2,13 @@
 """Сторож: раз в минуту смотрит на сайт с домашнего компьютера и пишет хозяину на почту, если он сломался.
 
 Письмо приходит после двух неудач подряд и ещё одно, когда всё наладилось. Обычная выкладка в две неудачи не укладывается.
-Отдельное письмо, когда занято много комнат: пора думать о втором сервере.
+Отдельное письмо, когда занято много комнат: пора думать о втором сервере. И отдельное, когда страницы открываются, а клипы нет.
 Дежурного агента зовёт раньше письма, уже после первой неудачи: см. wake.
 Настройки в data/.env, образец в .env.example. Запускает его deploy/timer.sh.
 --test: прислать пробное письмо.
 """
 
+import http.client
 import json
 import os
 import queue
@@ -32,10 +33,15 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 # Столько проверок подряд, прежде чем поверить поломке или починке
 SURE = 2
 DOWN = "Сайт не открывается"
+CLIPS = "Клипы не отдаются"
 FINE = "Наладилось"
-# Сроки в секундах, каждый на всё дело целиком. Худший случай: сайт 10, интернет 6, другие дороги 5, звонок 4,
-# письмам остаётся 25. Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
-SITED, NET, LAUNCH, ROADS, BELL, END = 10, 6, 3, 5, 4, 50
+# Беда с клипами бывает видна по-разному: не отдаются, не открываются, подолгу стоят. Письмо о ней одно, первое. Остальные
+# молчат, пока она не прошла, и ещё столько проверок после: у экранов в счёте лежат последние минуты
+SAME, TAIL = "Клипы ", 5
+# Сроки в секундах, каждый на всё дело целиком. Сайт лежит: сайт 10, интернет 6, другие дороги 5, звонок 4, письмам 25.
+# Открывается, но всё тянет: сайт 10, здоровье 10, клип 6, интернет 6, звонок 4, письмам 14.
+# Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
+SITED, NET, LAUNCH, ROADS, BELL, CLIP, END = 10, 6, 3, 5, 4, 6, 50
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
 CROWD, CALM = 150, 100
 CROWDED = "Много гостей"
@@ -151,30 +157,55 @@ def admin(key, page):
         return json.load(r)
 
 
+def clip(path):
+    """Первый килобайт клипа, как его просит телевизор. Отдаёт его Caddy, а не приложение, поэтому страница может открываться, а клипы нет.
+    Какой клип спросить, говорит сервер, каждый раз другой: пропал один файл, второй раз подряд не попадём"""
+    with ask(f"{SITE}{path}", headers={"Range": "bytes=0-1023"}) as r:
+        head = r.read(1024)
+    if b"ftyp" not in head[:16]:
+        raise ValueError(f"вместо клипа пришло другое, байт: {len(head)}")
+
+
+def probe(path):
+    """Отдаются ли клипы: {} или поломка"""
+    try:
+        within(CLIP, lambda: clip(path))
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        print(f"Клип не отдался: {why(e)}")
+        # Страница только что открылась. Но интернет дома мог пропасть и в эту секунду
+        if isinstance(e, (urllib.error.HTTPError, ValueError)) or online():
+            return {CLIPS: f"Причина: {why(e)}. Страницы при этом открываются, а песни у зрителей не начнутся. Проверьте на сервере Caddy, диск и папку с клипами"}
+    return {}
+
+
 def look(key):
-    """Что сломано: {название: что делать}, что ещё не в порядке и сколько комнат занято: (занято, всего) или None, если не узнать.
-    Вместо всего None: сказать нельзя, дома нет интернета."""
+    """Что сломано: {название: что делать}, что ещё не в порядке: {название: с какого времени или None} и сколько комнат занято:
+    (занято, всего) или None, если не узнать. Вместо всего None: сказать нельзя, дома нет интернета."""
     try:
         within(SITED, lambda: ask(f"{SITE}/tv").close())
     except (OSError, ValueError) as e:
         print(f"Сайт не открылся: {why(e)}")
         if not online():
             return None
-        return {DOWN: f"Причина: {why(e)}"}, (), None
+        return {DOWN: f"Причина: {why(e)}"}, {}, None
     if not key:
-        return {}, (), None
+        return {}, {}, None
     try:
         data = within(SITED, lambda: admin(key, "data"))
         signs = data["signs"]
         rooms = data["census"]["taken"], data["limit"]
         # warn гости не замечают, ради него не будим. Но пока он есть, поломка не прошла
-        return {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}, [s["what"] for s in signs], rooms
+        broken = {s["what"]: s["todo"] for s in signs if s["level"] == "bad"}
+        near = {s["what"]: s["since"] / 1000 if s.get("since") else None for s in signs}
+        path = data.get("probe")
     except urllib.error.HTTPError as e:
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
-        return {}, (), None
+        return {}, {}, None
     except (OSError, ValueError, KeyError, AttributeError) as e:
         print(f"Здоровье не узнал: {why(e)}")
-        return {}, (), None
+        return {}, {}, None
+    # Прежний сервер о пробе не знает
+    return {**(probe(path) if path else {}), **broken}, near, rooms
 
 
 def name(what):
@@ -218,18 +249,27 @@ def crowded(rooms):
     )
 
 
+def quiet(book, found, key):
+    """О той же беде с клипами уже сказано под другим именем. О том, что они не отдаются совсем, говорим всегда"""
+    if key == CLIPS or not key.startswith(SAME) or book.get(key, {}).get("told"):
+        return False
+    return CLIPS in found or any(k != key and k.startswith(SAME) and p.get("told") for k, p in book.items())
+
+
 def count(book, found, near, rooms, last, now):
     """found: сломано, near: ещё не в порядке, last: прошлая проверка. Обновляет книгу поломок, отдаёт новые"""
     found = {name(what): (what, todo) for what, todo in found.items()}
-    near = {name(what) for what in near}
+    near = {name(what): since for what, since in near.items()}
     for key in found:
         # Успела пройти, а «Наладилось» так и не ушло: теперь это другая поломка
         if book.get(key, {}).get("clear", 0) >= SURE:
             del book[key]
-    fresh = [key for key in found if key not in book]
+    held = {key for key in found if quiet(book, found, key)}
+    fresh = [key for key in found if key not in book and key not in held]
     for key, (what, todo) in found.items():
-        p = book.setdefault(key, {"since": now, "clean": last, "seen": 0, "told": False})
-        p.update(what=what, todo=todo, seen=p["seen"] + 1, clear=0)
+        # Сервер знает начало точнее: сам он видит беду, когда её уже набралось
+        p = book.setdefault(key, {"since": min(now, near.get(key) or now), "clean": last, "seen": 0, "told": False})
+        p.update(what=what, todo=todo, seen=-TAIL if key in held else p["seen"] + 1, clear=0)
     for key, p in list(book.items()):
         if key in found:
             p.pop("ended", None)

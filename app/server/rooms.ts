@@ -428,7 +428,7 @@ class Room {
   private lead: Socket | null = null;
   /** Докуда ведущие довели эту песню. at: когда о ней сказали первое слово */
   private peak = { n: 0, pos: 0, at: 0 };
-  private stalls = new Stalls();
+  private stalls;
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
@@ -457,6 +457,7 @@ class Room {
     private midnight: Midnight,
     private sms: SmsChat,
   ) {
+    this.stalls = new Stalls(id);
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
@@ -524,7 +525,7 @@ class Room {
   /** Раз в минуту: слушают ли сейчас */
   minute() {
     const { heard, screens } = this.glance();
-    if (heard && screens.length) this.watch.minute(this.watch.place());
+    if (heard && screens.length) this.watch.minute(this.watch.place(), (this.lead ?? this.tvs[0])?.data.mark);
   }
 
   /** Телефон, который ведёт «Особый момент», на связи */
@@ -783,7 +784,7 @@ class Room {
     if (r.gap) hear(ws.data, r.gap);
     const { pair, text, facts, news } = this.line;
     const before = this.show.s.intro;
-    this.stalls.hear(ws.data, r, this.show.s.n);
+    this.stalls.hear(ws.data, r, this.show.s.n, before);
     if (r.ended && !r.broken) {
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась.
       // Решил, что связи нет, и ушёл вперёд один, а другой ещё в середине: ничего не кончилось

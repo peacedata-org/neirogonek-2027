@@ -74,10 +74,13 @@ def alarm(book, key, text, looked):
 
 def harm(book, broken, rooms, sure, looked):
     """Что сломалось с прошлого раза. sure: что было сломано и в прошлый взгляд, по одному разу не звоним"""
-    now = {watch.name(what) for what in broken}
+    now, seen = {watch.name(what) for what in broken}, watch.load()
     for what, about in broken.items():
         key = watch.name(what)
-        if key in sure and not known(book, key):
+        # Об этой беде сторож уже позвал под другим именем и сам пока выжидает (TAIL)
+        if watch.quiet(seen, now, key) or seen.get(key, {}).get("seen", 0) < 0:
+            now.discard(key)
+        elif key in sure and not known(book, key):
             alarm(book, key, f"{what}. {about}", looked)
     if rooms:
         told = known(book, watch.CROWDED)

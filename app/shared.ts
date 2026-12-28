@@ -267,8 +267,17 @@ export type Report = {
 };
 /** Пауза между клипами, секунды. all: вся, от конца прежнего или нажатия «дальше» до первого движения нового. wait: из неё
  *  ждали сам клип, хотя ему уже пора было идти. kept: он заранее лежал в запасе. first: первый клип на этой странице,
- *  прежнего не было, all и wait тогда одно и то же. swap: посреди паузы сменилась страница. lost: клип так и не пошёл */
-export type Gap = { all: number; wait: number; kept: boolean; first?: boolean; swap?: boolean; lost?: boolean };
+ *  прежнего не было, all и wait тогда одно и то же. swap: посреди паузы сменилась страница. lost: клип так и не пошёл.
+ *  talk: сколько из wait Аркадий объявлял эту песню: зритель слушал его и паузы не заметил */
+export type Gap = {
+  all: number;
+  wait: number;
+  kept: boolean;
+  first?: boolean;
+  swap?: boolean;
+  lost?: boolean;
+  talk?: number;
+};
 export type ToServer =
   /** id: номер нажатия, сервер ответит «did» с ним же */
   | { do: Command; id?: number }
@@ -325,7 +334,10 @@ export type AdminData = {
   now: number;
   started: number;
   version: string;
-  signs: { level: "bad" | "warn"; what: string; todo: string }[];
+  /** since: когда началось, если сервер это знает */
+  signs: { level: "bad" | "warn"; what: string; todo: string; since?: number }[];
+  /** Адрес клипа, по которому сторож проверяет, отдаются ли они. Каждый раз другой */
+  probe: string;
   /** Вечера и пробы на лендинге складываются в занятые места, занятия в вечера.
    *  Открыли, но за десять минут не включили: места не держит и сюда не входит */
   census: {
@@ -478,6 +490,11 @@ export type AdminData = {
     rateLine: Lines;
     answerLine: Lines;
     dropBars: Lines;
+    /** Простой: доля времени просмотра. stops: сколько раз клип вставал посреди песни, firsts: самый первый на странице */
+    idle: number | null;
+    stops: number;
+    firsts: number;
+    idleLine: Lines;
     /** Прошлые сутки: вместо показаний «сейчас» */
     day: { cpu: Range; memory: Range; rate: Range; answer: Range; disk: Range } | null;
   };
@@ -511,6 +528,10 @@ export type GapLine = {
   kept: number;
   swap: number;
   lost: number;
+  /** Клип опоздал, пока Аркадий объявлял песню: зритель слушал его */
+  talk: number;
+  /** Простой: какую долю просмотра клип стоял, и между песнями, и посреди. null: ещё не смотрели */
+  idle: number | null;
   /** Вся пауза и сколько из неё ждали сам клип, см. Gap */
   all: Usual;
   wait: Usual;

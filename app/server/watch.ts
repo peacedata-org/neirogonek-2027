@@ -4,6 +4,7 @@ import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import type { Place } from "./geo.ts";
 import { Homes } from "./health.ts";
+import { watched } from "./idle.ts";
 import { pulse } from "./pulse.ts";
 import type { Show } from "./show.ts";
 import { tags } from "./tags.ts";
@@ -115,8 +116,10 @@ export class Watch {
     const tag = this.off ? "" : tags.admit(raw);
     if (tag) pulse.tagged(this.room, tag, Date.now() - ago * 1000);
   }
-  minute(place?: Place | null) {
-    if (!this.off) pulse.listened(this.room, place);
+  minute(place?: Place | null, mark?: string) {
+    if (this.off) return;
+    pulse.listened(this.room, place);
+    watched({ mark });
   }
 }
 

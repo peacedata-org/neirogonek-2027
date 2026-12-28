@@ -10,6 +10,8 @@ const SOON = 1;
 const SLEPT = 30;
 /** За столько секунд нажатие доходит до сервера и возвращается новой песней */
 const PRESSED = 3;
+/** Стрелка листает песню, только когда её нажали дважды за это время, мс. Столько же ждёт сервер (TWICE в show.ts) */
+const TWICE = 2500;
 /** Сколько пауз ждёт связи */
 const KEEP = 20;
 
@@ -17,8 +19,11 @@ const KEEP = 20;
  *  left: зритель ушёл в меню, игру или передачу. hold: пауза с пульта, погас экран телефона или браузер ждёт нажатия.
  *  clip: клипы */
 export type Place = "off" | "show" | "away" | "left" | "hold" | "clip";
+/** О чём говорит Аркадий. answer: песня кончилась, а он договаривает ответ, и следующая ждёт его. song: объявляет песню,
+ *  которая уже должна идти под его голос */
+export type Talk = "" | "answer" | "song";
 /** n: какой клип ждём. 0: прежний кончился, а новую песню сервер ещё не назвал */
-type Wait = { n: number; all: number; wait: number; kept: boolean; first: boolean; swap: boolean };
+type Wait = { n: number; all: number; wait: number; talk?: number; kept: boolean; first: boolean; swap: boolean };
 /** Счёт лежит в окне, которое держит эфир: сменится страница посреди паузы, и новая досчитает её с того же места.
  *  last: какой клип здесь шёл. 0: ещё никакой, -1: до песни были игра, меню или пауза, и мерить не от чего */
 type Box = { v: 1; last: number; open: Wait | null; at: number; pressed: number; news: Gap[] };
@@ -36,6 +41,8 @@ export function makeGap() {
   /** Файл, который стоит в плеере, и место, откуда он пойдёт */
   let src = "";
   let from = 0;
+  /** Стрелка, которую нажали один раз */
+  let first = { a: "", at: 0 };
 
   /** Сколько секунд назад клип сдвинулся с места. -1: ещё стоит */
   function moved(player: HTMLMediaElement) {
@@ -55,6 +62,7 @@ export function makeGap() {
       ...(x.first ? { first: true } : {}),
       ...(x.swap ? { swap: true } : {}),
       ...(lost ? { lost: true } : {}),
+      ...(x.talk ? { talk: round(x.talk) } : {}),
     });
   }
   /** Клипа не дождались. Это худший случай, из счёта он не пропадает */
@@ -64,12 +72,21 @@ export function makeGap() {
   }
 
   return {
-    /** Нажали «дальше» или «назад» здесь, на телевизоре */
-    press: () => void (box.pressed = now()),
+    /** Кнопку a нажали здесь, на телевизоре. player: она досталась плееру, а не меню или настройкам, где стрелки делают
+     *  громче. intro: Аркадий объявляет песню, и «дальше» прервёт только его. Сменит ли она песню, решаем здесь */
+    press(a: string, player: boolean, intro: boolean) {
+      const at = now();
+      const arrow = player && (a === "left" || a === "right");
+      const again = arrow && first.a === a && at - first.at < TWICE;
+      first = { a: arrow && !again ? a : "", at };
+      const back = a === "prev" || (again && a === "left");
+      const next = a === "next" || (again && a === "right");
+      if (back || (next && !intro)) box.pressed = at;
+    },
     /** Эфир уходит новой странице: досчитает она */
     pass: () => void (box.open && (box.open.swap = true)),
-    /** n: номер песни вечера. set: она уже в плеере. talk: клип кончился, а Аркадий договаривает ответ, и песня ждёт его */
-    step(place: Place, n: number, set: boolean, talk: boolean, player: HTMLMediaElement, kept: () => boolean) {
+    /** n: номер песни вечера. set: она уже в плеере */
+    step(place: Place, n: number, set: boolean, talk: Talk, player: HTMLMediaElement, kept: () => boolean) {
       const at = now();
       const dt = (at - box.at) / 1000;
       box.at = at;
@@ -106,7 +123,10 @@ export function makeGap() {
         // Первого клипа ждём, только когда он уже в плеере: до этого были опенинг и студия
         if (!open.first || set) open.all += dt;
         // Прежняя песня ещё стихает или Аркадий договаривает: новой пока не время
-        if (open.swap || (open.n ? set : !talk)) open.wait += dt;
+        if (open.swap || (open.n ? set : talk !== "answer")) {
+          open.wait += dt;
+          if (talk === "song") open.talk = (open.talk || 0) + dt;
+        }
       }
       const { open } = box;
       if (!open.n && box.last !== n) {
@@ -120,6 +140,7 @@ export function makeGap() {
       const late = Math.min(went, dt);
       open.all -= late;
       open.wait -= late;
+      if (open.talk) open.talk = Math.min(open.talk, open.wait);
       done(open, false);
       box.open = null;
       box.last = n;

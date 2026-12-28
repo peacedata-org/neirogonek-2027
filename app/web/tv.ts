@@ -310,7 +310,7 @@ const act = (
   // Ответа ещё нет. ОК помнит early.ts: дошло бы дважды, и вечер встал бы на паузу. А стрелка включила бы его сразу в меню
   if (!S && parent === window) return;
   if (a === "back" || !isPlayer()) moved = true;
-  if (/^(next|prev|left|right)$/.test(a)) gap.press();
+  gap.press(a, isPlayer(), !!S && S.intro);
   post({ do: { a, x, n, turn: gameTurn(a, S) } });
 };
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
@@ -1731,7 +1731,8 @@ function tick() {
 
 const count = () => {
   const { clip } = S!.song;
-  gap.step(place(), S!.n, loaded === S!.n && !leaving, aside && !S!.intro, player, () => !!ready(clip));
+  const talk = !aside ? "" : S!.intro ? "song" : "answer";
+  gap.step(place(), S!.n, loaded === S!.n && !leaving, talk, player, () => !!ready(clip));
 };
 function step() {
   if (!S || swap.passing) return;

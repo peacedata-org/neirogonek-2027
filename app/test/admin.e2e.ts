@@ -375,6 +375,11 @@ function invent() {
       wait(at, `gap:first:2:${mark}`, r(126), 2.4);
       add(at, `gap:kept:${mark}`, Math.round(songs * (0.9 - bad)));
       add(at, `gap:lost:${mark}`, Math.round(songs * 0.01));
+      add(at, `gap:talk:${mark}`, Math.round(songs * 0.03));
+      add(at, `halt:min:${mark}`, r(3400));
+      add(at, `halt:sec:${mark}`, r(3400) * 60 * bad * 0.2);
+      add(at, `halt:stop:${mark}`, Math.round(r(3400) * bad * 0.4));
+      add(at, `halt:first:${mark}`, r(9));
     }
     add(at, "minutes", r(3400));
     add(at, "ask", r(60));
@@ -1371,6 +1376,12 @@ async function days() {
   );
   const plain = (await (await fetch(`${base}/admin/data`, { headers: { Cookie: cookie } })).json()) as AdminData;
   check("сторож без срока получает то же, что и раньше", plain.view.span === "day" && Array.isArray(plain.signs));
+  const piece = await fetch(`${base}${plain.probe}`, { headers: { Range: "bytes=0-1023" } });
+  const bytes = await piece.text();
+  check(
+    `и адрес клипа для пробы: ${plain.probe}, ответ ${piece.status}`,
+    /^\/clip\/[\w-]{11}(\?v=[^&]+)?$/.test(plain.probe) && piece.status === 206 && bytes.slice(0, 16).includes("ftyp"),
+  );
 
   // Живая связь: срок меняется в одном подключении, прошлое приходит один раз
   const wire = new WebSocket(`ws://localhost:${PORT}/admin/live`, {
@@ -1515,7 +1526,7 @@ async function days() {
         };
       });
       seen.push(`${width}: ${x.page}, ${x.fit} из ${x.plots}`);
-      good &&= x.page <= width && x.plots === 9 && x.fit === 9;
+      good &&= x.page <= width && x.plots === 10 && x.fit === 10;
       if (width === 620) await edges(page, "#guests-plot", "после сужения");
     }
     check(`окно сузили и вернули, страница и графики с ним: ${seen.join("; ")}`, good);
@@ -2698,6 +2709,9 @@ async function pauses(page: Page, name: string) {
     .evaluateAll((all) => all.map((tr) => [...tr.children].map((td) => (td as HTMLElement).innerText)));
   check(`версии страницы: ${rows.map((x) => x.join(" ")).join("; ")}`, rows.length === 1 && rows[0]![0]!.startsWith("d4e5f6a")); // prettier-ignore
   await card.screenshot({ path: `${shots}/gaps-${name}.png` });
+  const [part] = await page.locator("#machine .stat", { hasText: "Простой на 100 минут" }).allInnerTexts();
+  const said = [rows[0]?.at(-1), part?.split("\n").find((x) => x.endsWith("мин"))];
+  check(`простой по версии и за сутки: ${said.join(" и ")}`, said.every((x) => /^\d+(,\d)? мин$/.test(x ?? ""))); // prettier-ignore
 }
 async function look() {
   let server = await serve({ ADMIN_KEY: KEY });
@@ -2885,7 +2899,7 @@ async function look() {
   );
   check(
     `графиков ${set.length}, все в одном виде`,
-    set.length === 9 && set.every((x) => x.good && x.font === set[0]!.font),
+    set.length === 10 && set.every((x) => x.good && x.font === set[0]!.font),
   );
   await pauses(wide, "1440-light");
   check("больше ничем не рисуем", (await wide.locator("figure svg, .plot + .tip").count()) === 0);
