@@ -22,6 +22,10 @@ export function stale(kind: "tv" | "remote", page?: Document | null) {
   return own && mark !== own ? mark : "";
 }
 
+/** Велено ли прямо сейчас перейти на эту страницу посреди вечера. У замены на ходу свой рубильник. Сервер о нём не сказал:
+ *  он из прежней выкладки, и его страница в рамке не поймёт, что должна ждать */
+export const midway = (mark: string) => !!now && now.swap === true && stale("tv") === mark;
+
 let turn = { mark: "", at: 0 };
 /** Дошла ли до нас очередь. О выкладке триста экранов узнают в одну секунду, а новую страницу качают вразнобой */
 export function queue(mark: string) {

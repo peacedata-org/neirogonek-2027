@@ -47,7 +47,7 @@ export function live(
     };
     ws.onclose = drop;
   }
-  setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
+  const beat = setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
   if (now) connect();
   const post = (m: ToServer) => {
     if (ws?.readyState !== WebSocket.OPEN) {
@@ -60,6 +60,7 @@ export function live(
   };
   /** Уходим насовсем: сервер видит, что страницу закрыли сами, а не обрыв */
   function end() {
+    clearInterval(beat);
     clearTimeout(retry);
     if (!ws) return;
     ws.onclose = ws.onmessage = null;

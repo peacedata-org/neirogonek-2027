@@ -24,8 +24,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
   let speaking = false;
   let blocked = false;
   let said = -1;
-  const voice = source();
-  const [first, second, last] = [source(), source(), source()];
+  const voice = source("moment");
+  const [first, second, last] = [source("theme1"), source("theme2"), source("finale")];
   let speech: ReturnType<typeof setTimeout> | undefined;
   let cover: ReturnType<typeof setTimeout> | undefined;
 

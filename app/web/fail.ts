@@ -31,12 +31,12 @@ export function report(x: unknown) {
   const place = x instanceof Error ? /([\w.-]+\.js:\d+:\d+)/.exec(x.stack ?? "") : null;
   complain(x instanceof Error ? `${x.name}: ${x.message}` : String(x), place ? place[1]! : "");
 }
+/** Ошибка в нашем коде. Без имени файла: чужое расширение или картинка, к нам не относится.
+ *  ResizeObserver loop: браузер перенёс замер на следующий кадр, это не поломка */
+export const ours = (e: ErrorEvent) => !!e.message && !!e.filename && !/^ResizeObserver loop/.test(e.message);
 export function fails() {
   window.addEventListener("error", (e) => {
-    // Без имени файла: чужое расширение или картинка, к нам не относится
-    // ResizeObserver loop: браузер перенёс замер на следующий кадр, это не поломка
-    if (e.message && e.filename && !/^ResizeObserver loop/.test(e.message))
-      complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
+    if (ours(e)) complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
   });
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
 }

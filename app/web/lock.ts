@@ -3,6 +3,7 @@
 import type { View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { pin } from "./pins.ts";
+import { tie } from "./players.ts";
 
 type Tv = {
   video: HTMLVideoElement;
@@ -56,11 +57,11 @@ function describe(p: View | null, busy: string): Card {
   return { title, artist, cover: clip, next: "next", prev: "prev", seek: true };
 }
 
-export type Lock = { (): void; end: () => void };
+export type Lock = { (): void; watch: () => void; end: () => void };
 /** Возвращает «перерисовать»: зовём, когда поменялся эфир */
 export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv): Lock {
   const media = navigator.mediaSession as MediaSession | undefined;
-  if (!media || typeof MediaMetadata === "undefined") return Object.assign(() => {}, { end() {} });
+  if (!media || typeof MediaMetadata === "undefined") return Object.assign(() => {}, { watch() {}, end() {} });
 
   /** Одно нажатие часть браузеров отдаёт дважды: и карточке, и клавишей. Второй раз не считаем */
   let last = { from: "", at: 0 };
@@ -149,7 +150,7 @@ export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv
     media!.metadata = new MediaMetadata({ title, artist, album: "Нейрогонёк", artwork });
     place();
   }
-  setInterval(() => {
+  const beat = setInterval(() => {
     const p = state();
     // В уроке без мультика песня молчит по делу
     const due =
@@ -162,19 +163,22 @@ export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv
   }, 1000);
   /** За каким плеером следит полоска на карточке */
   let shown: HTMLMediaElement | null = null;
-  function watch(now: HTMLMediaElement) {
-    for (const x of ["loadedmetadata", "seeked", "playing", "pause", "ratechange"]) {
-      shown?.removeEventListener(x, place);
-      now.addEventListener(x, place);
-    }
+  let ties: (() => void)[] = [];
+  function watch(now = player()) {
+    for (const off of ties) off();
+    ties = ["loadedmetadata", "seeked", "playing", "pause", "ratechange"].map((x) => tie(now, x, place));
     shown = now;
     place();
   }
   watch(video);
   draw();
   return Object.assign(draw, {
+    /** Плеер побывал у новой страницы и вернулся */
+    watch: () => watch(),
     /** Эфир ушёл новой странице, и карточка теперь её */
     end() {
+      clearInterval(beat);
+      for (const off of ties) off();
       for (const key of ["play", "pause", "nexttrack", "previoustrack", "seekto"] as const) on(key, null);
       media!.metadata = null;
       media!.playbackState = "none";

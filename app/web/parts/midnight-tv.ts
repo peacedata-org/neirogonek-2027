@@ -57,7 +57,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   let left = 0;
   let pressed = 0;
   let line: Said | null = null;
-  const voice = source();
+  const voice = source("midnight");
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let rung = new Set<number>();

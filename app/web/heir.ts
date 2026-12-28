@@ -1,24 +1,34 @@
 /** Новая версия страницы, которую прежняя держит в невидимой рамке (shell.ts) и в которую между песнями отдаёт эфир.
- *  Пока её не позвали, она грузит свои файлы и молчит: ни связи, ни клипа, ни часов.
- *  Договор с ней: home.ts */
-import { hear, type Kit, tell } from "./home.ts";
-import { SILENCE } from "./sound.ts";
+ *  Пока её не позвали, она грузит свои файлы и молчит: ни связи, ни клипа, ни часов. Своих плееров у неё нет, она получит
+ *  прежние, уже открытые нажатием (players.ts). Договор с окном: home.ts */
+import { ours } from "./fail.ts";
+import { hear, home, type Kit, tell } from "./home.ts";
+import { lack } from "./players.ts";
 
-/** Пустит ли браузер звук без нажатия. Спрашиваем делом: часть приставок разрешает его каждому плееру отдельно */
-const sounds = () =>
-  new Audio(SILENCE).play().then(
-    () => true,
-    () => false,
-  );
+let settled = false;
+/** Не вышло: прежняя страница забирает эфир обратно. Когда он уже наш, возвращать его некому. false: разбираемся сами */
+export function giveUp(why: string) {
+  if (settled) return false;
+  tell(home, "fail", { why });
+  return true;
+}
 
-/** Говорит внешнему окну, что готова, и ждёт своей очереди. Не готова: прежняя страница остаётся в эфире */
-export function wait(start: (kit: Kit) => void) {
-  hear(() => parent, { go: ({ kit }) => start((kit || {}) as Kit) });
-  const check = async () => {
+/** Говорит окну, что готова, и ждёт своей очереди. start: плееры свободны, выходим в эфир. mine: прежняя страница ушла */
+export function wait(start: (kit: Kit) => void, mine: () => void) {
+  hear(() => home, {
+    go: ({ kit }) => start((kit || {}) as Kit),
+    yours() {
+      settled = true;
+      mine();
+    },
+  });
+  window.addEventListener("error", (e) => ours(e) && giveUp("broke"));
+  addEventListener("unhandledrejection", () => giveUp("broke"));
+  const come = () => {
+    if (lack) return giveUp(lack);
     const mark = document.querySelector<HTMLMetaElement>("meta[name=mark]");
-    if (await sounds()) tell(parent, "ready", { mark: mark ? mark.content : "" });
-    else tell(parent, "fail", { why: "no sound" });
+    tell(home, "ready", { mark: mark ? mark.content : "" });
   };
-  if (document.readyState === "complete") void check();
-  else addEventListener("load", () => void check());
+  if (document.readyState === "complete") come();
+  else addEventListener("load", come);
 }
