@@ -128,7 +128,7 @@ export function makeShell(leave: () => void, picture: HTMLElement) {
       show(air);
       if (old) tell(old.contentWindow!, "bye");
       else {
-        leave(); // снимает и все таймеры окна, свои заводим после
+        leave();
         const press = (e: KeyboardEvent) => {
           const { key, code, repeat, ctrlKey, altKey, metaKey } = e;
           if (!forward(e.type, { key, code, repeat, ctrlKey, altKey, metaKey })) e.preventDefault();
