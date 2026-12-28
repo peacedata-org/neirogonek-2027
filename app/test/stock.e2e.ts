@@ -1,8 +1,9 @@
 /** Запас клипов в воркерах: клип отпускают, только когда плеер ушёл на другой, и страницу можно сменить посреди вечера.
  *  Всё в Chrome, главное ещё и в Firefox. Запуск: bun run test stock */
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"; // prettier-ignore
 import { tmpdir } from "node:os";
 import { type BrowserContext, chromium, type Route } from "playwright-core";
+import { version } from "../server/files.ts";
 import type { FromServer, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
 import { PORT } from "./port.ts";
@@ -28,7 +29,11 @@ function stand(name: string, port: number) {
   mkdirSync(data);
   symlinkSync(`${dir}/clips`, `${data}/clips`);
   symlinkSync(`${REAL}/karaoke`, `${data}/karaoke`);
-  for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
+  for (const f of ["loudness", "still"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
+  // С версиями настоящих файлов сервер решил бы, что заменили все песни, и минутами мерил бы их громкость
+  const known = JSON.parse(readFileSync(`${REAL}/keyframes.json`, "utf8")) as object;
+  const same = { n: 0, v: version(reel) };
+  writeFileSync(`${data}/keyframes.json`, JSON.stringify(Object.fromEntries(Object.keys(known).map((c) => [c, same]))));
   return studio(data, port);
 }
 const until = async (what: () => unknown, ms = 15_000) => {
