@@ -5,6 +5,7 @@ import { playCut } from "./cuts.js";
 import { fitTrack } from "./signal.js";
 import { createPlayer } from "./fx-player.js";
 import { answerCues } from "./fx-percussion.js";
+import { samples } from "./samples.js";
 import { soundPanel } from "./fx-panel.js";
 import { watchCues, remote, sceneCue, revealAnswer } from "./fx-actions.js";
 
@@ -630,7 +631,32 @@ async function start() {
   $("audition").onclick = () => {
     if (reference && listen()) previewAnswer(true, reference);
   };
+  const bank = view
+    ? null
+    : samples(
+        $("samples"),
+        listen,
+        (buffer, lead) => {
+          if (draft.scene === "G4" && lead > 0) {
+            cancelAnswer = revealAnswer(docs, player, true, buffer, lead);
+            return 680 - lead;
+          }
+          player.play(buffer);
+          return 0;
+        },
+        () => {
+          stopAnswer();
+          player.stop();
+        },
+      );
+  if (!view) {
+    for (const id of ["sound", "fx-power", "soundBank"]) $(id).addEventListener("click", stopAnswer);
+    $("fx-volume").addEventListener("input", () => {
+      if (!$("fx-volume").valueAsNumber) stopAnswer();
+    });
+  }
   function stopAnswer() {
+    if (bank?.clear()) player.stop();
     cancelAnswer?.();
     cancelAnswer = null;
   }
@@ -647,8 +673,12 @@ async function start() {
     if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
   }
   function animate() {
-    if (!running) player.stop();
+    if (!running) {
+      player.stop();
+      stopAnswer();
+    }
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
+    bank?.show(draft.skin === "signal" ? draft.scene : null);
     $("answers").hidden = view || draft.scene !== "G4" || draft.skin !== "signal";
     $("sampleError").hidden = true;
     if (draft.scene === "G4" && draft.skin === "signal") {

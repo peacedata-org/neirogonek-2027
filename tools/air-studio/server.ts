@@ -129,6 +129,17 @@ function listen(hostname: string) {
         return p.endsWith(".js") ? script(path, await Bun.file(path).text()) : asset(path);
       }
       if (p === "/menu.js") return text(menu);
+      if (editor && p.startsWith("/samples/")) {
+        const path = join(cache, "samples");
+        const index = join(path, "index.json");
+        if (p === "/samples/index.json") return existsSync(index) ? asset(index) : text("[]", "application/json");
+        const sample = /^\/samples\/(\d+\.mp3)$/.exec(p);
+        if (sample && existsSync(join(path, sample[1]!)))
+          return new Response(Bun.file(join(path, sample[1]!)), {
+            headers: { ...headers, "Cross-Origin-Resource-Policy": "same-origin" },
+          });
+        return missing();
+      }
       if (p === "/qr.svg" && editor) {
         const qr = qrcode(0, "M");
         qr.addData("http://" + (ip || "127.0.0.1") + ":" + port + "/view");

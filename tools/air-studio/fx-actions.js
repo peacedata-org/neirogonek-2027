@@ -14,7 +14,7 @@ const stages = {
 const feedback = { U1: "#pause", U4: "#panel", U5: "#hud" };
 
 // Один удар на весь кадр: на телефоне текст может быть под ТВ, а кнопки — рядом.
-export function revealAnswer(docs, player, replay, reference) {
+export function revealAnswer(docs, player, replay, reference, lead = reference ? 0 : player.answer[2]) {
   const tv = docs[docs.length - 1];
   const phone = docs.length > 1 ? docs[0] : null;
   const card = tv.getElementById("ans");
@@ -24,7 +24,6 @@ export function revealAnswer(docs, player, replay, reference) {
   if (style.opacity === "0") return;
   const animations = [];
   const motion = answer.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const lead = reference ? 0 : player.answer[2];
   const flight = motion ? 120 : 0;
   const impact = Math.max(lead, (replay ? 560 : 0) + flight);
   const wait = impact - flight;

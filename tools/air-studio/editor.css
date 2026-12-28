@@ -585,6 +585,7 @@ iframe {
     padding: 0 3px;
   }
 }
+#samples,
 #answers,
 #cuts {
   display: flex;
@@ -596,31 +597,45 @@ iframe {
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
+#samples strong,
 #answers strong,
 #cuts strong {
   margin-right: 7px;
   color: #cbccd4;
 }
+#samples button,
 #answers button,
 #cuts button {
   padding: 0 7px;
   min-height: 30px;
 }
+#samples button,
 #answers button {
   gap: 5px;
 }
+#samples,
 #answers {
   flex-wrap: wrap;
+}
+#samples small {
+  color: #aaaab4;
+  font-variant-numeric: tabular-nums;
+}
+#samples button[aria-pressed="true"] svg {
+  fill: currentColor;
+  stroke: none;
 }
 #sampleError {
   padding: 4px 14px;
   color: #ffcc84;
   font-size: 12px;
 }
+#samples button svg,
 #answers button svg {
   width: 14px;
 }
 @media (max-width: 470px) {
+  #samples strong,
   #answers strong {
     display: none;
   }
