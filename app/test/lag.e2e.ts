@@ -179,7 +179,7 @@ async function fake(start: Partial<Net>, how: Parameters<typeof screen>[2] = {},
   });
   const beat = setInterval(() => send({ type: "ping", now: Date.now() }), 4000);
   await x.page.goto(`${base}/tv`);
-  await x.page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
+  await x.page.locator("#hello .qr svg").waitFor({ state: "attached" });
   return {
     ...x,
     sent,
@@ -551,7 +551,7 @@ async function pair() {
   const A = await screen(room, {});
   const B = await screen(room, {});
   await A.page.goto(`${base}/tv`);
-  await A.page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
+  await A.page.locator("#hello .qr svg").waitFor({ state: "attached" });
   // Вечер открывает экран, до него пульту сюда нельзя
   const pult = new WebSocket(`${base.replace("http", "ws")}/live?room=${room}&me=${code()}`);
   let v: View | null = null;
