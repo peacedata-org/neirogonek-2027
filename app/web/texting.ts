@@ -52,9 +52,9 @@ export function mountTexting(send: (sms: Letter) => boolean) {
     drawn = performance.now();
     count();
   };
-  // Вкладку открыли посреди паузы: у спрятанного CSS начинает круг заново
+  // Вкладку открыли посреди паузы: у спрятанного CSS начинает круг заново. Вторая половина трогается сама, её не слушаем
   go.addEventListener("animationstart", (e) => {
-    if (e.animationName === "radar" && performance.now() - drawn > CLOSE) draw();
+    if ((e.target as Element).matches(".radar i:first-child") && performance.now() - drawn > CLOSE) draw();
   });
   const free = () => {
     clearTimeout(waiting);
