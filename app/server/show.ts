@@ -37,7 +37,7 @@ type Saved = State & {
   phase: Phase | null;
   game: SavedGame | null;
   /** Передача. slides = null: ещё сочиняется */
-  story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back } | null;
+  story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back; fromMenu?: boolean } | null;
   /** Вопросы, которые здесь уже были */
   used: string[];
   own: { id: string; text: string; answer: string }[];
@@ -604,14 +604,16 @@ export class Show {
   }
 
   private viewStory(): View["story"] {
-    const { name, title, slides, i } = this.s.story!;
+    const { name, title, slides, i, fromMenu } = this.s.story!;
     const { say: _, ...slide } = slides?.[i] ?? ({} as Slide);
-    return { name, title, step: i, total: slides?.length ?? 0, slide: slides?.[i] ? slide : null };
+    return { name, title, fromMenu, step: i, total: slides?.length ?? 0, slide: slides?.[i] ? slide : null };
   }
 
   /** Открывает передачу. Недосмотренную продолжает, для новой комната готовит кадры и зовёт `ready`. */
   private tell(name: StoryName, title: string) {
     if (this.s.story?.name !== name) this.s.story = { name, title, slides: null, i: 0 };
+    // Недосмотренный урок можно продолжить уже из меню, даже если начали со стартового экрана.
+    if (name === "guide" && this.s.mode !== "story") this.s.story.fromMenu = this.s.mode === "menu";
     this.go("story");
     return true;
   }
@@ -663,9 +665,9 @@ export class Show {
   private endStory() {
     const back = this.s.story?.back;
     if (back) return this.giveBack(back);
-    const lesson = this.s.story?.name === "guide";
+    const music = this.s.story?.name === "guide" && !this.s.story.fromMenu;
     this.s.story = null;
-    if (this.s.mode === "story") this.go(lesson ? "clip" : "menu"); // после урока сразу музыка
+    if (this.s.mode === "story") this.go(music ? "clip" : "menu");
     return true;
   }
   /** Кадр, который сейчас на экране */
@@ -845,7 +847,7 @@ export class Show {
       }
       case "menu":
         if (s.mode === "menu") return this.do({ a: "back" });
-        s.prev = s.mode === "rest" ? "rest" : "clip";
+        if (s.mode !== "story" || !s.story?.fromMenu) s.prev = s.mode === "rest" ? "rest" : "clip";
         this.go("menu");
         return true;
       case "ok": {

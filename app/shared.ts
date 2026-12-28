@@ -86,6 +86,8 @@ export type Story = {
   step: number;
   total: number;
   slide: Omit<Slide, "say"> | null;
+  /** Урок открыт из меню игр на телевизоре. */
+  fromMenu?: boolean;
   help?: boolean;
 };
 export type Line = { start: number; end: number; text: string };

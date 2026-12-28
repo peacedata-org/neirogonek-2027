@@ -953,7 +953,11 @@ function show(p: View) {
     $("open").hidden = !story.slide;
     $("open").textContent = "Дальше";
     $("who").hidden = true;
-    $("stop").textContent = story.name === "guide" ? "Всё понятно, к музыке" : "Закончить передачу";
+    $("stop").textContent = story.fromMenu
+      ? "Вернуться в меню"
+      : story.name === "guide"
+        ? "Всё понятно, к музыке"
+        : "Закончить передачу";
   }
   // Кнопки сменились на том же месте
   if (g && old?.game && (old.game.phase !== g.phase || old.game.step !== g.step)) freshen();

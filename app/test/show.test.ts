@@ -1638,6 +1638,33 @@ describe("урок", () => {
     s.do({ a: "ok" });
     expect([s.s.mode, s.s.story]).toEqual(["clip", null]);
   });
+  it("после последнего кадра урока из меню возвращает выбор и сохраняет выход из меню", () => {
+    const s = start();
+    s.do({ a: "go", x: "rest" });
+    s.do({ a: "menu" });
+    s.do({ a: "up" });
+    s.do({ a: "ok" });
+    s.ready([{ kind: "toon", toon: "start", tag: "", title: "Урок" }]);
+    s.do({ a: "ok" });
+    expect([s.s.mode, s.s.sel, s.s.story]).toEqual(["menu", TILES.length, null]);
+    s.do({ a: "back" });
+    expect(s.s.mode).toBe("rest");
+  });
+  it("для недосмотренного урока учитывает, откуда его продолжили", () => {
+    const s = start();
+    s.do({ a: "guide" });
+    s.do({ a: "back" });
+    s.do({ a: "guide" });
+    s.do({ a: "stop" });
+    expect(s.s.mode).toBe("menu");
+    s.do({ a: "guide" });
+    s.do({ a: "back" });
+    s.do({ a: "back" });
+    expect(s.s.mode).toBe("clip");
+    s.do({ a: "guide" });
+    s.do({ a: "stop" });
+    expect(s.s.mode).toBe("clip");
+  });
   it("каждому уроку есть ролик и подсказка на пульте", async () => {
     for (const { toon } of LESSONS) {
       expect(LEGENDS[toon]).toBeDefined();

@@ -989,6 +989,11 @@ body {
 .talk #sub {
   opacity: 1;
 }
+/* Титр песни и субтитры перехватывают щелчки по меню, даже когда их не видно. */
+[data-m="menu"] #now,
+[data-m="menu"] #sub {
+  pointer-events: none;
+}
 [data-m="menu"] #sub {
   left: 3%;
   right: 34.5%;
