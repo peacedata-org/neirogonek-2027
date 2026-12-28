@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   BEFORE,
   CHEER,
@@ -15,7 +15,7 @@ import {
 } from "../server/parts/midnight-plan.ts";
 import { readRec } from "../server/midnight.ts";
 import { Show } from "../server/show.ts";
-import type { Song } from "../shared.ts";
+import type { Song, View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { pause } from "../web/parts/midnight-store.ts";
 
@@ -112,6 +112,56 @@ it("Аркадий поздравляет без запретных тем, ка
   const all = EVE_LINES.join(" ");
   expect(all).not.toMatch(/смерт|умер|утрат|потер|ушедш|болез|болел|врач|суд[аеу]?\b/i);
   for (const x of EVE_LINES) expect(x.length).toBeLessThan(400);
+});
+
+describe("запись к полуночи занимает место, пока лежит", () => {
+  const song = (clip: string) => ({ clip, words: false }) as View["song"];
+  const file = (size: number) => ({ size }) as Blob;
+  const night = plan(eve({ drill: true }))!;
+  /** Страница, у которой запись уже есть. disk: лежала в памяти браузера с прошлого раза */
+  async function page(disk: boolean) {
+    vi.useFakeTimers({ now: night.from });
+    vi.resetModules();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockReturnValue();
+    vi.stubGlobal("fetch", async (url: string) => {
+      const size = { [`/clip/${REC.id}`]: REC.size, "/clip/long": 90e6, "/clip/usual": 70e6 }[url]!;
+      const r = new Response(null, { headers: { "Content-Length": String(size) } });
+      return Object.assign(r, { blob: async () => file(size) });
+    });
+    const box = { keys: async () => [], match: async () => ({ blob: async () => file(REC.size) }) };
+    vi.stubGlobal("caches", disk ? { open: async () => box } : undefined);
+    const ahead = await import("../web/ahead.ts");
+    const store = (await import("../web/parts/midnight-store.ts")).makeStore(() => true);
+    for (let i = 0; i < 3; i++) {
+      store.tick(eve({ drill: true, speech: [said("слово")] }), night, Date.now());
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(store.film(REC.id)).toBe("blob:x");
+    /** Кладёт следующий клип в запас. Влез ли */
+    const takes = async (clip: string) => {
+      await vi.advanceTimersByTimeAsync(61_000);
+      ahead.stock(["x"], [song(clip)], true);
+      await vi.advanceTimersByTimeAsync(0);
+      return !!ahead.ready(clip);
+    };
+    return { store, takes };
+  }
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  for (const [name, disk] of [
+    ["приехала из сети", false],
+    ["нашлась на диске", true],
+  ] as const)
+    it(name, async () => {
+      const { store, takes } = await page(disk);
+      expect([await takes("long"), await takes("usual")]).toEqual([false, true]);
+      store.close();
+      expect(await takes("long")).toBe(true); // запись отпустили, и место снова общее
+    });
 });
 
 describe("эфир после полуночи", () => {

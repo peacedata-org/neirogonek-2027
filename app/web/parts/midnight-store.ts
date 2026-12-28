@@ -35,6 +35,7 @@ export function makeStore(calm: () => boolean) {
   function keep(rec: Rec, blob: Blob) {
     drop();
     film = { id: rec.id, url: URL.createObjectURL(blob) };
+    reserve(rec.size); // запасу песен остаётся то, что не заняла запись
   }
   async function look(rec: Rec) {
     const box = await disk();
