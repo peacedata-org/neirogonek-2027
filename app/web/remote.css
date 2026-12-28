@@ -2603,8 +2603,8 @@ form.code button {
   box-shadow: 0 6px 20px #0004;
 }
 /* Сколько кнопок пройдено: полоска внутри карточки, под ней светлая дорожка */
-#lesson.now::before,
-#lesson.now::after {
+#lesson.now:not(.tip)::before,
+#lesson.now:not(.tip)::after {
   content: "";
   position: absolute;
   left: 16px;
@@ -2645,9 +2645,10 @@ form.code button {
   font-weight: 700;
   text-decoration: none;
 }
-/* Одна «Понятно», без «Пропустить»: место под неё */
+/* В одиночной подсказке нет шагов. Карточка сама учитывает высоту кнопки «Понятно». */
 #lesson.tip {
-  padding-bottom: 62px;
+  display: flow-root;
+  padding-bottom: 12px;
 }
 #lesson.now strong {
   display: block;
