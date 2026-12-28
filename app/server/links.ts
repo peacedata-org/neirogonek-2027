@@ -21,6 +21,7 @@ import { readJson, version, writeJson } from "./files.ts";
 import { fixKeyframes } from "./keyframes.ts";
 import { gainOf, loudness } from "./songs.ts";
 import { run } from "./spawn.ts";
+import { LOOKS, type Looks, tint } from "./tint.ts";
 
 const DAY = 24 * 3600_000;
 const WAITING = 30;
@@ -265,21 +266,22 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
     "-v",
     "error",
     "-show_entries",
-    "stream=codec_name:format=duration",
+    `stream=codec_name,${LOOKS}:format=duration`,
     "-of",
     "json",
     `${folder}/${raw}`,
   ];
   const { streams = [], format } = JSON.parse(await tool(TIMES.probe, signal, "ffprobe", ...probe)) as {
-    streams?: { codec_name?: string }[];
+    streams?: ({ codec_name?: string } & Looks)[];
     format?: { duration?: string };
   };
-  if (!streams.some((s) => s.codec_name === "h264")) throw new Fail("format", "не h264");
+  const film = streams.find((s) => s.codec_name === "h264");
+  if (!film) throw new Fail("format", "не h264");
   // Не все площадки называют длину заранее
   check({ duration: Number(format?.duration) || 0 });
   const file = `${folder}/ready.mp4`;
   const long = isLong(Number(format?.duration));
-  const copy = ["-i", `${folder}/${raw}`, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy"];
+  const copy = ["-i", `${folder}/${raw}`, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", ...tint(film)];
   // Три часа звука сервер пережимал бы несколько минут, а он почти всегда уже AAC
   if (long && streams.some((s) => s.codec_name === "aac")) copy.push("-c:a", "copy");
   else copy.push("-c:a", "aac", "-b:a", "128k");
