@@ -643,7 +643,13 @@ describe("вести со страниц", () => {
         news(() => hear({ fail, page, at: spot }, PC, `чужой ${++ip}`, songs)).map((x) => [x.level, x.source]);
       for (const spot of ["200.js:1:761", "content-script.js:1:5", "inject.bundle.js:7"])
         for (const page of ["hello", "screen"]) expect(at(spot, page)).toEqual([["info", "Браузер зрителя"]]);
-      for (const spot of ["index-CYfjitCd.js:1:761", "moment-frame-DCE85soQ.js:1:7", "p-4LSDjNbM.js:2:1", "tv:12:3", ""])
+      for (const spot of [
+        "index-CYfjitCd.js:1:761",
+        "moment-frame-DCE85soQ.js:1:7",
+        "p-4LSDjNbM.js:2:1",
+        "tv:12:3",
+        "",
+      ])
         expect(at(spot)).toEqual([["warn", "Экран"]]);
     });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
