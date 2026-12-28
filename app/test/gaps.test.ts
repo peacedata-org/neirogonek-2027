@@ -7,7 +7,8 @@ import { spanOf } from "../server/span.ts";
 
 const NOON = Date.UTC(2026, 11, 28, 9); // полдень в Москве
 const [OLD, NEW] = ["aaaaaaaaaaaa", "bbbbbbbbbbbb"];
-function base() {
+/** page: какую страницу сервер отдаёт с самого начала. Пусто: никакой */
+function base(page = NEW) {
   const rows: Row[] = [];
   let now = NOON;
   const store = {
@@ -28,6 +29,7 @@ function base() {
     return p;
   };
   const p = open();
+  p.page(page, "2222222 2026-12-28");
   return {
     p,
     rows,
@@ -68,7 +70,7 @@ describe("что прислал экран", () => {
     hear({ demo: true, mark: NEW }, gap, p);
     hear({ robot: true, mark: NEW }, gap, p);
     p.flush();
-    expect(rows).toEqual([]);
+    expect(rows.filter((r) => r.name.startsWith("gap:"))).toEqual([]);
   });
 });
 
@@ -121,7 +123,7 @@ describe("по времени и по версиям", () => {
     expect(d.usual[at(NOON + HOUR)]).toBeNull();
   });
   it("до выкладки и после: свежая сверху, версия с датой", () => {
-    const x = base();
+    const x = base("");
     x.p.page(OLD, "1111111 2026-12-27");
     x.say(times(10, 6), {}, OLD);
     x.pass(HOUR);
@@ -141,20 +143,88 @@ describe("по времени и по версиям", () => {
   });
   it("сервер сменили, а страница прежняя: версия у неё остаётся первая", () => {
     const x = base();
-    x.p.page(NEW, "2222222 2026-12-28");
     x.p.flush();
     x.pass(3 * DAY);
     const p = x.open();
     p.page(NEW, "3333333 2026-12-31");
-    expect(p.pages().get(NEW)).toEqual({ version: "2222222 2026-12-28", since: NOON });
+    p.flush();
+    expect(p.pages().get(NEW)).toMatchObject({ version: "2222222 2026-12-28", since: NOON });
+    expect(x.rows.filter((r) => r.name.startsWith("page:"))).toHaveLength(1); // перезапуск ничего не пишет
+  });
+  it("откатились: прежняя страница снова сверху, а выкладка у неё та же, что была", () => {
+    const x = base("");
+    const old = ["1111111 2026-12-27", NOON] as const;
+    x.p.page(OLD, old[0]);
+    for (let i = 0; i < 4; i++) {
+      x.pass(HOUR);
+      x.p.page(`cccccccccc0${i}`, `c${i}`);
+      x.say([3], {}, `cccccccccc0${i}`);
+    }
+    x.pass(HOUR);
+    x.p.page(OLD, "4444444 2026-12-28");
+    x.say([1], {}, OLD);
+    x.p.flush();
+    for (const p of [x.p, x.open()])
+      expect(gaps(p, spanOf("day", NOON), NOON + 5 * HOUR).pages.map((v) => [v.version, v.since, v.n])).toEqual([
+        [...old, 1],
+        ["c3", NOON + 4 * HOUR, 1],
+        ["c2", NOON + 3 * HOUR, 1],
+      ]);
   });
   it("в базе нет ни комнаты, ни места", () => {
     const x = base();
     x.say([3], { lost: true, swap: true });
     x.p.flush();
     expect(new Set(x.rows.map((r) => r.name))).toEqual(
-      new Set([`gap:all:3:${NEW}`, `gap:wait:3:${NEW}`, `gap:lost:${NEW}`, `gap:swap:${NEW}`]),
+      new Set([
+        `page:${NEW}|2222222 2026-12-28`,
+        `gap:all:3:${NEW}`,
+        `gap:wait:3:${NEW}`,
+        `gap:lost:${NEW}`,
+        `gap:swap:${NEW}`,
+      ]),
     );
+  });
+  it("чужие метки: сколько бы их ни прислали, в базе и на странице они одной строкой", () => {
+    const x = base("");
+    x.p.page(OLD, "1111111 2026-12-27");
+    x.pass(HOUR);
+    x.p.page(NEW, "2222222 2026-12-28");
+    for (let i = 0; i < 300; i++) x.say([3], { lost: true }, `f${i}`);
+    x.say([3], {}, OLD); // страница из прошлой выкладки своя
+    x.say([3]);
+    x.p.flush();
+    const names = new Set(x.rows.flatMap((r) => (r.name.startsWith("gap:") ? [r.name.split(":").at(-1)] : [])));
+    expect([...names].sort()).toEqual([OLD, NEW, "none"]);
+    expect(x.look().pages.map((v) => [v.version, v.n])).toEqual([
+      ["2222222 2026-12-28", 1],
+      ["1111111 2026-12-27", 1],
+      ["", 300],
+    ]);
+  });
+  it("мусор уже лежит в базе: страница хозяина всё равно считается быстро", () => {
+    const x = base();
+    x.say([3]);
+    x.p.flush();
+    for (let i = 0; i < 6000; i++)
+      for (const name of ["all", "wait"]) x.rows.push({ span: SPAN.day, at: dayOf(NOON), name: `gap:${name}:3:f${i}`, sum: 3, n: 1, max: 3 }); // prettier-ignore
+    const since = performance.now();
+    const d = x.look();
+    // Один проход это единицы миллисекунд, проход на каждую метку это десять секунд
+    expect(performance.now() - since).toBeLessThan(1500);
+    expect(d.pages.map((v) => v.n)).toEqual([1, 6000]);
+  });
+  it("и своих меток помним только последние", () => {
+    const x = base("");
+    for (let i = 0; i < 60; i++) {
+      x.p.page(`p${i}`, `v${i}`);
+      x.pass(HOUR);
+    }
+    const known = [...x.p.pages().keys()];
+    expect([known.length, known[0], known.at(-1)]).toEqual([20, "p59", "p40"]);
+    // Откатились совсем далеко: она снова своя, а выкладка у неё прежняя
+    x.p.page("p5", "v60");
+    expect([...x.p.pages()][0]).toMatchObject(["p5", { version: "v5", since: NOON + 5 * HOUR }]);
   });
   it("дробные секунды складываются с хвостом, а мелкие деления от этого не пропадают", () => {
     const x = base();

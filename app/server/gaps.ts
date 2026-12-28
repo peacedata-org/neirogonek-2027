@@ -5,14 +5,15 @@
 import { DAY, HOUR } from "../day.ts";
 import type { Gap, GapCard, GapLine } from "../shared.ts";
 import { cut, FOUR, type Kind, QUARTER, replies, type Slice } from "./card.ts";
-import { type Pulse, pulse } from "./pulse.ts";
+import { type Pulse, pulse, type Row } from "./pulse.ts";
 import type { View } from "./span.ts";
 
 /** С каких секунд начинается каждая корзина */
 const FROM = [0, 0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 15, 30, 60];
 /** Дольше не верим и не храним: про такую паузу и так всё ясно */
 const MOST = 600;
-/** Страница себя не назвала */
+/** Страница себя не назвала или назвала незнакомо. Метку присылает браузер, и прислать он может что угодно: в базу идут
+ *  только метки страниц, которые мы сами отдавали */
 const NONE = "none";
 /** Сколько версий страницы показываем: нынешнюю и с чем её сравнить */
 const PAGES = 3;
@@ -38,7 +39,7 @@ export function sane(x: unknown): Gap | null {
 export function hear(who: { demo?: boolean; robot?: boolean; mark?: string }, said: unknown, to = pulse) {
   const gap = who.demo || who.robot ? null : sane(said);
   if (!gap) return;
-  const mark = who.mark || NONE;
+  const mark = who.mark && to.pages().has(who.mark) ? who.mark : NONE;
   const put = (what: string, s: number) => to.count(`gap:${what}:${basket(s)}:${mark}`, s);
   if (gap.first) return put("first", gap.wait);
   put("all", gap.all);
@@ -64,57 +65,67 @@ export function reaches(baskets: Baskets, part: number) {
   return null;
 }
 
+/** Паузы одной версии страницы или всех вместе */
+type Sum = { all: Baskets; wait: Baskets; first: Baskets; kept: number; swap: number; lost: number };
+const nothing = (): Sum => ({ all: new Map(), wait: new Map(), first: new Map(), kept: 0, swap: 0, lost: 0 });
+function add(to: Sum, what: string, from: number, r: Row) {
+  if (what === "kept" || what === "swap" || what === "lost") to[what] += r.sum;
+  if (what !== "all" && what !== "wait" && what !== "first") return;
+  const old = to[what].get(from) ?? { n: 0, max: 0 };
+  to[what].set(from, { n: old.n + r.n, max: Math.max(old.max, r.max) });
+}
+function line({ all, wait, first, kept, swap, lost }: Sum): GapLine {
+  const total = (x: Baskets) => [...x.values()].reduce((s, { n }) => s + n, 0);
+  const pair = (x: Baskets) => [reaches(x, 0.5), reaches(x, 0.9)] as const;
+  return {
+    n: total(all),
+    kept,
+    swap,
+    lost,
+    all: pair(all),
+    wait: pair(wait),
+    longest: Math.max(0, ...[...all.values()].map((x) => x.max)),
+    first: total(first),
+    start: pair(first),
+  };
+}
+
 const KIND: Kind = { names: ["rooms", "gap:"], steps: [QUARTER, HOUR, FOUR, DAY] };
 
 /** Что просят и чем отвечаем, описано у cut в card.ts */
 export function gaps(pulse: Pulse, asked: View, now: number, wanted?: number, all = false): GapCard {
   const at = cut(pulse, KIND, asked, now, wanted, all);
-  /** Всё, что говорят о паузах эти столбики. mark: только страница этой версии */
-  const line = (list: (Slice | null)[], mark?: string): GapLine => {
-    const baskets: Record<string, Baskets> = { all: new Map(), wait: new Map(), first: new Map() };
-    const count: Record<string, number> = { kept: 0, swap: 0, lost: 0 };
+  const known = pulse.pages();
+  /** Всё, что говорят о паузах эти столбики: вместе и по меткам. Строки проходим один раз, сколько бы меток ни было */
+  const count = (list: (Slice | null)[]) => {
+    const all = nothing();
+    const marks = new Map<string, Sum>();
     for (const [, of] of list.flatMap((x) => x?.list ?? []))
       for (const [name, r] of of) {
         const [gap, what, ...more] = name.split(":") as [string, string, ...string[]];
-        if (gap !== "gap" || (mark !== undefined && more.at(-1) !== mark)) continue;
-        if (Object.hasOwn(count, what)) count[what]! += r.sum;
-        const to = Object.hasOwn(baskets, what) ? baskets[what]! : null;
-        if (!to) continue;
-        const from = Number(more[0]);
-        const old = to.get(from) ?? { n: 0, max: 0 };
-        to.set(from, { n: old.n + r.n, max: Math.max(old.max, r.max) });
+        if (gap !== "gap") continue;
+        const said = more.at(-1)!;
+        const mark = known.has(said) ? said : NONE;
+        const own = marks.get(mark) ?? nothing();
+        marks.set(mark, own);
+        for (const x of [all, own]) add(x, what, Number(more[0]), r);
       }
-    const total = (what: string) => [...baskets[what]!.values()].reduce((s, x) => s + x.n, 0);
-    const pair = (what: string) => [reaches(baskets[what]!, 0.5), reaches(baskets[what]!, 0.9)] as const;
-    return {
-      n: total("all"),
-      kept: count.kept!,
-      swap: count.swap!,
-      lost: count.lost!,
-      all: pair("all"),
-      wait: pair("wait"),
-      longest: Math.max(0, ...[...baskets.all!.values()].map((x) => x.max)),
-      first: total("first"),
-      start: pair("first"),
-    };
+    return { all: line(all), marks };
   };
-  const marks = new Set(
-    at.daily
-      .flatMap((x) => x?.list.flatMap(([, of]) => [...of.keys()]) ?? [])
-      .flatMap((name) => (name.startsWith("gap:all:") ? [name.split(":").at(-1)!] : [])),
-  );
-  const known = pulse.pages();
-  const bars = at.bars.map((x) => x && line([x]));
+  const whole = count(at.daily);
+  const bars = at.bars.map((x) => x && count([x]).all);
 
   return {
     ...at.sliced,
-    ...line(at.daily),
+    ...whole.all,
     usual: bars.map((x) => x && x.all[0]),
     worst: bars.map((x) => x && x.all[1]),
-    pages: [...marks]
-      .map((mark) => ({ version: "", since: 0, ...known.get(mark), ...line(at.daily, mark) }))
-      .sort((a, b) => b.since - a.since)
-      .slice(0, PAGES),
+    pages: [...whole.marks]
+      .map(([mark, x]) => ({ version: "", since: 0, last: 0, ...known.get(mark), ...line(x) }))
+      .filter((x) => x.n)
+      .sort((a, b) => b.last - a.last)
+      .slice(0, PAGES)
+      .map(({ last: _, ...x }) => x),
   };
 }
 

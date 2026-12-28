@@ -161,7 +161,7 @@ try {
     [skip, Date.now() - pressed],
   );
 
-  // Поставили на паузу с пульта, а потом ещё раз между песнями
+  // Пауза с пульта посреди песни: не смена. А потом пауза, пока следующий клип ещё грузится
   await goes();
   const quiet = gaps.length;
   act("play", 0);
@@ -171,16 +171,21 @@ try {
   await until(() => !now().paused);
   await Bun.sleep(1000);
   hold(6000);
+  const { n } = now();
   await end();
-  await Bun.sleep(1700);
+  await until(() => now().n > n);
+  await Bun.sleep(2500);
   act("play", 0);
-  await Bun.sleep(5000);
+  await until(() => now().paused);
+  await Bun.sleep(4500); // клип за это время доехал
   act("play", 1);
-  await until(() => !now().paused);
-  await goes();
-  await Bun.sleep(500);
-  const during = gaps.slice(quiet);
-  check("пауза с пульта не считается", during.every((x) => x.lost && x.all < 1.5), during); // prettier-ignore
+  await until(() => gaps.length > quiet);
+  const [stop, ...others] = gaps.slice(quiet);
+  check(
+    `пауза с пульта не считается: клип ждали 2,5 с до неё, насчитано ${stop?.all}`,
+    !!stop && !stop.lost && stop.all > 2.3 && stop.all < 3.4 && !others.length,
+    [stop, others],
+  );
 
   // Аркадий договаривает после песни: это часть паузы, но клип ни при чём
   await end(4);

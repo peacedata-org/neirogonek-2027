@@ -41,7 +41,7 @@ function paint({ n, kept, lost, swap, all, wait, longest, first, start, pages }:
               make(
                 "div",
                 "",
-                x.version.split(" ")[0] || "прежняя",
+                x.version.split(" ")[0] || "неизвестная",
                 ...(x.since ? [make("em", "", `с ${date(x.since)}, ${clock(x.since)}`)] : []),
               ),
               sec(x.all[0]),
