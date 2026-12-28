@@ -13,8 +13,10 @@ const PRESSED = 3;
 /** Сколько пауз ждёт связи */
 const KEEP = 20;
 
-/** Где сейчас эфир. off: вечер не включён. show: опенинг или заставка. away: игра, меню, пауза, полночь. clip: клипы */
-export type Place = "off" | "show" | "away" | "clip";
+/** Где сейчас эфир. off: вечер не включён. show: опенинг или заставка. away: полночь и «Особый момент», они приходят сами.
+ *  left: зритель ушёл в меню, игру или передачу. hold: пауза с пульта, погас экран телефона или браузер ждёт нажатия.
+ *  clip: клипы */
+export type Place = "off" | "show" | "away" | "left" | "hold" | "clip";
 /** n: какой клип ждём. 0: прежний кончился, а новую песню сервер ещё не назвал */
 type Wait = { n: number; all: number; wait: number; kept: boolean; first: boolean; swap: boolean };
 /** Счёт лежит в окне, которое держит эфир: сменится страница посреди паузы, и новая досчитает её с того же места.
@@ -76,11 +78,16 @@ export function makeGap() {
         box.last = -1;
         return;
       }
-      if (place === "off") box.last = 0;
-      if (place === "away") {
-        give();
-        box.last = -1;
+      if (place === "hold") {
+        // Стоим, потому что так велели: этого времени в счёте нет, а начатое ожидание досчитаем, когда паузу снимут.
+        // Место в клипе тем временем могли перемотать: откуда он пойдёт, посмотрим заново
+        box.pressed += dt * 1000;
+        src = "";
+        return;
       }
+      if (place === "off") box.last = 0;
+      if (place === "left") give();
+      if (place === "left" || place === "away") box.last = -1;
       if (place !== "clip") return void (box.open = null);
 
       if (box.open && box.open.n && box.open.n !== n) give();
@@ -105,6 +112,7 @@ export function makeGap() {
       if (!open.n && box.last !== n) {
         open.n = n;
         open.kept = kept();
+        box.pressed = -Infinity; // нажатие сработало, к следующей песне оно не относится
       }
       const went = open.n && set ? moved(player) : -1;
       if (went < 0) return;

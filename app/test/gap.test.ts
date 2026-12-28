@@ -111,6 +111,19 @@ describe("что считаем", () => {
     x.go().pass(5);
     told(x, 0.72, 0.16, { kept: true });
   });
+  test("нажатие относится к одной смене: следующую сделали с телефона, и прошлое время в неё не входит", async () => {
+    const x = await singing();
+    x.gap.press();
+    x.pass(0.24);
+    x.next(true).load().pass(0.16);
+    x.go().pass(1);
+    x.next(true).load().pass(0.16);
+    x.go().pass(5);
+    expect(x.said).toHaveLength(2);
+    const [first, second] = x.said as [{ all: number }, { all: number }];
+    expect(first.all).toBeGreaterThan(0.3);
+    expect(second.all).toBeLessThan(0.3);
+  });
   test("нажали давно, и ничего не вышло: к этой паузе нажатие не относится", async () => {
     const x = await singing();
     x.gap.press();
@@ -167,9 +180,45 @@ describe("худшее из счёта не пропадает", () => {
   test("не дождались и ушли в меню", async () => {
     const x = await singing();
     x.end().next().load().pass(7);
-    x.place = "away";
+    x.place = "left";
     x.pass(3);
     told(x, 7, 7, { lost: true });
+  });
+  test("паузу поставили, пока клип грузился: он не потерян, а время паузы в счёт не идёт", async () => {
+    const x = await singing();
+    x.end().next().load().pass(2);
+    x.place = "hold";
+    x.pass(20);
+    x.place = "clip";
+    x.pass(1);
+    x.go().pass(5);
+    told(x, 3, 3);
+  });
+  test("на паузе клип отмотали вперёд, но идти он ещё не начал", async () => {
+    const x = await singing();
+    x.end().next().load().pass(2);
+    x.place = "hold";
+    x.pass(3);
+    x.player.currentTime = 60;
+    x.place = "clip";
+    x.pass(2);
+    expect(x.said).toEqual([]);
+    x.go().pass(5);
+    told(x, 4, 4);
+  });
+  test("за время паузы песню сменили: прошлую не дождались", async () => {
+    const x = await singing();
+    x.end().next().load().pass(4);
+    x.place = "hold";
+    x.pass(5);
+    x.next().load();
+    x.place = "clip";
+    x.pass(1);
+    x.go().pass(5);
+    expect(x.said).toEqual([
+      { all: near(4), wait: near(4), kept: false, lost: true },
+      { all: near(1), wait: near(1), kept: false },
+    ]);
   });
 });
 
@@ -190,7 +239,7 @@ describe("чего не считаем", () => {
   test("пауза с пульта посреди песни и после неё", async () => {
     const x = await singing();
     x.goes = false;
-    x.place = "away";
+    x.place = "hold";
     x.pass(25);
     x.place = "clip";
     x.pass(1);
@@ -201,9 +250,19 @@ describe("чего не считаем", () => {
     x.go().pass(5);
     told(x, 2, 2);
   });
+  test("посреди ожидания пришла полночь: зритель никуда не уходил, и клип не потерян", async () => {
+    const x = await singing();
+    x.end().next().load().pass(5);
+    x.place = "away";
+    x.pass(60);
+    x.place = "clip";
+    x.pass(1);
+    x.go().pass(5);
+    expect(x.said).toEqual([]);
+  });
   test("после игры песня уже другая: мерить не от чего", async () => {
     const x = await singing();
-    x.place = "away";
+    x.place = "left";
     x.pass(5);
     x.next().load();
     x.place = "clip";

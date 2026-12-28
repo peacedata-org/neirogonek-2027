@@ -514,9 +514,13 @@ const place = () =>
     ? "off"
     : opening || ident
       ? "show"
-      : S.mode !== "clip" || S.paused || moment.on || eve.scene || piece() || asleep() || (blocked && player.paused)
+      : moment.on || eve.scene
         ? "away"
-        : "clip";
+        : S.mode !== "clip" || piece()
+          ? "left"
+          : S.paused || asleep() || (blocked && player.paused)
+            ? "hold"
+            : "clip";
 /** Песня, на которой наш клип встал и ждёт данных из сети. 0: идёт */
 let stuck = 0;
 /** О какой такой песне уже знает сервер */
