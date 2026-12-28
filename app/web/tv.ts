@@ -12,6 +12,7 @@ import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
+import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { queue, renew, stale, welcome } from "./fresh.ts";
@@ -153,7 +154,9 @@ function openPad(on: boolean) {
   typed = refusal = "";
   padAt = 0;
   $("pad").classList.toggle("on", on);
-  if (on) drawTyped();
+  if (!on) return;
+  drawTyped();
+  eager(); // дальше ОК это цифра, а не «начать вечер»
 }
 let idlePad: ReturnType<typeof setTimeout> | undefined;
 /** Открыли случайно и забыли: посреди эфира доска прячется сама, с телефона её не закрыть */
@@ -277,6 +280,10 @@ function take(m: View) {
   show(m);
   phone?.show(m);
   drawLock?.();
+  if (eager() && !m.on) {
+    okAt = 0; // это то самое нажатие, а не второе следом
+    document.body.click();
+  }
   if (!heir || here) return;
   if (!welcome() && giveUp("not wanted any more")) return; // пока подключались, повернули рубильник или обновили сервер
   second(); // часы и отсчёт рисуем до того, как нас покажут
@@ -299,6 +306,8 @@ const act = (
   x: string | number | undefined = wish(a),
   n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
 ) => {
+  // Ответа ещё нет. ОК помнит early.ts: дошло бы дважды, и вечер встал бы на паузу. А стрелка включила бы его сразу в меню
+  if (!S && parent === window) return;
   if (a === "back" || !isPlayer()) moved = true;
   post({ do: { a, x, n, turn: gameTurn(a, S) } });
 };
@@ -2179,6 +2188,7 @@ onkeydown = (e) => {
   moment.poke();
   eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.repeat && e.key === "Enter") return e.preventDefault(); // ОК держат: это одно нажатие, а не вечер и сразу пауза
   if (padOpen()) {
     e.preventDefault();
     return padKey(e.key);
