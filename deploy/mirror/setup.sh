@@ -64,6 +64,8 @@ systemctl daemon-reload
 systemctl enable -q mirror
 systemctl restart mirror
 
+# Сама машина не перезагружается никогда, только руками. Пишем сразу: у хостера обновления могли стоять и до нас
+printf 'Unattended-Upgrade::Automatic-Reboot "false";\n' >/etc/apt/apt.conf.d/52mirror
 cat >/usr/local/sbin/mirror-wall <<'END'
 #!/bin/bash
 # Стена и обновления безопасности. Система может ещё обновляться сама и держать apt: повторяем до получаса
@@ -75,8 +77,15 @@ for _ in $(seq 180); do
 done
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' >/etc/apt/apt.conf.d/20auto-upgrades
 ufw default deny incoming && ufw default allow outgoing
-for port in $(sshd -T | awk '$1 == "port" {print $2}'); do ufw allow "$port/tcp"; done
-ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
+ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp || exit 1
+# Без двери для ssh стена заперла бы и нас: сначала убеждаемся, что она в правилах
+ports=$(sshd -T | awk '$1 == "port" {print $2}')
+[ -n "$ports" ] || { echo "Не узнал порт ssh, стену не включаю"; exit 1; }
+for port in $ports; do
+  ufw allow "$port/tcp"
+  ufw show added | grep -qx "ufw allow $port/tcp" || { echo "Правило для ssh не добавилось, стену не включаю"; exit 1; }
+done
+ufw --force enable
 END
 chmod 755 /usr/local/sbin/mirror-wall
 systemctl is-active -q mirror-wall || { systemctl reset-failed mirror-wall 2>/dev/null || true; systemd-run -q --collect --unit=mirror-wall /usr/local/sbin/mirror-wall; }

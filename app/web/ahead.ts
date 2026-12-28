@@ -24,54 +24,67 @@ export function note(list: ({ clip: string; v?: string } | null | undefined)[]) 
 export const address = (clip: string, path = `/clip/${clip}`) =>
   versions[clip] ? `${path}?v=${versions[clip]}` : path;
 
-/** Зеркало: те же клипы на другой машине. Называет его сервер, когда гостей много, но дойдёт до него не каждый провайдер.
- *  Поэтому сначала тихо берём кусок клипа сами, и только потом верим. Подвело хоть раз: до закрытия страницы его не трогаем */
-let mirror: View["mirror"];
-/** Какое зеркало пробовали последним и годится ли оно */
-let tried = "";
-let good = false;
+/** Зеркала: те же клипы на других машинах. Называет их сервер, когда гостей много, но дойдёт до них не каждый провайдер.
+ *  Поэтому сначала тихо берём кусок клипа сами, и только потом верим. Подвело: не трогаем, пока сервер не скажет, что оно
+ *  пропадало и вернулось, это видно по since */
+let mirrors: NonNullable<View["mirrors"]> = [];
+const known: Record<string, { since: number; good: boolean }> = {};
 /** Столько байт пробуем: некоторые провайдеры пропускают первые килобайты, а потом связь замирает */
 const PIECE = 200_000;
 
-/** Что про зеркало говорит сервер. Пусто: его нет */
-export function guide(to: View["mirror"]) {
-  mirror = to;
+/** Что про зеркала говорит сервер. Пусто: их нет */
+export function guide(to: View["mirrors"]) {
+  mirrors = to || [];
   // Зеркало пропало, пока с него качали в запас: начинаем заново с главного сервера
-  if (busy && foreign(busy.url) && busy.url !== nearest(busy.clip)) busy.stop.abort();
-  if (!to || !to.clips[0] || tried === to.host) return;
-  good = false;
-  tried = to.host;
-  void taste(to.host, to.clips[0]);
+  if (busy && foreign(busy.url) && !holder(busy.clip)) busy.stop.abort();
+  for (const { host, since } of mirrors) {
+    const was = known[host];
+    if (was && (was.good || was.since === since)) was.since = since;
+    else {
+      known[host] = { since, good: false };
+      // Новое зеркало все экраны видят в один миг: пробуют его вразнобой. Только что открытому ждать некогда, ему скоро играть
+      setTimeout(() => void taste(host), performance.now() < 60_000 ? 0 : Math.random() * 60_000);
+    }
+  }
 }
-async function taste(host: string, clip: string) {
+const holder = (clip: string) => mirrors.filter((m) => m.clips.includes(clip))[0];
+async function taste(host: string) {
+  const it = known[host];
+  const m = mirrors.filter((x) => x.host === host)[0];
+  // Пока ждали очереди, зеркало убрали. Вернут: начнём сначала
+  if (!it || !m) return void delete known[host];
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 6000);
   let size = 0;
   try {
     const headers = { Range: `bytes=0-${PIECE - 1}` };
-    const r = await fetch(host + address(clip), { headers, cache: "no-store", signal: stop.signal });
+    const r = await fetch(host + address(m.clips[0]!), { headers, cache: "no-store", signal: stop.signal });
     if (r.status === 206) size = (await r.arrayBuffer()).byteLength;
   } catch {
     // не дошли: ничего и не меняется
   }
   clearTimeout(timer);
   stop.abort();
-  if (tried !== host) return;
-  good = size === PIECE;
-  if (!good) complain("mirror is out of reach", "", "clip");
+  it.good = size === PIECE;
+  if (!it.good) complain("mirror is out of reach", "", "clip");
 }
 const foreign = (url: string) => /^https?:/.test(url) && url.indexOf(`${location.origin}/`) !== 0;
 /** Откуда брать песню эфира: с зеркала, если оно проверено и песня там есть, иначе с главного сервера */
-export const nearest = (clip: string) =>
-  (good && mirror && mirror.host === tried && mirror.clips.includes(clip) ? tried : "") + address(clip);
+export function nearest(clip: string) {
+  const m = holder(clip);
+  const it = m && known[m.host];
+  return (m && it && it.good ? m.host : "") + address(clip);
+}
 /** Клип не пошёл. true: он был с зеркала, теперь его стоит открыть заново, уже с главного сервера */
 export function leave(url: string) {
   if (!foreign(url)) return false;
-  if (good && url.indexOf(`${tried}/`) === 0) {
-    good = false;
-    complain("mirror let us down", "", "clip");
+  for (const host in known) {
+    const it = known[host]!;
+    if (url.indexOf(`${host}/`) !== 0) continue;
+    if (it.good) complain("mirror let us down", "", "clip");
+    it.good = false;
+    if (busy && busy.url.indexOf(`${host}/`) === 0) busy.stop.abort();
   }
-  if (busy && foreign(busy.url)) busy.stop.abort();
   return true;
 }
 /** Просит у главного сервера два байта того же клипа. Его ответ или 0, если связи нет: тогда песня ни при чём */
@@ -119,10 +132,24 @@ async function fetchClip(song: Song, playing: string[]) {
   const stop = new AbortController();
   const url = nearest(clip);
   busy = { clip, url, stop };
+  // Провайдер бывает заморозит связь с зеркалом посреди клипа, и ошибки не будет никогда. Срок с запасом: тянет хотя бы
+  // 2 Мбит/с, успеет. Главному серверу срока нет, другого места взять клип тоже нет
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const until = (ms: number) => {
+    clearTimeout(timer);
+    if (!foreign(url)) return;
+    timer = setTimeout(() => {
+      late = true;
+      stop.abort();
+    }, ms);
+  };
   try {
+    until(10_000);
     const r = await fetch(url, { signal: stop.signal });
     if (!r.ok) throw new Error(String(r.status));
     let size = Number(r.headers.get("content-length"));
+    until(10_000 + (size || ROOM) / 250);
     kept.forEach((x, k) => playing.includes(k) || (size += x.size));
     if (size > ROOM - taken) {
       if (size > ROOM || !taken) huge.add(clip);
@@ -133,10 +160,11 @@ async function fetchClip(song: Song, playing: string[]) {
     if (!stop.signal.aborted) kept.set(clip, { url: URL.createObjectURL(blob), lines, size: blob.size });
   } catch {
     rest = Date.now() + 5000; // сеть пропала или очередь сменилась
-    if (stop.signal.aborted) rest = 0;
+    if (stop.signal.aborted && !late) rest = 0;
     // Главный сервер отвечает, значит дело не в связи: берём у него, и сразу
     else if (foreign(url) && (await reach(clip)) && leave(url)) rest = 0;
   } finally {
+    clearTimeout(timer);
     busy = null;
   }
 }

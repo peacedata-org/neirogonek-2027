@@ -64,7 +64,11 @@ for (let i = 0; i < 100 && !(await get("/sent").catch(() => null))?.ok; i++) awa
 const v = version(`${clips}/${A}.mp4`);
 const two = await get(`/clip/${A}?v=${v}`, { headers: { Range: "bytes=0-1" } });
 check("два байта с версией: 206, хранить месяц, ETag как у приложения", two.status === 206 && (await two.text()) === "aa" && two.headers.get("etag") === `"${v}"` && two.headers.get("cache-control") === "public, max-age=2592000", [...two.headers]); // prettier-ignore
-check("чужая страница может скачать клип в запас", two.headers.get("access-control-allow-origin") === "*");
+check(
+  "чужая страница может скачать клип в запас и видит его размер",
+  two.headers.get("access-control-allow-origin") === "*" &&
+    two.headers.get("access-control-expose-headers") === "Content-Length",
+);
 const other = await get(`/clip/${A}?v=old-1`);
 check("версия другая: отдаёт, но не закрепляет", other.status === 200 && other.headers.get("cache-control") === "no-cache" && (await other.text()).length === 5000); // prettier-ignore
 const ask = await get(`/clip/${A}`, { method: "OPTIONS" });
@@ -89,7 +93,7 @@ writeFileSync(`${clips}/.${B}.mp4`, "половина");
 for (let i = 0; i < 3; i++) await near.look();
 check(
   "приложение считает его здоровым и знает, что на нём лежит",
-  near.give("room", [A, B])?.clips.join() === A,
+  near.give("room", [A, B])?.[0]!.clips.join() === A,
   near.report(),
 );
 copyFileSync(`${clips}/${A}.mp4`, `${clips}/${B}.mp4`);

@@ -8,10 +8,12 @@ import { journal } from "./journal.ts";
 
 /** host: имя или адрес машины. mbit: сколько ей можно отдавать. on: хозяин не выключил */
 export type Machine = { name: string; host: string; mbit: number; on: boolean };
-/** from: с какого числа вечеров делим клипы. 0: всегда, для репетиции */
+/** from: с какого числа вечеров делим клипы. 0: всегда, для репетиции. Меньше CALM от него: снова всё отдаёт главный сервер */
 export type Plan = { from: number; list: Machine[] };
 
 const FROM = 100;
+/** Около порога гости приходят и уходят. С одним числом экраны прыгали бы туда-сюда каждые пять секунд */
+const CALM = 0.8;
 const NONE: Plan = { from: FROM, list: [] };
 /** Канал главного сервера, замер 24 декабря: 260–300 Мбит/с. По нему его доля */
 const OWN = Number(process.env.SHOW_MBIT ?? 260);
@@ -42,17 +44,18 @@ export function readPlan(text: string): Plan | null {
   }
 }
 
-/** Кому достался вечер. Вес это канал, у пустого host это главный сервер. Один и тот же вечер всегда попадает на одну машину,
- *  а уйдёт машина, переедут только её вечера */
-export function choose<T extends { host: string; mbit: number }>(room: string, machines: T[]): T | undefined {
-  let best: T | undefined;
-  let least = Infinity;
-  for (const m of machines) {
+/** Очередь машин для вечера, первая лучше всех. Вес это канал, у пустого host это главный сервер. Песню берём с первой, где она есть.
+ *  Поэтому новая машина, хоть и полупустая, соседям нагрузки не прибавит: забирает только то, что на ней лежит.
+ *  У вечера очередь всегда одна и та же, а уйдёт машина, переедут только её песни */
+export function queue<T extends { host: string; mbit: number }>(room: string, machines: T[]): T[] {
+  const score = (m: T) => {
     const luck = (createHash("sha256").update(`${room} ${m.host}`).digest().readUInt32BE(0) + 1) / 2 ** 32;
-    const score = -Math.log(luck) / m.mbit;
-    if (score < least || !best) [best, least] = [m, score];
-  }
-  return best;
+    return -Math.log(luck) / m.mbit;
+  };
+  return machines
+    .map((m) => ({ m, score: score(m) }))
+    .sort((a, b) => a.score - b.score)
+    .map((x) => x.m);
 }
 
 /** Перечень, который отдаёт Caddy: имя, размер и дата. Версию собираем так же, как version в files.ts */
@@ -69,11 +72,13 @@ export function readList(json: unknown): Map<string, string> {
   return found;
 }
 
-/** Что знаем о машине. run: сколько удач подряд, с минусом отказов. clips: что на ней лежит той же версии, что у нас.
+/** Что знаем о машине. run: сколько удач подряд, с минусом отказов. since: когда признали годной в последний раз.
+ *  clips: что на ней лежит той же версии, что у нас.
  *  sent: сколько байт отдала с запуска, rate: сколько отдаёт в секунду */
 type Seen = {
   ok: boolean;
   run: number;
+  since: number;
   clips: Set<string>;
   listed: number;
   sent: [n: number, at: number];
@@ -88,6 +93,8 @@ export class Mirrors {
   private songs = new Map<string, string>();
   /** Сколько вечеров занимает места. Пересчитываем вместе со здоровьем: каждый раз было бы дорого */
   private crowd = 0;
+  /** Гостей хватает, чтобы делить клипы */
+  private busy = false;
 
   constructor(
     private ask: Ask = fetch,
@@ -104,7 +111,7 @@ export class Mirrors {
         const fresh = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
         if (fresh !== at) this.load(fresh ? readFileSync(file, "utf8") : null);
         at = fresh;
-        this.crowd = taken();
+        this.evenings = taken();
         await this.look();
         if (this.live !== was) changed();
         was = this.live;
@@ -123,12 +130,16 @@ export class Mirrors {
   load(text: string | null) {
     const plan = text === null ? NONE : readPlan(text);
     if (!plan) return journal.note("warn", "Зеркала", "Список mirrors.json испорчен, работаем с прежним");
+    // Порог сменили: прежний запас от прыжков к нему не относится
+    if (plan.from !== this.plan.from) this.busy = false;
     this.plan = plan;
+    this.evenings = this.crowd;
     for (const host of this.seen.keys()) if (!plan.list.some((m) => m.on && m.host === host)) this.seen.delete(host);
   }
-  /** Для проверок: сколько вечеров идёт */
+  /** Сколько вечеров идёт */
   set evenings(n: number) {
     this.crowd = n;
+    this.busy = n >= this.plan.from * (this.busy ? CALM : 1);
   }
 
   /** Раз в пять секунд. Спрашиваем всех разом: медленная машина соседей не держит */
@@ -141,7 +152,7 @@ export class Mirrors {
   }
   private async check(m: Machine) {
     const old = this.seen.get(m.host);
-    const s: Seen = old ?? { ok: false, run: 0, clips: new Set(), listed: -Infinity, sent: [0, 0], rate: 0 };
+    const s: Seen = old ?? { ok: false, run: 0, since: 0, clips: new Set(), listed: -Infinity, sent: [0, 0], rate: 0 };
     this.seen.set(m.host, s);
     if (this.clock() - s.listed >= LISTS[s.clips.size < this.songs.size ? 0 : 1]) {
       const r = await this.get(m, "/clip/", { Accept: "application/json" });
@@ -162,6 +173,7 @@ export class Mirrors {
     if (ok !== s.ok) {
       const text = ok ? `${m.name}: отдаёт клипы` : `${m.name}: не отвечает, клипы отдаёт главный сервер`;
       journal.note(ok ? "info" : "warn", "Зеркала", text);
+      if (ok) s.since = this.clock();
     }
     s.ok = ok;
     const count = good ? Number(await (await this.get(m, "/sent"))?.text().catch(() => "")) : 0;
@@ -183,22 +195,27 @@ export class Mirrors {
   }
   /** Кто сейчас в деле. Сменилось: экранам пора узнать */
   get live() {
-    return this.crowd >= this.plan.from ? this.ready.map((m) => m.host).join() : "";
+    return this.busy ? this.ready.map((m) => m.host).join() : "";
   }
-  /** Сколько мест прибавили зеркала: вечеру хватает 0,72 Мбит/с, берём по целому. Песни ещё докладывают: прибавляем по мере */
+  /** Сколько мест прибавили зеркала: вечеру хватает 0,72 Мбит/с, берём по целому. Песни ещё докладывают: прибавляем по мере.
+   *  Пока зеркала ждут гостей, мест не прибавляют: from бывает и больше, чем пускает главный сервер */
   get extra() {
+    if (!this.live) return 0;
     const share = (m: Machine) => this.seen.get(m.host)!.clips.size / Math.max(1, this.songs.size);
     return this.ready.reduce((sum, m) => sum + Math.floor(m.mbit * share(m)), 0);
   }
 
-  /** Откуда этому вечеру брать клипы. undefined: с главного сервера. Песен, которых на зеркале нет, в ответе нет тоже */
-  give(room: string, clips: string[]): View["mirror"] {
+  /** Откуда этому вечеру брать клипы. Чего в ответе нет, отдаёт главный сервер. undefined: он отдаёт всё */
+  give(room: string, clips: string[]): View["mirrors"] {
     if (!this.live) return undefined;
     const own: Machine = { name: "", host: "", mbit: OWN, on: true };
-    const m = choose(room, [own, ...this.ready])!;
-    if (m === own) return undefined;
-    const here = clips.filter((x) => this.seen.get(m.host)!.clips.has(x));
-    return here.length ? { host: base(m), clips: here } : undefined;
+    const line = queue(room, [own, ...this.ready]);
+    const from = clips.map((x) => line.find((m) => m === own || this.seen.get(m.host)!.clips.has(x)));
+    const list = line.flatMap((m) => {
+      const here = clips.filter((_, i) => m !== own && from[i] === m);
+      return here.length ? [{ host: base(m), since: this.seen.get(m.host)!.since, clips: here }] : [];
+    });
+    return list.length ? list : undefined;
   }
 
   /** Для страницы хозяина */

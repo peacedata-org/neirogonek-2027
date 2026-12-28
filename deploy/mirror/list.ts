@@ -51,7 +51,11 @@ if (what === "add") {
 } else if (what === "drop") {
   const it = known(args[0]);
   list = list.filter((m) => m !== it);
-} else if (what === "from") from = Number(args[0]);
+} else if (what === "from") {
+  from = Number(args[0]);
+  // Без зеркал мест всего 300: до порога повыше дело могло бы не дойти
+  if (from > 200) fail("Порог от 0 до 200 вечеров");
+}
 else fail(`Не знаю команды ${what}`);
 
 const fresh = JSON.stringify({ from, list }, null, 1);

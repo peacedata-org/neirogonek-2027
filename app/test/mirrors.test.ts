@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import { version } from "../server/files.ts";
 import { places, STUDIO } from "../server/limits.ts";
-import { choose, Mirrors, readList, readPlan } from "../server/mirrors.ts";
+import { Mirrors, queue, readList, readPlan } from "../server/mirrors.ts";
 
 const m = (name: string, mbit = 500, on = true) => ({ name, host: `${name}.example.org`, mbit, on });
 const plan = (list = [m("m1")], from = 0) => JSON.stringify({ from, list });
 const rooms = Array.from({ length: 4000 }, (_, i) => `room${i}`);
 const share = (list: { host: string; mbit: number }[], host: string) =>
-  rooms.filter((r) => choose(r, list)!.host === host).length / rooms.length;
+  rooms.filter((r) => queue(r, list)[0]!.host === host).length / rooms.length;
 
 describe("список зеркал", () => {
   test("читается, лишнее отбрасывает, порог по умолчанию 100", () => {
@@ -31,14 +31,11 @@ describe("кому достался вечер", () => {
     expect(share([own, a, b], a.host)).toBeCloseTo(0.5, 1);
     expect(share([own, a, b], b.host)).toBeCloseTo(0.25, 1);
   });
-  test("один и тот же вечер всегда на одной машине, в каком бы порядке их ни назвали", () => {
-    for (const r of rooms.slice(0, 200)) expect(choose(r, [own, a, b])).toBe(choose(r, [b, own, a]));
+  test("у вечера очередь одна и та же, в каком бы порядке машины ни назвали", () => {
+    for (const r of rooms.slice(0, 200)) expect(queue(r, [own, a, b])).toEqual(queue(r, [b, own, a]));
   });
-  test("машина ушла: переехали только её вечера", () => {
-    for (const r of rooms) {
-      const was = choose(r, [own, a, b]);
-      if (was !== b) expect(choose(r, [own, a])).toBe(was);
-    }
+  test("машина ушла: остальные в очереди на прежних местах", () => {
+    for (const r of rooms) expect(queue(r, [own, a])).toEqual(queue(r, [own, a, b]).filter((x) => x !== b));
   });
 });
 
@@ -119,12 +116,32 @@ describe("здоровье", () => {
     await look();
     expect(it.live).not.toBe("");
   });
+  test("пропадало и вернулось: у него новое время, по нему экраны пробуют его снова", async () => {
+    const hosts = { m1: { up: true, clips: whole } };
+    const { it, look } = lab(hosts);
+    it.know(SONGS);
+    it.load(plan());
+    await look(3);
+    const { since } = it.give(lucky(it), [A])![0]!;
+    const room = lucky(it);
+    hosts.m1.up = false;
+    await look(); // одну неудачу прощаем, для экранов ничего не случилось
+    hosts.m1.up = true;
+    await look(5);
+    expect(it.give(room, [A])![0]!.since).toBe(since);
+    hosts.m1.up = false;
+    await look(2);
+    expect(it.give(room, [A])).toBeUndefined();
+    hosts.m1.up = true;
+    await look(3);
+    expect(it.give(room, [A])![0]!.since).toBeGreaterThan(since);
+  });
   test("песню, которой там нет или версия другая, с зеркала не просим", async () => {
     const { it, look } = lab({ m1: { up: true, clips: { [A]: whole[A]!, [B]: v(1, 5) } } });
     it.know(SONGS);
     it.load(plan());
     await look(3);
-    expect(it.give(lucky(it), [A, B, C])).toEqual({ host: "https://m1.example.org", clips: [A] });
+    expect(it.give(lucky(it), [A, B, C])).toMatchObject([{ host: "https://m1.example.org", clips: [A] }]);
     expect(it.give(lucky(it), [B, C])).toBeUndefined();
   });
   test("песни докладывают на ходу: через десять секунд их видно", async () => {
@@ -136,7 +153,7 @@ describe("здоровье", () => {
     expect(it.extra).toBe(100);
     clips[B] = whole[B]!;
     await look(3);
-    expect(it.give(lucky(it), [A, B])!.clips).toEqual([A, B]);
+    expect(it.give(lucky(it), [A, B])![0]!.clips).toEqual([A, B]);
     expect(it.extra).toBe(200);
   });
   test("машина пустая: здоровой не считаем", async () => {
@@ -156,6 +173,81 @@ describe("здоровье", () => {
 });
 
 describe("раздача", () => {
+  test("вторая машина, хоть и полупустая, главному серверу нагрузки не прибавит: 700 вечеров", async () => {
+    const songs = Array.from({ length: 200 }, (_, i) => ({
+      clip: `song${String(i).padStart(7, "0")}`,
+      v: v(1_700_000_000_000 + i * 1000, 1000 + i),
+    }));
+    const clips = (part: number) => Object.fromEntries(songs.slice(0, songs.length * part).map((s) => [s.clip, s.v]));
+    const all = songs.map((s) => s.clip);
+    const evenings = rooms.slice(0, 700);
+    /** Кто что качает с главного сервера, и сколько это мегабит: вечеру нужно 0,72 */
+    const main = async (list: ReturnType<typeof m>[], part = 0) => {
+      const { it, look } = lab({ m1: { up: true, clips: clips(1) }, m2: { up: true, clips: clips(part) } });
+      it.know(songs);
+      it.load(plan(list));
+      await look(4);
+      const left = new Set<string>();
+      for (const r of evenings) {
+        const away = new Set((it.give(r, all) ?? []).flatMap((x) => x.clips));
+        for (const c of all) if (!away.has(c)) left.add(`${r} ${c}`);
+      }
+      return { left, mbit: (left.size / songs.length) * 0.72 };
+    };
+    const one = await main([m("m1")]);
+    expect(Math.abs(one.mbit - 172)).toBeLessThan(15);
+    for (const [part, mbit] of [
+      [0, 172],
+      [0.05, 169],
+      [0.5, 138],
+      [1, 104],
+    ] as const) {
+      const two = await main([m("m1"), m("m2")], part);
+      expect([...two.left].filter((x) => !one.left.has(x))).toEqual([]);
+      expect(Math.abs(two.mbit - mbit)).toBeLessThan(15);
+    }
+  });
+  test("песню отдаёт первая в очереди вечера машина, где она есть, а клип назван один раз", async () => {
+    const { it, look } = lab({ m1: { up: true, clips: whole }, m2: { up: true, clips: { [B]: whole[B]! } } });
+    it.know(SONGS);
+    it.load(plan([m("m1", 1e6), m("m2", 1e6)]));
+    await look(4);
+    const both = rooms.map((r) => it.give(r, [A, B])).find((x) => x?.length === 2)!;
+    expect(both.map((x) => [x.host, x.clips])).toEqual([
+      ["https://m2.example.org", [B]],
+      ["https://m1.example.org", [A]],
+    ]);
+  });
+  test("у порога экраны не прыгают: включаем от 100 вечеров, выключаем меньше чем на 80", async () => {
+    const { it, look } = lab({ m1: { up: true, clips: whole } });
+    it.know(SONGS);
+    it.load(plan([m("m1")], 100));
+    await look(3);
+    it.evenings = 0;
+    const seen = [99, 100, 99, 101, 80, 79, 99, 100].map((n) => ((it.evenings = n), !!it.live));
+    expect(seen).toEqual([false, true, true, true, true, false, false, true]);
+  });
+  test("порог сменили на ходу: новый действует сразу и точно", async () => {
+    const { it, look } = lab({ m1: { up: true, clips: whole } });
+    it.know(SONGS);
+    it.load(plan([m("m1")], 100));
+    await look(3);
+    expect(it.live).not.toBe("");
+    it.load(plan([m("m1")], 151));
+    expect(it.live).toBe("");
+    it.load(plan([m("m1")], 150));
+    expect(it.live).not.toBe("");
+  });
+  test("пока зеркало ждёт гостей, мест не прибавляет: порог бывает и выше числа мест", async () => {
+    const { it, look } = lab({ m1: { up: true, clips: whole } });
+    it.know(SONGS);
+    it.load(plan([m("m1")], 400));
+    await look(3);
+    it.evenings = STUDIO.evenings;
+    expect([it.live, it.extra, places(it.extra)]).toEqual(["", 0, STUDIO.evenings]);
+    it.evenings = 400;
+    expect(it.extra).toBe(500);
+  });
   test("до порога всё отдаёт главный сервер", async () => {
     const { it, look } = lab({ m1: { up: true, clips: whole } });
     it.know(SONGS);

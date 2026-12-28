@@ -31,15 +31,25 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # ——— Список лежит на главном сервере, и только там ———
-main() { ssh ${MIRROR_SSH:-} -o ConnectTimeout=10 "$server" "$@"; }
+main() { ssh ${MIRROR_SSH:-} -o ConnectTimeout=10 -o ServerAliveInterval=10 "$server" "$@"; }
+fetch() { main "[ ! -e $list ] || cat $list" >"$tmp/list" || die "Главный сервер не отвечает, список зеркал не изменён"; }
+# Прочитать и записать подряд: две команды разом вернули бы то, что убрала другая. Замок свой, не тот, под которым везут песни:
+# off срабатывает сразу и посреди add
 edit() {
-  # Сначала прочитать, потом писать: оборвалось чтение, прежний список останется
-  main "cat $list 2>/dev/null || true" >"$tmp/list" || die "Главный сервер не отвечает, список зеркал не изменён"
-  bun deploy/mirror/list.ts "$@" <"$tmp/list" >"$tmp/list.new" || exit 1
-  main "cat >$list.part && chmod 644 $list.part && mv $list.part $list" <"$tmp/list.new" || die "Список не записался, прежний цел"
+  mkdir -p "$SHOW_DATA/server"
+  exec 8>"$SHOW_DATA/server/.mirrors-list.lock"
+  flock -w 60 8 || die "Список зеркал держит другая команда"
+  fetch
+  bun deploy/mirror/list.ts "$@" <"$tmp/list" >"$tmp/list.new" 8>&- || exit 1
+  # Связь оборвалась на полпути: сумма не сойдётся, и прежний список останется
+  local sum
+  sum=$(sha256sum <"$tmp/list.new")
+  main "t=\$(mktemp $list.XXXXXX) && cat >\$t && [ \"\$(sha256sum <\$t)\" = '$sum' ] && chmod 644 \$t && mv \$t $list || { rm -f \"\$t\"; exit 1; }" \
+    <"$tmp/list.new" || die "Список не записался, прежний цел"
+  exec 8>&-
 }
 rows() {
-  main "cat $list 2>/dev/null || true" >"$tmp/list" || die "Главный сервер не отвечает"
+  fetch
   bun deploy/mirror/list.ts rows <"$tmp/list"
 }
 
@@ -127,8 +137,12 @@ enter() {
 # ——— Клипы ———
 # В каком порядке везти. Не посчиталось: просто всё, что выложено на сервер
 order() {
-  bun deploy/mirror/order.ts 2>&1 | grep -xE '[A-Za-z0-9_-]{11}' >"$tmp/order" ||
+  if bun deploy/mirror/order.ts 2>"$tmp/order.why" >"$tmp/order.all" && grep -xE '[A-Za-z0-9_-]{11}' "$tmp/order.all" >"$tmp/order"; then
+    [ ! -s "$tmp/order.why" ] || say "$(tail -1 "$tmp/order.why")"
+  else
+    say "   Какие песни играют чаще, посчитать не вышло, везу подряд: $(grep -im1 error "$tmp/order.why" || tail -1 "$tmp/order.why")"
     sed -n 's|^clips/\(.\{11\}\)\.mp4$|\1|p' "$SHOW_DATA/server/files" >"$tmp/order"
+  fi
   [ -s "$tmp/order" ] || die "Не нашёл ни одной песни"
   # Номер клипа бывает и с дефиса: команда приняла бы его за ключ, отсюда -- и ./
   sed 's/$/.mp4/' "$tmp/order" | (cd "$clips" && xargs -d '\n' stat -L -c '%n %s %.9Y' -- 2>/dev/null) >"$tmp/want" || true
@@ -139,21 +153,28 @@ missing() {
   have >"$tmp/have" || return 1
   grep -vxFf "$tmp/have" "$tmp/want" | cut -d' ' -f1 | sed 's|^|./|' >"$tmp/miss" || true
 }
-# Везём по три песни в несколько потоков. На место файл встаёт, только когда докачан целиком: в перечень половинка не попадёт
+# Везём по три песни в несколько потоков. На место файл встаёт, только когда докачан целиком: в перечень половинка не попадёт.
+# Последней едет метка: файл здесь не дочитался, tar добил бы его нулями, а размер и дата сошлись бы. Нет метки: всё, что приехало
+# вместе с ней, выбрасываем
 send() {
   local round
+  : >"$tmp/whole"
   [ -n "$paved" ] || { missing && [ "$(wc -l <"$tmp/miss")" -lt 10 ]; } || brisk
   "$m" 'rm -rf /srv/mirror/part/*'
   for round in 1 2 3 4 5 6; do
     missing && [ ! -s "$tmp/miss" ] && return 0
     [ "$round" = 1 ] || sleep 5
-    M=$m DONE=$tmp/done xargs -d '\n' -n 3 -P "$streams" sh -c '
-      tar -C "$0" --format=posix -chf - "$@" | "$M" "d=\$(mktemp -d /srv/mirror/part/XXXXXX) &&
-        tar -C \$d --no-same-owner -xf - && chmod 644 \$d/* && mv \$d/* /srv/mirror/clips/ && rmdir \$d" && echo "$#" >>"$DONE"' \
+    # Одна больная песня держит двух соседок: с третьего круга каждая едет сама
+    M=$m TMP=$tmp xargs -d '\n' -n $((round < 3 ? 3 : 1)) -P "$streams" sh -c '
+      { tar -C "$0" --format=posix -chf - "$@" && tar -C "$TMP" --format=posix -cf - whole; } |
+        "$M" "d=\$(mktemp -d /srv/mirror/part/XXXXXX) && tar -C \$d --no-same-owner -ixf - && rm \$d/whole 2>/dev/null &&
+          chmod 644 \$d/* && mv \$d/* /srv/mirror/clips/ && rmdir \$d || { rm -rf \"\$d\"; exit 1; }" && echo "$#" >>"$TMP/done"' \
       "$clips" <"$tmp/miss" 2>>"$tmp/why" || true
   done
   missing && [ ! -s "$tmp/miss" ]
 }
+# Песни считает и список правит код приложения, а в основной папке его пакеты бывают старыми
+deps() { (cd app && timeout 120 bun install --frozen-lockfile) >"$tmp/deps" 2>&1 9>&- || say "   Пакеты не обновились, иду дальше: $(tail -1 "$tmp/deps")"; }
 lock() {
   mkdir -p "$SHOW_DATA/server"
   exec 9>"$SHOW_DATA/server/.mirror.lock"
@@ -163,10 +184,12 @@ lock() {
 # ——— Команды ———
 add() {
   [ $# -ge 1 ] || die "Нужен адрес машины: $0 add АДРЕС [МБИТ] [СВОЁ.ИМЯ]"
-  local ssh=${1#root@} mbit=${2:-500} own=${3:-}
+  local ssh=${1#root@} mbit=${2:-500} own=${3:-} word='[A-Za-z0-9][A-Za-z0-9-]*'
   [[ $ssh =~ ^[0-9]+(\.[0-9]+){3}(:[0-9]+)?$ ]] || die "Адрес машины это четыре числа через точку, а не «$ssh»"
-  [[ $mbit =~ ^[0-9]+$ ]] || die "Канал пишем числом, в мегабитах, а не «$mbit»"
+  [[ $mbit =~ ^[1-9][0-9]*$ ]] || die "Канал пишем числом, в мегабитах, а не «$mbit»"
+  [[ -z $own || $own =~ ^($word\.)+$word$ ]] || die "Своё имя это латинские буквы, цифры, дефисы и точки, а не «$own»"
   lock
+  deps
   aim "$ssh"
   say "1. Вхожу на машину и считаю, какие песни везти первыми"
   order 9>&- &
@@ -284,10 +307,14 @@ sync() {
   rows >"$tmp/rows"
   [ -s "$tmp/rows" ] || return 0
   lock
+  deps
   order
   while read -r name host ssh rest; do
     aim "$ssh"
-    if knock && send </dev/null; then echo "   $name: все песни на месте"; else bad=1; echo "   $name: доехало не всё, остальное отдаёт главный сервер"; fi
+    if knock && send </dev/null; then echo "   $name: все песни на месте"; else
+      bad=1
+      echo "   $name: доехало не всё, остальное отдаёт главный сервер. $(tail -1 "$tmp/why")"
+    fi
   done <"$tmp/rows"
   return $bad
 }

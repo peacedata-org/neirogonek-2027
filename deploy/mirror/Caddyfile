@@ -19,6 +19,8 @@
 	header {
 		# Запас страница качает через fetch, без этого браузер ей файл не отдаст
 		Access-Control-Allow-Origin *
+		# По размеру страница решает, влезет ли клип в запас и сколько его ждать
+		Access-Control-Expose-Headers Content-Length
 		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options nosniff
 		-Server

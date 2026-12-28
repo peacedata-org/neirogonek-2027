@@ -1204,7 +1204,7 @@ function show(p: View) {
   if ((p.mute || p.vol === 0) && player.volume !== 0) player.volume = 0;
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
-  guide(p.mirror);
+  guide(p.mirrors);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;

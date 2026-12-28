@@ -1277,7 +1277,7 @@ class Room {
             ...state,
             up: state.up.slice(0, SHOWN),
             home,
-            mirror: mirrors.give(
+            mirrors: mirrors.give(
               this.id,
               [state.song, ...state.next].map((x) => x.clip),
             ),

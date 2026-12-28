@@ -1,5 +1,6 @@
 /** Зеркало клипов: отдаёт песни вместо главного сервера, а любая его беда гостю не слышна. Запуск: bun run test mirrors */
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { chromium, type Route } from "playwright-core";
 import type { AdminData, State } from "../shared.ts";
@@ -47,32 +48,39 @@ const slow = (file: Blob) =>
       }
     },
   });
-const mirror = Bun.serve({
-  port: PORT + 1,
-  hostname: "127.0.0.1",
-  idleTimeout: 60,
-  fetch(req) {
-    const { pathname } = new URL(req.url);
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: OPEN });
-    if (pathname === "/clip/") return Response.json(list);
-    if (pathname === "/sent") return new Response(String(Date.now()));
-    const path = `${REAL}/clips/${pathname.slice(6)}.mp4`;
-    const file = Bun.file(path);
-    const [, a = "0", b = ""] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? "") ?? [];
-    const end = b ? Math.min(Number(b), file.size - 1) : file.size - 1;
-    const part = file.slice(Number(a), end + 1);
-    const headers = {
-      ...OPEN,
-      ETag: `"${version(path)}"`,
-      "Accept-Ranges": "bytes",
-      "Content-Type": "video/mp4",
-      "Content-Length": String(part.size),
-      "Content-Range": `bytes ${a}-${end}/${file.size}`,
-    };
-    const whole = !req.headers.has("range");
-    return new Response(b ? part : slow(part), { status: whole ? 200 : 206, headers });
-  },
-});
+/** Как провайдер, который замораживает связь: четверть мегабайта из обещанного мегабайта, и тишина */
+const ice = createServer((_, res) => {
+  res.writeHead(200, { ...OPEN, "Content-Type": "video/mp4", "Content-Length": "1000000" });
+  res.write(new Uint8Array(250_000));
+}).listen(PORT + 2, "127.0.0.1");
+const serve = () =>
+  Bun.serve({
+    port: PORT + 1,
+    hostname: "127.0.0.1",
+    idleTimeout: 60,
+    fetch(req) {
+      const { pathname } = new URL(req.url);
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: OPEN });
+      if (pathname === "/clip/") return Response.json(list);
+      if (pathname === "/sent") return new Response(String(Date.now()));
+      const path = `${REAL}/clips/${pathname.slice(6)}.mp4`;
+      const file = Bun.file(path);
+      const [, a = "0", b = ""] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? "") ?? [];
+      const end = b ? Math.min(Number(b), file.size - 1) : file.size - 1;
+      const part = file.slice(Number(a), end + 1);
+      const headers = {
+        ...OPEN,
+        ETag: `"${version(path)}"`,
+        "Accept-Ranges": "bytes",
+        "Content-Type": "video/mp4",
+        "Content-Length": String(part.size),
+        "Content-Range": `bytes ${a}-${end}/${file.size}`,
+      };
+      const whole = !req.headers.has("range");
+      return new Response(b ? part : slow(part), { status: whole ? 200 : 206, headers });
+    },
+  });
+let mirror = serve();
 
 const data = mkdtempSync(`${tmpdir()}/mirrors-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
@@ -116,6 +124,8 @@ async function visit(how?: (r: Route, passed: boolean) => Promise<unknown> | und
       if (probe) it.passed = true;
       await (work ?? r.continue());
     });
+  // Возвращённое зеркало экраны пробуют вразнобой в течение минуты. Здесь хватит и полутора секунд
+  await c.addInitScript("setTimeout(() => (Math.random = ((r) => () => r() / 40)(Math.random)), 20_000)");
   const page = await c.newPage();
   await page.goto(`${base}/tv?new`);
   await page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
@@ -176,6 +186,19 @@ async function broken(name: string, how: (r: Route) => Promise<unknown>, ms: num
   await x.c.close();
 }
 const hang = () => new Promise<void>(() => {});
+/** Играет с зеркала, а закачка в запас замерла на середине */
+async function frozen() {
+  // В запас клип качают целиком, без Range
+  const x = await visit((r) =>
+    r.request().headers().range ? undefined : r.continue({ url: `http://127.0.0.1:${PORT + 2}/` }),
+  );
+  check("закачка замерла: песня тем временем играет с зеркала", await soon(() => x.from(far)), await x.video());
+  // Обещали мегабайт: срок 14 секунд
+  check("закачка замерла: запас взяли с главного сервера", await soon(() => x.it.near >= 2, 30_000), x.it);
+  check("закачка замерла: у хозяина одна запись", x.it.fails.length === 1, x.it.fails);
+  check("закачка замерла: песня не прервалась", x.show().n === 1 && (await x.video()).on, x.show().n);
+  await x.c.close();
+}
 
 try {
   check("приложение видит зеркало", await soon(async () => (await seen()).state === "on", 25_000), await seen());
@@ -187,9 +210,10 @@ try {
     blocked("связь замирает", hang),
     broken("отдаёт 404", (r) => r.fulfill({ status: 404, headers: OPEN }), 15_000),
     broken("замолчало посреди вечера", hang, 25_000),
+    frozen(),
   ]);
 
-  // Один играет с зеркала, другой ждёт на паузе: зеркала не стало совсем
+  // Зеркала не стало совсем, потом оно вернулось
   const x = await visit();
   await soon(() => x.from(far));
   await Bun.sleep(2500);
@@ -205,6 +229,19 @@ try {
   const y = await visit();
   check("новый вечер о зеркале уже не знает", (await soon(() => y.from(base))) && y.it.far === 0, y.it);
 
+  const was = x.it.far;
+  mirror = serve();
+  check(
+    "вернулось: сервер снова его даёт",
+    await soon(async () => (await seen()).state === "on", 25_000),
+    await seen(),
+  );
+  check("вернулось: старый экран попробовал его ещё раз", await soon(() => x.it.far > was, 8000), x.it);
+  await x.page.keyboard.press("n");
+  await soon(async () => x.show().n === 2 && (await x.video()).on);
+  await x.page.keyboard.press("n");
+  check("вернулось: запас и песни снова с зеркала", await soon(() => x.it.far > was + 1, 15_000), [was, x.it]);
+
   plan(false);
   check(
     "выключили: приложение заметило без перезапуска",
@@ -215,6 +252,8 @@ try {
   await browser.close();
   server.kill();
   void mirror.stop(true);
+  ice.closeAllConnections();
+  ice.close();
   rmSync(data, { recursive: true });
 }
 process.exit(failed ? 1 : 0);
