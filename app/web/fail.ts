@@ -34,7 +34,8 @@ export function report(x: unknown) {
 export function fails() {
   window.addEventListener("error", (e) => {
     // Без имени файла: чужое расширение или картинка, к нам не относится
-    if (e.message && e.filename)
+    // ResizeObserver loop: браузер перенёс замер на следующий кадр, это не поломка
+    if (e.message && e.filename && !/^ResizeObserver loop/.test(e.message))
       complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
   });
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
