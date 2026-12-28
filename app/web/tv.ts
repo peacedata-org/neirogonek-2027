@@ -615,13 +615,18 @@ function playingNow() {
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
-/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера */
-function reopen(anew = player.src.startsWith("blob:")) {
+/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера.
+ *  spoiled: до декодера дошли испорченные байты. Браузер держит их в памяти и с того же адреса прочтёт их снова,
+ *  на сервер даже не заглянет. С новым адресом скачает клип заново */
+function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
   const at = player.currentTime;
-  if (S && anew) {
-    forget(playing);
-    player.src = address(playing);
-  } else player.load();
+  const own = !!S && anew;
+  if (own) forget(playing);
+  const src = own ? address(playing) : player.src;
+  if (spoiled && !src.startsWith("blob:"))
+    player.src = `${src}${src.includes("?") ? "&" : "?"}again=${Date.now().toString(36)}`;
+  else if (own) player.src = src;
+  else player.load();
   player.currentTime = at;
   run();
 }
@@ -636,11 +641,11 @@ function broke() {
   }
   if (leave(player.src)) return reopen(true);
   monitor.fail();
-  // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
+  // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места. 3: MEDIA_ERR_DECODE
   if (retried !== cue) {
     const was = (retried = cue);
     began = why;
-    setTimeout(() => cue === was && player.error && reopen(), 400);
+    setTimeout(() => cue === was && player.error && reopen(undefined, player.error.code === 3), 400);
     return;
   }
   if (eve.scene === "film") return eve.fail();

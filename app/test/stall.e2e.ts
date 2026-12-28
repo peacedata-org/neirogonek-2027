@@ -35,8 +35,17 @@ const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/
 
 type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
- *  only: идёт только первый, в запас ничего не скачать */
-type Net = "good" | "lost" | "junk" | "first" | "only";
+ *  only: идёт только первый, в запас ничего не скачать. rotten: у первого клипа с этого адреса испорчены байты */
+type Net = "good" | "lost" | "junk" | "first" | "only" | "rotten";
+/** Клип с сервера, а с 256-го килобайта одни нули. Отдаём кусками, целый клип через проверку ехал бы долго */
+async function rot(id: string, range = "bytes=0-") {
+  const file = Bun.file(`${REAL}/clips/${id}.mp4`);
+  const from = Number(/=(\d+)/.exec(range)?.[1] ?? 0);
+  const body = Buffer.from(await file.slice(from, from + 1e6).arrayBuffer());
+  body.fill(0, Math.max(0, 262_144 - from));
+  const headers = { "Content-Range": `bytes ${from}-${from + body.length - 1}/${file.size}`, "Accept-Ranges": "bytes" };
+  return { status: 206, contentType: "video/mp4", headers, body };
+}
 /** full: клип приезжает целиком, а сложить его в запас браузеру негде, и blob() срывается */
 async function visit(browser: Browser, path: string, userAgent: string, start: Net, phone = false, full = false) {
   const more = phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } : {};
@@ -58,6 +67,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     asked: [] as string[],
     fails: [] as { clip?: string; sec?: number; fail?: string }[],
     reached: false,
+    /** Запросы первого клипа при rotten. true: с нового адреса */
+    tries: [] as boolean[],
   };
   await c.route(/\/clip\/[\w-]{11}/, async (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.request().url())![1]!;
@@ -71,6 +82,11 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
         headers: { "Content-Range": "bytes 0-8/9" },
         body: "not video",
       });
+    if (it.net === "rotten" && it.asked[0] === id && r.request().resourceType() === "media") {
+      const again = r.request().url().includes("again=");
+      it.tries.push(again);
+      if (!again) return r.fulfill(await rot(id, r.request().headers().range));
+    }
     return r.continue();
   });
   const page = await c.newPage();
@@ -189,6 +205,18 @@ async function single() {
   await x.c.close();
 }
 
+/** До телевизора дошли испорченные байты. Браузер помнит их по адресу, поэтому второй раз берём клип с нового */
+async function rotten() {
+  const x = await visit(chrome, "/tv", TV, "rotten");
+  await x.page.keyboard.press("Enter");
+  const fine = await soon(() => x.it.tries.includes(true), 25_000);
+  check("байты испорчены: второй раз клип просим с нового адреса", fine && !x.it.tries[0], x.it.tries);
+  check("и та же песня пошла", (await soon(x.plays)) && x.show().n === 1, x.show().n);
+  const past = () => x.page.evaluate(() => document.querySelector("video")!.currentTime > 3);
+  check("и прошла испорченное место", (await soon(past)) && x.show().n === 1 && !x.it.fails.length, x.it.fails);
+  await x.c.close();
+}
+
 /** Пока страница спрашивает сервер о битом клипе, песню уже сменили */
 async function switched() {
   const x = await visit(chrome, "/tv", TV, "first");
@@ -249,7 +277,7 @@ async function crammed() {
 }
 
 try {
-  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed()]);
+  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed(), rotten()]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];
