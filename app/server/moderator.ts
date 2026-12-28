@@ -80,9 +80,9 @@ const POTTY = [
   /^(kaka(sh|h)|sis[ks]?ki$|sis'?ka$|pis[ks]?ki$|zhop|govn|penis|boobs|tits$)/,
 ];
 /** На это модератор огрызается сам, и гость видит его слова, а не причину. «Сосать» и «сосёт» решает нейросеть */
-const SUCK = /^([оа]т|п[оа])?с[оа]си(те)?$|^(ot|po)?sosi(te)?$|^cocu$/;
-/** А это и правда сосут: рядом с таким словом тоже решает нейросеть */
-const SWEET = /чупс|чупик|chup|(?<!\p{L})(леден(ец|ц|ч)|карамел|конфет(?!т?и)|петуш\p{L}* на палоч)/u;
+const SUCK = /^([оа]т|п[оа])?с[оа]си(те)?$|^(ot|po)?sosi(te)?$|^c[o0]cu$/;
+/** А это и правда сосут: рядом с таким словом тоже решает нейросеть. Конфетти не сосут */
+const SWEET = /чупс|чупик|chup|(?<!\p{L})(леден(ец|ц|ч)|карамел|конфет(?!т?и(?!\p{L}))|петуш\p{L}* на палоч)/u;
 /** Слова, как их услышат: без латиницы вместо кириллицы, растянутых букв и разбивки по буквам */
 function heard(text: string) {
   const low = text.toLowerCase();
@@ -111,7 +111,8 @@ export function quick(name: string, text: string): Why | null {
   const digits = both.replace(/(?<!\d)\d{1,2}[.:]\d{2}(?:[.:]\d{2,4})?(?!\d)/g, " ");
   if (/(?:\d[\s()\-+.]*){7,}/.test(digits)) return "private";
   if (/\p{L}[*#@$_]+\p{L}|\p{L}\*{2,}|\*{3,}/u.test(both)) return "rude";
-  const words = heard(both);
+  // Вместе и порознь: «с о с и» после подписи «Иван К.» или перед «, с Новым годом» прихватило бы чужую букву
+  const words = [both, name, ...text.split(/[.,!?;:…]\s/), text].flatMap(heard);
   if (words.some((w) => [...BAD, ...POTTY].some((r) => r.test(w)))) return "rude";
   if (words.some((w) => SUCK.test(w)) && !SWEET.test([both.toLowerCase(), ...words].join(" "))) return "retort";
   if ((text.match(/\p{L}/gu) ?? []).length < 2) return "empty";
