@@ -116,6 +116,12 @@ async function open(port: number, browser = free, more: { userAgent?: string } =
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...more })).newPage();
   const errors: string[] = [];
   tv.on("pageerror", (e) => errors.push(e.message));
+  /** Что страница написала в журнал хозяина */
+  const fails: string[] = [];
+  tv.on("request", (r) => {
+    const x = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
+    if (x.fail) fails.push(x.fail);
+  });
   await tv.addInitScript(() => {
     const log: unknown[] = [];
     Object.assign(window, { log });
@@ -190,7 +196,7 @@ async function open(port: number, browser = free, more: { userAgent?: string } =
     await new Promise((ok) => (ws.onopen = ok));
     return { send: (a: string, x?: unknown) => ws.send(JSON.stringify({ do: { a, x } })), seen };
   };
-  return { tv, errors, log, until, shot, ask, phone };
+  return { tv, errors, fails, log, until, shot, ask, phone };
 }
 const press = (tv: Page, key = "Enter") => tv.keyboard.press(key);
 /** Включает кино и перематывает почти к лампе, где вступает песня. Сначала ждём её звук: на перемотке он бы опоздал,
@@ -888,8 +894,8 @@ async function mobile() {
   check("телефон: касание пропускает, песня идёт дальше", !x.opener && x.on && !x.muted && x.at > was - 6, { was, x });
   check("телефон: без ошибок", !errors.length, errors);
 }
-async function fallback(port: number, name: string) {
-  const { tv, errors, log, until } = await open(port);
+async function fallback(port: number, name: string, said: RegExp | null) {
+  const { tv, errors, fails, log, until } = await open(port);
   await press(tv);
   check(`${name}: обычная заставка`, await until((x) => x.ident && !x.opener, 3000), (await log()).at(-1));
   check(
@@ -897,6 +903,8 @@ async function fallback(port: number, name: string) {
     (await until((x) => x.talk && x.src === "clip" && x.on, 9000)) && !errors.length,
     errors,
   );
+  // По ответу сервера журнал отличает нашу поломку от браузера, который не пускает видео
+  check(`${name}: в журнале`, fails.length === (said ? 1 : 0) && (!said || said.test(fails[0]!)), fails);
 }
 try {
   if (part === "start") {
@@ -909,8 +917,8 @@ try {
       landing(),
       mobileLanding(),
       mobile(),
-      fallback(PORT + 1, "битый файл"),
-      fallback(PORT + 2, "файла нет"),
+      fallback(PORT + 1, "битый файл", /^opener, SOURCE, address, .*, server 206$/),
+      fallback(PORT + 2, "файла нет", null),
     ]);
     await Promise.all([
       hold(),
