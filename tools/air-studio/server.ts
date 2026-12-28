@@ -14,6 +14,27 @@ const dir = import.meta.dir,
 const port = Number(process.env.AIR_PORT || 2988);
 const file = join(cache, port === 2988 ? "draft.json" : "draft-" + port + ".json");
 const draft = existsSync(file) ? await Bun.file(file).json() : { scene: "K1", device: "tv", take: 14, edits: {} };
+// В исходной карте часы (K7) были сняты поверх S4. В редакторе у них свой лист стиля.
+if (draft.scene === "K7") draft.scene = "D3";
+async function scenes() {
+  const map = await Bun.file(join(cache, "scenes.json")).json();
+  const index = map.findIndex((scene: { id: string }) => scene.id === "K7");
+  if (index >= 0) {
+    const [old] = map.splice(index, 1);
+    const style = map.findIndex((scene: { id: string }) => scene.id === "D2");
+    map.splice(style + 1, 0, {
+      id: "D3",
+      group: "Стиль",
+      title: "Часы и отсчёт",
+      img: old.img,
+      items: [
+        ["Местное время", "Циферблат, снег"],
+        ["До Нового года", "Обратный отсчёт"],
+      ],
+    });
+  }
+  return JSON.stringify(map);
+}
 const ip = Object.values(networkInterfaces())
   .flat()
   .find((x) => x?.family === "IPv4" && /^192\.168\./.test(x.address))?.address;
@@ -31,6 +52,7 @@ async function frame(remote: boolean, solo: boolean) {
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replaceAll('href="./', 'href="/web/')
     .replaceAll('src="./', 'src="/web/')
+    .replaceAll('srcset="./', 'srcset="/web/')
     .replace(
       "</head>",
       links +
@@ -97,7 +119,7 @@ function listen(hostname: string) {
         return text(qr.createSvgTag({ scalable: true }), "image/svg+xml");
       }
       if (p === "/clock.js") return script(p, await clockJs());
-      if (p === "/scenes.json") return asset(join(cache, "scenes.json"));
+      if (p === "/scenes.json") return text(await scenes(), "application/json");
       if (p === "/frame/tv" || p === "/frame/remote")
         return text(await frame(p.endsWith("remote"), url.searchParams.has("solo")), "text/html");
       if (/^\/web\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(css|webp|svg|woff2|jpg|png)$/.test(p))
@@ -127,6 +149,10 @@ function listen(hostname: string) {
         if (!ws.data.editor) return;
         try {
           const msg = JSON.parse(String(body));
+          if (msg.type === "minute-preview") {
+            notify({ type: "minute-preview" }, ws);
+            return;
+          }
           if (msg.type === "ping") return;
           if (!["preview", "save"].includes(msg.type) || !msg.draft || typeof msg.draft.edits !== "object") return;
           if (msg.type === "save") {

@@ -2,7 +2,7 @@ import { music } from "./music.js";
 import { studio } from "./studio.js";
 import { program } from "./program.js";
 import { phone } from "./phone.js";
-import { skin, printMark } from "./signal.js";
+import { skin, printMark, fitTrack } from "./signal.js";
 
 // Вложенный экран создаём в документе пульта: его размеры задаёт тот же #air, что на настоящем телефоне.
 function frame(container, url) {
@@ -165,6 +165,7 @@ export async function mount(container, id, device, take, modern = true) {
     air = await television(tv, id, take, nested, modern);
   }
   await Promise.all(docs.map((doc) => doc.fonts.ready));
+  if (modern && screen) fitTrack(docs[docs.length - 1]);
 
   // Прозрачная рамка занимает весь экран телефона: не заслоняем ею в списке ни текст, ни кнопки.
   const background = (node) => ["air", "veil", "over", "off"].includes(node.id);

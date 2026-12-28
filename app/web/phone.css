@@ -183,16 +183,23 @@ html.pinned {
   height: 37px;
 }
 /* «Аркадий, тихо!» в две строки, а значки в ряду всё равно на одной высоте */
-.solo .acts button {
+.solo .acts button,
+.solo .acts #hush {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  padding-top: 11px;
+  padding: 8px 2px 4px;
 }
 .solo .acts {
+  /* Даже на паузе «Продолжить» помещается, значки не прыгают. */
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 1fr) repeat(2, minmax(0, 1fr));
   margin-bottom: 8px;
 }
 .solo #hush {
   width: auto;
+}
+.solo .acts #hush .ic {
+  margin-bottom: 5px;
 }
 #has {
   display: flex;
@@ -331,11 +338,6 @@ html.pinned {
   margin-bottom: calc(-1 * (var(--air) + var(--top)));
   transform: translateY(-100%);
 }
-@media (max-width: 345px) {
-  .solo .acts button {
-    padding: 6px 2px;
-  }
-}
 /* Лёжа: эфир на весь экран, кнопки по касанию */
 @media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
   body.solo {
@@ -403,7 +405,8 @@ html.pinned {
   .solo .acts button {
     min-height: 56px;
   }
-  .solo .acts svg {
+  .solo .acts svg:not(.ic),
+  .solo .acts #hush .ic {
     margin-bottom: 1px;
   }
   /* В игре и передаче кнопки нужны всё время. Стоят у стола Аркадия, вопрос слева не закрывают */

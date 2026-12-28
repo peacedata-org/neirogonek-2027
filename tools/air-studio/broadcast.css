@@ -61,6 +61,26 @@
   height: 800%;
   background: var(--meter) no-repeat center/100% 100%;
 }
+#tv #now b,
+#tv #now i {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+#tv #now.compact b,
+#tv #now.compact i {
+  -webkit-line-clamp: 2;
+  text-transform: none;
+}
+#tv #now.compact b {
+  padding: 0.18em 1.05em 0.26em 0.52em;
+  font-size: calc(0.68 * var(--title));
+}
+#tv #now.compact i {
+  font-size: calc(0.9 * var(--artist));
+}
 #tv #now b {
   margin: -0.05em 0;
   padding: 0.13em 0.64em 0.25em 0.42em;
@@ -86,9 +106,10 @@
 #tv #now i {
   background: var(--paper);
   padding: 0.21em 0.95em 0.26em 0.78em;
-  font: 900 var(--artist)/1 var(--type);
+  font: 900 var(--artist)/1.1 var(--type);
   letter-spacing: 0.02em;
-  transform: rotate(2.6deg);
+  transform: rotate(1.7deg);
+  transform-origin: left top;
   margin-left: 0.65em;
   max-width: calc(100% - 0.65em);
   box-shadow: 0.18em 0.19em 0 var(--ink);
@@ -330,7 +351,7 @@
 }
 #tv #clock {
   right: 2.8rem;
-  top: 2.45rem;
+  top: 1.65rem;
   width: 16rem;
   line-height: 1;
 }
@@ -338,25 +359,10 @@
   display: none;
 }
 .air-time {
-  display: inline-block;
-  position: relative;
-  font: 850 2.85rem/1 var(--type);
-  letter-spacing: -0.04em;
-  color: var(--paper);
-  font-variant-numeric: tabular-nums;
-  padding: 0.35rem 1rem 0.46rem 1.3rem;
-  background: var(--ink);
-  transform: skewX(-7deg);
-  border-right: 0.48rem solid var(--lime);
-}
-.air-time:before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -0.28rem;
-  width: 0.79rem;
-  background: repeating-linear-gradient(0deg, var(--ink) 0 0.28rem, var(--paper) 0.28rem 0.49rem);
+  display: block;
+  width: 12.35rem;
+  height: auto;
+  margin-left: auto;
 }
 #tv #till {
   margin: 0.4rem 0 0;
@@ -454,6 +460,20 @@
   .solo #tv #now > div {
     transform: rotate(-1deg);
   }
+  .solo #tv[data-m="clip"] #now.show.compact {
+    max-width: 68rem;
+    left: 12rem;
+    top: 2.9rem;
+  }
+  .solo #tv #now.compact b {
+    font: 900 2.76rem/1.1 var(--type);
+    letter-spacing: -0.02em;
+  }
+  .solo #tv #now.compact i {
+    font-size: 2.63rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
   .solo #now .powder,
   .solo #now .scratch,
   .solo #tv #now span {
@@ -492,7 +512,7 @@
     width: 20rem;
   }
   .solo #tv .air-time {
-    font-size: 3.8rem;
+    width: 16.4rem;
   }
   .solo #tv #sms {
     width: 52rem;

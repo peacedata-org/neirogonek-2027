@@ -1,17 +1,14 @@
-import { studio } from "./studio.js";
+// Самые длинные название и список исполнителей в подборке — у одного трека.
+const longTrack = [
+  "В синем море, в белой пене (Оставайся, мальчик, с нами) (Geoffrey Day Remix)",
+  "Юлия Коган, Frenetic Virtual Orchestra, Geoffplaysguitar, Atomic Heart",
+];
 
 // Один неподвижный кадр по штатной разметке телевизора, без таймеров и проигрывателя.
 export function music(doc, id) {
-  if (!/^K[1-7]$/.test(id) && id !== "M3") return [];
+  if (!/^K[1-6]$/.test(id) && id !== "M3") return [];
   const get = (selector) => doc.querySelector(selector);
   const tv = get("#tv");
-  if (id === "K7") {
-    const layers = studio(doc, "S4");
-    const title = get("#till span");
-    title.style.display = "block";
-    layers.push(["Отсчёт целиком", get("#till")], ["До Нового года", title]);
-    return layers;
-  }
   const layers = [];
   function layer(name, selector, text) {
     const node = get(selector);
@@ -31,8 +28,14 @@ export function music(doc, id) {
     // В эфире кромка маскирует выезд. В редакторе текст можно двигать за её пределы.
     plate.style.overflow = "visible";
     layer("Подводка", "#now span", next ? "Дальше в эфире" : "Сейчас играет");
-    layer("Название песни", "#now b", next ? "Тёплые окна" : "Снег до утра");
-    layer("Исполнитель", "#now i", next ? "Фонари" : "Декабрь");
+    const [title, artist] = {
+      K1: longTrack,
+      K2: longTrack,
+      K3: ["Тёплые окна", "Фонари"],
+      K6: ["Снег до утра", "Декабрь"],
+    }[id];
+    layer("Название песни", "#now b", title);
+    layer("Исполнитель", "#now i", artist);
     if (next) layer("Предпросмотр", "#hud", "Ещё раз ▶  следующая песня").classList.add("on");
   }
 

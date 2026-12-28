@@ -20,11 +20,10 @@ export async function skin(doc, shot) {
   );
   // Используем то же местное время, что и на циферблате «Классики».
   const clock = doc.getElementById("cl");
-  const label = doc.createElement("span");
-  label.className = "air-time";
-  clock.before(label);
-  label.textContent =
-    clock.getAttribute("aria-label") || new Date().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  const face = doc.createElement("div");
+  face.className = "dial";
+  clock.before(face);
+  doc.dispatchEvent(new Event("clockboard"));
 }
 
 // Лента из восьми рисунков. Двигаем её целиком внутри строки с overflow:hidden.
@@ -53,6 +52,21 @@ function meter(bars, star) {
     .join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 39 320" preserveAspectRatio="none" fill="${bars}">${art}</svg>`;
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+
+// Проверяем реальную высоту набора после загрузки шрифтов и при правке текста.
+// Вертикальные отступы меньше половины строки. Движение титра на замер не влияет.
+export function fitTrack(doc) {
+  const plate = doc.querySelector("[data-shot] #now.show");
+  if (!plate) return;
+  plate.classList.remove("compact");
+  for (const line of plate.querySelectorAll("b, i")) {
+    const height = parseFloat(doc.defaultView.getComputedStyle(line).lineHeight);
+    if (line.offsetHeight > 2.5 * height) {
+      plate.classList.add("compact");
+      break;
+    }
+  }
 }
 
 export function printMark(doc, layers) {

@@ -561,12 +561,12 @@ iframe {
 .skins button[data-skin="classic"][aria-pressed="true"] {
   background: #fff9e9;
 }
-@media (max-width: 1130px) {
+@media (max-width: 1180px) {
   #resolution {
     display: none;
   }
 }
-@media (max-width: 415px) {
+@media (max-width: 460px), (min-width: 981px) and (max-width: 1060px) {
   .foot #zoom {
     min-width: 37px;
   }
@@ -575,6 +575,14 @@ iframe {
   }
   .foot .skins button {
     font-size: 11px;
+  }
+}
+@media (max-width: 380px) {
+  .foot #sound {
+    display: none;
+  }
+  .foot .skins button {
+    padding: 0 3px;
   }
 }
 #cuts {
@@ -686,6 +694,14 @@ iframe {
   height: 100%;
   object-fit: contain;
   display: block;
+}
+#takes [data-value="D3"] img[src^="/img/"] {
+  transform: scale(4);
+  transform-origin: top right;
+}
+#takes [data-value="D3"] img[src^="data:"] {
+  background: #653aea;
+  padding: 4% 6% 12%;
 }
 #takes b {
   position: absolute;

@@ -1,4 +1,4 @@
-// Координаты двух листов в карте заданы в 1080 × 608.
+// Координаты листов стиля заданы в 1080 × 608.
 // Как на телевизоре, ширина рабочего пространства всегда равна 100rem.
 const rem = (px) => px / 10.8 + "rem";
 
@@ -19,7 +19,7 @@ const palette = [
 ];
 
 export function boards(doc, id) {
-  if (id !== "D1" && id !== "D2") return [];
+  if (!/^D[1-3]$/.test(id)) return [];
   const tv = doc.getElementById("tv");
   const layers = [];
   // Убираем сцену из кадра, но оставляем узлы, с которыми работает общий модуль часов.
@@ -57,6 +57,10 @@ export function boards(doc, id) {
     return el;
   }
 
+  if (id === "D3") {
+    clockBoard(doc, tv, part);
+    return layers;
+  }
   if (doc.documentElement.dataset.shot) {
     signalBoard(doc, tv, id, part);
     return layers;
@@ -112,6 +116,71 @@ export function boards(doc, id) {
     });
   }
   return layers;
+}
+
+function clockBoard(doc, tv, part) {
+  const modern = !!doc.documentElement.dataset.shot;
+  const ink = modern ? "#101015" : "#0b1c3a";
+  const accent = modern ? "#e2ff39" : "#f3c465";
+  tv.style.background = "radial-gradient(circle,#34343b .095rem,transparent .11rem) 0 0/.88rem .88rem," + ink;
+  Object.assign(part("Заголовок листа", 32, 25, 427, 58, "ЧАСЫ И ОТСЧЁТ", 36).style, {
+    fontFamily: modern ? "var(--display)" : "inherit",
+    fontWeight: modern ? 400 : 700,
+    background: accent,
+    color: ink,
+    justifyContent: "center",
+    transform: "rotate(-2deg)",
+    boxShadow: modern ? ".52rem .45rem #ff4488" : "none",
+  });
+  part(
+    "Название оформления",
+    654,
+    30,
+    392,
+    48,
+    (modern ? "НУЛЕВЫЕ" : "КЛАССИКА") + "  /  D3",
+    23,
+  ).style.justifyContent = "flex-end";
+  const clock = doc.getElementById("clock"),
+    till = doc.getElementById("till");
+  function sample(name, x, el, scale, caption, info) {
+    const pane = part(name, x, 136, 493, 262);
+    pane.style.justifyContent = "center";
+    pane.style.background = modern ? "#653aea" : "#203b68";
+    pane.append(el);
+    el.style.transform = "scale(" + scale + ")";
+    part(name + " · подпись", x, 424, 493, 41, caption, 27).style.color = accent;
+    const note = part(name + " · пояснение", x, 478, 493, 80, info, 21);
+    Object.assign(note.style, { fontWeight: 500, whiteSpace: "normal", lineHeight: "1.42", alignItems: "flex-start" });
+  }
+  sample(
+    "Часы",
+    33,
+    clock,
+    modern ? 2.75 : 1,
+    "Местное время",
+    modern
+      ? "За минуту цифры заполняются снегом. В начале следующей снег осыпается."
+      : "В правом верхнем углу экрана. Время меняется вместе с часами устройства.",
+  );
+  sample(
+    "Отсчёт до Нового года",
+    552,
+    till,
+    2.1,
+    "Обратный отсчёт",
+    "Появляется на 13 секунд каждые 15 минут. В последний час — каждые 5 минут.",
+  );
+  clock.style.width = modern ? "auto" : "36rem";
+  if (!modern) {
+    // Увеличиваем сам холст с цифрами, а не растягиваем готовую картинку.
+    doc.getElementById("cl").style.height = "16rem";
+    clock.style.marginRight = "7rem";
+  }
+  till.classList.add("on", "live");
+  till.style.textAlign = "right";
+  till.querySelector("span").style.display = "block";
+  doc.dispatchEvent(new Event("clockboard"));
 }
 
 // В «Нулевых» каждый образец — живой текст, включая подписи и коды красок.

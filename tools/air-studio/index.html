@@ -6,6 +6,7 @@
     <title>Эфирная · Нейрогонёк</title>
     <link rel="icon" href="/web/brand/icon.svg" />
     <link rel="stylesheet" href="/editor.css" />
+    <link rel="stylesheet" href="/fx-panel.css" />
     <script>
       if (location.pathname === "/view") document.documentElement.className = "viewer";
     </script>
@@ -83,7 +84,10 @@
             <button data-skin="classic" title="Исходное оформление">Классика</button>
           </div>
           <div class="row">
-            <button id="animate" data-i="play" title="Движение в кадре">Анимация</button><span id="resolution"></span>
+            <button id="animate" data-i="play" title="Движение в кадре">Анимация</button>
+            <button id="sound" aria-label="Звук эфира"></button>
+            <button id="soundBank" aria-label="Послушать эффекты">Звуки</button>
+            <span id="resolution"></span>
           </div>
           <div class="row">
             <button id="less" data-i="minus" title="Уменьшить"></button><button id="zoom" title="Вписать"></button
@@ -148,7 +152,10 @@
       <div class="head">
         <strong>Просмотр на устройстве</strong><button data-i="close" data-close title="Закрыть"></button>
       </div>
-      <p>Открой на телевизоре или телефоне в этой сети. Кадр меняется вместе с редактором.</p>
+      <p>
+        Открой на телевизоре или телефоне в этой сети. Кадр меняется вместе с редактором. Для звука нажми ОК или коснись
+        экрана.
+      </p>
       <div id="qr"></div>
       <a id="url" target="_blank" rel="noopener"></a>
       <div class="row">

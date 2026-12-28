@@ -2,14 +2,20 @@ import { mount } from "./scene.js";
 import { catalog } from "./catalog.js";
 import { icon } from "./icons.js";
 import { playCut } from "./cuts.js";
+import { fitTrack } from "./signal.js";
+import { createPlayer } from "./fx-player.js";
+import { soundPanel } from "./fx-panel.js";
+import { watchCues, remote } from "./fx-actions.js";
 
 function side(id) {
   if (/^(K[1-5]|M3)$/.test(id)) return "clip";
-  if (/^(S[1-7]|K[67]|M2)$/.test(id)) return "studio";
+  if (/^(S[1-7]|K6|M2)$/.test(id)) return "studio";
 }
 async function start() {
   const $ = (id) => document.getElementById(id);
   const view = location.pathname === "/view";
+  const player = createPlayer();
+  const toggleSound = soundPanel(player, view);
   const sizes = { tv: [1920, 1080], pc: [1440, 900], phone: [390, 844], wide: [844, 390] };
   const scenes = await fetch("/scenes.json").then((r) => r.json());
   const all = (q) => [...document.querySelectorAll(q)];
@@ -55,6 +61,7 @@ async function start() {
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const viewport = $("canvas"),
     page = $("page");
+  if (view) remote(player, toggleSound, () => !loading && docs[docs.length - 1]);
   const status = (message, ok = false) => {
     $("save").textContent = message;
     $("save").classList.toggle("ok", ok);
@@ -78,6 +85,10 @@ async function start() {
     };
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      if (msg.type === "minute-preview") {
+        previewMinute();
+        return;
+      }
       if (msg.type === "reload") {
         location.reload();
         return;
@@ -210,7 +221,10 @@ async function start() {
     el.style.cssText = l.style;
     if (l.editable) {
       const next = text ?? l.original;
-      if (l.textEl.textContent !== next) l.textEl.textContent = next;
+      if (l.textEl.textContent !== next) {
+        l.textEl.textContent = next;
+        if (el.matches("#now b, #now i")) fitTrack(el.ownerDocument);
+      }
       if (color) el.style.setProperty("color", color, "important");
     }
     if (hidden) el.style.setProperty("opacity", "0", "important");
@@ -263,6 +277,7 @@ async function start() {
       return;
     }
     const current = ++revision;
+    player.stop();
     cutController?.abort();
     cutController = null;
     const [oldScene, oldDevice, oldSkin] = rendered.split(":");
@@ -333,6 +348,7 @@ async function start() {
             holder.style.visibility = "";
           },
           cutController.signal,
+          player.play,
         );
         cover.remove();
         if (current !== revision) return;
@@ -342,8 +358,20 @@ async function start() {
       holder.style.visibility = "";
       selected = layers.find((l) => l.id === picked[key()]) || layers[0];
       loading = false;
+      running = !!draft.running;
+      const screen = docs[docs.length - 1];
+      if (draft.skin === "signal" && screen.getElementById("tv"))
+        watchCues(screen, player, () => current === revision && running);
       animate();
       refresh();
+      if (
+        draft.skin === "signal" &&
+        oldScene &&
+        oldScene !== "U1" &&
+        s.id === "U1" &&
+        screen.getElementById("pause")?.offsetWidth
+      )
+        player.play("pause");
       fit();
       $("loading").hidden = true;
       $("page").dataset.scene = s.id;
@@ -542,12 +570,28 @@ async function start() {
     };
     $("align").append(b);
   });
+  function previewMinute() {
+    if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
+  }
   function animate() {
+    if (!running) player.stop();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
+    if (draft.scene === "D3" && draft.skin === "signal") {
+      $("animate").innerHTML = icon("play") + "Минута за 6 с";
+      $("animate").title = "Показать, как снег заполняет цифры и осыпается";
+      $("animate").removeAttribute("aria-pressed");
+      return;
+    }
+    $("animate").title = "Движение в кадре";
     $("animate").innerHTML = icon(running ? "pause" : "play") + (running ? "Стоп" : "Анимация");
     pressed($("animate"), running);
   }
   $("animate").onclick = () => {
+    if (draft.scene === "D3" && draft.skin === "signal") {
+      previewMinute();
+      if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "minute-preview" }));
+      return;
+    }
     running = !running;
     draft.running = running;
     animate();
@@ -698,7 +742,14 @@ async function start() {
     }
   };
   document.addEventListener("keydown", (e) => {
-    if (view || loading || !draft || e.target.closest("input,textarea,select") || $("display").open) return;
+    if (
+      view ||
+      loading ||
+      !draft ||
+      e.target.closest("input,textarea,select") ||
+      document.querySelector("dialog[open]")
+    )
+      return;
     if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
       e.preventDefault();
       $(e.shiftKey ? "redo" : "undo").click();

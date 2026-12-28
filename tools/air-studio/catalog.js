@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { snowClock } from "./snow-clock.js";
 
 const backgrounds = [
   [14, "Дуэт"],
@@ -144,10 +145,10 @@ export function catalog(scenes, selectScene, selectTake) {
     b.onclick = () => onClick(value);
   }
 
-  function reel({ scene, group }, take) {
+  function reel({ scene, group }, take, skin) {
     // Для телефона, спецэфира, включения и листов стиля лента переключает сцены раздела.
     const film = /^[KSGUR]/.test(scene.id) && !["U3", "R6", "S3", "S6"].includes(scene.id);
-    const key = film ? "takes" : scene.group;
+    const key = film ? "takes" : scene.group + skin;
     if (key !== reelKey) {
       reelKey = key;
       takes.textContent = "";
@@ -158,7 +159,11 @@ export function catalog(scenes, selectScene, selectTake) {
         }
       } else {
         for (const item of group.scenes) {
-          preview(item.id, item.id + " · " + item.title, "/img/" + item.img + ".webp", item.id, selectScene);
+          const src =
+            item.id === "D3" && skin === "signal"
+              ? "data:image/svg+xml," + encodeURIComponent(snowClock("23:59"))
+              : "/img/" + item.img + ".webp";
+          preview(item.id, item.id + " · " + item.title, src, item.id, selectScene);
         }
       }
     }
@@ -196,6 +201,6 @@ export function catalog(scenes, selectScene, selectTake) {
         edited.add(key.split(":")[0]);
     }
     for (const [id, entry] of entries) entry.row.classList.toggle("changed", edited.has(id));
-    reel(current, draft.take);
+    reel(current, draft.take, draft.skin);
   };
 }

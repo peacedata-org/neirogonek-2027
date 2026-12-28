@@ -48,7 +48,7 @@ for (const cut of Object.values(cuts)) cut.tile = tile(cut.pattern);
 
 // Две фазы: даже при задержке главного потока кадр меняется только под закрытой шторкой.
 // Полотно чуть шире кадра — наклонные края не откроют углы при смене сцены.
-export function playCut(box, name, reverse, swap, signal) {
+export function playCut(box, name, reverse, swap, signal, onStart) {
   const cut = cuts[name];
   if (!cut || !box.animate || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     swap();
@@ -91,6 +91,7 @@ export function playCut(box, name, reverse, swap, signal) {
     }
     document.addEventListener("visibilitychange", finish);
     if (signal) signal.addEventListener("abort", finish);
+    onStart?.(name, signal);
     motion = sheet.animate([pose(-103, "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
       duration: quick ? 245 : 345,
       fill: "both",
