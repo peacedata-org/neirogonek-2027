@@ -717,11 +717,15 @@ class Room {
   }
   /** Ответы нажавшим, которые ждут рассылку */
   private answers: (() => void)[] = [];
-  /** Нажатие разобрали. Новое состояние этому пульту ещё только уйдёт: отвечаем следом за ним, иначе сразу */
+  /** Нажатие разобрали */
   private did(ws: Socket, id: unknown) {
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 0) return;
+    this.reply(ws, { type: "did", id });
+  }
+  /** Новое состояние этому пульту ещё только уйдёт: отвечаем следом за ним, иначе сразу */
+  private reply(ws: Socket, m: FromServer) {
     const answer = () => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "did", id } satisfies FromServer));
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
     };
     if (this.mail.waiting && this.gets(ws)) this.answers.push(answer);
     else answer();
@@ -897,10 +901,10 @@ class Room {
     return !["vp", "vm", "vol", "mute"].includes(a);
   }
 
-  /** Сообщение в СМС-чат. Ответ модератора видит только тот, кто писал */
+  /** Сообщение в СМС-чат. Ответ модератора видит только тот, кто писал, паузу после сообщения все пульты вечера */
   private async texted(ws: Socket, { name, text }: { name: unknown; text: unknown }) {
-    const answer = await this.sms.send(name, text, ws.data.me, ws.data.ip);
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(answer satisfies FromServer));
+    const answer = await this.sms.send(name, text, ws.data, () => this.publish(this.phones));
+    this.reply(ws, answer);
     if (!answer.id) return;
     const mine = JSON.stringify({ type: "mine", id: answer.id } satisfies FromServer);
     for (const c of this.clients) if (c.data.tv) c.send(mine);
@@ -1297,6 +1301,7 @@ class Room {
     let screen = "";
     let legacy = "";
     let phone = "";
+    const smsWait = this.sms.wait(this.id);
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
@@ -1333,6 +1338,7 @@ class Room {
         facts: this.facts,
         own: this.show.s.own.map(({ id, text }) => ({ id, text })),
         tuning: this.show.tuning,
+        ...(smsWait && { smsWait }),
       } satisfies FromServer).slice(0, -1);
       const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
       const own = { asked: this.clipsFor(me), orders: this.show.ordersOf(me), parts } satisfies Partial<View>;

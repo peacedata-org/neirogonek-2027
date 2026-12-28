@@ -82,8 +82,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
   const frame = () => (phone ? page.frames().find((f) => f.url().includes("#solo-"))! : page.mainFrame());
   if (!(await soon(() => !!frame(), 8000))) throw new Error("Эфир на телефоне не открылся");
   const room = phone ? frame().url().split("#solo-")[1]! : await page.evaluate(() => localStorage.getItem("room")!);
-  // Занятый компьютер: нажатие до первого ответа сервера пропало бы
-  if (!phone) await page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
+  // Нажатие до первого ответа сервера пропадает. Код вечера рисует только он, data-m стоит в разметке и так
+  if (!phone) await page.locator("#hello .qr svg").waitFor({ state: "attached" });
   const show = () => JSON.parse(readFileSync(`${data}/rooms/${room}.json`, "utf8")) as Saved;
   const plays = () =>
     frame().evaluate(() => {
