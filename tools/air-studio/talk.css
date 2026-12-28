@@ -6,7 +6,6 @@ html[data-shot="G1"] #tv #game.rules {
 }
 html[data-shot="G1"] #game.rules #intro {
   margin: 0;
-  order: -1;
   height: 32rem;
   flex: none;
 }
@@ -131,11 +130,11 @@ html[data-shot="G1"] #game.rules #intro {
 
 html[data-shot="G1"] #tv #game.rules header {
   margin: 0;
-  padding: 1.65rem 0 0.45rem 2.3rem;
+  padding: 0.7rem 0 0.1rem 2.3rem;
   justify-content: flex-start;
 }
 html[data-shot="G1"] #tv #game.rules header b {
-  font: 400 3.6rem/1.18 var(--display);
+  font: 400 3.45rem/1.18 var(--display);
   text-transform: none;
   letter-spacing: -0.03em;
   padding: 0;
@@ -145,28 +144,32 @@ html[data-shot="G1"] #tv #game.rules header b {
 }
 html[data-shot="G1"] #tv #game.rules #ask,
 html[data-shot="G1"] #tv #game.rules #ans {
-  font: 600 2.45rem/1.2 var(--type);
+  font: 600 2.24rem/1.13 var(--type);
   text-align: left;
+  text-wrap: initial;
+  white-space: pre-line;
   letter-spacing: -0.02em;
   color: var(--ink);
-  margin: 0.38rem 0 0 2.3rem;
+  margin: 0.18rem 0 0.57rem 2.3rem;
 }
 html[data-shot="G1"] #tv #game.rules #ans {
   font-weight: 800;
   font-size: 2.36rem;
+  margin: 0.36rem 0 0.15rem;
+  text-align: center;
 }
 .first-point {
   position: absolute;
   right: 1.3rem;
-  top: 33.1rem;
-  width: 12.4rem;
-  height: 11.9rem;
+  top: 0.35rem;
+  width: 10.65rem;
+  height: 9.9rem;
   display: flex;
   align-items: center;
   justify-content: center;
   transform: rotate(9deg);
   background: var(--lime);
-  font: 400 5.3rem/1 var(--display);
+  font: 400 4.65rem/1 var(--display);
   letter-spacing: -0.08em;
   padding: 0 0.7rem 0.4rem 0;
   clip-path: polygon(
@@ -207,10 +210,10 @@ html[data-shot="G1"] #tv #game.rules footer::before {
   background: var(--lime);
 }
 .solo #tv #game.rules .first-point {
-  top: 35.4rem;
+  top: 2.45rem;
 }
 html[data-shot="G1"] .solo #tv #game.rules header {
-  padding-top: 3.85rem;
+  padding-top: 2.8rem;
 }
 html[data-shot="G1"] #wall.on .debate {
   font-size: 1.135rem;

@@ -203,6 +203,7 @@ export function studio(doc, id) {
     menu.TILES.forEach(({ name }, i) => {
       const tile = doc.createElement("div");
       tile.className = i === pick ? "tile on" : "tile";
+      tile.dataset.about = menu.TILES[i].about;
       tile.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice">${menu.CHANNELS[i].art}</svg>
         <i>${i + 1}</i><b></b><u></u>`;
       tile.querySelector("b").textContent = name;
@@ -210,6 +211,13 @@ export function studio(doc, id) {
       tiles.append(tile);
       layer(`${i + 1}. ${name}`, tile);
     });
+    const own = doc.createElement("div");
+    own.className = "own-line";
+    own.dataset.about = "Пульт → Игры → Вопросы от своих";
+    own.innerHTML = "<b>Вопросы от своих</b><span>Добавьте вопросы на пульте · 2 из 3</span>";
+    tiles.append(own);
+    layer("Вопросы от своих", own);
+    layer("Подсказка к сбору вопросов", own.lastChild);
     layer("Справка", "#learn");
     layer("Подключить пульт", "#pair");
     layer("Полный экран", "#wide", "Выйти из полноэкранного режима");

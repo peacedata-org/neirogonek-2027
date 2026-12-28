@@ -2,7 +2,7 @@
 // Внутри рамки нет сетевого клиента, звука или таймеров. Размеры задают стили самого ТВ.
 export function program(doc, id) {
   const tv = doc.getElementById("tv");
-  if (!/^(?:G(?:[1-9]|1[01])|R[1-9]|Z[1-8])$/.test(id)) return [];
+  if (!/^(?:G(?:0\+?|[1-9]|1[01])|R[1-9]|Z[1-8])$/.test(id)) return [];
   // На кадре нет кнопок наведения. Класс body.still скрыл бы и курсор редактора.
   for (const button of tv.querySelectorAll("#again2, #full")) button.hidden = true;
   const layers = [];
@@ -67,17 +67,30 @@ export function program(doc, id) {
       layer("Счёт команд", "#game header span", "Оливье " + score + " Шуба");
     };
     const hint = (text) => layer("Подсказка к ходу", "#game footer", text);
-    if (id === "G1") {
+    if (id.startsWith("G0")) {
+      const ready = id === "G0+";
+      game.className = "rules collecting";
+      layer("Название игры", "#game header b", "Вопросы от своих");
+      layer("Задание", "#ask", ready ? "Можно начинать!" : "Передайте телефон по кругу");
+      layer(
+        "Подробности",
+        "#ans",
+        ready
+          ? "Добавьте ещё вопросы или нажмите ОК, чтобы начать игру."
+          : "Каждый может добавить один или несколько вопросов с ответами.",
+      );
+      hint(ready ? "На пульте: «Начать игру»" : "Пульт → Игры → Вопросы от своих");
+    } else if (id === "G1") {
       game.className = "rules";
       layer("Название игры", "#game header b", "Вопросы от своих");
+      node("#intro").before(layer("Задание", "#ask", "Гости задают вопросы.\nАвтор молчит, остальные отвечают!"));
       // Ток-шоу собирается в talk.js после того, как на телефоне появился #wall.
       if (doc.documentElement.dataset.shot === "G1") return layers;
       node("#intro").innerHTML = table();
       layer("Блюда и телевизор", "#intro > svg");
       layer("Команда слева", "#intro p");
       layer("Команда справа", "#intro p + p");
-      layer("Задание", "#ask", "Отвечаем на вопросы, которые придумали гости");
-      layer("Как получить очко", "#ans", "Кто назвал первым, приносит команде очко");
+      layer("Как получить очко", "#ans", "Первый верный ответ — очко команде!");
       layer("Ведущий", "#note", "Ведущий и судья Аркадий Мандаринов");
       hint("На телефоне: «Мы готовы» или «Повторить правила»");
     } else if (id === "G2") {

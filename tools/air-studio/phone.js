@@ -1,5 +1,6 @@
 // Для каждого макета редактор открывает чистый /frame/remote с разметкой p.html без скриптов.
 import { CHANNELS, TILES, TOWER } from "/menu.js";
+import { dishes } from "./program.js";
 
 const play = "M7 4v16l13-8z";
 const pause = "M6 4h4v16H6zM14 4h4v16h-4z";
@@ -17,7 +18,7 @@ const songs = [
   ["Мандарины", "Полюс"],
 ];
 
-export function phone(doc, id, modern) {
+export function phone(doc, id) {
   const $ = (sel) => doc.querySelector(sel);
   const all = (sel) => [...doc.querySelectorAll(sel)];
   const put = (sel, text) => {
@@ -48,8 +49,11 @@ export function phone(doc, id, modern) {
 
   const solo = !/^(P|M[89]$)/.test(id);
   const wide = id === "M3" || id === "M5";
+  const collecting = id.startsWith("G0");
   const page =
     {
+      G0: "guests",
+      "G0+": "guests",
       M1: "home",
       M9: "texting",
       P1: "home",
@@ -238,6 +242,11 @@ export function phone(doc, id, modern) {
       $(t.game ? "#plays" : "#shows").append(tile);
       layer(t.name, tile);
     });
+    const mine = $("#mine");
+    mine.hidden = false;
+    mine.innerHTML = "<b>Вопросы от своих</b><small>Добавьте вопросы на пульте · 2 из 3</small>";
+    layer("Вопросы от своих", mine);
+    layer("Подсказка к сбору вопросов", "#mine small");
     for (const node of all("#home .mem")) layer(node.textContent, node);
     buttons("#home .big button");
   }
@@ -267,9 +276,7 @@ export function phone(doc, id, modern) {
       {
         G1: [
           "Вопросы от своих",
-          modern
-            ? "Гости спрашивают. Вы отвечаете. Первый верный ответ — очко команде!"
-            : "Отвечаем на вопросы, которые придумали гости. Кто назвал первым, приносит команде очко.",
+          "Гости задают вопросы. Автор молчит, остальные отвечают! Слева — «Оливье», справа — «Шуба». Первый верный ответ — очко команде!",
         ],
         G2: ["Песня языком чиновника", "Узнайте песню по пересказу в официальном стиле"],
         G3: ["Вопрос от своих", "Кто в детстве боялся пылесоса?"],
@@ -287,7 +294,7 @@ export function phone(doc, id, modern) {
         ? "Аркадий объясняет правила"
         : end
           ? "Итог игры"
-          : "Вопрос 2 из 10. " +
+          : (["G3", "G4", "G5"].includes(id) ? "Вопрос 1 из 3. " : "Вопрос 2 из 10. ") +
             (answer ? "Кто угадал? Подержите кнопку" : react ? "Слово ведущему" : "Дайте всем подумать");
     const reveal =
       id === "G4" ? "Дядя Гена" : id === "G8" ? "AC/DC — Highway to Hell" : "Нина Бродская — Звенит январская вьюга";
@@ -300,8 +307,14 @@ export function phone(doc, id, modern) {
     $("#open").hidden = answer || end;
     $("#repeat").hidden = !rules;
     $("#who").hidden = !answer;
-    for (const [k, name] of ["Оливье", "Шуба"].entries()) {
-      $('#who [data-x="' + k + '"] span').innerHTML = "<small>Команда</small>" + name;
+    if (answer) {
+      const { SALAD, FUR } = dishes();
+      for (const [k, name] of ["Оливье", "Шуба"].entries()) {
+        const span = $('#who [data-x="' + k + '"] span');
+        const box = k ? "-99 -86 198 90" : "-76 -97 152 102";
+        span.innerHTML = `<svg aria-hidden="true" viewBox="${box}">${k ? FUR : SALAD}</svg>${name}`;
+        layer("Значок «" + name + "»", span.firstChild);
+      }
     }
     put("#open", rules ? "Мы готовы" : story || react ? "Дальше" : "Показать ответ");
     put("#stop", story ? "Закончить передачу" : end ? "Дальше, к песне" : "Закончить игру");
@@ -463,14 +476,50 @@ export function phone(doc, id, modern) {
     }
   }
 
+  function questions() {
+    const ready = id === "G0+";
+    const card = $("#guests section");
+    card.id = "ownCard";
+    if (collecting) {
+      doc.body.classList.add("gamer");
+      $("#guests").classList.add("questions");
+      for (const node of all("#guests > div")) node.hidden = true;
+    }
+    put("#ownCard h2", "Вопросы от своих");
+    $("#ownTip").before(
+      make(
+        "ownHelp",
+        "Передавайте телефон по кругу. Каждый может добавить один или несколько вопросов с ответами.",
+        "p",
+      ),
+    );
+    $("#ownHelp").className = "tip";
+    put("#ownTip", ready ? "Можно играть · 3 вопроса" : "До старта: 2 из 3");
+    if (ready) {
+      $("#own").after(make("ownNote", "Вопрос принят! Добавьте ещё один или передайте телефон дальше.", "p"));
+      $("#ownNote").className = "tip";
+      layer("Вопрос принят", "#ownNote");
+    }
+    $("#ownGo").hidden = false;
+    $("#ownGo").className = "go";
+    $("#ownGo").disabled = !ready;
+    layer("Свои вопросы", card);
+    layer("Название игры", "#ownCard h2");
+    layer("Передача телефона", "#ownHelp");
+    layer("Счётчик на пульте", "#ownTip");
+    layer("Вопрос", "#own input");
+    layer("Ответ", "#own input + input");
+    buttons("#own button, #ownGo");
+  }
   function guests() {
+    questions();
+    if (collecting) return;
     $("#party").innerHTML =
       '<h2 class="mem">Гости</h2><p class="tip">Впишите всех, кто за столом. Телефон нужен не каждому</p>' +
       '<form class="add"><input placeholder="Имя гостя"><button>Добавить</button></form>';
     $("#news").innerHTML =
       '<h2 class="mem">Семейные новости</h2><p class="tip">Расскажите, что случилось за год. Аркадий соберёт выпуск новостей</p>' +
       '<form><input placeholder="Что у вас нового?"><button>Прислать</button></form>';
-    put("#ownTip", "А ещё можно придумать свои вопросы, и Аркадий задаст их в игре");
     $("#moment").innerHTML =
       '<button class="quiet"><span><b>Особый момент</b><small>Сказать близкому самое важное</small></span>' +
       '<svg class="art" viewBox="0 0 96 84"><circle cx="48" cy="54" r="23" fill="none" stroke="#e29a00" stroke-width="9"/><path d="M37 8h22l9 10-20 20-20-20z" fill="#7fd4ff"/><path d="M37 8h22l-3 10H40z" fill="#d9f4ff"/><path d="M40 18h16l-8 20z" fill="#3fb0ee"/></svg></button>';
@@ -478,9 +527,6 @@ export function phone(doc, id, modern) {
     layer("Имя гостя", "#party form");
     layer("Семейные новости", "#news");
     layer("Новость", "#news form");
-    layer("Свои вопросы", "#guests section");
-    layer("Вопрос", "#own input");
-    layer("Ответ", "#own input + input");
     layer("Особый момент", "#moment");
   }
   function learn() {

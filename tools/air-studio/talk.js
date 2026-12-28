@@ -32,6 +32,31 @@ function microphone(flip) {
   </g>`;
 }
 
+// В той же студии вместо команд пока три места для вопросов. Чужих ответов в кадре нет.
+export function collect(doc, layers, ready) {
+  const wall = doc.getElementById("wall");
+  const board = wall?.offsetWidth ? wall : doc.getElementById("intro");
+  const card = (x, y, angle, color) =>
+    `<g transform="translate(${x} ${y}) rotate(${angle})">
+      <path d="M-52 -56h104v93h-36l-23 23v-23h-45z" fill="${color || "#291b67"}"
+        stroke="${color ? "#101015" : "#fff9e9"}" stroke-width="5" ${color ? "" : 'stroke-dasharray="10 7"'}/>
+      <path d="M-17 -22q0 -17 17 -17 18 0 18 14 0 11 -18 17v8M0 11v9" fill="none"
+        stroke="${color ? "#101015" : "#fff9e9"}" stroke-width="10"/>
+    </g>`;
+  board.innerHTML = `<section class="inbox">
+    ${set}
+    <svg viewBox="0 0 625 265" aria-hidden="true">
+      ${card(164, 120, -12, "#51eee0")}${card(312, 96, 3, "#e2ff39")}${card(460, 120, 12, ready && "#ff4488")}
+    </svg>
+    <span>Вопросов: ${ready ? 3 : 2} из 3</span>
+  </section>`;
+  layers.push(
+    ["Декорации ток-шоу", board.querySelector(".inbox svg")],
+    ["Карточки гостей", board.querySelector(".inbox svg + svg")],
+    ["Счётчик вопросов", board.querySelector(".inbox span")],
+  );
+}
+
 export function talk(doc, layers) {
   const tv = doc.getElementById("tv");
   const wall = doc.getElementById("wall");
@@ -66,7 +91,6 @@ export function talk(doc, layers) {
     add("Название " + label, ".guest-tag." + side + " em");
   }
   if (small) return;
-  add("Задание", "#ask", "Гости спрашивают. Вы отвечаете.");
   add("Как получить очко", "#ans", "Первый верный ответ — очко команде!");
   add("Подсказка к ходу", "#game footer", "На телефоне: «Мы готовы» или «Повторить правила»");
   const score = doc.createElement("div");

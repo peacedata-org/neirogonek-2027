@@ -33,6 +33,21 @@ async function scenes() {
       ],
     });
   }
+  // В исходной карте сразу шли правила. Сбор вопросов не сдвигает номера остальных макетов.
+  const first = map.findIndex((scene: { id: string }) => scene.id === "G1");
+  if (first >= 0) {
+    const { group, img } = map[first];
+    const items = [
+      ["Вопросы от своих", "Передайте телефон по кругу"],
+      ["Пульт", "Вопрос, ответ, добавить вопрос, начать игру"],
+    ];
+    map.splice(
+      first,
+      0,
+      { id: "G0", group, img, items, title: "Сбор вопросов · 2 из 3" },
+      { id: "G0+", group, img, items, title: "Можно начинать · 3 из 3" },
+    );
+  }
   return JSON.stringify(map);
 }
 const ip = Object.values(networkInterfaces())
@@ -47,7 +62,9 @@ async function frame(remote: boolean, solo: boolean) {
   const css = remote
     ? ["phone", "parts/party", "parts/news", "parts/midnight-remote", "parts/moment-remote"]
     : ["parts/midnight", "parts/moment", ...(solo ? ["solo"] : [])];
-  const links = css.map((s) => '<link rel="stylesheet" href="/web/' + s + '.css">').join("");
+  const links =
+    css.map((s) => '<link rel="stylesheet" href="/web/' + s + '.css">').join("") +
+    '<link rel="stylesheet" href="/questions.css">';
   let html = (await raw(remote ? "p.html" : "index.html"))
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replaceAll('href="./', 'href="/web/')

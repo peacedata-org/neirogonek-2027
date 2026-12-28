@@ -111,6 +111,7 @@ async function television(doc, id, take, inPhone, modern) {
   if (id === "M2") tv.querySelector("#sub span").textContent = "Здравствуйте. Я Аркадий Мандаринов.";
   if (id === "M6") tv.classList.add("off");
   if (inPhone) solo(tv, layers);
+  if (scene.startsWith("G0")) (await import("./talk.js")).collect(doc, layers, scene === "G0+");
   if (modern && scene === "G1") (await import("./talk.js")).talk(doc, layers);
   if (modern && scene.startsWith("R")) (await import("./series.js")).series(doc, scene, layers);
   common(tv, scene, layers);
@@ -156,7 +157,7 @@ export async function mount(container, id, device, take, modern = true) {
   if (nested) {
     const doc = await frame(container, "/frame/remote");
     docs.push(doc);
-    const parts = phone(doc, id, modern);
+    const parts = phone(doc, id);
     screen = parts.screen;
     remote = parts.layers;
   }

@@ -1,5 +1,3 @@
-import { TILES } from "/menu.js";
-
 // Состояния из program.js. «Ответ» и решение ведущего — разные события.
 const stages = {
   G2: "round",
@@ -67,12 +65,16 @@ export function remote(player, toggleSound, screen) {
     event.preventDefault();
     const tiles = Array.from(grid.children);
     const current = tiles.findIndex((tile) => tile.classList.contains("on"));
-    const i = back ? 1 : ok ? current : (current + delta + tiles.length) % tiles.length;
+    let i = back ? 1 : ok ? current : (current + delta + tiles.length) % tiles.length;
+    // У строки «Вопросы от своих» вся ширина сетки. Выходим из неё в средний столбец.
+    const row = tiles.length - 1;
+    if (delta === 3 && current >= row - 3) i = current === row ? 1 : row;
+    if (delta === -3 && (current === row || current < 3)) i = current === row ? row - 2 : row;
     tiles[current].classList.remove("on");
     const tile = tiles[i];
     tile.classList.add("on");
     grid.classList.toggle("browsing", !!delta);
-    doc.getElementById("about").textContent = ok ? "✓ " + TILES[i].name : TILES[i].about;
+    doc.getElementById("about").textContent = ok && i !== row ? "✓ " + tile.querySelector("b").textContent : tile.dataset.about;
     if (tile.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       tile.animate([{ opacity: ok ? 0.42 : 0.72 }, { opacity: 1 }], { duration: ok ? 210 : 110 });
     if (ok) player.play("ok");
