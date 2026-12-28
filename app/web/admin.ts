@@ -898,12 +898,12 @@ function drawGeo({ geo, view }: AdminData) {
     rest.dataset.whole = id;
     return [
       sheet(
-        [...heads, "Вечера", "Часы", "Обрывы", "Клип вставал"],
+        [...heads, "Зрители", "Часы", "Обрывы", "Клип вставал"],
         // На телефоне колонка провайдера не помещается: там он рядом с областью
         seen.map((x) => [
           make("div", "", `${x.area} `, ...(x.host ? [] : [make("em", "", x.net)])),
           x.host ? "" : x.net,
-          num(x.evenings),
+          num(x.viewers),
           hours(x.minutes),
           num(x.drops),
           num(x.stalls),

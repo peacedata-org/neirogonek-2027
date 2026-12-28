@@ -102,7 +102,7 @@ export class Pulse {
     this.spread(name, { sum: 1, n: 1, max: 1 }, at, [SPAN.day]),
   );
   /** Откуда экран: только область и провайдер. Имена взяты из чужой базы, наши разделители из них вырезаем */
-  placed = guard((what: "open" | "min" | "drop" | "stall", place: Place | null | undefined, at?: number) => {
+  placed = guard((what: "on" | "min" | "drop" | "stall", place: Place | null | undefined, at?: number) => {
     if (!place) return;
     const [area, net] = [place.area, place.net].map((x) => x.replace(/[|:]/g, ""));
     this.tally(`geo:${what}:${area}|${net}`, at);
@@ -152,8 +152,9 @@ export class Pulse {
       const name = x.startsWith(WAS) ? "back" : x;
       this.spread(`way:${name}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
       this.credit(mark, x);
+      // Место после общего счёта: ячеек не хватит, пропадёт только оно
+      if (x === "on") this.placed("on", place, mark.at);
     }
-    if (step === "open") this.placed("open", place, mark.at); // после общего счёта: мест не хватит, пропадёт только это
   });
   private credit(mark: Mark, step: string) {
     // Ссылка привела сюда один раз: за вернувшихся она второй раз не считается

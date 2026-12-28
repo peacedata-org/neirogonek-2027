@@ -38,7 +38,7 @@ export function songDays(rows: Row[], id?: string): SongDay[] {
 }
 
 /** Имя счётчика и число в строке «Откуда смотрят» */
-const GEO = { open: "evenings", min: "minutes", drop: "drops", stall: "stalls" } as const;
+const GEO = { on: "viewers", min: "minutes", drop: "drops", stall: "stalls" } as const;
 const PLACES = 200;
 /** Строки таблицы: в имени счётчика geo:ЧТО:ОБЛАСТЬ|ПРОВАЙДЕР */
 export function places(rows: Row[]) {
@@ -47,13 +47,13 @@ export function places(rows: Row[]) {
     const [, what, area, net] = /^geo:(\w+):([^|]*)\|(.*)$/.exec(name) ?? [];
     if (!what || !Object.hasOwn(GEO, what)) continue;
     const key = `${area}|${net}`;
-    const none = { area: area!, net: net!, host: net === HOSTS, evenings: 0, minutes: 0, drops: 0, stalls: 0 };
+    const none = { area: area!, net: net!, host: net === HOSTS, viewers: 0, minutes: 0, drops: 0, stalls: 0 };
     const line = map.get(key) ?? none;
     line[GEO[what as keyof typeof GEO]] += sum;
     map.set(key, line);
   }
   return [...map.values()]
-    .sort((a, b) => b.evenings - a.evenings || b.minutes - a.minutes || b.drops - a.drops || b.stalls - a.stalls)
+    .sort((a, b) => b.viewers - a.viewers || b.minutes - a.minutes || b.drops - a.drops || b.stalls - a.stalls)
     .slice(0, PLACES);
 }
 

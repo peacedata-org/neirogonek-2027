@@ -87,7 +87,7 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     if (!errors.ok(ip)) return true;
     const source = typeof page === "string" && Object.hasOwn(PAGES, page) ? PAGES[page] : null;
     if (!source) return false;
-    const spot = /^(?![\d.-]+:)[\w.-]{1,60}:\d{1,7}(:\d{1,7})?$/.test(String(at)) ? `${String(at)}, ` : "";
+    const spot = /^(?!.*\d(?:\.\d{1,3}){3})[\w.-]{1,60}:\d{1,7}(:\d{1,7})?$/.test(String(at)) ? `${String(at)}, ` : "";
     const { own, same } = which(page === "clip" ? clip : undefined, sec, songs);
     // Испорченный файл и обрыв связи у одной песни это разные записи: вторая не должна затереть первую
     const reason = same && `${same} ${/^(ABORTED|NETWORK|DECODE|SOURCE)\b/.exec(fail)?.[0] ?? "OTHER"}`;

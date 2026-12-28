@@ -158,33 +158,36 @@ describe("счётчики", () => {
     expect(p.read(SPAN.hour, 0, "way:pair:pc").map((r) => r.at)).toEqual([NOON + HOUR]);
   });
 
-  it("счётчикам не хватило места: вечеров по местам не больше, чем всех", () => {
+  it("счётчикам не хватило места: зрителей по местам не больше, чем всех", () => {
     const p = new Pulse(() => NOON);
-    for (let i = 0; i < 4998; i++) p.tally(`шум ${i}`);
-    p.step(ROOM, "open", "tv", place("Москва", "Билайн"));
-    expect([sum(p, "way:open:tv"), sum(p, "geo:open:Москва|Билайн")]).toEqual([1, 0]);
+    p.step(ROOM, "open");
+    for (let i = 0; i < 4996; i++) p.tally(`шум ${i}`);
+    p.step(ROOM, "on", undefined, place("Москва", "Билайн"));
+    expect([sum(p, "way:on:tv"), sum(p, "geo:on:Москва|Билайн")]).toEqual([1, 0]);
   });
 
-  it("место: два экрана в одном вечере это один вечер, назавтра снова один, на день, когда его открыли", () => {
+  it("место: зритель это включённый вечер, один раз за сутки, на день, когда его открыли", () => {
     let now = NOON;
     const p = new Pulse(() => now);
     const [home, dacha] = [place("Москва", "Билайн"), place("Тверская область", "МТС")];
     p.step(ROOM, "pair");
     p.step(ROOM, "open", "tv", home);
     p.step(ROOM, "open", "pc", dacha);
-    p.step(ROOM, "on");
+    expect(p.read(SPAN.day, 0, "geo:")).toEqual([]); // открыли, но не включили: ещё не зритель
+    p.step(ROOM, "on", undefined, home);
+    p.step(ROOM, "on", undefined, dacha);
     p.listened(ROOM, dacha);
     p.listened(ROOM);
     p.step("другой вечер 0001", "open", "tv", null);
-    expect([sum(p, "geo:open:Москва|Билайн"), sum(p, "geo:open:Тверская область|МТС")]).toEqual([1, 0]);
+    expect([sum(p, "geo:on:Москва|Билайн"), sum(p, "geo:on:Тверская область|МТС")]).toEqual([1, 0]);
     expect([sum(p, "geo:min:Тверская область|МТС"), sum(p, "minutes")]).toEqual([1, 2]);
     now += DAY;
     p.step(ROOM, "open", "tv", dacha);
     p.step(ROOM, "open", "tv", dacha);
-    const days = p.read(SPAN.day, 0, "geo:open:").map((r) => [r.at, r.name, r.sum]);
+    const days = p.read(SPAN.day, 0, "geo:on:").map((r) => [r.at, r.name, r.sum]);
     expect(days).toEqual([
-      [dayOf(NOON), "geo:open:Москва|Билайн", 1],
-      [dayOf(NOON) + DAY, "geo:open:Тверская область|МТС", 1],
+      [dayOf(NOON), "geo:on:Москва|Билайн", 1],
+      [dayOf(NOON) + DAY, "geo:on:Тверская область|МТС", 1],
     ]);
     // Мельче суток не пишем: по часу и провайдеру маленького города вечер можно было бы узнать
     for (const span of [SPAN.minute, SPAN.hour]) expect(p.read(span, 0, "geo:")).toEqual([]);
@@ -501,8 +504,9 @@ describe("журнал", () => {
     const y = clean('Unexpected token "Мама печёт пирог" in JSON, Вася', true);
     expect(y).not.toMatch(/[а-яё]{2}/i);
     expect(y).toContain("Unexpected token");
-    for (const ip of ["fdab:abcd::1", "2001:db8:1:2:3:4:5:6", "::1", "fe80::"])
+    for (const ip of ["fdab:abcd::1", "2a00:abcd::a", "2001:db8:1:2:3:4:5:6", "::1", "fe80::"])
       expect(clean(`connection to ${ip} failed`)).toBe("connection to [адрес] failed");
+    expect(clean("ip:2a00:abcd::a")).toBe("ip:[адрес]");
     for (const fine of ["PipelineStatus::DECODE at tv.js:12:5", "в 12:30:45", "a:b:c"]) expect(clean(fine)).toBe(fine);
   });
 
@@ -608,6 +612,14 @@ describe("вести со страниц", () => {
         ].sort(),
       );
       expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
+    });
+    it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
+      for (const [at, want] of [
+        ["192.0.2.1:123", "Chrome 138, телевизор"],
+        ["192.0.2.1.js:123", "Chrome 138, телевизор"],
+        ["tv-1.2.3.js:12:5", "tv-1.2.3.js:12:5, Chrome 138, телевизор"],
+      ])
+        expect(news(() => hear({ fail: `беда ${at}`, page: "screen", at }, TV, "9", songs))[0]!.place).toBe(want);
     });
     it("из-за VPN: видно в записи, а страна и провайдер нет", () => {
       const ask = (org: string) => {

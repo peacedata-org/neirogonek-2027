@@ -980,13 +980,13 @@ test.concurrent("в загадке с отрывком и в уроке песн
   expect(await stands()).toBe("идёт");
 });
 
-test.concurrent("откуда смотрят: вечер на первый экран, минуты на ведущий, остановка на свой, проба и робот никуда", async () => {
+test.concurrent("откуда смотрят: зритель и минуты на ведущий экран, остановка на свой, проба и робот никуда", async () => {
   const { rooms, enter } = studio();
   const room = crypto.randomUUID();
   const at = (area: string) => ({ place: { area, net: "Сеть", host: false } });
   const got = () =>
     ["А", "Б", "В"].map((x) =>
-      ["open", "min", "stall"].map((what) =>
+      ["on", "min", "stall"].map((what) =>
         pulse.read(SPAN.day, 0, `geo:${what}:Город ${x}|Сеть`).reduce((s, r) => s + r.sum, 0),
       ),
     );

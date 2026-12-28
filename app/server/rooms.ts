@@ -419,6 +419,8 @@ class Room {
       warm: (lines) => lines.forEach((x) => void this.voice.say(x)),
     };
     this.parts = makeParts({ random: Math.random, write }, air, saved);
+    // Ведущего ещё нет или его открыла программа: берём любой экран с местом
+    this.watch.place = () => [this.lead, ...this.clients].find((x) => x?.data.place)?.data.place;
   }
 
   /** Можно ли ещё тратить на эту комнату ответы модели. Нет: Аркадий обходится заготовками */
@@ -461,9 +463,7 @@ class Room {
   /** Раз в минуту: слушают ли сейчас */
   minute() {
     const { heard, screens } = this.glance();
-    // Ведущего ещё нет или его открыла программа: берём любой экран с местом
-    const seen = [this.lead, ...this.clients].find((x) => x?.data.place);
-    if (heard && screens.length) this.watch.minute(seen?.data.place);
+    if (heard && screens.length) this.watch.minute(this.watch.place());
   }
 
   /** Телефон, который ведёт «Особый момент», на связи */

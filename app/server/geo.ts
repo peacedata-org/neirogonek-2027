@@ -216,7 +216,11 @@ const KINDS = { city: "City", asn: "ASN" } as const;
 /** По этой метке в хвосте файла узнают базу. Без неё читатель перебрал бы все 125 МБ, а эфир бы ждал */
 const MARK = Buffer.from("\xab\xcd\xefMaxMind.com", "latin1");
 const TAIL = 128 * 1024;
+/** Настоящая распакована в 125 МБ */
+const MOST = 400e6;
+const HUGE = "база подозрительно большая";
 async function open(path: string, kind: string) {
+  if (Bun.file(path).size > MOST) throw new Error(HUGE);
   const file = Buffer.from(await Bun.file(path).arrayBuffer());
   if (!file.subarray(-TAIL).includes(MARK)) throw new Error("это не база адресов");
   const base = new Reader<CityResponse & AsnResponse>(file);
@@ -225,12 +229,11 @@ async function open(path: string, kind: string) {
 }
 type Load = (url: string) => Promise<Response>;
 const load: Load = (url) => fetch(url, { signal: AbortSignal.timeout(15 * MINUTE) });
-const MOST = 400e6;
 /** Прислали бесконечное: бросаем раньше, чем кончится диск */
 async function* capped(from: AsyncIterable<Buffer>) {
   let size = 0;
   for await (const x of from) {
-    if ((size += x.length) > MOST) throw new Error("база подозрительно большая");
+    if ((size += x.length) > MOST) throw new Error(HUGE);
     yield x;
   }
 }

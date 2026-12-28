@@ -366,7 +366,7 @@ export type AdminData = {
     area: string;
     net: string;
     host: boolean;
-    evenings: number;
+    viewers: number;
     minutes: number;
     drops: number;
     stalls: number;

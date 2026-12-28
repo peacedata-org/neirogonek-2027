@@ -32,6 +32,8 @@ export class Watch {
     /** Эфир для показа на лендинге */
     public demo: boolean,
   ) {}
+  /** Откуда сейчас смотрят этот вечер */
+  place: () => Place | null | undefined = () => null;
 
   private get off() {
     return this.demo || this.robot;
@@ -54,10 +56,10 @@ export class Watch {
     this.was = now;
     // Вечер подняли из файла: с этого места и начинаем
     if (!was) {
-      if (on) pulse.step(this.room, "on");
+      if (on) pulse.step(this.room, "on", undefined, this.place());
       return;
     }
-    if (on && !was.on) pulse.step(this.room, "on");
+    if (on && !was.on) pulse.step(this.room, "on", undefined, this.place());
     if (on && (n !== was.n || !was.on)) {
       const at = Date.now();
       pulse.tally(`song:${named(now.song)}`, at);

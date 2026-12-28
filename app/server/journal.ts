@@ -27,7 +27,7 @@ export function clean(text: string, guest = false) {
     .replace(/\b(?:https?|wss?|blob|data|file):\S+/gi, "[ссылка]")
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[почта]")
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[адрес]")
-    .replace(/(?<![\w:])(?=[\da-f:]*::|(?:[\da-f]{1,4}:){7})[\da-f:]{3,39}(?![\w:])/gi, "[адрес]") // IPv6
+    .replace(/(?<!\w)(?=[\da-f:]*::|(?:[\da-f]{1,4}:){7})[\da-f:]{3,39}(?![\w:])/gi, "[адрес]") // IPv6
     .replace(/(\[\w+(?::\w+)?\]) [^\s:]+:/g, "$1") // yt-dlp пишет номер ролика после названия площадки
     .replace(/\/(?:[\w.@-]+\/)*[\w.@-]+/g, (path) => path.split("/").pop()!)
     .replace(/\b(?=\w*\d)(?=\w*[a-z])[\w-]{11,}/gi, "[номер]")

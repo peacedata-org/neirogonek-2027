@@ -346,13 +346,13 @@ function invent() {
   }
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
-  // Откуда смотрят: у каждого места своя доля вечеров, вместе не больше, чем открыли. Имена бывают и очень длинные
+  // Откуда смотрят: у каждого места своя доля зрителей, вместе не больше, чем включили. Имена бывают и очень длинные
   for (const [i, [area, net, share, bad]] of PLACES.entries())
-    for (const day in total["way:open:tv"]) {
-      const all = ["tv", "pc", "phone"].reduce((s, k) => s + (total[`way:open:${k}`]![Number(day)] ?? 0), 0);
+    for (const day in total["way:on:tv"]) {
+      const all = ["tv", "pc", "phone"].reduce((s, k) => s + (total[`way:on:${k}`]![Number(day)] ?? 0), 0);
       const n = Math.floor(all * share);
       for (const [what, x] of [
-        ["open", n],
+        ["on", n],
         ["min", n * (20 + ((i * 7) % 50))],
         ["drop", Math.round(n * bad)],
         ["stall", Math.round(n * bad * 1.7)],
@@ -601,9 +601,9 @@ async function whence(Cookie: string, numbers: () => Promise<AdminData>) {
     return Object.assign(s, { say: (m: object) => s.send(JSON.stringify({ tv: { n, pos: 5, dur: 200, ...m } })) });
   };
   const table = async () =>
-    (await numbers()).geo.map((x) => [x.area, x.net, x.evenings, x.drops, x.stalls].join(" ")).sort();
+    (await numbers()).geo.map((x) => [x.area, x.net, x.viewers, x.drops, x.stalls].join(" ")).sort();
   check("из домашней сети места не узнать", (await table()).length === 0);
-  const before = (await numbers()).ways.tv[0]!;
+  const before = (await numbers()).ways.tv[2]!;
   const first = await join("whence0000000001", MOSCOW);
   const second = await join("whence0000000001", PITER);
   const altai = await join("whence0000000002", ALTAI);
@@ -613,15 +613,16 @@ async function whence(Cookie: string, numbers: () => Promise<AdminData>) {
     await join("whence0000000005", PITER, "&as=tv&robot"),
     await join("whence0000000001", PITER, ""),
   ];
+  check("открыли, но не включили: ещё не зрители", (await table()).length === 0);
+  for (const s of [first, altai, rented]) s.send(JSON.stringify({ do: { a: "ok" } }));
+  await wait(200);
   let list = await table();
   const three = ["Алтайский край Сеть  дома 1 0 0", "Москва Билайн 1 0 0", "Россия Датацентр или VPN 1 0 0"];
   check(
-    `два экрана это один вечер, проба, программа и пульт не в счёт: ${list.join("; ")}`,
+    `два экрана это один зритель, проба, программа и пульт не в счёт: ${list.join("; ")}`,
     list.join() === three.join(),
   );
-  check("вечеров столько же, сколько на всей странице", (await numbers()).ways.tv[0] === before + 3);
-  first.send(JSON.stringify({ do: { a: "ok" } }));
-  await wait(200);
+  check("зрителей столько же, сколько на всей странице", (await numbers()).ways.tv[2] === before + 3);
   second.say({ stuck: true });
   await wait(50);
   second.say({ pos: 6 });
