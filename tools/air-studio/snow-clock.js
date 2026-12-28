@@ -13,18 +13,30 @@ const digits = [
 ];
 
 export function snowClock(stamp) {
-  const mask = [0, 1, 3, 4]
+  const shapes = [0, 1, 3, 4]
     .map(
       (p, i) => `<path clip-rule="evenodd" transform="translate(${[0, 39, 99, 138][i]} 0)" d="${digits[stamp[p]]}"/>`,
     )
     .join("");
+  // Вырезаем окна сразу в обеих подложках. Контур остаётся внутри цифр,
+  // чтобы между соседними знаками сохранялся чёрный просвет.
+  const position = "translate(27 21) skewX(-7)";
   return `<svg xmlns="http://www.w3.org/2000/svg" class="air-time" viewBox="0 0 220 92" role="img" aria-label="${stamp}">
-    <path fill="#ff4488" d="M12 25 218 9 201 85 1 88 8 73 4 72Z"/>
-    <path fill="#101015" d="M14 13 216 12 205 79 4 82Z"/>
-    <g transform="translate(27 21) skewX(-7)">
-      <clipPath id="snow-digits">${mask}</clipPath>
+    <defs>
+      <g id="clock-type" fill-rule="evenodd">${shapes}</g>
+      <clipPath id="snow-digits">${shapes}</clipPath>
+      <mask id="clock-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="92">
+        <rect width="220" height="92" fill="#fff"/>
+        <use href="#clock-type" transform="${position}" fill="#000"/>
+      </mask>
+    </defs>
+    <g mask="url(#clock-cut)">
+      <path fill="#ff4488" d="M12 25 218 9 201 85 1 88 8 73 4 72Z"/>
+      <path fill="#101015" d="M14 13 216 12 205 79 4 82Z"/>
+    </g>
+    <g transform="${position}">
       <g clip-path="url(#snow-digits)">
-        <path fill="#51eee0" d="M-1 0H176V52H-1Z"/>
+        <use href="#clock-type" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
         <g class="drift" transform="translate(0 26)" fill="#fff">
           <path d="M-2 2Q5 -4 13 -2T31 1T49 0Q55 -3 60 -2Q67 -5 76 1T102 1Q112 -5 120 -2T134 0Q143 4 151 0T165 -2L177 0V64H-2Z"/>
           <circle cx="7" cy="-7" r="1.8"/><circle cx="30" cy="-4" r="1.4"/><circle cx="69" cy="-9" r="1.8"/><circle cx="105" cy="-7" r="2"/><circle cx="143" cy="-6" r="1.5"/><circle cx="167" cy="-10" r="2.1"/>

@@ -112,8 +112,6 @@ export function createPlayer() {
       let buffer = buffers.get(name);
       if (!buffer) {
         const data = make(name, RATE);
-        // У бумажных ударов плотнее середина. Сводим их с более тихими перебивками.
-        if (make === popEffect) for (let i = 0; i < data.length; i++) data[i] *= 0.64;
         buffer = context.createBuffer(1, data.length, RATE);
         buffer.getChannelData(0).set(data);
         buffers.set(name, buffer);
@@ -124,7 +122,7 @@ export function createPlayer() {
       source.buffer = buffer;
       source.onended = cancel;
       source.connect(output);
-      // Стык заставки и удара важнее начала шороха. Щелчки кнопок звучат с первого семпла.
+      // Совмещаем удар с кадром. Кнопки всегда звучат с первого семпла.
       source.start(0, make === keyEffect ? 0 : offset + elapsed / 1000);
     }
     slots.set(make, { start, cancel, playing: () => !!source });
