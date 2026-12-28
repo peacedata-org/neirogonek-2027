@@ -1,4 +1,4 @@
-/** Все проверки одной командой: `bun run test`, `bun run test stall opener`, `bun run test all`, список: `bun run test list`.
+/** Все проверки одной командой: `bun run test`, `bun run test stall opener`, `bun run test:light`, `bun run test:full`, список: `bun run test list`.
  *  Каждой проверке своя временная папка, свои порты и свой сервер, поэтому соседние копии друг другу не мешают. */
 import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync } from "node:fs";
 import { readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
@@ -16,7 +16,9 @@ const MANY: Record<string, number> = {
   lag: 4,
   mobile: 2,
   music: 2,
-  opener: 2,
+  "opener-start": 2,
+  "opener-film": 2,
+  "opener-song": 2,
   party: 2,
   slow: 2,
   subs: 2,
@@ -41,6 +43,7 @@ const CHECKS: Record<string, Check> = Object.fromEntries(
     .map((file) => [file.replace(/(\.e2e)?\.ts$/, ""), { file }]),
 );
 delete CHECKS.admin;
+delete CHECKS.opener;
 for (const [part, about] of Object.entries({
   flow: "вход, счёт, перезапуск",
   look: "вид с месяцем чисел",
@@ -48,6 +51,12 @@ for (const [part, about] of Object.entries({
   bare: "почти пустая страница",
 }))
   CHECKS[`admin-${part}`] = { file: "admin.e2e.ts", about: `Страница хозяина: ${about}`, args: (s) => [part, s] };
+for (const [part, about] of Object.entries({
+  start: "кино с начала, пропуск, меню, лендинг и телефон",
+  film: "кино целиком с песней и без неё",
+  song: "управление после лампы, перемотка",
+}))
+  CHECKS[`opener-${part}`] = { file: "opener.e2e.ts", about: `Опенинг: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {
   sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
   "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
@@ -74,14 +83,70 @@ function list() {
     names.map((n) => `  ${n.padEnd(12)} ${CHECKS[n]!.aside ? `${CHECKS[n]!.aside}. ` : ""}${about(n)}`).join("\n");
   return `bun run test                 быстрая: формат, check, модульные тесты, сборка
 bun run test stall opener    быстрая и эти проверки в браузере
-bun run test all             быстрая и все проверки в браузере
+bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
+bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
 
-Проверки в браузере (admin: все четыре admin-…):
+Проверки в браузере (admin и opener: все их части разом):
 ${rows(NAMES.filter((n) => !CHECKS[n]!.aside))}
 
 Отдельно, в all не входят:
 ${rows(NAMES.filter((n) => CHECKS[n]!.aside))}`;
 }
+
+/** Что проверять, когда изменились только эти файлы. Пути от app/. Файла здесь нет: он общий, нужен полный прогон.
+ *  Поэтому сюда попадает только то, что живёт отдельно от эфира, комнат и страницы телевизора */
+const AREAS: [files: RegExp, checks: string[]][] = [
+  [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
+  [
+    /^(server\/(admin|period|online|watch|readers)|web\/(admin|admin-music|chart|graph|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$/,
+    ["admin"],
+  ],
+  [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
+  [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
+  [/^server\/art\.ts$/, ["art"]],
+  [/^server\/links\.ts$/, ["links", "dup"]],
+  [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
+  [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],
+  [/^server\/parts\/moment(-slides)?\.ts$|^web\/parts\/moment/, ["moment"]],
+  [/^server\/(midnight|parts\/midnight-plan)\.ts$|^web\/parts\/midnight/, ["midnight"]],
+  [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
+  [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
+];
+/** Эти файлы проверяет быстрая, браузер им не нужен */
+const QUIET = /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load)\.ts$/;
+
+/** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите */
+function light() {
+  const git = (...args: string[]) => {
+    const p = Bun.spawnSync(["git", "-C", copy, "-c", "core.quotePath=false", ...args]);
+    if (p.exitCode) {
+      console.error(`git ${args[0]}: ${p.stderr.toString().trim()}`);
+      process.exit(1);
+    }
+    return p.stdout.toString().split("\n").filter(Boolean);
+  };
+  const [base = ""] = git("merge-base", "HEAD", "origin/main");
+  const files = [
+    ...git("diff", "--name-only", "--no-renames", base),
+    ...git("ls-files", "--others", "--exclude-standard", "--full-name"),
+  ];
+  const picked = new Set<string>();
+  const common: string[] = [];
+  for (const full of new Set(files)) {
+    if (!full.startsWith("app/")) continue; // документы, выкладка и tools: их эти проверки не смотрят
+    const file = full.slice(4);
+    if (QUIET.test(file)) continue;
+    const own = NAMES.filter((n) => `test/${CHECKS[n]!.file}` === file && !CHECKS[n]!.aside);
+    const areas = AREAS.filter(([where]) => where.test(file)).flatMap(([, checks]) => checks);
+    for (const x of [...own, ...areas]) picked.add(x);
+    if (!own.length && !areas.length) common.push(file);
+  }
+  const names = [...picked].flatMap((x) => (CHECKS[x] ? [x] : NAMES.filter((n) => n.startsWith(`${x}-`)))).sort();
+  console.log(names.length ? `По изменениям: ${names.join(", ")}` : "Проверок в браузере по изменениям нет");
+  if (common.length) needsFull = `Затронут общий код, перед пушем нужен bun run test:full: ${common.join(", ")}`;
+  return names;
+}
+let needsFull = "";
 
 const asked = process.argv.slice(2);
 if (asked.some((x) => /^(list|-h|--help)$/.test(x))) {
@@ -92,13 +157,14 @@ const names = [
   ...new Set(
     asked.flatMap((x) => {
       if (x === "all") return NAMES.filter((n) => !CHECKS[n]!.aside);
-      return x === "admin" ? NAMES.filter((n) => n.startsWith("admin-")) : [x];
+      if (x === "light") return light();
+      return x === "admin" || x === "opener" ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
     }),
   ),
 ];
 const strange = names.filter((n) => !CHECKS[n]);
 if (strange.length) {
-  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, admin, ${NAMES.join(", ")}`);
+  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, ${NAMES.join(", ")}`);
   process.exit(2);
 }
 
@@ -365,6 +431,7 @@ for (const r of results.filter((r) => !r.ok || r.again))
   console.log(
     `\n${r.ok ? "Прошла со второго раза" : "Не прошла"}: ${r.name}\n  ${r.why.join("\n  ")}\n  Журнал: ${r.log}`,
   );
+if (needsFull) console.log(`\n${needsFull}`);
 const bad = results.filter((r) => !r.ok).length;
 const again = results.filter((r) => r.again).length;
 console.log(

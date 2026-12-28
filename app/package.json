@@ -9,7 +9,9 @@
     "start": "bun server/index.ts",
     "vitrina": "vp build --logLevel warn && bun server/vitrina.ts",
     "check": "vp check",
-    "test": "bun test/run.ts"
+    "test": "bun test/run.ts",
+    "test:light": "bun test/run.ts light",
+    "test:full": "bun test/run.ts all"
   },
   "dependencies": {
     "lightweight-charts": "5.4.0",

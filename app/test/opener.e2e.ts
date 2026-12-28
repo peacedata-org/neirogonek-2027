@@ -1,13 +1,14 @@
 /** Опенинг: кино въезжает в студию, за спиной Аркадия уже идёт клип вечера, потом клип вылетает на весь экран.
  *  Клипы рисует сама, data/ не нужна. Запуск: bun run test opener.
- *  Со своим фильмом: bun run build && bun test/opener.e2e.ts ПАПКА_ДЛЯ_СНИМКОВ opener.mp4. CHROME: путь к браузеру, если Chrome не установлен */
+ *  Части идут отдельно, чтобы не ждать друг друга: start, film, song.
+ *  Со своим фильмом: bun run build && bun test/opener.e2e.ts ЧАСТЬ ПАПКА_ДЛЯ_СНИМКОВ opener.mp4. CHROME: путь к браузеру, если Chrome не установлен */
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
 import { PORT } from "./port.ts";
 
-const [shots, own] = process.argv.slice(2);
+const [part, shots, own] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const dir = mkdtempSync(`${tmpdir()}/opener-`);
 let failed = 0;
@@ -192,6 +193,18 @@ async function open(port: number, browser = free, more: { userAgent?: string } =
   return { tv, errors, log, until, shot, ask, phone };
 }
 const press = (tv: Page, key = "Enter") => tv.keyboard.press(key);
+/** Включает кино и перематывает почти к лампе, где вступает песня. Сначала ждём её звук: на перемотке он бы опоздал,
+ *  и песня честно не вступила бы. Начало кино целиком смотрят lamp и pult */
+async function toLamp(tv: Page) {
+  const tune = tv.waitForResponse((r) => r.url().includes("/tune/"), { timeout: 15_000 });
+  await press(tv);
+  await (await tune).finished();
+  await Bun.sleep(300);
+  await tv.evaluate(() => {
+    const film = document.querySelector("video")!;
+    if (film.currentTime < 7) film.currentTime = 7;
+  });
+}
 
 async function whole() {
   const { tv, errors, log, until, shot, phone } = await open(PORT);
@@ -546,7 +559,7 @@ async function slow() {
 /** На телевизоре поиск кадра после каждой перемотки занимает время. До этого и картинка, и события ждут */
 async function seek(ms: number) {
   const { tv, log, until, errors } = await open(PORT + 4, free, { userAgent: "Android TV" });
-  await press(tv);
+  await toLamp(tv);
   await until((x) => x.opener && x.song.on && x.at > 10);
   await tv.evaluate((ms) => {
     const v = document.querySelector("video")!;
@@ -598,7 +611,7 @@ async function cut(
 ) {
   const { tv, errors, log, until, phone } = await open(PORT + 4);
   const p = await phone();
-  await press(tv);
+  await toLamp(tv);
   check(`${name}: песня звучит в кино`, await until((x) => x.opener && x.at > 10 && x.song.on));
   const was = (await log()).at(-1)!;
   if (then === "new")
@@ -648,7 +661,7 @@ async function cut(
 async function quiet() {
   const { tv, log, until, phone } = await open(PORT + 4);
   const p = await phone();
-  await press(tv);
+  await toLamp(tv);
   await until((x) => x.opener && x.song.on && x.at > 10);
   await hide(tv, true);
   check("скрыли вкладку: кино и песня на паузе", await until((x) => x.opener && !x.on && !x.song.on, 1000));
@@ -886,37 +899,44 @@ async function fallback(port: number, name: string) {
   );
 }
 try {
-  await Promise.all([
-    whole(),
-    again(),
-    skip(),
-    menu(),
-    mute(),
-    landing(),
-    mobileLanding(),
-    mobile(),
-    fallback(PORT + 1, "битый файл"),
-    fallback(PORT + 2, "файла нет"),
-  ]);
-  await Promise.all([
-    hold(),
-    aside(),
-    start("TV Bro, центр", [640, 360], false, BRO),
-    start("TV Bro, центр", [640, 360], true, BRO),
-    start("TV Bro, по Аркадию", [1060, 430], true, BRO),
-    start("мышь, по пустой доске", [900, 120], false),
-  ]);
-  await Promise.all([lamp(), slow(), phoneLamp(), noTune(503), noTune(404)]);
-  await Promise.all([
-    quiet(),
-    cut("пропуск", (tv) => press(tv), "goes"),
-    cut("меню", (_, send) => send("menu"), "goes"),
-    cut("пауза", (_, send) => send("play"), "goes"),
-    cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
-    cut("другая песня", (_, send) => send("next"), "new"),
-  ]);
-  await Promise.all([200, 1000, 2000].map(seek)); // 300 мс это ровно граница, на которой клип ждёт или не ждёт песню
-  await Promise.all([pult(PORT + 4, "кино"), pult(PORT + 2, "без кино"), pultNext()]);
+  if (part === "start") {
+    await Promise.all([
+      whole(),
+      again(),
+      skip(),
+      menu(),
+      mute(),
+      landing(),
+      mobileLanding(),
+      mobile(),
+      fallback(PORT + 1, "битый файл"),
+      fallback(PORT + 2, "файла нет"),
+    ]);
+    await Promise.all([
+      hold(),
+      aside(),
+      start("TV Bro, центр", [640, 360], false, BRO),
+      start("TV Bro, центр", [640, 360], true, BRO),
+      start("TV Bro, по Аркадию", [1060, 430], true, BRO),
+      start("мышь, по пустой доске", [900, 120], false),
+    ]);
+  } else if (part === "film") {
+    await Promise.all([lamp(), slow(), phoneLamp(), noTune(503), noTune(404)]);
+    await Promise.all([pult(PORT + 4, "кино"), pult(PORT + 2, "без кино"), pultNext()]);
+  } else if (part === "song") {
+    await Promise.all([
+      quiet(),
+      cut("пропуск", (tv) => press(tv), "goes"),
+      cut("меню", (_, send) => send("menu"), "goes"),
+    ]);
+    // По три экрана: шесть сразу душат процессор, и песня опаздывает к лампе
+    await Promise.all([
+      cut("пауза", (_, send) => send("play"), "goes"),
+      cut("«На ТВ»", (_, send) => send("go", "tv"), "stops"),
+      cut("другая песня", (_, send) => send("next"), "new"),
+    ]);
+    await Promise.all([200, 1000, 2000].map(seek)); // 300 мс это ровно граница, на которой клип ждёт или не ждёт песню
+  } else check(`есть часть ${part}`, false);
 } finally {
   await Promise.all([free.close(), strict.close()]);
   for (const s of servers) s.kill();

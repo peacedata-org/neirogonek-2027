@@ -1,4 +1,4 @@
-/** Настоящая полночь за три с половиной минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
+/** Настоящая полночь за три минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
  *  Запуск: bun run test midnight. Запись-заглушку делает сам. */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +14,9 @@ const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.
 const shots = process.argv[2] ?? "/tmp/shots-midnight";
 mkdirSync(shots, { recursive: true });
 const T = Date.UTC(2026, 11, 31, 21);
-const BEFORE = 120_000;
+/** За сколько до полуночи запускается сервер. Меньше нельзя: про запас телевизор качает, только если до записи больше
+ *  минуты, а начинается она за 20 секунд до полуночи. Остальное уходит на подготовку экранов */
+const BEFORE = 100_000;
 
 let failed = 0;
 function check(what: string, ok: boolean, more: unknown = "") {
@@ -174,6 +176,8 @@ async function midnight() {
   check("запись появилась на ходу, пока её нет в комнате", main.last().midnight!.rec === null);
   await run(["bun", `${tools}/ready.ts`, `${made}/stub.mp4`, "--local", "--yes"], { SHOW_DATA: s.data });
   check("сервер подхватил запись без перезапуска", await until(() => !!main.last().midnight!.rec));
+  const spare = Math.round((T - s.now()) / 1000) - 80;
+  check(`подготовка успела, в запасе ${spare} с`, spare > 0);
   const rec = main.last().midnight!.rec as Rec;
   check("метка полуночи на своём месте", Math.abs(rec.mark - 20) < 0.06, rec);
   check("эфир сам замолчал, если выбрали обычный канал", await until(async () => (await look(tv.page)).m === "tv"));
