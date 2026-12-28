@@ -253,10 +253,10 @@ body {
   display: block;
   width: 100%;
 }
-/* Два удара с интервалом 0,5 с и пауза. Двигаем только обёртку, не сам SVG. */
+/* Короткий удар раз в 5 секунд. Двигаем только обёртку, не сам SVG. */
 @media (prefers-reduced-motion: no-preference) {
   #logo {
-    animation: heartbeat 2.5s steps(3) infinite;
+    animation: heartbeat 5s steps(3) infinite;
   }
   #zero .hole,
   #zero .wink {
@@ -264,17 +264,12 @@ body {
   }
   @keyframes heartbeat {
     0%,
-    15%,
-    20%,
-    35%,
+    7.5%,
     100% {
       transform: scale(1);
     }
-    5% {
+    2.5% {
       transform: scale(1.055);
-    }
-    25% {
-      transform: scale(1.035);
     }
   }
 }
@@ -1693,7 +1688,8 @@ body {
   opacity: 1;
   transition: opacity 0.7s;
 }
-#tv[data-m="tv"] > :not(#standby):not(#dial) {
+/* Во время перебивки исходный кадр и сама шторка ещё нужны. */
+#tv[data-m="tv"]:not([data-orbit]) > :not(#standby):not(#dial) {
   visibility: hidden !important;
   transition: visibility 0s 0.7s !important;
 }

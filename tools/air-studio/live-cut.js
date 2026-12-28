@@ -31,7 +31,13 @@ style.textContent = `
   #tv[data-orbit="rest"] #snow i { animation:none }
   #tv[data-orbit="studio"] #now, #tv[data-orbit="studio"] #kar, #tv[data-orbit="studio"] #count,
   #tv[data-orbit="rest"] #now, #tv[data-orbit="rest"] #kar, #tv[data-orbit="rest"] #count { visibility: hidden }
-  #tv > .orbit-cut { z-index:14 }
+  /* Таблица и часы меняются вместе под шторкой, без штатного наплыва. */
+  #tv[data-orbit] > #standby, #tv[data-orbit] > #dial { transition:none; opacity:0; visibility:hidden }
+  #tv[data-orbit="tv"] > #standby, #tv[data-orbit="tv"] > #dial,
+  #tv[data-orbit="covered"][data-m="tv"] > #standby, #tv[data-orbit="covered"][data-m="tv"] > #dial {
+    opacity:1; visibility:visible
+  }
+  #tv > .orbit-cut { z-index:41 }
 `;
 document.head.append(style);
 
@@ -50,15 +56,16 @@ function wipe(from, direction) {
   // setStage снял covered для штатного зума. Пока въезжает «Орбита»,
   // оставляем студию в исходном состоянии. Раскладка меняется только под шторкой.
   tv.classList.toggle("covered", from !== "studio");
+  const showTarget = () => tv.classList.toggle("covered", tv.dataset.m === "clip" || tv.dataset.m === "tv");
   const swap = () => {
     if (active !== control) return;
     tv.dataset.orbit = "covered";
-    tv.classList.toggle("covered", tv.dataset.m === "clip");
+    showTarget();
   };
   const finish = () => {
     if (active !== control) return;
     // Быстрая отмена, уход в меню или скрытие вкладки до середины.
-    tv.classList.toggle("covered", tv.dataset.m === "clip");
+    showTarget();
     delete tv.dataset.orbit;
     active = null;
   };

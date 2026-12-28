@@ -1,8 +1,8 @@
 // Движение общее, а сами рисунки и краски редактора в эфирный скрипт не попадают.
 export const tilt = { orbit: -11, cassette: 9, spark: -14 };
 
-// Слева направо, как в .tiles.four на пульте. «На ТВ» переключается без перебивки.
-const buttons = ["clip", "studio", "rest"];
+// Слева направо, как в .tiles.four на пульте.
+const buttons = ["clip", "studio", "rest", "tv"];
 export function cutDirection(from, to) {
   const a = buttons.indexOf(from);
   const b = buttons.indexOf(to);
