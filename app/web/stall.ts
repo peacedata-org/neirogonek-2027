@@ -1,4 +1,5 @@
-/** Клип не открылся или встал: почему и виновата ли связь. Без номеров и адресов, только то, что сказал сам браузер */
+/** Клип не открылся или встал: почему и виновата ли связь. В причине только то, что сказал сам браузер, без номеров и адресов.
+ *  Номер клипа идёт рядом: песню по нему называет сервер, и только свою */
 import { address } from "./ahead.ts";
 import { complain } from "./fail.ts";
 
@@ -53,4 +54,4 @@ export async function reach(clip: string) {
   stop.abort(); // сервер, который не понял про два байта, прислал бы клип целиком
   return r ? r.status : 0;
 }
-export const tell = (what: string) => complain(what, "", "clip");
+export const tell = (what: string, clip?: string, sec?: number) => complain(what, "", "clip", clip, sec);

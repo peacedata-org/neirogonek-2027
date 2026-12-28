@@ -4,7 +4,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Browser, chromium, type Page, webkit } from "playwright-core";
-import type { State } from "../shared.ts";
+import type { FromServer, State, View } from "../shared.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -45,10 +45,11 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     Object.defineProperty(navigator, "webdriver", { get: () => false });
     localStorage.setItem("taught", "1");
   });
-  const it = { net: start, asked: [] as string[] };
+  const it = { net: start, asked: [] as string[], fails: [] as { clip?: string; sec?: number }[], reached: false };
   await c.route(/\/clip\/[\w-]{11}/, async (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.request().url())![1]!;
     if (!it.asked.includes(id)) it.asked.push(id);
+    if (r.request().headers().range === "bytes=0-1") it.reached = true;
     if (it.net === "lost" || (it.net === "only" && it.asked[0] !== id)) return r.abort();
     if (it.net === "junk" || (it.net === "first" && it.asked[0] === id))
       return r.fulfill({
@@ -60,6 +61,10 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     return r.continue();
   });
   const page = await c.newPage();
+  page.on("request", (r) => {
+    const said = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
+    if (said.page === "clip") it.fails.push(said);
+  });
   await page.goto(base + path);
   const frame = () => (phone ? page.frames().find((f) => f.url().includes("#solo-"))! : page.mainFrame());
   if (!(await soon(() => !!frame(), 8000))) throw new Error("Эфир на телефоне не открылся");
@@ -72,7 +77,7 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
       const v = document.querySelector("video")!;
       return !v.paused && !v.error && v.currentTime > 0.3;
     });
-  return { c, page, it, show, plays, warn: () => page.locator("#warn").innerText() };
+  return { c, page, it, room, show, plays, warn: () => page.locator("#warn").innerText() };
 }
 /** Ждёт, пока сбудется. Нет: false */
 async function soon(what: () => Promise<boolean> | boolean, ms = 12_000) {
@@ -133,6 +138,8 @@ async function telly() {
   await x.c.close();
 }
 
+/** Песни, у которых клип не открылся */
+let broken: string[] = [];
 async function keys() {
   const x = await visit(chrome, "/tv", TV, "junk");
   await x.page.keyboard.press("Enter");
@@ -144,6 +151,7 @@ async function keys() {
   check("пропустили две песни, не больше", n === 3, n);
   await Bun.sleep(9000);
   check("дальше не листаем", x.show().n === n, x.show().n);
+  broken = x.show().order.slice(0, 3);
   x.it.net = "good";
   await soon(async () => (await x.warn()).includes("ОК"), 6000);
   await x.page.keyboard.press("Enter");
@@ -168,8 +176,42 @@ async function single() {
   await x.c.close();
 }
 
+/** Пока страница спрашивает сервер о битом клипе, песню уже сменили */
+async function switched() {
+  const x = await visit(chrome, "/tv", TV, "first");
+  await x.page.keyboard.press("Enter");
+  await soon(() => x.it.reached, 20_000);
+  await x.page.keyboard.press("n");
+  check("песню сменили раньше, чем ушла ошибка", (await soon(() => x.show().n === 2, 1200)) && !x.it.fails.length);
+  await soon(() => x.it.fails.length > 0);
+  const [fail] = x.it.fails;
+  check("в ошибке клип, который упал", !!fail && fail.clip === x.it.asked[0] && fail.sec === 0, [fail, x.it.asked]);
+
+  // Отрывок в игре: ни его песню, ни ту, что шла до игры, не называем
+  const pult = new WebSocket(`${base.replace("http", "ws")}/live?room=${x.room}`);
+  let view: View | null = null;
+  pult.onmessage = (e) => {
+    const m = JSON.parse(String(e.data)) as FromServer;
+    if (m.type === "state") view = m;
+  };
+  const press = (a: string, n?: number) => pult.send(JSON.stringify({ do: { a, x: n } }));
+  const now = () => view as View | null;
+  await soon(() => !!now());
+  press("tile", 0);
+  await soon(() => now()!.mode === "game");
+  x.it.net = "junk";
+  const nameless = () => x.it.fails.some((f) => f.clip === "");
+  for (let i = 0; i < 30 && !nameless(); i++) {
+    if (!now()!.game?.media) press("ok");
+    await Bun.sleep(700);
+  }
+  check("отрывок игры песней не назван", nameless(), [x.it.fails, now()!.game?.media]);
+  pult.close();
+  await x.c.close();
+}
+
 try {
-  await Promise.all([untouched(), telly(), keys(), single()]);
+  await Promise.all([untouched(), telly(), keys(), single(), switched()]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];
@@ -178,11 +220,19 @@ try {
   check("в журнале причина", why.some((x) => /SOURCE.*net \d, ready 0.*server silent/.test(x)), why); // prettier-ignore
   check("связь отличается от негодного файла", why.some((x) => /server 206/.test(x)), why); // prettier-ignore
   check("браузер коротко, номеров нет", why.every((x) => /(Chrome|Safari) \d+, \S+$/.test(x) && !/http|clip\//.test(x)), why); // prettier-ignore
+  const list = (await (await fetch(`${base}/songs`)).json()) as { id: string; artist: string; title: string }[];
+  const names = broken.map((id) => list.find((s) => s.id === id)!).map((s) => `${s.artist} — ${s.title}, `);
+  check("песни названы", names.length === 3 && names.every((n) => why.some((x) => x.startsWith(n) && /, [\w-]{11}, \d+ с: /.test(x))), [names, why]); // prettier-ignore
+  check(
+    "отрывок в журнале без песни",
+    why.some((x) => /^Не песня из каталога, \d+ с: /.test(x)),
+    why,
+  );
   const { signs } = (await (await fetch(`${base}/admin/data`, { headers })).json()) as {
     signs: { level: string; what: string }[];
   };
   const sign = signs.find((s) => s.what.startsWith("Клипы не"));
-  check("у четырёх из четырёх: это уже тревога", sign?.level === "bad", signs);
+  check("у всех сразу: это уже тревога", sign?.level === "bad", signs);
 } finally {
   await Promise.all([chrome.close(), safari?.close()]);
   server.kill();

@@ -19,10 +19,12 @@ const page = () => {
           : "remote";
 };
 const sent: string[] = [];
-export function complain(fail: string, at = "", from = page()) {
-  if (!fail || sent.length >= 5 || sent.indexOf(fail + at) >= 0) return;
-  sent.push(fail + at);
-  send({ fail: fail.slice(0, 400), at, page: from });
+/** clip и sec: какой клип не открылся и на какой секунде. Та же беда у другой песни это новая ошибка */
+export function complain(fail: string, at = "", from = page(), clip?: string, sec?: number) {
+  const same = fail + at + (clip || "");
+  if (!fail || sent.length >= 5 || sent.indexOf(same) >= 0) return;
+  sent.push(same);
+  send({ fail: fail.slice(0, 400), at, page: from, clip, sec });
 }
 /** Обещание, которое не сбылось */
 export function report(x: unknown) {

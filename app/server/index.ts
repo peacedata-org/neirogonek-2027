@@ -43,6 +43,7 @@ setInterval(shelf, DAY).unref();
 opener.ready = existsSync(`${DATA}/opener.mp4`);
 const { songs, quiz } = await library(DATA);
 const list = songs.map(listed);
+const byClip = new Map(songs.map((s) => [s.clip, s]));
 const secrets = Bun.file(`${DATA}/.env`);
 const env = Object.fromEntries(
   ((await secrets.exists()) ? await secrets.text() : "")
@@ -263,7 +264,7 @@ const server = Bun.serve<Client>({
     const ip = address(srv.requestIP(req)?.address ?? "", req.headers.get("x-forwarded-for"));
     if (!LIMITS.http.ok(ip)) return fail(429);
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
-    if (path === "/beat" && req.method === "POST") return beat(req, ip);
+    if (path === "/beat" && req.method === "POST") return beat(req, ip, byClip);
     if (path === "/admin/live") return admin.connect(req, srv, ip);
     if (path === "/admin" || path.startsWith("/admin/")) return admin.handle(req, url, ip);
     if (path === "/lend" && req.method === "POST" && process.env.SHOW_LENDS === "1") return lend(req, srv);

@@ -1815,6 +1815,13 @@ async function look() {
         41,
       ],
       ["warn", "Нейросеть", "ответ 429", "", 12],
+      [
+        "warn",
+        "Клип не открылся",
+        "Проверочный хор мальчиков и юношей имени Нового года — Песня с очень длинным названием, AbCdEfGh-01, 163 с: DECODE, address, net 1, ready 1 (PipelineStatus::PIPELINE_ERROR_DECODE: Failed to send video packet for decoding: {timestamp=163000000 duration=40000 size=12), server 206, first DECODE, blob",
+        "YaBrowser 24, телевизор",
+        4,
+      ],
       ["info", "Клипы гостей", "age: ERROR: [youtube] Sign in to confirm your age", "youtube.com", 7],
       ["warn", "Вход хозяина", "Неверный ключ", "", 2],
     ] as const
@@ -2039,6 +2046,10 @@ async function look() {
   await wide.locator("#q").fill("replaceall");
   await wide.waitForTimeout(700);
   check("поиск по журналу", (await wide.locator(".log li").count()) === 1);
+  await wide.locator("#q").fill("хор мальчиков песня");
+  await wide.waitForTimeout(700);
+  const found = await wide.locator(".log li").allInnerTexts();
+  check("упавший клип находится по названию песни", found.length === 1 && found[0]!.includes("AbCdEfGh-01"));
   await wide.locator("#q").fill("");
   await wide.locator("#level").selectOption("error");
   await wide.waitForTimeout(700);

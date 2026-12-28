@@ -4,7 +4,7 @@ import { same, ticket, valid } from "../server/admin.ts";
 import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
 import { Homes, signs, type Vitals } from "../server/health.ts";
-import { clean, Journal } from "../server/journal.ts";
+import { clean, Journal, journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
 import { census, type Glance, Watch } from "../server/watch.ts";
@@ -349,6 +349,74 @@ describe("вести со страниц", () => {
     expect(hear({ here: 0, was: "" }, "Googlebot/2.1", "1")).toBe(false);
     expect(hear({ here: 0, was: "" }, PC.replace("Chrome", "HeadlessChrome"), "1")).toBe(false);
     expect(hear({ here: 0, was: "" }, PC, "1")).toMatch(/^\d{4}-\d\d-\d\d \d+$/);
+  });
+  describe("клип не открылся", () => {
+    const song = (clip: string, title: string) => ({ clip, artist: "Проверочный хор", title }) as Song;
+    // Названия и номера разнятся одними цифрами: записи всё равно разные
+    const [one, two] = [song("AbCdEfGh-01", "Зима 1"), song("AbCdEfGh-02", "Зима 2")] as const;
+    const songs = new Map([one, two].map((s) => [s.clip, s]));
+    const WHY =
+      "DECODE, address, net 1, ready 1 (PipelineStatus::PIPELINE_ERROR_DECODE), server 206, first DECODE, blob";
+    let ip = 0;
+    const say = (more: object, agent = TV, page = "clip") =>
+      expect(hear({ fail: WHY, at: "", page, ...more }, agent, `клип ${++ip}`, songs)).toBe(true);
+    /** Записи, которые появились или прибавили после действия */
+    const news = (act: () => void) => {
+      const was = new Map(journal.list().map((x) => [x.key, x.n]));
+      act();
+      return journal
+        .list()
+        .map((x) => ({ ...x, n: x.n - (was.get(x.key) ?? 0) }))
+        .filter((x) => x.n);
+    };
+
+    it("песню называет каталог, она одна запись, где бы и на чём ни упала", () => {
+      const list = news(() => {
+        say({ clip: one.clip, sec: 63 });
+        say({ clip: one.clip, sec: 7, fail: WHY.replace("ready 1", "ready 0") });
+        say({ clip: one.clip, sec: 64, fail: "SOURCE, blob, net 3, ready 0, server 206, first DECODE, blob" }, IPHONE);
+        say({ clip: one.clip, sec: 63 });
+        say({ clip: two.clip, sec: 63 });
+      });
+      expect(list.map((x) => [x.source, x.text, x.n, x.place]).sort((a, b) => Number(b[2]) - Number(a[2]))).toEqual([
+        ["Клип не открылся", `Проверочный хор — Зима 1, AbCdEfGh-01, 63 с: ${WHY}`, 4, "Chrome 138, телевизор"],
+        ["Клип не открылся", `Проверочный хор — Зима 2, AbCdEfGh-02, 63 с: ${WHY}`, 1, "Chrome 138, телевизор"],
+      ]);
+      expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
+    });
+    it("чужой номер и подделка в журнал не попадают", () => {
+      const fakes = [
+        "Vasya-Pupki",
+        "",
+        "<img src=x onerror=alert(1)>",
+        "Вася".repeat(300),
+        "__proto__",
+        "constructor",
+        { clip: one.clip },
+        [one.clip],
+        ` ${one.clip}`,
+        null,
+        7,
+        true,
+      ];
+      const list = news(() => fakes.forEach((clip, i) => say({ clip, sec: i })));
+      expect(list.map((x) => [x.text, x.n])).toEqual([[`Не песня из каталога, 11 с: ${WHY}`, fakes.length]]);
+    });
+    it("секунда только целая, на негодную не смотрим", () => {
+      const bad = ["63", -1, 1.5, 1e9, null, { a: 1 }, "<b>"];
+      const list = news(() => bad.forEach((sec) => say({ clip: one.clip, sec })));
+      expect(list.map((x) => [x.text, x.n])).toEqual([[`Проверочный хор — Зима 1, AbCdEfGh-01: ${WHY}`, bad.length]]);
+    });
+    it("старая страница и опенинг без номера, у других ошибок песни нет", () => {
+      const list = news(() => {
+        say({});
+        say({ fail: "opener, SOURCE, address, net 3, ready 0" });
+        say({ fail: "x is not a function", clip: one.clip, sec: 5 }, TV, "screen");
+      });
+      expect(list.map((x) => x.text).sort()).toEqual(
+        [WHY, "opener, SOURCE, address, net 3, ready 0", "x is not a function"].sort(),
+      );
+    });
   });
   it("один гость за сутки один раз и на одном месте", () => {
     // 5:59 и 6:00 по Москве далёкого дня: в общем счётчике больше никого нет

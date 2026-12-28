@@ -47,14 +47,16 @@ export class Journal {
     this.version = version;
   }
 
-  note(level: Level, source: string, what: unknown, place = "", guest = false) {
+  /** own: слова самого сервера, встают впереди и не вырезаются. same: что считать одной записью, если не сам текст */
+  note(level: Level, source: string, what: unknown, place = "", guest = false, own = "", same = "") {
     this.turn++;
     try {
-      const text = clean(what instanceof Error ? `${what.name}: ${what.message}` : String(what), guest) || "без текста";
+      const said = clean(what instanceof Error ? `${what.name}: ${what.message}` : String(what), guest) || "без текста";
+      const text = own ? `${own}: ${said}` : said;
       const at = this.clock();
       const where = place.slice(0, 120);
       const key = createHash("sha256")
-        .update([level, source, text.replace(/\d+/g, "#"), where.replace(/, .*/, "")].join("\n"))
+        .update([level, source, ...(same ? [same] : [text.replace(/\d+/g, "#"), where.replace(/, .*/, "")])].join("\n"))
         .digest("hex")
         .slice(0, 16);
       pulse.count(`log:${level}`);

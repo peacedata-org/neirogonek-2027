@@ -1,5 +1,6 @@
 /** Короткие вести со страниц: пришёл гость, метка ссылки, шаг туториала, ошибка в браузере. Кто именно, не спрашиваем и не храним. */
 import { DAY, dateOf, dayFrom, dayOf, PLACE } from "../day.ts";
+import type { Song } from "../shared.ts";
 import { browserOf, isBot, type Kind, kindOf } from "./device.ts";
 import { journal } from "./journal.ts";
 import { Limit } from "./limits.ts";
@@ -49,10 +50,22 @@ export function visit(place: number, was: string, kind: Kind, now = Date.now()) 
   return `${today} ${day + DAY - now}`;
 }
 
+/** Песни каталога по номеру клипа */
+export type Songs = ReadonlyMap<string, Song>;
+/** Какая песня не открылась. Номер от гостя только ищем в каталоге, в журнал идёт то, что лежит там.
+ *  Старые страницы номера не шлют: о них ничего и не говорим */
+function which(clip: unknown, sec: unknown, songs: Songs) {
+  if (clip === undefined) return { own: "", same: "" };
+  const song = typeof clip === "string" ? songs.get(clip) : undefined;
+  const name = song ? `${song.artist} — ${song.title}, ${song.clip}` : "Не песня из каталога";
+  const at = typeof sec === "number" && Number.isInteger(sec) && sec >= 0 && sec < 36_000 ? `, ${sec} с` : "";
+  return { own: name + at, same: song ? song.clip : "" };
+}
+
 /** false: такое не принимаем. Строка: это ответ странице */
-export function hear(x: unknown, agent: string, ip: string): boolean | string {
+export function hear(x: unknown, agent: string, ip: string, songs: Songs = new Map()): boolean | string {
   if (typeof x !== "object" || x === null || isBot(agent)) return false;
-  const { here, was, touch, tour, of, fail, at, page, tag } = x as Record<string, unknown>;
+  const { here, was, touch, tour, of, fail, at, page, tag, clip, sec } = x as Record<string, unknown>;
   const kind = kindOf(agent, "", touch === true);
   if (here !== undefined) {
     if (!Object.values(PLACE).some((x) => x === here) || typeof was !== "string") return false;
@@ -74,7 +87,8 @@ export function hear(x: unknown, agent: string, ip: string): boolean | string {
     const source = typeof page === "string" && Object.hasOwn(PAGES, page) ? PAGES[page] : null;
     if (!source) return false;
     const spot = /^[\w.-]{1,60}:\d{1,7}(:\d{1,7})?$/.test(String(at)) ? `${String(at)}, ` : "";
-    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true);
+    const { own, same } = which(page === "clip" ? clip : undefined, sec, songs);
+    journal.note("warn", source, fail.slice(0, 400), `${spot}${browserOf(agent)}, ${DEVICE[kind]}`, true, own, same);
   } else return false;
   return true;
 }
@@ -86,7 +100,7 @@ function reads(x: unknown, agent: string) {
   return readers.hear(reading, kindOf(agent, "", touch === true), room, gone === true);
 }
 
-export async function beat(req: Request, ip: string) {
+export async function beat(req: Request, ip: string, songs?: Songs) {
   const answer = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   const origin = req.headers.get("origin");
   if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) return answer(403);
@@ -98,7 +112,7 @@ export async function beat(req: Request, ip: string) {
   try {
     const agent = req.headers.get("user-agent") ?? "";
     if (here) return answer(reads(JSON.parse(text), agent) ? 204 : 400);
-    const said = hear(JSON.parse(text), agent, ip);
+    const said = hear(JSON.parse(text), agent, ip, songs);
     if (typeof said === "string") return new Response(said, { headers: { "Cache-Control": "no-store" } });
     return answer(said ? 204 : 400);
   } catch {
