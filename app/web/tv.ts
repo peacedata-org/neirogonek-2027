@@ -12,6 +12,7 @@ import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
+import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { queue, renew, stale, welcome } from "./fresh.ts";
@@ -270,6 +271,10 @@ function take(m: View) {
   show(m);
   phone?.show(m);
   drawLock?.();
+  if (eager() && !m.on) {
+    okAt = 0; // это то самое нажатие, а не второе следом
+    document.body.click();
+  }
   if (!heir || here) return;
   if (!welcome() && giveUp("not wanted any more")) return; // пока подключались, повернули рубильник или обновили сервер
   second(); // часы и отсчёт рисуем до того, как нас покажут
@@ -292,6 +297,8 @@ const act = (
   x: string | number | undefined = wish(a),
   n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
 ) => {
+  // Ответа ещё нет. ОК помнит early.ts: дошло бы дважды, и вечер встал бы на паузу. А стрелка включила бы его сразу в меню
+  if (!S && parent === window) return;
   if (a === "back" || !isPlayer()) moved = true;
   post({ do: { a, x, n } });
 };
