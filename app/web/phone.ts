@@ -377,7 +377,23 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     }),
   );
   off("Включаю студию…", "Секунду");
+  /** Страница рамки дошла целиком, и это она, а не ошибка сервера. Дальше рамка чинит себя сама (guard.ts, lazy.ts) */
+  const whole = () => {
+    const page = frame.contentDocument;
+    return !!page && page.readyState !== "loading" && !!page.querySelector("meta[name=mark]");
+  };
+  /** Оборвалась на полпути: браузер об этом молчит, и студия не открылась бы никогда. Вставляем рамку заново, она загрузится сначала */
+  let timer: ReturnType<typeof setTimeout>;
+  const again = (ms: number) => {
+    timer = setTimeout(() => {
+      if (whole()) return;
+      air.prepend(frame);
+      again(Math.min(ms * 2, 30_000));
+    }, ms);
+  };
+  again(8000);
   await ready;
+  clearTimeout(timer!);
   document.body.classList.toggle("fixed", !!screen()?.fixed);
   $("small").hidden = !screen()?.small.can;
   if (hurry) {
