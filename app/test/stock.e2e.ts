@@ -213,18 +213,39 @@ async function fox() {
 }
 
 /** Песня играет из запаса, хотя воркеров нет */
-async function plain(name: string, base: string, prepare: (c: BrowserContext) => Promise<unknown>) {
+async function plain(name: string, base: string, prepare: (c: BrowserContext) => Promise<unknown>, ms = 15_000) {
   const page = await open(base, prepare);
   const x = await screen(page, base);
   await x.sing();
   const saved = () => x.run<number>(`performance.getEntriesByType("resource").filter((r) => r.initiatorType === "fetch" && r.name.includes("/clip/")).length`); // prettier-ignore
-  check(`${name}: клипы качает сама страница`, await until(async () => (await saved()) > 1), await saved());
+  check(`${name}: клипы качает сама страница`, await until(async () => (await saved()) > 1, ms), await saved());
   await Bun.sleep(700); // последний ещё складывается
   await x.next();
   const now = await x.look();
   check(`${name}: и следующий играет из запаса`, now.src.startsWith("blob:") && !now.kept.length, now);
   check(`${name}: и перематывается`, await x.seeks(60, 20), await x.look());
   quiet(name, page);
+  x.end();
+}
+
+/** Клип едет дольше, чем воркеру можно молчать. Воркер отзывается, и закачку никто не рвёт */
+async function slow(base: string) {
+  let asked = 0;
+  const page = await open(base, (c) =>
+    c.route(/\/clip\/[\w-]{11}/, async (r) => {
+      if (r.request().resourceType() === "fetch" && !asked++) await Bun.sleep(17_000);
+      await r.continue();
+    }),
+  );
+  const x = await screen(page, base);
+  await x.sing();
+  await until(() => asked > 0);
+  check(
+    "медленный сервер: клип всё-таки лёг в воркер",
+    await until(async () => (await x.look()).kept.length > 0, 25_000),
+  );
+  check("медленный сервер: и качали его один раз", asked <= 2, asked);
+  quiet("медленный сервер", page);
   x.end();
 }
 
@@ -280,6 +301,13 @@ async function rough(base: string) {
 try {
   const s = await stand("plain", PORT + 2);
   const nowhere = (c: BrowserContext) => c.route(/\/assets\/stock-/, (r) => r.fulfill({ status: 404, body: "" }));
+  /** Отвечает, сколько клип весит, и больше ни слова */
+  const faint = (c: BrowserContext) =>
+    c.route(/\/assets\/stock-/, async (r) => {
+      const response = await r.fetch();
+      const spell = "setInterval = () => 0; Response.prototype.blob = () => new Promise(() => {});";
+      await r.fulfill({ response, body: spell + (await response.text()) });
+    });
   const fall = (e: Error) => check(e.message.split("\n").slice(0, 3).join(" "), false);
   await Promise.all(
     [
@@ -287,6 +315,8 @@ try {
       fox(),
       plain("браузер без воркеров", s.base, (c) => c.addInitScript("delete window.Worker")),
       plain("файл воркера не доехал", s.base, nowhere),
+      plain("воркер замолчал посреди закачки", s.base, faint, 45_000),
+      slow(s.base),
       rough(s.base),
     ].map((x) => x.catch(fall)),
   );

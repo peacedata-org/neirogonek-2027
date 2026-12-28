@@ -1,7 +1,7 @@
 /** Как страница телевизора обходится с зеркалами: когда пробует, когда верит и когда больше не трогает */
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { View } from "../shared.ts";
-import { haul } from "../web/haul.ts";
+import { haul, PULSE } from "../web/haul.ts";
 import type { Ask } from "../web/stock.ts";
 
 const M1 = "https://m1.example.org";
@@ -322,10 +322,10 @@ test("место на диске: браузер сказал, не умеет, 
 // Воркеры. Окно, которое их заводит, и сами они здесь подставные: настоящие проверяет ahead.e2e.ts
 
 type Hand = { off: boolean; url: string };
-/** Окно, где живут воркеры. deaf: воркер не запускается, mute: молчит */
-function outer({ deaf = false, mute = false } = {}) {
+/** Окно, где живут воркеры. deaf: воркер не запускается, mute: молчит, faint: запустился и замолчал на первой же просьбе */
+function outer({ deaf = false, mute = false, faint = false } = {}) {
   const hands: Hand[] = [];
-  const it = { hands, deaf, mute, running: () => hands.filter((x) => !x.off).map((x) => x.url) };
+  const it = { hands, deaf, mute, faint, running: () => hands.filter((x) => !x.off).map((x) => x.url) };
   class Worker implements Hand {
     off = false;
     url = "";
@@ -338,11 +338,15 @@ function outer({ deaf = false, mute = false } = {}) {
       if (it.deaf) queueMicrotask(() => this.onerror && this.onerror({ preventDefault() {} }));
     }
     postMessage(ask: Ask) {
-      if (it.deaf || it.mute) return;
-      this.answer(ask).then(
-        (data) => this.off || this.onmessage!({ data }),
-        (e) => this.off || this.onmessage!({ data: { why: String(e) } }),
-      );
+      if (it.deaf || it.mute || (it.faint && ask)) return;
+      const tell = (data: object) => this.off || this.onmessage!({ data });
+      const pulse = setInterval(tell, PULSE, { alive: true });
+      void this.answer(ask)
+        .catch((e) => ({ why: String(e) }))
+        .then((data) => {
+          clearInterval(pulse);
+          tell(data);
+        });
     }
     async answer(ask: Ask) {
       if (!ask) return {};
@@ -408,23 +412,44 @@ test("воркер: клип оборвался, паузы те же, что и
   paused(it, [5, 30, 60, 120]);
   expect([hands.length, running()]).toEqual([5, []]);
 });
-test("воркер не запускается: клип берём сами, а после второго раза воркеров не заводим", async () => {
-  for (const [how, wait] of [
-    ["deaf", 3],
-    ["mute", 22],
-  ] as const) {
-    page = await another(0.5);
-    vi.stubGlobal("URL", Links);
-    const { window, hands, running } = outer({ [how]: true });
+for (const [what, how, wait] of [
+  ["не запускается", { deaf: true }, 5],
+  ["молчит с самого начала", { mute: true }, 30],
+  ["запустился и замолчал", { faint: true }, 30],
+] as const)
+  test(`воркер ${what}: клип берём сами, а после второго раза воркеров больше не заводим`, async () => {
+    const { window, hands, running } = outer(how);
     answer = () => weighing(17e6);
+    vi.stubGlobal("URL", Links);
     page.carry(window, "/stock.js");
-    await evening(wait + 2);
-    expect([page.ready("a")!.url, page.ready("b")!.url]).toEqual(["blob:page", "blob:page"]);
-    page.stock(["b"], [song("c")], true);
-    await pass();
-    expect([!!page.ready("c"), hands.length, running()]).toEqual([true, 2, []]);
+    await evening(wait);
+    expect([page.ready("a")?.url, page.ready("b")?.url]).toEqual(["blob:page", "blob:page"]);
+    for (const clip of ["c", "d", "e", "f"]) {
+      await evening(1, [song(clip)]);
+      expect([page.ready(clip)?.url, hands.length, running()]).toEqual(["blob:page", 2, []]);
+    }
     expect(await shelf()).toMatch(/slipped 0,/);
-  }
+  });
+test("замолчал воркер, а не зеркало: зеркало не виновато, и клип с него берёт страница", async () => {
+  const { window } = outer({ faint: true });
+  answer = (_, probe) => (probe ? piece() : weighing(17e6));
+  vi.stubGlobal("URL", Links);
+  page.carry(window, "/stock.js");
+  page.guide(given());
+  await pass();
+  await evening(12, [song("a")]);
+  expect([page.ready("a")?.url, page.nearest("a")]).toEqual(["blob:page", `${M1}/clip/a`]);
+});
+test("главный сервер отдаёт клип десять минут, а воркер отзывается: закачка доходит до конца", async () => {
+  const { window, hands, running } = outer();
+  let done = () => {};
+  const slow = weighing(17e6);
+  answer = () => Object.assign(slow, { blob: () => new Promise((ok) => (done = () => ok({ size: 17e6 }))) });
+  page.carry(window, "/stock.js");
+  await evening(600, [song("a")]);
+  done();
+  await pass();
+  expect([page.ready("a")?.url, hands.length, running().length]).toEqual(["blob:hand-0", 1, 1]);
 });
 test("связи не было, и воркер не доехал: виноват не он. Связь вернулась, и клип снова у воркера", async () => {
   const it = outer({ deaf: true });
@@ -494,6 +519,28 @@ test("сервер не сказал, сколько клип весит: бол
   expect(sent).toBeLessThan(16);
   await evening(20);
   expect([page.ready("a"), !!page.ready("b"), asked]).toEqual([undefined, true, ["/clip/a", "/clip/b"]]);
+});
+test("веса сервер не сказал, а не влез клип только из-за того, что играет: место освободилось, и он лёг", async () => {
+  vi.stubGlobal("URL", Links);
+  const parts = () => {
+    let left = 5;
+    const pull = (c: ReadableStreamDefaultController) => (left-- ? c.enqueue(new Uint8Array(10e6)) : c.close());
+    return new Response(new ReadableStream({ pull }));
+  };
+  for (const way of ["страница", "воркер"]) {
+    page = await another(0.5);
+    if (way === "воркер") page.carry(outer().window, "/stock.js");
+    answer = (url) => (url === "/clip/a" ? weighing(80e6) : parts());
+    await evening(1, [song("a")]);
+    page.stock(["a"], [song("b")], true);
+    await vi.waitFor(() => expect(page.enough("b")).toBe(true));
+    const { length } = asked;
+    page.stock(["a"], [song("b")], true);
+    await pass();
+    expect([way, page.ready("b"), asked.length]).toEqual([way, undefined, length]);
+    page.stock(["x"], [song("b")], true);
+    await vi.waitFor(() => expect([way, !!page.ready("b")]).toEqual([way, true]));
+  }
 });
 
 /** Прежняя страница с запасом в воркерах и новая рядом с ней */

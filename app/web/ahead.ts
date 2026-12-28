@@ -1,6 +1,6 @@
 import type { Line, View } from "../shared.ts";
 import { complain } from "./fail.ts";
-import { haul, HEAVY } from "./haul.ts";
+import { haul, HEAVY, PULSE } from "./haul.ts";
 import type { Answer, Ask } from "./stock.ts";
 
 type Song = View["song"];
@@ -23,7 +23,8 @@ const kept = new Map<string, Kept>();
 let over = false;
 let busy: { clip: string; url: string; stop: AbortController } | null = null;
 let rest = 0;
-/** Эти клипы в запас не влезли, и сколько они весят. Освободится место, попробуем снова */
+/** Эти клипы в запас не влезли, и сколько они весят. Сервер веса не сказал: здесь место, которого точно мало.
+ *  Освободится больше, попробуем снова */
 const heavy = new Map<string, number>();
 function room() {
   let left = ROOM - taken;
@@ -177,22 +178,28 @@ const me = Math.random();
 export const claim = () => kept.forEach(({ worker }) => worker && (worker.master = me));
 
 const BROKEN = "worker is broken";
-/** Столько воркеров подряд не запустилось, хотя клип сервер отдавал. После второго качаем только сами */
+/** Столько воркеров подряд сломалось, хотя клип сервер отдавал. После второго до конца жизни страницы качаем только сами */
 let broken = 0;
-/** Клип, который воркер не взял: сейчас качаем его сами */
-let refused = "";
-/** Спрашивает воркер и ждёт ответа. Не вышло или клип больше не нужен: воркер выключен, и закачки нет */
-const say = (worker: Carrier, ask: Ask, signal: AbortSignal, ms = 0) =>
+/** Воркер сломался: следующий клип качаем сами */
+let refused = false;
+/** Столько раз по PULSE воркер молчит, прежде чем считать его сломанным. Считаем проверки, а не время: телевизор проснулся
+ *  или подвис, и время прошло, а слова воркера ещё ждут очереди. Раньше срока зеркала: иначе виноватым вышло бы оно */
+const MUTE = 3;
+/** Спрашивает воркер и ждёт ответа, сколько понадобится, пока он отзывается. Не вышло или клип больше не нужен: воркер
+ *  выключен, и закачки нет */
+const say = (worker: Carrier, ask: Ask, signal: AbortSignal) =>
   new Promise<Answer>((ok, no) => {
+    let mute = 0;
+    const watch = setInterval(() => ++mute >= MUTE && fail(BROKEN), PULSE);
     const fail = (why: string) => {
-      clearTimeout(timer);
+      clearInterval(watch);
       worker.terminate();
       no(new Error(why));
     };
-    const timer = ms ? setTimeout(fail, ms, BROKEN) : undefined;
     worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+      if (data.alive) return void (mute = 0);
       if (data.why) return fail(data.why);
-      clearTimeout(timer);
+      clearInterval(watch);
       ok(data);
     };
     worker.onerror = (e) => {
@@ -203,7 +210,8 @@ const say = (worker: Carrier, ask: Ask, signal: AbortSignal, ms = 0) =>
     worker.postMessage(ask);
   });
 type Load = { size: number; take: () => Promise<Omit<Kept, "lines">> };
-type Way = (url: string, signal: AbortSignal) => Promise<Load>;
+/** space: больше стольких байт не берём */
+type Way = (url: string, space: number, signal: AbortSignal) => Promise<Load>;
 /** Запускает воркер под один клип */
 async function hire({ Worker }: World, signal: AbortSignal): Promise<Way> {
   let worker: Carrier;
@@ -212,9 +220,9 @@ async function hire({ Worker }: World, signal: AbortSignal): Promise<Way> {
   } catch {
     throw new Error(BROKEN);
   }
-  await say(worker, null, signal, 8000);
-  return async (from) => {
-    const { size = 0 } = await say(worker, { url: from, room: room() }, signal);
+  await say(worker, null, signal);
+  return async (from, space) => {
+    const { size = 0 } = await say(worker, { url: from, room: space }, signal);
     const take = async () => {
       const { url = "", size = 0 } = await say(worker, true, signal);
       worker.onmessage = worker.onerror = signal.onabort = null;
@@ -226,8 +234,8 @@ async function hire({ Worker }: World, signal: AbortSignal): Promise<Way> {
   };
 }
 /** Прежний способ: клип держит сама страница */
-const own: Way = async (from, signal) => {
-  const { size, take } = await haul(from, room(), signal);
+const own: Way = async (from, space, signal) => {
+  const { size, take } = await haul(from, space, signal);
   return { size, take: () => take().then(lay) };
 };
 const lay = (blob: Blob) => ({ url: URL.createObjectURL(blob), size: blob.size, blob });
@@ -286,8 +294,10 @@ async function fetchClip(song: Song) {
   const stop = new AbortController();
   const url = nearest(clip);
   busy = { clip, url, stop };
-  const byHand = refused === clip;
-  refused = "";
+  const byHand = refused;
+  refused = false;
+  const helper = broken < 2 && !byHand && world;
+  let space = 0;
   // Провайдер бывает заморозит связь с зеркалом посреди клипа, и ошибки не будет никогда. Срок с запасом: тянет хотя бы
   // 1 Мбит/с, успеет. Главному серверу срока нет, другого места взять клип тоже нет
   let late = false;
@@ -303,9 +313,10 @@ async function fetchClip(song: Song) {
     }, ms);
   };
   try {
-    const way = world && broken < 2 && !byHand ? await hire(world, stop.signal) : own;
+    const way = helper ? await hire(helper, stop.signal) : own;
     until(10_000);
-    const { size, take } = await way(url, stop.signal);
+    space = room();
+    const { size, take } = await way(url, space, stop.signal);
     came = true;
     until(10_000 + (size || ROOM) / 125);
     if (size > room()) {
@@ -319,7 +330,8 @@ async function fetchClip(song: Song) {
     );
     const file = await take();
     row = 0;
-    broken = byHand ? broken + 1 : 0;
+    if (byHand) broken++;
+    else if (helper) broken = 0;
     clearTimeout(timer);
     let alone = false;
     timer = setTimeout(() => {
@@ -331,8 +343,8 @@ async function fetchClip(song: Song) {
     else free(file);
   } catch (e) {
     const why = String(e);
-    if (why.indexOf(BROKEN) >= 0) return void (refused = clip); // через секунду возьмёмся сами
-    if (why.indexOf(HEAVY) >= 0) return void heavy.set(clip, Infinity);
+    if (why.indexOf(BROKEN) >= 0) return void (refused = true); // через секунду возьмёмся сами
+    if (why.indexOf(HEAVY) >= 0) return void heavy.set(clip, space + 1);
     rest = Date.now() + 5000; // сеть пропала
     /** Очередь сменилась или страница ушла из эфира. Бывает и пока ждём ответа сервера: клип уже не нужен, и это не срыв */
     const cut = () => stop.signal.aborted && !late;

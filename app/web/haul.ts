@@ -2,6 +2,8 @@
 
 /** Сервер не сказал, сколько клип весит, а он всё едет и едет */
 export const HEAVY = "clip is too heavy";
+/** Как часто воркер отзывается, пока занят. Клип едет и десять минут, а молчит только сломанный воркер */
+export const PULSE = 3000;
 
 /** Открывает клип. size: сколько он весит, 0: сервер не сказал. take: забрать целиком. room: больше стольких байт не берём */
 export async function haul(url: string, room: number, signal?: AbortSignal) {
