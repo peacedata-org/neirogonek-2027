@@ -1,6 +1,6 @@
 #!/bin/sh
 # Пока включён этот компьютер: копия сервера домой раз в 10 минут и сторож раз в минуту, он пишет на почту о поломках.
-# Дежурство раз в пять минут: новое в журнале будит агента (deploy/duty.py)
+# Дежурство раз в пять минут: новое в журнале будит агента (deploy/duty.py). О поломке его сразу зовёт сторож
 # Включить: deploy/timer.sh, выключить: deploy/timer.sh off. Почта для сторожа в data/.env, образец в .env.example
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -8,9 +8,20 @@ units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 copy=neirogonek-copy
 watch=neirogonek-watch
 duty=neirogonek-duty
+# Гасит таймер и то, что он уже запустил. Быстрые звонки дежурному сторож запускает сам, в конце их имени число (wake в deploy/watch.py):
+# по нему маска и узнаёт своих
+quit() {
+  systemctl --user disable --now "$1.timer" || true
+  systemctl --user stop "$1.service" || true
+  [ "$1" != $duty ] || systemctl --user stop "$duty-fast-[0-9]*.service" "$duty-letter-[0-9]*.service" || true
+}
 if [ "${1:-}" = off ]; then
+  # Копию на полпути не обрываем: она доделается сама
+  systemctl --user disable --now $copy.timer || true
+  # Сторожа раньше дежурства: иначе успел бы позвать его снова
+  quit $watch
+  quit $duty
   for name in $copy $watch $duty; do
-    systemctl --user disable --now $name.timer || true
     rm -f "$units/$name.service" "$units/$name.timer"
   done
   systemctl --user daemon-reload
@@ -44,17 +55,19 @@ END
 }
 unit $copy "копия сервера домой" "\"$root/deploy/sync.sh\" copy" 5min "*:0/10"
 unit $watch "сторож сайта" "\"$root/deploy/watch.py\"" 55s "*:*:20"
-unit $duty "дежурство по журналу" "\"$root/deploy/duty.py\"" 3min "*:2/5"
+unit $duty "дежурство по журналу" "\"$root/deploy/duty.py\"" 4min "*:2/5"
 systemctl --user daemon-reload
 systemctl --user enable --now $copy.timer
 if grep -q '^MAIL_PASSWORD=.' "$root/data/.env" 2>/dev/null; then
   systemctl --user enable --now $watch.timer
 else
+  quit $watch
   echo "Сторож не включён: в data/.env нет почты, образец в .env.example"
 fi
 if grep -q '^DUTY_HOOK=.' "$root/data/.env" 2>/dev/null; then
   systemctl --user enable --now $duty.timer
 else
+  quit $duty
   echo "Дежурство не включено: в data/.env нет DUTY_HOOK, образец в .env.example"
 fi
 systemctl --user list-timers $copy.timer $watch.timer $duty.timer --no-pager

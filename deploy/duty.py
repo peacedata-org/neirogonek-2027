@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Дежурство: раз в пять минут смотрит журнал сайта и будит дежурного агента, когда там новая ошибка, предупреждение или поломка.
+О поломке сторож зовёт его сразу, не дожидаясь пяти минут: fast после первой неудачи, letter перед письмом (watch.wake).
 
 Сам ничего не чинит и не решает. Наружу уходит пустой звонок без единого слова из журнала: его тексты прислали чужие браузеры.
 Адрес звонка DUTY_HOOK лежит в data/.env, образец в .env.example. Запускает его deploy/timer.sh.
@@ -13,6 +14,7 @@ import re
 import smtplib
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import watch
@@ -22,8 +24,12 @@ BOOK = watch.DATA / "duty" / "book.json"
 MORE = 20
 # Кто-то нарочно сыплет разными ошибками: больше стольких звонков в сутки не делаем
 CALLS = 24
+# У поломок свой запас: чужие ошибки его не съедят. Кончился и он, поломка берёт из общего
+ALARMS = 12
 # Разбудили, а записи так и не разобраны: зовём ещё раз
 AGAIN = 3600
+# Сломалось: через столько секунд смотрим ещё раз. Идёт выкладка: ждём дольше, перезапуск это не поломка
+SOON, LATER = 10, 40
 
 
 def sign(x):
@@ -33,54 +39,124 @@ def sign(x):
     return re.sub(r"\d+", "#", f"{x['source']} | {text} | {browser}")
 
 
-def news(book, entries, broken, now):
-    """Что появилось с прошлого раза. Кладёт это в book["open"], возвращает, сколько там прибавилось"""
+def news(book, entries, now):
+    """Что появилось в журнале с прошлого раза. Кладёт это в book["open"], new: о записи ещё не звонили"""
+    # Журнал читаем в первый раз: всё, что было до дежурства, уже видели
+    first = "seen" not in book
     seen, todo = book.setdefault("seen", {}), book.setdefault("open", {})
-    fresh = 0
     for x in entries:
         if x["level"] == "info":
             continue
         name, was = sign(x), seen.get(x["key"])
         known = any(y["name"] == name for y in seen.values())
         if (was is None and not known) or (was and x["n"] - was["n"] >= MORE):
-            todo[x["key"]] = x
-            fresh += 1
+            if not first:
+                todo[x["key"]] = {**x, "new": True}
             seen[x["key"]] = {"name": name, "n": x["n"], "at": now}
         elif was is None:
             seen[x["key"]] = {"name": name, "n": x["n"], "at": now}
-    # Поломку сторож видит, пока она есть. Прошла и вернулась: это снова новость
-    down = book.get("down", [])
-    for what, about in broken.items():
-        if watch.name(what) not in down:
-            todo[watch.name(what)] = {"level": "bad", "source": "Здоровье", "text": f"{what}. {about}", "last": now * 1000}
-            fresh += 1
-    book["down"] = [watch.name(x) for x in broken]
     # Журнал сам забывает старое, и мы тоже
     book["seen"] = {k: v for k, v in seen.items() if now - v["at"] < 30 * 86400 or k in todo}
-    return fresh
 
 
-def due(book, fresh, now):
-    """Пора ли звонить. "full": на сегодня звонки кончились"""
-    if not book.get("open") or (not fresh and now - book.get("called", 0) < AGAIN):
-        return False
+def known(book, key):
+    """Звонили ли уже об этой поломке. Сторож видел, что с тех пор она проходила: значит, это другая"""
+    at = book.setdefault("down", {}).get(key)
+    return at is not None and at >= watch.load().get(key, {}).get("clean", 0)
+
+
+def alarm(book, key, text, looked):
+    level = "warn" if key == watch.CROWDED else "bad"
+    entry = {"level": level, "source": "Здоровье", "text": " ".join(text.split()), "last": looked * 1000, "alarm": True, "new": True}
+    book.setdefault("open", {})[key] = entry
+    book["down"][key] = looked
+
+
+def harm(book, broken, rooms, sure, looked):
+    """Что сломалось с прошлого раза. sure: что было сломано и в прошлый взгляд, по одному разу не звоним"""
+    now = {watch.name(what) for what in broken}
+    for what, about in broken.items():
+        key = watch.name(what)
+        if key in sure and not known(book, key):
+            alarm(book, key, f"{what}. {about}", looked)
+    if rooms:
+        told = known(book, watch.CROWDED)
+        if watch.crowd(told, rooms):
+            now.add(watch.CROWDED)
+            if not told:
+                alarm(book, watch.CROWDED, watch.crowded(rooms)[1], looked)
+    # Сколько комнат, не узнали: о прежних поломках тоже ничего не известно, кроме того, что сайт открылся
+    book["down"] = {k: at for k, at in book.get("down", {}).items() if k in now or (not rooms and k != watch.DOWN)}
+
+
+def letter(book, what, text, looked):
+    """Сторож пишет об этом хозяину. Он видел две неудачи подряд, поэтому сами уже не перепроверяем"""
+    if not known(book, watch.name(what)):
+        alarm(book, watch.name(what), text, looked)
+
+
+def due(book, now):
+    """За чей счёт звонить: "alarms" или "calls". "full": звонки на сегодня кончились. None: незачем"""
+    entries, late = book.get("open", {}).values(), now - book.get("called", 0) >= AGAIN
+    if not entries or not (late or any(x.get("new") for x in entries)):
+        return None
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
     if book.get("day") != day:
-        book.update(day=day, calls=0, full=False)
-    return True if book["calls"] < CALLS else "full"
+        book.update(day=day, calls=0, alarms=0, full=False)
+    if any(x.get("alarm") and (late or x.get("new")) for x in entries) and book.setdefault("alarms", 0) < ALARMS:
+        return "alarms"
+    return "calls" if book["calls"] < CALLS else "full"
 
 
-def journal(key):
-    with watch.ask(f"{watch.SITE}/admin/enter", key.encode(), {"Origin": watch.SITE}) as r:
-        cookie = r.headers["Set-Cookie"].split(";")[0]
-    with watch.ask(f"{watch.SITE}/admin/journal", headers={"Cookie": cookie}) as r:
-        return json.load(r)
+def deploying():
+    try:
+        with open(watch.DATA / "server" / ".lock") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        pass
+    try:
+        return time.time() - (watch.DATA / "deploy.log").stat().st_mtime < 60
+    except OSError:
+        return False
 
 
 def ring(hook):
-    # Сюда можно и через прокси: звонок идёт не на наш сайт
-    request = urllib.request.Request(hook, b"{}", {"Content-Type": "application/json", "User-Agent": "duty"})
-    urllib.request.urlopen(request, timeout=20).close()
+    # Сюда можно и через прокси: звонок идёт не на наш сайт. Не соединились через него, пробуем напрямую
+    for ways in ([], [urllib.request.ProxyHandler({})]):
+        request = urllib.request.Request(hook, b"{}", {"Content-Type": "application/json", "User-Agent": "duty"})
+        try:
+            return urllib.request.build_opener(*ways).open(request, timeout=10).close()
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError as e:
+            lost = e
+    raise lost
+
+
+def locked():
+    """«Разобрано» посреди записи пропало бы: второй запуск ждёт первого. На сайт смотрим без замка, это долго"""
+    BOOK.parent.mkdir(exist_ok=True)
+    lock = open(BOOK.parent / ".lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
+
+
+def load():
+    """Книга дежурства. Не читается: откладываем её и начинаем заново, иначе молчали бы, пока не починят руками"""
+    try:
+        book = json.loads(BOOK.read_text())
+        if isinstance(book, dict):
+            return book
+        why = "внутри не то"
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        why = type(e).__name__
+    print(f"book.json не читается ({why}): отложил в book.json.bad, начинаю новую")
+    os.replace(BOOK, BOOK.with_name("book.json.bad"))
+    return {}
 
 
 def save(book):
@@ -100,47 +176,74 @@ def show(book):
 
 
 def main():
-    env, now = watch.settings(), time.time()
-    # «Разобрано» посреди проверки пропало бы: второй запуск ждёт первого
-    BOOK.parent.mkdir(exist_ok=True)
-    lock = open(BOOK.parent / ".lock", "w")
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    first = not BOOK.exists()
-    book = {} if first else json.loads(BOOK.read_text())
-    if "show" in sys.argv:
-        return show(book)
-    if "done" in sys.argv:
-        return save({**book, "open": {}})
-    if not env.get("DUTY_HOOK") or not env.get("ADMIN_KEY"):
+    env, call = watch.settings(), sys.argv[1] if len(sys.argv) > 1 else ""
+    if call in ("show", "done"):
+        with locked():
+            book = load()
+            return show(book) if call == "show" else save({**book, "open": {}})
+    key = env.get("ADMIN_KEY")
+    if not env.get("DUTY_HOOK") or not key:
         sys.exit("В data/.env нет DUTY_HOOK или ADMIN_KEY, образец в .env.example")
-    found = watch.look(env["ADMIN_KEY"])
-    if found and watch.DOWN in found[0]:
-        time.sleep(40)  # так бывает и посреди выкладки
-        found = watch.look(env["ADMIN_KEY"])
+    if words := sys.argv[2:]:
+        # Сторож вот-вот напишет об этом хозяину: звоним сразу
+        with locked():
+            report(env, words, None, None, time.time())
+    if call == "letter":
+        return
+    looked, going, entries = time.time(), {}, None
+    if call == "fast":
+        # Первую неудачу видел сторож, она у него записана
+        found, sure = None, set(watch.load())
+    else:
+        found = watch.look(key)
+        sure = {watch.name(what) for what in found[0]} if found else set()
+    if call == "fast" or sure:
+        time.sleep(LATER if deploying() else SOON)
+        looked, going = time.time(), watch.roads()
+        found = watch.look(key)
     if found is None:
         return print("Дома нет интернета, пропускаю")
-    broken, entries = found[0], []
-    if watch.DOWN not in broken:
+    if watch.DOWN not in found[0]:
         try:
-            entries = journal(env["ADMIN_KEY"])
+            entries = watch.within(watch.SITED, lambda: watch.admin(key, "journal"))
         except (OSError, ValueError, AttributeError) as e:
-            return print(f"Журнал не прочитал, попробую в следующий раз: {e}")
-    fresh = news(book, entries, broken, now)
-    if first:
-        # Всё, что было до дежурства, уже видели
-        book["open"] = {}
-        return save(book)
-    call = due(book, fresh, now)
-    if call == "full" and not book["full"]:
+            print(f"Журнал не прочитал, попробую в следующий раз: {watch.why(e)}")
+    found = watch.explain(found[0], going), found[2], sure
+    with locked():
+        report(env, [], found, entries, looked)
+
+
+def report(env, words, found, entries, looked):
+    """Записывает новое и звонит. words: темы и тексты писем сторожа, found: для harm, looked: когда смотрели"""
+    now = time.time()
+    book = load()
+    if isinstance(book.get("down"), list):  # так писали до 28 декабря 2026
+        book["down"] = dict.fromkeys(book["down"], looked)
+    # Другой запуск смотрел позже нас: по прежнему взгляду о той же поломке позвонили бы ещё раз. Время из будущего: часы переводили
+    late = looked < book.get("looked", 0) <= now
+    if not late:
+        book["looked"] = looked
+    for what, text in zip(words[::2], words[1::2]):
+        letter(book, what, text, looked)
+    if found and not late:
+        harm(book, *found, looked)
+    if entries is not None:
+        news(book, entries, now)
+    purse = due(book, now)
+    if purse == "full" and book["full"]:
+        print("Звонки на сегодня кончились")
+    elif purse == "full":
         try:
-            watch.post(env, "дежурный больше не отвечает до завтра", f"За сутки в журнале слишком много нового, больше {CALLS} раз. Загляните сами.\n\n{watch.SITE}/admin")
+            watch.post(env, "дежурный до завтра не читает журнал", f"За сутки в журнале слишком много нового, больше {CALLS} раз. Загляните сами.\n\n{watch.SITE}/admin")
             book["full"] = True
         except (OSError, smtplib.SMTPException) as e:
             print(f"Письмо не ушло: {e}")
-    elif call is True:
+    elif purse in ("alarms", "calls"):
         try:
             ring(env["DUTY_HOOK"])
-            book.update(called=now, calls=book["calls"] + 1)
+            for x in book["open"].values():
+                x.pop("new", None)
+            book.update({"called": now, purse: book[purse] + 1})
             print(f"Разбудил дежурного, ждёт разбора: {len(book['open'])}")
         except OSError as e:
             # Имя ошибки без адреса: в нём ключ от звонка

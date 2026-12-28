@@ -86,7 +86,17 @@ async function screen(aged = false) {
   const phone = await open(`/remote#${room}`, 390, 844, aged);
   await phone.locator("#start").click();
   await phone.locator(".dock [data-t=music]").click();
-  return { tv, phone };
+  return { tv, phone, room };
+}
+/** Открывает на пульте страницу чата */
+async function chat(phone: Page) {
+  await phone.locator(".dock [data-t=screen]").click();
+  await phone.locator("#texts").click();
+}
+/** Пишет и нажимает «Отправить». Вечер ещё молчит после прошлого сообщения: ждём, пока кнопка откроется */
+async function write(phone: Page, words: string) {
+  await phone.locator("#sms textarea").fill(words);
+  await phone.locator("#sms button").click({ timeout: 15_000 });
 }
 /** Что написано в облаке, если оно на экране */
 const text = (tv: Page) => tv.locator("#sms p").evaluate((e) => (e.className === "on" ? e.textContent! : ""));
@@ -110,8 +120,7 @@ try {
   await phone.locator("#texts").click();
   const send = async (words: string, name?: string) => {
     if (name !== undefined) await phone.locator("#sms [name=name]").fill(name);
-    await phone.locator("#sms textarea").fill(words);
-    await phone.locator("#sms button").click();
+    await write(phone, words);
   };
   const sent = () => phone.locator("#sent").innerText();
   const answer = async () => {
@@ -120,21 +129,23 @@ try {
   };
 
   const other = b.phone;
-  await other.locator(".dock [data-t=screen]").click();
-  await other.locator("#texts").click();
+  await chat(other);
 
   if (part === "stars") await stars();
   else await talk();
 
   async function stars() {
-    // Своё раньше чужих: в другой комнате написали позже всех, а выходит оно там первым
+    // Своё раньше чужих: в другой комнате написали позже всех, а выходит оно там первым.
+    // Чужие из двух разных вечеров: с одного подряд не отправить
+    const third = await screen();
+    await chat(third.phone);
     const queue = Array.from({ length: 2 }, (_, i) => `очередь номер ${i}`);
-    for (const words of queue) {
-      await send(words);
-      await answer();
-    }
-    await other.locator("#sms textarea").fill("своё: ставьте чайник");
-    await other.locator("#sms button").click();
+    await send(queue[0]!);
+    await answer();
+    await write(third.phone, queue[1]!);
+    await third.phone.locator("#sent.yes").waitFor();
+    await Promise.all([third.phone, third.tv].map((page) => page.context().close()));
+    await write(other, "своё: ставьте чайник");
     const order: string[] = [];
     await until(async () => {
       const now = await text(b.tv);
@@ -197,6 +208,13 @@ try {
     await phone.locator("#sms textarea").pressSequentially("я".repeat(104), { delay: 0 });
     check("больше ста знаков не вписать", (await phone.locator("#sms output").innerText()) === "100 из 100");
 
+    // Второй пульт того же вечера и пульт соседей: у обоих уже набрано
+    const near = await open(`/remote#${a.room}`, 390, 844);
+    await chat(near);
+    for (const page of [near, other]) await page.locator("#sms textarea").fill("и я напишу");
+    const closed = async (page: Page) =>
+      (await page.locator("#sms button").isDisabled()) && (await page.locator(".radar").count()) === 1;
+
     await phone.locator("#sms [name=name]").fill("Лена, Тула");
     await enters("новый телефон", phone, "оливье <b>на балконе</b>, не ищи");
     check("видно, что модератор читает", /Модератор читает/.test(await sent()));
@@ -204,28 +222,21 @@ try {
     await phone.screenshot({ path: `${shots}/yes.png` });
     check("нейросеть модератора своя", asked[0]?.model === "small" && asked[0].name === "Лена, Тула", asked[0]);
     check("поле очистилось, подпись осталась", (await phone.locator("#sms textarea").inputValue()) === "");
+    check("пауза: кнопка закрыта на обоих пультах вечера", (await closed(phone)) && (await closed(near)));
+    await near.locator("#sms textarea").press("Enter");
+    check(
+      "пауза: Enter не отправляет, текст цел",
+      !letters.get(near) && (await near.locator("#sms textarea").inputValue()) === "и я напишу",
+    );
+    check("пауза: у соседей кнопка открыта", await other.locator("#sms button").isEnabled());
 
-    await send("бубубу, всё плохо");
-    const no = await answer();
-    check("отказ с причиной", /не прошло модерацию\s*Причина: .+недобро/.test(no), no);
-    check(
-      "отклонённый текст можно поправить",
-      (await phone.locator("#sms textarea").inputValue()).startsWith("бубубу"),
-    );
-    await phone.screenshot({ path: `${shots}/no.png` });
-    const before = asked.length;
-    await send("все на сайт salat.ru");
-    check(
-      "ссылка: отказ без нейросети",
-      /Причина: .*ссылки/.test(await answer()) && asked.length === before,
-      await sent(),
-    );
     await enters("старый телефон", other, "молчи, модератор");
     check(
       "нейросеть упала: в эфир не вышло и это не отказ",
       (await until(async () => /мандаринами/.test(await other.locator("#sent").innerText()), 8000)) &&
         !/модерацию/.test(await other.locator("#sent").innerText()),
     );
+    check("нейросеть упала: паузы нет, можно повторить", await other.locator("#sms button").isEnabled());
 
     check("на заставке чата нет", !(await shown(tv)));
     check(
@@ -242,10 +253,10 @@ try {
 
     // Самое длинное, что можно прислать: подпись 20 знаков, сообщение 100
     await other.locator("#sms [name=name]").fill("Тётя Валя из Саратова");
-    await other
-      .locator("#sms textarea")
-      .fill("второе: верните форму для холодца до полуночи, я знаю, кто взял, и мандарины тоже верните, пожалуйста!!!");
-    await other.locator("#sms button").click();
+    await write(
+      other,
+      "второе: верните форму для холодца до полуночи, я знаю, кто взял, и мандарины тоже верните, пожалуйста!!!",
+    );
     await until(async () => /принято/.test(await other.locator("#sent").innerText()), 8000);
     const first = await text(tv);
     check(
@@ -296,17 +307,49 @@ try {
     await other.locator("#screen [data-go=clip]").click();
     await other.locator("#texts").click();
 
+    // Отказы. Все из одного вечера, поэтому каждый следующий ждёт кнопку
+    await send("бубубу, всё плохо");
+    const since = Date.now();
+    const no = await answer();
+    check("отказ с причиной", /не прошло модерацию\s*Причина: .+недобро/.test(no), no);
+    check(
+      "отклонённый текст можно поправить",
+      (await phone.locator("#sms textarea").inputValue()).startsWith("бубубу"),
+    );
+    check("пауза идёт и после отказа", (await closed(phone)) && (await closed(near)));
+    await phone.screenshot({ path: `${shots}/no.png` });
+    await near.locator("#sms button:enabled").waitFor({ timeout: 15_000 });
+    const past = Date.now() - since;
+    check("кнопка открылась через десять секунд", past > 9000 && past < 12_000, past);
+    check("и круга на ней больше нет", (await near.locator(".radar").count()) === 0);
+    const before = asked.length;
+    await write(near, "Соси");
+    await near.locator("#sent.no").waitFor();
+    check(
+      "«Соси»: модератор отвечает сам, без причин и без нейросети",
+      (await near.locator("#sent").innerText()) === "Сам соси" && asked.length === before,
+      await near.locator("#sent").innerText(),
+    );
+    check("и текст на месте", (await near.locator("#sms textarea").inputValue()) === "Соси");
+    await near.screenshot({ path: `${shots}/retort.png` });
+    await send("все на сайт salat.ru");
+    check(
+      "ссылка: отказ без нейросети",
+      /Причина: .*ссылки/.test(await answer()) && asked.length === before,
+      await sent(),
+    );
+
     // Хозяин
     const owner = await enter();
     const row = owner.locator("#sms li", { hasText: "второе" });
     if (await row.isVisible({ timeout: 5000 }).catch(() => false)) await owner.locator("#sms").scrollIntoViewIfNeeded();
     await until(async () => (await owner.locator("#sms li").count()) >= 3, 6000);
-    check("хозяин видит и принятые, и отказы", /недобро/.test(await owner.locator("#sms").innerText()));
+    const seen = await owner.locator("#sms").innerText();
+    check("хозяин видит и принятые, и отказы", /недобро/.test(seen) && seen.includes("ответили „сам соси“"), seen);
     await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/admin.png` });
     await owner.locator("#sms li", { hasText: "второе" }).locator(".quiet").click();
     check("убрал: с экранов пропало сразу", await until(async () => !(await text(tv)).includes("второе"), 3000));
-    await other.locator("#sms textarea").fill("третье: всем мандаринов!");
-    await other.locator("#sms button").click();
+    await write(other, "третье: всем мандаринов!");
     const none = await fetch(`${base}/admin/sms`, { method: "POST", body: '{"on":false}', headers: { Origin: base } });
     check("без ключа чат не выключить", none.status === 401);
 
@@ -346,8 +389,7 @@ try {
     check("у соседей он остался", await until(async () => shown(b.tv), 60_000));
     await owner.locator("#sms .turn button").click();
     check("хозяин выключил у всех", await until(async () => !(await text(b.tv)), 4000));
-    await other.locator("#sms textarea").fill("а теперь можно?");
-    await other.locator("#sms button").click();
+    await write(other, "а теперь можно?");
     check("и новых не берут", await until(async () => /отдыхает/.test(await other.locator("#sent").innerText()), 5000));
   }
 } catch (e) {

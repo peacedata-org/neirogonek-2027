@@ -15,7 +15,16 @@ import { pulse, SPAN } from "../server/pulse.ts";
 import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
-import { gameTurn, type FromServer, type Progress, type Report as Said, type Song, type View } from "../shared.ts";
+import { SmsChat } from "../server/sms.ts";
+import {
+  gameTurn,
+  type FromServer,
+  type Progress,
+  type Report as Said,
+  SMS_PAUSE,
+  type Song,
+  type View,
+} from "../shared.ts";
 
 const songs = Array.from({ length: 60 }, (_, i) => ({
   id: `Артист ${i} — Песня ${i}`,
@@ -56,6 +65,11 @@ class Fake {
 }
 
 const wait = (ms = 90) => Bun.sleep(ms);
+/** Ждёт события, а не угаданное время: под нагрузкой рассылка опаздывает */
+async function until(what: () => unknown) {
+  for (const end = Date.now() + 4000; !what(); await wait(10))
+    if (Date.now() > end) throw new Error(`Нет: ${what.toString()}`);
+}
 const LINGER = 40;
 STUDIO.linger = LINGER;
 function studio(
@@ -77,7 +91,8 @@ function studio(
     fake.links,
     new Trivia(`${dir}/show.db`),
     new Midnight(dir),
-    {} as never,
+    // Модератор думает заметно дольше, чем ждёт рассылка: пауза успевает дойти до его ответа
+    new SmsChat(`${dir}/sms.json`, (_, text) => wait(300).then(() => (text.includes("молчи") ? null : "ok"))),
   );
   async function enter(room: string, me: string, tv = false, more: Partial<Client> = {}) {
     const all: string[] = [];
@@ -340,6 +355,59 @@ test.concurrent("два пульта и телевизор: одно очко и
   await anna.send({ do: { a: "open" } });
   await boris.send(score); // та же кнопка, но уже другой вопрос
   expect(boris.view().game).toMatchObject({ phase: "answer", score: [1, 0] });
+  rooms.finish();
+});
+
+test.concurrent("СМС-чат: паузу видят все пульты вечера, телевизор и соседи о ней не знают", async () => {
+  const { rooms, enter, evening } = studio();
+  const { room, tv, anna, boris } = await evening();
+  const far = await enter("другой вечер", "tv", true);
+  const cat = await enter("другой вечер", ANNA);
+  await wait();
+  const people = [tv, anna, boris, far, cat];
+  const count = () => people.map((x) => x.all.length);
+  const before = count();
+  const last = (x: typeof anna) => x.news().at(-1)!;
+  await anna.send({ sms: { name: "", text: "мама, привет" } });
+  await until(() => last(anna).type === "sent" && last(tv).type === "mine");
+  // Каждому пульту одно состояние, писавшему ещё и ответ, экрану только «это написали здесь»
+  expect(count().map((n, i) => n - before[i]!)).toEqual([1, 2, 1, 0, 0]);
+  const left = [anna, boris].map((x) => x.view().smsWait!);
+  for (const ms of left) expect(ms > SMS_PAUSE - 2000 && ms <= SMS_PAUSE).toBe(true);
+  expect([tv, far, cat].map((x) => x.view().smsWait)).toEqual([undefined, undefined, undefined]);
+  // Открыли посреди паузы: остаток, а не вся пауза
+  const late = await enter(room, "phone-of-vera-01");
+  await until(() => late.view());
+  expect(late.view().smsWait).toBeLessThan(left[0]!);
+  // Обогнали кнопку
+  await boris.send({ sms: { name: "", text: "и я" } });
+  await until(() => last(boris).type === "sent");
+  expect(last(boris)).toMatchObject({ ok: false });
+  expect(last(boris)).not.toHaveProperty("refused");
+  await cat.send({ sms: { name: "", text: "привет от соседей" } });
+  await until(() => last(cat).type === "sent");
+  expect(last(cat)).toMatchObject({ ok: true });
+  rooms.finish();
+});
+
+test.concurrent("СМС-чат: ответ приходит вслед за паузой, модератор промолчал: паузу сняли", async () => {
+  const { rooms, evening } = studio();
+  const { anna, boris } = await evening();
+  await anna.post({ do: { a: "vp" } }); // рассылка только что была, следующая чуть подождёт
+  await anna.post({ sms: { name: "", text: "соси" } });
+  await until(() => anna.news().at(-1)!.type === "sent");
+  const [state, answer] = anna.news().slice(-2);
+  expect(state).toHaveProperty("smsWait");
+  expect(answer).toEqual({ type: "sent", ok: false, say: "Сам соси", retort: true });
+  rooms.finish();
+
+  const quiet = await evening();
+  await quiet.anna.post({ sms: { name: "", text: "молчи, модератор" } });
+  await until(() => quiet.boris.view().smsWait && quiet.anna.view().smsWait);
+  await until(() => quiet.anna.news().at(-1)!.type === "sent");
+  expect([quiet.anna, quiet.boris].map((x) => x.view().smsWait)).toEqual([undefined, undefined]);
+  expect(quiet.anna.news().at(-1)).toMatchObject({ type: "sent", ok: false });
+  expect(boris.view().smsWait).toBeGreaterThan(0); // а в первом вечере своя
   rooms.finish();
 });
 

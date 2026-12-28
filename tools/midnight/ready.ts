@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
 import { gainOf, loudness } from "../../app/server/songs.ts";
 import { readRec } from "../../app/server/midnight.ts";
+import { RATE } from "../../app/server/rate.ts";
 import type { Rec } from "../../app/server/parts/midnight-plan.ts";
 import { findChimes } from "./chimes.ts";
 
@@ -81,7 +82,7 @@ if (!existsSync(source)) stop(`нет файла ${source}`);
 
 type Probe = {
   format: { duration?: string };
-  streams: { codec_type: string; codec_name: string; height?: number; width?: number; pix_fmt?: string }[];
+  streams: { codec_type: string; codec_name: string; sample_rate?: string; height?: number; width?: number; pix_fmt?: string }[];
 };
 const probe = async (file: string) =>
   JSON.parse(await sh(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", file])) as Probe;
@@ -113,14 +114,15 @@ await sh([
   ...["-vf", `scale=-2:'min(${HEAD},ih)',fps=25,format=yuv420p,fade=t=out:st=${fade}:d=1.5`],
   ..."-c:v libx264 -preset medium -profile:v main -level 3.1 -crf 23 -maxrate 900k -bufsize 1800k -g 50 -sc_threshold 0".split(" "),
   ...["-af", `aresample=async=1:first_pts=0,afade=t=out:st=${fade}:d=1.5`],
-  ..."-c:a aac -b:a 128k -ar 48000 -ac 2 -movie_timescale 1000 -movflags +faststart".split(" "),
+  // Не 48 кГц: на таком звуке приставка Яндекс ТВ роняет плеер
+  ...`-c:a aac -b:a 128k -ar ${RATE} -ac 2 -movie_timescale 1000 -movflags +faststart`.split(" "),
   ready,
 ]);
 const now = await probe(ready);
 const v = now.streams.find((s) => s.codec_type === "video")!;
 const a = now.streams.find((s) => s.codec_type === "audio")!;
 const { size } = statSync(ready);
-if (v.codec_name !== "h264" || a.codec_name !== "aac" || v.height! > HEAD || v.pix_fmt !== "yuv420p")
+if (v.codec_name !== "h264" || a.codec_name !== "aac" || a.sample_rate !== `${RATE}` || v.height! > HEAD || v.pix_fmt !== "yuv420p")
   stop("после перекодирования файл не подходит телевизору");
 if (Math.abs(Number(now.format.duration) - end) > 0.5) stop("после перекодирования изменилась длина");
 if (size > MAX) stop(`${Math.round(size / 1e6)} МБ, для телевизора много. Укоротите: --end`);
@@ -140,7 +142,7 @@ const from = Math.max(0, mark - 8);
 const at = mark - from;
 await sh([
   ..."ffmpeg -v error -y -ss".split(" "),
-  ...[String(from), "-t", "30", "-i", ready, "-f", "lavfi", "-t", "0.25", "-i", "sine=f=1500:r=48000"],
+  ...[String(from), "-t", "30", "-i", ready, "-f", "lavfi", "-t", "0.25", "-i", `sine=f=1500:r=${RATE}`],
   "-filter_complex",
   `[0:v]drawbox=color=white:t=fill:enable='between(t,${at},${at + 0.16})'[v];[1:a]adelay=${Math.round(at * 1000)}:all=1[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[a]`,
   ..."-map [v] -map [a] -c:v libx264 -preset veryfast -c:a aac".split(" "),

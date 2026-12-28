@@ -128,7 +128,7 @@ async function visit(how?: (r: Route, passed: boolean) => Promise<unknown> | und
   await c.addInitScript("setTimeout(() => (Math.random = ((r) => () => r() / 40)(Math.random)), 20_000)");
   const page = await c.newPage();
   await page.goto(`${base}/tv?new`);
-  await page.waitForFunction(() => document.getElementById("tv")!.dataset.m);
+  await page.locator("#hello .qr svg").waitFor({ state: "attached" });
   const room = await page.evaluate(() => localStorage.getItem("room")!);
   const show = () => JSON.parse(readFileSync(`${data}/rooms/${room}.json`, "utf8")) as Saved;
   const video = () =>

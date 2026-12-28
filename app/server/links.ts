@@ -19,6 +19,7 @@ import { linkIn } from "../sites.ts";
 import { explain, Fail, type Kind } from "./errors.ts";
 import { readJson, version, writeJson } from "./files.ts";
 import { fixKeyframes } from "./keyframes.ts";
+import { sound } from "./rate.ts";
 import { gainOf, loudness } from "./songs.ts";
 import { run } from "./spawn.ts";
 import { LOOKS, type Looks, tint } from "./tint.ts";
@@ -266,13 +267,13 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
     "-v",
     "error",
     "-show_entries",
-    `stream=codec_name,${LOOKS}:format=duration`,
+    `stream=codec_name,sample_rate,${LOOKS}:format=duration`,
     "-of",
     "json",
     `${folder}/${raw}`,
   ];
   const { streams = [], format } = JSON.parse(await tool(TIMES.probe, signal, "ffprobe", ...probe)) as {
-    streams?: ({ codec_name?: string } & Looks)[];
+    streams?: ({ codec_name?: string; sample_rate?: string } & Looks)[];
     format?: { duration?: string };
   };
   const film = streams.find((s) => s.codec_name === "h264");
@@ -282,9 +283,8 @@ async function finish(folder: string, info: Info, clip: string, signal: AbortSig
   const file = `${folder}/ready.mp4`;
   const long = isLong(Number(format?.duration));
   const copy = ["-i", `${folder}/${raw}`, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", ...tint(film)];
-  // Три часа звука сервер пережимал бы несколько минут, а он почти всегда уже AAC
-  if (long && streams.some((s) => s.codec_name === "aac")) copy.push("-c:a", "copy");
-  else copy.push("-c:a", "aac", "-b:a", "128k");
+  const audio = streams.find((s) => s.sample_rate);
+  copy.push(...sound(long, audio));
   // Шкала 1000: с мелкой шкалой нового ffmpeg Firefox держит первый кадр, если картинка началась позже звука
   copy.push("-movie_timescale", "1000", "-movflags", "+faststart", file);
   await tool(long ? TIMES.longRemux : TIMES.remux, signal, "ffmpeg", "-loglevel", "error", "-y", ...copy);

@@ -1,0 +1,352 @@
+/** Сторож и дежурство: deploy/watch.py и deploy/duty.py. Сайт и почта не нужны, вместо звонка дежурному свой сервер */
+import { afterAll, expect, test } from "bun:test";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+
+const deploy = `${import.meta.dir}/../../deploy`;
+const dir = mkdtempSync(`${tmpdir()}/duty-`);
+mkdirSync(`${dir}/duty`);
+let rings = 0;
+let answer = 200;
+const hook = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: () => {
+    rings++;
+    return new Response("", { status: answer });
+  },
+});
+const settings = `ADMIN_KEY=x\nMAIL_HOST=x\nMAIL_USER=a@b\nMAIL_PASSWORD=x\nDUTY_HOOK=http://127.0.0.1:${hook.port}/key\n`;
+writeFileSync(`${dir}/.env`, settings);
+afterAll(() => {
+  hook.stop(true);
+  rmSync(dir, { recursive: true });
+});
+
+const env = {
+  ...process.env,
+  WATCH_DATA: dir,
+  WATCH_SITE: "http://127.0.0.1:9",
+  PYTHONDONTWRITEBYTECODE: "1",
+  PYTHONPATH: deploy,
+  no_proxy: "127.0.0.1",
+};
+async function run(cmd: string[], more: Record<string, string> = {}) {
+  const p = Bun.spawn(cmd, { env: { ...env, ...more }, stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  if (await p.exited) throw new Error(err);
+  return out;
+}
+/** Код на Python после import duty, watch. Ответ кладёт в out, его печатаем последней строкой */
+async function py(code: string, more: Record<string, string> = {}) {
+  const all = `import json, sys, time, duty, watch\nout = []\n${code}\nprint(json.dumps(out))`;
+  return JSON.parse((await run(["python3", "-c", all], more)).trim().split("\n").at(-1)!);
+}
+/** Сторож и дежурство целиком, без сети и ожиданий. turn: минута сторожа, he: пятиминутка дежурства. Что им видно, говорим по порядку.
+ *  З: звонок, П: письмо о поломке, Н: «Наладилось» */
+let plays = 0;
+function play(code: string) {
+  const data = `${dir}/play${plays++}`;
+  mkdirSync(`${data}/duty`, { recursive: true });
+  writeFileSync(`${data}/.env`, settings);
+  const world = `
+down, ok = ({watch.DOWN: "Причина"}, (), None), ({}, (), (5, 200))
+def red(what="Память 97%"): return {what: "Перезапустите"}, [what], (5, 200)
+def busy(n): return {}, (), (n, 200)
+view, said, lost, entries, mail = [], [], [], [], [True]
+watch.look = lambda key: view.pop(0) if len(view) > 1 else view[0]
+watch.roads = dict
+def post(env, subject, text, *a):
+    if not mail[0]: raise OSError("почта лежит")
+    said.append("Н" if "Наладилось" in subject else "П")
+watch.post = post
+duty.ring = lambda hook: said.append("З")
+duty.journal = watch.admin = lambda *a: [{"key": k, "level": "error", "source": k, "text": k, "place": k, "n": 1, "last": 1} for k in entries]
+duty.SOON = duty.LATER = 0
+def call(module, args, views):
+    view[:] = views or view
+    sys.argv = ["", *args]
+    time.sleep(0.02)
+    module.main()
+def wake(env, *args, **k):
+    if not lost: call(duty, [x for a in args for x in (a if isinstance(a, list) else [a])], [])
+watch.wake = wake
+def note(work):
+    said.clear(); work(); out.append("".join(said))
+def turn(*views): note(lambda: call(watch, [], views))
+def he(*views): note(lambda: call(duty, [], views))
+def book(text='{"seen": {}, "open": {}}'): duty.BOOK.write_text(text)
+`;
+  return py(world + code, { WATCH_DATA: data });
+}
+
+test("журнал: новое зовёт один раз, знакомое только через 20 повторов, тихое никогда", async () => {
+  const code = `
+book = {"seen": {}}
+def came(key, n=1, text="беда", level="error"):
+    book["open"] = {}
+    duty.news(book, [{"key": key, "level": level, "source": "Страница", "text": text, "place": "Chrome", "n": n}], 1000)
+    out.append(len(book["open"]))
+came("a"); came("a", 5); came("a", 21); came("b", text="беда"); came("c", text="другая"); came("d", text="тихо", level="info")`;
+  expect(await py(code)).toEqual([1, 0, 1, 0, 1, 0]);
+});
+
+test("поломка: одна запись, пока не прошла. Сайт лежит: о прежних поломках ничего не известно", async () => {
+  const code = `
+book, ok = {}, (5, 200)
+def look(broken, rooms):
+    book["open"] = {}
+    duty.harm(book, broken, rooms, {watch.name(x) for x in broken}, 1000)
+    out.append(list(book["open"]))
+memory, down = {"Память 97%": "Перезапустите"}, {watch.DOWN: "Причина"}
+road = {watch.DOWN + " из дома, а сервер отвечает": "Причина"}
+look(memory, ok); look({"Память 98%": "Перезапустите"}, ok)
+look(down, None); look(road, None); look(memory, ok)
+look({}, None); look(memory, ok)
+look({}, ok); look(memory, ok)`;
+  expect(await py(code)).toEqual([["Память N%"], [], ["Сайт не открывается"], [], [], [], [], [], ["Память N%"]]);
+});
+
+test("150 комнат: одна запись, следующая только после того, как стало меньше ста", async () => {
+  const code = `
+book = {}
+for taken in (149, 150, 170, 120, 160, None, 99, 150):
+    book["open"] = {}
+    duty.harm(book, {}, taken and (taken, 200), set(), 1000)
+    out.append(len(book["open"]))
+book["open"] = {}
+duty.letter(book, watch.CROWDED + ": занято 150", "Занято 150", 1000)
+out.append(len(book["open"]))`;
+  expect(await py(code)).toEqual([0, 1, 0, 0, 0, 0, 0, 1, 0]);
+});
+
+test("предел: чужие ошибки не съедают звонки о поломках", async () => {
+  const code = `
+now = 1_800_000_000
+spam, harm = {"new": True}, {"new": True, "alarm": True}
+def due(entries, calls=0, alarms=0, called=now - 60):
+    day = duty.time.strftime("%Y-%m-%d", duty.time.gmtime(now + 3 * 3600))
+    book = {"open": dict(enumerate(entries)), "day": day, "calls": calls, "alarms": alarms, "full": False, "called": called}
+    out.append(duty.due(book, now))
+due([]); due([spam]); due([spam], calls=24)
+due([spam, harm], calls=24); due([harm], alarms=12); due([harm], 24, 12)
+due([{"alarm": True}]); due([{"alarm": True}, spam], calls=24)
+due([{"alarm": True}, spam], calls=24, called=now - 3600); due([{}], called=0)`;
+  const calls = [null, "calls", "full", "alarms", "calls", "full", null, "full", "alarms", "calls"];
+  expect(await py(code)).toEqual(calls);
+});
+
+test("другая дорога открылась: так и сказано, а поломка та же самая", async () => {
+  const code = `
+import subprocess
+def ways(**codes):
+    going = {road: subprocess.Popen(["sh", "-c", f"exit {code}"]) for road, code in codes.items()}
+    [(what, about)] = watch.explain({watch.DOWN: "Причина"}, going).items()
+    out.append([what, "прокси" in about, watch.name(what) == watch.DOWN])
+ways(server=1, proxy=1); ways(server=1, proxy=0); ways(server=0, proxy=1); ways()`;
+  const [no, yes] = ["Сайт не открывается", "Сайт не открывается из дома, а сервер отвечает"];
+  expect(await py(code)).toEqual([
+    [no, false, true],
+    [yes, true, true],
+    [yes, false, true],
+    [no, false, true],
+  ]);
+});
+
+test("в причине нет адресов", async () => {
+  const code = `
+from urllib.error import HTTPError, URLError
+for e in (URLError(ConnectionRefusedError(111, "Connection refused")), HTTPError("https://a.example/key", 502, "Bad", {}, None),
+          TimeoutError("timed out"), ValueError("unknown url type: 'https://a.example/key'"), OSError("no route to 192.0.2.1:443 (a.example)")):
+    out.append(watch.why(e))`;
+  expect(await py(code)).toEqual([
+    "ConnectionRefusedError: [Errno 111] Connection refused",
+    "HTTP 502",
+    "TimeoutError: timed out",
+    "ValueError: unknown url type: …",
+    "OSError: no route to … …",
+  ]);
+});
+
+test("упал, поднялся, снова упал между пятиминутками: звонок о каждой поломке", async () => {
+  // Второй раз письма ещё не было, а поломка уже прошла. В третий вызов сторожа не дошёл, поломку находит сама пятиминутка
+  expect(await play("book()\nfor x in (down, down, ok, ok, down): turn(x)")).toEqual(["З", "П", "", "Н", "З"]);
+  expect(await play("book()\nfor x in (down, ok, down): turn(x)")).toEqual(["З", "", "З"]);
+  expect(await play("book()\nfor x in (down, ok): turn(x)\nlost.append(1); turn(down); he(down)")).toEqual([
+    "З",
+    "",
+    "",
+    "З",
+  ]);
+});
+
+test("дежурство увидело первым: сторож о том же второй раз не зовёт", async () => {
+  expect(await play("book()\nturn(ok); he(down); turn(down); turn(down); he(down)")).toEqual(["", "З", "", "П", ""]);
+});
+
+test("комнаты 150, 99 и снова 150: звонок каждый раз. Почта лежит: звонок всё равно один", async () => {
+  expect(await play("book()\nfor n in (150, 160, 99, 150): turn(busy(n))")).toEqual(["ЗП", "", "", "ЗП"]);
+  expect(await play("book(); mail[0] = False\nfor n in (150, 150, 150): turn(busy(n))")).toEqual(["З", "", ""]);
+});
+
+test("книги ещё нет: забываем старый журнал, но не поломку и не наплыв", async () => {
+  const later = "entries.append('старое'); he(ok); entries.append('новое'); he(ok)";
+  expect(await play(`turn(down); ${later}`)).toEqual(["З", "", "З"]);
+  expect(await play(`lost.append(1); turn(down); lost.clear(); turn(down, ok); ${later}`)).toEqual(["", "ЗП", "", "З"]);
+  expect(await play(`turn(busy(150)); ${later}`)).toEqual(["ЗП", "", "З"]);
+  expect(
+    await play("entries.append('старое'); he(red()); out.append(list(json.loads(duty.BOOK.read_text())['open']))"),
+  ).toEqual(["З", ["Память N%"]]);
+});
+
+test("«Наладилось» не ушло, а сайт снова упал: это новая поломка, и звонок, и письмо", async () => {
+  const fixed = "book()\nturn(bad); turn(bad); mail[0] = False; turn(ok); turn(ok); mail[0] = True";
+  const again = ["З", "П", "", "", "З", "П"];
+  expect(await play(`bad = down; ${fixed}; mail[0] = False; turn(bad); mail[0] = True; turn(bad)`)).toEqual(again);
+  // Перед возвращением показатель побыл жёлтым
+  const yellow = "mail[0] = False; turn(({}, ['Память 91%'], (5, 200))); turn(bad); mail[0] = True; turn(bad)";
+  expect(await play(`bad = red(); ${fixed}; ${yellow}`)).toEqual([...again.slice(0, 4), "", "З", "П"]);
+});
+
+test("книга не читается: откладываем её, о поломке звоним, о старом журнале нет", async () => {
+  const later = "entries.append('старое'); he(ok); entries.append('новое'); he(ok)";
+  expect(await play(`book('{"open": {'); turn(down); ${later}`)).toEqual(["З", "", "З"]);
+  expect(readFileSync(`${dir}/play${plays - 1}/duty/book.json.bad`, "utf8")).toBe('{"open": {');
+  expect(await play(`book('[]'); ${later}`)).toEqual(["", "З"]);
+  expect(await play("book(); he(ok)")).toEqual([""]);
+  expect(existsSync(`${dir}/play${plays - 1}/duty/book.json.bad`)).toBe(false);
+});
+
+test("здоровье мигнуло красным один раз: пятиминутка не звонит", async () => {
+  expect(await play("book()\nhe(red(), ok); he(red(), red('Диск 98%')); he(red(), red('Память 98%'))")).toEqual([
+    "",
+    "",
+    "З",
+  ]);
+});
+
+test("сторож укладывается в срок, что бы ни застряло", async () => {
+  // Сроки сжаты в двадцать раз: 50 секунд это 2,5
+  const slow = (mail: number) => `
+import os, smtplib
+class Yes:
+    def close(self): pass
+for x in ("SITED", "NET", "LAUNCH", "ROADS", "BELL", "END", "MAIL"): setattr(watch, x, getattr(watch, x, 0) / 20)
+def ask(url, *a):
+    time.sleep(0.27 if url in watch.OTHERS else 0.5)
+    if url in watch.OTHERS: return Yes()
+    raise TimeoutError("timed out")
+class Mail:
+    def __init__(self, *a, **k): time.sleep(${mail})
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def login(self, *a): pass
+    def send_message(self, m): out.append(str(m["Subject"]))
+watch.ask, smtplib.SMTP_SSL = ask, Mail
+watch.BOOK.write_text(json.dumps({watch.DOWN: {"since": 1, "seen": 1, "told": False, "clear": 0}}))
+began = time.monotonic()
+watch.main()
+p = json.loads(watch.BOOK.read_text())[watch.DOWN]
+out.extend([p["seen"], p["told"], time.monotonic() - began < 3.5])`;
+  mkdirSync(`${dir}/stuck`);
+  for (const x of ["ssh", "curl", "systemd-run"]) {
+    writeFileSync(`${dir}/stuck/${x}`, "#!/bin/sh\nexec sleep 30\n");
+    chmodSync(`${dir}/stuck/${x}`, 0o755);
+  }
+  // Двенадцать поломок разом, и дежурство не запускается: вызов всё равно один, а письма уходят все
+  const many = `
+import os, smtplib, subprocess
+for x in ("LAUNCH", "BELL", "END", "MAIL"): setattr(watch, x, getattr(watch, x, 0) / 10)
+class Mail:
+    def __init__(self, *a, **k): time.sleep(0.15)
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def login(self, *a): pass
+    def send_message(self, m): out.append(1)
+smtplib.SMTP_SSL = Mail
+names = [f"Беда {x}" for x in "абвгдежзиклм"]
+watch.look = lambda key: ({x: "Чините" for x in [*names, *extra]}, [], (5, 200))
+watch.BOOK.write_text(json.dumps({x: {"since": 1, "seen": 1, "told": False, "clear": 0} for x in names}))
+watch.main()
+out[:] = [len(out), len(open(os.environ["WATCH_DATA"] + "/calls").readlines())]`;
+  writeFileSync(`${dir}/stuck/systemd-run`, "#!/bin/sh\necho x >>$WATCH_DATA/calls\nexec sleep 30\n");
+  const go = (n: number, code: string) => {
+    const data = `${dir}/slow${n}`;
+    mkdirSync(data);
+    writeFileSync(`${data}/.env`, settings);
+    return py(code, { WATCH_DATA: data, PATH: `${dir}/stuck:${process.env.PATH}` });
+  };
+  const [sent, stuck, known, fresh] = await Promise.all([
+    go(1, slow(0.6)),
+    go(2, slow(30)),
+    go(3, `extra = []${many}`),
+    go(4, `extra = ["Новая"]${many}`),
+  ]);
+  expect([known, fresh]).toEqual([
+    [12, 1],
+    [12, 1],
+  ]);
+  expect(sent).toEqual(["Нейрогонёк: Сайт не открывается", 2, true, true]);
+  expect(stuck).toEqual([2, false, true]);
+});
+
+test("timer.sh гасит и быстрые звонки, а чужие службы не трогает", async () => {
+  const home = `${dir}/timer`;
+  for (const d of ["bin", "deploy", "data"]) mkdirSync(`${home}/${d}`, { recursive: true });
+  copyFileSync(`${deploy}/timer.sh`, `${home}/deploy/timer.sh`);
+  writeFileSync(`${home}/bin/systemctl`, `#!/bin/sh\necho "$*" >>${home}/calls\n`);
+  for (const x of ["bin/systemctl", "deploy/timer.sh"]) chmodSync(`${home}/${x}`, 0o755);
+  /** Какие службы остановлены и какие таймеры выключены */
+  const quits = async (data: string, ...args: string[]) => {
+    writeFileSync(`${home}/data/.env`, data);
+    writeFileSync(`${home}/calls`, "");
+    await run([`${home}/deploy/timer.sh`, ...args], { PATH: `${home}/bin:${process.env.PATH}`, XDG_CONFIG_HOME: home });
+    const calls = readFileSync(`${home}/calls`, "utf8").split("\n");
+    const masks = calls.flatMap((x) => (x.startsWith("--user stop ") ? x.split(" ").slice(2) : []));
+    const all = ["watch", "duty", "duty-fast-17", "duty-letter-17", "duty-fast-notes", "duty-notes", "copy", "copy-17"];
+    const stopped = all.filter((x) => masks.some((m) => new Bun.Glob(m).match(`neirogonek-${x}.service`)));
+    const off = ["copy", "watch", "duty"].filter((x) => calls.includes(`--user disable --now neirogonek-${x}.timer`));
+    return [off, stopped];
+  };
+  const quick = ["duty", "duty-fast-17", "duty-letter-17"];
+  const [mail, bell] = ["MAIL_PASSWORD=x\n", "DUTY_HOOK=x\n"];
+  expect(await quits(mail + bell, "off")).toEqual([
+    ["copy", "watch", "duty"],
+    ["watch", ...quick],
+  ]);
+  expect(await quits(mail + bell)).toEqual([[], []]);
+  expect(await quits(`${mail}DUTY_HOOK=\n`)).toEqual([["duty"], quick]);
+  expect(await quits(bell)).toEqual([["watch"], ["watch"]]);
+});
+
+const book = () => JSON.parse(readFileSync(`${dir}/duty/book.json`, "utf8"));
+const letter = () => run([`${deploy}/duty.py`, "letter", "Память 97%", "Память 97%.\n\nПерезапустите."]);
+
+test("не дозвонились: следующий запуск звонит снова. Четыре запуска разом звонят один раз", async () => {
+  writeFileSync(`${dir}/duty/book.json`, "{}");
+  answer = 500;
+  expect(await letter()).not.toContain("127.0.0.1");
+  expect([rings, book().called, book().alarms]).toEqual([1, 0, 0]);
+  answer = 200;
+  await Promise.all([letter(), letter(), letter(), letter()]);
+  expect([rings, book().alarms, Object.keys(book().open)]).toEqual([2, 1, ["Память N%"]]);
+});
+
+test("запоздавший взгляд не затирает свежий", async () => {
+  writeFileSync(`${dir}/duty/book.json`, "{}");
+  const code = `
+env, now, sure = watch.settings(), time.time(), {watch.DOWN}
+for broken, ago in (({watch.DOWN: "Причина"}, 5), ({}, 9), ({watch.DOWN: "Причина"}, 1)):
+    duty.report(env, [], (broken, None if broken else (5, 200), sure), [], now - ago)
+out.append(json.loads(duty.BOOK.read_text())["alarms"])`;
+  expect(await py(code)).toEqual([1]);
+});
