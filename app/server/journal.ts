@@ -18,6 +18,8 @@ export type Entry = {
 };
 export type Shelf = { put(list: Entry[]): void; list(): Entry[] };
 
+/** Пометка к ошибке со страницы. С ней и без неё это разные записи: беда за VPN часто не наша */
+export const FAR = "датацентр или VPN";
 const FRESH = 300; // новых разных записей между двумя сохранениями
 /** Убирает всё, что могло прийти от гостя: ссылки, адреса, номера, ключи. guest: ошибка из браузера, там и русские слова чужие */
 export function clean(text: string, guest = false) {
@@ -25,6 +27,7 @@ export function clean(text: string, guest = false) {
     .replace(/\b(?:https?|wss?|blob|data|file):\S+/gi, "[ссылка]")
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[почта]")
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[адрес]")
+    .replace(/(?<![\w:])(?=[\da-f:]*::|(?:[\da-f]{1,4}:){7})[\da-f:]{3,39}(?![\w:])/gi, "[адрес]") // IPv6
     .replace(/(\[\w+(?::\w+)?\]) [^\s:]+:/g, "$1") // yt-dlp пишет номер ролика после названия площадки
     .replace(/\/(?:[\w.@-]+\/)*[\w.@-]+/g, (path) => path.split("/").pop()!)
     .replace(/\b(?=\w*\d)(?=\w*[a-z])[\w-]{11,}/gi, "[номер]")
@@ -56,7 +59,15 @@ export class Journal {
       const at = this.clock();
       const where = place.slice(0, 120);
       const key = createHash("sha256")
-        .update([level, source, same || text.replace(/\d+/g, "#"), where.replace(/, .*/, "")].join("\n"))
+        .update(
+          [
+            level,
+            source,
+            same || text.replace(/\d+/g, "#"),
+            where.replace(/, .*/, ""),
+            ...(where.endsWith(FAR) ? [FAR] : []),
+          ].join("\n"),
+        )
         .digest("hex")
         .slice(0, 16);
       pulse.count(`log:${level}`);

@@ -209,18 +209,31 @@ export function where(said: string): Place | null {
   }
 }
 
-// Файлы баз. Читаем прямо с диска: 135 МБ в памяти сервера не помещаем
+// Файлы баз. Держим в памяти целиком, 135 МБ: испорти кто-нибудь файл, читаемый прямо с диска (mmap), упал бы весь сервер
 
 const OLD = 40 * DAY;
 const KINDS = { city: "City", asn: "ASN" } as const;
-function open(path: string, kind: string) {
-  const file = Bun.mmap(path);
-  const base = new Reader<CityResponse & AsnResponse>(Buffer.from(file.buffer, file.byteOffset, file.byteLength));
+/** По этой метке в хвосте файла узнают базу. Без неё читатель перебрал бы все 125 МБ, а эфир бы ждал */
+const MARK = Buffer.from("\xab\xcd\xefMaxMind.com", "latin1");
+const TAIL = 128 * 1024;
+async function open(path: string, kind: string) {
+  const file = Buffer.from(await Bun.file(path).arrayBuffer());
+  if (!file.subarray(-TAIL).includes(MARK)) throw new Error("это не база адресов");
+  const base = new Reader<CityResponse & AsnResponse>(file);
   if (!base.metadata.databaseType.includes(kind)) throw new Error(`в базе не то: ${base.metadata.databaseType}`);
   return base;
 }
 type Load = (url: string) => Promise<Response>;
 const load: Load = (url) => fetch(url, { signal: AbortSignal.timeout(15 * MINUTE) });
+const MOST = 400e6;
+/** Прислали бесконечное: бросаем раньше, чем кончится диск */
+async function* capped(from: AsyncIterable<Buffer>) {
+  let size = 0;
+  for await (const x of from) {
+    if ((size += x.length) > MOST) throw new Error("база подозрительно большая");
+    yield x;
+  }
+}
 /** База выходит в первых числах месяца: этой ещё нет, берём прошлую */
 async function download(kind: keyof typeof KINDS, part: string, now: Date, get: Load) {
   const from = (back: number) => {
@@ -230,7 +243,7 @@ async function download(kind: keyof typeof KINDS, part: string, now: Date, get: 
   let r = await from(0);
   if (r.status === 404) r = await from(1);
   if (!r.ok || !r.body) throw new Error(`DB-IP ответил ${r.status}`);
-  await pipeline(r.body, createGunzip(), createWriteStream(part));
+  await pipeline(r.body, createGunzip(), capped, createWriteStream(part));
 }
 /** Открывает то, что лежит на диске, и докачивает, чего нет или что устарело. false: не вышло, прежние базы работают */
 export async function refresh(dir: string, get = load, now = Date.now()) {
@@ -239,7 +252,7 @@ export async function refresh(dir: string, get = load, now = Date.now()) {
   // Сначала открываем всё, что есть: после перезапуска счёт не должен ждать скачивания
   for (const kind of kinds)
     try {
-      bases[kind] ??= open(`${dir}/${kind}.mmdb`, KINDS[kind]);
+      bases[kind] ??= await open(`${dir}/${kind}.mmdb`, KINDS[kind]);
     } catch {
       // нет или испорчена: скачаем ниже
     }
@@ -250,7 +263,7 @@ export async function refresh(dir: string, get = load, now = Date.now()) {
       if (bases[kind] && age(path) < OLD) continue;
       mkdirSync(dir, { recursive: true });
       await download(kind, part, new Date(now), get);
-      const fresh = open(part, KINDS[kind]);
+      const fresh = await open(part, KINDS[kind]);
       renameSync(part, path);
       bases[kind] = fresh;
     } catch (e) {

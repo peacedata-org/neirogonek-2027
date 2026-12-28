@@ -205,6 +205,7 @@ test("скачать не вышло: одна запись в журнал, м�
     () => ({ get: () => Promise.reject(new Error("нет сети")) }),
     () => shop([month], () => "это не gzip"),
     () => shop([month], () => gzipSync("это не база")),
+    () => shop([month], () => gzipSync(Buffer.concat([CITY, Buffer.alloc(200_000)]))), // метка есть, но не в хвосте
     () => shop([month], () => gzipSync(CITY).subarray(0, 200)), // связь оборвалась
     () => shop([month], () => gzipSync(ASN)), // вместо городов прислали провайдеров
   ];

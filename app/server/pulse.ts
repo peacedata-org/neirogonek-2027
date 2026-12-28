@@ -146,7 +146,6 @@ export class Pulse {
     mark.steps = `${mark.steps} ${step}`.trim();
     const steps = mark.steps.split(" ");
     if (!steps.includes("open")) return;
-    if (step === "open") this.placed("open", place, mark.at);
     for (const x of step === "open" ? steps : [step]) {
       if (x.startsWith(WAS) && x !== `${WAS}on`) continue;
       // Эфир здесь уже включали в другие сутки: вернулись
@@ -154,6 +153,7 @@ export class Pulse {
       this.spread(`way:${name}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
       this.credit(mark, x);
     }
+    if (step === "open") this.placed("open", place, mark.at); // после общего счёта: мест не хватит, пропадёт только это
   });
   private credit(mark: Mark, step: string) {
     // Ссылка привела сюда один раз: за вернувшихся она второй раз не считается

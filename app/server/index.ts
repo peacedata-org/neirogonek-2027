@@ -248,7 +248,10 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       inside: !tv && demo && url.searchParams.get("inside") !== "0",
       told: url.searchParams.has("told"),
       robot,
-      place: tv && !demo && !robot ? where(ip) : null,
+      // Не запоминаем, а спрашиваем каждый раз: сразу после запуска экраны уже вернулись, а база ещё читается
+      get place() {
+        return tv && !demo && !robot ? where(ip) : null;
+      },
       tag: raw && ago >= 0 ? { raw, ago } : undefined,
     },
   })

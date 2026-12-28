@@ -5,7 +5,7 @@ import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
 import { HOSTS, use } from "../server/geo.ts";
 import { Homes, signs, type Vitals } from "../server/health.ts";
-import { clean, Journal, journal } from "../server/journal.ts";
+import { clean, FAR, Journal, journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
 import { Stalls } from "../server/stalls.ts";
@@ -156,6 +156,13 @@ describe("счётчики", () => {
     expect(["open", "pair", "on"].map((x) => sum(p, `way:${x}:pc`))).toEqual([1, 1, 1]);
     expect(sum(p, "way:pair:tv")).toBe(0);
     expect(p.read(SPAN.hour, 0, "way:pair:pc").map((r) => r.at)).toEqual([NOON + HOUR]);
+  });
+
+  it("счётчикам не хватило места: вечеров по местам не больше, чем всех", () => {
+    const p = new Pulse(() => NOON);
+    for (let i = 0; i < 4998; i++) p.tally(`шум ${i}`);
+    p.step(ROOM, "open", "tv", place("Москва", "Билайн"));
+    expect([sum(p, "way:open:tv"), sum(p, "geo:open:Москва|Билайн")]).toEqual([1, 0]);
   });
 
   it("место: два экрана в одном вечере это один вечер, назавтра снова один, на день, когда его открыли", () => {
@@ -494,6 +501,17 @@ describe("журнал", () => {
     const y = clean('Unexpected token "Мама печёт пирог" in JSON, Вася', true);
     expect(y).not.toMatch(/[а-яё]{2}/i);
     expect(y).toContain("Unexpected token");
+    for (const ip of ["fdab:abcd::1", "2001:db8:1:2:3:4:5:6", "::1", "fe80::"])
+      expect(clean(`connection to ${ip} failed`)).toBe("connection to [адрес] failed");
+    for (const fine of ["PipelineStatus::DECODE at tv.js:12:5", "в 12:30:45", "a:b:c"]) expect(clean(fine)).toBe(fine);
+  });
+
+  it("беда через датацентр это другая запись", () => {
+    const j = new Journal(() => NOON);
+    j.note("warn", "Экран", "TypeError: x", `Chrome 138, телевизор, ${FAR}`, true);
+    j.note("warn", "Экран", "TypeError: x", "Chrome 138, телевизор", true);
+    j.note("warn", "Экран", "TypeError: x", "Chrome 138, телевизор", true);
+    expect(j.list().map((x) => [x.place.endsWith(FAR), x.n]).sort()).toEqual([[false, 2], [true, 1]]); // prettier-ignore
   });
 
   it("одинаковые сворачивает, ищет и фильтрует", () => {
