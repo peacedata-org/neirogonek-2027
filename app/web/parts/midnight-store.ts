@@ -32,6 +32,11 @@ export function makeStore(calm: () => boolean) {
     film = null;
     reserve(0);
   }
+  /** Запись не нужна: место отдаём, а опоздавшая закачка ничего не положит */
+  function rest() {
+    if (asked) drop();
+    asked = "";
+  }
   function keep(rec: Rec, blob: Blob) {
     drop();
     film = { id: rec.id, url: URL.createObjectURL(blob) };
@@ -67,6 +72,7 @@ export function makeStore(calm: () => boolean) {
   return {
     film: (id: string) => (film && film.id === id ? film.url : null),
     voice: (x: string) => voices.get(x) || `/voice/${x}`,
+    rest,
     /** Страница уходит из эфира: запись и голос отдают память */
     close() {
       closed = true;
@@ -78,10 +84,8 @@ export function makeStore(calm: () => boolean) {
     /** Раз в секунду. p: расписание с записью, now: точное время */
     tick(e: Eve, p: Plan, now: number) {
       const rec = p.film !== null && e.speech.length && now < p.party ? e.rec : null;
-      if (!rec) {
-        if (asked) drop();
-        asked = "";
-      } else if (asked !== rec.id) {
+      if (!rec) rest();
+      else if (asked !== rec.id) {
         drop();
         asked = rec.id;
         reserve(rec.size);
