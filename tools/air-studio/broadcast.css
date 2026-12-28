@@ -47,37 +47,19 @@
 #tv #now span {
   background: var(--ink);
   color: var(--paper);
-  padding: 0.43em 1em 0.5em 0.84em;
+  padding: 0.55em 1em 0.55em 3.06em;
   font: 850 var(--tag)/1 var(--type);
   letter-spacing: 0.075em;
   transform: translateX(0.82em) rotate(-1deg);
 }
 #now span::before {
-  display: inline-block;
   content: "";
-  width: 1.4em;
-  height: 0.84em;
-  margin-right: 0.6em;
-  vertical-align: -0.04em;
-  background: var(--label);
-  clip-path: polygon(
-    0 100%,
-    0 50%,
-    16% 50%,
-    16% 100%,
-    27% 100%,
-    27% 10%,
-    44% 10%,
-    44% 100%,
-    55% 100%,
-    55% 30%,
-    72% 30%,
-    72% 100%,
-    83% 100%,
-    83% 0,
-    100% 0,
-    100% 100%
-  );
+  position: absolute;
+  top: 0;
+  left: 0.49em;
+  width: 2.08em;
+  height: 800%;
+  background: var(--meter) no-repeat center/100% 100%;
 }
 #tv #now b {
   margin: -0.05em 0;
@@ -149,14 +131,27 @@
   z-index: -1;
 }
 
-/* Маркерная звезда, отпечаток растра и полоска рваной ленты. */
+#now .powder {
+  position: absolute;
+  font-size: var(--title);
+  width: 3.85em;
+  max-width: calc(100% - 14 * var(--tag));
+  height: auto;
+  top: calc(2.1 * var(--tag) - 0.05em);
+  right: -0.35em;
+  z-index: 2;
+  transform: translateY(-76%);
+}
+/* Шар висит на петле, при качании он не должен перекрывать последнюю букву. */
 #now .scratch {
   position: absolute;
-  right: -2.13em;
-  top: -0.62em;
+  right: -1.1em;
+  top: 0.65em;
   font-size: var(--title);
-  width: 2.5em;
-  height: 2.42em;
+  width: 1.75em;
+  height: auto;
+  transform-origin: 50% 2.63%;
+  transform: rotate(-16deg);
   z-index: 2;
   overflow: visible;
 }
@@ -189,7 +184,15 @@
     animation: label-in 0.42s steps(7, end) both;
   }
   .running #tv #now.show .scratch {
-    animation: ink-in 0.29s 0.16s steps(4, end) backwards;
+    animation: hang 1.65s 0.18s ease-in-out backwards;
+  }
+  .running #now.show span::before {
+    animation: level 1.08s 0.32s steps(8, end) 4;
+  }
+  @keyframes level {
+    to {
+      transform: translateY(-100%);
+    }
   }
   @keyframes label-in {
     from {
@@ -204,14 +207,29 @@
       transform: translateX(0) rotate(-2.2deg);
     }
   }
-  @keyframes ink-in {
+  @keyframes hang {
     from {
-      transform: scale(0.3) rotate(-24deg);
+      transform: scale(0.2) rotate(-7deg);
       opacity: 0;
     }
-    to {
-      transform: none;
+    12% {
+      transform: scale(1.05) rotate(-52deg);
       opacity: 1;
+    }
+    32% {
+      transform: rotate(-2deg);
+    }
+    52% {
+      transform: rotate(-27deg);
+    }
+    70% {
+      transform: rotate(-11deg);
+    }
+    86% {
+      transform: rotate(-18deg);
+    }
+    to {
+      transform: rotate(-16deg);
     }
   }
 }
@@ -436,12 +454,30 @@
   .solo #tv #now > div {
     transform: rotate(-1deg);
   }
+  .solo #now .powder,
   .solo #now .scratch,
   .solo #tv #now span {
     display: none;
   }
   .solo #tv #now > div:before {
     top: -0.7em;
+  }
+  .solo #tv #now i {
+    padding-left: 1.92em;
+  }
+  .solo #tv #now i::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 800%;
+    width: 1.55em;
+    background: var(--meter) no-repeat center/100% 100% var(--ink);
+    transform: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .running .solo #now.show i::before {
+      animation: level 1.08s 0.32s steps(8, end) 4;
+    }
   }
   .solo #tv #kar {
     font-size: 4.7rem;

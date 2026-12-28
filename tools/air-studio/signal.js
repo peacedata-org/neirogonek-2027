@@ -1,7 +1,10 @@
+import { bauble } from "./bauble.js";
+
 // Графика канала в документах предпросмотра, без изменения исходных страниц эфира.
 export async function skin(doc, shot) {
   doc.documentElement.dataset.shot = shot;
   const sheets = ["signal", "broadcast", "station", "shows"];
+  if (shot.startsWith("R")) sheets.push("series");
   await Promise.all(
     sheets.map(
       (name) =>
@@ -24,19 +27,49 @@ export async function skin(doc, shot) {
     clock.getAttribute("aria-label") || new Date().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
 }
 
+// Лента из восьми рисунков. Двигаем её целиком внутри строки с overflow:hidden.
+// На остановке остаётся первый кадр — столбики сложены ёлочкой.
+function meter(bars, star) {
+  const tree = [7, 14, 21, 14, 7];
+  const frames = [
+    tree,
+    tree,
+    [17, 25, 12, 8, 14],
+    [9, 14, 23, 19, 25],
+    [23, 10, 17, 26, 13],
+    [14, 18, 8, 14, 22],
+    [8, 16, 25, 19, 10],
+    tree,
+  ];
+  const art = frames
+    .map((heights, n) => {
+      const d = heights.map((h, i) => `M${3 + i * 7} 33v-${h}h5v${h}z`).join("");
+      const tip =
+        heights === tree
+          ? `<path fill="${star}" d="M19.5 0l2 4 5 .5-3.5 3.2 1 4.5-4.5-2.2-4.5 2.2 1-4.5-3.5-3.2 5-.5zM17 34h5v3h-5z"/>`
+          : "";
+      return `<g transform="translate(0 ${n * 40})"><path d="${d}"/>${tip}</g>`;
+    })
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 39 320" preserveAspectRatio="none" fill="${bars}">${art}</svg>`;
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+
 export function printMark(doc, layers) {
   const label = doc.querySelector("#now.show > div");
-  if (!label || doc.querySelector("#tv").dataset.m !== "clip") return;
-  // Звезда нарисована одним мазком. Отдельный слой можно двигать или скрывать.
+  if (!label) return;
+  const next = doc.documentElement.dataset.shot === "K3";
+  label.style.setProperty("--meter", next ? meter("#e2ff39", "#ff4488") : meter("#ff4488", "#e2ff39"));
+  if (doc.querySelector("#tv").dataset.m !== "clip") return;
   label.insertAdjacentHTML(
     "beforeend",
-    `<svg class="scratch" viewBox="0 0 96 94" aria-hidden="true">
- <defs><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle cx="2" cy="2" r="1.5" fill="#101015"/></pattern></defs>
- <path d="M37 33 83 21 93 66 40 77Z" fill="url(#dots)"/>
- <path fill="#101015" d="m47 2 7 28 31-4-25 20 9 30-26-16-29 20 12-32-24-14 34-2z"/>
- <path d="M16 65 43 14l9 23 25-7-24 15 11 22-21-13-25 12 16-21L11 35l23 1" stroke="#fff9e9" stroke-width="5.6" stroke-linejoin="round" fill="none" stroke-linecap="round"/>
- <path d="m60 19 9-14m1 18L85 12M39 59l-5 15" stroke="var(--label)" stroke-width="4" fill="none"/>
- </svg>`,
+    `<svg class="powder" viewBox="0 0 170 34" aria-hidden="true">
+    <path d="M3 28Q5 20 25 20Q35 11 54 16Q70 5 88 11Q109 0 126 12Q158 6 165 23Q162 34 150 29L137 27Q129 38 116 29L90 27Q77 34 69 28Z" fill="#51eee0" stroke="#101015" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M3 26Q8 17 24 18Q38 7 52 13Q69 1 88 9Q111-3 127 9Q159 2 165 21Q165 29 155 26Q129 18 123 26Q118 31 111 25Q101 21 86 23L73 27 68 23Z" fill="#fff9e9"/>
+    <path d="m49 4 2 7 7 2-7 1-2 8-2-8-7-2 7-1zM136 12l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#51eee0"/>
+  </svg>`,
   );
-  layers.push(["Звезда на титре", label.lastElementChild]);
+  layers.push(["Снег на титре", label.lastElementChild]);
+  label.insertAdjacentHTML("beforeend", bauble);
+  layers.push(["Ёлочный шар", label.lastElementChild]);
 }

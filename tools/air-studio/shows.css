@@ -1,6 +1,6 @@
 /* Рубрики. Студия остаётся за доской, клип и подписи двигаются независимо. */
 html[data-shot^="G"] #game,
-html[data-shot^="R"] #story {
+[data-shot^="R"] #story {
   --signal: var(--lime);
   --raster: radial-gradient(circle, #383840 0.13rem, transparent 0.15rem);
   border-radius: 0;
@@ -11,14 +11,14 @@ html[data-shot^="R"] #story {
   font-family: var(--type);
   box-shadow: 0.48rem 0.48rem 0 var(--signal);
 }
-html[data-shot^="R"] #story {
+[data-shot^="R"] #story {
   --signal: var(--aqua);
   --raster: radial-gradient(circle, #aca99e 0.11rem, transparent 0.13rem);
   color: var(--ink);
   background-color: var(--paper);
 }
 html[data-shot^="G"] #game header,
-html[data-shot^="R"] #story header {
+[data-shot^="R"] #story header {
   align-items: center;
   font-weight: 850;
   line-height: 1.15;
@@ -26,7 +26,7 @@ html[data-shot^="R"] #story header {
   letter-spacing: -0.025em;
 }
 html[data-shot^="G"] #game header b,
-html[data-shot^="R"] #story header b {
+[data-shot^="R"] #story header b {
   background: var(--signal);
   color: var(--ink);
   padding: 0.36rem 1.25rem 0.4rem;
@@ -38,7 +38,7 @@ html[data-shot^="R"] #story header b {
   clip-path: polygon(0 6%, 100% 0, 98% 95%, 2% 100%);
 }
 html[data-shot^="G"] #game header span,
-html[data-shot^="R"] #story header span {
+[data-shot^="R"] #story header span {
   flex: none;
   background: var(--paper);
   color: var(--ink);
@@ -49,19 +49,19 @@ html[data-shot^="R"] #story header span {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-html[data-shot^="R"] #story header span {
+[data-shot^="R"] #story header span {
   color: var(--paper);
   background: var(--ink);
 }
 html[data-shot^="G"] #game footer,
-html[data-shot^="R"] #story footer {
+[data-shot^="R"] #story footer {
   font-size: 1.7rem;
   font-weight: 600;
   color: inherit;
   line-height: 1.25;
 }
 html[data-shot^="G"] #game footer:not(:empty)::before,
-html[data-shot^="R"] #story footer::before {
+[data-shot^="R"] #story footer::before {
   content: "";
   display: inline-block;
   margin-right: 0.8rem;
@@ -210,68 +210,31 @@ html[data-shot="G5"] #game.react #note {
   font-weight: 650;
 }
 
-/* Новостная полоса. Номинации с длинным словом остаются наборным текстом. */
-html[data-shot^="R"] #story h1 {
-  font: 400 3.75rem/1.14 var(--display);
+/* Учебное видео в рамке и две строки объяснения. */
+[data-shot^="R"] #story.toon h1 {
+  font: 400 2.84rem/1.14 var(--display);
   letter-spacing: -0.03em;
-}
-html[data-shot^="R"] #story.big h1 {
-  color: var(--ink);
-  font-size: 5.7rem;
-  transform: rotate(-2deg);
-  text-shadow: 0.24rem 0.3rem var(--aqua);
-}
-html[data-shot="R9"] #story h1 {
-  font: 900 3.53rem/1.09 var(--type);
-}
-html[data-shot="R5"] #story header b {
-  text-transform: none;
-  font-size: 1.65rem;
-  letter-spacing: -0.02em;
-}
-html[data-shot^="R"] #story p {
-  font-size: 2.45rem;
-  line-height: 1.29;
-  font-weight: 500;
-}
-html[data-shot^="R"] #story .note {
-  font-size: 1.98rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--paper);
-  background: var(--ink);
-  border-left: 0.72rem solid var(--pink);
-  border-radius: 0;
-}
-html[data-shot^="R"] #story.toon header {
-  font-size: 1.65rem;
-}
-html[data-shot^="R"] #story.toon h1 {
-  font-size: 2.6rem;
   margin-top: 30rem;
 }
-html[data-shot^="R"] #story.toon p {
+[data-shot^="R"] #story.toon header {
+  font-size: 1.65rem;
+}
+[data-shot^="R"] #story.toon p {
+  font-weight: 500;
   font-size: 1.99rem;
   line-height: 1.2;
 }
 
 /* В портретной версии на доске только тема и счёт. */
-html[data-shot^="G"] #wall,
-html[data-shot^="R"] #wall {
+html[data-shot^="G"] #wall {
   font-family: var(--type);
   color: var(--paper);
   background: var(--ink);
 }
-html[data-shot^="G"] #wall b,
-html[data-shot^="R"] #wall b {
+html[data-shot^="G"] #wall b {
   color: var(--lime);
   font: 400 3.9rem/1.12 var(--display);
   letter-spacing: -0.03em;
-}
-html[data-shot^="R"] #wall b {
-  margin: 9rem 2rem 0;
-  color: var(--aqua);
-  font: 900 4.1rem/1.15 var(--type);
 }
 html[data-shot^="G"] #wall strong {
   background: var(--aqua);

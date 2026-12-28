@@ -111,6 +111,7 @@ async function television(doc, id, take, inPhone, modern) {
   if (id === "M2") tv.querySelector("#sub span").textContent = "Здравствуйте. Я Аркадий Мандаринов.";
   if (id === "M6") tv.classList.add("off");
   if (inPhone) solo(tv, layers);
+  if (modern && scene.startsWith("R")) (await import("./series.js")).series(doc, scene, layers);
   common(tv, scene, layers);
   for (const a of tv.querySelectorAll("a[href]")) a.removeAttribute("href");
   return layers;
