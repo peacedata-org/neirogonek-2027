@@ -61,9 +61,11 @@ async function whole(url: string, signal: AbortSignal): Promise<Load> {
   return { size: Number(r.headers.get("content-length")), take: () => r.blob() };
 }
 async function pieces(clip: string, url: string, signal: AbortSignal): Promise<Load> {
-  const p = part && part.url === url ? part : (part = { clip, url, mark: "", size: 0, got: 0, blobs: [] });
+  const p = part || (part = { clip, url, mark: "", size: 0, got: 0, blobs: [] });
   const ask = async () => {
     const r = await fetch(url, { headers: { Range: `bytes=${p.got}-${p.got + STEP - 1}` }, signal });
+    // Временная ошибка сервера ничего не говорит о файле: уже взятое пригодится
+    if (r.status >= 500) throw new Error(`piece ${r.status}`);
     const size = Number((r.headers.get("content-range") || "").split("/")[1]);
     const mark = `${r.headers.get("etag")} ${size}`;
     // Файл заменили или кусков сервер не отдаёт: начатое не продолжить
@@ -240,8 +242,9 @@ async function fetchClip(song: Song, playing: string[]) {
   let late = false;
   /** Клип пошёл: сорвётся теперь, и дело может быть не в связи */
   let came = false;
-  /** Сколько от него уже было */
-  const had = part && part.url === url ? part.got : 0;
+  // Сменился клип или перешли на зеркало: старые куски занимают место и к этой попытке не относятся
+  if (part && part.url !== url) part = null;
+  const had = part ? part.got : 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const until = (ms: number) => {
     clearTimeout(timer);

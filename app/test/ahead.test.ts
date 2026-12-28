@@ -391,6 +391,31 @@ test("файл заменили посреди закачки: начинаем 
   expect(it.asks.slice(5)).toEqual(["3", "0", "1", "2", "3", "3", "4"]);
   expect(!!page.ready("a")).toBe(true);
 });
+test("после обрыва сервер временно ответил 503: уже скачанные куски не теряем", async () => {
+  const it = clips(torn());
+  await evening(7, [song("a")]);
+  const main = answer;
+  answer = () => new Response(null, { status: 503 });
+  await evening(1, [song("a")]);
+  answer = main;
+  await evening(8, [song("a")]);
+  expect(it.asks.slice(5)).toEqual(["3", "4"]);
+  expect(page.ready("a")).toBeDefined();
+});
+test("после обрыва появилось зеркало и подвело: прежние куски не считаем успехом зеркала", async () => {
+  clips(torn());
+  await evening(7, [song("a")]);
+  const main = answer;
+  answer = (url, probe, cut, range) =>
+    url.startsWith(M1) ? (probe ? piece() : crammed()) : main(url, probe, cut, range);
+  page.guide(given());
+  await pass();
+  expect(page.nearest("a")).toBe(`${M1}/clip/a`);
+  await evening(1, [song("a")]);
+  expect(page.nearest("a")).toBe("/clip/a");
+  await evening(5, [song("a")]);
+  expect(page.ready("a")).toBeDefined();
+});
 test("очередь сменилась посреди закачки: начатый клип забываем", async () => {
   const it = clips(torn());
   await evening(7, [song("a")]);
