@@ -1368,6 +1368,33 @@ test.concurrent("простой: сервер перезапустили, пок
   expect(stood() - was).toBeLessThan((Date.now() - born) / 1000);
 });
 
+test.concurrent("простой: страницу сменили посреди минуты, и у каждой версии свои секунды и свои минуты", async () => {
+  const { rooms, enter } = studio();
+  const [old, fresh] = ["0e0e0e0e0e0e", "0f0f0f0f0f0f"];
+  const [was, now] = [halts(old), halts(fresh)];
+  const [room, screen] = [crypto.randomUUID(), "screen-of-the-hall"];
+  const first = await enter(room, "", true, { mark: old, screen });
+  await first.send({ do: { a: "ok" } });
+  await wait(600);
+  const { n } = first.view();
+  await first.send({ tv: { n, pos: 20, dur: 200, stuck: true } });
+  await first.send({ tv: { n, pos: 20.2, dur: 200 } });
+  // Новая страница подключилась, прежняя ушла
+  const second = await enter(room, "", true, { mark: fresh, screen });
+  await first.leave();
+  const swapped = Date.now();
+  await wait(200);
+  await second.send({ tv: { n, pos: 21, dur: 200 } });
+  await rooms.minute();
+  const after = (Date.now() - swapped) / 1000;
+  expect(was.watched() * 60).toBeGreaterThan(0.6);
+  expect(was.stood()).toBeGreaterThan(0);
+  expect(was.stood()).toBeLessThanOrEqual(was.watched() * 60 + 0.001);
+  expect(now.watched() * 60).toBeGreaterThan(0.2);
+  expect(now.watched() * 60).toBeLessThan(after + 0.05);
+  expect(now.stood()).toBe(0);
+});
+
 test.concurrent("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {
   const media = { clip: "c", at: 5, gain: 1, mute: false };
   const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];

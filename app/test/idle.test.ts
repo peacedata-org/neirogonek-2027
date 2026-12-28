@@ -168,6 +168,50 @@ describe("сколько секунд клип стоял", () => {
     for (const x of [a, b]) said(x, { pos: 61 });
     expect(took()).toBe(22);
   });
+  it("второй телевизор вставал, пока стоял первый: вечер стоял столько, сколько хотя бы один из них", () => {
+    /** Экраны стоят с одной секунды до другой, каждый говорит об этом сам. Сколько насчитал сервер */
+    const both = (...list: [from: number, to: number][]) => {
+      const { said, took } = room();
+      const was = took();
+      const tvs = list.map(() => ({}));
+      for (const x of tvs) said(x, { pos: 50 });
+      const start = now;
+      const words = list.flatMap(([from, to], i) => {
+        const seconds = Array.from({ length: 20 }, (_, k) => from + 2 + k * 5).filter((t) => t < to);
+        return [...seconds.map((at) => ({ at, i, stuck: true })), { at: to, i, stuck: false }];
+      });
+      for (const { at, i, stuck } of words.sort((a, b) => a.at - b.at)) {
+        now = start + at * 1000;
+        said(tvs[i]!, stuck ? { pos: 60, stuck } : { pos: 61 });
+      }
+      return Math.round((took() - was) * 10) / 10;
+    };
+    expect(both([0, 23], [5, 9])).toBe(23);
+    expect(both([5, 9], [0, 23])).toBe(23);
+    expect(both([0, 12], [9, 30])).toBe(30);
+    expect(both([0, 40], [3, 6], [11, 15], [20, 33])).toBe(40);
+    expect(both([0, 8], [20, 31])).toBe(19); // порознь: складываем
+  });
+  it("страница сменилась посреди остановки: и простой, и просмотр делим в этот миг", () => {
+    const [was, next] = ["cccccccccccc", "dddddddddddd"];
+    for (const mark of [was, next]) pulse.page(mark, `${mark.slice(0, 7)} 2026-12-28`);
+    const s = new Stalls("AbCdEfGh12345678", () => now);
+    const [one, two] = [{ mark: was }, { mark: next }];
+    s.tick(true, was);
+    for (const x of [one, two]) s.join(x);
+    now += 40_000;
+    s.tick(true, was);
+    // Стоит второй экран, а ведёт первый, и закрыли его посреди этой остановки
+    s.hear(two, { n: 1, pos: 60, stuck: true }, 1);
+    now += 8000;
+    s.tick(true, was);
+    s.tick(true, next);
+    now += 4000;
+    s.tick(true, next);
+    s.hear(two, { n: 1, pos: 61 }, 1);
+    expect([was, next].map((x) => sum(pulse, `halt:sec:${x}`))).toEqual([10, 4]);
+    expect(s.minutes().map((x) => [x.mark, Math.round(x.minutes * 60)])).toEqual([[was, 48], [next, 4]]); // prettier-ignore
+  });
   it("экран пропал, пока клип стоял: верим ему недолго", () => {
     const { s, stops, turn, took } = room();
     const tv = {};
@@ -196,8 +240,9 @@ describe("сколько секунд клип стоял", () => {
     now += 5000;
     said(tv, { pos: 1, gap: LIE }, { n: 6 });
     expect(took()).toBe(25);
-    expect(Math.round(s.minutes() * 60)).toBe(85); // и минута до того, как экран заговорил
-    expect(s.minutes()).toBe(0);
+    // И минута до того, как экран заговорил
+    expect(s.minutes().map((x) => Math.round(x.minutes * 60))).toEqual([85]);
+    expect(s.minutes()).toEqual([]);
   });
   it("сервер перезапустили посреди ожидания: лучше недосчитать", () => {
     const before = room();
