@@ -98,7 +98,7 @@ export function createPlayer() {
 
   const audible = () => !!context && context.state !== "closed" && volume > 0 && !document.hidden;
 
-  function playSample(buffer, { start = 0, duration, gain = 1, voice, enter, ended } = {}) {
+  function playSample(buffer, { start = 0, duration, gain = 1, voice, enter, delay = 0, ended } = {}) {
     const available = buffer?.duration - start;
     const length = Math.min(duration ?? available, available);
     if (
@@ -110,7 +110,7 @@ export function createPlayer() {
       gain <= 0
     )
       return ended?.();
-    play(buffer, undefined, 0, false, { start, length, gain, voice, enter, ended, trimmed: length < available });
+    play(buffer, undefined, 0, false, { start, length, gain, voice, enter, delay, ended, trimmed: length < available });
   }
 
   function play(name, signal, offset = 0, quiet = false, clip) {
@@ -174,7 +174,7 @@ export function createPlayer() {
         if (clip) {
           // Один исходный буфер на все сцены: края и громкость меняем только для этого источника.
           const { start, length, gain, trimmed, voice, enter } = clip;
-          const now = context.currentTime;
+          const now = context.currentTime + clip.delay;
           level = context.createGain();
           level.gain.setValueAtTime(start ? 0 : gain, now);
           if (start) level.gain.linearRampToValueAtTime(gain, now + Math.min(0.008, length / 4));

@@ -636,7 +636,7 @@ iframe {
   cursor: pointer;
   font-weight: 600;
 }
-#withHost {
+#samples input[type="checkbox"] {
   margin: 0;
   width: 15px;
   height: 15px;

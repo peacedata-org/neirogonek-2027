@@ -1,7 +1,6 @@
 // Состояния из program.js. «Ответ» и решение ведущего — разные события.
 const stages = {
   G2: "round",
-  G3: "ask",
   G4: "answer",
   G5: "win",
   G6: "ask",

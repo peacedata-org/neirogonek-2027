@@ -20,7 +20,7 @@ const scenes = {
 };
 const pads = { round: "G2", ask: "G3", answer: "G4", win: "G5", miss: "G0", end: "G9" };
 // От начала отбивки, в секундах. Сначала даём прозвучать удару на ответе и очке.
-const entrance = { G1: 0.65, G2: 0.92, G3: 0.45, G4: 0.98, G5: 0.94, G6: 0.45, G9: 1.24, G11: 0.94 };
+const entrance = { G1: 0.65, G2: 2.1, G3: 0.45, G4: 0.98, G5: 0.94, G6: 0.45, G9: 1.24, G11: 0.94 };
 
 export async function samples(root, player, listen, stop, reveal) {
   // На сетевой монитор не передаём ни список, ни сами файлы.
@@ -66,6 +66,9 @@ export async function samples(root, player, listen, stop, reveal) {
   }
 
   function play([label, start = 0, duration, level = 1], button, animate, replay, scene) {
+    const onlyHost = scene === "G3" && clip.checked;
+    const withVoice = host.checked && voices.includes(scene);
+    if (onlyHost && !withVoice) return;
     const { index, gain = 1, lead = 0 } = tracks.get(label);
     const controller = new AbortController();
     const { signal } = controller;
@@ -74,9 +77,8 @@ export async function samples(root, player, listen, stop, reveal) {
     const ended = () => {
       if (!signal.aborted) clear();
     };
-    const withVoice = host.checked && voices.includes(scene);
     const speech = withVoice ? decode(scene, signal).catch(() => null) : null;
-    const ready = Promise.all([decode(index, signal), speech]).catch(() => {
+    const ready = Promise.all([onlyHost ? null : decode(index, signal), speech]).catch(() => {
       if (signal.aborted) return;
       clear();
       if (button) button.title = "Не удалось открыть запись";
@@ -85,6 +87,11 @@ export async function samples(root, player, listen, stop, reveal) {
       if (!pair || signal.aborted) return;
       const [buffer, voice] = pair;
       if (withVoice && !voice) switcher.title = "Реплика недоступна";
+      if (onlyHost) {
+        if (voice) player.playSample(voice, { delay: entrance[scene], ended });
+        else ended();
+        return;
+      }
       player.playSample(buffer, { start, duration, gain: gain * level, voice, enter: entrance[scene], ended });
     };
     if (!animate || !lead || !reveal(replay, { ready, fire }, lead)) ready.then(fire);
@@ -104,7 +111,9 @@ export async function samples(root, player, listen, stop, reveal) {
     button.onclick = () => {
       const same = active?.button === button;
       stop();
-      if (!same && listen()) play(cue, button, current === "G4", true, scene);
+      if (same || !listen()) return;
+      if (scene === "G3" && clip.checked) host.checked = true;
+      play(cue, button, current === "G4", true, scene);
     };
     return button;
   }
@@ -113,8 +122,25 @@ export async function samples(root, player, listen, stop, reveal) {
   host.type = "checkbox";
   host.id = "withHost";
   switcher.append(host, "С Аркадием");
-  host.onchange = () => {
+  // В макете вместо видео стоит постер. Оба варианта фона можно проверить на одном кадре.
+  const clipSwitch = document.createElement("label");
+  const clip = document.createElement("input");
+  clip.type = "checkbox";
+  clip.id = "withClip";
+  clip.checked = true;
+  clipSwitch.append(clip, "Клип играет");
+  clipSwitch.title = "При звучащем клипе убираем подложку вопроса. В редакторе клип показан стоп-кадром.";
+  function questionMode() {
+    const button = root.firstElementChild;
+    button.lastChild.textContent = clip.checked ? "Только голос" : "Миллионер · Вопрос";
+    button.hidden = clip.checked && !voices.includes("G3");
+  }
+  host.onchange = clip.onchange = () => {
     stop();
+    if (current === "G3") {
+      questionMode();
+      if (clip.checked && !host.checked) return;
+    }
     if (listen()) play(scenes[current], root.firstElementChild, current === "G4", true, current);
   };
   const originals = root ? list.map(({ label }) => buttonFor([label], label)) : [];
@@ -130,7 +156,12 @@ export async function samples(root, player, listen, stop, reveal) {
       if (root.hidden) return;
       const title = { G2: "Рубрика", G9: "Финал" }[scene] || cue[0];
       switcher.hidden = !voices.includes(scene);
-      root.append(buttonFor(cue, "Миллионер · " + title, scene), switcher, ...originals);
+      root.append(buttonFor(cue, "Миллионер · " + title, scene), switcher);
+      if (scene === "G3") {
+        root.append(clipSwitch);
+        questionMode();
+      }
+      root.append(...originals);
     },
     scene(id, replay, animate) {
       const cue = scenes[id];
