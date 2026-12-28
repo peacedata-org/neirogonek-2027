@@ -65,7 +65,7 @@ test("причина другая: строка другая. Строк мно�
   await x.send("", "одно и то же", "p", "ip");
   why = "rude";
   await x.send("", "одно и то же", "p", "ip");
-  expect(x.report().refused.list.map((l) => l.note)).toEqual(["мат или грубость", "звучит недобро"]);
+  expect(x.report().refused.list.map((l) => l.note)).toEqual(["мат или пошлость", "звучит недобро"]);
   for (let i = 0; i < ROUND; i++) await x.send("", `слово ${i}`, `p${i}`, "ip");
   expect(x.report().refused.n).toBe(ROUND + 2);
   expect(x.report().refused.list).toHaveLength(ROUND);
