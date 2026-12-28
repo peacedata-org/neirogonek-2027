@@ -2,7 +2,7 @@
  *  Запуск: bun run test mobile */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
+import { chromium, type BrowserContextOptions, type Page, type Route } from "playwright-core";
 import { firefox, found } from "./firefox.ts";
 import { mute, old } from "./old.ts";
 import { agree } from "./sure.ts";
@@ -937,7 +937,7 @@ async function torn() {
     const real = window.fetch;
     let left = 1;
     window.fetch = ((...x: Parameters<typeof fetch>) => {
-      if (x[0] !== "/songs" || !left--) return real(...x);
+      if (x[0] !== "/songs" || left-- <= 0) return real(...x);
       const body = new ReadableStream<Uint8Array>({
         start(out) {
           out.enqueue(new TextEncoder().encode('[{"id":'));
@@ -953,6 +953,18 @@ async function torn() {
   const came = page.locator("#off").waitFor({ state: "hidden" }).then(() => true, () => false); // prettier-ignore
   check("обрыв посреди списка песен: телефон сказал о связи", await said);
   check("обрыв посреди списка песен: телефон подключился сам", await came);
+}
+
+/** Рамка с эфиром не загрузилась: телефон вставляет её заново, а не включает студию вечно */
+async function lame(name: string, spoil: (x: Route) => unknown) {
+  const page = await phone(390, 780);
+  let asked = 0;
+  await page.route("**/tv", (x) => (asked++ ? x.continue() : void spoil(x)));
+  await page.goto(`${base}/m`);
+  const veil = page.locator("#off");
+  await page.locator("#off b", { hasText: "Включаю студию" }).waitFor();
+  const came = await veil.waitFor({ state: "hidden", timeout: 20_000 }).then(() => true, () => false); // prettier-ignore
+  check(`рамка с эфиром, ${name}: загрузилась со второго раза`, came && asked === 2, `запросов ${asked}`);
 }
 
 type Parts = Record<string, () => Promise<unknown>>;
@@ -976,6 +988,8 @@ await together({
   fox,
   withoutStorage,
   torn,
+  mute: () => lame("ответа нет", () => {}),
+  sick: () => lame("сервер перезапускается", (x) => x.fulfill({ status: 502, body: "Bad Gateway" })),
 });
 // Здесь считаем миллисекунды: рядом с дюжиной страниц замер врал бы
 await together({ seam, pinned: () => seam(true) });
