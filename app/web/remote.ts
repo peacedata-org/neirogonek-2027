@@ -264,7 +264,7 @@ function drawNow() {
   const text = status(S);
   const line = $("now").firstElementChild!;
   if (line.textContent !== text) line.textContent = text;
-  line.toggleAttribute("data-busy", text === WEAK || text === slack(S));
+  line.toggleAttribute("data-busy", !!text && (text === WEAK || text === slack(S)));
 }
 /** Подписи кнопок плеера: нажатие ещё в пути, телевизор открывает клип или всё как обычно */
 function drawKeys(p: View) {
@@ -757,7 +757,7 @@ function status(p: View) {
   if (p.mode === "tv") return "Эфир ждёт";
   if (locked(p)) return "Пауза. Нажмите ▶, чтобы продолжить";
   if (p.panel !== null) return "Настройки на экране: стрелки и «Окей»";
-  if (p.mode === "game") return p.game?.media ? "Идёт игра, песня подождёт" : "Идёт игра, музыка фоном";
+  if (p.mode === "game") return p.game?.media ? "Идёт игра, песня подождёт" : "";
   if (p.mode === "story" && p.story?.name === "guide") return "Идёт урок, песня на паузе";
   if (p.mode === "story" && p.story?.name === "moment") return "Особый момент, пульт отдыхает";
   if (p.intro) return "Аркадий объявляет";

@@ -5,6 +5,7 @@ import { tubeDial } from "./tube-dial.js";
 import { series } from "./series.js";
 import { local } from "../../app/web/zone.ts";
 import "./live-cut.js";
+import "./live-rules.js";
 
 const root = document.documentElement;
 const tv = document.getElementById("tv");
@@ -119,6 +120,7 @@ function gameShot() {
   if (c.contains("rules")) return "G1";
   if (c.contains("title")) return "G2";
   if (c.contains("end")) return "G9";
+  if (tv.classList.contains("cinema")) return "G-frame";
   if (tv.classList.contains("art")) return c.contains("answer") ? "G6+" : "G6";
   if (tv.classList.contains("film")) {
     if (c.contains("react")) return "G11";
@@ -146,6 +148,18 @@ function shot() {
   return story.classList.contains("big") ? "R1" : "R2";
 }
 
+// Номер показывают на пальцах. Сохраняем исходную строку для сверки в frameQuestion.
+function markChoices() {
+  for (const row of $("ask").querySelectorAll("span")) {
+    if (row.firstElementChild) continue;
+    const number = document.createElement("i");
+    const text = row.textContent;
+    number.textContent = text.slice(0, 2);
+    row.textContent = text.slice(2);
+    row.prepend(number);
+  }
+}
+
 // В макете премии длинная тестовая номинация. Рисуем в отдельном
 // документе и переносим только декорации, оставляя живые поля на месте.
 let current = "";
@@ -153,6 +167,7 @@ let art = [];
 function sync() {
   if (tv.dataset.m === "tv" && !$("dial").querySelector("#tube-globe")) mountCountdown();
   const id = shot();
+  if (id === "G-frame" && game.classList.contains("ask")) markChoices();
   if (id) {
     if (root.dataset.shot !== id) root.dataset.shot = id;
   } else if (/^[GRZ]/.test(root.dataset.shot)) delete root.dataset.shot;

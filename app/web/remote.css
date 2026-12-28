@@ -578,6 +578,12 @@ input::placeholder {
 #now small {
   color: #ffdc6b;
 }
+#now small:empty {
+  display: none;
+}
+#now small:empty + b {
+  margin-top: 10px;
+}
 #now b,
 #now span {
   display: block;
@@ -2516,7 +2522,7 @@ form.code button {
   border-radius: 0;
   opacity: 1;
   animation: none;
-  box-shadow: inset -3px 0 #087564;
+  background: #e9680c;
   transform: translateX(-100%);
 }
 #who i {

@@ -190,7 +190,7 @@ class Pult {
     this.$("#who").hidden = !who;
     this.html('#who [data-x="0"] span', "<small>Команда</small>Оливье");
     this.html('#who [data-x="1"] span', "<small>Команда</small>Шуба");
-    this.mode("", "Идёт игра, музыка фоном");
+    this.mode("", "");
   }
 }
 
