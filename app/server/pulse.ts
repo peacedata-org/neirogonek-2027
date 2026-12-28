@@ -117,7 +117,7 @@ export class Pulse {
     if (old) this.marks.set(id, old);
     return old ?? null;
   }
-  /** Шаг вечера. Каждый считаем один раз и пишем на час, когда вечер открыли */
+  /** Шаг вечера. Каждый считаем один раз за сутки и пишем на час, когда вечер открыли */
   step = guard((room: string, step: string, kind: Kind = "tv") => {
     const id = shortRoom(room);
     const at = this.clock();
@@ -125,7 +125,11 @@ export class Pulse {
     this.marks.set(id, mark);
     mark.seen = at;
     this.dirty.add(id);
-    if (` ${mark.steps} `.includes(` ${step} `)) return;
+    const has = (x: string) => ` ${mark.steps} `.includes(` ${x} `);
+    // Экран помнит свою комнату. Открыли её в другие сутки: это вечер тех суток, а эфир в нём уже включён
+    if (step === "open" && has("open") && dayOf(at) > dayOf(mark.at))
+      Object.assign(mark, { steps: has("on") ? "on" : "", minutes: 0 });
+    if (has(step)) return;
     // Телефон вернулся в старый вечер раньше экрана: его шаги ждут, пока экран откроется, иначе пультов выйдет больше, чем вечеров
     if (step === "open") Object.assign(mark, { at, kind });
     mark.steps = `${mark.steps} ${step}`.trim();
@@ -180,7 +184,9 @@ export class Pulse {
     mark.minutes++;
     mark.seen = this.clock(); // эфир идёт сутками без обрывов: отпечаток не должен устареть
     this.count("minutes");
-    if (mark.minutes === 5 && mark.firstSong) this.tally(`stayed:${mark.firstSong}`, mark.firstAt);
+    // Вечер продолжили в другие сутки: первая песня была не в них
+    if (mark.minutes === 5 && mark.firstSong && dayOf(mark.firstAt!) === dayOf(mark.at))
+      this.tally(`stayed:${mark.firstSong}`, mark.firstAt);
     this.dirty.add(mark.id);
     if (LISTENED.includes(mark.minutes)) this.step(room, String(mark.minutes));
   });

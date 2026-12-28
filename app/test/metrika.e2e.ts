@@ -173,7 +173,8 @@ const tick = async (page: Page) => {
 const start = (page: Page) =>
   page.url().endsWith("/m") ? page.locator("#begin:enabled").click() : page.keyboard.press("Enter");
 /** Эфир на своей странице: начался, пять минут, полчаса */
-async function onAir(path: string, more: BrowserContextOptions, agent = "") {
+async function onAir(path: string, kind: string, more: BrowserContextOptions, agent = "") {
+  const live = (v: Awaited<ReturnType<typeof visit>>) => goals(v, `live_${kind}`);
   const v = await visit(
     path,
     "https://pikabu.ru/story/1",
@@ -185,12 +186,17 @@ async function onAir(path: string, more: BrowserContextOptions, agent = "") {
   );
   const on = await v.page.evaluate(() => location.pathname);
   for (let i = 0; i < 50 && !v.hits().length; i++) await v.page.waitForTimeout(100);
-  check(`${on}: открыли и не начали, визит уже есть, эфира нет`, v.hits().length > 0 && !goals(v, "live"), v.hits());
+  check(`${on}: открыли и не начали, визит уже есть, эфира нет`, v.hits().length > 0 && !live(v), v.hits());
   await start(v.page);
-  for (let i = 0; i < 50 && !goals(v, "live"); i++) await v.page.waitForTimeout(100);
-  check(`${on}: эфир отмечен сразу`, goals(v, "live") === 1, v.hits());
+  for (let i = 0; i < 50 && !live(v); i++) await v.page.waitForTimeout(100);
+  const others = ["tv", "pc", "phone"].filter((k) => k !== kind);
+  check(
+    `${on}: эфир отмечен сразу, и видно, что это ${kind}`,
+    live(v) === 1 && !others.some((k) => goals(v, `live_${k}`)),
+    v.hits(),
+  );
   for (let i = 0; i < 4; i++) await tick(v.page);
-  check(`${on}: эфир пошёл`, v.tags() === 1 && goals(v, "live") === 1 && !goals(v, "watch5"), v.hits());
+  check(`${on}: эфир пошёл`, v.tags() === 1 && live(v) === 1 && !goals(v, "watch5"), v.hits());
   check(
     `${on}: адрес без комнаты, источник без страницы`,
     v.hits()[0]?.page === SITE + on && v.hits()[0]?.from === "https://pikabu.ru/",
@@ -199,11 +205,7 @@ async function onAir(path: string, more: BrowserContextOptions, agent = "") {
   for (let i = 0; i < 4; i++) await tick(v.page);
   check(`${on}: пять минут`, goals(v, "watch5") === 1 && !goals(v, "watch30"), v.hits());
   for (let i = 0; i < 28; i++) await tick(v.page);
-  check(
-    `${on}: полчаса один раз`,
-    goals(v, "watch30") === 1 && goals(v, "watch5") === 1 && goals(v, "live") === 1,
-    v.hits(),
-  );
+  check(`${on}: полчаса один раз`, goals(v, "watch30") === 1 && goals(v, "watch5") === 1 && live(v) === 1, v.hits());
   await v.context.close();
 }
 async function silent(what: string, site: string, dnt: boolean) {
@@ -221,9 +223,14 @@ try {
   await Promise.all([sources(), own(), android(), direct()]);
   await Promise.all([clicks(), phone(), stays()]);
   await Promise.all([
-    onAir("/pc?new", {}), // new: иначе эфир продолжит вечер из прошлой проверки и обновит страницу, источник пропадёт
-    onAir("/m", { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }),
-    onAir("/tv?new", {}, "Mozilla/5.0 (Linux; Android 9; MiTV-AXSO0) AppleWebKit/537.36 Chrome/79.0 Safari/537.36"),
+    onAir("/pc?new", "pc", {}), // new: иначе эфир продолжит вечер из прошлой проверки и обновит страницу, источник пропадёт
+    onAir("/m", "phone", { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }),
+    onAir(
+      "/tv?new",
+      "tv",
+      {},
+      "Mozilla/5.0 (Linux; Android 9; MiTV-AXSO0) AppleWebKit/537.36 Chrome/79.0 Safari/537.36",
+    ),
   ]);
   await Promise.all([silent("не отслеживать", SITE, true), silent("чужой адрес", "https://example.test", false)]);
 } finally {

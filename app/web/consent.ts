@@ -1,6 +1,8 @@
 /** Лендинг: плашка про политику и Яндекс Метрика. Метрика считает с открытия страницы, «Принять» только прячет плашку.
  *  Метрика считает и эфир (air.ts), на пульте её нет. Плашка только на лендинге */
 
+import type { Kind } from "../server/device.ts";
+
 /** Номер счётчика Яндекс Метрики, он публичный. 0: не подключена, тогда и абзац в privacy.html другой */
 export const COUNTER: number = 115407143;
 /** Дата политики и номер редакции за этот день. Сменились: спрашиваем заново */
@@ -37,7 +39,7 @@ function whence(url: string) {
 
 let counting = false;
 /** Цель в Метрике. Счётчик не запущен: ничего не делает */
-export function goal(name: "start" | "air" | "live" | "watch5" | "watch30") {
+export function goal(name: "start" | "air" | `live_${Kind}` | "watch5" | "watch30") {
   if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "reachGoal", name);
 }
 

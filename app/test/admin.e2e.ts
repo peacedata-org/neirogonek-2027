@@ -826,10 +826,7 @@ async function bare() {
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
-      check(
-        `${name} ${width}: с нулём не раскрываются ${nil}`,
-        nil === "Новые вечера,Студия,Песни,Игры и передачи,Туториал",
-      );
+      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Вечера,Студия,Песни,Игры и передачи,Туториал");
       // На телефоне этой линии нет
       if (guests && width > 500) {
         const days = page.locator("#links .days").first();

@@ -71,6 +71,33 @@ describe("счётчики", () => {
     expect(b.read(SPAN.hour, 0, "way:on:pc").map((r) => r.at)).toEqual([NOON]);
   });
 
+  it("телевизор вернулся в свой вечер на другие сутки: снова открыт и включён, первая песня не удваивается", () => {
+    let now = NOON;
+    const base = shelf();
+    const a = new Pulse(() => now);
+    a.open(base);
+    a.step(ROOM, "open", "tv");
+    a.step(ROOM, "on");
+    a.started(ROOM, "песня", 1);
+    for (let i = 0; i < 6; i++) a.listened(ROOM);
+    now += 2 * HOUR;
+    a.step(ROOM, "open", "tv"); // обрыв связи в те же сутки
+    a.flush();
+    now = NOON + DAY;
+    const b = new Pulse(() => now);
+    b.open(base);
+    b.step(ROOM, "open", "tv");
+    b.step(ROOM, "on");
+    for (let i = 0; i < 6; i++) b.listened(ROOM);
+    const days = (name: string) => b.read(SPAN.day, 0, name).map((r) => [r.at, r.sum]);
+    for (const x of ["open", "on", "5"])
+      expect(days(`way:${x}:tv`), x).toEqual([
+        [dayOf(NOON), 1],
+        [dayOf(NOON) + DAY, 1],
+      ]);
+    expect(days("stayed:песня")).toEqual([[dayOf(NOON), 1]]);
+  });
+
   it("телефон пришёл в старый вечер без экрана: пультов не больше, чем открытых вечеров", () => {
     let now = NOON;
     const p = new Pulse(() => now);

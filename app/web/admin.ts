@@ -588,10 +588,10 @@ function draw(d: AdminData) {
   drawLinks(d);
   drawSms(d);
 
-  // Новые вечера: каждый шаг складывается из телевизоров, компьютеров и телефонов
+  // Вечера: каждый шаг складывается из телевизоров, компьютеров и телефонов
   const ways = [d.ways.tv, d.ways.pc, d.ways.phone];
   const opened = add(ways.map((w) => w[0]!));
-  key("ways", num(opened), "", !opened);
+  key("ways", `включили ${num(add(ways.map((w) => w[2]!)))}`, "", !opened);
   put(
     "ways",
     sheet(

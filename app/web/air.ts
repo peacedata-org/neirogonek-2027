@@ -1,7 +1,9 @@
 /** Эфир в Яндекс Метрике: экран, где он идёт сам. Пульту и пробе на лендинге этот файл не нужен.
  *  Счётчик грузим через пару секунд после открытия, пока ждут «Начать вечер»: у слабого телевизора он занимает
  *  четверть секунды, в опенинге её было бы видно */
+import { kindOf } from "../server/device.ts";
 import { count, goal } from "./consent.ts";
+import { touch } from "./tag.ts";
 
 const MARKS = [
   [5, "watch5"],
@@ -25,7 +27,8 @@ export function air(on: boolean) {
   if (!on) return;
   if (!started) {
     started = true;
-    goal("live");
+    // Устройства те же, что в /admin
+    goal(`live_${kindOf(navigator.userAgent, location.pathname === "/m" ? "m" : "", touch)}`);
   }
   const mark = MARKS[passed];
   if (!mark || watched < mark[0] * 60_000) return;
