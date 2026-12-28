@@ -146,6 +146,21 @@ const strict = () => {
     return pressed || this.muted ? play.call(this) : Promise.reject(new DOMException("тихо", "NotAllowedError"));
   };
 };
+/** Помнит, сколько весит каждый файл, который страница держит в памяти. Отпустила: веса в списке нет */
+type Held = { held: Map<string, number> };
+const holds = () => {
+  const { held } = Object.assign(window, { held: new Map() }) as unknown as Held;
+  const [make, free] = [URL.createObjectURL.bind(URL), URL.revokeObjectURL.bind(URL)];
+  URL.createObjectURL = (x) => {
+    const url = make(x);
+    held.set(url, x instanceof Blob ? x.size : 0);
+    return url;
+  };
+  URL.revokeObjectURL = (url) => {
+    held.delete(url);
+    free(url);
+  };
+};
 const size = { viewport: { width: 1280, height: 720 }, timezoneId: "Europe/Moscow" };
 const [live, calm] = await Promise.all([studio(PORT, true), studio(PORT + 1, false)]);
 
@@ -159,11 +174,11 @@ async function midnight() {
     const real = Date.now;
     Date.now = () => real() + 180_000;
   });
-  const [game, tv, pause, broken] = [await open(), await open(), await open(), await open()];
+  const [game, tv, pause, broken] = [await open(), await open(free, "", holds), await open(), await open()];
   for (const x of [main, game, tv, pause, broken]) x.act("go", "clip");
   main.act("eve", "show");
   pause.act("play");
-  tv.act("eve", "tv");
+  tv.act("eve", "show");
   broken.act("eve", "show");
   await broken.page.route(/\/clip\/mn/, (r) => r.abort());
   game.act("tile", "reviews");
@@ -180,7 +195,15 @@ async function midnight() {
   check(`подготовка успела, в запасе ${spare} с`, spare > 0);
   const rec = main.last().midnight!.rec as Rec;
   check("метка полуночи на своём месте", Math.abs(rec.mark - 20) < 0.06, rec);
-  check("эфир сам замолчал, если выбрали обычный канал", await until(async () => (await look(tv.page)).m === "tv"));
+  // Выбрали обращение, запись приехала, а потом передумали. Остальные экраны этого не ждут
+  const leaves = (async () => {
+    const kept = () => tv.page.evaluate((x) => [...(window as unknown as Held).held.values()].includes(x), rec.size);
+    const came = await until(kept, 25_000);
+    check("запись приехала заранее", came);
+    tv.act("eve", "tv");
+    check("эфир сам замолчал, если выбрали обычный канал", await until(async () => (await look(tv.page)).m === "tv"));
+    check("и запись место отдала", came && (await until(async () => !(await kept()), 3000)));
+  })().catch((x) => check(String(x), false));
 
   await till(-58);
   let g = await look(game.page);
@@ -283,6 +306,7 @@ async function midnight() {
     m.eve === "" && m.m === "clip" && !m.paused && !m.src.includes(rec.id) && m.ready > 2,
     m,
   );
+  await leaves;
   check("телевизор на обычном канале так и молчит", (await look(tv.page)).m === "tv");
 }
 
