@@ -103,24 +103,28 @@ def rate(file):
     return run("ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", file).strip()
 
 
-def level(file, target):
-    """За один проход loudnorm на коротком куске промахивается: меряем и дотягиваем до громкости песен, картинку не трогаем"""
-    shutil.copy2(file, target)
-    colors, space = looks(target)
-    if colors != "bt709":
-        # Отрывок нарезан раньше: ставим пометку, кадры не трогаем
+def level(file, place):
+    """За один проход loudnorm на коротком куске промахивается: меряем и дотягиваем до громкости песен, картинку не трогаем.
+    Готовим рядом и ставим на место целиком: прежний отрывок в это время может идти в эфире"""
+    with tempfile.TemporaryDirectory(dir=place.parent, prefix=".") as folder:
+        target = Path(folder) / place.name
+        shutil.copy2(file, target)
         fixed = target.with_suffix(".tmp.mp4")
-        tag = f"h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients={1 if space == 'bt709' else 6}"
-        run("ffmpeg", "-y", "-i", target, "-c", "copy", "-bsf:v", tag, *SCALE, "-movflags", "+faststart", fixed)
-        fixed.replace(target)
-    for _ in range(3):
-        off = LOUD - loudness(target)
-        if abs(off) <= 0.7 and rate(target) == RATE:
-            break
-        fixed = target.with_suffix(".tmp.mp4")
-        sound = f"volume={off:.2f}dB,alimiter=limit=0.84:level=false:attack=2:release=60"
-        run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", RATE, *SCALE, "-movflags", "+faststart", fixed)
-        fixed.replace(target)
+        colors, space = looks(target)
+        if colors != "bt709":
+            # Отрывок нарезан раньше: ставим пометку, кадры не трогаем
+            tag = f"h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients={1 if space == 'bt709' else 6}"
+            run("ffmpeg", "-y", "-i", target, "-c", "copy", "-bsf:v", tag, *SCALE, "-movflags", "+faststart", fixed)
+            fixed.replace(target)
+        for _ in range(3):
+            off = LOUD - loudness(target)
+            if abs(off) <= 0.7 and rate(target) == RATE:
+                break
+            sound = f"volume={off:.2f}dB,alimiter=limit=0.84:level=false:attack=2:release=60"
+            run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", RATE, *SCALE, "-movflags", "+faststart", fixed)
+            fixed.replace(target)
+        run("bun", ROOT / "tools/playlist/keyframes.ts", target)
+        target.replace(place)
 
 
 def take(films):

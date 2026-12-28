@@ -161,7 +161,7 @@ try {
     await tv.waitForTimeout(1500);
 
     const now = await state();
-    const { clip } = (await loadSongs(REAL)).find((x) => x.id === now.order[now.i])!;
+    const { clip } = (await loadSongs(data)).find((x) => x.id === now.order[now.i])!;
     const words = ((await Bun.file(`${REAL}/karaoke/${clip}.json`).json()) as { lines: Line[] }).lines;
     await setTime(words[8]!.start + 0.1);
     await tv.waitForTimeout(900);

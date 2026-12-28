@@ -1,6 +1,6 @@
 /** Частота звука. Приставка Яндекс ТВ (Android 9) роняет плеер на AAC 48 кГц, поэтому все ролики для показа 44,1 кГц */
 import { open } from "node:fs/promises";
-import { find } from "./keyframes.ts";
+import { boxes, contents, find } from "./keyframes.ts";
 
 export const RATE = 44_100;
 
@@ -11,20 +11,18 @@ export const sound = (long: boolean, { codec_name, sample_rate }: Sound = {}) =>
     ? ["-c:a", "copy"]
     : ["-c:a", "aac", "-b:a", "128k", "-ar", `${RATE}`];
 
-/** Частота из оглавления mp4, без ffprobe: на шестьсот клипов уходит доля секунды. Не mp4 или без AAC: null */
+/** Частота из оглавления mp4, без ffprobe: на шестьсот клипов уходит доля секунды. Не mp4, битый или без AAC: null */
 export async function rateOf(path: string): Promise<number | null> {
   const f = await open(path);
   try {
-    const moov = await find(f, 0, (await f.stat()).size, ["moov"]);
-    if (!moov) return null;
-    const end = moov.at + moov.size;
-    for (let at = moov.at + 8, trak; (trak = await find(f, at, end, ["trak"])); at = trak.at + trak.size) {
-      const about = await find(f, trak.at + 8, trak.at + trak.size, ["mdia", "minf", "stbl", "stsd"]);
-      const entry = Buffer.alloc(36);
-      if (about) await f.read(entry, 0, 36, about.at + 16);
-      if (entry.toString("latin1", 4, 8) === "mp4a") return entry.readUInt16BE(32);
+    for (const trak of boxes((await contents(f)).moov, "trak")) {
+      const about = find(trak, "mdia", "minf", "stbl", "stsd");
+      if (about?.toString("latin1", 12, 16) === "mp4a") return about.readUInt16BE(40);
     }
     return null;
+  } catch (e) {
+    if (e instanceof RangeError) return null;
+    throw e;
   } finally {
     await f.close();
   }

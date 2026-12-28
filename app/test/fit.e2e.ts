@@ -31,7 +31,15 @@ const bare = [...new Set([...OFFICIAL, ...BROKEN, ...REBUS].map(([title]) => tit
   words: false,
   gain: 1,
 }));
-const quiz = full ? (await library(real)).quiz : makeQuiz(bare, new Map(), () => "1");
+// Список песен сервер собирает и здесь, а по дороге пишет в свою папку. В живую data проверка писать не должна
+const data = mkdtempSync(`${tmpdir()}/fit-`);
+for (const f of ["clips", "karaoke"])
+  if (full) symlinkSync(`${real}/${f}`, `${data}/${f}`);
+  else mkdirSync(`${data}/${f}`);
+if (full)
+  for (const f of ["loudness", "still", "keyframes"])
+    await Bun.write(`${data}/${f}.json`, Bun.file(`${real}/${f}.json`));
+const quiz = full ? (await library(data)).quiz : makeQuiz(bare, new Map(), () => "1");
 
 type Card = { game: ReturnType<typeof viewGame>; name: string; intro?: string };
 const cards: Card[] = [];
@@ -73,13 +81,6 @@ for (const name of ["battle", "reviews", "movies", "art", "frame", "own"] as con
     cards.push({ game, name: `rules ${again}: ${game.kind}`, intro: intro(game) });
   }
 
-const data = mkdtempSync(`${tmpdir()}/fit-`);
-for (const f of ["clips", "karaoke"])
-  if (full) symlinkSync(`${real}/${f}`, `${data}/${f}`);
-  else mkdirSync(`${data}/${f}`);
-if (full)
-  for (const f of ["loudness", "still", "keyframes"])
-    await Bun.write(`${data}/${f}.json`, Bun.file(`${real}/${f}.json`));
 const base = `http://127.0.0.1:${PORT}`;
 const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
