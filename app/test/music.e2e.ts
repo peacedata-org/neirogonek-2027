@@ -243,7 +243,7 @@ async function search() {
       const from = performance.now();
       field.value = text;
       field.dispatchEvent(new Event("input"));
-      void document.body.offsetHeight;
+      document.body.offsetHeight;
       got.push(Math.round(performance.now() - from));
     }
     return got;

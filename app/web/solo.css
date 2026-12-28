@@ -9,6 +9,8 @@
 }
 .solo .off #clip::after {
   opacity: 0.45;
+  visibility: visible;
+  transition-delay: 0s;
 }
 #cap {
   left: 4%;

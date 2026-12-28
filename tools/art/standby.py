@@ -67,7 +67,7 @@ for s in (-1, 1):
 html = (app / "index.html").read_text()
 head = re.search(r'<g class="head">.*?</g>\s*</svg>', html, re.S)[0]
 head = re.sub(r"</svg>$", "", head)
-body = re.search(r'<svg class="host scene"[^>]*>(.*?)<g class="head">', html, re.S)[1]
+body = re.search(r'<div class="host scene"><svg[^>]*>(.*?)<g class="head">', html, re.S)[1]
 art = re.sub(r' class="[^"]*"', "", body + head)
 art = art.replace('<ellipse cx="218" cy="196" rx="18" ry="13"/>', "").replace('<circle cx="216" cy="197" r="7.500"/>', "")
 PALETTE = {"#1c1c24": INK, "#0d0d12": INK, "#fffaf0": PAPER, "#fff": "#f6eecf", "#dcdcdc": SOFT, "#d8283c": PAPER, "#96152a": INK, "#a4572a": INK, "#d99a72": SOFT, "#e2a27a": SOFT, "#f2bb96": PAPER, "#2a1a14": INK, "#c47d55": INK, "#6a1420": INK, "#e08a72": MID}

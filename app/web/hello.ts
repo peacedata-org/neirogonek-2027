@@ -11,7 +11,7 @@ import { ways } from "./ways.ts";
 import { rope } from "./rope.ts";
 import { arrows, telly } from "./arrows.ts";
 import "./beat.ts";
-import { consent, goal } from "./consent.ts";
+import { consent, count, goal } from "./consent.ts";
 import { $, all } from "./dom.ts";
 import { drum } from "./drum.ts";
 import { grow } from "./grow.ts";
@@ -643,7 +643,8 @@ toons();
 keepPath();
 visit();
 present(fresh(), room);
-if (!telly) consent();
+if (telly) count(); // плашку с пульта закрывать неудобно
+else consent();
 // Ушли в эфир с любой кнопки: на телефоне и телевизоре те же кнопки ведут на свои страницы
 addEventListener("click", (e: MouseEvent) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>("a");

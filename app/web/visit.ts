@@ -112,10 +112,11 @@ export function watching(on: boolean) {
 }
 
 let counter: Promise<typeof import("./air.ts") | null> | undefined;
-/** То же для Яндекс Метрики, зовут компьютер и телефон. Файл берём, когда эфир пошёл. Не доехал: обойдёмся без счёта.
+let quiet = 3;
+/** То же для Яндекс Метрики. Первые секунды страница занята собой, поэтому файл берём чуть позже. Не доехал: обойдёмся без счёта.
  *  Эфир в рамке молчит: на /m говорит сама страница, а проба на лендинге не эфир */
 export function metrika(on: boolean) {
-  if (robot || top !== self || (!on && !counter)) return;
+  if (robot || top !== self || quiet-- > 0) return;
   counter ??= import("./air.ts").catch(() => null);
   void counter.then((x) => x?.air(on));
 }

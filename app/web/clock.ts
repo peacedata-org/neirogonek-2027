@@ -1,6 +1,7 @@
 /** Часы в снегу: за минуту на цифрах нарастает шапка, а при смене цифр осыпается. */
 import { GLYPHS } from "./digits.ts";
 import { $ } from "./dom.ts";
+import { LEDGES } from "./ledges.ts";
 import { local } from "./zone.ts";
 
 type Point = [x: number, y: number];
@@ -18,50 +19,11 @@ let digits = new Path2D();
 
 const wave = (x: number) => 0.62 + 0.2 * Math.sin(x * 0.11) + 0.18 * Math.sin(x * 0.27 + 1.3);
 
-/** Шаг, с которым ощупываем контур, в тысячных кегля */
+/** Шаг между точками кромки, в тысячных кегля */
 const STEP = 10;
-const found = new Map<string, Point[][]>();
-/** Ищет верхние кромки знака, где снег может лежать: крутые склоны рвут кромку.
- *  Спрашиваем сам контур, а не пиксели: их защищённые браузеры не показывают. */
-function ledges(sign: string) {
-  const old = found.get(sign);
-  if (old) return old;
-  const [width, d] = GLYPHS[sign]!;
-  const path = new Path2D(d);
-  cx.setTransform(1, 0, 0, 1, 0, 0);
-  const solid = (x: number, y: number) => cx.isPointInPath(path, x, y);
-  const lines: Point[][] = [];
-  let open: Point[][] = [];
-  for (let x = STEP / 2; x < width; x += STEP) {
-    const next: Point[][] = [];
-    let gap = Infinity;
-    for (let y = -800; y < 20; y += STEP) {
-      if (!solid(x, y)) {
-        gap += STEP;
-        continue;
-      }
-      if (gap > 210) {
-        let top = y - STEP;
-        let edge = y;
-        for (let i = 0; i < 4; i++) {
-          const mid = (top + edge) / 2;
-          if (solid(x, mid)) edge = mid;
-          else top = mid;
-        }
-        const run = open.find((o) => !next.includes(o) && Math.abs(o[o.length - 1]![1] - edge) <= STEP * 4);
-        const line = run ?? [];
-        line.push([x, edge]);
-        if (!run) lines.push(line);
-        next.push(line);
-      }
-      gap = 0;
-    }
-    open = next;
-  }
-  const good = lines.filter((o) => o.length * STEP > 97);
-  found.set(sign, good);
-  return good;
-}
+/** Кромки знака, на которых лежит снег */
+const ledges = (sign: string) =>
+  LEDGES[sign]!.map(([from, ...tops]) => tops.map((y, i): Point => [(from + i + 0.5) * STEP, y]));
 
 /** Расставляет цифры и снежные кромки на холсте. */
 function place() {
@@ -89,12 +51,16 @@ function shed(H: number, t: number) {
     }
 }
 
+/** Без toLocaleTimeString: на телевизоре он один занимает десятую секунды при запуске */
+const two = (n: number) => String(n).padStart(2, "0");
+const hhmm = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+
 export function drawClock() {
   const t = performance.now();
   const W = Math.round(canvas.clientWidth * devicePixelRatio);
   const H = Math.round(canvas.clientHeight * devicePixelRatio);
   if (!W) return;
-  const now = local().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  const now = hhmm(local());
   if (now !== text || canvas.width !== W || canvas.height !== H) {
     if (text && now !== text) shed(H, t);
     born = text ? t : t - 30_000;

@@ -555,7 +555,7 @@ function broke() {
   if (player !== video) {
     // Клип цел, не дошла только его звуковая дорожка: песню не листаем, ждём хозяина или «играть» на карточке
     halted = "Звук не загрузился";
-    return void phone?.silent();
+    return phone?.silent();
   }
   void refused(why);
 }
@@ -637,7 +637,7 @@ function run() {
   if (!player.paused || player.ended) return;
   player.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError") return;
-    if (player !== video) return void phone?.silent(); // экран погас, а звук запустить не дали
+    if (player !== video) return phone?.silent(); // экран погас, а звук запустить не дали
     blocked = true;
     if (!demo && !inPhone && !video.muted) {
       // Звук ждёт нажатия на телевизоре, а клип и куранты ждать не станут: идут пока без звука
@@ -1586,7 +1586,7 @@ const smsFree = () =>
   Date.now() > tillUntil;
 function second() {
   watching(!!S && S.on && !S.paused);
-  if (!telly) metrika(!!S && S.on && !S.paused);
+  metrika(!!S && S.on && !S.paused);
   if (moment.on) return bubble.step(false);
   seconds++;
   tick();
@@ -1627,7 +1627,18 @@ if (inPhone)
   void lazy(() => import("./solo.ts"), true).then((x) => {
     const trouble = () => (minor() ? "" : halted);
     phone = x.mount({
-      ...{ tv, video, voice, state: () => S, run, unblock, freeze, master, skip, trouble, again, listen },
+      tv,
+      video,
+      voice,
+      state: () => S,
+      run,
+      unblock,
+      freeze,
+      master,
+      skip,
+      trouble,
+      again,
+      listen,
       player: () => player,
     });
     if (S) phone.show(S);

@@ -765,7 +765,7 @@ async function fox() {
     await other.close();
     void between.stop(true);
   }
-  void p;
+  p;
 }
 
 const ALL = { slow, cut, time, good, still, loading, narrow, fox, twice, missed, seen };

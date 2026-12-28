@@ -2,9 +2,10 @@
  *  Лондон зимой живёт по Гринвичу честно, поэтому смотрим и на название пояса. */
 import { now } from "./time.ts";
 
-const name = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const own = () => -new Date().getTimezoneOffset();
-const hidden = !own() && /^(UTC|GMT|Etc\/.*|Atlantic\/Reykjavik)$/.test(name);
+/** Название спрашиваем, только когда часы показали Гринвич: на телевизоре первый вызов Intl занимает 0,17 секунды */
+const name = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const hidden = !own() && /^(UTC|GMT|Etc\/.*|Atlantic\/Reykjavik)$/.test(name());
 let shift = hidden ? 180 : 0;
 
 /** Сколько минут впереди Гринвича, для сервера. Пусто: браузер не говорит */
