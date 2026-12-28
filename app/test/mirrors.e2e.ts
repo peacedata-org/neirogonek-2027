@@ -130,7 +130,12 @@ async function visit(how?: (r: Route, passed: boolean) => Promise<unknown> | und
     const { on, src } = await video();
     return on && src.startsWith(host) && !src.endsWith("opener");
   };
-  await page.keyboard.press("Enter");
+  // На занятом компьютере страница слышит ОК не сразу
+  await soon(async () => {
+    if (!show().on) await page.keyboard.press("Enter");
+    await Bun.sleep(700);
+    return show().on;
+  });
   // Опенинг дальше не смотрим. Первые две с половиной секунды он ОК не слышит
   await soon(async () => {
     const { src, at } = await video();

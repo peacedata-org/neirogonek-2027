@@ -154,13 +154,13 @@ add() {
   trap 'pkill -P $sending; kill $sending 2>/dev/null; rm -rf "$tmp"' EXIT
 
   say "4. Жду сертификат"
-  local host='' try name
-  for try in $(seq 40); do
+  local host='' try name till=$((SECONDS + 180))
+  while [ -z "$host" ] && [ $SECONDS -lt $till ]; do
     # Своё имя лучше всех, за ним голый адрес: ему не нужен DNS. Имена sslip.io и nip.io ждём, только если на адрес не дают
-    for name in $own "$ip" $([ "$try" -lt 12 ] || echo "$magic.sslip.io $magic.nip.io"); do
-      curl -fsS -m 5 --noproxy '*' --resolve "$name:443:$ip" -o /dev/null "https://$name/sent" 2>"$tmp/curl" && host=$name && break 2
+    for name in $own "$ip" $([ $((till - SECONDS)) -gt 140 ] || echo "$magic.sslip.io $magic.nip.io"); do
+      curl -fsS -m 4 --noproxy '*' --resolve "$name:443:$ip" -o /dev/null "https://$name/sent" 2>"$tmp/curl" && host=$name && break
     done
-    sleep 3
+    [ -n "$host" ] || sleep 3
   done
   [ -n "$host" ] || {
     cat "$tmp/curl" >&2
