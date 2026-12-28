@@ -751,6 +751,8 @@ async function fail() {
     check("включили и его: снова ждёт", await waits(x), await x.look());
     const last = (await next(x)).at(-1)!;
     check("и встала последняя", last.in === "later" && last.sounds && last.full, last);
+    // Оборвись связь раньше, чем новая скажет «играю», эфир вернулся бы прежней: это проверяет edge
+    await alone("последняя", x);
     await s.deploy(edit(later, `${dir}/pult`, "p", "pult"));
     await x.run(LATER);
     await sing(x);
