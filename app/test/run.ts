@@ -116,7 +116,8 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
 ];
 /** Эти файлы проверяет быстрая, браузер им не нужен */
-const QUIET = /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load)\.ts$/;
+const QUIET =
+  /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load|mirror-caddy)\.ts$/;
 
 /** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите */
 function light() {
