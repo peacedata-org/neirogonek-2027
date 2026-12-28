@@ -1,5 +1,4 @@
 /* Нулевой канал. Знак и типографика остаются отдельными слоями редактора. */
-#ident,
 #still,
 #board .cover,
 #pause {
@@ -7,8 +6,7 @@
   --paper-cut: polygon(0 6%, 99% 0, 100% 89%, 2% 100%);
 }
 
-/* Общий коллаж заставки и экрана, который остаётся в студии. */
-#ident,
+/* Экран после опенинга в студии. */
 #still {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 562'%3E%3Cpath fill='%23101015' d='m-5 350 57-23-21 26 72-33-46 60 81-18-56 37 96-9L-5 503ZM711 0l17 30 39-30zm134 0 3 21 41-21zM756 562l119-121-11 38 55-16-30 47 108-56 5 108Z'/%3E%3Cpath fill='%23ff4488' d='M280 184 422 160 356 35 460 124 491 4 520 100 635 12 585 147 763 107 615 206 708 282 562 256 629 379 482 307 397 395 412 266 262 328 348 221Z'/%3E%3Cpath fill='%23e2ff39' d='m487 36 42 100 54-66-7 76 107 11-95 55 65 33-109 2-11 86-69-62-109 23 62-86-97-15 109-25-38-79 84 54Z'/%3E%3Cg fill='none' stroke='%2351eee0' stroke-linecap='round'%3E%3Cpath stroke-width='12' d='M249 310c-51-57 500-271 516-193 18 96-547 266-522 195 12-36 128-89 179-113'/%3E%3Cpath stroke-width='4' d='M720 88c-163 0-562 194-490 229 99 48 592-173 518-209'/%3E%3C/g%3E%3Cpath fill='%23fff9e9' d='m207 95 8 40 39 5-39 6-7 40-7-40-40-6 39-5zm579 123 12 41 46 3-44 10-4 49-10-47-51-5 46-9zm-502-52 3 15 15 5-16 2-4 16-2-16-17-4 17-3z'/%3E%3Cpath fill='%23e2ff39' d='M854 73h50l-45 54 28-4-79 80 28-56-26 7Z'/%3E%3Cpath fill='none' stroke='%23fff9e9' stroke-width='6' d='m219 419-30 68 55-34-4 35 48-38m388 27 35-12-19 38 55-23m-601-225-43-53m58 36-8-35m-39 63-35-16'/%3E%3C/svg%3E")
@@ -17,17 +15,6 @@
     var(--violet);
   overflow: hidden;
 }
-#ident.on i {
-  background: repeating-linear-gradient(45deg, var(--ink) 0 0.45rem, transparent 0.45rem 1rem) !important;
-  inset: -5rem auto auto -5rem !important;
-  height: 15rem;
-  width: 18rem !important;
-  transform: rotate(-18deg) !important;
-}
-#ident svg {
-  width: 17rem;
-}
-#ident b,
 #still > span,
 #card > span,
 #pause span {
@@ -42,7 +29,6 @@
   box-shadow: 0.5rem 0.65rem 0 var(--pink);
   margin: 2rem 0 0;
 }
-#ident span,
 #still small {
   position: relative;
   font: 900 2.15rem/1.15 var(--type);
@@ -67,11 +53,139 @@
 #still small {
   font-size: 1.75rem;
 }
-.solo #ident b {
-  font-size: 5.7rem;
+
+/* A5. «Хром». Блики в визоре уже в WebP, двигаем только целые слои. */
+@font-face {
+  font-family: Caveat;
+  src: url("/web/hello/caveat-700-cyrillic.woff2") format("woff2");
+  font-weight: 700;
 }
-.solo #ident span {
-  font-size: 3rem;
+#ident.on.orbit {
+  display: block;
+  animation: none;
+  background: #100f15;
+  perspective: none;
+  text-align: left;
+}
+#ident.orbit::after {
+  display: none;
+}
+#ident.orbit .orbit-art,
+#ident.orbit .orbit-stars,
+#ident.orbit div svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+#ident.orbit > * {
+  position: absolute;
+  animation: none;
+}
+#ident.orbit > svg {
+  left: 41.8rem;
+  top: 17.3rem;
+  z-index: 2;
+  width: 10.4rem;
+}
+#ident.orbit b,
+#ident.orbit span {
+  color: #fff;
+  margin: 0;
+  z-index: 2;
+}
+#ident.orbit b {
+  font: 685 12.9rem/0.856 var(--type);
+  letter-spacing: -0.043em;
+  top: 5rem;
+  left: 4.7rem;
+  width: 59rem;
+  overflow-wrap: normal;
+}
+#ident.orbit span {
+  font:
+    700 6.6rem/1 Caveat,
+    cursive;
+  letter-spacing: -0.039em;
+  color: #f8fa00;
+  top: 27.56rem;
+  left: 5.5rem;
+  transform: rotate(-6deg);
+}
+#ident.orbit span::after {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  bottom: -2.35rem;
+  width: 26rem;
+  height: 1.9rem;
+  background: #f237f0;
+  clip-path: polygon(0 65%, 55% 0, 100% 32%, 44% 69%, 75% 97%);
+}
+#ident .cosmonaut {
+  bottom: -5rem;
+  right: -4.3rem;
+  width: 65rem;
+  height: 56.86rem;
+}
+.cosmonaut img {
+  width: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .running #ident.orbit .orbit-ring {
+    transform-origin: left center;
+    animation: orbit-band 0.62s cubic-bezier(0.39, 0.01, 0.16, 1) backwards;
+  }
+  .running #ident .cosmonaut img {
+    animation: orbit-entry 0.85s cubic-bezier(0.17, 0.8, 0.2, 1) backwards;
+  }
+  .running #ident.orbit b {
+    animation: orbit-title 0.44s 0.1s cubic-bezier(0.16, 0.85, 0.24, 1) backwards;
+  }
+  .running #ident.orbit > svg {
+    animation: orbit-pop 0.46s 0.32s cubic-bezier(0.2, 0.8, 0.2, 1.35) backwards;
+  }
+  .running #ident.orbit span {
+    animation: orbit-sign 0.34s 0.54s ease-out backwards;
+  }
+  .running #ident.orbit .orbit-stars {
+    animation: orbit-pop 0.41s 0.7s ease-out backwards;
+  }
+}
+@keyframes orbit-band {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes orbit-entry {
+  from {
+    transform: translate(65%, 38%) rotate(16deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes orbit-title {
+  from {
+    transform: translateX(-22%);
+    opacity: 0;
+  }
+}
+@keyframes orbit-pop {
+  from {
+    transform: scale(0.7) rotate(-17deg);
+    opacity: 0;
+  }
+}
+@keyframes orbit-sign {
+  from {
+    transform: translate(-3rem, 1rem) rotate(-11deg);
+    opacity: 0;
+  }
 }
 
 /* Доска за Аркадием. Одна диагональ и пара меток по краям, центр под текст. */

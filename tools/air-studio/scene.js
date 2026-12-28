@@ -95,13 +95,7 @@ async function television(doc, id, take, inPhone, modern, device) {
   else if (scene.startsWith("K") || scene === "M3") layers = music(doc, scene);
   else if (/^[GRZ]/.test(scene)) layers = program(doc, scene);
   else layers = studio(doc, scene, device);
-  if (modern) {
-    printMark(doc, layers);
-    for (const layer of layers) {
-      if (layer[0] === "Синий фон") layer[0] = "Фон заставки";
-      if (layer[0] === "Световая полоса") layer[0] = "Печатная полоса";
-    }
-  }
+  if (modern) printMark(doc, layers);
 
   if (id === "M1" || id === "A8") {
     tv.classList.remove("talk", "open");

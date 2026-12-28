@@ -128,19 +128,47 @@ export function studio(doc, id, device) {
   } else if (id === "A5") {
     tv.classList.add("covered");
     get("#clip").style.display = "none";
-    const ident = show("Синий фон", "#ident");
-    // У исходной заставки начальный и последний кадры пусты. Показываем фазу с бликом.
-    const style = doc.createElement("style");
-    style.textContent = "#ident.on,#ident.on>*{animation:none} #ident.on:after{display:none}";
-    doc.head.append(style);
-    const shine = doc.createElement("i");
-    shine.style.cssText =
-      "position:absolute;inset:-20% auto -20% 20%;width:16%;transform:rotate(14deg);background:linear-gradient(90deg,transparent,#fff5,transparent)";
-    ident.prepend(shine);
-    layer("Световая полоса", shine);
-    layer("Знак канала", "#ident svg");
+    const modern = doc.documentElement.dataset.shot === "A5";
+    if (modern) {
+      const ident = get("#ident");
+      ident.classList.add("on", "orbit");
+      ident.insertAdjacentHTML(
+        "beforeend",
+        `
+        <div class="orbit-art" aria-hidden="true">
+          <svg viewBox="0 0 1000 562" fill="none">
+            <path fill="#31303d" d="M288 600 551 413 356 461 601 329 530 256 692 271 604 47 751 177 828-111 848 135 1004 0 936 200 1120 155 1084 598Z"/>
+            <path fill="#f237f0" d="M445 570 637 406 503 441 748 301 865 100 863 260 1070 42 1006 552Z"/>
+          </svg>
+          <svg class="orbit-ring" viewBox="0 0 1000 562" fill="none" stroke="#d4dae4">
+            <path d="M1092 157C898 233 605 307 422 380 97 498 23 581 340 495 590 455 921 279 1025 190" stroke-width="16"/>
+            <path d="M1034 178C764 265 122 441 95 515 72 586 793 361 1037 182" stroke-width="5"/>
+          </svg>
+        </div>
+        <div class="cosmonaut"><img src="/img/orbit.webp" alt=""></div>
+        <div class="orbit-stars" aria-hidden="true">
+          <svg viewBox="0 0 1000 562">
+            <path fill="#f8fa00" d="M602 162Q607 209 641 213Q605 216 600 263Q597 216 560 213Q596 210 602 162ZM665 129Q667 146 681 149Q667 151 665 171Q663 151 649 149Q663 146 665 129Z"/>
+            <path fill="#fff" d="M952 306Q954 333 980 337Q955 340 952 367Q949 340 924 337Q949 333 952 306ZM417 405l14 23 25-2-17 20 7 28-24-13-24 13 3-27-19-19 27-1Z"/>
+          </svg>
+        </div>`,
+      );
+    } else {
+      const ident = show("Синий фон", "#ident");
+      // У исходной заставки начальный и последний кадры пусты. Показываем фазу с бликом.
+      const style = doc.createElement("style");
+      style.textContent = "#ident.on,#ident.on>*{animation:none} #ident.on:after{display:none}";
+      doc.head.append(style);
+      const shine = doc.createElement("i");
+      shine.style.cssText =
+        "position:absolute;inset:-20% auto -20% 20%;width:16%;transform:rotate(14deg);background:linear-gradient(90deg,transparent,#fff5,transparent)";
+      ident.prepend(shine);
+      layer("Световая полоса", shine);
+    }
+    layer("Знак канала", "#ident > svg");
     layer("Название канала", "#ident b");
-    layer("Подпись", "#ident span", "Нейрогонёк: эфир");
+    layer("Подпись", "#ident span", modern ? "Нейрогонёк" : "Нейрогонёк: эфир");
+    if (modern) layer("Космонавт", ".cosmonaut");
   } else if (id === "A6") {
     // Финальная композиция ролика уже совпадает со студией. Так ведущий и экран остаются отдельными.
     tv.classList.add("wait");
