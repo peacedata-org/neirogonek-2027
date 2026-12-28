@@ -83,7 +83,12 @@ addEventListener("click", (e) => {
 });
 addEventListener("keydown", (e: KeyboardEvent) => {
   if (e.key === "Escape") box.hidden = true;
-  if (e.key !== "/" || /INPUT|TEXTAREA/.test((e.target as Element).tagName ?? "")) return;
+  // В русской раскладке на этой клавише точка
+  if (
+    (e.key !== "/" && (e.code !== "Slash" || e.shiftKey)) ||
+    /INPUT|TEXTAREA/.test((e.target as Element).tagName ?? "")
+  )
+    return;
   e.preventDefault();
   field.focus();
 });

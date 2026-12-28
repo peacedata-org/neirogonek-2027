@@ -186,30 +186,6 @@ section {
 .hats a:hover::before {
   transform: translateY(-0.14em) rotate(-20deg);
 }
-/* Черта маркером: под выбранным экраном и под тем, на что навели */
-.hats a::after,
-.ways a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 3px;
-  height: 4px;
-  border-radius: 2px;
-  background: #ffd45c;
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  pointer-events: none;
-}
-.ways a::after {
-  bottom: calc(2px + var(--f) * 0.1);
-}
-.hats a:hover::after,
-.ways:not(.drag) a:hover::after,
-.ways:not(.drag) a[aria-current]::after,
-.ways a.aim::after {
-  transform: none;
-}
 .hats span + span {
   display: none;
 }
@@ -372,7 +348,7 @@ section {
 .where[open] summary::after {
   transform: rotate(225deg);
 }
-/* Где смотреть: значки-наклейки с подписями, выбранный экран подчёркнут */
+/* Где смотреть: значки-наклейки с подписями */
 .ways {
   font:
     900 calc(var(--f) * 0.52) / 1 "Sofia",
@@ -425,9 +401,7 @@ section {
 }
 @media (prefers-reduced-motion: no-preference) {
   .hats a::before,
-  .hats a::after,
-  .ways a::before,
-  .ways a::after {
+  .ways a::before {
     transition: transform 0.18s ease-out;
   }
 }
@@ -1953,6 +1927,11 @@ article.open h3 button {
   height: 24px;
   fill: #ffb400;
 }
+/* Пустая звезда: на тёмном и на белой карточке цвет берёт от текста */
+.stars .none {
+  fill: currentColor;
+  opacity: 0.2;
+}
 .rate {
   display: flex;
   align-items: center;
@@ -2614,9 +2593,6 @@ footer img {
   }
   .where .ways a {
     padding-bottom: 11px;
-  }
-  .where .ways a::after {
-    bottom: 3px;
   }
   .garland {
     height: 22px;

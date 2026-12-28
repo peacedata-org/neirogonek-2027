@@ -5,16 +5,21 @@ import type { AdminData, AdminTrack, Song } from "../shared.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
+import * as guests from "./guests.ts";
 import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
-import { Limit, STUDIO } from "./limits.ts";
+import { Limit, places } from "./limits.ts";
 import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
+import { mirrors } from "./mirrors.ts";
 import { online } from "./online.ts";
-import { type Period, period, songDays, spanOf } from "./period.ts";
+import { type Period, period, songDays } from "./period.ts";
 import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
+import { spanOf } from "./span.ts";
+import * as studio from "./studio.ts";
+import * as viewers from "./viewers.ts";
 import type { Voice } from "./voice.ts";
 import { stalled } from "./watch.ts";
 import { tags } from "./tags.ts";
@@ -53,6 +58,8 @@ export function valid(key: string, cookie: string, now = Date.now()) {
 /** Открытая страница хозяина: что на ней выбрано и что она уже получила */
 export type Owner = { cookie: string; span: string; q: string; level: string; sent: Map<string, string>; log: string };
 const OWNERS = 20;
+/** Карточки со своим периодом: /admin/ИМЯ и вся лента, /admin/ИМЯ/tape */
+const CARDS = { guests, ways: viewers, studio };
 const TICK = 1000;
 
 type World = {
@@ -144,6 +151,11 @@ export class Admin {
       const [step, since] = ["step", "since"].map((x) => Number(url.searchParams.get(x)) || 0) as [number, number];
       const list = online(pulse, step, since, Date.now());
       return list ? Response.json(list, { headers: HEAD }) : answer(400);
+    }
+    const [, name, whole] = /^\/admin\/(guests|ways|studio)(\/tape)?$/.exec(path) ?? [];
+    if (name) {
+      const card = CARDS[name as keyof typeof CARDS][whole ? "tape" : "answer"](url.searchParams, pulse, Date.now());
+      return card ? Response.json(card, { headers: HEAD }) : answer(400);
     }
     if (path === "/admin/journal") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 100);
@@ -297,7 +309,7 @@ export class Admin {
     const at = (name: string) => pulse.now.get(name) ?? 0;
     return signs({
       rooms: census.taken,
-      limit: STUDIO.evenings,
+      limit: places(mirrors.share),
       screens: census.tv + census.pc, // обрывы телефонов сюда не входят: у них просто гаснет экран
       refused: sum("full", 10),
       drops: sum("drop:screen", 10),
@@ -356,7 +368,8 @@ export class Admin {
       version: journal.version,
       signs: this.vitals(census),
       census,
-      limit: STUDIO.evenings,
+      limit: places(mirrors.share),
+      mirrors: mirrors.report(),
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },
       brain: { ...p.brain, models, awake: brain.awake },

@@ -32,7 +32,7 @@ export function mountTexting(send: (sms: Letter) => boolean) {
     count();
   };
 
-  name.value = stored("sms-name") ?? "";
+  name.defaultValue = stored("sms-name") ?? ""; // подставили сами: это не набранный текст, см. renew в remote.ts
   text.oninput = count;
   // Перенос строки в чате не нужен, Enter отправляет
   text.onkeydown = (e) => {

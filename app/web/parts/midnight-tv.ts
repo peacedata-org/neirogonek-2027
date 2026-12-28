@@ -57,7 +57,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   let left = 0;
   let pressed = 0;
   let line: Said | null = null;
-  const voice = source();
+  const voice = source("midnight");
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let rung = new Set<number>();
@@ -264,6 +264,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
       return rec && { clip: rec.id, at: Math.max(0, (now() - p!.film!) / 1000), gain: rec.gain, mute: false };
     },
     url: store.film,
+    close: () => store.close(),
     /** «Назад» с пульта телевизора: выходим со второго раза, случайным нажатием праздник не сорвать */
     back() {
       const t = now();

@@ -9,6 +9,7 @@ import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { addDishes } from "./dishes.ts";
 import { $, all, icon, playFace } from "./dom.ts";
+import { renew, stale } from "./fresh.ts";
 import { metrika, visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN } from "./legend.ts";
@@ -22,6 +23,7 @@ import { button, mountMusic } from "./music.ts";
 import { Pace } from "./pace.ts";
 import { word } from "./plural.ts";
 import { mountPresses, pressed, wish } from "./press.ts";
+import { pocket } from "./ripe.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
@@ -116,7 +118,12 @@ function drawAway(p: View, old: View | null) {
   if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
 }
 
-let post: ReturnType<typeof live> = Object.assign(() => false, { heard: () => 0 });
+let post: ReturnType<typeof live> = Object.assign(() => false, {
+  heard: () => 0,
+  open: () => false,
+  connect() {},
+  end() {},
+});
 const presses = mountPresses({
   post: (m) => post(m),
   heard: () => post.heard(),
@@ -751,6 +758,7 @@ for (const b of all("[data-s]")) b.onclick = () => seek(position() + Number(b.da
 setInterval(() => {
   drawTime();
   if (S) drawKeys(S);
+  freshPage();
 }, 500);
 
 // Громкость
@@ -1036,11 +1044,73 @@ function show(p: View) {
   for (const b of all("[data-q]")) (b as HTMLButtonElement).disabled = p.thinking || !p.on;
   music.show(p, noTv);
   phone?.show(p, old);
+  if (!old) backTo();
   // Вечер переехал на телевизор с телефона, который ушёл в паузу: продолжаем без лишнего нажатия
   if (!old && stored("moved", "sessionStorage")) {
     save("moved", null, "sessionStorage");
     if (p.on && p.paused) act("play");
   }
+}
+
+// Новая версия пульта. Берём её, когда к телефону вернулись из фона и ещё ничего не нажали
+
+let returned = -Infinity;
+let touched = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  returned = performance.now();
+  freshPage(); // о выкладке уже знаем: сразу, пока палец не дошёл до кнопки
+});
+for (const x of ["pointerdown", "keydown"]) addEventListener(x, () => (touched = performance.now()), true);
+const layers = "dialog[open], details[open], #taste:not([hidden]), #moment-live:not([hidden]), #resume:not([hidden])";
+const calm = () =>
+  pocket({
+    back: performance.now() - returned,
+    touched: touched > returned,
+    open: !!document.querySelector(layers) || !$("lesson").hidden || !!legend || !!tour.length,
+    typed: [...all("input:not([type=range]), textarea")].some((x) => {
+      const { value, defaultValue } = x as HTMLInputElement;
+      return x === document.activeElement || (!!value && value !== defaultValue);
+    }),
+    air: solo && (!S || S.on),
+  });
+function freshPage() {
+  // На телефоне с эфиром в рамке лежит ещё и страница телевизора: у неё своя метка
+  const frame = solo ? document.querySelector<HTMLIFrameElement>("#air iframe") : null;
+  const mark = trial ? "" : stale("remote") || (frame ? stale("tv", frame.contentDocument) : "");
+  if (mark) void renew("remote", mark, calm, leaveFor);
+}
+/** Где были до обновления: страница, её вкладка, список в «Музыке» и прокрутка */
+type Spot = { page: string; tab: string; list: string; y: number; at: number; questions?: boolean };
+const chosen = (row: string) => document.querySelector<HTMLElement>(`${row} [aria-selected=true]`)?.dataset ?? {};
+function leaveFor() {
+  const page = PAGES.find((x) => !$(x).hidden) ?? "";
+  const spot: Spot = {
+    page,
+    tab: chosen(".dock").t ?? "",
+    list: chosen("#lists").l ?? "",
+    y: scrollY,
+    at: Date.now(),
+    questions: document.body.classList.contains("questions"),
+  };
+  save("spot", JSON.stringify(spot), "sessionStorage");
+  // Свой вечер помнит сама вкладка: в общей памяти телефона его может ещё не быть, а может лежать чужой, из соседней вкладки.
+  // Ступеньку истории для «Назад» не трогаем
+  history.replaceState({ place: solo ? "solo" : "remote", id: room, guard: history.state?.guard }, "");
+  location.reload();
+}
+function backTo() {
+  const text = stored("spot", "sessionStorage");
+  if (!text) return;
+  save("spot", null, "sessionStorage");
+  const { page, tab, list, y, at, questions } = JSON.parse(text) as Spot;
+  if (Date.now() - at > 60_000 || !PAGES.includes(page)) return;
+  // Общий телефон не должен открывать «Гостей» со списком вопросов. Сбор закончился — оставляем текущий экран.
+  if (questions && !collecting(S)) return;
+  if (tab && tab !== page) open(tab);
+  open(page, questions && page === "guests");
+  if (page === "music") document.querySelector<HTMLElement>(`#lists [data-l="${list}"]`)?.click();
+  scrollTo(0, y);
 }
 
 // Туториал и подсказки: рука показывает, что нажать. На лендинге здесь же включается звук страницы

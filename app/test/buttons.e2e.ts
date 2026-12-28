@@ -104,6 +104,26 @@ try {
   check("даже без голоса ТВ подтверждает вопрос без подсказки", !/курант|проспал|Витя/i.test(await reply.innerText()));
   await add("Кто принёс салат?", "Маша", 2);
   await host.screenshot({ path: `${shots}/own-pass.png` });
+  // Пульт со старой меткой обновится, когда следующий гость достанет телефон.
+  await host.route(
+    "**/remote",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /<meta name="mark" content="\w+">/,
+        '<meta name="mark" content="old">',
+      );
+      await route.fulfill({ response, body });
+    },
+    { times: 1 },
+  );
+  await host.reload();
+  await host.locator("#ownTip", { hasText: "2 из 3" }).waitFor();
+  await host.locator("meta[name=mark][content=old]").waitFor({ state: "attached" });
+  await host.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await host.locator("meta[name=mark]:not([content=old])").waitFor({ state: "attached" });
+  await host.locator("#ownTip", { hasText: "2 из 3" }).waitFor();
+  check("после обновления общий телефон не показывает чужие вопросы", await host.locator("#ownManage").isHidden());
   await tv.keyboard.press("Enter");
   check(
     "двух вопросов мало и на пульте, и на ТВ",

@@ -825,9 +825,13 @@ async function fox() {
       "Firefox: до касания звука нет",
       (await page.run("navigator.getAutoplayPolicy('mediaelement')")) !== "allowed",
     );
-    await page.run("void (window.old = true)");
+    // Что страница пишет в журнал хозяина. Окно переживает переход, и запись вместе с ним
+    await page.run(`void ((window.old = true), (window.told = []),
+      (navigator.sendBeacon = (_, text) => window.told.push(String(text)) > 0))`);
     await page.tap("#start");
     check("Firefox: одно касание, и эфир идёт со звуком", await page.until(going));
+    const told = await page.run<string>("window.told.filter((x) => x.includes('\"fail\"')).join()");
+    check("Firefox: при переходе с главной ошибок нет", !told, told);
     check("Firefox: адрес как после перехода", (await at()) === "/m", await at());
     check("Firefox: от главной ничего не осталось", await page.run("!document.querySelector('.hero, #snowfall')"));
     await page.shot(`${shots}/mobile-firefox.png`);

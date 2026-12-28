@@ -13,6 +13,7 @@ import { crew, patrol } from "./llm.ts";
 import { isBot, kindOf } from "./device.ts";
 import { watchPlaces, where } from "./geo.ts";
 import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
+import { makeFresh } from "./fresh.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
 import { library } from "./library.ts";
@@ -21,6 +22,7 @@ import { Fail } from "./errors.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { Stopwatch } from "./machine.ts";
 import { pulse } from "./pulse.ts";
+import { mirrors } from "./mirrors.ts";
 import { type Client, Rooms } from "./rooms.ts";
 import { Midnight } from "./midnight.ts";
 import { trueZone } from "./parts/midnight-plan.ts";
@@ -71,6 +73,7 @@ const rooms = new Rooms(
 );
 const { crashed } = keep(DATA, rooms);
 watchPlaces(DATA);
+mirrors.watch(`${DATA}/mirrors.json`, songs, rooms.taken, rooms.remind);
 patrol(env);
 const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);
@@ -123,7 +126,8 @@ function ranged(file: Blob, range: string | null, type: string) {
   });
 }
 
-const ping = () => JSON.stringify({ type: "ping", now: Date.now() } satisfies FromServer);
+const fresh = makeFresh(DIST, DATA);
+const ping = (more: object = {}) => JSON.stringify({ type: "ping", now: Date.now(), ...more } satisfies FromServer);
 const sockets = new Map<string, number>();
 let connected = 0;
 const admin = new Admin(process.env.ADMIN_KEY, {
@@ -245,6 +249,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       demo,
       // Страница, открытая до обновления, про СМС-чат не знает
       sms: tv && url.searchParams.has("sms"),
+      screen: (tv && /^[a-z]{16}$/.exec(url.searchParams.get("screen") ?? "")?.[0]) || undefined,
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",
@@ -283,6 +288,7 @@ const server = Bun.serve<Client>({
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
+    if (path.startsWith("/swap/")) return fresh.gives(path) ? page("index") : fail(404);
     // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
     if (path === "/help.html" || path === "/help/")
       return new Response(null, { status: 301, headers: { Location: `/help${url.search}` } });
@@ -369,7 +375,7 @@ const server = Bun.serve<Client>({
       connected++;
       sockets.set(ws.data.ip, (sockets.get(ws.data.ip) ?? 0) + 1);
       ws.subscribe("all");
-      ws.send(ping()); // часы нужны телевизору сразу
+      ws.send(ping({ pages: fresh.pages() })); // часы нужны телевизору сразу
       if (ws.data.sms) {
         ws.subscribe("sms");
         ws.send(JSON.stringify(sms.air()));
@@ -405,6 +411,7 @@ const server = Bun.serve<Client>({
   },
 });
 setInterval(() => server.publish("all", ping()), 4000);
+fresh.watch(() => server.publish("all", ping({ pages: fresh.pages() })));
 sms.tell = (news) => void server.publish("sms", JSON.stringify(news));
 
 console.log(

@@ -37,8 +37,9 @@ services:
     restart: unless-stopped
     # Своя сеть скрыла бы от нас настоящие адреса гостей с IPv6
     network_mode: host
-    # Память у Caddy уходит на связи: 300 экранов и 1800 телефонов это 550 МБ. Ближе к пределу он чистит её сам
-    environment: { GOMEMLIMIT: 600MiB }
+    # Память у Caddy уходит на связи и клипы. Хуже всего, когда зеркало умерло и 700 вечеров с четырьмя телефонами берут клипы отсюда:
+    # 790 МБ (docs/decisions.md, «Зеркала клипов»). Ближе к пределу он чистит её сам
+    environment: { GOMEMLIMIT: 750MiB }
     volumes:
       # Папкой, а не файлом: rsync кладёт на место файла новый, и контейнер дальше видел бы старый
       - ./caddy:/etc/caddy:ro
@@ -49,7 +50,7 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 700m
+    mem_limit: 900m
     logging: *logs
 volumes:
   cache:

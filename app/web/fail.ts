@@ -12,17 +12,20 @@ const page = () => {
     ? "hello"
     : path === "/m"
       ? "phone"
-      : path === "/tv" || path === "/pc"
+      : /^\/(tv|pc)$|^\/swap\//.test(path) // третий у страницы в рамке, web/swap.ts
         ? "screen"
         : path === "/admin"
           ? "admin"
           : "remote";
 };
+/** Новая страница, пока эфир не у неё (heir.ts), в журнал не пишет: зритель её беды не увидит, а о неудаче скажет окно */
+let mute = false;
+export const silent = (on: boolean) => void (mute = on);
 const sent: string[] = [];
 /** clip и sec: какой клип не открылся и на какой секунде. Та же беда у другой песни это новая ошибка */
 export function complain(fail: string, at = "", from = page(), clip?: string, sec?: number) {
   const same = fail + at + (clip || "");
-  if (!fail || sent.length >= 5 || sent.indexOf(same) >= 0) return;
+  if (mute || !fail || sent.length >= 5 || sent.indexOf(same) >= 0) return;
   sent.push(same);
   send({ fail: fail.slice(0, 400), at, page: from, clip, sec });
 }
@@ -31,11 +34,12 @@ export function report(x: unknown) {
   const place = x instanceof Error ? /([\w.-]+\.js:\d+:\d+)/.exec(x.stack ?? "") : null;
   complain(x instanceof Error ? `${x.name}: ${x.message}` : String(x), place ? place[1]! : "");
 }
+/** Ошибка в нашем коде. Без имени файла: чужое расширение или картинка, к нам не относится.
+ *  ResizeObserver loop: браузер перенёс замер на следующий кадр, это не поломка */
+export const ours = (e: ErrorEvent) => !!e.message && !!e.filename && !/^ResizeObserver loop/.test(e.message);
 export function fails() {
   window.addEventListener("error", (e) => {
-    // Без имени файла: чужое расширение или картинка, к нам не относится
-    if (e.message && e.filename)
-      complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
+    if (ours(e)) complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
   });
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
 }

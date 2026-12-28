@@ -85,6 +85,14 @@ export async function firefox(port: number) {
         const hand = { type: "pointer", id: by, parameters: { pointerType: by }, actions };
         await call("input.performActions", { context, actions: [hand] });
       },
+      /** Клавиша: буква или номер из списка WebDriver, Enter это \uE007 */
+      key: (value: string) => {
+        const actions = [
+          { type: "keyDown", value },
+          { type: "keyUp", value },
+        ];
+        return call("input.performActions", { context, actions: [{ type: "key", id: "keys", actions }] });
+      },
       wheel: (x: number, y: number, deltaY: number) =>
         call("input.performActions", {
           context,

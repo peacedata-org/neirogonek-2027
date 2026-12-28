@@ -1,67 +1,26 @@
 /** Выкладка у гостя на глазах: старая страница с новой сборкой, часть страницы не дошла, обновление без круга, тихий журнал.
  *  Запуск: bun run test deploy.
  *  WEBKIT: путь к WebKit, тогда всё проверяем в нём */
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContextOptions, chromium, type Page, webkit } from "playwright-core";
 import { PORT } from "./port.ts";
+import { assets, DIST as old, pages, release, serve } from "./release.ts";
 import { agree } from "./sure.ts";
 
-const app = `${import.meta.dir}/..`;
 const dir = mkdtempSync(`${tmpdir()}/deploy-`);
-const real = process.env.HOME_DATA ?? `${app}/../data`;
 let failed = 0;
 function check(what: string, ok: boolean, more: unknown = "") {
   if (!ok) failed++;
   console.log(ok ? "  ok" : "FAIL", what, ok ? "" : JSON.stringify(more));
 }
 
-/** Две сборки: код один, а имена всех файлов разные, как после правки в общем для всех месте */
-const old = process.env.SHOW_DIST ?? `${app}/dist`;
-const next = `${dir}/next`;
-cpSync(old, next, { recursive: true });
-const names = readdirSync(`${old}/assets`).filter((f) => /-[\w-]{8}\.(js|css)$/.test(f));
-const renamed = (f: string) =>
-  f.replace(/-[\w-]{8}\.(js|css)$/, (x) => `-${x.slice(1, 9).split("").reverse().join("")}${x.slice(9)}`);
-const pages = readdirSync(next).filter((f) => f.endsWith(".html"));
-for (const f of [...pages, ...names.map((x) => `assets/${x}`)]) {
-  let text = readFileSync(`${next}/${f}`, "utf8");
-  for (const x of names) text = text.replaceAll(x, renamed(x));
-  writeFileSync(`${next}/${f}`, text);
-}
-for (const f of names) renameSync(`${next}/assets/${f}`, `${next}/assets/${renamed(f)}`);
+const next = release(old, `${dir}/next`);
 
 /** Выкладываем на одном сервере, а файлы теряются у гостей другого: проверки идут разом */
 const calm = `http://127.0.0.1:${PORT}`;
 const busy = `http://127.0.0.1:${PORT + 1}`;
-async function start(base: string, dist: string) {
-  const { port } = new URL(base);
-  const data = `${dir}/${port}`;
-  if (!existsSync(data)) {
-    mkdirSync(data);
-    for (const f of ["clips", "karaoke"]) symlinkSync(`${real}/${f}`, `${data}/${f}`);
-    for (const f of ["loudness", "still", "keyframes"]) cpSync(`${real}/${f}.json`, `${data}/${f}.json`);
-  }
-  const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: port, SHOW_DIST: dist, VOICE_URL: "http://127.0.0.1:9" };
-  const server = Bun.spawn(["bun", "server/index.ts"], { cwd: app, env, stdout: "ignore" });
-  for (let i = 0; i < 200 && !(await fetch(`${base}/robots.txt`).catch(() => null)); i++) await Bun.sleep(50);
-  return server;
-}
-async function stop(server: Bun.Subprocess) {
-  server.kill();
-  await server.exited;
-}
+const start = (base: string, dist: string) => serve(`${dir}/${new URL(base).port}`, Number(new URL(base).port), dist);
 const servers = await Promise.all([start(calm, old), start(busy, old)]);
 
 const args = ["--no-proxy-server", "--mute-audio"];
@@ -125,7 +84,7 @@ async function between() {
   );
   const help = await guest();
   await help.page.goto(`${busy}/help`);
-  await stop(servers[1]);
+  await servers[1].stop();
   servers[1] = await start(busy, next);
   go();
   for (const { it, path, what } of early) {
@@ -219,12 +178,12 @@ async function spare() {
 
 /** Chrome эту беду не показывает, поэтому смотрим саму сборку: с предзагрузкой Safari после одного сбоя
  *  не открывает файл, сколько страницу ни обновляй */
-const listed = names
+const listed = assets(old)
   .filter((f) => f.endsWith(".js"))
   .flatMap((f) => /m\.f=\[([^\]]*)\]/.exec(readFileSync(`${old}/assets/${f}`, "utf8"))?.[1]?.split(",") ?? []);
 check(
   "в сборке нет предзагрузки скриптов",
-  pages.every((f) => !readFileSync(`${old}/${f}`, "utf8").includes("modulepreload")) &&
+  pages(old).every((f) => !readFileSync(`${old}/${f}`, "utf8").includes("modulepreload")) &&
     listed.every((x) => x.includes(".css")),
   listed,
 );
@@ -232,6 +191,6 @@ check(
 const fall = (e: unknown) => check(`проверка дошла до конца: ${String(e)}`, false);
 await Promise.all([between(), flaky(), never(), dead(), spare()].map((x) => x.catch(fall)));
 await browser.close();
-await Promise.all(servers.map(stop));
+await Promise.all(servers.map((x) => x.stop()));
 rmSync(dir, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);

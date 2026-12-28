@@ -46,7 +46,7 @@ try {
   await r.goto(`${base}/remote#${room}`);
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(4600);
-  type Q = { text: string; answer: string; kind: string; ask?: object; open?: object };
+  type Q = { text: string; answer: string; kind: string; ask?: object; open: { clip: string; at: number } };
   const game = async () =>
     (
       (await Bun.file(`${data}/rooms/${room}.json`).json()) as {
@@ -56,7 +56,8 @@ try {
   const video = () =>
     tv.evaluate(() => {
       const v = document.querySelector("video")!;
-      return { paused: v.paused, volume: v.muted ? 0 : v.volume, src: v.src.slice(-11), t: v.currentTime };
+      const { paused, muted, volume, src, currentTime } = v;
+      return { paused, volume: muted ? 0 : volume, src: src.slice(-11), from: src, t: currentTime };
     });
   const song = (await video()).src;
   await tv.keyboard.press("Escape");
@@ -97,6 +98,11 @@ try {
       const all = (window as unknown as { sounds: HTMLAudioElement[] }).sounds;
       return all.filter((a) => !a.paused && a.currentTime > 0 && a.src.includes("/tune/")).map((a) => a.volume);
     });
+  /** Песню под немой клип просим, когда он уже открылся, поэтому она всегда чуть позже него: ждём, а не смотрим сразу */
+  const hums = () =>
+    (window as unknown as { sounds: HTMLAudioElement[] }).sounds.some(
+      (a) => !a.paused && a.currentTime > 0 && a.volume > 0 && a.src.includes("/tune/"),
+    );
   let was = 0;
   for (let i = 0; i < 10; i++) {
     const q = g.list[i]!;
@@ -152,7 +158,10 @@ try {
     if (q.ask)
       check(
         `${i + 1} под немым клипом тихо звучит песня эфира`,
-        (await songs()).some((x) => x > 0),
+        await tv.waitForFunction(hums, null, { timeout: 2000 }).then(
+          () => true,
+          () => false,
+        ),
       );
     else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
@@ -163,10 +172,15 @@ try {
     await rolling();
     await tv.waitForTimeout(300);
     const after = await video();
-    if (after.paused || after.src === song) console.log(q.answer, after);
+    // В вопросе бывает та же песня, что сейчас в эфире. Поэтому смотрим, тот ли это отрывок: его клип и его место.
+    // Клип из запаса своего номера в адресе не несёт
+    const { clip, at } = q.open;
+    const right = after.from.startsWith("blob:") || after.from.includes(`/clip/${clip}`);
+    const there = right && after.t > at - 1 && after.t < at + 10;
+    if (after.paused || !there) console.log(q.answer, q.open, after);
     check(
       `${i + 1} ответ на экране, играет отрывок`,
-      (await tv.locator("#ans").innerText()) === q.answer && !after.paused && after.t > 0.5 && after.src !== song,
+      (await tv.locator("#ans").innerText()) === q.answer && !after.paused && there,
     );
     const behind = () =>
       tv.evaluate(() => {

@@ -6,15 +6,20 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
-import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
+import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
+import { leave, lyrics, nearest, note, reach, ready, stock, stocked } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
+import { queue, renew, stale, welcome } from "./fresh.ts";
+import { giveUp, sing, wait } from "./heir.ts";
+import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
+import type { Lock } from "./lock.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
@@ -24,16 +29,20 @@ import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
-import { effect, openSources, sound, source } from "./sound.ts";
-import { able, cause, makeStill, reach, tell, WAITS } from "./stall.ts";
+import { closeSound, effect, openSources, sound, source } from "./sound.ts";
+import { makeSwap } from "./swap.ts";
+import { pin, unpin } from "./pins.ts";
+import { lift, players, role, seat, tie } from "./players.ts";
+import { quiet } from "./ripe.ts";
+import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
 import { linked } from "./time.ts";
-import { setZone, zone } from "./zone.ts";
+import { local, setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
 visit();
 const tv = $("tv");
-const video = $<HTMLVideoElement>("v");
+const video = role("video", () => $<HTMLVideoElement>("v"));
 /** Чем сейчас звучит песня. Обычно это клип, а у телефона с погасшим экраном одна его звуковая дорожка: см. listen() */
 let player: HTMLMediaElement = video;
 let S: View | null = null;
@@ -71,19 +80,19 @@ let tillUntil = 0;
 /** Проба на лендинге получает готовый код и настоящую комнату гостя не трогает */
 const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
 /** Что разворачиваем во весь экран: страницу, а у пробы телевизор лендинга вокруг неё */
-const whole = (demo && parent.document.getElementById("screen")) || document.documentElement;
+const whole = (demo && parent.document.getElementById("screen")) || home.document.documentElement;
 const filled = () => !!whole.ownerDocument.fullscreenElement;
 /** Эфир прямо на телефоне: страница встроена в пульт, всё мобильное лежит в solo.ts */
 const inPhone = /^#solo-([\w-]{16})$/.exec(location.hash)?.[1];
 let phone: Solo | undefined;
 /** Карточка плеера на экране блокировки */
-let drawLock: (() => void) | undefined;
+let drawLock: Lock | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 const previous = anew && !demo && !inPhone ? stored("room") : null;
 if (anew) history.replaceState(null, "", location.pathname);
-else spoiled = !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
-let room = demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
+else spoiled = !!heir || !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
+let room = heir ?? demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
 if (!/^[\w-]{16}$/.test(room)) {
@@ -220,11 +229,11 @@ const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
-    } else if (m.type === "progress") follow(m);
+    } else if (m.type === "progress") (swap.passing ? keepUp : follow)(m);
     else if (m.type === "sms") bubble.news(m);
     else if (m.type === "mine") bubble.mine(m.id);
     else if (m.type === "full") full();
@@ -235,9 +244,30 @@ const post = live(
     owed = true;
     reconnected = true;
     others = null; // снова без связи: возвращаться пока не к кому
+    if (heir) giveUp("lost the link"); // у прежней страницы связь своя, и пульт её видит
   },
+  0,
+  !heir,
 );
+/** Часы страницы. В рамке, которая ждёт своей очереди, они стоят. Стоят и у прежней, пока плееры не у неё */
+const clocks: (() => void)[] = [];
+const beats: ReturnType<typeof setInterval>[] = [];
+function every(work: () => void, ms: number) {
+  const start = () => void beats.push(setInterval(() => swap.passing || work(), ms));
+  if (heir) clocks.push(start);
+  else start();
+}
+/** Эфир у этой страницы */
+let onAir = () => {};
+const aired = heir ? new Promise<void>((ok) => (onAir = ok)) : undefined;
+/** Где вечер, пока эфир отдаём новой странице. at: когда мы это узнали */
+let missed: { view: View; at: number } | null = null;
+const miss = (view: View) => void (missed = { view, at: Date.now() });
+function keepUp({ n, pos, dur }: Progress) {
+  if (missed && missed.view.n === n) miss({ ...missed.view, pos, dur });
+}
 function take(m: View) {
+  if (swap.passing) return miss(m);
   moved = false;
   // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
   if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
@@ -247,7 +277,14 @@ function take(m: View) {
   show(m);
   phone?.show(m);
   drawLock?.();
+  if (!heir || here) return;
+  if (!welcome() && giveUp("not wanted any more")) return; // пока подключались, повернули рубильник или обновили сервер
+  second(); // часы и отсчёт рисуем до того, как нас покажут
+  here = true;
+  inform(home, "here");
 }
+/** Новая страница подключилась и сказала об этом. Что песня пошла, говорит только после: settle() */
+let here = false;
 /** Выключатель просит, чего от него хотят, а не «переключи»: два опоздавших нажатия друг друга не отменят */
 const wish = (a: string) => {
   if (!S) return;
@@ -268,7 +305,7 @@ const act = (
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
 let moved = false;
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
-const pc = location.pathname === "/pc";
+const pc = pathname() === "/pc";
 if (demo) {
   // Большой экран и пульт у пробы свои, кнопки лендинга
   $("full").style.display = $("again2").style.display = "none";
@@ -276,7 +313,10 @@ if (demo) {
   $("enter").remove();
   $("code").querySelector("small")!.remove(); // другой вечер откроют на своём телевизоре
 } else {
-  for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
+  for (const a of all("#ways a")) {
+    a.classList.toggle("on", a.getAttribute("href") === pathname());
+    if (heir) a.setAttribute("target", "_top"); // уходят со всей страницы, а не внутри рамки
+  }
 }
 if (!pc)
   for (const b of all("#big, #again, #again2, #full"))
@@ -465,6 +505,8 @@ let standing = 0;
 /** Отчёт ждёт, пока клип пойдёт: по месту замершего клипа соседний экран отмотал бы назад */
 let owed = false;
 const look = makeStill();
+/** Сколько секунд клипу с зеркала нечего играть. Больше шести: берём его с главного сервера */
+let dry = 0;
 const plays = able(video);
 /** Клип эфира сейчас должен идти сам, без кино, полуночи и отрывков. Браузер не дал звук или остановил клип: это не сеть.
  *  Но клип, который не открылся, Chrome останавливает тоже. Клип в запасе сети не ждёт */
@@ -479,7 +521,9 @@ const due = () =>
   !player.src.startsWith("blob:") &&
   !(player.duration - player.currentTime < 0.5) &&
   !(opening || ident || leaving || moment.on || eve.scene || piece() || prelude.on());
-setInterval(() => {
+every(() => {
+  dry = !player.paused && !player.ended && player.readyState < 3 ? dry + 0.5 : 0;
+  if (dry >= 6 && leave(player.src)) reopen(true);
   const must = due();
   const { still, goes } = look(player, must && !document.hidden);
   standing = still;
@@ -493,7 +537,9 @@ setInterval(() => {
   const quiet = inPhone || halted || aside || !S || S.mode === "menu" || minor();
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
 }, 500);
-setInterval(() => (!player.paused || stands()) && report(), 5000);
+every(() => {
+  if (!player.paused || stands()) report();
+}, 5000);
 const LOADING = "Догружаем клип";
 /** Строчка живёт полторы секунды, и пока клип стоит, её продлевают. Подсказки стрелок не перебивает */
 function waitLine(on: boolean) {
@@ -517,6 +563,12 @@ function wire(e: HTMLMediaElement) {
   e.onplaying = () => e === player && playingNow();
   e.onerror = () => e === player && broke();
 }
+/** Видео стоит на своём месте и слушается нас */
+function seated() {
+  wire(video);
+  // Не ноль: немой клип браузер запускает без спроса, а при первом же звуке молча ставит на паузу
+  video.volume = 0.02;
+}
 /** С какого места клип пошёл после опенинга. Телевизор говорит «играю» на полсекунды раньше первого движения.
  *  Меньше нуля: ещё не говорил */
 let stood = -1;
@@ -535,10 +587,10 @@ function playingNow() {
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
-/** Ставит тот же клип заново с того же места */
-function reopen() {
+/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера */
+function reopen(anew = player.src.startsWith("blob:")) {
   const at = player.currentTime;
-  if (S && player.src.startsWith("blob:")) {
+  if (S && anew) {
     forget(playing);
     player.src = address(playing);
   } else player.load();
@@ -548,9 +600,13 @@ function reopen() {
 function broke() {
   const why = cause(player);
   if (opening) {
-    tell(`opener, ${why}`);
+    // Гость ответа сервера не ждёт: вечер начинается сразу, запись в журнал уходит следом
+    void Promise.all([reach("opener"), stocked()]).then(([answer, shelf]) =>
+      tell(`opener, ${why}, server ${answer || "silent"}, ${shelf}`),
+    );
     return noOpener();
   }
+  if (leave(player.src)) return reopen(true);
   monitor.fail();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
   if (retried !== cue) {
@@ -567,10 +623,11 @@ function broke() {
   }
   void refused(why);
 }
-wire(video);
+if (!heir) seated();
 /** Не открылся и со второго раза. Виноват сам клип: берём следующий. Нет связи или не идёт третий подряд: дело не в песнях,
  *  очередь не листаем, а ждём */
 async function refused(why: string) {
+  if (heir && giveUp("clip does not open")) return; // пусть сначала попробует прежняя страница
   const was = cue;
   refusals.add(was); // сразу: пока спрашиваем сервер, песню мог сменить другой экран с той же бедой
   // И клип с первой причиной запоминаем сразу: пока ждём, может упасть и следующая песня.
@@ -578,9 +635,10 @@ async function refused(why: string) {
   const clip = loaded > 0 ? playing : "";
   const sec = Math.floor(player.currentTime);
   const first = began;
-  const [answer] = await Promise.all([reach(playing), new Promise((ok) => setTimeout(ok, 1500))]);
+  const [answer, shelf] = await Promise.all([reach(playing), stocked(), new Promise((ok) => setTimeout(ok, 1500))]);
   const lost = !answer || answer >= 429;
-  tell(`${why}, server ${answer || "silent"}, first ${first}`, clip, sec);
+  // Запас раньше первой причины: длинную строку журнал режет с конца
+  tell(`${why}, server ${answer || "silent"}, ${shelf}, first ${first}`, clip, sec);
   if (cue !== was || !player.error) return;
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе
@@ -599,6 +657,7 @@ function resume() {
 const minor = () => !!S && S.on && (S.mode === "game" || S.mode === "story") && !piece();
 function halt(why: string) {
   resume();
+  if (heir && giveUp("clip does not open")) return;
   halted = able(video) ? why : "Этот браузер не показывает наши клипы. Откройте сайт в Chrome или Safari";
   if (!S || !S.on) return; // вечер не начали: попробуем, когда включат
   if (loaded > 0) post({ tv: { n: loaded, broken: true, ...(stands() ? { stuck: true } : {}) } });
@@ -620,8 +679,8 @@ function again(sure = false) {
   }
   return true;
 }
-addEventListener("online", () => again(true));
-document.addEventListener("visibilitychange", () => {
+pin(window, "online", () => again(true));
+pin(document, "visibilitychange", () => {
   if (!document.hidden) again(true);
   if (!inPhone && opening === "on") run();
 });
@@ -629,6 +688,7 @@ document.addEventListener("visibilitychange", () => {
 function nearEnd() {
   if (!S || S.mode !== "clip" || eve.scene || aside || leaving || player.paused || S.intro || loaded !== S.n) return;
   if (standing) return; // клип встал у самого конца: позовём, когда пойдёт
+  if (swap.soon()) return;
   const left = player.duration - player.currentTime;
   if (!(player.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
   warned = Date.now();
@@ -654,6 +714,7 @@ function run() {
   player.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError") return;
     if (player !== video) return phone?.silent(); // экран погас, а звук запустить не дали
+    if (heir && giveUp("no sound")) return; // у прежней страницы он был
     blocked = true;
     if (!demo && !inPhone && !video.muted) {
       // Звук ждёт нажатия на телевизоре, а клип и куранты ждать не станут: идут пока без звука
@@ -678,11 +739,13 @@ let fresh = false;
 let playing = "";
 /** Из запаса, а если его нет, из сети */
 const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(clip);
-function open(clip: string) {
+/** song: песня эфира, её можно взять и с зеркала. Отрывкам игр, монитору и записи полуночи оно ни к чему */
+function open(clip: string, song = false) {
   resume();
+  dry = 0;
   playing = clip;
   if (player === video) filmed = clip;
-  player.src = player === video ? urlOf(clip) : address(clip, `/tune/${clip}`);
+  player.src = player === video ? (song && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
 }
 /** Клип, который стоит именно в видео */
 let filmed = "";
@@ -724,8 +787,8 @@ function unlisten() {
   listen(null);
   phone?.silent();
 }
-const monitor = makeMonitor(video, urlOf, source());
-const prelude = makePrelude(video, source(), run);
+const monitor = makeMonitor(video, urlOf, source("monitor"));
+const prelude = makePrelude(video, source("prelude"), run);
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
 function drawMonitor(p: View) {
@@ -734,8 +797,9 @@ function drawMonitor(p: View) {
   const live = loaded === p.n && playing === p.song.clip;
   monitor.show(p.song, live ? video.currentTime : p.pos, live);
 }
-/** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть. */
-function change() {
+/** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть.
+ *  turned: одна песня сменила другую, самое время сменить и страницу */
+function change(turned = false) {
   if (opening) return; // песня встанет, когда он кончится
   const now = cue;
   if (!loaded && tv.classList.contains("wait")) {
@@ -752,10 +816,11 @@ function change() {
     return;
   }
   leaving = loaded > 0 && !piece() && !player.paused && !player.ended && player.volume > 0.03;
-  if (!leaving) return void load(S!);
+  if (!leaving) return void ((turned && swap.pass()) || load(S!));
   setTimeout(() => {
     if (cue !== now) return;
     leaving = false;
+    if (turned && swap.pass()) return;
     void load(S!);
     run();
   }, 700);
@@ -778,7 +843,7 @@ async function load(p: View) {
   const first = loaded <= 0;
   loaded = p.n;
   fresh = true;
-  open(p.song.clip);
+  open(p.song.clip, true);
   // Пока шёл отрывок, песня на мониторе ушла вперёд
   const pos = monitor.at(p.song) ?? p.pos;
   const kept = ready(p.song.clip);
@@ -787,7 +852,7 @@ async function load(p: View) {
   else if (first && pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const lines = kept ? kept.lines : await lyrics(p.song);
+  const lines = (kept && kept.lines) || (await lyrics(p.song));
   if (loaded === p.n) setLines(lines);
 }
 
@@ -795,7 +860,7 @@ async function load(p: View) {
 
 /** Сколько клип едет между кадром и полным экраном, столько же в tv.css */
 const MOVE = 900;
-const voice = source();
+const voice = source("voice");
 let talking: ReturnType<typeof setTimeout> | undefined;
 let covering: ReturnType<typeof setTimeout> | undefined;
 /** Ради ответа прерываем клип студией, а потом возвращаемся */
@@ -884,6 +949,7 @@ function speak() {
   voice.play().catch((e: Error) => {
     if (e.name === "AbortError") return;
     if (e.name === "NotAllowedError" && !demo && !inPhone) {
+      if (heir && giveUp("no voice")) return;
       blocked = true;
       warn(ASK_SOUND);
     }
@@ -1116,11 +1182,12 @@ function enter() {
   clearTimeout(talking);
   const patience = (talking = setTimeout(start, 3000));
   const go = () => {
+    off();
     if (talking !== patience) return;
     clearTimeout(talking);
     talking = setTimeout(start, 350);
   };
-  video.addEventListener("playing", go, { once: true });
+  const off = tie(video, "playing", go);
 }
 function noOpener() {
   const was = opening;
@@ -1191,7 +1258,7 @@ function scrollTiles(sel: number, animate: boolean) {
     behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
   });
 }
-addEventListener("resize", () => {
+pin(window, "resize", () => {
   if (S?.mode === "menu") scrollTiles(S.sel, false);
 });
 
@@ -1236,6 +1303,7 @@ function show(p: View) {
   if ((p.mute || p.vol === 0) && player.volume !== 0) player.volume = 0;
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
+  guide(p.mirrors);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;
@@ -1306,8 +1374,11 @@ function show(p: View) {
   drawMonitor(p);
   // Возвращать песню эфира незачем, пока в уроке тишина
   if (nextCue !== cue && !silence()) {
+    // После игры или «Особого момента» возвращается всё та же песня, или её место на экране было занято
+    const turned = !!old && old.n !== p.n && old.mode === "clip" && cue.indexOf("song") === 0 && !m;
     cue = nextCue;
-    change();
+    change(turned);
+    if (swap.passing) return; // остальное нарисует уже новая страница
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
     prelude.drop();
     player.currentTime = p.pos;
@@ -1628,7 +1699,7 @@ function tick() {
 // Ход эфира. Таймеры вместо кадров: слабому телевизору 12 раз в секунду хватает с запасом
 
 function step() {
-  if (!S) return;
+  if (!S || swap.passing) return;
   if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
@@ -1702,9 +1773,105 @@ const smsFree = () =>
   !ident &&
   !eve.scene &&
   Date.now() > tillUntil;
+/** Когда экран трогали в последний раз. Курсор отмечает onpointermove */
+let touched = 0;
+for (const x of ["keydown", "pointerdown"]) pin(window, x, () => (touched = performance.now()), true);
+/** Вечер не включён, и рядом никого: терять нечего, новую версию берём простым обновлением */
+const restful = () =>
+  quiet({
+    off: !!S && !S.on && linked(),
+    wide: filled(),
+    open: padOpen() || asks(),
+    calm: performance.now() - touched,
+  });
+/** Новая страница уже сказала, что эфир у неё идёт */
+let settled = false;
+/** Песня пошла со звуком, или ей и не положено идти: пока подключались, нажали паузу, включили игру, выключили вечер */
+const fine = () =>
+  !!S &&
+  !blocked &&
+  !halted &&
+  (!S.on ||
+    S.paused ||
+    S.mode !== "clip" ||
+    moment.on ||
+    !!eve.scene ||
+    (loaded === S.n && !player.paused && !player.muted && !player.error && moving()));
+function settle() {
+  // Оборвалась связь: прежнюю не отпускаем, пока она у нас не живая. linked() верит в неё ещё несколько секунд
+  if (settled || !here || !post.open() || !fine()) return;
+  if (!welcome() && giveUp("not wanted any more")) return;
+  settled = true;
+  sing();
+}
+const swap = makeSwap({
+  room: () => room,
+  picture: tv,
+  calm: () => video.currentTime > 10 && video.readyState > 3 && !!S?.next[0] && enough(S.next[0].clip),
+  now: () => ({
+    linked: linked(),
+    seen: !document.hidden,
+    clip: !!S && S.on && S.mode === "clip" && !S.paused,
+    talk: aside || !voice.paused || !!S?.thinking,
+    open: !!S && (S.panel !== null || S.card !== null || S.qr || padOpen() || asks()),
+    held: !!held,
+    scene: !!opening || ident || moment.on || !!eve.scene || !!S?.midnight?.drill || joined,
+    at: local(),
+  }),
+  give() {
+    const kit = { stock: bequeath(), shown: bubble.shown() };
+    miss(S!);
+    moment.clear();
+    tv.classList.add("swap");
+    loaded = 0;
+    playing = "";
+    lift(video);
+    return kit;
+  },
+  stay() {
+    const { view, at } = missed!;
+    missed = S = null;
+    spoiled = true;
+    cue = "";
+    seat(video);
+    seated();
+    drawLock?.watch();
+    // Один экран песню не начинал, и она ждёт нас там, где стояла. На соседнем она шла и без нас
+    const gone = view.tvs > 1 && !view.paused ? (Date.now() - at) / 1000 : 0;
+    take({ ...view, pos: view.pos + gone });
+  },
+  leave() {
+    if (held) release();
+    post.end();
+    unpin();
+    onclick = onkeydown = onkeyup = onpopstate = onpointermove = null;
+    drawLock?.end();
+    drawLock = undefined;
+    closeStock();
+    eve.close();
+    closeSound();
+    // Остальное заводится на один раз и без эфира ничего не найдёт. Перебирать все таймеры окна нельзя: среди них чужие
+    for (const x of beats) clearInterval(x);
+    S = null;
+  },
+});
+/** На экране просьба нажать на пульте телевизора */
+const asks = () => blocked || !!halted || $("warn").classList.contains("on") || Date.now() < wanted;
 function second() {
-  watching(!!S && S.on && !S.paused);
-  metrika(!!S && S.on && !S.paused);
+  const fresh = demo || inPhone ? "" : stale("tv");
+  const mark = fresh && queue(fresh) ? fresh : "";
+  if (mark) void renew("tv", mark, restful, () => reloadRoom("room", room));
+  swap.second(mark);
+  if (heir && !S) return;
+  const on = !!S && S.on && !S.paused;
+  if (heir) {
+    // Гостя, его минуты и Метрику ведёт внешнее окно: страница для них всё та же
+    inform(home, "tick", { on });
+    settle();
+  } else {
+    watching(on);
+    metrika(on);
+  }
   if (moment.on) return bubble.step(false);
   seconds++;
   tick();
@@ -1720,15 +1887,13 @@ function second() {
   setTimeout(() => tv.classList.remove("blink"), 140);
 }
 makeFlakes();
-// Не ноль: немой клип браузер запускает без спроса, а при первом же звуке молча ставит на паузу
-video.volume = 0.02;
-setInterval(step, 80);
-setInterval(second, 1000);
+every(step, 80);
+every(second, 1000);
 // На телефоне и главной часто листают песни. Берём одну следующую со второй половины текущей.
 const oneAhead = !!(demo || inPhone);
 const saver = oneAhead && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 if (!saver)
-  setInterval(() => {
+  every(() => {
     if (!S?.on) return;
     // Пока идёт опенинг, первый клип вечера скачивается целиком: в студии он пойдёт сразу
     if (opening) {
@@ -1764,7 +1929,8 @@ if (inPhone)
   });
 // У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
 if (!telly)
-  void lazy(() => import("./lock.ts")).then((x) => {
+  void Promise.all([lazy(() => import("./lock.ts")), aired]).then(([x]) => {
+    if (swap.passing) return; // ехал так долго, что эфир уже не у нас
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
     drawLock = x.mount({
       video,
@@ -1777,7 +1943,7 @@ if (!telly)
       asleep,
     });
   });
-second();
+if (!heir) second();
 
 // Весь экран. Браузер разрешает его только по нажатию на самом телевизоре
 
@@ -1795,11 +1961,12 @@ async function fullscreen() {
 function canFull() {
   return !("TVBro" in window) && whole.ownerDocument.fullscreenEnabled !== false && !!whole.requestFullscreen;
 }
-function sizeChanged() {
+/** e: развернули или свернули прямо сейчас */
+function sizeChanged(e?: Event) {
   const on = filled();
   document.body.classList.toggle("wide", on || !canFull());
   write($("wide"), `${on ? "Выйти из полноэкранного режима" : "На весь экран"}${pc ? " (F)" : ""}`);
-  if (on && pc) hud("F: выйти из полноэкранного режима", 4000);
+  if (e && on && pc) hud("F: выйти из полноэкранного режима", 4000);
   if (sized()) post({ full: on });
 }
 /** Можно ли разворачивать этот экран с телефона. У эфира в самом телефоне своя рамка */
@@ -1815,8 +1982,8 @@ function grant(e: Event) {
   unblock();
   void fullscreen();
 }
-addEventListener("keydown", grant, true);
-addEventListener("click", grant, true);
+pin(window, "keydown", grant, true);
+pin(window, "click", grant, true);
 /** Кнопка в меню и на пульте. С телефона браузер телевизора войти в полный экран не даёт, только выйти:
  *  просим одно нажатие. was: что видел телефон, экраны могут быть развёрнуты вразнобой */
 async function toggleFull(here: boolean, was = filled()) {
@@ -1830,7 +1997,7 @@ async function toggleFull(here: boolean, was = filled()) {
   hud(`На весь экран: ${how}`, 15_000);
   wanted = Date.now() + 15_000;
 }
-whole.ownerDocument.addEventListener("fullscreenchange", sizeChanged);
+if (!heir) pin(whole.ownerDocument, "fullscreenchange", sizeChanged);
 sizeChanged();
 $("full").onclick = (e) => {
   e.stopPropagation();
@@ -1879,6 +2046,7 @@ for (const id of ["first", "learn"])
 /** Указатель и кнопка видны, только пока двигают мышь или курсор пульта. */
 let still: ReturnType<typeof setTimeout> | undefined;
 onpointermove = () => {
+  touched = performance.now();
   document.body.classList.remove("still");
   clearTimeout(still);
   still = setTimeout(() => document.body.classList.add("still"), 3000);
@@ -1904,7 +2072,18 @@ const KEYS: Record<string, string> = {
   "=": "vp",
   "-": "vm",
 };
-const LETTERS: Record<string, string> = { KeyM: "mute", KeyN: "next", KeyQ: "qr", KeyR: "qr", KeyK: "kar" };
+// А на клавиатуре важно место клавиши: в любой раскладке она делает одно и то же
+const CODES: Record<string, string> = {
+  KeyM: "mute",
+  KeyN: "next",
+  KeyQ: "qr",
+  KeyR: "qr",
+  KeyK: "kar",
+  Space: "play",
+  Equal: "vp",
+  Minus: "vm",
+};
+const meant = (e: KeyboardEvent) => CODES[e.code] ?? KEYS[e.key];
 function unblock() {
   if (!blocked) return false;
   blocked = false;
@@ -1924,7 +2103,7 @@ function unblock() {
 /** «Назад» на многих телевизорах не клавиша, а «прошлая страница»: ушли бы с эфира посреди песни.
  *  Держим в истории свою ступеньку. До начала вечера уйти можно, а на компьютере это обычная кнопка браузера */
 function stay() {
-  if (S?.on && !demo && !inPhone && !pc && history.state !== "эфир") history.pushState("эфир", "");
+  if (S?.on && !demo && !inPhone && !pc && home.history.state !== "эфир") home.history.pushState("эфир", "");
 }
 onpopstate = () => {
   if (!S?.on || history.state === "эфир") return;
@@ -1989,7 +2168,8 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
-  if (e.key === "Enter" && e.isTrusted) okAt = Date.now();
+  // Нажатие, которое в рамку передал shell.ts, такое же настоящее. Свои щелчки мы шлём окну, а он странице
+  if (e.key === "Enter" && (e.isTrusted || (heir && e.target === document.body))) okAt = Date.now();
   openSources(true);
   stay();
   moment.poke();
@@ -2002,10 +2182,10 @@ onkeydown = (e) => {
   if (e.code === "KeyF" && !e.repeat) {
     // На лендинге весь экран занимает не рамка, а телевизор вокруг неё
     if (demo) return parent.postMessage({ key: e.key, code: e.code }, location.origin);
-    return void (filled() ? document.exitFullscreen() : fullscreen());
+    return void (filled() ? whole.ownerDocument.exitFullscreen() : fullscreen());
   }
   if (eve.scene) {
-    const a = KEYS[e.key] ?? LETTERS[e.code];
+    const a = meant(e);
     if (a) e.preventDefault();
     if (unblock()) return;
     return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? act(a) : undefined;
@@ -2038,10 +2218,10 @@ onkeydown = (e) => {
     }
   }
   // Любая кнопка, кроме громкости и паузы, пропускает опенинг. Если звук ждал нажатия, первая его включает
-  if (opening === "on" && !/^(vp|vm|mute)$/.test(KEYS[e.key] ?? LETTERS[e.code] ?? "")) {
+  if (opening === "on" && !/^(vp|vm|mute)$/.test(meant(e) ?? "")) {
     e.preventDefault();
     if (!e.repeat && !unblock()) {
-      if (KEYS[e.key] === "play") act("play");
+      if (meant(e) === "play") act("play");
       else if (!S?.paused || e.key === "Enter") skip(e.key === "Enter");
     }
     return;
@@ -2050,8 +2230,9 @@ onkeydown = (e) => {
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
   if (wasBlocked) return;
   const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
-  if (jump && loaded > 0 && player.duration) act("seek", player.currentTime + jump);
-  const a = KEYS[e.key] ?? LETTERS[e.code];
+  // Дальше не идём: в немецкой и испанской раскладке на месте «]» стоит «+»
+  if (jump) return void (loaded > 0 && player.duration && act("seek", player.currentTime + jump));
+  const a = meant(e);
   if (!a) return;
   e.preventDefault();
   if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !moved && !S.paused && !moment.on)
@@ -2071,3 +2252,30 @@ onkeydown = (e) => {
   }
   act(waits ? "play" : a);
 };
+
+// Нас держит в рамке прежняя версия страницы: грузимся молча, а в эфир выходим, когда позовут (swap.ts)
+if (heir) {
+  // Она уходит на полном экране и в темноте между песнями: с этого и начинаем
+  tv.classList.remove("idle");
+  tv.classList.add("covered", "swap");
+  tv.dataset.m = "clip";
+  wait(
+    (kit) => {
+      seat(video);
+      seated();
+      tie(video, "progress", () => settled || video.readyState > 2 || inform(home, "loads"));
+      inherit(kit.stock);
+      bubble.recall(kit.shown);
+      bubble.step(false); // как после любой смены песни: сначала её название, потом чат
+      onAir();
+      sizeChanged();
+      for (const start of clocks) start();
+      post.connect();
+    },
+    () => {
+      // До сих пор внешнее окно не трогали: не вышло бы, убрать за нами было бы некому
+      pin(whole.ownerDocument, "fullscreenchange", sizeChanged);
+      sizeChanged();
+    },
+  );
+}

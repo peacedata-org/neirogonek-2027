@@ -613,6 +613,29 @@ describe("вести со страниц", () => {
       );
       expect(journal.list({ q: "ХОР зима 2," })).toHaveLength(1);
     });
+    it("браузер не пустил видео: одна тихая запись на все песни, а испорченный файл и чужой ответ сервера остаются бедой", () => {
+      const why = "SOURCE, address, net 3, ready 0 (MEDIA_ELEMENT_ERROR: Format error)";
+      const shut = `${why}, server 206, stock 2 clips, 34 MB, slipped 0, disk 1 of 2640 MB, first ${why}`;
+      const list = news(() => {
+        for (const s of [one, two]) say({ clip: s.clip, sec: 0, fail: shut }, PC);
+        say({ fail: `opener, ${why}, server 206, stock 0 clips, 0 MB, slipped 1, disk 0 of 0 MB` }, PC);
+      });
+      expect(list.map((x) => [x.level, x.source, x.n])).toEqual([["info", "Браузер зрителя", 3]]);
+      const ours = [
+        shut.replace("server 206", "server 404"),
+        shut.replaceAll("MEDIA_ELEMENT_ERROR: Format error", "DEMUXER_ERROR_COULD_NOT_OPEN: open context failed"),
+        shut.replaceAll("ready 0 ", "ready 0, no codec "),
+        `opener, ${why}`,
+      ];
+      for (const fail of ours)
+        expect(news(() => say({ clip: one.clip, sec: 0, fail }, PC)).map((x) => x.level)).toEqual(["warn"]);
+    });
+    it("новая версия посреди вечера не вышла, играет прежняя: запись тихая", () => {
+      const list = news(() => say({ fail: "Fresh page: does not play", page: "screen", clip: undefined }, TV));
+      expect(list.map((x) => [x.level, x.source, x.text])).toEqual([
+        ["info", "Новая версия", "Осталась прежняя страница: Fresh page: does not play"],
+      ]);
+    });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
       for (const [at, want] of [
         ["192.0.2.1:123", "Chrome 138, телевизор"],

@@ -14,6 +14,7 @@ const MANY: Record<string, number> = {
   moment: 3,
   e2e: 2,
   lag: 4,
+  mirrors: 3,
   mobile: 2,
   music: 2,
   "opener-start": 2,
@@ -22,6 +23,11 @@ const MANY: Record<string, number> = {
   party: 2,
   slow: 2,
   subs: 2,
+  "swap-back": 2,
+  "swap-edge": 2,
+  "swap-fail": 2,
+  "swap-rush": 2,
+  "swap-wait": 2,
   vitrina: 2,
 };
 /** Самые долгие начинаем первыми, чтобы не ждать их в конце. Последняя в списке идёт раньше всех */
@@ -44,6 +50,7 @@ const CHECKS: Record<string, Check> = Object.fromEntries(
 );
 delete CHECKS.admin;
 delete CHECKS.opener;
+delete CHECKS.swap;
 for (const [part, about] of Object.entries({
   flow: "вход, счёт, перезапуск",
   look: "вид с месяцем чисел",
@@ -57,6 +64,17 @@ for (const [part, about] of Object.entries({
   song: "управление после лампы, перемотка",
 }))
   CHECKS[`opener-${part}`] = { file: "opener.e2e.ts", about: `Опенинг: ${about}`, args: (s) => [part, s] };
+for (const [part, about] of Object.entries({
+  air: "звук, полный экран, кнопки и пульт в Chrome",
+  fox: "то же в настоящем Firefox",
+  wait: "игра, передача, пауза и другое, посреди чего страницу не меняют",
+  telly: "телевизор, где звук разрешают каждому плееру отдельно",
+  rush: "нажатия, пока новая страница подключается",
+  fail: "новая не открылась, отдали не ту, сервер упал, рубильники",
+  back: "новая взяла плееры и не заиграла: они возвращаются",
+  edge: "неудача в самый неудобный миг: эфир остаётся один и звучит",
+}))
+  CHECKS[`swap-${part}`] = { file: "swap.e2e.ts", about: `Выкладка посреди вечера: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {
   sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
   "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
@@ -69,6 +87,7 @@ Object.assign(CHECKS, {
   load: { file: "load.ts", args: () => [], aside: "мерит процессор и память" },
   flood: { file: "flood.ts", args: () => [], aside: "мерит ответ под нагрузкой" },
   caddy: { file: "caddy.e2e.ts", args: () => [], aside: "нужен Docker" },
+  "mirror-caddy": { file: "mirror-caddy.ts", args: () => [], aside: "нужен Docker" },
 } satisfies Record<string, Check>);
 const NAMES = Object.keys(CHECKS).sort();
 
@@ -86,35 +105,43 @@ bun run test stall opener    быстрая и эти проверки в бра
 bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
 bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
 
-Проверки в браузере (admin и opener: все их части разом):
+Проверки в браузере (admin, opener и swap: все их части разом):
 ${rows(NAMES.filter((n) => !CHECKS[n]!.aside))}
 
 Отдельно, в all не входят:
 ${rows(NAMES.filter((n) => CHECKS[n]!.aside))}`;
 }
 
+/** У кого проверка из частей: по общему имени зовут их все */
+const SPLIT = /^(admin|opener|swap)$/;
 /** Что проверять, когда изменились только эти файлы. Пути от app/. Файла здесь нет: он общий, нужен полный прогон.
  *  Поэтому сюда попадает только то, что живёт отдельно от эфира, комнат и страницы телевизора */
 const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
   [
-    /^(server\/(admin|period|online|watch|readers|geo|stalls)|web\/(admin|admin-music|chart|graph|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
+    /^(server\/(admin|period|span|card|guests|viewers|studio|forecast|online|watch|readers|geo|stalls)|web\/(admin|admin-music|ask|card|chart|graph|guests|viewers|studio|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
     ["admin"],
   ],
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^server\/art\.ts$/, ["art"]],
+  [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
-  [/^server\/links\.ts$/, ["links", "dup"]],
+  [/^server\/(links|tint)\.ts$/, ["links", "dup"]],
   [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
   [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],
   [/^server\/parts\/moment(-slides)?\.ts$|^web\/parts\/moment/, ["moment"]],
   [/^server\/(midnight|parts\/midnight-plan)\.ts$|^web\/parts\/midnight/, ["midnight"]],
   [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
+  [
+    /^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe|swap|shell|heir|home|pins|players)\.ts$|^test\/release\.ts$/,
+    ["fresh", "swap", "deploy"],
+  ],
 ];
 /** Эти файлы проверяет быстрая, браузер им не нужен */
-const QUIET = /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load)\.ts$/;
+const QUIET =
+  /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load|mirror-caddy)\.ts$/;
 
 /** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите */
 function light() {
@@ -159,13 +186,13 @@ const names = [
     asked.flatMap((x) => {
       if (x === "all") return NAMES.filter((n) => !CHECKS[n]!.aside);
       if (x === "light") return light();
-      return x === "admin" || x === "opener" ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
+      return SPLIT.test(x) ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
     }),
   ),
 ];
 const strange = names.filter((n) => !CHECKS[n]);
 if (strange.length) {
-  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, ${NAMES.join(", ")}`);
+  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, swap, ${NAMES.join(", ")}`);
   process.exit(2);
 }
 
@@ -282,6 +309,10 @@ async function quick(name: string, cmd: string[], count?: RegExp): Promise<Resul
   return say({ name, ok: code === 0, sum, why: code === 0 ? [] : trouble(log), log });
 }
 
+/** Звук компьютера проверкам не нужен. Каждый браузер занимал в звуковой системе два места из 64, даже с --mute-audio, и
+ *  когда места кончались, клипы падали с AUDIO_RENDERER_ERROR. Не нашёл ни PulseAudio, ни ALSA: Chrome играет в никуда,
+ *  время и громкость на странице идут как обычно. Одного PulseAudio мало: тогда он идёт через ALSA туда же */
+const SILENT = { PULSE_SERVER: "unix:/nowhere", ALSA_CONFIG_PATH: "/dev/null" };
 let data = process.env.HOME_DATA ?? "";
 async function browser(name: string): Promise<Result> {
   const check = CHECKS[name]!;
@@ -303,6 +334,7 @@ async function browser(name: string): Promise<Result> {
     VITRINA_DIST: `${scratch}/dist`,
     VOICE_URL: "http://127.0.0.1:9",
     NO_PROXY: `${process.env.NO_PROXY ?? ""},127.0.0.1,localhost`,
+    ...SILENT,
     ...check.env,
   };
   const args = (check.args ?? ((s) => [s]))(shots);

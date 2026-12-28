@@ -1,6 +1,5 @@
 /** Клип не открылся или встал: почему и виновата ли связь. В причине только то, что сказал сам браузер, без номеров и адресов.
  *  Номер клипа идёт рядом: песню по нему называет сервер, и только свою */
-import { address } from "./ahead.ts";
 import { complain } from "./fail.ts";
 
 /** Через сколько секунд пробуем снова. Дальше раз в минуту */
@@ -40,18 +39,5 @@ export function cause(video: HTMLMediaElement) {
   if (!able(video)) words.push("no codec");
   // У Chrome и WebKit тут причина словами, у старых телевизоров пусто
   return `${words.join(", ")}${message ? ` (${message.slice(0, 120)})` : ""}`;
-}
-/** Просит у сервера два байта того же клипа. Ответ сервера или 0, если связи нет: тогда песня ни при чём */
-export async function reach(clip: string) {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 4000);
-  const r = await fetch(address(clip), {
-    headers: { Range: "bytes=0-1" },
-    cache: "no-store",
-    signal: stop.signal,
-  }).catch(() => null);
-  clearTimeout(timer);
-  stop.abort(); // сервер, который не понял про два байта, прислал бы клип целиком
-  return r ? r.status : 0;
 }
 export const tell = (what: string, clip?: string, sec?: number) => complain(what, "", "clip", clip, sec);

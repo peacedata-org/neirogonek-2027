@@ -1,6 +1,7 @@
 /** Страница открылась не вся: главный файл или стили не дошли. Работать в ней уже некому, поэтому обновляет её этот файл.
  *  Стоит на каждой странице первым, см. vite.config.ts. Идущему вечеру не мешает: следит только за тем, как страница открывалась. */
 import { complain } from "./fail.ts";
+import { heir, tell } from "./home.ts";
 
 const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 let going: Promise<void> | undefined;
@@ -26,6 +27,7 @@ export async function renew() {
 }
 
 async function broken(file: string) {
+  if (heir) return tell(parent, "fail", { why: "did not load" }); // прежняя версия в эфире, она и останется
   if (!(await renew())) complain(`Page did not load: ${file.split("/").pop()}`);
 }
 /** Ещё раз зовёт leap.ts: он меняет страницу, не загружая её заново */

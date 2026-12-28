@@ -29,7 +29,8 @@ import type { Place } from "./geo.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
-import { type Door, holds, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
+import { type Door, holds, LIMITS, places, seats, SOCKETS, STUDIO } from "./limits.ts";
+import { mirrors } from "./mirrors.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { ownComment } from "./own-comment.ts";
@@ -78,6 +79,8 @@ export type Client = {
   zone?: number;
   home?: string;
   demo?: boolean;
+  /** Номер экрана. Страница на нём меняется на новую (web/swap.ts), и пока это длится, связей с ним две */
+  screen?: string;
   /** Развёрнут ли экран. Поля нет: браузер не умеет */
   full?: boolean;
   /** Умеет показывать СМС-чат */
@@ -309,8 +312,13 @@ export class Rooms {
     if (this.rooms.size >= MAX) return false;
     if (!tv || (!demo && this.known.get(room)?.on)) return true;
     const { taken, unlit } = seats(this.seating(), ip);
-    return taken < (demo ? STUDIO.demos : STUDIO.evenings) && (demo || unlit < STUDIO.unlit);
+    const limit = places(mirrors.share);
+    return taken < (demo ? Math.floor(limit * STUDIO.demos) : limit) && (demo || unlit < STUDIO.unlit);
   }
+  /** Сколько мест занято */
+  taken = () => seats(this.seating(), "").taken;
+  /** Зеркало клипов появилось или пропало: экраны должны узнать сразу, а не со следующей песней */
+  remind = () => this.live.forEach((r) => r.remind());
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
@@ -451,7 +459,7 @@ class Room {
     const air: Air = {
       ready: () => {
         const { on, mode } = this.show.s;
-        const tv = [...this.clients].some((c) => c.data.tv);
+        const tv = this.tvs.length > 0;
         return this.show.moment || this.eveOn ? "busy" : !tv ? "away" : !on ? "off" : mode === "tv" ? "quiet" : "ok";
       },
       begin: (slides, song) => this.show.begin(slides, song),
@@ -466,12 +474,18 @@ class Room {
 
   /** Можно ли ещё тратить на эту комнату ответы модели. Нет: Аркадий обходится заготовками */
   private allowed() {
-    const host = [...this.clients].find((c) => c.data.tv) ?? [...this.clients][0];
+    const host = this.tvs[0] ?? [...this.clients][0];
     return !!host && LIMITS.lines.ok(host.data.ip);
   }
 
   get size() {
     return this.clients.size;
+  }
+  /** Экраны. Две связи с одним это один экран, и говорим мы с той, что пришла последней */
+  private get tvs() {
+    const list = new Map<unknown, Socket>();
+    for (const c of this.clients) if (c.data.tv) list.set(c.data.screen ?? c, c);
+    return [...list.values()];
   }
   get used() {
     return this.show.s.used;
@@ -492,7 +506,7 @@ class Room {
     const { on, mode, paused } = this.show.s;
     const all = [...this.clients].map((c) => c.data);
     const { demo } = this.known;
-    const tvs = all.filter((c) => c.tv);
+    const tvs = this.tvs.map((c) => c.data);
     const doing = !on ? "wait" : paused ? "pause" : mode;
     // На /m и на лендинге пульт там же, где эфир: вторым устройством его не считаем
     const pults = all.filter((c) => !c.tv && !c.solo && !c.inside);
@@ -517,16 +531,18 @@ class Room {
 
   join(ws: Socket) {
     // Второй экран может стоять в другом городе: полночь у вечера одна, по первому
-    const alone = ![...this.clients].some((c) => c.data.tv);
-    if (alone && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
+    const { tvs } = this;
+    if (!tvs.length && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
     if (ws.readyState !== WebSocket.OPEN) return;
     this.clients.add(ws);
     this.count();
     const { tv, kind, solo, robot, tag, demo, place } = ws.data;
     // Пробу продолжили на своём телевизоре: теперь это настоящий вечер
     if (tv && !demo) this.known.demo = this.watch.demo = false;
-    if (tv) this.watch.opened(kind, robot, place);
-    else if (!solo) this.watch.paired(robot);
+    // Новая страница на том же экране: вечер открыли не сейчас
+    const same = !!ws.data.screen && tvs.some((c) => c.data.screen === ws.data.screen);
+    if (tv && !same) this.watch.opened(kind, robot, place);
+    else if (!tv && !solo) this.watch.paired(robot);
     if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
     this.publish();
@@ -628,7 +644,7 @@ class Room {
   }
 
   private count() {
-    this.known.tvs = [...this.clients].filter((c) => c.data.tv).length;
+    this.known.tvs = this.tvs.length;
   }
 
   receive(ws: Socket, text: string) {
@@ -717,7 +733,7 @@ class Room {
     const command = this.show.moment ? this.parts.moment.guard(c, me, tv, this.led) : c;
     const { on: wasOn, paused, seek } = this.show.s;
     // Стрелки на телефоне двигают выделение на телевизоре.
-    const screen = tv ? ws : this.show.s.mode === "menu" ? [...this.clients].find((c) => c.data.tv) : undefined;
+    const screen = tv ? ws : this.show.s.mode === "menu" ? this.tvs[0] : undefined;
     if (!command || !this.show.do(command, me, screen?.data)) return;
     if (command.a === "hush") this.discardComments();
     if (this.show.s.seek !== seek || this.show.s.paused !== paused) this.moved(this.show.s.paused !== paused);
@@ -1251,7 +1267,7 @@ class Room {
     const topics = pickTopics(text, fresh);
     if (!topics.length) return;
     const { on, mode, paused, mute } = show.s;
-    const tvs = [...this.clients].filter((c) => c.data.tv).length;
+    const tvs = this.tvs.length;
     return { topics, now: { on, mode, paused, mute, doing: doing(show.s), solo, tvs } };
   }
   /** Под ответом на телефоне спросившего появятся точные шаги и кнопка справки */
@@ -1319,6 +1335,7 @@ class Room {
     this.discardComments();
     this.disk.finish();
   }
+  remind = () => this.publish();
   /** Вечер ушёл из памяти. Его могли уже открыть заново из файла, поэтому сюда больше не пишем */
   private closed = false;
   close() {
@@ -1389,8 +1406,8 @@ class Room {
     this.to = new Set();
     this.roll();
     const { zone } = this.show;
-    const tvs = [...this.clients].filter((ws) => ws.data.tv).length;
-    const remotes = this.clients.size - tvs;
+    const tvs = this.tvs.length;
+    const remotes = [...this.clients].filter((ws) => !ws.data.tv).length;
     const sizes = [...this.clients].map((ws) => ws.data.full).filter((x) => x !== undefined);
     const full = sizes.length ? sizes.includes(true) : undefined;
     const { say } = this.show.s;
@@ -1421,11 +1438,17 @@ class Room {
       if (tv) {
         const layout = ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2;
         ws.send(
-          (screens[layout] ??= JSON.stringify({
+          (screens[layout + (home ? 3 : 0)] ??= JSON.stringify({
             ...state,
             ...this.show.menuFor(ws.data),
             up: state.up.slice(0, SHOWN),
             home,
+            mirrors: ws.data.legacyMenu
+              ? undefined
+              : mirrors.give(
+                  this.id,
+                  [state.song, ...state.next].map((x) => x.clip),
+                ),
           } satisfies FromServer)),
         );
         continue;

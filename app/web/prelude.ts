@@ -42,7 +42,6 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement, run
     sound.load();
     release();
   }
-  sound.onerror = drop;
   const at = (x: string) => (x === clip && sound.currentTime ? sound.currentTime : null);
   /** Ставит клип чуть впереди песни: пока он откроется, она дойдёт до того же места */
   function meet(player: HTMLMediaElement, lead: number) {
@@ -109,6 +108,7 @@ export function makePrelude(film: HTMLVideoElement, sound: HTMLAudioElement, run
         sound.volume = Math.min(0.02, full);
         if (sound.volume > 0.5) return want; // iPad громкость не меняет: тихо не выйдет
         clip = song;
+        sound.onerror = drop;
         sound.src = address(song, `/tune/${song}`);
       }
       if (clip !== song) drop();

@@ -1,7 +1,7 @@
 /** Страница хозяина: сервер сам присылает изменившиеся числа, до раза в секунду. Скрытая вкладка связь закрывает. */
 import "./admin.css";
 import { drawSongs, closeMusic } from "./admin-music.ts";
-import { DAY, dateOf, dayFrom, dayOf, MINUTE } from "../day.ts";
+import { barsOf, DAY, dateOf, dayFrom, dayOf, HOUR, MINUTE } from "../day.ts";
 import type { AdminData, SmsLine } from "../shared.ts";
 import type { Kind } from "../server/errors.ts";
 import type { Entry } from "../server/journal.ts";
@@ -9,10 +9,14 @@ import { GUIDE, TILES } from "../tiles.ts";
 import { make, rows } from "./chart.ts";
 import { $, all } from "./dom.ts";
 import { fails } from "./fail.ts";
+import { drawCards, forgetCards } from "./card.ts";
 import { drawLinks } from "./links.ts";
 import { Graph, type Plot, type Row } from "./graph.ts";
 import { freshen } from "./online.ts";
 import { QUICK } from "./tour.ts";
+import "./guests.ts";
+import "./viewers.ts";
+import "./studio.ts";
 
 fails();
 /** Столько молчит сервер, прежде чем скажем об этом */
@@ -47,8 +51,15 @@ function word(n: number, one: string, two: string, five: string) {
 // Сервер, гости и сутки живут по Москве, где бы ни был хозяин
 const when = (at: number, how: Intl.DateTimeFormatOptions) =>
   new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", ...how });
-const clock = (at: number) => when(at, { hour: "2-digit", minute: "2-digit" });
+export const clock = (at: number) => when(at, { hour: "2-digit", minute: "2-digit" });
 export const date = (at: number) => when(at, { day: "numeric", month: "short" });
+/** Столбик или период: «27 дек., 19:00–22:00», «Сутки с 27 дек., 6:00», «27 дек., 14:00 – 28 дек., 06:00» */
+export function stretch(from: number, to: number) {
+  if (from === dayOf(from) && to - from === DAY) return `Сутки с ${date(from)}, 6:00`;
+  // Короткий через полночь понятен и без второй даты
+  const far = to - from > 4 * HOUR && date(from) !== date(to);
+  return `${date(from)}, ${clock(from)}${far ? ` – ${date(to)}, ` : "–"}${clock(to)}`;
+}
 
 const SIGN = {
   good: "M5 12l5 5L20 7",
@@ -227,7 +238,7 @@ const today = () => dayOf(last?.now ?? Date.now());
 /** Начало открытых суток. null: показаны 7 или 30 дней */
 const shown = () => (span === "day" ? today() : dayFrom(span));
 /** trail: «Назад» в браузере вернёт к прежнему сроку */
-function choose(to: string, trail = false) {
+export function choose(to: string, trail = false) {
   span = to === dateOf(today()) ? "day" : to;
   history[trail ? "pushState" : "replaceState"](null, "", span === "day" ? location.pathname : `#${span}`);
   turn();
@@ -252,6 +263,7 @@ $("song-score").onclick = (e) => {
 };
 function turn() {
   mark();
+  forgetCards();
   $("scope").classList.add("old");
   if (line?.readyState === WebSocket.OPEN) tell();
   else if (last) void load();
@@ -308,7 +320,7 @@ function room(id: string, ...kids: string[]) {
       ...kids.map((k) => (k.startsWith("#") ? chart(k).root : Object.assign(make("div"), { id: `${id}-${k}` }))),
     );
 }
-const stat = (name: string, value: string, note = "", mood = "") =>
+export const stat = (name: string, value: string, note = "", mood = "") =>
   make(
     "div",
     `stat ${mood}`.trim(),
@@ -317,12 +329,12 @@ const stat = (name: string, value: string, note = "", mood = "") =>
     make("b", "", value),
     ...(note ? [make("small", "", note)] : []),
   );
-const stats = (...list: Node[]) => make("div", list.length === 3 ? "stats three" : "stats", "", ...list);
+export const stats = (...list: Node[]) => make("div", list.length === 3 ? "stats three" : "stats", "", ...list);
 export const none = (text: string) => make("p", "none", text);
 
 /** Чек: сверху итог, под ним слагаемые. under: «из них», в сумму не идёт */
 type Part = { name: string; n: number; mood?: string; under?: boolean };
-const split = (parts: Part[]) =>
+export const split = (parts: Part[]) =>
   make(
     "ul",
     "parts",
@@ -340,7 +352,7 @@ const split = (parts: Part[]) =>
 const sum = (name: string, total: number, parts: Part[] = []) =>
   make("div", "sum", "", make("h3", "", name), make("b", "", num(total)), ...(parts.length ? [split(parts)] : []));
 /** Таблица из чисел, первая колонка с названиями */
-const sheet = (heads: string[], lines: [string | Node, ...string[]][], name = "") =>
+export const sheet = (heads: string[], lines: [string | Node, ...string[]][], name = "") =>
   make(
     "table",
     `sheet ${name}`.trim(),
@@ -350,7 +362,7 @@ const sheet = (heads: string[], lines: [string | Node, ...string[]][], name = ""
       make("tr", "", "", make("th", "", "", head), ...cells.map((x) => make("td", x === "0" ? "nil" : "", x))),
     ),
   );
-const add = (all: number[]) => all.reduce((x, y) => x + y, 0);
+export const add = (all: number[]) => all.reduce((x, y) => x + y, 0);
 
 /** Главное число свёрнутого раздела: видно, стоит ли открывать. Когда внутри одни нули, раздел не раскрывается */
 export function key(id: string, text: string, mood = "", nil = false) {
@@ -450,7 +462,11 @@ function drawSpan({ view, starts, step, now }: AdminData) {
     make(
       "h2",
       "",
-      single ? `${name}, ${long(from)}` : to - from === DAY ? long(from) : `С ${long(from)} по ${long(to - DAY)}`,
+      single || view.span === "day"
+        ? `${name}, ${long(from)}`
+        : to - from === DAY
+          ? long(from)
+          : `С ${long(from)} по ${long(to - DAY)}`,
     ),
     ...(note ? [make("p", "", note)] : []),
   );
@@ -466,8 +482,9 @@ function drawSpan({ view, starts, step, now }: AdminData) {
           : "Сервер в эти сутки не работал",
       ),
     );
-  // Прошлые сутки подписываем у каждого раздела: долистали до песен, и видно, что это не сегодня
-  for (const h of all("#scope h2:not(#f-songs h2)")) h.dataset.when = past ? date(from) : "";
+  // Прошлые сутки подписываем у каждого раздела: долистали до песен, и видно, что это не сегодня. Карточки со своим
+  // периодом пишут срок сами
+  for (const h of all('#scope h2:not(#f-songs h2, [id$="-head"])')) h.dataset.when = past ? date(from) : "";
 }
 
 /** Одно число и три его деления: каждое складывается ровно в него. Рядом отдельный чек, места */
@@ -512,49 +529,12 @@ function drawNow({ census: c, limit }: AdminData) {
   );
 }
 
-/** Кто был: одно число и три разных его деления. Чего о старых днях не знаем, того не показываем или так и называем */
-function drawGuests({ people: p, before, step }: AdminData) {
-  room("guests-plot", "#guests");
-  const single = step < DAY;
-  const old = p.guests - p.known;
-  const notes = [
-    single ? (p.guests && !p.known ? "примерно" : "") : `за ${many(p.days, "день", "дня", "дней")}`,
-    before ? `накануне ${num(before.guests)}${before.began ? ` с ${clock(before.began)}` : ""}` : "",
-  ];
-  const pult = p.since === null ? "Держали пульт" : `Пульт с ${single ? clock(p.since) : date(p.since)}`;
-  const known = !!p.known || !p.guests;
-  put(
-    "guests-sum",
-    make("p", "total", "", make("b", "", num(p.guests)), make("span", "", notes.filter(Boolean).join(", "))),
-    split([
-      { name: "Смотрели", n: p.watched },
-      { name: "от 5 минут", n: p.stayed, under: true },
-      ...(known ? [{ name: pult, n: p.pults }] : []),
-      { name: "Заглянули", n: p.looked },
-    ]),
-    split([
-      { name: "Телевизоры", n: p.kinds.tv },
-      { name: "Компьютеры", n: p.kinds.pc },
-      { name: "Телефоны", n: p.kinds.phone },
-    ]),
-    ...(known
-      ? [
-          split([
-            { name: "Впервые", n: p.fresh },
-            { name: "Вернулись", n: p.known - p.fresh },
-            ...(old ? [{ name: "Неизвестно", n: old }] : []),
-          ]),
-        ]
-      : []),
-  );
-}
-
 function draw(d: AdminData) {
   const { past } = d.view;
   const day = d.step < DAY;
   // Сутки рисуем целиком, с пустым местом до шести утра: утром график не растягивается в один столб
-  const slots = day ? Array.from({ length: 24 }, (_, i) => d.view.from + i * d.step) : d.starts;
-  const names = slots.map((t) => (day ? `${date(t)}, ${clock(t)}–${clock(t + d.step)}` : `Сутки с ${date(t)}, 6:00`));
+  const slots = day ? barsOf(d.view.from, d.view.to, d.step) : d.starts;
+  const names = slots.map((t) => stretch(t, t + d.step));
   const pick = day ? undefined : (i: number) => choose(dateOf(d.starts[i]!), true);
   const x = { starts: slots, step: d.step, names, till: d.starts.length - 1, open: !past, pick };
   const row = (kind: Row["kind"], name: string, color: string, values: (number | null)[]) => ({
@@ -565,80 +545,14 @@ function draw(d: AdminData) {
   });
   /** Часов за эти сутки уже нет: пустой график показал бы нули, которых не было */
   const hours = d.starts.length > 0;
-  const plotted = (id: string, plot: Plot) => {
-    const box = chart(id);
-    box.root.hidden = !hours;
-    if (hours) box.set(plot);
-  };
   const both = (...notes: string[]) => notes.filter(Boolean).join(", ");
   drawSpan(d);
   drawNow(d);
   freshen();
-  drawGuests(d);
-  plotted("#guests", {
-    ...x,
-    about: "Гости и те, кто смотрел, по времени",
-    format: num,
-    whole: true,
-    rough: d.rough,
-    // Цвета как в «Сколько людей»: там серым «Пришли», это те же гости, а зелёным «Эфир»
-    rows: [row("bar", "Гости", "--dim", d.guests), row("bar", "Смотрели", AQUA, d.watched)],
-  });
+  drawCards(d);
 
   drawLinks(d);
   drawSms(d);
-
-  // Зрители: каждое число складывается из телевизоров, компьютеров и телефонов
-  const ways = [d.ways.tv, d.ways.pc, d.ways.phone];
-  const step = (name: string | Node, i: number, known = true): [string | Node, ...string[]] => {
-    const kinds = ways.map((w) => w[i]!);
-    return [name, ...[add(kinds), ...kinds].map((n) => (known ? num(n) : "—"))];
-  };
-  key("ways", num(add(ways.map((w) => w[2]!))), "", !add(ways.map((w) => w[0]!)));
-  const returned = make("span", "", "вернулись");
-  // Начали считать посреди срока: видно, с какого числа
-  if (d.returns !== null && d.returns > d.view.from) returned.append(make("em", "", `с ${date(d.returns)}`));
-  const viewers = sheet(
-    ["", "Всего", "ТВ", "ПК", "Телефон"],
-    [
-      step("Включили", 2),
-      step(returned, 6, d.returns !== null),
-      step("5 минут", 3),
-      step("30 минут", 4),
-      step("Час", 5),
-      step("С пультом", 1),
-      step("Открыли", 0),
-    ],
-    Math.max(...ways.map((w) => w[0]!)) < 10_000 ? "five" : "five long",
-  ) as HTMLTableElement;
-  viewers.rows[1]!.className = "on";
-  viewers.rows[2]!.className = "back";
-  put("ways", viewers);
-
-  room("studio", "sum", "#peak");
-  key(
-    "studio",
-    d.refused ? `не пустили ${num(d.refused)}` : `пик ${num(d.crowd)} из ${num(d.limit)}`,
-    d.refused ? "bad" : "",
-    !d.refused && !d.crowd,
-  );
-  put(
-    "studio-sum",
-    stats(
-      stat("Пик вечеров", num(d.evenings)),
-      stat("Пик мест", num(d.crowd), `из ${num(d.limit)}`),
-      stat("Не пустили", num(d.refused), "", d.refused ? "bad" : ""),
-      stat("Эфир шёл", d.minutes < 120 ? `${num(d.minutes)} мин` : `${num(d.minutes / 60)} ч`),
-    ),
-  );
-  plotted("#peak", {
-    ...x,
-    about: "Наибольшее число занятых мест по времени",
-    format: num,
-    whole: true,
-    rows: [row("area", "Занято мест", "--ink", d.peak)],
-    limit: { name: "Предел", value: d.limit },
-  });
 
   drawGeo(d);
 
@@ -794,7 +708,7 @@ function draw(d: AdminData) {
 
   // Сервер
   const m = d.machine;
-  room("machine", "sum", "more");
+  room("machine", "sum", "mirrors", "more");
   if (!$("machine-more").children.length)
     $("machine-more").append(
       make("details", "part", "", make("summary", "", "Графики"), Object.assign(make("div"), { id: "machine-plots" })),
@@ -837,6 +751,7 @@ function draw(d: AdminData) {
           stat("Работает с", clock(d.started), both(date(d.started), d.version)),
         ),
   );
+  drawMirrors(past ? [] : d.mirrors);
   const plots = $("machine-plots");
   const plot = (id: string, title: string, p: Pick<Plot, "about" | "format" | "whole" | "top" | "rows">) => {
     const box = chart(id);
@@ -876,6 +791,23 @@ function draw(d: AdminData) {
     rows: [row("bar", "Обрывы", ORANGE, m.dropBars)],
   });
   $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
+}
+
+/** Зеркала клипов. Почти всегда их нет, тогда и рисовать нечего */
+function drawMirrors(list: AdminData["mirrors"]) {
+  const value = { wait: "Ждёт", bad: "Не отвечает", off: "Выключено" };
+  const about = (m: (typeof list)[number]) =>
+    m.state === "on"
+      ? `песен ${num(m.clips)} из ${num(m.songs)}`
+      : m.state === "wait"
+        ? `начнёт от ${many(m.from, "вечера", "вечеров", "вечеров")}`
+        : m.state === "bad"
+          ? "клипы отдаёт главный сервер"
+          : "";
+  const cards = list.map((m) =>
+    stat(m.name, m.state === "on" ? bits(m.rate) : value[m.state], about(m), m.state === "bad" ? "warn" : ""),
+  );
+  put("machine-mirrors", ...(cards.length ? [make("h3", "", "Зеркала клипов"), stats(...cards)] : []));
 }
 
 /** Сколько строк таблицы видно, пока не попросили остальные */

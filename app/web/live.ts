@@ -1,4 +1,5 @@
 import type { FromServer, ToServer } from "../shared.ts";
+import { news } from "./fresh.ts";
 import { trace } from "./tag.ts";
 import { sync } from "./time.ts";
 
@@ -9,6 +10,8 @@ export function live(
   onLost?: () => void,
   /** Столько мс после обрыва последнее нажатие ждёт связи и уходит само, а не теряется */
   patience = 0,
+  /** Подключаемся сразу. false: когда позовут connect() */
+  now = true,
 ) {
   let ws: WebSocket | null = null;
   let heard = 0;
@@ -38,13 +41,14 @@ export function live(
       if (late && Date.now() - late.at < patience) ws?.send(JSON.stringify(late.m));
       late = null;
       const m = JSON.parse(String(e.data)) as FromServer;
-      if (m.type !== "ping") onMessage(m);
-      else if (m.now) sync(m.now);
+      if (m.type !== "ping") return onMessage(m);
+      if (m.now) sync(m.now);
+      if (m.pages) news(m.pages);
     };
     ws.onclose = drop;
   }
-  setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
-  connect();
+  const beat = setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
+  if (now) connect();
   const post = (m: ToServer) => {
     if (ws?.readyState !== WebSocket.OPEN) {
       if (!since || Date.now() - since > patience) return false;
@@ -54,6 +58,20 @@ export function live(
     ws.send(JSON.stringify(m));
     return true;
   };
+  /** Уходим насовсем: сервер видит, что страницу закрыли сами, а не обрыв */
+  function end() {
+    clearInterval(beat);
+    clearTimeout(retry);
+    if (!ws) return;
+    ws.onclose = ws.onmessage = null;
+    ws.close();
+    ws = null;
+  }
   /** heard: когда сервер последний раз подавал голос */
-  return Object.assign(post, { heard: () => heard });
+  return Object.assign(post, {
+    heard: () => heard,
+    connect,
+    end,
+    open: () => !!ws && ws.readyState === WebSocket.OPEN,
+  });
 }

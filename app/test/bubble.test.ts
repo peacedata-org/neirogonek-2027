@@ -91,3 +91,23 @@ test("чат выключили у всех и включили: показан�
   b.news({ type: "sms", on: true, list });
   expect(run(b, 20 * 60)).not.toContain("обычное");
 });
+
+test("новая версия страницы не показывает заново то, что уже показала прежняя", () => {
+  const news = { type: "sms" as const, on: true, list: [line("a"), line("b")] };
+  const old = makeBubble();
+  old.news(news);
+  const first = run(old, 60);
+  expect(first).toContain("a");
+  const next = makeBubble();
+  next.recall(old.shown());
+  next.news({ type: "sms", on: true, list: [...news.list, line("c")] });
+  expect(run(next, 60)).toEqual(["c"]);
+});
+test("память от прежней страницы непонятна: начинаем с чистого листа", () => {
+  for (const junk of [undefined, null, "a", [1, null], [["a"]], [{ id: "a" }]]) {
+    const next = makeBubble();
+    next.recall(junk);
+    next.news({ type: "sms", on: true, list: [line("a")] });
+    expect(run(next, 30)).toContain("a");
+  }
+});

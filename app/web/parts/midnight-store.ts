@@ -25,6 +25,7 @@ export function makeStore(calm: () => boolean) {
   const voices = new Map<string, string>();
   let voicesDue = 0;
   let voicesBusy = false;
+  let closed = false;
 
   function drop() {
     if (film) URL.revokeObjectURL(film.url);
@@ -56,13 +57,23 @@ export function makeStore(calm: () => boolean) {
   async function loadVoices(list: string[]) {
     for (const x of list) {
       const r = await fetch(`/voice/${x}`);
-      if (r.ok) voices.set(x, URL.createObjectURL(await r.blob()));
+      const blob = r.ok ? await r.blob() : null;
+      if (closed) return; // пока качали, страница ушла из эфира: освободить запись было бы уже некому
+      if (blob) voices.set(x, URL.createObjectURL(blob));
     }
   }
 
   return {
     film: (id: string) => (film && film.id === id ? film.url : null),
     voice: (x: string) => voices.get(x) || `/voice/${x}`,
+    /** Страница уходит из эфира: запись и голос отдают память */
+    close() {
+      closed = true;
+      asked = "";
+      drop();
+      voices.forEach((url) => URL.revokeObjectURL(url));
+      voices.clear();
+    },
     /** Раз в секунду. p: расписание с записью, now: точное время */
     tick(e: Eve, p: Plan, now: number) {
       const rec = p.film !== null && e.speech.length && now < p.party ? e.rec : null;

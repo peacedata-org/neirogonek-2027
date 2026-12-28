@@ -1,7 +1,12 @@
 /** Звуки эфира: рисуем сами, без файлов.
  *  Громкость сверяем по замеру: звук игры чуть слышнее песни, которая во время игры идёт тихо, и намного тише Аркадия */
+import { heir } from "./home.ts";
+import { players, role } from "./players.ts";
+
 type Effect = "title" | "ask" | "answer" | "win" | "miss" | "end";
 let last = 0;
+/** Тишина в пять сотых секунды: ею отпираем звук */
+export const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA${"gICA".repeat(133)}`;
 /** Телефон держит одну звуковую систему: iPhone разрешает звук только той, что открыта нажатием */
 let kept: AudioContext | null = null;
 let nap: ReturnType<typeof setTimeout> | undefined;
@@ -13,29 +18,38 @@ export function keepSound() {
  *  попросим снова */
 export function audio() {
   try {
-    return new AudioContext();
+    const ctx = new AudioContext();
+    contexts = [...contexts.filter((x) => x.state !== "closed"), ctx];
+    return ctx;
   } catch {
     return null;
   }
 }
+/** Открытые звуковые системы, чтобы закрыть их разом */
+let contexts: AudioContext[] = [];
+/** Страница уходит из эфира: закрытая звуковая система отдаёт память сразу */
+export function closeSound() {
+  for (const x of contexts) if (x.state !== "closed") void x.close().catch(() => {});
+  contexts = [];
+}
 const wake = (ctx: AudioContext) => void ctx.resume().catch(() => {});
 /** Часть телевизоров разрешает звук каждому источнику отдельно и только сразу после нажатия на своём пульте.
  *  Заводим источники заранее, и первое же нажатие открывает их все: голос, речь в полночь, музыку «Особого момента» */
-const shut = new Set<HTMLAudioElement>();
-export function source() {
-  const a = new Audio();
-  shut.add(a);
-  return a;
-}
+export const source = (name: string) =>
+  role(name, () => {
+    const a = new Audio();
+    if (!heir) players.shut.push(a);
+    return a;
+  });
 /** pressed: зовут прямо из нажатия. Иначе спрашиваем браузер, было ли оно только что */
 export function openSources(pressed = false) {
   const press = navigator.userActivation as UserActivation | undefined;
-  if (!shut.size || !(press ? press.isActive : pressed)) return;
-  for (const a of shut)
-    if (a.paused && !a.currentTime) {
-      shut.delete(a);
-      a.load();
-    }
+  if (!players.shut.length || !(press ? press.isActive : pressed)) return;
+  players.shut = players.shut.filter((a) => {
+    if (!a.paused || a.currentTime) return true;
+    a.load();
+    return false;
+  });
 }
 /** Звук игры. Не чаще раза в полсекунды: торопливые нажатия не превращаем в кашу. */
 export function effect(kind: Effect, volume: number) {

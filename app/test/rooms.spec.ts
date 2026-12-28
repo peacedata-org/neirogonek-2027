@@ -1267,3 +1267,37 @@ test.concurrent("откуда смотрят: зритель и минуты н�
   await rooms.minute();
   expect(got()[2]).toEqual([1, 1, 0]);
 });
+
+/** Страница на экране меняется на новую: пока прежняя не ушла, связей с ним две, а экран один (web/swap.ts) */
+test.concurrent("новая страница на том же экране: для всех он один, и песня идёт дальше", async () => {
+  const { enter, rooms } = studio();
+  const screen = "abcdefghabcdefgh";
+  const old = await enter("swap", "tv-old", true, { screen });
+  const anna = await enter("swap", ANNA);
+  await anna.send({ do: { a: "ok" } });
+  const counted = () => anna.news().flatMap((m) => (m.type === "state" ? [`${m.tvs} ${m.remotes}`] : []));
+  const seen = counted().length;
+  const n = anna.view().n;
+  await old.send({ tv: { n, pos: 30, dur: 200 } });
+  await anna.send({ do: { a: "next" } });
+  // Новая подключилась, прежняя ещё ждёт рядом
+  const fresh = await enter("swap", "tv-new", true, { screen });
+  await wait();
+  expect([fresh.view().n, fresh.view().tvs]).toEqual([n + 1, 1]);
+  await fresh.send({ tv: { n: n + 1, pos: 2, dur: 200 } });
+  await old.leave();
+  await wait(1200);
+  await anna.send({ do: { a: "vp" } });
+  expect(anna.view().pos).toBeGreaterThan(3); // прежняя ушла, а часы эфира не остановились
+  // Следующая новая не вышла и ушла, эта осталась
+  const bad = await enter("swap", "tv-bad", true, { screen });
+  await wait();
+  await bad.leave();
+  await wait();
+  expect(new Set(counted().slice(seen))).toEqual(new Set(["1 1"]));
+  // А экран с другим номером это и правда второй
+  await enter("swap", "tv-2", true, { screen: "zzzzzzzzzzzzzzzz" });
+  await wait();
+  expect(anna.view().tvs).toBe(2);
+  rooms.finish();
+});
