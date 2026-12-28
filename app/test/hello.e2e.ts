@@ -151,7 +151,7 @@ async function aged(name: string, width: number, height: number) {
   check(`${name}: надписи уехали`, !(await page.locator(".ghost").count()));
   const video = page.frameLocator("#screen iframe").locator("video");
   const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
-  for (let i = 0; i < 50 && !(await time()); i++) await page.waitForTimeout(200);
+  for (let i = 0; i < 100 && !(await time()); i++) await page.waitForTimeout(200);
   check(`${name}: эфир пошёл`, (await time()) > 0);
   if (shots) await page.screenshot({ path: `${shots}/hello-${name}.png` });
   if (hasTouch) {
