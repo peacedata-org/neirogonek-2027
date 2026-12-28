@@ -1,7 +1,6 @@
 /** Площадки помечают опорными и такие кадры, с которых Chrome не может начать: на перемотке клип падает.
  *  Убираем их из оглавления mp4 (таблица stss). Само видео не трогаем. */
 import { type FileHandle, open } from "node:fs/promises";
-import { run } from "./spawn.ts";
 
 type Box = { at: number; size: number };
 
@@ -28,42 +27,58 @@ export function isIdr(frame: Buffer) {
   return false;
 }
 
-/** Сколько ложных опорных кадров убрали. */
+/** Дорожки файла по очереди */
+export async function* traks(f: FileHandle) {
+  const moov = await find(f, 0, (await f.stat()).size, ["moov"]);
+  if (!moov) return;
+  const end = moov.at + moov.size;
+  for (let at = moov.at + 8, trak; (trak = await find(f, at, end, ["trak"])); at = trak.at + trak.size) yield trak;
+}
+
+/** Таблица дорожки целиком, вместе с заголовком */
+async function read(f: FileHandle, trak: Box, name: string) {
+  const box = await find(f, trak.at + 8, trak.at + trak.size, ["mdia", "minf", "stbl", name]);
+  if (!box) return null;
+  const table = Buffer.alloc(box.size);
+  await f.read(table, 0, box.size, box.at);
+  return { at: box.at, table, get: (i: number) => table.readUInt32BE(12 + i * 4) };
+}
+
+/** Сколько ложных опорных кадров убрали. Кадры ищем по таблицам самого файла: ffprobe возвращает ложным кадрам пометку,
+ *  которую мы сняли, и на все песни эфира уходило бы десять секунд. Чистый файл только читаем: на сервере клипы закрыты от записи */
 export async function fixKeyframes(file: string, signal?: AbortSignal): Promise<number> {
-  const args = [
-    "-v",
-    "error",
-    "-select_streams",
-    "v:0",
-    "-show_entries",
-    "packet=size,pos,flags",
-    "-of",
-    "csv=p=0",
-    file,
-  ];
-  const { out } = await run(["ffprobe", ...args], { ms: 60_000, signal });
-  // Строка на кадр: «размер,место,флаги». У трёхчасового фильма их триста тысяч, поэтому не JSON
-  const packets = out.split("\n");
-  const f = await open(file, "r+");
+  const f = await open(file);
   try {
-    const box = await find(f, 0, (await f.stat()).size, ["moov", "trak", "mdia", "minf", "stbl", "stss"]);
-    if (!box) return 0;
-    const table = Buffer.alloc(box.size);
-    await f.read(table, 0, box.size, box.at);
-    const samples = Array.from({ length: table.readUInt32BE(12) }, (_, i) => table.readUInt32BE(16 + i * 4));
-    const good: number[] = [];
-    for (const n of samples) {
-      const [size, pos, flags] = (packets[n - 1] ?? "").split(",");
-      if (!flags?.startsWith("K")) return 0; // нумерация не сошлась, такой файл не трогаем
-      const frame = Buffer.alloc(Number(size));
-      await f.read(frame, 0, frame.length, Number(pos));
-      if (isIdr(frame)) good.push(n);
+    for await (const trak of traks(f)) {
+      const stss = await read(f, trak, "stss");
+      if (!stss) continue; // у звука её нет
+      const [stsz, stsc, stco] = await Promise.all(["stsz", "stsc", "stco"].map((x) => read(f, trak, x)));
+      if (!stsz || !stsc || !stco) return 0; // stco нет у файлов больше 4 ГБ, таких у нас не бывает
+      const marked = new Set(Array.from({ length: stss.get(0) }, (_, i) => stss.get(1 + i)));
+      const good: number[] = [];
+      // stsc: с какого куска файла и по сколько в нём кадров
+      for (let n = 1, chunk = 0, rule = 0; chunk < stco.get(0); chunk++) {
+        signal?.throwIfAborted();
+        if (rule + 1 < stsc.get(0) && stsc.get(1 + (rule + 1) * 3) === chunk + 1) rule++;
+        let at = stco.get(1 + chunk);
+        for (let left = stsc.get(2 + rule * 3); left > 0; left--, n++) {
+          const size = stsz.get(0) || stsz.get(1 + n);
+          if (marked.has(n)) {
+            const frame = Buffer.alloc(size);
+            await f.read(frame, 0, size, at);
+            if (isIdr(frame)) good.push(n);
+          }
+          at += size;
+        }
+      }
+      if (!good.length || good.length === marked.size) return 0;
+      stss.table.writeUInt32BE(good.length, 12);
+      good.forEach((n, i) => stss.table.writeUInt32BE(n, 16 + i * 4));
+      const out = await open(file, "r+");
+      await out.write(stss.table, 0, stss.table.length, stss.at).finally(() => out.close());
+      return marked.size - good.length;
     }
-    if (!good.length || good.length === samples.length) return 0;
-    table.writeUInt32BE(good.length, 12);
-    good.forEach((n, i) => table.writeUInt32BE(n, 16 + i * 4));
-    await f.write(table, 0, box.size, box.at);
-    return samples.length - good.length;
+    return 0;
   } finally {
     await f.close();
   }

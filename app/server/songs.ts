@@ -88,11 +88,19 @@ export async function loadSongs(data: string): Promise<Song[]> {
       gain: 1,
     });
   }
-  const todo = songs.map((s) => s.clip).filter((c) => loud[c] == null);
+  // Заменили файл под тем же номером: всё, что о нём помним, узнаём заново. Раньше версию не писали, было просто число:
+  // такому клипу один раз проверяем перемотку, это доли секунды, а громкость не меряем, это минуты
+  const fixed = (await readJson<Record<string, number | { n: number; v: string }>>(`${data}/keyframes.json`)) ?? {};
+  const path = (clip: string) => `${data}/clips/${clip}.mp4`;
+  const known = (clip: string) => {
+    const was = fixed[clip];
+    return typeof was === "object" ? was.v === version(path(clip)) : null;
+  };
+  const todo = songs.map((s) => s.clip).filter((c) => loud[c] == null || known(c) === false);
   if (todo.length) {
     console.log(`Меряю громкость новых клипов: ${todo.length}`);
     const worker = async () => {
-      for (let c = todo.pop(); c; c = todo.pop()) loud[c] = await loudness(`${data}/clips/${c}.mp4`);
+      for (let c = todo.pop(); c; c = todo.pop()) loud[c] = await loudness(path(c));
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
     writeJson(`${data}/loudness.json`, loud);
@@ -103,32 +111,38 @@ export async function loadSongs(data: string): Promise<Song[]> {
   }
   // К третьей секунде песни кино убирает свой звук. Проверяем только кандидатов на открытие вечера.
   // Замер сорвался: песню оставляем, иначе занятый сервер выбросил бы весь список
-  if (existsSync(`${data}/opener.mp4`))
+  const kino = `${data}/opener.mp4`;
+  if (existsSync(kino)) {
+    await fixKeyframes(kino).catch((e: unknown) => console.log("Перемотку опенинга не починил.", e));
     for (const s of songs)
-      if (FIRST.includes(s.id))
-        s.quietStart = ((await loudness(`${data}/clips/${s.clip}.mp4`, undefined, 3)) ?? 0) < -50;
-  // Новые клипы: чиним перемотку и узнаём, не картинка ли это
+      if (FIRST.includes(s.id)) s.quietStart = ((await loudness(path(s.clip), undefined, 3)) ?? 0) < -50;
+  }
+  // Новые и заменённые клипы: чиним перемотку и узнаём, не картинка ли это. ffmpeg и при -c copy возвращает ложные опорные кадры
   const still = (await readJson<Record<string, boolean>>(`${data}/still.json`)) ?? {};
-  const fixed = (await readJson<Record<string, number>>(`${data}/keyframes.json`)) ?? {};
-  const fresh = songs.map((s) => s.clip).filter((c) => still[c] === undefined || fixed[c] === undefined);
+  const fresh = songs.map((s) => s.clip).filter((c) => still[c] === undefined || !known(c));
   const prepare = async () => {
     for (let c = fresh.pop(); c; c = fresh.pop()) {
-      const file = `${data}/clips/${c}.mp4`;
-      still[c] = await isStill(file);
-      fixed[c] ??= await fixKeyframes(file);
+      if (still[c] === undefined || known(c) === false) still[c] = await isStill(path(c));
+      try {
+        const n = await fixKeyframes(path(c));
+        fixed[c] = { n, v: version(path(c)) }; // после починки: она меняет дату файла
+      } catch (e) {
+        // На сервере клипы закрыты от записи. Эфир важнее: клип играет как есть, в следующий раз попробуем снова
+        console.log(`Перемотку не починил: ${c}.`, e instanceof Error ? e.message : e);
+      }
     }
   };
   if (fresh.length) {
-    console.log(`Готовлю новые клипы: ${fresh.length}`);
+    console.log(`Проверяю новые клипы: ${fresh.length}`);
     await Promise.all([prepare(), prepare(), prepare(), prepare()]);
     writeJson(`${data}/still.json`, still);
     writeJson(`${data}/keyframes.json`, fixed);
   }
   for (const s of songs) {
     s.still = still[s.clip];
-    s.v = version(`${data}/clips/${s.clip}.mp4`); // после починки: она меняет файл
+    s.v = version(path(s.clip)); // после починки: она меняет файл
   }
-  const files = [`${data}/opener.mp4`, ...songs.map((s) => `${data}/clips/${s.clip}.mp4`)];
+  const files = [kino, ...songs.map((s) => path(s.clip))];
   void checkRates(files.filter((f) => existsSync(f)));
   return songs;
 }

@@ -1,6 +1,6 @@
 /** Частота звука. Приставка Яндекс ТВ (Android 9) роняет плеер на AAC 48 кГц, поэтому все ролики для показа 44,1 кГц */
 import { open } from "node:fs/promises";
-import { find } from "./keyframes.ts";
+import { find, traks } from "./keyframes.ts";
 
 export const RATE = 44_100;
 
@@ -15,10 +15,7 @@ export const sound = (long: boolean, { codec_name, sample_rate }: Sound = {}) =>
 export async function rateOf(path: string): Promise<number | null> {
   const f = await open(path);
   try {
-    const moov = await find(f, 0, (await f.stat()).size, ["moov"]);
-    if (!moov) return null;
-    const end = moov.at + moov.size;
-    for (let at = moov.at + 8, trak; (trak = await find(f, at, end, ["trak"])); at = trak.at + trak.size) {
+    for await (const trak of traks(f)) {
       const about = await find(f, trak.at + 8, trak.at + trak.size, ["mdia", "minf", "stbl", "stsd"]);
       const entry = Buffer.alloc(36);
       if (about) await f.read(entry, 0, 36, about.at + 16);

@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -15,6 +16,7 @@ import { getEventListeners } from "node:events";
 import { tmpdir } from "node:os";
 import type { Song } from "../shared.ts";
 import { Fail } from "../server/errors.ts";
+import { fixKeyframes } from "../server/keyframes.ts";
 import { borrowFrom, linkId, Links, type Report } from "../server/links.ts";
 import { rateOf } from "../server/rate.ts";
 
@@ -210,7 +212,10 @@ beforeAll(async () => {
   const sample = "ffmpeg -loglevel error -f lavfi -i testsrc=d=2:s=320x180:r=10 -f lavfi -i sine=d=2 -ar 48000".split(
     " ",
   );
-  await Bun.spawn([...sample, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", `${fake}/clip.mp4`]).exited;
+  // Открытые группы кадров, как у площадок: опорными помечены и те кадры, с которых Chrome начать не может
+  const open = ["-x264-params", "open-gop=1:keyint=5:bframes=2:scenecut=0"];
+  await Bun.spawn([...sample, "-pix_fmt", "yuv420p", "-c:v", "libx264", ...open, "-c:a", "aac", `${fake}/clip.mp4`])
+    .exited;
   // Ролик ждёт файла go-…, а сам пишет свой номер процесса в pid-…
   writeFileSync(
     `${fake}/bin/uvx`,
@@ -268,6 +273,10 @@ test.concurrent("через домашний компьютер название
   expect(file).toBeTruthy();
   // Площадка отдала 48 кГц, а приставка Яндекс ТВ играет только 44,1
   expect([await rateOf(`${fake}/clip.mp4`), await rateOf(file!)]).toEqual([48_000, 44_100]);
+  // Ложные опорные кадры убраны после последней пересборки, и в готовом файле их нет
+  expect(await fixKeyframes(file!)).toBe(0);
+  copyFileSync(`${fake}/clip.mp4`, `${data}/raw.mp4`);
+  expect(await fixKeyframes(`${data}/raw.mp4`)).toBeGreaterThan(0);
 }, 20_000);
 test.concurrent("длинный через домашний компьютер: отмена доходит и туда", async () => {
   const { steps, got, stop } = throughHome(FILM);

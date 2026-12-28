@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
+import { fixKeyframes } from "../../app/server/keyframes.ts";
 import { run } from "../../app/server/spawn.ts";
 import { LOOKS, type Looks, tint } from "../../app/server/tint.ts";
 
@@ -109,6 +110,7 @@ async function work() {
         );
         renameSync(part, out);
       }
+      await fixKeyframes(out); // ffmpeg и при -c copy возвращает ложные опорные кадры, а essence их не видит
       const [was, now] = await Promise.all([essence(file), essence(out)]);
       if (was !== now || tint(await looks(out)).length) throw new Error(`не совпало\n${was}\n${now}`);
       if (replace) {

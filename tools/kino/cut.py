@@ -121,6 +121,7 @@ def level(file, target):
         sound = f"volume={off:.2f}dB,alimiter=limit=0.84:level=false:attack=2:release=60"
         run("ffmpeg", "-y", "-i", target, "-c:v", "copy", "-af", sound, "-c:a", "aac", "-b:a", "128k", "-ar", RATE, *SCALE, "-movflags", "+faststart", fixed)
         fixed.replace(target)
+    run("bun", ROOT / "tools/playlist/keyframes.ts", target)
 
 
 def take(films):
