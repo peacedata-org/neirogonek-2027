@@ -67,12 +67,19 @@ const plays = (page: Page) => async () =>
     return !v.paused && !v.muted && v.currentTime > 0.3 && !document.getElementById("warn")!.innerText;
   });
 
-async function starts(what: string, slow: Slow, press: (page: Page) => Promise<void>) {
+/** after: что делают с кнопкой, когда ответ уже пришёл */
+async function starts(
+  what: string,
+  slow: Slow,
+  press: (page: Page) => Promise<void>,
+  after?: (page: Page) => Promise<void>,
+) {
   const x = await visit(slow);
   await press(x.page);
   await x.page.waitForTimeout(300);
   check(`${what}: сервер ещё ничего не слышал`, !x.oks.length && !x.view()?.on, x.oks);
   x.free();
+  await after?.(x.page);
   check(`${what}: вечер начался`, await soon(() => !!x.view()?.on), x.view()?.on);
   check(`${what}: песня идёт со звуком`, await soon(plays(x.page)), await x.page.locator("#warn").innerText());
   check(`${what}: один раз, не на паузе`, x.oks.length === 1 && !x.view()!.paused, [x.oks, x.view()!.paused]);
@@ -108,6 +115,20 @@ async function running() {
   await first.c.close();
 }
 const enter = (page: Page) => page.keyboard.press("Enter");
+/** Держат ОК: телевизор шлёт одно нажатие за другим */
+const hold = async (page: Page) => {
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(50);
+  }
+};
+const letGo = async (page: Page) => (await hold(page), page.keyboard.up("Enter"));
+/** Набирали код, передумали и закрыли: ОК внутри доски был не про вечер */
+const pad = async (page: Page) => {
+  await page.locator("#enter").click();
+  await enter(page);
+  await page.keyboard.press("Escape");
+};
 const twice = async (page: Page) => {
   await enter(page);
   await page.mouse.click(300, 300);
@@ -119,7 +140,7 @@ try {
     rests("стрелка", "answer", (p) => p.keyboard.press("ArrowRight")),
     // Звук к этому времени TV Bro уже не пустит
     rests("нажали слишком давно", "code", async (p) => (await enter(p), p.waitForTimeout(4200))),
-    rests("набор кода", "answer", (p) => p.locator("#enter").click()),
+    rests("набор кода", "answer", pad),
     running(),
   ]);
   await Promise.all([
@@ -129,6 +150,8 @@ try {
     starts("щелчок TV Bro до кода", "code", (p) => p.mouse.click(960, 160)),
     starts("щелчок TV Bro до ответа", "answer", (p) => p.mouse.click(960, 160)),
     starts("три нажатия подряд", "answer", twice),
+    starts("держат ОК, ждём ответа", "answer", hold, letGo),
+    starts("держат ОК, ждём кода", "code", hold, letGo),
   ]);
 } finally {
   await chrome.close();

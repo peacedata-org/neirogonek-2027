@@ -154,7 +154,9 @@ function openPad(on: boolean) {
   typed = refusal = "";
   padAt = 0;
   $("pad").classList.toggle("on", on);
-  if (on) drawTyped();
+  if (!on) return;
+  drawTyped();
+  eager(); // дальше ОК это цифра, а не «начать вечер»
 }
 let idlePad: ReturnType<typeof setTimeout> | undefined;
 /** Открыли случайно и забыли: посреди эфира доска прячется сама, с телефона её не закрыть */
@@ -2122,6 +2124,7 @@ onkeydown = (e) => {
   moment.poke();
   eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.repeat && e.key === "Enter") return e.preventDefault(); // ОК держат: это одно нажатие, а не вечер и сразу пауза
   if (padOpen()) {
     e.preventDefault();
     return padKey(e.key);
