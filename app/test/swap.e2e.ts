@@ -485,6 +485,10 @@ async function telly() {
   check("все источники звука открыты", !(shut as string[]).length, shut);
   check("страницу ни разу не перезагружали", x.loads() === 1);
   check("хозяину писать не о чем", !x.fails.length, x.fails);
+  // Ссылки стартового экрана уводят со всей страницы: внутри рамки открылся бы ещё один экран
+  await air(`d.querySelector('#ways a[href="/pc"]').click()`);
+  const left = async () => x.page.url().endsWith("/pc") && !(await x.page.locator("iframe").count());
+  check("«Для компа» открывается во всём окне", await until(left, 5000), x.page.url());
   phone.end();
   await browser.close();
   await s.stop();
