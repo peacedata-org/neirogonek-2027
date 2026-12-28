@@ -70,6 +70,8 @@ export function program(doc, id) {
     if (id === "G1") {
       game.className = "rules";
       layer("Название игры", "#game header b", "Вопросы от своих");
+      // Ток-шоу собирается в talk.js после того, как на телефоне появился #wall.
+      if (doc.documentElement.dataset.shot === "G1") return layers;
       node("#intro").innerHTML = table();
       layer("Блюда и телевизор", "#intro > svg");
       layer("Команда слева", "#intro p");
@@ -335,9 +337,7 @@ const stories = {
 // Статичные фрагменты из web/intro.ts и web/rubrics.ts для «Вопросов от своих» и первой рубрики битвы.
 const EMBLEM =
   '<path d="M42 14h96l22 22v94H42z" fill="#fff3d9"/><path d="M138 14v22h22z" fill="#d9b98a"/><path d="M58 50h84M58 66h84M58 82h50" stroke="#a9b6cc" stroke-width="6" stroke-linecap="round"/><g transform="rotate(-14 128 100)" fill="none" stroke="#e52320" stroke-width="5"><circle cx="128" cy="100" r="27"/><path d="M116 108a6 6 0 1 1-1-8M115 104V88l22-5v17M137 100a6 6 0 1 1-1-6" stroke-width="4"/></g>';
-function table() {
-  const OWN =
-    '<path fill="#0b3f98" d="M0 0h200v140H0z"/><path d="M36 20h76q12 0 12 12v34q0 12-12 12H72L52 94V78H36q-12 0-12-12V32q0-12 12-12z" fill="#fff3d9"/><path d="M118 36h46q12 0 12 12v28q0 12-12 12v14l-16-14h-30q-12 0-12-12V48q0-12 12-12z" fill="#ffcf4a"/><text x="74" y="66" text-anchor="middle" font-size="48" font-weight="800" fill="#e52320">?</text><text x="141" y="77" text-anchor="middle" font-size="40" font-weight="800" fill="#0a2a63">!</text>';
+export function dishes() {
   const bit = (x, y, turn, color) =>
     `<rect x="-6.500" y="-6.500" width="13" height="13" rx="2.500" transform="translate(${x} ${y}) rotate(${turn})" fill="${color}"/>`;
   // Блюда команд, те же, что в мультике про битву. Середина и низ блюда в нуле
@@ -353,6 +353,13 @@ function table() {
     "",
   )}<g fill="#6fbf4a"><circle cx="-34" cy="-68" r="6"/><circle cx="-8" cy="-78" r="6"/><circle cx="-10" cy="-52" r="6"/><circle cx="15" cy="-52" r="6"/><circle cx="36" cy="-73" r="6"/><circle cx="-55" cy="-49" r="5"/></g><path d="M-70-46H70q0 46-44 46h-52q-44 0-44-46z" fill="#dff1ff"/><path d="M-70-46H70q0 7-1.500 13h-137q-1.500-6-1.500-13z" fill="#7ec8ff"/>`;
   const FUR = `<path d="M-52-32q-26 0-42 13 14 14 42 11zM52-26l16 1 24-15q-8 17 0 32l-24-9-16 1z" fill="#8fb8e6"/><circle cx="-73" cy="-21" r="4" fill="#0a2a63"/><path d="M-64-12q0-10 3-19H61q3 9 3 19z" fill="#ffe08a"/><path d="M-63-21q1-6 3.500-12h119q2.500 6 3.500 12z" fill="#ff9d5c"/><path d="M-61-30q10-50 61-50t61 50z" fill="#b8265e"/><path d="M-46-44q7.700-9 15.400 0t15.400 0 15.400 0 15.400 0 15.400 0 15.400 0M-31-61q7.700-9 15.400 0t15.400 0 15.400 0 15.400 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M-90-13H90q-9 13-32 13H-58q-23 0-32-13z" fill="#dff1ff"/>`;
+  return { SALAD, FUR };
+}
+
+function table() {
+  const OWN =
+    '<path fill="#0b3f98" d="M0 0h200v140H0z"/><path d="M36 20h76q12 0 12 12v34q0 12-12 12H72L52 94V78H36q-12 0-12-12V32q0-12 12-12z" fill="#fff3d9"/><path d="M118 36h46q12 0 12 12v28q0 12-12 12v14l-16-14h-30q-12 0-12-12V48q0-12 12-12z" fill="#ffcf4a"/><text x="74" y="66" text-anchor="middle" font-size="48" font-weight="800" fill="#e52320">?</text><text x="141" y="77" text-anchor="middle" font-size="40" font-weight="800" fill="#0a2a63">!</text>';
+  const { SALAD, FUR } = dishes();
   return `<svg viewBox="0 0 625 145" aria-hidden="true"><path d="M250 108l-13 14M340 108l13 14" stroke="#8a4b22" stroke-width="9" stroke-linecap="round"/><path fill="#fff3d9" d="M0 122h625v23H0z"/><path d="M0 122h625v14q-31.250 18-62.500 0${"t-62.500 0".repeat(9)}z" fill="#d8283c"/><rect x="201" y="0" width="188" height="112" rx="13" fill="#8a4b22"/><svg x="211" y="10" width="168" height="92" viewBox="10 0 180 98.500" preserveAspectRatio="xMidYMin slice">${OWN}</svg><g transform="translate(103 130) scale(1.100)">${SALAD}</g><g transform="translate(496 130) scale(.96)">${FUR}</g></svg><p>Кто слева, тот<b>Оливье</b></p><p>Кто справа, тот<b>Шуба</b></p>`;
 }
 

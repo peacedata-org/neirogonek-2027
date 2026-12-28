@@ -1,0 +1,254 @@
+/* Пара гостей ток-шоу. Внутренние размеры идут от ширины декорации. */
+html[data-shot="G1"] #tv #game.rules {
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+html[data-shot="G1"] #game.rules #intro {
+  margin: 0;
+  order: -1;
+  height: 32rem;
+  flex: none;
+}
+.debate {
+  font-size: 1rem;
+  display: block;
+  position: relative;
+  width: 62.5em;
+  height: 32em;
+  text-align: center;
+}
+.debate > * {
+  position: absolute;
+}
+.debate > svg:first-child,
+.debate .mics {
+  display: block;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.debate-mark {
+  left: 12.25em;
+  top: 1.55em;
+  width: 38em;
+  transform: rotate(-4deg) skewX(-7deg);
+  color: var(--paper);
+  text-transform: uppercase;
+  font: 400 1em/1 var(--display);
+  letter-spacing: -0.13em;
+}
+.debate-mark span,
+.debate-mark em {
+  color: inherit;
+  display: block;
+  width: max-content;
+  margin: auto;
+  position: relative;
+}
+.debate-mark span {
+  font-size: 3.18em;
+  background: #ed2458;
+  padding: 0.1em 0.45em 0.2em;
+  transform: rotate(-3deg) translateX(-1em);
+  z-index: 1;
+  box-shadow: -0.12em 0.12em var(--ink);
+}
+.debate-mark em {
+  font: inherit;
+  font-size: 5.15em;
+  color: var(--lime);
+  background: var(--ink);
+  margin-top: -0.04em;
+  padding: 0.01em 0.24em 0.2em;
+  box-shadow: 0.12em 0.11em #ff4488;
+}
+.debate .olives {
+  width: 18.9em;
+  height: 12.68em;
+  left: 3.45em;
+  top: 10.58em;
+  transform: rotate(4deg);
+}
+.debate .herring {
+  width: 24em;
+  height: 10.91em;
+  right: 1.25em;
+  top: 12em;
+  transform: rotate(-4deg);
+}
+.debate .guest-tag {
+  bottom: 1.15em;
+  width: 28.2em;
+  line-height: 1;
+  background: var(--aqua);
+  color: var(--ink);
+  text-transform: uppercase;
+  transform: rotate(-1.6deg);
+  box-shadow: 0.35em 0.38em var(--ink);
+}
+.guest-tag.left {
+  left: 2.1em;
+}
+.guest-tag.right {
+  right: 2.1em;
+  background: var(--pink);
+  transform: rotate(1.6deg);
+}
+.guest-tag span {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  font: 900 2.12em/1.1 var(--type);
+  padding: 0.12em 0.55em;
+  background: var(--ink);
+  color: var(--paper);
+}
+.guest-tag.right span {
+  left: auto;
+  right: 0;
+}
+.guest-tag em {
+  font: 400 4.42em/1.25 var(--display);
+  letter-spacing: -0.05em;
+}
+.guest-tag.left span::before,
+.guest-tag.right span::after {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.68em;
+  background: var(--aqua);
+  margin-right: 0.3em;
+  clip-path: polygon(0 50%, 45% 0, 45% 32%, 100% 32%, 100% 68%, 45% 68%, 45% 100%);
+}
+.guest-tag.right span::after {
+  margin: 0 0 0 0.3em;
+  transform: rotate(180deg);
+  background: var(--pink);
+}
+
+html[data-shot="G1"] #tv #game.rules header {
+  margin: 0;
+  padding: 1.65rem 0 0.45rem 2.3rem;
+  justify-content: flex-start;
+}
+html[data-shot="G1"] #tv #game.rules header b {
+  font: 400 3.6rem/1.18 var(--display);
+  text-transform: none;
+  letter-spacing: -0.03em;
+  padding: 0;
+  background: none;
+  clip-path: none;
+  transform: none;
+}
+html[data-shot="G1"] #tv #game.rules #ask,
+html[data-shot="G1"] #tv #game.rules #ans {
+  font: 600 2.45rem/1.2 var(--type);
+  text-align: left;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0.38rem 0 0 2.3rem;
+}
+html[data-shot="G1"] #tv #game.rules #ans {
+  font-weight: 800;
+  font-size: 2.36rem;
+}
+.first-point {
+  position: absolute;
+  right: 1.3rem;
+  top: 33.1rem;
+  width: 12.4rem;
+  height: 11.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(9deg);
+  background: var(--lime);
+  font: 400 5.3rem/1 var(--display);
+  letter-spacing: -0.08em;
+  padding: 0 0.7rem 0.4rem 0;
+  clip-path: polygon(
+    47% 0,
+    58% 16%,
+    78% 3%,
+    78% 24%,
+    100% 21%,
+    87% 43%,
+    100% 56%,
+    84% 65%,
+    91% 87%,
+    69% 81%,
+    56% 100%,
+    45% 84%,
+    20% 98%,
+    22% 78%,
+    1% 79%,
+    13% 59%,
+    0 46%,
+    17% 36%,
+    8% 12%,
+    34% 20%
+  );
+}
+html[data-shot="G1"] #game.rules #note {
+  display: none;
+}
+html[data-shot="G1"] #tv #game.rules footer {
+  background: var(--ink);
+  color: var(--paper);
+  margin: auto 0 0;
+  padding: 1.05rem 0;
+  text-align: center;
+  font: 650 2.02rem/1.25 var(--type);
+}
+html[data-shot="G1"] #tv #game.rules footer::before {
+  background: var(--lime);
+}
+.solo #tv #game.rules .first-point {
+  top: 35.4rem;
+}
+html[data-shot="G1"] .solo #tv #game.rules header {
+  padding-top: 3.85rem;
+}
+html[data-shot="G1"] #wall.on .debate {
+  font-size: 1.135rem;
+  margin-top: 1.9rem;
+}
+html[data-shot="G1"] #wall.on {
+  background: #24165b;
+}
+/* Оставляем нижнюю часть монитора для гостей и ведущего на переднем плане. */
+#wall .debate-mark {
+  transform: rotate(-4deg) skewX(-7deg) scale(0.86);
+  top: 1em;
+}
+#wall .debate .olives {
+  width: 15.5em;
+  height: 10.4em;
+  left: 5.7em;
+  top: 8.5em;
+}
+#wall .debate .herring {
+  width: 19em;
+  height: 8.64em;
+  right: 4em;
+  top: 10.2em;
+}
+#wall .mics {
+  top: -4.7em;
+}
+#wall .guest-tag {
+  bottom: 7.8em;
+  width: 26.6em;
+}
+#wall .guest-tag.left {
+  left: 4em;
+}
+#wall .guest-tag.right {
+  right: 4em;
+}
+#wall .guest-tag em {
+  font-size: 4em;
+}

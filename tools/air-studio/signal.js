@@ -4,6 +4,7 @@ import { bauble } from "./bauble.js";
 export async function skin(doc, shot) {
   doc.documentElement.dataset.shot = shot;
   const sheets = ["signal", "broadcast", "station", "shows"];
+  if (shot === "G1") sheets.push("talk");
   if (shot.startsWith("R")) sheets.push("series");
   await Promise.all(
     sheets.map(

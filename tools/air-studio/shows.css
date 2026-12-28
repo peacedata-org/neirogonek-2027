@@ -71,28 +71,7 @@ html[data-shot^="G"] #game footer:not(:empty)::before,
   clip-path: polygon(0 0, 50% 50%, 50% 0, 100% 50%, 50% 100%, 50% 50%, 0 100%);
 }
 
-/* Вступление и игра. У названия рубрики и финала один оттиск звезды. */
-html[data-shot^="G"] #game.rules {
-  background: linear-gradient(var(--ink) 20.4rem, var(--paper) 20.4rem);
-  color: var(--ink);
-}
-html[data-shot^="G"] #game.rules header b {
-  font: 400 3.6rem/1.26 var(--display);
-  letter-spacing: -0.03em;
-  text-transform: none;
-}
-html[data-shot^="G"] #game.rules header {
-  padding: 1.2rem 0 1rem;
-}
-html[data-shot^="G"] #intro b {
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: 3.3rem;
-}
-html[data-shot^="G"] #tv #game.rules #ans {
-  color: inherit;
-  font-weight: 550;
-}
+/* У названия рубрики и финала один оттиск звезды. */
 html[data-shot^="G"] #game.title,
 html[data-shot^="G"] #game.end {
   --raster: radial-gradient(circle, #4a2bb5 0.18rem, transparent 0.2rem);
