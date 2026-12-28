@@ -78,6 +78,7 @@ export class Pulse {
 
   open(store: Store) {
     this.store = store;
+    this.named = null;
     this.saved = this.clock();
   }
 
@@ -114,6 +115,23 @@ export class Pulse {
     if (!Number.isFinite(value)) return;
     this.now.set(name, value);
     this.spread(name, { sum: value, n: 1, max: value }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]);
+  });
+  private named: Map<string, { version: string; since: number }> | null = null;
+  /** Какая выкладка принесла страницу с этой меткой (mark.ts) и когда. Меняем сервер, а страница бывает та же */
+  pages() {
+    return (this.named ??= new Map(
+      this.read(SPAN.day, 0, "page:").map((r) => {
+        const [mark, version] = r.name.slice(5).split("|") as [string, string];
+        return [mark, { version, since: r.max }];
+      }),
+    ));
+  }
+  /** Сервер запущен и отдаёт эту страницу */
+  page = guard((mark: string, version: string) => {
+    if (!mark || this.pages().has(mark)) return;
+    const at = this.clock();
+    this.spread(`page:${mark}|${version}`, { sum: at, n: 1, max: at }, at, [SPAN.day]);
+    this.pages().set(mark, { version, since: at });
   });
   /** Чужая служба ответила или нет, и за сколько */
   service = guard((name: string, ok: boolean, ms?: number) => {

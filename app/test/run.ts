@@ -119,12 +119,13 @@ const SPLIT = /^(admin|opener|swap)$/;
 const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
   [
-    /^(server\/(admin|period|span|card|guests|viewers|studio|forecast|online|watch|readers|geo|stalls)|web\/(admin|admin-music|ask|card|chart|graph|guests|viewers|studio|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
+    /^(server\/(admin|period|span|card|gaps|guests|viewers|studio|forecast|online|watch|readers|geo|stalls)|web\/(admin|admin-music|ask|card|chart|graph|gaps|guests|viewers|studio|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
     ["admin"],
   ],
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^web\/early\.ts$/, ["early"]],
+  [/^web\/gap\.ts$|^server\/gaps\.ts$/, ["gap", "swap"]],
   [/^server\/art\.ts$/, ["art"]],
   [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],

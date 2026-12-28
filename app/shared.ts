@@ -252,7 +252,8 @@ export function gameTurn(
 
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  stuck: клип должен идти, а стоит, ждёт данных из сети. Пошёл: сразу шлём без него.
- *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
+ *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне.
+ *  gap: пауза перед одной из прошлых песен или этой, по одной в отчёте. Страница, открытая до обновления, её не шлёт */
 export type Report = {
   n: number;
   pos?: number;
@@ -262,7 +263,12 @@ export type Report = {
   alone?: boolean;
   near?: boolean;
   stuck?: boolean;
+  gap?: Gap;
 };
+/** Пауза между клипами, секунды. all: вся, от конца прежнего или нажатия «дальше» до первого движения нового. wait: из неё
+ *  ждали сам клип, хотя ему уже пора было идти. kept: он заранее лежал в запасе. first: первый клип на этой странице,
+ *  прежнего не было, all и wait тогда одно и то же. swap: посреди паузы сменилась страница. lost: клип так и не пошёл */
+export type Gap = { all: number; wait: number; kept: boolean; first?: boolean; swap?: boolean; lost?: boolean };
 export type ToServer =
   /** id: номер нажатия, сервер ответит «did» с ним же */
   | { do: Command; id?: number }
@@ -404,6 +410,8 @@ export type AdminData = {
     /** Каким кончится идущий столбик и какими будут следующие до шести утра: гости, смотрели. Деление мельче часа: пусто */
     bars: [number, number][];
   } | null;
+  /** Карточка «Пауза между клипами» за тот же срок */
+  gaps: GapCard;
   /** Карточки «Зрители» и «Студия» за тот же срок */
   ways: WayCard;
   studio: StudioCard;
@@ -495,6 +503,31 @@ export type AdminData = {
 export type Sliced = Pick<AdminData, "view" | "step" | "starts" | "steps">;
 /** Карточка «Гости» */
 export type GuestCard = Sliced & Pick<AdminData, "before" | "people" | "guests" | "watched" | "rough" | "forecast">;
+/** Обычная пауза и та, дольше которой только каждая десятая, секунды. null: пауз не было */
+type Usual = readonly [usual: number | null, worst: number | null];
+export type GapLine = {
+  /** Сколько раз сменилась песня. Из них: клип лежал в запасе, посреди паузы сменилась страница, клип так и не пошёл */
+  n: number;
+  kept: number;
+  swap: number;
+  lost: number;
+  /** Вся пауза и сколько из неё ждали сам клип, см. Gap */
+  all: Usual;
+  wait: Usual;
+  longest: number;
+  /** Сколько раз ждали первый клип на странице и как долго */
+  first: number;
+  start: Usual;
+};
+/** Карточка «Пауза между клипами» */
+export type GapCard = Sliced &
+  GapLine & {
+    /** Обычная пауза и худшая десятая часть, по столбикам */
+    usual: Lines;
+    worst: Lines;
+    /** То же по версиям страницы, свежие сверху. version: какая выкладка её принесла, since: когда. Не знаем: пусто и 0 */
+    pages: (GapLine & { version: string; since: number })[];
+  };
 /** Карточка «Зрители» */
 export type WayCard = Sliced & {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут, вернулись: из включивших те, кто включал и в другие сутки */

@@ -14,6 +14,7 @@ import { drawLinks } from "./links.ts";
 import { Graph, type Plot, type Row } from "./graph.ts";
 import { freshen } from "./online.ts";
 import { QUICK } from "./tour.ts";
+import "./gaps.ts";
 import "./guests.ts";
 import "./viewers.ts";
 import "./studio.ts";

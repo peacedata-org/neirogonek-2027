@@ -2,6 +2,7 @@
 import { DAY } from "../day.ts";
 import type { AdminData, Lines, Named, SongDay } from "../shared.ts";
 import { HOSTS } from "./geo.ts";
+import { gaps } from "./gaps.ts";
 import { guests } from "./guests.ts";
 import { KEEP, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { View } from "./span.ts";
@@ -104,6 +105,7 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
   return {
     ...card,
     view: { ...card.view, empty: past && !daily.length },
+    gaps: gaps(pulse, asked, now),
     ways: viewers(pulse, asked, now),
     studio: studio(pulse, asked, now),
     refusedDemo: total("full:demo"),
