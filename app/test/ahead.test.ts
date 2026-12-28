@@ -300,6 +300,22 @@ test("связь оборвалась посреди клипа: это не с�
   await evening(7);
   expect(page.ready("b")).toBeDefined();
 });
+test("песню берёт из сети сам плеер: её же закачку в запас бросаем сразу, чужую не трогаем", async () => {
+  const cuts: string[] = [];
+  answer = (url, _any, cut) => {
+    cut.catch(() => cuts.push(url));
+    return new Promise(() => {});
+  };
+  page.stock(["x"], [song("a")], true);
+  await pass();
+  page.yieldTo("b");
+  await pass();
+  expect(cuts).toEqual([]);
+  page.yieldTo("a");
+  await pass();
+  expect(cuts).toEqual(["/clip/a"]);
+});
+
 test("место на диске: браузер сказал, не умеет, отказал или молчит", async () => {
   const said = [];
   for (const estimate of [

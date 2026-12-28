@@ -143,6 +143,11 @@ export async function lyrics(song: Song, signal?: AbortSignal): Promise<Line[]> 
   return words && words.status !== "none" ? words.lines || [] : [];
 }
 
+/** Этот клип сейчас возьмёт из сети сам плеер. Пока его же качает запас, Chrome держит плеер у кэша: пусть сначала бросит */
+export function yieldTo(clip: string) {
+  if (busy && busy.clip === clip) busy.stop.abort();
+}
+
 /** Запись не открылась: забываем, следующая попытка пойдёт из сети. */
 export function forget(clip: string) {
   const x = kept.get(clip);
