@@ -2,6 +2,7 @@
  *  Запуск: bun run test stall.
  *  WEBKIT: путь к WebKit, тогда телефон проверяем в нём */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { type Browser, chromium, type Page, webkit } from "playwright-core";
 import type { FromServer, State, View } from "../shared.ts";
@@ -33,10 +34,25 @@ const env = {
 };
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 
+/** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
+ *  поэтому страница узнаёт об этом только в конце */
+const TORN = 3_000_000;
+const caddy = createServer(async (req, res) => {
+  const [, id, torn] = req.url!.split("/");
+  const file = Bun.file(`${REAL}/clips/${id}.mp4`);
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+  const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
+  const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
+  res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
+  const body = Buffer.from(await file.slice(from, torn ? Math.min(to + 1, from + TORN) : to + 1).arrayBuffer());
+  if (!torn || to + 1 - from <= TORN) res.end(body);
+  else res.write(body, () => setTimeout(() => res.destroy(), 100));
+}).listen(PORT + 1, "127.0.0.1");
+
 type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
- *  only: идёт только первый, в запас ничего не скачать */
-type Net = "good" | "lost" | "junk" | "first" | "only";
+ *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ */
+type Net = "good" | "lost" | "junk" | "first" | "only" | "torn";
 /** full: клип приезжает целиком, а сложить его в запас браузеру негде, и blob() срывается */
 async function visit(browser: Browser, path: string, userAgent: string, start: Net, phone = false, full = false) {
   const more = phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } : {};
@@ -71,6 +87,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
         headers: { "Content-Range": "bytes 0-8/9" },
         body: "not video",
       });
+    if ((it.net === "torn" || full) && r.request().resourceType() === "fetch")
+      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/${id}${it.net === "torn" ? "/torn" : ""}` });
     return r.continue();
   });
   const page = await c.newPage();
@@ -227,29 +245,53 @@ async function switched() {
 async function crammed() {
   const x = await visit(chrome, "/tv", TV, "good", false, true);
   const whole: string[] = [];
+  const pieces: string[] = [];
   x.page.on("request", (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.url())?.[1];
-    if (id && r.resourceType() === "fetch" && !r.headers().range) whole.push(id);
+    const { range } = r.headers();
+    if (!id || r.resourceType() !== "fetch" || range === "bytes=0-1") return;
+    if (range) pieces.push(`${id} ${range}`);
+    else whole.push(id);
   });
   await x.page.keyboard.press("Enter");
   check("запас срывается, а эфир идёт", await soon(x.plays, 25_000));
   check("клип в запас пробуем", await soon(() => whole.length > 0, 15_000));
-  await Bun.sleep(17_000); // без растущей паузы вышло бы четыре раза
-  check("раз за разом клип не качаем", whole.length === 2 && whole[0] === whole[1], whole);
+  await Bun.sleep(23_000);
+  check("второй раз целиком его не качаем", whole.length === 1, whole);
+  const same = pieces.every((p) => p === `${whole[0]} bytes=0-999999`);
+  // Без растущей паузы вышло бы четыре
+  check("и один и тот же кусок по кругу тоже", pieces.length === 3 && same, pieces);
   x.it.net = "junk";
   await cut(x.page);
   await soon(() => x.it.fails.length > 0);
   const said = x.it.fails[0]?.fail ?? "";
   check(
     "в причине видно, что с запасом",
-    /, server 206, stock 0 clips, 0 MB, slipped 2, disk \d+ of [1-9]\d* MB, first /.test(said),
+    /, server 206, stock 0 clips, 0 MB, slipped 4, disk \d+ of [1-9]\d* MB, first /.test(said),
     said,
   );
   await x.c.close();
 }
 
+/** Связь рвётся посреди каждой закачки. Раньше запас каждый раз начинали с нуля, и к обрыву он оставался пустым */
+async function shaky() {
+  const x = await visit(chrome, "/tv", TV, "torn");
+  await x.page.keyboard.press("Enter");
+  check("связь рвётся: эфир пошёл", await soon(x.plays, 25_000));
+  check("следующую песню берём в запас", await soon(() => x.it.asked.length > 1, 15_000), x.it.asked);
+  await Bun.sleep(14_000); // прежние паузы: второй раз взяли бы целиком и снова потеряли
+  x.it.net = "lost";
+  const src = () => x.page.evaluate(() => document.querySelector("video")!.src);
+  const [n, was] = [x.show().n, await src()];
+  await x.page.keyboard.press("n");
+  const next = await soon(async () => (await src()) !== was && (await x.plays()));
+  check("связи нет, а следующая песня идёт", next && x.show().n === n + 1, [n, x.show().n]);
+  check("она из запаса", (await src()).startsWith("blob:"), await src());
+  await x.c.close();
+}
+
 try {
-  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed()]);
+  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed(), shaky()]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];
@@ -274,6 +316,7 @@ try {
 } finally {
   await Promise.all([chrome.close(), safari?.close()]);
   server.kill();
+  caddy.close();
   rmSync(data, { recursive: true });
 }
 process.exit(failed ? 1 : 0);
