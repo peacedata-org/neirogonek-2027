@@ -170,6 +170,8 @@ export type View = State & {
   orders?: string[];
   tuning?: Tuning;
   parts?: Partial<Record<PartName, unknown>>;
+  /** Приходит только экранам: зеркало, с которого можно взять эти клипы вместо главного сервера */
+  mirror?: { host: string; clips: string[] };
   /** Адрес в домашней сети, если телевизор открыл localhost */
   home?: string;
   /** Шесть цифр и пароль из четырёх, чтобы продолжить этот вечер на другом экране. Видны на пультах и на экране рядом с QR-кодом */
@@ -304,6 +306,16 @@ export type AdminData = {
     };
   };
   limit: number;
+  /** Зеркала клипов. on: отдают, wait: здоровы, но гостей меньше from, bad: не отвечают, off: выключены.
+   *  clips: сколько песен из songs на нём лежит, rate: байт в секунду */
+  mirrors: {
+    name: string;
+    state: "on" | "wait" | "bad" | "off";
+    clips: number;
+    songs: number;
+    rate: number;
+    from: number;
+  }[];
   /** За какой срок всё, что ниже. То, что творится прямо сейчас, от него не зависит */
   view: {
     /** «day» это сегодня, «week», «month» или прошлые сутки датой: «2026-12-24» */

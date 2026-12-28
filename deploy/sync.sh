@@ -4,6 +4,7 @@
 #   домой:     комнаты, память и настройки сервера, копией с датой в data/server
 #   на сервер: песни эфира со словами и обложками, озвученные реплики
 #   туда и туда: код из origin/main, если он изменился
+#   на зеркала: только клипы, если зеркала есть (deploy/mirror.sh)
 # ./deploy/sync.sh        всё
 # ./deploy/sync.sh copy   только копия домой: эфир нигде не прерывается
 set -eu
@@ -89,9 +90,13 @@ docker compose -f deploy/home.yaml up -d --no-build app 2>&1 | tail -1
 sh -c "$(fresh neirogonek-home-app-1 "$near")" || true
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --noproxy '*' -o /dev/null http://127.0.0.1:2028/tv && echo "   http://localhost:2028/tv"
 
-# В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
-echo "5. Реплики Аркадия"
 flock -u 9
+echo "5. Песни на зеркала"
+# Зеркал обычно нет. Не доехало: гости берут эти песни с главного сервера, а выкладка идёт дальше
+timeout 1800 deploy/mirror.sh sync || echo "   Не вышло, довезти: deploy/mirror.sh sync"
+
+# В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
+echo "6. Реплики Аркадия"
 exec 8>"$near/server/.voice.lock"
 flock -n 8 || { echo "   Уже озвучиваются, новые допишем в следующий раз"; exit $bad; }
 docker compose -f deploy/home.yaml up -d voice stt 2>&1 | grep -iE "error|recreated" || true
@@ -104,6 +109,6 @@ fi
 # Старые записи убираем, только когда готовы все новые
 [ ! -d "$near/phrases" ] || rsync -a ${whole:-} "$near/phrases/" "$far/phrases/"
 
-echo "6. Сверка копий"
+echo "7. Сверка копий"
 deploy/check.py "$near" || echo "   Есть файлы без целой копии, смотри выше"
 exit $bad

@@ -1,0 +1,90 @@
+# Зеркало: отдаёт клипы и больше ничего. Ставит его deploy/mirror.sh, адрес машины и её запасное имя приходят из /etc/mirror/env.
+# Правила для клипа те же, что на главном сервере, см. deploy/caddy/Caddyfile
+{
+	# Журнала запросов нет. Из ошибок убираем то, по чему узнали бы гостя
+	log {
+		level ERROR
+		format filter {
+			request delete
+			remote delete
+			remote_ip delete
+		}
+	}
+	# Браузер, который идёт по голому адресу, имени машины не называет
+	default_sni {$MIRROR_IP}
+	import /etc/mirror/extra*
+}
+
+(clips) {
+	header {
+		# Запас страница качает через fetch, без этого браузер ей файл не отдаст
+		Access-Control-Allow-Origin *
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Старый Chrome спрашивает разрешение на Range отдельным запросом
+	@ask method OPTIONS
+	handle @ask {
+		header Access-Control-Allow-Headers Range
+		header Access-Control-Max-Age 86400
+		respond 204
+	}
+	@clip path_regexp id ^/clip/([\w-]{11})$
+	handle @clip {
+		root * /srv/mirror/clips
+		rewrite * /{re.id.1}.mp4
+		@version query v=*
+		handle @version {
+			header Cache-Control "public, max-age=2592000"
+			request_header If-Match "\"{query.v}\""
+			intercept {
+				@other status 412
+				handle_response @other {
+					request_header -If-Match
+					header Cache-Control no-cache
+					file_server
+				}
+			}
+			file_server
+		}
+		handle {
+			header Cache-Control "public, max-age=86400"
+			file_server
+		}
+	}
+	# Перечень для главного сервера: имя, размер и дата. Всегда свежий, песни докладывают на ходу
+	handle /clip/ {
+		root * /srv/mirror/clips
+		rewrite * /
+		header Cache-Control no-store
+		file_server browse
+	}
+	# Сколько байт машина отдала с запуска, для страницы хозяина
+	handle /sent {
+		header Cache-Control no-store
+		respond "{file./sys/class/net/{$MIRROR_NET}/statistics/tx_bytes}"
+	}
+	handle {
+		respond 404
+	}
+	handle_errors {
+		header Cache-Control no-store
+		respond {err.status_code}
+	}
+}
+
+# Сертификат на сам адрес: ни нам, ни телевизору гостя не нужен DNS. Let's Encrypt выдаёт такие на шесть дней, Caddy продлевает сам
+{$MIRROR_IP} {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	import clips
+}
+
+# Тот же адрес под именем: запасной путь, если на адрес сертификат не дали, и своё имя, если его завели
+{$MIRROR_NAMES} {
+	import clips
+}

@@ -794,7 +794,7 @@ function draw(d: AdminData) {
 
   // Сервер
   const m = d.machine;
-  room("machine", "sum", "more");
+  room("machine", "sum", "mirrors", "more");
   if (!$("machine-more").children.length)
     $("machine-more").append(
       make("details", "part", "", make("summary", "", "Графики"), Object.assign(make("div"), { id: "machine-plots" })),
@@ -837,6 +837,7 @@ function draw(d: AdminData) {
           stat("Работает с", clock(d.started), both(date(d.started), d.version)),
         ),
   );
+  drawMirrors(past ? [] : d.mirrors);
   const plots = $("machine-plots");
   const plot = (id: string, title: string, p: Pick<Plot, "about" | "format" | "whole" | "top" | "rows">) => {
     const box = chart(id);
@@ -876,6 +877,23 @@ function draw(d: AdminData) {
     rows: [row("bar", "Обрывы", ORANGE, m.dropBars)],
   });
   $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
+}
+
+/** Зеркала клипов. Почти всегда их нет, тогда и рисовать нечего */
+function drawMirrors(list: AdminData["mirrors"]) {
+  const value = { wait: "Ждёт", bad: "Не отвечает", off: "Выключено" };
+  const about = (m: (typeof list)[number]) =>
+    m.state === "on"
+      ? `песен ${num(m.clips)} из ${num(m.songs)}`
+      : m.state === "wait"
+        ? `начнёт от ${many(m.from, "вечера", "вечеров", "вечеров")}`
+        : m.state === "bad"
+          ? "клипы отдаёт главный сервер"
+          : "";
+  const cards = list.map((m) =>
+    stat(m.name, m.state === "on" ? bits(m.rate) : value[m.state], about(m), m.state === "bad" ? "warn" : ""),
+  );
+  put("machine-mirrors", ...(cards.length ? [make("h3", "", "Зеркала клипов"), stats(...cards)] : []));
 }
 
 /** Сколько строк таблицы видно, пока не попросили остальные */
