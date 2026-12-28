@@ -152,7 +152,7 @@ const errors: string[] = [];
 const chrome = () => chromium.launch({ channel: "chrome", args: LOUD });
 type Chrome = Awaited<ReturnType<typeof chrome>>;
 /** Экран в Chrome. Вечер включён нажатием, полный экран и звук настоящие */
-async function screen(browser: Chrome, base: string, userAgent = PC) {
+async function screen(browser: Chrome, base: string, userAgent = PC, time?: number) {
   const context = await browser.newContext({ userAgent, viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
   const fails: string[] = [];
@@ -166,6 +166,13 @@ async function screen(browser: Chrome, base: string, userAgent = PC) {
   // Автопроверки сервер гостями не считает, а здесь смотрим и на счёт
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
   await page.addInitScript(LISTEN);
+  // Часы браузера идут вместе с часами сервера: разницу он принял бы за другой пояс. Рамка берёт время у внешнего окна
+  if (time)
+    await page.addInitScript((ahead) => {
+      const real = Date.now;
+      if (top === self) Object.assign(window, { ahead });
+      Date.now = () => real() + (top as unknown as { ahead: number }).ahead;
+    }, time - Date.now());
   const cdp = await context.newCDPSession(page);
   const run = async (expression: string) => {
     const r = await cdp.send("Runtime.evaluate", { expression, returnByValue: true });
@@ -411,19 +418,17 @@ async function busy(x: Guest, name: string, into: () => unknown, shift: () => Pr
 async function wait() {
   const s = await studio(`${dir}/wait`, PORT);
   // Полночь смотрим на своём сервере: часы у него переведены, страница берёт время оттуда
-  const at = (day: number, h: number, m: number) => ({
-    BUN_OPTIONS: "--preload ./test/midnight-clock.ts",
-    NOW_IS: String(new Date(2026, 11, day, h, m).getTime()),
-  });
-  const night = await studio(`${dir}/night`, PORT + 1, at(28, 23, 32));
+  const time = (day: number, h: number, m: number) => new Date(2026, 11, day, h, m).getTime();
+  const at = (now: number) => ({ BUN_OPTIONS: "--preload ./test/midnight-clock.ts", NOW_IS: String(now) });
+  const night = await studio(`${dir}/night`, PORT + 1, at(time(28, 23, 32)));
   const browser = await chrome();
   const [game, story, pause, panel, moment, late] = await Promise.all(
-    [s, s, s, s, s, night].map((x) => screen(browser, x.base)),
+    [s, s, s, s, s, night].map((x) => screen(browser, x.base, PC, x === night ? time(28, 23, 32) : undefined)),
   );
   const all = [game!, story!, pause!, panel!, moment!];
   await Promise.all([...all, late!].map(sing));
   const B = release("B");
-  await Promise.all([s.deploy(B), night.deploy(B, at(28, 23, 40))]);
+  await Promise.all([s.deploy(B), night.deploy(B, at(time(28, 23, 40)))]);
   await Promise.all([...all, late!].map((x) => x.phone.ready()));
   const act = (x: Guest, a: string, v?: string | number) => () => x.phone.act(a, v);
   const sees = (x: Guest, what: (p: View) => boolean) => () => until(() => what(x.phone.last()!), 3000);
@@ -464,8 +469,11 @@ async function wait() {
       const x = late!;
       await sing(x);
       await Bun.sleep(4000);
-      check("скоро полночь: новую страницу даже не грузим", !(await x.look()).frames && (await x.look()).in === "A");
-      await night.deploy(B, at(29, 0, 31));
+      const now = await x.look();
+      check("скоро полночь: новую страницу даже не грузим", !now.frames && now.in === "A", now);
+      const later = time(29, 0, 31);
+      await x.run(`(window.ahead = ${later - Date.now()})`);
+      await night.deploy(B, at(later));
       await x.phone.ready();
       await sing(x);
       check("полчаса после полуночи: ждёт", await waits(x), await x.look());
