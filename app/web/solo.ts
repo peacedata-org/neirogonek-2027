@@ -22,6 +22,8 @@ type Tv = {
   /** Чем сейчас звучит песня: клип или его звуковая дорожка */
   player: () => HTMLMediaElement;
   listen: (radio: HTMLMediaElement | null) => boolean;
+  /** Ставит в видео клип песни, которая сейчас идёт дорожкой */
+  film: () => void;
 };
 /** Чем пульт управляет напрямую: сообщением нельзя, iPhone разрешает звук только внутри самого нажатия */
 export type Screen = {
@@ -108,7 +110,7 @@ function pinVolume(quiet: (e: HTMLMediaElement, volume: number) => boolean) {
 }
 
 export function mount(all: Tv) {
-  const { tv, video, voice, state, run, unblock, freeze, master, skip, trouble, again, player, listen } = all;
+  const { tv, video, voice, state, run, unblock, freeze, master, skip, trouble, again, player, listen, film } = all;
   document.body.classList.add("solo");
   /** Плеер без картинки: видео при погасшем экране телефон останавливает, а звук нет */
   const radio = new Audio();
@@ -177,6 +179,57 @@ export function mount(all: Tv) {
     still = look(now, !!due && now.paused && !now.ended).still;
   }, 500);
 
+  /** Вернулись к экрану. Перемотка клипа на телефоне занимает полсекунды, и раньше всё это время было тихо. Теперь дорожка
+   *  играет, пока клип без звука её догоняет, и звук переходит на него, когда они идут вровень. Не вышло за LIMIT:
+   *  переходим сразу, с перемоткой */
+  const LIMIT = 4000;
+  let chase: ReturnType<typeof setInterval> | undefined;
+  function stopChase() {
+    clearInterval(chase);
+    chase = undefined;
+    video.playbackRate = 1;
+  }
+  /** Всё, после чего догонять незачем: другая песня, перемотка, пауза, «Без звука», игра */
+  const mark = (s = state()) => s && [s.n, s.seek, s.on, s.paused, s.mute, s.mode].join();
+  function comeBack() {
+    if (chase) return true;
+    const s = state();
+    // Эфир и так молчит, или страницы не видно, а клип ушёл в окошко: тянуть нечего
+    const sings = player() === radio && !radio.paused && radio.readyState > 2 && s?.on && !s.paused && !s.mute;
+    if (!sings || idle || parent.document.hidden) return listen(null);
+    const was = mark();
+    const began = performance.now();
+    let from = 0;
+    let close = 0;
+    let tries = 0;
+    /** Ставит клип чуть впереди дорожки: пока он откроется, она дойдёт до того же места */
+    const meet = (lead: number) => {
+      tries++;
+      close = 0;
+      from = video.currentTime = radio.currentTime + lead;
+    };
+    film();
+    video.volume = 0.001; // при полном нуле Chrome выключает вывод звука и потом заводит его заново
+    meet(0.4);
+    void video.play().catch(() => {});
+    chase = setInterval(() => {
+      if (player() === video) return stopChase(); // началась игра или полночь: клип уже главный
+      const spent = performance.now() - began;
+      if (mark() === was && !radio.paused && !video.error && spent < LIMIT) {
+        if (video.paused || video.seeking || video.readyState < 3 || video.currentTime <= from) return;
+        const late = radio.currentTime - video.currentTime;
+        // Отстал: открывался долго. Второй раз ждать загрузки уже не надо, поэтому запас небольшой
+        if (late > 0.5 && tries < 3) return meet(tries * 0.6);
+        close = Math.abs(late) < 0.04 ? close + 1 : 0;
+        video.playbackRate = close ? 1 : 1 + Math.max(-0.5, Math.min(0.5, late * 4));
+        if (close < 3) return; // одно совпадение бывает случайным
+      }
+      stopChase();
+      listen(null);
+    }, 40);
+    return true;
+  }
+
   const small = makeSmall(video);
   /** В играх клип бывает подсказкой или ответом: в окошке ему не место */
   const plain = (s: View | null) => s?.mode === "clip" || s?.mode === "studio" || s?.mode === "rest";
@@ -196,7 +249,15 @@ export function mount(all: Tv) {
     fixed,
     small,
     silent: () => real.get!.call(video) as boolean,
-    listen: (on) => (!on || plain(state())) && listen(on ? radio : null),
+    listen(on) {
+      if (!on) return comeBack();
+      if (chase) {
+        // Экран снова погас посреди возврата: дорожка и не замолкала
+        stopChase();
+        video.pause();
+      }
+      return plain(state()) && listen(radio);
+    },
     unlock() {
       if (!unlocked) {
         unlocked = true;

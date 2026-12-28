@@ -678,6 +678,12 @@ function open(clip: string) {
 }
 /** Клип, который стоит именно в видео */
 let filmed = "";
+/** Клип песни, которая пока идёт дорожкой: пусть откроется заранее. Погоню за ней ведёт solo.ts */
+function film() {
+  if (filmed === playing && !video.error) return;
+  fresh = true;
+  video.src = urlOf((filmed = playing));
+}
 /** Экран телефона погас: видео браузер останавливает, а звук нет. Песня переходит на звуковую дорожку с того же места.
  *  Пусто: обратно на клип. false: сейчас идёт не песня, слушать нечего */
 function listen(radio: HTMLMediaElement | null) {
@@ -690,11 +696,12 @@ function listen(radio: HTMLMediaElement | null) {
   if (radio) wire(radio);
   player = to;
   to.volume = was.volume;
-  if (radio || filmed !== playing) {
+  if (radio || filmed !== playing || to.error) {
     fresh = true;
     open(playing);
   }
-  to.currentTime = at;
+  // Клип мог сам догнать дорожку: лишняя перемотка снова дала бы тишину
+  if (radio || Math.abs(to.currentTime - at) > 0.3) to.currentTime = at;
   run(); // сначала новый звук, потом тишина в старом: между ними браузер мог бы усыпить страницу
   was.pause();
   return true;
@@ -1520,7 +1527,7 @@ function tick() {
 
 function step() {
   if (!S) return;
-  if (player.readyState > 1) fresh = false;
+  if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
     tv.classList.remove("wait");
@@ -1647,6 +1654,7 @@ if (inPhone)
       trouble,
       again,
       listen,
+      film,
       player: () => player,
     });
     if (S) phone.show(S);

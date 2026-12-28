@@ -401,6 +401,183 @@ async function dark() {
   check("после полуночи снова песня", !(await radio(page)).paused && (await look(page)).paused);
 }
 
+/** Возврат к экрану: песня переходит с дорожки обратно на клип, и на стыке не должно быть ни тишины, ни двух звуков разом.
+ *  Клип из сети идёт с задержкой, как на телефоне. pinned: iPhone, громкость странице не даётся */
+async function seam(pinned = false) {
+  const name = pinned ? "стык, iPhone" : "стык";
+  const page = await phone(390, 780);
+  if (pinned)
+    await page.context().addInitScript(() => {
+      Object.defineProperty(HTMLMediaElement.prototype, "volume", { configurable: true, get: () => 1, set() {} });
+    });
+  // Настоящий выключатель звука: на iPhone поверх него ложится подмена из solo.ts
+  await page.context().addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "muted")!;
+    Object.assign(window, { silent: (e: HTMLMediaElement) => real.get!.call(e) as boolean });
+  });
+  await begin(page);
+  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await wait(1500);
+  const ws = new WebSocket(`${base.replace("http", "ws")}/live?room=${await room(page)}`);
+  await new Promise((ok) => (ws.onopen = ok));
+  const act = (a: string, x?: number) => ws.send(JSON.stringify({ do: { a, x } }));
+  // Раз в 20 мс: чем сейчас звучит песня и что говорит карточка плеера
+  await air(page).evaluate(() => {
+    const w = window as unknown as {
+      sounds: Set<HTMLMediaElement>;
+      silent: (e: HTMLMediaElement) => boolean;
+      seam: { none: number; both: number; card: number };
+    };
+    w.seam = { none: 0, both: 0, card: 0 };
+    let last = performance.now();
+    setInterval(() => {
+      const spent = performance.now() - last;
+      last += spent;
+      const songs = [document.querySelector("video")!, ...[...w.sounds].filter((x) => x.src.includes("/tune/"))];
+      const n = new Set(
+        songs.filter((x) => !x.paused && !x.seeking && x.readyState > 2 && !w.silent(x) && x.volume > 0.01),
+      );
+      if (!n.size) w.seam.none += spent;
+      if (n.size > 1) w.seam.both += spent;
+      if (navigator.mediaSession.playbackState !== "playing") w.seam.card += spent;
+    }, 20);
+  });
+  type Seam = { none: number; both: number; card: number };
+  const count = () =>
+    air(page).evaluate(() => {
+      const w = window as unknown as { seam: Seam };
+      const was = w.seam;
+      w.seam = { none: 0, both: 0, card: 0 };
+      return was;
+    });
+  let hold = 700;
+  let broken = false;
+  await page.route("**/clip/**", async (x) => {
+    if (broken) return x.abort().catch(() => {});
+    await wait(hold);
+    await x.continue().catch(() => {});
+  });
+  /** Клип играет сам: дорожка молчит, звук и скорость у клипа обычные */
+  const whole = async () => {
+    const [r, v] = [
+      await radio(page),
+      await air(page).evaluate(() => {
+        const e = document.querySelector("video")!;
+        const { silent } = window as unknown as { silent: (e: HTMLMediaElement) => boolean };
+        return {
+          sings: !e.paused && !e.seeking && e.readyState > 2 && !silent(e) && e.volume > 0.05 && e.playbackRate === 1,
+          src: e.src,
+          t: e.currentTime,
+        };
+      }),
+    ];
+    return {
+      ok: v.sings && r.paused && (v.src.startsWith("blob:") || r.src.endsWith(v.src.split("/clip/")[1]!)),
+      v,
+      r,
+    };
+  };
+  const settled = async (ms = 9000) => {
+    for (const end = Date.now() + ms; Date.now() < end && !(await whole()).ok;) await wait(100);
+    return whole();
+  };
+  /** Экран гаснет, и под ним сменяется песня: на обратном пути клип надо открывать заново */
+  const sleep = async () => {
+    await away(page, true);
+    await wait(1200);
+    act("next");
+    await wait(2500);
+  };
+
+  await sleep();
+  await count();
+  await away(page, false);
+  let x = await settled();
+  let s = await count();
+  check(`${name}: вернулись, звучит клип той же песни`, x.ok, JSON.stringify(x));
+  check(`${name}: тишины нет (${Math.round(s.none)} мс)`, s.none < 250);
+  check(`${name}: двух звуков разом нет (${Math.round(s.both)} мс)`, s.both < 100);
+  check(`${name}: карточка всё это время «играет»`, s.card < 100, String(s.card));
+  if (pinned) return ws.close();
+
+  // Экран снова погас посреди возврата
+  await sleep();
+  await count();
+  await away(page, false);
+  await wait(300);
+  await away(page, true);
+  await wait(1500);
+  s = await count();
+  check(
+    "стык: экран опять погас, дорожка не замолкала",
+    s.none < 250 && !(await radio(page)).paused,
+    JSON.stringify(s),
+  );
+  check("стык: экран опять погас, клип стоит", (await look(page)).paused);
+
+  // Пауза посреди возврата
+  await away(page, false);
+  await wait(300);
+  act("play", 0);
+  await wait(1500);
+  check("стык: пауза посреди возврата, всё молчит", (await radio(page)).paused && (await look(page)).paused);
+  act("play", 1);
+  x = await settled();
+  check("стык: сняли паузу, звучит клип", x.ok, JSON.stringify(x));
+
+  // Перемотка и «вперёд» посреди возврата
+  await sleep();
+  await away(page, false);
+  await wait(300);
+  act("seek", 60);
+  x = await settled();
+  check("стык: перемотали посреди возврата, клип на новом месте", x.ok && x.v.t > 58, JSON.stringify(x));
+  await sleep();
+  await away(page, false);
+  await wait(300);
+  const before = (await radio(page)).src;
+  act("next");
+  await wait(1500);
+  const v = await air(page).evaluate(() => document.querySelector("video")!.src);
+  check("стык: «вперёд» посреди возврата, в клипе новая песня", !before.endsWith(v.split("/clip/")[1] ?? "-"), v);
+  await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 1);
+  check(
+    "стык: «вперёд» посреди возврата, звучит только клип",
+    (await radio(page)).paused && !(await look(page)).paused,
+  );
+
+  // «Без звука»: клип молчит и после возврата
+  await sleep();
+  act("mute", 1);
+  await wait(400);
+  await count();
+  await away(page, false);
+  await wait(3000);
+  const mute = await air(page).evaluate(() => document.querySelector("video")!.volume);
+  check("стык: «Без звука» остаётся без звука", !mute && !(await look(page)).paused && (await count()).both === 0);
+  act("mute", 0);
+  await wait(1500);
+
+  // Клип не загрузился: дальше как всегда, пробуем снова сами
+  await sleep();
+  broken = true;
+  await away(page, false);
+  await wait(1500);
+  check("стык: клип не открылся, дорожка одна не осталась", (await radio(page)).paused);
+  broken = false;
+  hold = 0;
+  await air(page).waitForFunction(
+    () => {
+      const e = document.querySelector("video")!;
+      return !e.paused && e.currentTime > 0.5 && e.volume > 0.05;
+    },
+    null,
+    { timeout: 15_000 },
+  );
+  check("стык: связь вернулась, клип пошёл сам", (await radio(page)).paused);
+  ws.close();
+}
+
 /** Телевизор показал код, а вечер уже идёт на телефоне */
 async function scan() {
   const page = await phone(390, 780);
@@ -690,12 +867,16 @@ async function withoutStorage() {
   );
 }
 
-const parts = { evening1, games, guests, dark, scan, iphone, aged, hasty, landing, denied, fox, withoutStorage };
-await Promise.all(
-  Object.entries(parts).map(([name, run]) =>
-    run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
-  ),
-);
+type Parts = Record<string, () => Promise<unknown>>;
+const together = (parts: Parts) =>
+  Promise.all(
+    Object.entries(parts).map(([name, run]) =>
+      run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
+    ),
+  );
+await together({ evening1, games, guests, dark, scan, iphone, aged, hasty, landing, denied, fox, withoutStorage });
+// Здесь считаем миллисекунды: рядом с дюжиной страниц замер врал бы
+await together({ seam, pinned: () => seam(true) });
 await browser.close();
 server.kill();
 await server.exited;
