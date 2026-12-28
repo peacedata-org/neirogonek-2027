@@ -38,6 +38,9 @@ const SHUT = /\bSOURCE, address, net 3, ready 0 \(MEDIA_ELEMENT_ERROR: Format er
  *  всего расширение в браузере зрителя. Кроме него так назовётся только Метрика, других страница не пускает (GUARD в index.ts) */
 const ALIEN = /^(?!.*-[\w-]{8}\.js:)[\w.-]+\.js:/;
 
+/** Браузер берёт куски клипа не с того места (skewed в web/ahead.ts). Обходим это сами, гость ничего не замечает */
+const SKEW = "clip parts are shifted";
+
 /** Разные гости без номеров: браузер сам помнит, когда был у нас и какое место занял, и называет это.
  *  was: «дата место», просто дата или «бывал» (заходил, когда мест ещё не помнили) или пусто, если у нас впервые.
  *  Гость за сутки один раз и на одном месте: сел выше, с прежнего места уходит. Поэтому смотрели + пульты + заглянули = гости.
@@ -110,6 +113,9 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";
       journal.note("info", "Браузер зрителя", fail.slice(0, 400), place, true, why, "shut");
+    } else if (page === "clip" && fail === SKEW) {
+      const why = "Берёт куски клипа не с того места. Отдаём ему клипы по особому адресу";
+      journal.note("info", "Браузер зрителя", fail, place, true, why, "skew");
     } else if (ALIEN.test(spot)) {
       const why = `${source}, споткнулся чужой скрипт, скорее всего расширение`;
       journal.note("info", "Браузер зрителя", fail.slice(0, 400), place, true, why, "alien");

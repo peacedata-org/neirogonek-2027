@@ -15,8 +15,8 @@ function check(what: string, ok: boolean, more: unknown = "") {
   console.log(ok ? "  ok" : "FAIL", what, ok ? "" : JSON.stringify(more));
 }
 
-for (const f of ["caddy", "data", "clips"]) mkdirSync(`${dir}/${f}`);
-writeFileSync(`${dir}/clips/AAAAAAAAAAA.mp4`, "клип");
+for (const f of ["caddy", "data", "data/clips", "clips"]) mkdirSync(`${dir}/${f}`);
+for (const f of ["clips", "data/clips"]) writeFileSync(`${dir}/${f}/AAAAAAAAAAA.mp4`, "0123456789");
 const ours = readFileSync(`${deploy}/caddy/Caddyfile`, "utf8")
   .replace(/^neirogonek\S+ \{/m, `http://:${site} {`)
   .replaceAll("127.0.0.1:2028", `127.0.0.1:${inner}`);
@@ -93,6 +93,24 @@ check(
   "HTTP/3 не предлагаем ни на странице, ни на клипе",
   answers.map((r) => r.status).join() === "200,200,200,200,404" && answers.every(forgets),
   answers.map((r) => [r.status, r.headers.get("alt-svc")]),
+);
+
+/** Кусок клипа: статус, что сказано в заголовке, само тело и можно ли его хранить */
+const part = async (query: string, range = "bytes=4-7") => {
+  const r = await fetch(`${base}/clip/AAAAAAAAAAA${query}`, { headers: range ? { Range: range } : {} });
+  return [r.status, r.headers.get("content-range"), await r.text(), r.headers.get("cache-control") === "no-store"];
+};
+const parts = await Promise.all([part(""), part("?v=old&skew=1"), part("?skew=1", "bytes=4-"), part("?skew=1", "")]);
+check(
+  "браузеру, который берёт куски не с того места, тело идёт с начала файла, остальным как просили",
+  JSON.stringify(parts) ===
+    JSON.stringify([
+      [206, "bytes 4-7/10", "4567", false],
+      [206, "bytes 4-7/10", "01234567", true],
+      [206, "bytes 4-9/10", "0123456789", true],
+      [200, null, "0123456789", false],
+    ]),
+  parts,
 );
 
 server.kill();

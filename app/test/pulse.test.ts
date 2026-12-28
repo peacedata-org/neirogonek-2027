@@ -631,6 +631,13 @@ describe("вести со страниц", () => {
       for (const fail of ours)
         expect(news(() => say({ clip: one.clip, sec: 0, fail }, PC)).map((x) => x.level)).toEqual(["warn"]);
     });
+    it("браузер берёт куски клипа не с того места: одна тихая запись, обходим это сами", () => {
+      const list = news(() => {
+        for (let i = 0; i < 2; i++) say({ fail: "clip parts are shifted" });
+      });
+      expect(list.map((x) => [x.level, x.source, x.n])).toEqual([["info", "Браузер зрителя", 2]]);
+      expect(list[0]!.text).toMatch(/^Берёт куски клипа не с того места/);
+    });
     it("новая версия посреди вечера не вышла, играет прежняя: запись тихая", () => {
       const list = news(() => say({ fail: "Fresh page: does not play", page: "screen", clip: undefined }, TV));
       expect(list.map((x) => [x.level, x.source, x.text])).toEqual([

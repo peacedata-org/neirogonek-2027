@@ -112,17 +112,18 @@ const page = (name: string) =>
     },
   });
 
-const video = (path: string, range: string | null) => ranged(Bun.file(path), range, "video/mp4");
-function ranged(file: Blob, range: string | null, type: string) {
+const video = (path: string, range: string | null, skew: boolean) => ranged(Bun.file(path), range, "video/mp4", skew);
+/** skew: тело шлём с самого начала файла, хотя в заголовках всё как просили. Зачем, сказано у skewed в web/ahead.ts */
+function ranged(file: Blob, range: string | null, type: string, skew: boolean) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
   const headers = { "Cache-Control": "private, max-age=86400", "Content-Type": type, "Accept-Ranges": "bytes" };
   if (!m || (!m[1] && !m[2])) return new Response(file, { headers });
   const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]));
   const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1;
   if (start > end) return fail(416);
-  return new Response(file.slice(start, end + 1), {
+  return new Response(file.slice(skew ? 0 : start, end + 1), {
     status: 206,
-    headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${file.size}` },
+    headers: { ...headers, ...(skew ? NO_STORE : {}), "Content-Range": `bytes ${start}-${end}/${file.size}` },
   });
 }
 
@@ -280,6 +281,7 @@ const server = Bun.serve<Client>({
     queueMicrotask(() => answers.add(performance.now() - since)); // сработает сразу после ответа
     const url = new URL(req.url);
     const path = url.pathname;
+    const skew = url.searchParams.get("skew") === "1";
     const ip = address(srv.requestIP(req)?.address ?? "", req.headers.get("x-forwarded-for"));
     if (!LIMITS.http.ok(ip)) return fail(429);
     if (path === "/evening" && req.method === "POST") return enter(req, ip);
@@ -338,18 +340,19 @@ const server = Bun.serve<Client>({
       });
     }
     if (path === "/clip/opener")
-      return opener.ready ? video(`${DATA}/opener.mp4`, req.headers.get("range")) : fail(404);
+      return opener.ready ? video(`${DATA}/opener.mp4`, req.headers.get("range"), skew) : fail(404);
     const toon = /^\/clip\/toon\.(\w+)$/.exec(path);
     if (toon) {
       const file = `${ROOT}/web/guide/${toon[1]}.mp4`;
-      return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
+      return existsSync(file) ? video(file, req.headers.get("range"), skew) : fail(404);
     }
     const hum = /^\/tune\/([\w-]{11})(?:\/(\d{1,5}))?$/.exec(path);
     if (hum) {
       const own = `${DATA}/clips/${hum[1]}.mp4`;
       const from = existsSync(own) ? own : links.file(hum[1]!, "ready.mp4");
       if (!from || !existsSync(from)) return fail(404);
-      if (!hum[2]) return song(from).then((x) => (x ? ranged(x, req.headers.get("range"), "audio/mp4") : fail(503)));
+      if (!hum[2])
+        return song(from).then((x) => (x ? ranged(x, req.headers.get("range"), "audio/mp4", skew) : fail(503)));
       const headers = { "Content-Type": "audio/mp4", "Cache-Control": "private, max-age=3600" };
       return tune(from, Number(hum[2])).then((audio) => (audio ? new Response(audio, { headers }) : fail(503)));
     }
@@ -358,7 +361,7 @@ const server = Bun.serve<Client>({
     const file = ours && !existsSync(ours) ? links.file(m[2]!, m[1] === "clip" ? "ready.mp4" : "words.json") : ours;
     if (!m || !file || !existsSync(file)) return fail(404);
     return m[1] === "clip"
-      ? video(file, req.headers.get("range"))
+      ? video(file, req.headers.get("range"), skew)
       : new Response(Bun.file(file), { headers: NO_STORE });
   },
   error(e) {

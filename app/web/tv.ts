@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
-import { leave, lyrics, nearest, note, reach, ready, stock, stocked, yieldTo } from "./ahead.ts";
+import { bent, leave, lyrics, nearest, note, reach, ready, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -620,7 +620,7 @@ let began = "";
  *  на сервер даже не заглянет. С новым адресом скачает клип заново */
 function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
   const at = player.currentTime;
-  const own = !!S && anew;
+  const own = !!S && !!playing && (anew || bent(player.src));
   if (own) forget(playing);
   const src = own ? address(playing) : player.src;
   if (spoiled && !src.startsWith("blob:"))
@@ -645,7 +645,8 @@ function broke() {
   if (retried !== cue) {
     const was = (retried = cue);
     began = why;
-    setTimeout(() => cue === was && player.error && reopen(undefined, player.error.code === 3), 400);
+    const retry = () => cue === was && player.error && reopen(undefined, player.error.code === 3);
+    setTimeout(() => void weigh().then(retry), 400);
     return;
   }
   if (eve.scene === "film") return eve.fail();
@@ -1124,12 +1125,19 @@ function armOpener() {
   if (opening || spoiled) return;
   opening = "armed";
   loaded = 0;
-  if (!demo) video.src = "/clip/opener"; // на лендинге многие так и не нажмут «Начать»: качаем только после
+  if (!demo) video.src = address("opener"); // на лендинге многие так и не нажмут «Начать»: качаем только после
 }
+/** Выяснили, что этому браузеру нужен особый адрес, а клип уже открыт по обычному */
+if (!demo)
+  void weigh().then(() => {
+    if (!bent(video.src)) return;
+    if (opening === "armed") video.src = address("opener");
+    else if (!opening && !heir && player === video && playing) reopen(true);
+  });
 function playOpener() {
   opening = "on";
   prelude.start();
-  if (demo) video.src = "/clip/opener";
+  if (demo) video.src = address("opener");
   tv.classList.add("opener", "wait", "power");
   tillUntil = Date.now() + 13_000;
   // Темно, пока кино не тронулось: вспышка и первый кадр приходят вместе. Зовёт step()
