@@ -459,7 +459,11 @@ function drawSpan({ view, starts, step, now }: AdminData) {
     make(
       "h2",
       "",
-      single ? `${name}, ${long(from)}` : to - from === DAY ? long(from) : `С ${long(from)} по ${long(to - DAY)}`,
+      single || view.span === "day"
+        ? `${name}, ${long(from)}`
+        : to - from === DAY
+          ? long(from)
+          : `С ${long(from)} по ${long(to - DAY)}`,
     ),
     ...(note ? [make("p", "", note)] : []),
   );

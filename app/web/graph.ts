@@ -20,7 +20,7 @@ import {
   type UTCTimestamp,
   type WhitespaceData,
 } from "lightweight-charts";
-import { DAY, HOUR } from "../day.ts";
+import { barOf, DAY, HOUR } from "../day.ts";
 import { make } from "./chart.ts";
 
 export type Row = {
@@ -169,18 +169,21 @@ export class Graph {
   private mouse: number | null = null;
   /** Выбрали пальцем или стрелками, а не мышью */
   private held = false;
-  /** На график нажали и держат */
-  private down = false;
-  /** Его ведут мышью, пальцем или колесом, и с чего начали: какие деления тогда были видны. В это время место не трогаем */
+  /** Мышь и пальцы, которые держат график */
+  private hands = new Set<number>();
+  /** Его ведут мышью, пальцем или колесом, и с чего начали: какое время тогда было видно. В это время место не трогаем */
   private grip: readonly [number, number] | null = null;
   /** Числа, которые пришли в это время и сдвинули бы график под рукой */
   private late: Plot | null = null;
+  /** Ждём, что график встал */
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   /** free: лента времени, её тянут и сближают. Иначе график показывает ровно свой срок.
-   *  moved: срок тоже тянут, и когда график встал на место, говорим, с начала какого и по начало какого деления он виден. home: щёлкнули дважды по шкале */
+   *  Есть хозяин: срок тоже тянут, и когда график встал на место, говорим, что вышло. moved: сдвинули на столько мс,
+   *  scaled: растянули, теперь видны деления от того, что у from, до того, что у to. home: щёлкнули дважды по шкале */
   constructor(
     private free = false,
-    private owner?: { moved: (from: number, to: number) => void; home: () => void },
+    private owner?: { moved: (by: number) => void; scaled: (from: number, to: number) => void; home: () => void },
   ) {
     this.box.tabIndex = 0;
     this.box.setAttribute("role", "img");
@@ -224,49 +227,75 @@ export class Graph {
 
   /** Хозяин тянет график, шкалу под ним, крутит колесо или щиплет. Когда всё встало, говорим, что он выбрал */
   private follow(chart: IChartApi, owner: NonNullable<typeof this.owner>) {
-    const { box } = this;
+    const { box, hands } = this;
     const scale = chart.timeScale();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    /** Начала крайних видимых делений. График увели за край чисел: считаем и туда */
+    /** Начала крайних видимых делений, дробью: по целым сдвиг не отличить от растягивания. Считаем и за краем чисел */
     const ends = (): readonly [number, number] | null => {
       const seen = scale.getVisibleLogicalRange();
       if (!seen || !this.plot) return null;
       const { starts, step } = this.plot;
-      const at = (i: number) => starts[i] ?? (i < 0 ? starts[0]! + i * step : starts.at(-1)! + (i + 1 - starts.length) * step); // prettier-ignore
-      return [at(Math.round(seen.from)), at(Math.round(seen.to))];
+      const zero = barOf(starts[0]!, step);
+      return [zero + seen.from * step, zero + seen.to * step];
     };
     const settle = () => {
       const { grip, late } = this;
-      const now = grip && ends();
+      const now = ends();
+      const step = this.plot?.step ?? 0;
       [this.grip, this.late] = [null, null];
       if (late) this.set(late);
-      if (grip && now && (now[0] !== grip[0] || now[1] !== grip[1])) owner.moved(...now);
+      if (grip && now && step) {
+        const [left, right] = [now[0] - grip[0], now[1] - grip[1]];
+        const by = Math.round((left + right) / 2 / step) * step;
+        // Делений видно больше или меньше: растянули. Столько же: сдвинули
+        if (Math.round((right - left) / step)) owner.scaled(...now);
+        else if (by) owner.moved(by);
+      }
       this.fit();
     };
     const rest = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => !this.down && settle(), REST);
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => !hands.size && settle(), REST);
     };
     // Раньше библиотеки: где график стоял, надо узнать до того, как она его сдвинет
     const early = { capture: true, passive: true } as const;
     const hold = () => {
-      clearTimeout(timer);
+      clearTimeout(this.timer);
       this.grip ??= ends();
     };
-    box.addEventListener("pointerdown", () => (this.down = true), early);
-    box.addEventListener("pointermove", () => this.down && hold(), early);
+    const free = (id?: number) => {
+      if (id === undefined ? !hands.size : !hands.has(id)) return;
+      if (id === undefined) hands.clear();
+      else hands.delete(id);
+      if (!hands.size) rest();
+    };
+    box.addEventListener("pointerdown", (e) => hands.add(e.pointerId), early);
+    box.addEventListener(
+      "pointermove",
+      (e) => (e.buttons ? (hands.add(e.pointerId), hold()) : free(e.pointerId)),
+      early,
+    );
     box.addEventListener("wheel", () => (hold(), rest()), early);
-    for (const name of ["pointerup", "pointercancel"])
-      addEventListener(name, () => {
-        if (!this.down) return;
-        this.down = false;
-        rest();
-      });
+    const up = (e: PointerEvent) => free(e.pointerId);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    // Мышь отпустили за окном: Firefox об этом не говорит, зато страница видит, что мышь ушла, уже без нажатой кнопки
+    const gone = (e: MouseEvent) => !e.buttons && free();
+    document.documentElement.addEventListener("mouseleave", gone);
+    document.documentElement.addEventListener("mouseenter", gone);
+    addEventListener("blur", () => free());
     // Палец отпустил, а график ещё катится: ждём, пока встанет
     scale.subscribeVisibleLogicalRangeChange(() => this.grip && rest());
     box.addEventListener("dblclick", (e) => {
       if (e.clientY > box.getBoundingClientRect().bottom - scale.height()) owner.home();
     });
+  }
+  /** Хозяин выбрал срок кнопкой: жест, который ещё не закончился, больше ничего не значит, график на месте */
+  drop() {
+    clearTimeout(this.timer);
+    const { late } = this;
+    [this.grip, this.late] = [null, null];
+    if (late) this.set(late);
+    this.fit();
   }
 
   private get till() {
@@ -301,7 +330,7 @@ export class Graph {
     const print = JSON.stringify(plot);
     if (this.plot && print === this.print) return;
     // Свежие числа и прошлое слева руке не мешают. А если прибавилось справа, график уехал бы из-под неё: подождут
-    if ((this.down || this.grip) && this.plot && plot.starts.at(-1) !== this.plot.starts.at(-1)) {
+    if ((this.hands.size || this.grip) && this.plot && plot.starts.at(-1) !== this.plot.starts.at(-1)) {
       this.late = plot;
       return;
     }
@@ -441,7 +470,10 @@ export class Graph {
     const n = this.plot?.starts.length ?? 0;
     if (!n || this.free || this.grip) return;
     const [from, to] = this.plot!.view ?? [0, n - 1];
-    this.chart?.timeScale().setVisibleLogicalRange({ from, to });
+    const scale = this.chart?.timeScale();
+    // Сама библиотека не даёт столбику больше половины ширины: один показала бы вместе с соседом
+    scale?.applyOptions({ maxBarSpacing: scale.width() });
+    scale?.setVisibleLogicalRange({ from, to });
   }
 
   /** Цвета берём из страницы, у светлой и тёмной они свои */

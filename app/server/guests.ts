@@ -3,8 +3,8 @@
 import { barOf, barsOf, DAY, dayOf, HOUR, lives, MINUTE } from "../day.ts";
 import type { AdminData, GuestCard } from "../shared.ts";
 import { about, HISTORY, hopes, passed, range } from "./forecast.ts";
-import { KEEP, type Pulse, SPAN, type Span } from "./pulse.ts";
-import { OWN, type View, viewOf } from "./span.ts";
+import { type Pulse, SPAN, type Span } from "./pulse.ts";
+import { digits, oldest, OWN, type View, viewOf } from "./span.ts";
 
 const KINDS = ["tv", "pc", "phone"] as const;
 const QUARTER = 15 * MINUTE;
@@ -15,6 +15,8 @@ const STEPS = [QUARTER, HOUR, FOUR, DAY];
 const MOST = 200;
 /** Имена счётчиков, из которых складываются гости. rooms пишется всегда, по нему видно, что сервер работал */
 const NAMES = ["rooms", "land:", "guest:", "fresh:", "seen:", "pult", "way:on:", "way:5:", "who:"];
+/** Из них те, что пишутся сразу в минуты, часы и сутки: крупное деление равно сумме мелких, пока мелкие целы */
+const EVEN = NAMES.filter((x) => x !== "rooms" && !x.startsWith("way:"));
 
 /** Числа по времени: имя счётчика и сумма */
 function table(pulse: Pulse, span: Span, from: number, to: number) {
@@ -26,26 +28,52 @@ function table(pulse: Pulse, span: Span, from: number, to: number) {
   }
   return map;
 }
-/** Часы живут не вечно: недосчитанных суток не рисуем */
-const hourly = (pulse: Pulse, from: number, to: number, now: number) =>
-  from >= now - KEEP[SPAN.hour] ? table(pulse, SPAN.hour, from, to) : new Map<number, Map<string, number>>();
+/** С какого времени числа для этого деления целы. Минуты живут двое суток, часы сорок, но база, которой не хватило места,
+ *  выбрасывает старую половину раньше. Поэтому смотрим на первую запись, которая осталась. Сутки обычно складываются из
+ *  своих часов, а час из минут. Не складываются: начало пропало, и целое идёт только с этой записи */
+export function aliveFrom(pulse: Pulse, step: number, now: number) {
+  if (step >= DAY) return oldest(now);
+  const [span, above, big] = step < HOUR ? [SPAN.minute, SPAN.hour, HOUR] : [SPAN.hour, SPAN.day, DAY];
+  // Мелкое без крупного сверить не с чем: минуты верны, пока целы часы, а часы, пока есть их сутки
+  const known = span === SPAN.minute ? Math.max(pulse.lost, aliveFrom(pulse, HOUR, now)) : (pulse.first() ?? 0);
+  const old = Math.max(now - lives(step), known);
+  const first = pulse.first("", span, old);
+  if (first === null) return old;
+  const start = barOf(first, big);
+  if (start < old) return old; // срок вышел, а не место
+  const sums = (x: Span) => {
+    const map = new Map<string, number>();
+    for (const r of pulse.read(x, start, EVEN, start + big)) map.set(r.name, (map.get(r.name) ?? 0) + r.sum);
+    return map;
+  };
+  const parts = sums(span);
+  if ([...sums(above)].some(([name, n]) => parts.get(name) !== n)) return first;
+  // Раньше что-то было, а мелких чисел о нём нет. Не было ничего: сервер молчал, и терять нечего
+  return pulse.first("", above, old)! < start ? start : old;
+}
+/** Часы срока. alive: с какого времени они целы, недосчитанных суток не рисуем */
+const hourly = (pulse: Pulse, from: number, to: number, alive: number) =>
+  from >= alive ? table(pulse, SPAN.hour, from, to) : new Map<number, Map<string, number>>();
+const ceil = (at: number, step: number) => barOf(at - 1, step) + step;
 
 /** Самые первые сутки начали считать не с утра: с какого часа. Часов уже нет: не знаем, null */
-export function startOf(pulse: Pulse, day: number, now: number) {
-  return day === pulse.first() ? ([...hourly(pulse, day, day + DAY, now).keys()][0] ?? null) : day;
+function startOf(pulse: Pulse, day: number, alive: number) {
+  return day === pulse.first() ? ([...hourly(pulse, day, day + DAY, alive).keys()][0] ?? null) : day;
 }
 
-/** С каких суток числа есть с самого утра: первые неполные обманули бы прогноз. null: чисел ещё нет */
-export function fullFrom(pulse: Pulse, now: number) {
+/** С каких суток часы есть с самого утра: неполные обманули бы прогноз. null: чисел ещё нет */
+export function fullFrom(pulse: Pulse, now: number, alive = aliveFrom(pulse, HOUR, now)) {
   const first = pulse.first();
-  return first === null || startOf(pulse, first, now) === first ? first : first + DAY;
+  if (first === null) return null;
+  return Math.max(startOf(pulse, first, alive) === first ? first : first + DAY, ceil(alive, DAY));
 }
 
 /** Какое деление подходит сроку такой длины, если хозяин своего не выбрал */
 const suits = (long: number) => (long <= 6 * HOUR ? QUARTER : long <= 3 * DAY ? HOUR : long <= 10 * DAY ? FOUR : DAY);
 
-/** wanted: деление, которое выбрал хозяин. Нет или этому сроку не подходит: обычное. most: сколько столбиков можно */
-export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, most = MOST): GuestCard {
+/** wanted: деление, которое выбрал хозяин. Нет или этому сроку не подходит: обычное. whole: нужна вся лента, сколько бы
+ *  столбиков в ней ни было */
+export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, whole = false): GuestCard {
   const { span, to, past } = asked;
   const own = span === OWN;
   const single = !own && (past || span === "day");
@@ -53,11 +81,13 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
   const first = pulse.first();
   const from = own || single ? asked.from : Math.max(asked.from, Math.min(first ?? to, to - DAY));
   const days = table(pulse, SPAN.day, dayOf(from) - (single ? DAY : 0), to);
+  const [alive, minutes] = [HOUR, QUARTER].map((x) => aliveFrom(pulse, x, now)) as [number, number];
+  const lasts = (step: number) => from >= (step < HOUR ? minutes : step < DAY ? alive : 0);
 
   // Гостей считали трижды: вкладки лендинга (land), 25 декабря в 16:22 разные браузеры (guest), в 16:43 они же,
   // но каждый на одном месте (who). Складываем всё в один ряд здесь, при чтении, сами числа в базе не трогаем
   const turn = pulse.first("who:");
-  const turning = turn === null ? null : hourly(pulse, turn, turn + DAY, now);
+  const turning = turn === null ? null : hourly(pulse, turn, turn + DAY, alive);
   /** С какого часа считаем разные браузеры. Часов уже нет: с каких суток */
   const edge = [...(turning ?? [])].find(([, of]) => [...of.keys()].some((x) => /^(guest|who):/.test(x)))?.[0] ?? turn;
   const each = (key: string) => KINDS.map((k) => `${key}:${k}`);
@@ -107,7 +137,7 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
   };
   const cells = (rows: Map<number, Map<string, number>>) => [...rows].map(([at, of]) => [at, cell(at, of)] as const);
   /** Целые сутки. Те, когда счёт сменился, складываем по часам */
-  const whole = (t: number) =>
+  const full = (t: number) =>
     tidy(t === turn && turning?.size ? merge(cells(turning).map(([, x]) => x)) : cell(t, days.get(t)));
   /** Где кончится деление, начатое в t. То, что идёт сейчас, срок не обрезает */
   const end = (t: number, step: number) => Math.min(barOf(t, step) + step, past ? to : Infinity);
@@ -122,13 +152,13 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
     }
     return map;
   };
-  const hours = own || single || wanted ? hourly(pulse, from, to, now) : new Map<number, Map<string, number>>();
+  const hours = own || single || wanted ? hourly(pulse, from, to, alive) : new Map<number, Map<string, number>>();
   /** Столбики. Сервер не работал: не ноль, а пропуск. Идущий прямо сейчас есть всегда */
   const bars = (step: number, starts: number[]) => {
     const parts = pile(step < HOUR ? table(pulse, SPAN.minute, from, to) : hours, step);
     return starts.map((t) => {
       const going = !past && t <= now && end(t, step) > now;
-      if (step === DAY && dayOf(t) === t && end(t, DAY) === t + DAY) return days.has(t) || going ? whole(t) : null;
+      if (step === DAY && dayOf(t) === t && end(t, DAY) === t + DAY) return days.has(t) || going ? full(t) : null;
       const list = parts.get(t);
       if (!list) return going ? cell(0) : null;
       return step === DAY ? tidy(merge(list)) : merge(list);
@@ -153,44 +183,37 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
     looked: total - x.watched - x.pults,
   };
 
-  // Деления: числа за весь срок ещё живы, столбиков не слишком много и не один
-  let steps = STEPS.filter((s) => {
+  // Деления: числа за весь срок целы, столбиков не слишком много и не один
+  const steps = STEPS.filter((s) => {
     const n = barsOf(from, to, s).length;
-    return from >= now - lives(s) && n > 1 && n <= most;
+    return lasts(s) && (whole || (n > 1 && n <= MOST));
   });
-  const best = own ? suits(to - from) : single ? HOUR : DAY;
+  // Часы сегодняшних суток пропали: остаётся один столбик за сутки, он с числом сойдётся
+  const best = own ? suits(to - from) : single && (past || lasts(HOUR)) ? HOUR : DAY;
   const choose = () => {
     if (wanted && steps.includes(wanted)) return wanted;
     if (!own || steps.includes(best)) return best;
     // Один старый час или одни старые сутки: столбик будет один
-    return steps.find((s) => s > best) ?? steps.at(-1) ?? (hours.size ? HOUR : DAY);
+    return steps.find((s) => s > best) ?? steps.at(-1) ?? (lasts(HOUR) ? HOUR : DAY);
   };
-  let step = choose();
-  const begin = () => (single && past && !hours.size ? [] : barsOf(from, to, step).filter((t) => t <= now));
-  let starts = begin();
-  let who = bars(step, starts);
-  if (step === QUARTER && who.reduce((s, y) => s + (y ? all(y) : 0), 0) !== total) {
-    // База переросла предел и выбросила минуты раньше срока: такие столбики не сложились бы в число
-    steps = steps.filter((s) => s !== QUARTER);
-    step = choose();
-    starts = begin();
-    who = bars(step, starts);
-  }
+  const step = choose();
+  const starts = single && past && !hours.size ? [] : barsOf(from, to, step).filter((t) => t <= now);
+  const who = bars(step, starts);
 
   /** Накануне: сколько было гостей и с какого часа, если считали не с утра */
   const compare = (): AdminData["before"] => {
     const day = from - DAY;
     if (!single || !days.has(day)) return null;
-    const began = startOf(pulse, day, now);
-    return { guests: all(whole(day)), began: began === day ? null : began };
+    const began = startOf(pulse, day, alive);
+    return { guests: all(full(day)), began: began === day ? null : began };
   };
 
   const forecast = (): AdminData["forecast"] => {
-    const since = past ? null : fullFrom(pulse, now);
+    const since = past ? null : fullFrom(pulse, now, alive);
     if (since === null) return null;
     const today = dayOf(now);
     const hour = barOf(now, HOUR);
-    const known = new Map(cells(hourly(pulse, today - HISTORY * DAY, now + 1, now)));
+    const known = new Map(cells(table(pulse, SPAN.hour, today - HISTORY * DAY, now + 1)));
     const count = (of: (x: Who) => number) =>
       hopes(now, since, passed(now), (at) => {
         const y = known.get(at);
@@ -205,7 +228,7 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
     const last = who.at(-1);
     const slots = barsOf(end(starts.at(-1)!, step), today + DAY, step);
     return {
-      guests: range(all(whole(today)), rest(come, hour, today + DAY)),
+      guests: range(all(full(today)), rest(come, hour, today + DAY)),
       bars:
         step < HOUR
           ? []
@@ -217,7 +240,7 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
     };
   };
 
-  const began = single ? startOf(pulse, from, now) : from;
+  const began = single ? startOf(pulse, from, alive) : from;
   return {
     view: { span, from, to, past, empty: past && !there.length, first, began: began === from ? null : began },
     before: compare(),
@@ -232,25 +255,26 @@ export function guests(pulse: Pulse, asked: View, now: number, wanted?: number, 
   };
 }
 
-const sinceOf = (pulse: Pulse, now: number) => {
+/** С какого часа вообще есть числа */
+const sinceOf = (pulse: Pulse, alive: number) => {
   const first = pulse.first();
-  return first === null ? null : (startOf(pulse, first, now) ?? first);
+  return first === null ? null : (startOf(pulse, first, alive) ?? first);
 };
 /** Ответ на /admin/guests. null: просят непонятное */
 export function answer(q: URLSearchParams, pulse: Pulse, now: number): GuestCard | null {
-  const view = viewOf(q, sinceOf(pulse, now), now);
-  const step = q.has("step") ? Number(q.get("step") || NaN) : undefined;
+  const alive = aliveFrom(pulse, HOUR, now);
+  const view = viewOf(q, sinceOf(pulse, alive), alive, now);
+  const step = q.has("step") ? digits(q.get("step")) : undefined;
   if (!view || (step !== undefined && !STEPS.includes(step))) return null;
   return guests(pulse, view, now, step);
 }
-/** Ответ на /admin/guests/tape: все столбики этого деления, пока их числа живы. По ним хозяин тянет график */
+/** Ответ на /admin/guests/tape: все столбики этого деления, пока их числа целы. По ним хозяин тянет график */
 export function tape(q: URLSearchParams, pulse: Pulse, now: number): GuestCard | null {
-  const step = Number(q.get("step") || NaN);
+  const step = digits(q.get("step"));
   if (!STEPS.includes(step)) return null;
   const to = barOf(now, HOUR) + HOUR;
-  const old = to - lives(step);
-  // Недосчитанный столбик на краю не берём
-  const whole = barOf(old, step) === old ? old : barOf(old, step) + step;
-  const from = Math.min(to - HOUR, Math.max(whole, sinceOf(pulse, now) ?? whole));
-  return guests(pulse, { span: OWN, from, to, past: false }, now, step, Infinity);
+  // Недосчитанный столбик на краю не берём. Период стоит по часам, поэтому и четверти начинаем с часа
+  const since = sinceOf(pulse, aliveFrom(pulse, HOUR, now)) ?? to;
+  const from = Math.min(to - HOUR, Math.max(ceil(aliveFrom(pulse, step, now), Math.max(step, HOUR)), since));
+  return guests(pulse, { span: OWN, from, to, past: false }, now, step, true);
 }

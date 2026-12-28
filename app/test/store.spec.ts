@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { answer, tape } from "../server/guests.ts";
 import type { Entry } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, Pulse, SPAN } from "../server/pulse.ts";
 import { Shelves } from "../server/store.ts";
@@ -88,6 +89,45 @@ test("старое уходит, размер ограничен, полная �
     expect(q.read(SPAN.day, 0, "ask")).toHaveLength(1);
   } finally {
     rmSync(dir, { recursive: true });
+  }
+});
+
+test("база переросла предел и выбросила старое раньше срока: столбики «Гостей» всё равно складываются в число", () => {
+  // Одни сутки, трое и десять. Предел в один байт: под нож идут минуты, часы и сутки
+  for (const [hours, soft] of [6, 13, 30, 76, 240].flatMap((h) => [1, 60_000].map((x) => [h, x] as const))) {
+    const dir = folder();
+    try {
+      let now = Date.parse("2026-12-28T10:20:00+03:00") - hours * HOUR;
+      const s = new Shelves(`${dir}/show.db`, { soft: 1e9, hard: 1e9 }, () => now);
+      const p = new Pulse(() => now);
+      p.open(s);
+      for (let i = 0; i < hours * 4; i++, now += HOUR / 4) {
+        p.gauge("rooms", 1);
+        p.count("who:guest:pc", 1 + (i % 7));
+      }
+      p.flush();
+      s.close();
+      const cut = new Shelves(`${dir}/show.db`, { soft, hard: 1e9 }, () => now);
+      cut.sweep();
+      const q = new Pulse(() => now);
+      q.open(cut);
+      const sum = (x: { guests: (number | null)[] }) => x.guests.reduce<number>((a, b) => a + (b ?? 0), 0);
+      const steps = [HOUR / 4, HOUR, 4 * HOUR, DAY];
+      for (const query of ["span=day", "span=2026-12-27", "span=week", "last=2", "last=6", "last=20", "last=100"])
+        for (const step of steps) {
+          const d = answer(new URLSearchParams(`${query}&step=${step}`), q, now)!;
+          const name = `${hours} ч, предел ${soft}, ${query}, деление ${step / HOUR} ч`;
+          if (d.starts.length) expect(sum(d), name).toBe(d.people.guests);
+          else expect(query, name).toBe("span=2026-12-27");
+        }
+      for (const step of steps) {
+        const d = tape(new URLSearchParams({ step: String(step) }), q, now)!;
+        expect([d.step, sum(d)]).toEqual([step, d.people.guests]);
+      }
+      cut.close();
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   }
 });
 

@@ -98,13 +98,13 @@ export class Shelves implements Store, Shelf, LinkShelf {
       )
       .all(span, from, to, ...starts.flatMap((x) => [x, `${x}\u{10ffff}`]));
   }
-  first(prefix = "") {
+  first(prefix = "", span: Span = SPAN.day, from = 0) {
     return (
       this.db
-        .query<{ at: number }, [number, string, string]>(
-          "SELECT at FROM pulse_cells WHERE span = ? AND name >= ? AND name < ? ORDER BY at LIMIT 1",
+        .query<{ at: number }, [number, number, string, string]>(
+          "SELECT at FROM pulse_cells WHERE span = ? AND at >= ? AND name >= ? AND name < ? ORDER BY at LIMIT 1",
         )
-        .get(SPAN.day, prefix, `${prefix}\u{10ffff}`)?.at ?? null
+        .get(span, from, prefix, `${prefix}\u{10ffff}`)?.at ?? null
     );
   }
 

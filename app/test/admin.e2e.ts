@@ -1965,7 +1965,7 @@ async function days() {
     // Мышью, как в TradingView: график тянут, шкалу под ним растягивают
     const plot = page.locator("#guests-plot .plot");
     /** Протянуть на столько столбиков, когда их видно of. axis: взялись за шкалу */
-    const drag = async (bars: number, of: number, axis = false) => {
+    const drag = async (bars: number, of: number, axis = false, rest = 500) => {
       await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
       const box = (await plot.boundingBox())!;
       const [x, y] = [box.x + box.width * (bars > 0 ? 0.3 : 0.7), box.y + (axis ? box.height - 10 : box.height / 3)];
@@ -1977,10 +1977,14 @@ async function days() {
       const early = asked.length > n; // пока держат, не спрашиваем
       await page.mouse.up();
       await page.mouse.move(0, 0);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(rest);
       return !early && asked.length === n + 1;
     };
     const lines = async () => (await page.locator("#guests-plot .aloud tr").count()) - 1;
+    const edgesOne = async (name: string) => {
+      const { rows, same } = await posts(page, "#guests-plot");
+      check(`${name}: на холсте он один`, rows === 1 && same);
+    };
     check("потянули сутки вправо на пять часов: один запрос, когда отпустили", await drag(5, 24));
     const pan = await shows(page, "график утащили в прошлое", asked.at(-1)!);
     check(
@@ -2045,6 +2049,77 @@ async function days() {
     check("короткий щелчок открывает сутки, как раньше", (await first(page)) === came(1));
     await press(page, "Сегодня");
     await on(page, today);
+
+    // Крайние столбики обрезаны границами периода, а длину сдвиг не меняет
+    for (const [hours, name] of [
+      [20, "4ч"],
+      [30, "1д"],
+      [6, "15м"],
+    ] as const) {
+      await page.locator("#guests-last").fill(String(hours));
+      await page.keyboard.press("Enter");
+      await shows(page, `${hours} часов перед сдвигом`, `last=${hours}`);
+      if (name !== "15м") await tap(page, name);
+      await page.waitForTimeout(300);
+      await drag(1, await lines());
+      const d = await shows(page, `${hours} часов по ${name}, сдвиг на столбик`, asked.at(-1)!);
+      check(`длина прежняя: ${(d.view.to - d.view.from) / HOUR} ч, и это уже прошлое`, d.view.to - d.view.from === hours * HOUR && d.view.past); // prettier-ignore
+    }
+
+    // Отпустили график и тут же выбрали другое: жест больше ничего не значит
+    const hasty = async (name: string, go: () => Promise<unknown>, want: string) => {
+      await tap(page, "24ч");
+      await page.waitForTimeout(300);
+      const n = asked.length;
+      await drag(5, 24, false, 60);
+      await go();
+      await page.waitForTimeout(700);
+      const got = asked.slice(n).join(" ");
+      check(`потянули и сразу «${name}»: спросили «${got}», столбиков ${await lines()}`, got === want);
+    };
+    await hasty("12ч", () => tap(page, "12ч"), "last=12");
+    await shows(page, "и видно 12 часов", "last=12");
+    await hasty("Сбросить", () => tap(page, "Сбросить"), "");
+    check("и видно сегодня", (await about(page)) === "" && (await lines()) === 24);
+    await hasty("Вчера", () => press(page, "Вчера"), "");
+    await on(page, day(1));
+    check("и видно вчера", (await first(page)) === came(1) && (await lines()) === 24);
+    await press(page, "Сегодня");
+    await on(page, today);
+
+    // Ушли в другую вкладку с нажатой кнопкой, и отпустили уже там: график всё равно досчитал
+    await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    const grip = await column(page, 6, 24);
+    const held = asked.length;
+    await page.mouse.move(...grip);
+    await page.mouse.down();
+    await page.mouse.move(grip[0] + (await field(plot)) / 6, grip[1], { steps: 20 });
+    await page.evaluate(() => dispatchEvent(new Event("blur")));
+    await page.waitForTimeout(500);
+    check("отпустили не над страницей: жест закончился сам", asked.length === held + 1);
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+
+    // Период в один столбик: виден он один, без соседа, и число его же. Час берём тот, где гости есть и у соседа
+    let busy = 0;
+    for (let ago = 3; !busy && ago < 12; ago++) {
+      const { starts, guests: come } = await card(`span=${dateOf(day(ago))}`);
+      busy = starts[come.findIndex((n, i) => i > 0 && !!n && !!come[i - 1])] ?? 0;
+    }
+    await page.evaluate(
+      ([from, to]) =>
+        sessionStorage.setItem("guests", JSON.stringify({ span: "day", period: { from, to }, step: null })),
+      [busy, busy + HOUR],
+    );
+    await page.reload();
+    await page.locator("#desk").waitFor();
+    const single = await shows(page, "один час", `from=${busy}&to=${busy + HOUR}`);
+    await edgesOne("один столбик");
+    await plot.hover(); // подъехала лента, соседи появились, но за краем
+    await page.waitForTimeout(500);
+    await edgesOne("он же посреди ленты");
+    check(`столбик и число это ${single.people.guests}`, single.starts.length === 1 && single.people.guests > 0);
+    await tap(page, "Сбросить");
 
     // Долгий ответ на прежний выбор новому не мешает, сбой повторяется сам
     let fails = 1;

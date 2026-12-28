@@ -19,7 +19,7 @@ type Period = { last: number } | { from: number; to?: number };
 type Want = { period: Period | null; step: number | null };
 const USUAL: Want = { period: null, step: null };
 
-const graph = new Graph(false, { moved, home });
+const graph = new Graph(false, { moved, scaled, home });
 $("guests-plot").append(graph.root);
 const request = asker<GuestCard>(FRESH);
 const roll = asker<GuestCard>(TAPE);
@@ -39,7 +39,7 @@ let tape: GuestCard | null = null;
 /** Про какое деление спросили ленту последним */
 let asked = 0;
 /** Куда хозяин только что дотянул график: числа за это время ещё едут */
-let seen: [from: number, to: number] | null = null;
+let seen: readonly [from: number, to: number] | null = null;
 /** Сколько будущих столбиков он при этом видит */
 let margin = 0;
 
@@ -124,8 +124,9 @@ function turn() {
   good = want;
   if (page) paint(page);
 }
-/** where: что при этом видно на графике. Нет: ровно свой срок */
+/** where: что при этом видно на графике. Нет: ровно свой срок, и выбрали его не мышью */
 function set(next: Want, where: typeof seen = null, future = 0) {
+  if (!where) graph.drop();
   say("");
   [seen, margin] = [where, future];
   if (JSON.stringify(next) === JSON.stringify(want)) {
@@ -137,6 +138,7 @@ function set(next: Want, where: typeof seen = null, future = 0) {
 }
 /** Хозяин выбрал срок всей страницы: своего больше нет */
 export function forgetGuests() {
+  graph.drop();
   if (want !== USUAL) set(USUAL);
 }
 /** Зовут, когда пришли свежие числа страницы */
@@ -239,7 +241,9 @@ function lay(d: GuestCard): NonNullable<typeof line> {
   const now = page!.now;
   const map = new Map<number, Bar>();
   // Свежие числа срока ложатся поверх ленты. Крайние столбики в нём обрезаны, подпись у них честная
-  for (const x of tape?.step === step ? [tape, d] : [d])
+  // Вкладка спала, и лента кончилась раньше срока: без неё, иначе в ряду была бы дыра
+  const near = tape?.step === step && (tape.starts.at(-1) ?? 0) + step >= d.starts[0]!;
+  for (const x of near ? [tape!, d] : [d])
     x.starts.forEach((at, i) => {
       const key = barOf(at, step);
       const end = Math.min(key + step, x.view.past ? x.view.to : Infinity);
@@ -256,7 +260,11 @@ function lay(d: GuestCard): NonNullable<typeof line> {
   }
   const place = (at: number) => bars.findIndex((x) => barOf(x.at, step) === barOf(at, step));
   const last = bars.length - 1;
-  if (seen) return { bars, till, going, from: place(seen[0]), to: place(seen[1] - 1) };
+  const { period } = want;
+  if (seen) {
+    const to = period && "to" in period ? place(seen[1] - 1) : Math.min(last, till + margin);
+    return { bars, till, going, from: place(seen[0]), to };
+  }
   // Сутки показываем целиком, с местом до шести утра: утром график не растягивается в один столб
   const to = view.past ? place(view.to - 1) : view.span === "day" ? last : Math.min(last, till + margin);
   return { bars, till, going, from: place(view.from), to };
@@ -290,31 +298,52 @@ function plot(d: GuestCard) {
     pick: d.step === DAY ? (i) => choose(dateOf(dayOf(bars[i]!.at)), true) : undefined,
   });
 }
-/** График дотянули: видны деления от того, что началось в a, до того, что началось в b. За край ленты не уходим, а длина
- *  прежняя */
-function moved(a: number, b: number) {
-  if (!card || !line) return;
-  const { bars, till, going } = line;
-  const { step } = card;
-  // Деления идут подряд, поэтому место считаем и за краем
-  const place = (at: number) => Math.round((barOf(at, step) - barOf(bars[0]!.at, step)) / step);
-  let [from, to] = [place(a), place(b)];
-  const last = bars.length - 1;
-  if (from < 0) [from, to] = [0, to - from];
-  if (to > last) [from, to] = [Math.max(0, from - to + last), last];
-  from = Math.min(from, till);
-  if (from === line.from && to === line.to) return;
-  const [first, end] = [bars[from]!.at, bars[to]!.end];
-  const live = going && to >= till;
+/** Что сейчас видно, точно, а не по краям столбиков: у четырёх часов крайние обрезаны границами периода */
+function frame({ view }: GuestCard, { bars, till, from, to }: NonNullable<typeof line>): readonly [number, number] {
+  if (seen) return seen;
+  // Свой период по сейчас кончается вместе с этим часом, а столбик может идти и дальше
+  return [bars[from]!.at, view.span === "own" && !view.past && to === till ? view.to : bars[to]!.end];
+}
+/** Выбрали мышью: срок с first по end, границы ровно по часам. Дошёл до идущего часа: значит, по сейчас */
+function choice(first: number, end: number) {
+  const { bars, till, going } = line!;
+  const now = barOf(page!.now, HOUR) + HOUR;
+  const live = going && end >= now;
+  const future = live && end > now ? bars.findIndex((x) => x.end >= end) - till : 0;
   set(
-    { period: live ? { from: first } : { from: first, to: end }, step: want.step ?? step },
+    { period: live ? { from: first } : { from: first, to: end }, step: want.step ?? card!.step },
     [first, end],
-    Math.max(0, to - till),
+    future,
   );
-  plot(card);
+  plot(card!);
+}
+/** График сдвинули на by мс. Обе границы едут вместе, поэтому длина прежняя. За край чисел не уходим */
+function moved(by: number) {
+  if (!card || !line) return;
+  const { bars, till } = line;
+  const [first, end] = frame(card, line);
+  // Четверть часа это сдвиг на час: период стоит по часам
+  const whole = Math.sign(by) * Math.max(HOUR, Math.round(Math.abs(by) / HOUR) * HOUR);
+  const most = Math.max(0, Math.min(bars.at(-1)!.end - end, barOf(bars[till]!.at, HOUR) - first));
+  const far = Math.max(Math.min(0, bars[0]!.at - first), Math.min(most, whole));
+  if (far) choice(first + far, end + far);
+}
+/** Шкалу растянули: видны столбики от того, что у a, до того, что у b */
+function scaled(a: number, b: number) {
+  if (!card || !line) return;
+  const { bars, till, from, to } = line;
+  const place = (at: number) => Math.round((at - barOf(bars[0]!.at, card!.step)) / card!.step);
+  const left = Math.max(0, Math.min(place(a), till));
+  const right = Math.max(left, Math.min(place(b), bars.length - 1));
+  // Край, который не двигали, остаётся ровно там, где был
+  const was = frame(card, line);
+  const first = left === from ? was[0] : barOf(bars[left]!.at, HOUR);
+  const end = right === to ? was[1] : barOf(bars[right]!.end - 1, HOUR) + HOUR;
+  if (left !== from || right !== to) choice(first, end);
 }
 /** Дважды щёлкнули по шкале: обычный вид */
 function home() {
+  graph.drop();
   if (want.period) set(USUAL);
 }
 

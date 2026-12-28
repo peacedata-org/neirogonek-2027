@@ -3,7 +3,7 @@ import { barsOf, DAY, dateOf, dayFrom, dayOf, HOUR, MINUTE } from "../day.ts";
 import { HOSTS } from "../server/geo.ts";
 import { answer, tape } from "../server/guests.ts";
 import { period } from "../server/period.ts";
-import { Pulse, type Row, SPAN } from "../server/pulse.ts";
+import { Pulse, type Row, SPAN, type Span } from "../server/pulse.ts";
 import { spanOf } from "../server/span.ts";
 import { Tags } from "../server/tags.ts";
 import { parse } from "../tags.ts";
@@ -14,17 +14,21 @@ const msk = (text: string) => Date.parse(`${text}:00+03:00`);
 function world(start: string) {
   let now = msk(start);
   const rows: Row[] = [];
+  let full = false;
   const p = new Pulse(() => now);
   p.open({
-    add: (more) => void rows.push(...more.map((r) => ({ ...r }))),
+    add: (more) => {
+      if (full) throw new Error("database or disk is full");
+      rows.push(...more.map((r) => ({ ...r })));
+    },
     mark: () => null,
     read: (span, from, prefix: string | string[] = "", to = Infinity) =>
       rows.filter(
         (r) => r.span === span && r.at >= from && r.at < to && [prefix].flat().some((x) => r.name.startsWith(x)),
       ),
-    first: (prefix = "") =>
+    first: (prefix = "", span = SPAN.day, from = 0) =>
       rows
-        .filter((r) => r.span === SPAN.day && r.name.startsWith(prefix))
+        .filter((r) => r.span === span && r.at >= from && r.name.startsWith(prefix))
         .reduce<number | null>((a, r) => Math.min(a ?? r.at, r.at), null),
   });
   const tags = new Tags(p, () => now);
@@ -38,6 +42,16 @@ function world(start: string) {
     ask: (query: string) => answer(new URLSearchParams(query), p, now),
     /** Что ответит /admin/guests/tape */
     tape: (step: number | string) => tape(new URLSearchParams({ step: String(step) }), p, now),
+    /** Места в базе не осталось: она не пишется */
+    fill: (on: boolean) => (full = on),
+    /** Базе не хватило места, и она выбросила старую половину, как sweep в store.ts */
+    halve: (span: Span) => {
+      p.flush();
+      const at = rows.filter((r) => r.span === span).map((r) => r.at);
+      const edge = at.reduce((a, b) => Math.min(a, b), Infinity) / 2 + Math.max(...at) / 2;
+      for (let i = rows.length; i--;) if (rows[i]!.span === span && rows[i]!.at < edge) rows.splice(i, 1);
+      return edge;
+    },
     forget: (from: number) => {
       p.flush();
       for (let i = rows.length; i--;)
@@ -471,6 +485,7 @@ describe("свой период у «Гостей»", () => {
     for (const list of [d.guests, d.watched, d.rough]) expect(list).toHaveLength(d.starts.length);
   };
   const span = (from: string, to: string) => `from=${msk(from)}&to=${msk(to)}`;
+  const now = (w: ReturnType<typeof world>) => w.tape(HOUR)!.view.to;
   /** Четверо суток подряд. Каждый час в 07 и 37 минут приходят люди, их столько, какой это час по Москве, плюс один */
   function steady(till = "2026-12-28T09:20") {
     const w = world("2026-12-25T06:00");
@@ -546,6 +561,78 @@ describe("свой период у «Гостей»", () => {
     agrees(d);
   });
 
+  it("базе не хватило места, и старая половина часов пропала: столбики всегда сходятся с числом", () => {
+    const w = steady();
+    const before = { week: w.look("week").people.guests, day: w.look("2026-12-26").people.guests };
+    w.halve(SPAN.minute);
+    const edge = w.halve(SPAN.hour);
+    expect(dateOf(dayOf(edge))).toBe("2026-12-26"); // из этих суток уцелел вечер
+    for (const query of [
+      "span=day",
+      "span=week",
+      "span=month",
+      "span=2026-12-27",
+      "last=6",
+      "last=20",
+      "last=72",
+      "last=960",
+    ])
+      for (const step of [null, QUARTER, HOUR, FOUR, DAY]) agrees(w.ask(step ? `${query}&step=${step}` : query)!);
+    // Число у недели прежнее, но по часам её уже не разбить
+    const week = w.ask(`span=week&step=${HOUR}`)!;
+    expect([week.people.guests, week.step, week.steps]).toEqual([before.week, DAY, [DAY]]);
+    // Обрезанные сутки: итог есть, а половины графика нет
+    expect([w.look("2026-12-26").people.guests, w.look("2026-12-26").starts]).toEqual([before.day, []]);
+    // Период задел пропавшие часы: целые сутки. Не задел: как был
+    expect(w.ask(span("2026-12-26T12:00", "2026-12-27T12:00"))!.view.from).toBe(msk("2026-12-26T06:00"));
+    expect(w.ask(span("2026-12-26T22:00", "2026-12-27T12:00"))!.view.from).toBe(msk("2026-12-26T22:00"));
+    // Прогноз обрезанные сутки не считает: осталась одна целая прошлая
+    expect(w.look("day").forecast).toBeNull();
+    // Лента отвечает тем делением, о котором спросили, и начинается с целого столбика
+    for (const step of [QUARTER, HOUR, FOUR, DAY]) {
+      const d = w.tape(step)!;
+      expect(d.step).toBe(step);
+      if (step < DAY) expect(d.starts[0]).toBeGreaterThanOrEqual(step === QUARTER ? now(w) - 2 * DAY : edge);
+      agrees(d);
+    }
+  });
+
+  it("пропали утренние часы сегодняшних суток: один столбик, и он равен числу", () => {
+    const w = world("2026-12-28T06:00");
+    for (let h = 6; h < 18; h++) {
+      w.at(`2026-12-28T${String(h).padStart(2, "0")}:30`);
+      w.p.count("who:guest:pc", 2);
+    }
+    expect(w.look("day").guests).toHaveLength(12);
+    w.halve(SPAN.minute);
+    w.halve(SPAN.hour);
+    const d = w.look("day");
+    expect([d.people.guests, d.step, d.guests, d.steps]).toEqual([24, DAY, [24], [DAY]]);
+    expect(d.peak).toHaveLength(1);
+    expect(w.ask(`last=3&step=${HOUR}`)!.guests).toEqual([2, 2, 2]);
+    expect(w.ask("last=12")!.people.guests).toBe(24);
+    for (const step of [QUARTER, HOUR, FOUR, DAY]) agrees(w.tape(step)!);
+  });
+
+  it("база не писалась, и минуты в памяти не поместились: 15 минут не предлагаем, пока они не наберутся", () => {
+    const w = steady();
+    w.p.flush();
+    w.at("2026-12-28T09:25");
+    w.p.count("who:guest:pc", 3);
+    w.fill(true);
+    for (let i = 0; i < 4500; i++) w.p.tally(`song:${i}`);
+    w.p.flush();
+    w.fill(false);
+    w.p.flush();
+    const d = w.ask("last=6")!;
+    expect([d.step, d.steps.includes(QUARTER)]).toEqual([HOUR, false]);
+    agrees(d);
+    w.at("2026-12-28T12:10");
+    w.p.count("who:guest:pc");
+    expect(w.ask("last=2")!.step).toBe(QUARTER);
+    agrees(w.ask("last=2")!);
+  });
+
   it("деление подбираем по длине, а недоступных не предлагаем", () => {
     const w = steady();
     const got = (query: string) => (({ step, steps }) => [step, ...steps].map((x) => x / HOUR))(w.ask(query)!);
@@ -581,6 +668,24 @@ describe("свой период у «Гостей»", () => {
     expect(w.ask("last=200")!.steps).toEqual([HOUR, FOUR, DAY]);
     expect(w.ask("last=201")!.steps).toEqual([FOUR, DAY]);
     expect(w.ask("last=250")!.step).toBe(DAY);
+  });
+
+  it("раньше четырёхсот суток не начинаем, даже когда чисел нет совсем", () => {
+    const empty = world("2026-12-28T10:20");
+    const oldest = msk("2026-12-28T06:00") - 399 * DAY;
+    for (const query of ["from=0", `from=0&to=${msk("2027-01-05T00:00")}`, `from=0&step=${QUARTER}`]) {
+      const d = empty.ask(query)!;
+      expect([d.step, d.starts.length, d.starts[0]]).toEqual([DAY, 400, oldest]);
+    }
+    expect(empty.ask("from=0&to=1000")).toBeNull();
+    for (const step of [QUARTER, HOUR, FOUR, DAY]) expect(empty.tape(step)!.starts.length).toBeLessThanOrEqual(4);
+    // База старше предела: вся история в столбиках по суткам, но не больше
+    const w = world("2025-01-01T12:00");
+    w.p.count("who:guest:pc", 5);
+    w.at("2026-12-28T10:20");
+    w.p.count("who:guest:pc", 2);
+    expect([w.ask("from=0")!.starts.length, w.ask("from=0")!.people.guests]).toEqual([400, 2]);
+    expect(w.tape(DAY)!.starts).toHaveLength(400);
   });
 
   it("свои «с» и «по»: до часа наружу, будущее и время до первых чисел отрезаны", () => {
@@ -692,6 +797,9 @@ describe("свой период у «Гостей»", () => {
       "last=20&step=0",
       "last=20&step=",
       "last=20&step=60000",
+      "last=20&step=36e5",
+      "last=20&step=3600000.0",
+      "last=20&step=%203600000",
       "last=20&step=час",
       "from=99999999999999999999&to=999999999999999999999",
     ])

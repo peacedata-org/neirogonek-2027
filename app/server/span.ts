@@ -10,6 +10,11 @@ export const OWN = "own";
 /** Последние N часов: не больше сорока суток, дольше часы не живут */
 const MOST = lives(HOUR) / HOUR;
 
+/** Самые старые сутки, которые база ещё хранит целиком. Раньше них не начинаем никогда, даже если чисел ещё нет */
+export const oldest = (now: number) => dayOf(now) - lives(DAY) + DAY;
+/** Целое число из запроса: только десятичные цифры */
+export const digits = (x: string | null) => (/^\d{1,15}$/.test(x ?? "") ? Number(x) : NaN);
+
 /** Что просит страница: day, week, month или дата прошлых суток. Непонятное и будущее это сегодня */
 export function spanOf(asked: string | null, now: number): View {
   const today = dayOf(now);
@@ -21,10 +26,11 @@ export function spanOf(asked: string | null, now: number): View {
 }
 
 /** Срок для графика «Гости»: span=, как у всей страницы, last=ЧАСЫ или from= и to= в мс, без to по сейчас.
- *  since: с какого часа вообще есть числа. null: просят непонятное или чисел за это время нет и быть не может */
-export function viewOf(q: URLSearchParams, since: number | null, now: number): View | null {
+ *  since: с какого часа вообще есть числа, hours: с какого целы часы. null: просят непонятное или чисел за это время нет и
+ *  быть не может */
+export function viewOf(q: URLSearchParams, since: number | null, hours: number, now: number): View | null {
   const given = ["span", "last", "from", "to"].filter((x) => q.has(x)).join();
-  const whole = (x: string) => (/^\d{1,15}$/.test(q.get(x)!) ? Number(q.get(x)) : NaN);
+  const whole = (x: string) => digits(q.get(x));
   if (given === "span") {
     const asked = q.get("span")!;
     const known = asked === "day" || Object.hasOwn(LONG, asked) || dayFrom(asked) !== null;
@@ -41,8 +47,8 @@ export function viewOf(q: URLSearchParams, since: number | null, now: number): V
     const till = given === "from" ? end : whole("to");
     if (whole("from") < till) [from, to] = [barOf(whole("from"), HOUR), Math.min(end, barOf(till - 1, HOUR) + HOUR)];
   }
-  from = Math.max(from, since ?? from);
-  // Часов старше сорока суток нет, остались целые сутки
-  if (from < now - lives(HOUR)) [from, to] = [dayOf(from), dayOf(to - 1) + DAY];
+  from = Math.max(from, since ?? 0, oldest(now));
+  // Часов этого времени уже нет, остались целые сутки
+  if (from < hours) [from, to] = [dayOf(from), dayOf(to - 1) + DAY];
   return from < to ? { span: OWN, from, to, past: to <= now } : null;
 }
