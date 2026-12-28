@@ -1,7 +1,7 @@
 import * as menu from "/menu.js";
 
 // Статичные состояния index.html. Все размеры, рамки и слои берём из штатного tv.css.
-export function studio(doc, id) {
+export function studio(doc, id, device) {
   if (!/^(A[1-6]|S[1-7]|U[1-5])$/.test(id)) return [];
   const get = (selector) => doc.querySelector(selector);
   const tv = get("#tv");
@@ -69,7 +69,15 @@ export function studio(doc, id) {
     tv.classList.add("idle");
     board();
     get("#hello").classList.add("on");
-    get('#ways a[href="/tv"]').classList.add("on");
+    const modern = !!doc.documentElement.dataset.shot;
+    get(device === "pc" ? '#ways a[href="/pc"]' : '#ways a[href="/tv"]').classList.add("on");
+    if (modern) {
+      const row = doc.createElement("div");
+      row.className = "entry-row";
+      get("#enter").textContent = "Ввести код вечера";
+      row.append(get("#enter"), get("#ways"));
+      tv.append(row);
+    }
     layer("Продолжить другой вечер", "#enter");
     layer("Выбор экрана", "#ways");
     if (id === "A3") {
@@ -79,7 +87,7 @@ export function studio(doc, id) {
       get("#slots").innerHTML = "<span>••• •••</span><span>пароль ····</span>";
       layer("Код и пароль", "#slots");
       const keys = layer("Клавиатура", "#keys");
-      for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", "Закрыть"]) {
+      for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", modern ? "Назад" : "Закрыть"]) {
         const button = doc.createElement("button");
         button.textContent = key;
         if (key === "5") {

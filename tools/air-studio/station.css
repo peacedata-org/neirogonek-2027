@@ -174,7 +174,6 @@
   padding: 0.3rem;
 }
 #hello button,
-#enter,
 #keys button,
 #warn button {
   background: var(--lime);
@@ -188,8 +187,49 @@
 #hello #again:not(.on) {
   background: var(--paper);
 }
-#enter {
-  font-size: 1.7rem;
+.entry-row {
+  display: none;
+}
+html:not([data-shot="A3"]) body:not(.solo) #tv.idle .entry-row {
+  position: absolute;
+  left: 47.5%;
+  bottom: 1.9rem;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  gap: 0.65rem;
+  align-items: stretch;
+}
+.entry-row #enter,
+.entry-row #ways {
+  position: static;
+  transform: none;
+  flex: none;
+}
+.entry-row #enter {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0 1.4rem;
+  border: 0.42rem solid var(--ink);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 800 1.65rem/1.2 var(--type);
+  box-shadow: none;
+}
+.entry-row #enter::before {
+  content: "";
+  width: 1.8rem;
+  height: 1.8rem;
+  background: radial-gradient(circle, currentColor 0.2rem, transparent 0.22rem) 0 0 / 0.6rem 0.6rem;
+}
+#keys button:last-child:not(.on) {
+  color: var(--aqua);
+}
+[data-shot="A3"] #pad {
+  left: 16.5rem;
+  width: 62rem;
 }
 #ways,
 #ways a {

@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { answerFilm } from "./answer-film.js";
 
 // Точки монтажа в личных записях: название, начало и длина (с), уровень относительно оригинала.
 const videoAnswer = ["Табло", 0, 1.8, 0.45];
@@ -33,7 +34,7 @@ export async function samples(root, player, listen, stop, reveal) {
   if (!Array.isArray(list) || !list.length) return;
   const tracks = new Map(list.map((item, index) => [item.label, { ...item, index }]));
   const cache = new Map();
-  let active, current;
+  let active, current, screen;
 
   function paint(button, playing) {
     if (!button) return;
@@ -68,17 +69,21 @@ export async function samples(root, player, listen, stop, reveal) {
   function play([label, start = 0, duration, level = 1], button, animate, replay, scene) {
     const onlyHost = scene === "G3" && clip.checked;
     const withVoice = host.checked && voices.includes(scene);
+    const film = scene && screen?.querySelector("[data-answer-poster]");
     if (onlyHost && !withVoice) return;
     const { index, gain = 1, lead = 0 } = tracks.get(label);
     const controller = new AbortController();
     const { signal } = controller;
     active = { button, controller };
     paint(button, true);
-    const ended = () => {
+    const finish = () => {
       if (!signal.aborted) clear();
     };
+    const movie = film ? answerFilm(screen, scene, signal, finish) : null;
+    const ended = movie ? () => movie.duck(false) : finish;
+    const skipEffect = onlyHost || (movie && !accent.checked);
     const speech = withVoice ? decode(scene, signal).catch(() => null) : null;
-    const ready = Promise.all([onlyHost ? null : decode(index, signal), speech]).catch(() => {
+    const ready = Promise.all([skipEffect ? null : decode(index, signal), speech, movie?.ready]).catch(() => {
       if (signal.aborted) return;
       clear();
       if (button) button.title = "Не удалось открыть запись";
@@ -87,7 +92,11 @@ export async function samples(root, player, listen, stop, reveal) {
       if (!pair || signal.aborted) return;
       const [buffer, voice] = pair;
       if (withVoice && !voice) switcher.title = "Реплика недоступна";
-      if (onlyHost) {
+      if (movie && voice) {
+        const timer = setTimeout(() => movie.duck(true), (entrance[scene] - 0.1) * 1000);
+        signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+      }
+      if (skipEffect) {
         if (voice) player.playSample(voice, { delay: entrance[scene], ended });
         else ended();
         return;
@@ -122,7 +131,13 @@ export async function samples(root, player, listen, stop, reveal) {
   host.type = "checkbox";
   host.id = "withHost";
   switcher.append(host, "С Аркадием");
-  // В макете вместо видео стоит постер. Оба варианта фона можно проверить на одном кадре.
+  const accentSwitch = document.createElement("label");
+  const accent = document.createElement("input");
+  accent.type = "checkbox";
+  accent.id = "withAccent";
+  accent.checked = true;
+  accentSwitch.append(accent, "Отбивка");
+  // На G3 фоновый клип показан стоп-кадром. Примеряем оба варианта звука.
   const clipSwitch = document.createElement("label");
   const clip = document.createElement("input");
   clip.type = "checkbox";
@@ -135,19 +150,21 @@ export async function samples(root, player, listen, stop, reveal) {
     button.lastChild.textContent = clip.checked ? "Только голос" : "Миллионер · Вопрос";
     button.hidden = clip.checked && !voices.includes("G3");
   }
-  host.onchange = clip.onchange = () => {
+  function replay() {
     stop();
     if (current === "G3") {
       questionMode();
       if (clip.checked && !host.checked) return;
     }
     if (listen()) play(scenes[current], root.firstElementChild, current === "G4", true, current);
-  };
+  }
+  for (const option of [host, clip, accent]) option.onchange = replay;
   const originals = root ? list.map(({ label }) => buttonFor([label], label)) : [];
   return {
     clear,
     complete: Object.values(scenes).every(([label]) => tracks.has(label)),
-    show(scene) {
+    show(scene, doc) {
+      screen = doc;
       if (!root || scene === current) return;
       current = scene;
       const cue = scenes[scene];
@@ -156,7 +173,10 @@ export async function samples(root, player, listen, stop, reveal) {
       if (root.hidden) return;
       const title = { G2: "Рубрика", G9: "Финал" }[scene] || cue[0];
       switcher.hidden = !voices.includes(scene);
-      root.append(buttonFor(cue, "Миллионер · " + title, scene), switcher);
+      const film = screen.querySelector("[data-answer-poster]");
+      const caption = film ? (scene === "G11" ? "Видео с реакцией" : "Ответ с видео") : "Миллионер · " + title;
+      root.append(buttonFor(cue, caption, scene), switcher);
+      if (film) root.append(accentSwitch);
       if (scene === "G3") {
         root.append(clipSwitch);
         questionMode();

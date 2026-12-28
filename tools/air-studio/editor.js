@@ -7,6 +7,7 @@ import { createPlayer } from "./fx-player.js";
 import { answerCues } from "./fx-percussion.js";
 import { samples } from "./samples.js";
 import { soundPanel } from "./fx-panel.js";
+import { specialSounds } from "./fx-special.js";
 import { watchCues, remote, sceneCue, revealAnswer } from "./fx-actions.js";
 
 function side(id) {
@@ -17,6 +18,7 @@ async function start() {
   const $ = (id) => document.getElementById(id);
   const view = location.pathname === "/view";
   const player = createPlayer();
+  const special = specialSounds(player);
   const bank = await samples(view ? null : $("samples"), player, listen, stopPreview, revealSample);
   const toggleSound = soundPanel(player, view, bank);
   const sizes = { tv: [1920, 1080], pc: [1440, 900], phone: [390, 844], wide: [844, 390] };
@@ -296,6 +298,8 @@ async function start() {
     const current = ++revision;
     stopPreview();
     bank?.show(null);
+    special.show(null);
+    drawSpecial();
     cutController?.abort();
     cutController = null;
     const [oldScene, oldDevice, oldSkin] = rendered.split(":");
@@ -378,11 +382,12 @@ async function start() {
       loading = false;
       running = !!draft.running;
       const screen = docs[docs.length - 1];
+      special.show(s.id, screen);
       if (draft.skin === "signal" && screen.getElementById("tv"))
         watchCues(screen, player, () => current === revision && running);
       animate();
       refresh();
-      bank?.show(s.id);
+      bank?.show(s.id, screen);
       fit();
       if (oldScene && oldScene !== s.id) playScene(false);
       $("loading").hidden = true;
@@ -646,6 +651,10 @@ async function start() {
   }
   function playScene(replay) {
     if (loading || !draft) return;
+    if (special.available) {
+      if (player.audible) special.play();
+      return;
+    }
     const reveal = draft.scene === "G4" && draft.skin === "signal" && (replay || running);
     if (bank?.scene(draft.scene, replay, reveal)) return;
     if (reveal) previewAnswer(replay);
@@ -653,7 +662,9 @@ async function start() {
   }
   function soundChanged() {
     stopAnswer();
-    if (player.audible && !loading && draft) bank?.scene(draft.scene, true, draft.scene === "G4");
+    if (!player.audible || loading || !draft) return;
+    if (special.available) special.play();
+    else bank?.scene(draft.scene, true, draft.scene === "G4");
   }
   if (!view) {
     $("sound").addEventListener("click", soundChanged);
@@ -663,6 +674,7 @@ async function start() {
     });
   }
   function stopAnswer() {
+    special.stop();
     if (bank?.clear()) player.stop();
     cancelAnswer?.();
     cancelAnswer = null;
@@ -682,7 +694,22 @@ async function start() {
   function previewMinute() {
     if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
   }
+  function drawSpecial() {
+    const b = $("specialSound");
+    b.hidden = view || !special.available;
+    $("animate").hidden = special.available;
+    b.title = (special.playing ? "Остановить: " : "Послушать: ") + special.label;
+    b.innerHTML = icon(special.playing ? "stop" : "play") + special.label;
+    pressed(b, special.playing);
+  }
+  special.onchange = drawSpecial;
+  $("specialSound").onclick = () => {
+    const playing = special.playing;
+    stopPreview();
+    if (!playing && listen()) special.play();
+  };
   function animate() {
+    drawSpecial();
     if (!running) stopPreview();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
     $("answers").hidden = view || draft.scene !== "G4" || draft.skin !== "signal";

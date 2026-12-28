@@ -566,6 +566,12 @@ iframe {
     display: none;
   }
 }
+@media (min-width: 981px) and (max-width: 1060px) {
+  .foot #specialSound {
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (max-width: 460px), (min-width: 981px) and (max-width: 1060px) {
   .foot #zoom {
     min-width: 37px;
@@ -1111,7 +1117,8 @@ dialog .row {
   .foot .row {
     gap: 2px;
   }
-  .foot button#animate {
+  .foot button#animate,
+  .foot button#specialSound {
     font-size: 0;
     gap: 0;
   }

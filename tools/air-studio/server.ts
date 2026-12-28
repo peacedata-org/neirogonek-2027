@@ -96,6 +96,25 @@ const text = (s: string, type = "text/javascript") =>
   new Response(s, { headers: { ...headers, "Content-Type": type + ";charset=utf-8" } });
 const missing = () => new Response("Не найдено", { status: 404 });
 const asset = (s: string) => (existsSync(s) ? new Response(Bun.file(s), { headers }) : missing());
+function answerVideo(path: string, range: string | null) {
+  if (!existsSync(path)) return missing();
+  const file = Bun.file(path);
+  const h = {
+    ...headers,
+    "Content-Type": "video/mp4",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Accept-Ranges": "bytes",
+  };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
+  if (!m || (!m[1] && !m[2])) return new Response(file, { headers: h });
+  const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}` } });
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: { ...h, "Content-Range": `bytes ${start}-${end}/${file.size}` },
+  });
+}
 async function script(path: string, source: string) {
   const result = await transformWithOxc(source, path, { target: "chrome79" });
   return text(result.code);
@@ -129,6 +148,9 @@ function listen(hostname: string) {
         return p.endsWith(".js") ? script(path, await Bun.file(path).text()) : asset(path);
       }
       if (p === "/menu.js") return text(menu);
+      if (editor && /^\/answers\/(G8|G10)\.mp4$/.test(p)) return answerVideo(join(cache, p), req.headers.get("range"));
+      if (editor && /^\/special\/(theme|finale)\.mp3$/.test(p)) return asset(join(web, "parts/moment", p.slice(9)));
+      if (editor && /^\/special\/Z[146]\.mp3$/.test(p)) return asset(join(cache, "voice", p.slice(9)));
       if (editor && p.startsWith("/samples/")) {
         const voice = join(cache, "voice");
         if (p === "/samples/voice.json") {

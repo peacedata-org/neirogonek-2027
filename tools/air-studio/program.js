@@ -37,6 +37,7 @@ export function program(doc, id) {
     const video = node("#v");
     const [x, y, scale] = lesson ? [7.7, 7.6, 0.515] : [9.95, 12.5, 0.467];
     const poster = doc.createElement("img");
+    if (!lesson) poster.dataset.answerPoster = "";
     poster.src = "/img/" + key + ".webp";
     poster.alt = "";
     Object.assign(poster.style, {
@@ -136,8 +137,8 @@ export function program(doc, id) {
     } else if (id === "G10" || id === "G11") {
       const reaction = id === "G11";
       game.className = reaction ? "react" : "answer wordy";
-      titles(reaction ? "Продолжи песню" : "Песня языком чиновника", reaction ? "1 : 1" : "0 : 0");
-      film(reaction ? "c11" : "c1");
+      titles("Песня языком чиновника", reaction ? "0 : 1" : "0 : 0");
+      film("c1");
       if (reaction) {
         layer(
           "Реплика под клипом",

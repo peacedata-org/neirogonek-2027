@@ -80,7 +80,7 @@ function common(tv, id, layers) {
   if (id !== "Z7") add("Фон студии", ".gr-back");
 }
 
-async function television(doc, id, take, inPhone, modern) {
+async function television(doc, id, take, inPhone, modern, device) {
   const tv = doc.getElementById("tv");
   tv.classList.remove("idle");
   doc.body.classList.toggle("solo", inPhone);
@@ -94,7 +94,7 @@ async function television(doc, id, take, inPhone, modern) {
   if (scene.startsWith("D")) layers = (await import("./boards.js")).boards(doc, scene);
   else if (scene.startsWith("K") || scene === "M3") layers = music(doc, scene);
   else if (/^[GRZ]/.test(scene)) layers = program(doc, scene);
-  else layers = studio(doc, scene);
+  else layers = studio(doc, scene, device);
   if (modern) {
     printMark(doc, layers);
     for (const layer of layers) {
@@ -164,7 +164,7 @@ export async function mount(container, id, device, take, modern = true) {
   if (screen) {
     const tv = await frame(screen, nested ? "/frame/tv?solo" : "/frame/tv");
     docs.push(tv);
-    air = await television(tv, id, take, nested, modern);
+    air = await television(tv, id, take, nested, modern, device);
   }
   await Promise.all(docs.map((doc) => doc.fonts.ready));
   if (modern && screen) fitTrack(docs[docs.length - 1]);
