@@ -16,7 +16,6 @@ import { Gate, grumble, GRUMBLES, REST } from "./gate.ts";
 import { makeFresh } from "./fresh.ts";
 import { HELLOS, opener } from "./hello.ts";
 import { journal, placeOf } from "./journal.ts";
-import { version } from "./files.ts";
 import { library } from "./library.ts";
 import { borrowFrom, cleanLink, Links, type Report } from "./links.ts";
 import { Fail } from "./errors.ts";
@@ -113,20 +112,10 @@ const page = (name: string) =>
     },
   });
 
-/** По ETag страница узнаёт, что куски от одного файла. На сервере клипы эфира отдаёт Caddy, и метка у него такая же */
-function video(path: string, { headers }: Request) {
-  const tag = `"${version(path)}"`;
-  const same = (headers.get("if-range") ?? tag) === tag;
-  return ranged(Bun.file(path), same ? headers.get("range") : null, "video/mp4", { ETag: tag });
-}
-function ranged(file: Blob, range: string | null, type: string, more = {}) {
+const video = (path: string, range: string | null) => ranged(Bun.file(path), range, "video/mp4");
+function ranged(file: Blob, range: string | null, type: string) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
-  const headers = {
-    "Cache-Control": "private, max-age=86400",
-    "Content-Type": type,
-    "Accept-Ranges": "bytes",
-    ...more,
-  };
+  const headers = { "Cache-Control": "private, max-age=86400", "Content-Type": type, "Accept-Ranges": "bytes" };
   if (!m || (!m[1] && !m[2])) return new Response(file, { headers });
   const start = m[1] ? Number(m[1]) : Math.max(0, file.size - Number(m[2]));
   const end = m[1] && m[2] ? Math.min(Number(m[2]), file.size - 1) : file.size - 1;
@@ -348,11 +337,12 @@ const server = Bun.serve<Client>({
         headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
       });
     }
-    if (path === "/clip/opener") return opener.ready ? video(`${DATA}/opener.mp4`, req) : fail(404);
+    if (path === "/clip/opener")
+      return opener.ready ? video(`${DATA}/opener.mp4`, req.headers.get("range")) : fail(404);
     const toon = /^\/clip\/toon\.(\w+)$/.exec(path);
     if (toon) {
       const file = `${ROOT}/web/guide/${toon[1]}.mp4`;
-      return existsSync(file) ? video(file, req) : fail(404);
+      return existsSync(file) ? video(file, req.headers.get("range")) : fail(404);
     }
     const hum = /^\/tune\/([\w-]{11})(?:\/(\d{1,5}))?$/.exec(path);
     if (hum) {
@@ -367,7 +357,9 @@ const server = Bun.serve<Client>({
     const ours = m && (m[1] === "clip" ? `${DATA}/clips/${m[2]}.mp4` : `${DATA}/karaoke/${m[2]}.json`);
     const file = ours && !existsSync(ours) ? links.file(m[2]!, m[1] === "clip" ? "ready.mp4" : "words.json") : ours;
     if (!m || !file || !existsSync(file)) return fail(404);
-    return m[1] === "clip" ? video(file, req) : new Response(Bun.file(file), { headers: NO_STORE });
+    return m[1] === "clip"
+      ? video(file, req.headers.get("range"))
+      : new Response(Bun.file(file), { headers: NO_STORE });
   },
   error(e) {
     console.log("Запрос не обработан:", e);

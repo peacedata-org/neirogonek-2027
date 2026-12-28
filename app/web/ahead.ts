@@ -49,6 +49,8 @@ export async function stocked() {
  *  Обрыв связи и полный диск страница не различит: в обоих случаях клип срывается посередине, а сервер на связи. Зато
  *  после обрыва куски прибавляются, а на полный диск не лёг бы ни один */
 let frail = false;
+/** Эти адреса кусками не взять: сервер их не отдаёт, прислал не тот или не сказал, от какого они файла. Берём целиком */
+const solid = new Set<string>();
 /** Байт в куске. На 1 Мбит/с, пополам с клипом, который играет, это секунд пятнадцать */
 const STEP = 1e6;
 /** Клип, который берём кусками: что уже здесь. Следующая попытка продолжит отсюда */
@@ -70,12 +72,11 @@ async function pieces(clip: string, url: string, signal: AbortSignal): Promise<L
       Number,
     );
     const mark = r.headers.get("etag");
-    // Склеить куски разных файлов хуже любой паузы. Файл заменили, прислали не тот кусок или нечем проверить, что файл
-    // прежний: начатое бросаем
+    // Склеить куски разных файлов хуже любой паузы. Файл заменили: начинаем заново
     const next = r.status === 206 && from === p.got && to! >= from && to! < size!;
     if (!next || !mark || (p.mark && (p.mark !== mark || p.size !== size))) {
       part = null;
-      if (!next || !mark) frail = false; // кусками отсюда не взять, дальше просим целиком
+      if (!next || !mark) solid.add(url);
       throw new Error(`piece ${r.status}`);
     }
     Object.assign(p, { size, mark });
@@ -86,7 +87,11 @@ async function pieces(clip: string, url: string, signal: AbortSignal): Promise<L
     for (; p.got < p.size; first = null) {
       const { r, bytes } = first || (await ask());
       const blob = await r.blob();
-      if (blob.size !== bytes) throw new Error("wrong piece");
+      if (blob.size !== bytes) {
+        part = null;
+        solid.add(url);
+        throw new Error("wrong piece");
+      }
       p.blobs.push(blob);
       p.got += blob.size;
       row = 0;
@@ -261,7 +266,9 @@ async function fetchClip(song: Song, playing: string[]) {
   };
   try {
     until(10_000);
-    const load = await (frail && !foreign(url) ? pieces(clip, url, stop.signal) : whole(url, stop.signal));
+    const load = await (frail && !foreign(url) && !solid.has(url)
+      ? pieces(clip, url, stop.signal)
+      : whole(url, stop.signal));
     came = true;
     let { size } = load;
     until(10_000 + (size || ROOM) / 125);

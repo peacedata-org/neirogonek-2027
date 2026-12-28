@@ -398,27 +398,33 @@ test("у файла нет метки: чем он был до обрыва, н�
   expect(it.asks.filter((x) => x !== "весь" && x !== "0")).toEqual([]);
   expect(page.ready("a")).toBeUndefined();
 });
-test("сервер прислал не тот кусок или не весь: в клип он не попадает", async () => {
-  const it = clips(torn());
+/** Отвечает на куски после первого по-своему, целиком клип всегда рвётся на трёх мегабайтах */
+async function odd(reply: (main: typeof answer, range: string) => typeof answer) {
+  const it = clips((from, to) => Math.min(3e6, to - from));
   const main = answer;
-  // Просили второй мегабайт, а пришёл опять первый
-  answer = (url, probe, cut, range) =>
-    main(url, probe, cut, range === "bytes=1000000-1999999" ? "bytes=0-999999" : range);
-  await evening(20, [song("a")]);
-  expect(it.asks.filter((x) => x === "0").length).toBeGreaterThan(1);
-  expect(page.ready("a")).toBeUndefined();
-  // Обещал мегабайт, а отдал половину
-  answer = async (url, probe, cut, range) => {
-    const r = await main(url, probe, cut, range);
-    const blob = async () => await Response.prototype.blob.call(new Response(new Uint8Array(5e5)));
-    return range === "bytes=0-999999" ? Object.assign(r, { blob }) : r;
+  answer = (url, probe, cut, range) => {
+    const later = /^bytes=[1-9]/.test(range);
+    return (later ? reply(main, range) : main)(url, probe, cut, range);
   };
-  await evening(40, [song("a")]);
+  await evening(300, [song("a")]);
+  return it;
+}
+test.each<[string, Parameters<typeof odd>[0]]>([
+  ["опять первый", (main) => (url, probe, cut) => main(url, probe, cut, "bytes=0-999999")],
+  ["весь клип", (main) => (url, probe, cut) => main(url, probe, cut, "")],
+  ["416", () => () => new Response(null, { status: 416 })],
+  [
+    "половину обещанного",
+    (main) => async (url, probe, cut, range) =>
+      Object.assign(await main(url, probe, cut, range), { blob: async () => new Blob([new Uint8Array(5e5)]) }),
+  ],
+])("просим второй кусок, а приходит %s: не склеиваем, дальше только целиком и всё реже", async (_, reply) => {
+  const it = await odd(reply);
   expect(page.ready("a")).toBeUndefined();
-  answer = main;
-  await evening(130, [song("a")]);
-  const bytes = new Uint8Array(await page.bequeath()[0]!.blob.arrayBuffer());
-  expect([bytes.length, ...[0, 1, 2, 3, 4].map((n) => bytes[n * 1e6 + 5])]).toEqual([SIZE, 0, 1, 2, 3, 4]);
+  // Кусками попробовали один раз
+  expect(it.asks.filter((x) => x === "0").length).toBeLessThan(3);
+  const tries = it.asks.filter((x) => x === "весь").length;
+  expect([tries > 5, tries < 10]).toEqual([true, true]);
 });
 test("после обрыва сервер временно ответил 503: уже скачанные куски не теряем", async () => {
   const it = clips(torn());

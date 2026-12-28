@@ -15,7 +15,6 @@ import { getEventListeners } from "node:events";
 import { tmpdir } from "node:os";
 import type { Song } from "../shared.ts";
 import { Fail } from "../server/errors.ts";
-import { version } from "../server/files.ts";
 import { borrowFrom, linkId, Links, type Report } from "../server/links.ts";
 import { rateOf } from "../server/rate.ts";
 
@@ -286,19 +285,3 @@ test.concurrent("старый сервер о названии не знает: 
   const r = await fetch(`${url}/lend`, { method: "POST", body: OLD, headers: { "X-Lend": "1" } });
   expect(await r.json()).toMatchObject({ song: { title: "Кошка Соня" } });
 }, 20_000);
-test.concurrent("куски клипа: у каждого метка файла, а заменили файл, и по старой метке приходит он весь", async () => {
-  const file = `${data}/home/clips/pieces_test.mp4`;
-  const part = async (more = {}) => {
-    const r = await fetch(`${url}/clip/pieces_test`, { headers: { Range: "bytes=2-4", ...more } });
-    return [r.status, await r.text(), r.headers.get("content-range"), r.headers.get("etag")];
-  };
-  writeFileSync(file, "0123456789");
-  const tag = `"${version(file)}"`;
-  expect(await part()).toEqual([206, "234", "bytes 2-4/10", tag]);
-  expect(await part({ "If-Range": tag })).toEqual([206, "234", "bytes 2-4/10", tag]);
-  await Bun.sleep(20);
-  writeFileSync(file, "abcdefghij"); // размер тот же
-  const fresh = `"${version(file)}"`;
-  expect(fresh).not.toBe(tag);
-  expect(await part({ "If-Range": tag })).toEqual([200, "abcdefghij", null, fresh]);
-});
