@@ -5,7 +5,6 @@ const stages = {
   G4: "answer",
   G5: "win",
   G6: "ask",
-  G7: "ask",
   G8: "answer",
   G9: "end",
   G10: "answer",

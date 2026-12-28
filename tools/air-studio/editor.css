@@ -627,7 +627,22 @@ iframe {
 #samples .primary[aria-pressed="true"] {
   background: var(--teal);
 }
-@media (max-width: 1260px) and (min-width: 981px), (max-width: 770px) {
+#samples label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 2px;
+  min-height: 30px;
+  cursor: pointer;
+  font-weight: 600;
+}
+#withHost {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--acid);
+}
+@media (max-width: 1460px) and (min-width: 981px), (max-width: 905px) {
   #samples small {
     display: none;
   }

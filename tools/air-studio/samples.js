@@ -11,7 +11,6 @@ const scenes = {
   G4: ["Табло"],
   G5: ["Верно"],
   G6: ["Вопрос", 8.67, 12.67, 0.5],
-  G7: ["Таймер", 0.055, 29.9, 0.85],
   G8: videoAnswer,
   G9: ["Реклама", 0.025, 7.55],
   G10: videoAnswer,
@@ -19,14 +18,18 @@ const scenes = {
   M4: videoAnswer,
   M5: videoAnswer,
 };
-const pads = { round: "G2", ask: "G3", answer: "G4", win: "G5", miss: "G7", end: "G9" };
+const pads = { round: "G2", ask: "G3", answer: "G4", win: "G5", miss: "G0", end: "G9" };
+// От начала отбивки, в секундах. Сначала даём прозвучать удару на ответе и очке.
+const entrance = { G1: 0.65, G2: 0.92, G3: 0.45, G4: 0.98, G5: 0.94, G6: 0.45, G9: 1.24, G11: 0.94 };
 
 export async function samples(root, player, listen, stop, reveal) {
   // На сетевой монитор не передаём ни список, ни сами файлы.
   if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
-  const list = await fetch("/samples/index.json")
-    .then((r) => r.json())
-    .catch(() => []);
+  const catalog = (name) =>
+    fetch("/samples/" + name + ".json")
+      .then((r) => r.json())
+      .catch(() => []);
+  const [list, voices] = await Promise.all([catalog("index"), catalog("voice")]);
   if (!Array.isArray(list) || !list.length) return;
   const tracks = new Map(list.map((item, index) => [item.label, { ...item, index }]));
   const cache = new Map();
@@ -62,7 +65,7 @@ export async function samples(root, player, listen, stop, reveal) {
     return buffer;
   }
 
-  function play([label, start = 0, duration, level = 1], button, animate, replay) {
+  function play([label, start = 0, duration, level = 1], button, animate, replay, scene) {
     const { index, gain = 1, lead = 0 } = tracks.get(label);
     const controller = new AbortController();
     const { signal } = controller;
@@ -71,13 +74,18 @@ export async function samples(root, player, listen, stop, reveal) {
     const ended = () => {
       if (!signal.aborted) clear();
     };
-    const ready = decode(index, signal).catch(() => {
+    const withVoice = host.checked && voices.includes(scene);
+    const speech = withVoice ? decode(scene, signal).catch(() => null) : null;
+    const ready = Promise.all([decode(index, signal), speech]).catch(() => {
       if (signal.aborted) return;
       clear();
       if (button) button.title = "Не удалось открыть запись";
     });
-    const fire = (buffer) => {
-      if (buffer && !signal.aborted) player.playSample(buffer, { start, duration, gain: gain * level, ended });
+    const fire = (pair) => {
+      if (!pair || signal.aborted) return;
+      const [buffer, voice] = pair;
+      if (withVoice && !voice) switcher.title = "Реплика недоступна";
+      player.playSample(buffer, { start, duration, gain: gain * level, voice, enter: entrance[scene], ended });
     };
     if (!animate || !lead || !reveal(replay, { ready, fire }, lead)) ready.then(fire);
   }
@@ -96,10 +104,19 @@ export async function samples(root, player, listen, stop, reveal) {
     button.onclick = () => {
       const same = active?.button === button;
       stop();
-      if (!same && listen()) play(cue, button, current === "G4", true);
+      if (!same && listen()) play(cue, button, current === "G4", true, scene);
     };
     return button;
   }
+  const switcher = document.createElement("label");
+  const host = document.createElement("input");
+  host.type = "checkbox";
+  host.id = "withHost";
+  switcher.append(host, "С Аркадием");
+  host.onchange = () => {
+    stop();
+    if (listen()) play(scenes[current], root.firstElementChild, current === "G4", true, current);
+  };
   const originals = root ? list.map(({ label }) => buttonFor([label], label)) : [];
   return {
     clear,
@@ -112,13 +129,14 @@ export async function samples(root, player, listen, stop, reveal) {
       root.textContent = "";
       if (root.hidden) return;
       const title = { G2: "Рубрика", G9: "Финал" }[scene] || cue[0];
-      root.append(buttonFor(cue, "Миллионер · " + title, true), ...originals);
+      switcher.hidden = !voices.includes(scene);
+      root.append(buttonFor(cue, "Миллионер · " + title, scene), switcher, ...originals);
     },
     scene(id, replay, animate) {
       const cue = scenes[id];
       if (!cue || !tracks.has(cue[0]) || !player.audible) return false;
       stop();
-      play(cue, root?.firstElementChild, animate, replay);
+      play(cue, root?.firstElementChild, animate, replay, id);
       return true;
     },
     pad(button) {

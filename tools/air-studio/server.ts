@@ -44,8 +44,8 @@ async function scenes() {
     map.splice(
       first,
       0,
-      { id: "G0", group, img, items, title: "Сбор вопросов · 2 из 3" },
-      { id: "G0+", group, img, items, title: "Можно начинать · 3 из 3" },
+      { id: "G0", group, img, items, title: "Сбор вопросов · минимум 3" },
+      { id: "G0+", group, img, items, title: "Можно начинать или добавить ещё" },
     );
   }
   return JSON.stringify(map);
@@ -130,12 +130,20 @@ function listen(hostname: string) {
       }
       if (p === "/menu.js") return text(menu);
       if (editor && p.startsWith("/samples/")) {
+        const voice = join(cache, "voice");
+        if (p === "/samples/voice.json") {
+          const available = ["G1", "G2", "G3", "G4", "G5", "G6", "G9", "G11"].filter((id) =>
+            existsSync(join(voice, id + ".mp3")),
+          );
+          return text(JSON.stringify(available), "application/json");
+        }
         const path = join(cache, "samples");
         const index = join(path, "index.json");
         if (p === "/samples/index.json") return existsSync(index) ? asset(index) : text("[]", "application/json");
-        const sample = /^\/samples\/(\d+\.mp3)$/.exec(p);
-        if (sample && existsSync(join(path, sample[1]!)))
-          return new Response(Bun.file(join(path, sample[1]!)), {
+        const sample = /^\/samples\/(G?\d+\.mp3)$/.exec(p);
+        const file = sample && join(sample[1]!.startsWith("G") ? voice : path, sample[1]!);
+        if (file && existsSync(file))
+          return new Response(Bun.file(file), {
             headers: { ...headers, "Cross-Origin-Resource-Policy": "same-origin" },
           });
         return missing();

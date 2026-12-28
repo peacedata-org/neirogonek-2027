@@ -98,7 +98,7 @@ export function createPlayer() {
 
   const audible = () => !!context && context.state !== "closed" && volume > 0 && !document.hidden;
 
-  function playSample(buffer, { start = 0, duration, gain = 1, ended } = {}) {
+  function playSample(buffer, { start = 0, duration, gain = 1, voice, enter, ended } = {}) {
     const available = buffer?.duration - start;
     const length = Math.min(duration ?? available, available);
     if (
@@ -110,7 +110,7 @@ export function createPlayer() {
       gain <= 0
     )
       return ended?.();
-    play(buffer, undefined, 0, false, { start, length, gain, ended, trimmed: length < available });
+    play(buffer, undefined, 0, false, { start, length, gain, voice, enter, ended, trimmed: length < available });
   }
 
   function play(name, signal, offset = 0, quiet = false, clip) {
@@ -125,7 +125,7 @@ export function createPlayer() {
     // Обработчик окончания мог сменить сцену, запустить следующий звук или выключить всё.
     if (slots.has(make) || !audible() || signal?.aborted) return clip?.ended?.();
     const requested = performance.now();
-    let source, deadline, level;
+    let source, deadline, level, host, bed;
     const slot = { start, cancel, playing: () => !!source };
     function cancel() {
       if (slots.get(make) !== slot) return;
@@ -138,6 +138,12 @@ export function createPlayer() {
         source.disconnect();
       }
       level?.disconnect();
+      if (host) {
+        host.onended = null;
+        host.stop();
+        host.disconnect();
+        bed.disconnect();
+      }
       // Запись может быть длиннее таймера засыпания.
       if (sample && !slots.size) {
         clearTimeout(nap);
@@ -167,7 +173,7 @@ export function createPlayer() {
         node.onended = cancel;
         if (clip) {
           // Один исходный буфер на все сцены: края и громкость меняем только для этого источника.
-          const { start, length, gain, trimmed } = clip;
+          const { start, length, gain, trimmed, voice, enter } = clip;
           const now = context.currentTime;
           level = context.createGain();
           level.gain.setValueAtTime(start ? 0 : gain, now);
@@ -176,7 +182,26 @@ export function createPlayer() {
             level.gain.setValueAtTime(gain, now + length - Math.min(0.12, length / 3));
             level.gain.linearRampToValueAtTime(0, now + length);
           }
-          level.connect(output);
+          if (voice) {
+            // Обе дорожки на одних часах. Удар остаётся слышен, к первому слову фон уже стих.
+            const at = now + enter;
+            const end = at + voice.duration;
+            bed = context.createGain();
+            bed.gain.setValueAtTime(1, at - 0.18);
+            bed.gain.linearRampToValueAtTime(0.18, at);
+            bed.gain.setValueAtTime(0.18, end);
+            if (end + 0.7 < now + length) bed.gain.linearRampToValueAtTime(1, end + 0.5);
+            level.connect(bed);
+            bed.connect(output);
+            host = context.createBufferSource();
+            host.buffer = voice;
+            host.connect(output);
+            if (end > now + length) {
+              node.onended = null;
+              host.onended = cancel;
+            }
+            host.start(at);
+          } else level.connect(output);
           node.connect(level);
           node.start(now, start, length);
         } else {

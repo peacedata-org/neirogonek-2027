@@ -1,5 +1,5 @@
 // В студии ток-шоу два гостя. Статичная декорация общая для доски и монитора телефона.
-import { dishes } from "./program.js";
+import { dishes, ownTotal } from "./program.js";
 
 const set = `<svg viewBox="0 0 625 320" preserveAspectRatio="none" aria-hidden="true">
   <path fill="#24165b" d="M0 0H625V320H0Z"/>
@@ -32,23 +32,30 @@ function microphone(flip) {
   </g>`;
 }
 
-// В той же студии вместо команд пока три места для вопросов. Чужих ответов в кадре нет.
+// Показываем, сколько вопросов уже есть, без пустых мест и чужих ответов.
 export function collect(doc, layers, ready) {
   const wall = doc.getElementById("wall");
   const board = wall?.offsetWidth ? wall : doc.getElementById("intro");
   const card = (x, y, angle, color) =>
-    `<g transform="translate(${x} ${y}) rotate(${angle})">
-      <path d="M-52 -56h104v93h-36l-23 23v-23h-45z" fill="${color || "#291b67"}"
-        stroke="${color ? "#101015" : "#fff9e9"}" stroke-width="5" ${color ? "" : 'stroke-dasharray="10 7"'}/>
-      <path d="M-17 -22q0 -17 17 -17 18 0 18 14 0 11 -18 17v8M0 11v9" fill="none"
-        stroke="${color ? "#101015" : "#fff9e9"}" stroke-width="10"/>
+    `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${ready ? 0.85 : 1})" stroke="#101015">
+      <path d="M-52 -56h104v93h-36l-23 23v-23h-45z" fill="${color}" stroke-width="5"/>
+      <path d="M-17 -22q0 -17 17 -17 18 0 18 14 0 11 -18 17v8M0 11v9" fill="none" stroke-width="10"/>
     </g>`;
+  const count = ready ? ownTotal : 2;
+  const colors = ["#51eee0", "#e2ff39", "#ff4488", "#fff9e9"];
+  const cards = Array.from({ length: count }, (_, i) => {
+    const offset = i - (count - 1) / 2;
+    return card(
+      312 + offset * (ready ? 67 : 130),
+      106 + offset * offset * 3,
+      offset * (ready ? 5 : 20),
+      colors[i % colors.length],
+    );
+  });
   board.innerHTML = `<section class="inbox">
     ${set}
-    <svg viewBox="0 0 625 265" aria-hidden="true">
-      ${card(164, 120, -12, "#51eee0")}${card(312, 96, 3, "#e2ff39")}${card(460, 120, 12, ready && "#ff4488")}
-    </svg>
-    <span>Вопросов: ${ready ? 3 : 2} из 3</span>
+    <svg viewBox="0 0 625 265" aria-hidden="true">${cards.join("")}</svg>
+    <span>Вопросов: ${count}</span>
   </section>`;
   layers.push(
     ["Декорации ток-шоу", board.querySelector(".inbox svg")],

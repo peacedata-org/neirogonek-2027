@@ -214,7 +214,7 @@ export function studio(doc, id) {
     const own = doc.createElement("div");
     own.className = "own-line";
     own.dataset.about = "Пульт → Игры → Вопросы от своих";
-    own.innerHTML = "<b>Вопросы от своих</b><span>Добавьте вопросы на пульте · 2 из 3</span>";
+    own.innerHTML = "<b>Вопросы от своих</b><span>Добавьте ещё один вопрос на пульте</span>";
     tiles.append(own);
     layer("Вопросы от своих", own);
     layer("Подсказка к сбору вопросов", own.lastChild);

@@ -1,6 +1,6 @@
 // Для каждого макета редактор открывает чистый /frame/remote с разметкой p.html без скриптов.
 import { CHANNELS, TILES, TOWER } from "/menu.js";
-import { dishes } from "./program.js";
+import { dishes, ownTotal } from "./program.js";
 
 const play = "M7 4v16l13-8z";
 const pause = "M6 4h4v16H6zM14 4h4v16h-4z";
@@ -244,7 +244,7 @@ export function phone(doc, id) {
     });
     const mine = $("#mine");
     mine.hidden = false;
-    mine.innerHTML = "<b>Вопросы от своих</b><small>Добавьте вопросы на пульте · 2 из 3</small>";
+    mine.innerHTML = "<b>Вопросы от своих</b><small>Ещё один вопрос до старта</small>";
     layer("Вопросы от своих", mine);
     layer("Подсказка к сбору вопросов", "#mine small");
     for (const node of all("#home .mem")) layer(node.textContent, node);
@@ -294,7 +294,7 @@ export function phone(doc, id) {
         ? "Аркадий объясняет правила"
         : end
           ? "Итог игры"
-          : (["G3", "G4", "G5"].includes(id) ? "Вопрос 1 из 3. " : "Вопрос 2 из 10. ") +
+          : (["G3", "G4", "G5"].includes(id) ? `Вопрос 1 из ${ownTotal}. ` : "Вопрос 2 из 10. ") +
             (answer ? "Кто угадал? Подержите кнопку" : react ? "Слово ведущему" : "Дайте всем подумать");
     const reveal =
       id === "G4" ? "Дядя Гена" : id === "G8" ? "AC/DC — Highway to Hell" : "Нина Бродская — Звенит январская вьюга";
@@ -494,7 +494,7 @@ export function phone(doc, id) {
       ),
     );
     $("#ownHelp").className = "tip";
-    put("#ownTip", ready ? "Можно играть · 3 вопроса" : "До старта: 2 из 3");
+    put("#ownTip", ready ? `Можно играть · ${ownTotal} вопросов` : "Собрано: 2 · для старта минимум 3");
     if (ready) {
       $("#own").after(make("ownNote", "Вопрос принят! Добавьте ещё один или передайте телефон дальше.", "p"));
       $("#ownNote").className = "tip";
