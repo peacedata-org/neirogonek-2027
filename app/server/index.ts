@@ -245,6 +245,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       tv,
       legacyMenu: tv && !url.searchParams.has("frames"),
       noCollect: tv && !url.searchParams.has("collect"),
+      noAds: tv && !url.searchParams.has("ads"),
       previous: tv && !demo && /^[\w-]{16}$/.test(previous) ? previous : undefined,
       zone,
       home,

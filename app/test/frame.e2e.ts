@@ -168,7 +168,10 @@ async function play(previous?: string) {
     const pause = i === 4;
     if (pause) {
       await tv.locator("#game.title #emblem", { hasText: "Рекламная пауза" }).waitFor();
-      if (!previous) await tv.screenshot({ path: shots + "/frame-pause.jpg" });
+      if (!previous) {
+        await tv.waitForTimeout(900); // заставка въехала
+        await tv.screenshot({ path: shots + "/frame-pause.jpg" });
+      }
       await enter();
     }
     await tv.locator("#game.ask").waitFor();
@@ -196,11 +199,20 @@ async function play(previous?: string) {
     assert.ok(options.includes(await tv.innerText("#ans")));
     if (i === 4 || i === 5) await advert(!previous && pause);
     else assert.ok(!(await tv.locator("#tv.film").count()), "Ролик бывает только у рекламы");
+    const film = await tv.evaluate(() => document.querySelector<HTMLVideoElement>("#v")!.currentSrc);
     if (first) {
       await tv.screenshot({ path: shots + "/frame-answer.jpg" });
       await phone.click('#who [data-x="2"]', { delay: 650 });
     } else await tv.keyboard.press(i === 0 ? "ArrowUp" : "Enter");
     await tv.locator("#game.react").waitFor();
+    // Второй ролик ещё шёл: после очка он замолкает и отдаёт место кадру
+    if (i === 5) {
+      await tv.waitForFunction((src) => {
+        const v = document.querySelector<HTMLVideoElement>("#v")!;
+        return !document.querySelector("#tv.film") && (v.paused || v.currentSrc !== src);
+      }, film);
+      assert.ok(await tv.locator("#pic").isVisible());
+    }
     if (i === 0) {
       assert.equal(await tv.innerText("#game header span"), "Оливье 1 : 1 Шуба");
       assert.equal(await tv.innerText("#note"), "По очку обеим командам!");

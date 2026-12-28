@@ -27,6 +27,9 @@ const borders: Record<string, [number, number]> = {
   222: [18, 131],
   225: [74, 18],
   228: [18, 18],
+  308: [131, 0],
+  318: [160, 0],
+  354: [394, 0],
 };
 const framing = Object.entries(borders)
   .map(([id, [x, y]]) => {

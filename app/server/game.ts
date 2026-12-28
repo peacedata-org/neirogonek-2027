@@ -234,7 +234,10 @@ export function viewGame(g: Saved): Game {
     phase: g.phase,
     score: g.score,
     teams: TEAMS,
-    media: (g.phase === "end" || rules ? null : open ? q.open : q.ask) ?? null,
+    // Дали очко посреди рекламы: ролик уходит, дальше говорит Аркадий
+    media:
+      (g.phase === "end" || rules || (g.name === "frame" && g.phase === "react") ? null : open ? q.open : q.ask) ??
+      null,
     picture: g.phase === "end" || rules ? null : ((open ? q.reveal : null) ?? q.picture ?? null),
     soon: (g.phase !== "end" && g.list[g.phase === "rules" ? 0 : g.i + 1]?.picture) || null,
   };

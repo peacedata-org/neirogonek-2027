@@ -77,6 +77,8 @@ export type Client = {
   legacyMenu?: boolean;
   /** Телевизор не знает широкой строки «Вопросы от своих». */
   noCollect?: boolean;
+  /** Страница открыта до «Рекламной паузы»: ролик она поставит поверх ответа, ей хватит картинки */
+  noAds?: boolean;
   zone?: number;
   home?: string;
   demo?: boolean;
@@ -1470,9 +1472,11 @@ class Room {
       if (!this.gets(ws, to)) continue;
       if (tv) {
         const layout = ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2;
+        const plain = !!ws.data.noAds && state.game?.name === "frame";
         ws.send(
-          (screens[layout + (home ? 3 : 0)] ??= JSON.stringify({
+          (screens[layout + (home ? 3 : 0) + (plain ? 6 : 0)] ??= JSON.stringify({
             ...state,
+            ...(plain && { game: { ...state.game!, media: null } }),
             ...this.show.menuFor(ws.data),
             up: state.up.slice(0, SHOWN),
             home,

@@ -49,7 +49,7 @@ describe("Что за кадром?", () => {
   };
   const ids = (list: { id: string }[]) => list.map((q) => q.id);
 
-  it("В десятке поровну из каждого жанра, рекламная пауза посередине, одно Простоквашино", () => {
+  it("В десятке поровну из каждого жанра, рекламная пауза посередине, про один фильм дважды не спрашиваем", () => {
     expect(MIX.reduce((sum, [, n]) => sum + n, 0)).toBe(10);
     for (let round = 0; round < 200; round++) {
       const used = ids(frame).filter(() => Math.random() < round / 200);
@@ -59,8 +59,28 @@ describe("Что за кадром?", () => {
       expect(list.map((_, i) => opening({ list }, i) === "title")).toEqual(list.map((_, i) => i === 4));
       const picked = frame.filter((q) => ids(list).includes(q.id));
       for (const [genre, n] of MIX) expect(picked.filter((q) => q.genre === genre)).toHaveLength(n);
-      expect(picked.filter((q) => q.source?.includes("Простоквашино")).length).toBeLessThan(2);
+      for (const x of ["Простоквашино", "Один дома", "Гарри Поттер", "Старые песни", "Ералаш"])
+        expect(picked.filter((q) => q.source?.includes(x)).length).toBeLessThan(2);
     }
+  });
+
+  it("Перекличка идёт по порядку: сначала маленький Кевин, потом взрослый", () => {
+    let met = 0;
+    for (let round = 0; round < 300; round++) {
+      const list = ids(quiz("frame", [], Math.random));
+      for (const [a, b] of [
+        [321, 325],
+        [332, 337],
+        [352, 355],
+        [382, 387],
+      ]) {
+        const [first, second] = [list.indexOf(`frame:${a}`), list.indexOf(`frame:${b}`)];
+        if (first < 0 || second < 0) continue;
+        met++;
+        expect(first).toBeLessThan(second);
+      }
+    }
+    expect(met).toBeGreaterThanOrEqual(300);
   });
 
   it("Пока у жанра есть новые вопросы, старые не повторяются, а потом прошлая игра целиком не вернётся", () => {
@@ -72,8 +92,8 @@ describe("Что за кадром?", () => {
         const pool = frame.filter((q) => q.genre === genre);
         const fresh = pool.filter((q) => !used.includes(q.id));
         const old = picked.filter((q) => q.genre === genre && used.includes(q.id));
-        // Одно Простоквашино на игру: ради этого один старый вопрос допустим
-        expect(old.length).toBeLessThanOrEqual(Math.max(0, n - fresh.length) + (genre === "cartoons" ? 1 : 0));
+        // Последние новые могут быть про один и тот же фильм: тогда один старый вопрос допустим
+        expect(old.length).toBeLessThanOrEqual(Math.max(0, n - fresh.length) + (fresh.length < n + 3 ? 1 : 0));
       }
       if (last.length) expect(ids(picked).filter((id) => last.includes(id)).length).toBeLessThan(4);
       last = ids(picked);
@@ -107,6 +127,9 @@ describe("Что за кадром?", () => {
       expect(speech(g)).toBeNull();
       expect(reaction(g, -1)).toBe(`Счёт остаётся прежним. ${q.note}`);
       expect(speech(g, i, "title")).toMatch(/[Рр]еклам|ролик/);
+      // Очко дали посреди ролика: он уходит, чтобы не звучать вместе с Аркадием
+      g.phase = "react";
+      expect(viewGame(g)).toMatchObject({ media: null, picture: q.reveal });
       g.phase = "title";
       expect(viewGame(g)).toMatchObject({ kind: ADS, picture: null, answer: null, media: null });
       expect(JSON.stringify(viewGame(g))).not.toContain(q.source!);

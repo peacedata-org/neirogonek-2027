@@ -305,6 +305,24 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   rooms.finish();
 });
 
+test.concurrent("ролик рекламы получает только страница, которая умеет поставить его на место кадра", async () => {
+  const open = { clip: "ad", at: 0, gain: 1, mute: false, v: "1" };
+  const card = { id: "frame:1", kind: "Что за кадром?", source: "Реклама", text: "Что?", answer: "1. Да", note: "Ха!" };
+  const { enter, rooms } = studio(undefined, [{ ...card, picture: "frame1.webp", reveal: "scene1.webp", open }]);
+  const old = await enter("same", "before", true, { noAds: true });
+  const tv = await enter("same", "now", true);
+  const remote = await enter("same", ANNA);
+  await tv.send({ do: { a: "ok" } });
+  await remote.send({ do: { a: "tile", x: "frame" } });
+  await remote.send({ do: { a: "open" } });
+  await remote.send({ do: { a: "open" } });
+  for (const screen of [old, tv]) {
+    expect(screen.view().game).toMatchObject({ phase: "answer", answer: "1. Да", picture: "scene1.webp" });
+  }
+  expect([old.view().game!.media, tv.view().game!.media, remote.view().game!.media]).toEqual([null, open, open]);
+  rooms.finish();
+});
+
 test.concurrent("после очка ждём, пока Аркадий договорит на всех оставшихся экранах", async () => {
   const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
   const { enter, rooms, evening } = studio(undefined, quiz, {
