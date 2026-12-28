@@ -18,7 +18,7 @@ export function snowClock(stamp) {
       (p, i) => `<path clip-rule="evenodd" transform="translate(${[0, 39, 99, 138][i]} 0)" d="${digits[stamp[p]]}"/>`,
     )
     .join("");
-  // Вырезаем окна сразу в обеих подложках. Контур остаётся внутри цифр,
+  // Вырезаем окна в тёмной подложке. Контур остаётся внутри цифр,
   // чтобы между соседними знаками сохранялся чёрный просвет.
   const position = "translate(27 21) skewX(-7)";
   return `<svg xmlns="http://www.w3.org/2000/svg" class="air-time" viewBox="0 0 220 92" role="img" aria-label="${stamp}">
@@ -30,10 +30,9 @@ export function snowClock(stamp) {
         <use href="#clock-type" transform="${position}" fill="#000"/>
       </mask>
     </defs>
-    <g mask="url(#clock-cut)">
-      <path fill="#ff4488" d="M12 25 218 9 201 85 1 88 8 73 4 72Z"/>
-      <path fill="#101015" d="M14 13 216 12 205 79 4 82Z"/>
-    </g>
+    <!-- Нижний кант заходит под плашку, но не доходит до её боковых граней. -->
+    <path fill="#ff4488" d="M8 78 203 75 201.5 85 6.5 88Z"/>
+    <path mask="url(#clock-cut)" fill="#101015" d="M14 13 216 12 205 79 4 82Z"/>
     <g transform="${position}">
       <g clip-path="url(#snow-digits)">
         <use href="#clock-type" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
