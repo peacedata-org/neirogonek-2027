@@ -123,7 +123,7 @@ async function callTv(page: Page, readOnly = false) {
 async function evening1() {
   const page = await phone(360, 640);
   const clips = new Set<string>();
-  page.on("request", (r) => r.url().includes("/clip/") && clips.add(r.url()));
+  page.on("request", (r) => /\/clip\/(opener|[\w-]{11})/.test(r.url()) && clips.add(r.url()));
   await page.goto(`${base}/m`);
   await page.locator("#begin:enabled").waitFor();
   await page.screenshot({ path: `${shots}/mobile-start.png` });

@@ -422,7 +422,7 @@ async function innocent() {
   await x.page.evaluate(() => (document.querySelector("video")!.playbackRate = 1));
   // Клип в запасе: следующая песня идёт и без сети
   const kept = () =>
-    x.page.waitForResponse((r) => r.request().resourceType() === "fetch" && r.url().includes("/clip/"));
+    x.page.waitForResponse((r) => r.request().resourceType() === "fetch" && /\/clip\/[\w-]{11}/.test(r.url()));
   await (await kept()).finished();
   await Bun.sleep(1500);
   x.net.until = 0;
@@ -541,7 +541,7 @@ async function retries() {
 function stocks(page: Page) {
   const kept = new Set<string>();
   page.on("requestfinished", (r) => {
-    const clip = r.resourceType() === "fetch" && /\/clip\/([\w-]+)/.exec(r.url());
+    const clip = r.resourceType() === "fetch" && /\/clip\/([\w-]{11})/.exec(r.url());
     if (clip) kept.add(clip[1]!);
   });
   return kept;
