@@ -547,7 +547,8 @@ function reopen(anew = player.src.startsWith("blob:")) {
 function broke() {
   const why = cause(player);
   if (opening) {
-    tell(`opener, ${why}`);
+    // Гость ответа сервера не ждёт: вечер начинается сразу, запись в журнал уходит следом
+    void reach("opener").then((answer) => tell(`opener, ${why}, server ${answer || "silent"}`));
     return noOpener();
   }
   if (leave(player.src)) return reopen(true);
