@@ -10,6 +10,8 @@ export function live(
   onLost?: () => void,
   /** Столько мс после обрыва последнее нажатие ждёт связи и уходит само, а не теряется */
   patience = 0,
+  /** Подключаемся сразу. false: когда позовут connect() */
+  now = true,
 ) {
   let ws: WebSocket | null = null;
   let heard = 0;
@@ -46,7 +48,7 @@ export function live(
     ws.onclose = drop;
   }
   setInterval(() => ws && Date.now() - heard > 11_000 && drop(), 2000);
-  connect();
+  if (now) connect();
   const post = (m: ToServer) => {
     if (ws?.readyState !== WebSocket.OPEN) {
       if (!since || Date.now() - since > patience) return false;
@@ -56,6 +58,14 @@ export function live(
     ws.send(JSON.stringify(m));
     return true;
   };
+  /** Уходим насовсем: сервер видит, что страницу закрыли сами, а не обрыв */
+  function end() {
+    clearTimeout(retry);
+    if (!ws) return;
+    ws.onclose = ws.onmessage = null;
+    ws.close();
+    ws = null;
+  }
   /** heard: когда сервер последний раз подавал голос */
-  return Object.assign(post, { heard: () => heard });
+  return Object.assign(post, { heard: () => heard, connect, end });
 }

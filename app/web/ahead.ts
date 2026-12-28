@@ -4,6 +4,8 @@ import { complain } from "./fail.ts";
 type Song = View["song"];
 /** Нет lines: слова не дошли, спросим ещё раз, когда песня откроется */
 type Ready = { url: string; lines: Line[] | null };
+/** Клип из запаса, который прежняя страница отдаёт новой. Сам файл остаётся у браузера, копии нет */
+export type Stocked = { clip: string; blob: Blob; lines: Line[] | null };
 /** Больше на слабом телевизоре не держим: обычный клип весит 17 МБ, самые длинные до 110 */
 const ROOM = 120e6;
 /** Место, которое заняла запись к полуночи */
@@ -11,7 +13,9 @@ let taken = 0;
 export const reserve = (bytes: number) => (taken = bytes);
 
 /** Запас на случай обрыва интернета: два следующих клипа целиком, вместе со словами. */
-const kept = new Map<string, Ready & { size: number }>();
+const kept = new Map<string, Ready & { blob: Blob }>();
+/** Страница уходит из эфира: больше ничего не качаем и не держим */
+let over = false;
 let busy: { clip: string; url: string; stop: AbortController } | null = null;
 let rest = 0;
 /** Эти клипы в запас не влезли, пойдут из сети */
@@ -120,6 +124,26 @@ export function forget(clip: string) {
   kept.delete(clip);
 }
 
+function keep({ clip, blob, lines }: Stocked) {
+  if (!over) kept.set(clip, { url: URL.createObjectURL(blob), lines, blob });
+}
+/** Запас прежней страницы. Она бывает и старше, и новее: чего не узнали, скачаем сами */
+export function inherit(list: unknown) {
+  if (!Array.isArray(list)) return;
+  for (const x of list as Partial<Stocked>[])
+    if (x && typeof x.clip === "string" && x.blob instanceof Blob)
+      keep({ clip: x.clip, blob: x.blob, lines: Array.isArray(x.lines) ? x.lines : null });
+}
+export const bequeath = () => [...kept].map(([clip, { blob, lines }]): Stocked => ({ clip, blob, lines }));
+export function closeStock() {
+  over = true;
+  if (busy) busy.stop.abort();
+  kept.forEach((_, clip) => forget(clip));
+}
+
+/** Впрок ничего больше не качаем: клип уже здесь или в запас не влезает */
+export const enough = (clip: string) => kept.has(clip) || huge.has(clip);
+
 /** Убирает лишнее и, если `calm`, докачивает недостающее, по одному клипу за раз. */
 export function stock(playing: string[], next: Song[], calm: boolean) {
   const want = next.slice(0, 2).filter((s) => !playing.includes(s.clip));
@@ -153,7 +177,7 @@ async function fetchClip(song: Song, playing: string[]) {
     if (!r.ok) throw new Error(String(r.status));
     let size = Number(r.headers.get("content-length"));
     until(10_000 + (size || ROOM) / 125);
-    kept.forEach((x, k) => playing.includes(k) || (size += x.size));
+    kept.forEach((x, k) => playing.includes(k) || (size += x.blob.size));
     if (size > ROOM - taken) {
       if (size > ROOM || !taken) huge.add(clip);
       else rest = Date.now() + 60_000;
@@ -172,7 +196,7 @@ async function fetchClip(song: Song, playing: string[]) {
       stop.abort();
     }, 10_000);
     const lines = await words;
-    if (!stop.signal.aborted || alone) kept.set(clip, { url: URL.createObjectURL(blob), lines, size: blob.size });
+    if (!stop.signal.aborted || alone) keep({ clip, blob, lines });
   } catch {
     rest = Date.now() + 5000; // сеть пропала или очередь сменилась
     if (stop.signal.aborted && !late) rest = 0;

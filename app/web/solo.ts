@@ -4,7 +4,7 @@ import "./solo.css";
 import type { View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { CHANNELS } from "./channels.ts";
-import { keepSound } from "./sound.ts";
+import { keepSound, SILENCE } from "./sound.ts";
 import { makeStill } from "./stall.ts";
 
 type Tv = {
@@ -73,9 +73,6 @@ function makeSmall(video: SafariVideo): Screen["small"] {
     },
   };
 }
-
-/** Тишина в пять сотых секунды: ею отпираем голос Аркадия */
-const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA${"gICA".repeat(133)}`;
 
 /** Настоящий выключатель звука: на iPhone поверх него ложится подмена */
 const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "muted")!;

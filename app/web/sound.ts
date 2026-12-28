@@ -2,6 +2,8 @@
  *  Громкость сверяем по замеру: звук игры чуть слышнее песни, которая во время игры идёт тихо, и намного тише Аркадия */
 type Effect = "title" | "ask" | "answer" | "win" | "miss" | "end";
 let last = 0;
+/** Тишина в пять сотых секунды: ею отпираем звук и проверяем, пустит ли его браузер */
+export const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA${"gICA".repeat(133)}`;
 /** Телефон держит одну звуковую систему: iPhone разрешает звук только той, что открыта нажатием */
 let kept: AudioContext | null = null;
 let nap: ReturnType<typeof setTimeout> | undefined;
@@ -13,10 +15,27 @@ export function keepSound() {
  *  попросим снова */
 export function audio() {
   try {
-    return new AudioContext();
+    const ctx = new AudioContext();
+    contexts = [...contexts.filter((x) => x.state !== "closed"), ctx];
+    return ctx;
   } catch {
     return null;
   }
+}
+/** Всё, чем страница звучит, чтобы замолчать разом */
+let contexts: AudioContext[] = [];
+const sources: HTMLAudioElement[] = [];
+/** Страница уходит из эфира: закрытая звуковая система и пустой плеер отдают память сразу */
+export function hushAll() {
+  for (const x of contexts) if (x.state !== "closed") void x.close().catch(() => {});
+  contexts = [];
+  for (const a of sources) unload(a);
+}
+/** Отпускает файл и декодер */
+export function unload(x: HTMLMediaElement) {
+  x.pause();
+  x.removeAttribute("src");
+  x.load();
 }
 const wake = (ctx: AudioContext) => void ctx.resume().catch(() => {});
 /** Часть телевизоров разрешает звук каждому источнику отдельно и только сразу после нажатия на своём пульте.
@@ -25,6 +44,7 @@ const shut = new Set<HTMLAudioElement>();
 export function source() {
   const a = new Audio();
   shut.add(a);
+  sources.push(a);
   return a;
 }
 /** pressed: зовут прямо из нажатия. Иначе спрашиваем браузер, было ли оно только что */

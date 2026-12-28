@@ -6,7 +6,8 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
-import { address, forget, guide, leave, lyrics, nearest, note, reach, ready, stock } from "./ahead.ts";
+import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
+import { leave, lyrics, nearest, note, reach, ready, stock } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -14,8 +15,11 @@ import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
 import { queue, renew, stale } from "./fresh.ts";
+import { wait } from "./heir.ts";
+import { heir, home, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
+import type { Lock } from "./lock.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
@@ -25,11 +29,13 @@ import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
-import { effect, openSources, sound, source } from "./sound.ts";
+import { effect, hushAll, openSources, sound, source, unload } from "./sound.ts";
+import { makeSwap } from "./swap.ts";
+import { pin, unpin } from "./pins.ts";
 import { quiet } from "./ripe.ts";
 import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
 import { linked } from "./time.ts";
-import { setZone, zone } from "./zone.ts";
+import { local, setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
@@ -73,19 +79,19 @@ let tillUntil = 0;
 /** Проба на лендинге получает готовый код и настоящую комнату гостя не трогает */
 const demo = /^#demo-([\w-]{16})$/.exec(location.hash)?.[1];
 /** Что разворачиваем во весь экран: страницу, а у пробы телевизор лендинга вокруг неё */
-const whole = (demo && parent.document.getElementById("screen")) || document.documentElement;
+const whole = (demo && parent.document.getElementById("screen")) || home.document.documentElement;
 const filled = () => !!whole.ownerDocument.fullscreenElement;
 /** Эфир прямо на телефоне: страница встроена в пульт, всё мобильное лежит в solo.ts */
 const inPhone = /^#solo-([\w-]{16})$/.exec(location.hash)?.[1];
 let phone: Solo | undefined;
 /** Карточка плеера на экране блокировки */
-let drawLock: (() => void) | undefined;
+let drawLock: Lock | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
 const previous = anew && !demo && !inPhone ? stored("room") : null;
 if (anew) history.replaceState(null, "", location.pathname);
-else spoiled = !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
-let room = demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
+else spoiled = !!heir || !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
+let room = heir ?? demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
 if (!/^[\w-]{16}$/.test(room)) {
@@ -234,14 +240,32 @@ const post = live(
     owed = true;
     others = null; // снова без связи: возвращаться пока не к кому
   },
+  0,
+  !heir,
 );
+/** Часы страницы. В рамке, которая ждёт своей очереди, они стоят */
+const clocks: [work: () => void, ms: number][] = [];
+function every(work: () => void, ms: number) {
+  if (heir) clocks.push([work, ms]);
+  else setInterval(work, ms);
+}
+/** Эфир у этой страницы */
+let onAir = () => {};
+const aired = heir ? new Promise<void>((ok) => (onAir = ok)) : undefined;
+/** Состояние, которое пришло, пока эфир отдаём новой странице */
+let missed: View | null = null;
 function take(m: View) {
+  if (swap.passing) return void (missed = m);
   moved = false;
   $("hello").classList.remove("full");
   if (demo) parent.postMessage("open", location.origin);
+  const first = !S;
   show(m);
   phone?.show(m);
   drawLock?.();
+  if (!heir || !first) return;
+  second(); // часы и отсчёт рисуем до того, как нас покажут
+  inform(home, "here");
 }
 /** Выключатель просит, чего от него хотят, а не «переключи»: два опоздавших нажатия друг друга не отменят */
 const wish = (a: string) => {
@@ -476,7 +500,7 @@ const due = () =>
   !player.src.startsWith("blob:") &&
   !(player.duration - player.currentTime < 0.5) &&
   !(opening || ident || leaving || moment.on || eve.scene || piece() || prelude.on());
-setInterval(() => {
+every(() => {
   dry = !player.paused && !player.ended && player.readyState < 3 ? dry + 0.5 : 0;
   if (dry >= 6 && leave(player.src)) reopen(true);
   const must = due();
@@ -492,7 +516,9 @@ setInterval(() => {
   const quiet = inPhone || halted || aside || !S || S.mode === "menu" || minor();
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
 }, 500);
-setInterval(() => (!player.paused || stands()) && report(), 5000);
+every(() => {
+  if (!player.paused || stands()) report();
+}, 5000);
 const LOADING = "Догружаем клип";
 /** Строчка живёт полторы секунды, и пока клип стоит, её продлевают. Подсказки стрелок не перебивает */
 function waitLine(on: boolean) {
@@ -621,8 +647,8 @@ function again(sure = false) {
   }
   return true;
 }
-addEventListener("online", () => again(true));
-document.addEventListener("visibilitychange", () => {
+pin(window, "online", () => again(true));
+pin(document, "visibilitychange", () => {
   if (!document.hidden) again(true);
   if (!inPhone && opening === "on") run();
 });
@@ -630,6 +656,7 @@ document.addEventListener("visibilitychange", () => {
 function nearEnd() {
   if (!S || S.mode !== "clip" || eve.scene || aside || leaving || player.paused || S.intro || loaded !== S.n) return;
   if (standing) return; // клип встал у самого конца: позовём, когда пойдёт
+  if (swap.soon()) return;
   const left = player.duration - player.currentTime;
   if (!(player.duration > 40) || left > EARLY || left < 2 || Date.now() - warned < 1000) return;
   warned = Date.now();
@@ -755,10 +782,11 @@ function change() {
     return;
   }
   leaving = loaded > 0 && !piece() && !player.paused && !player.ended && player.volume > 0.03;
-  if (!leaving) return void load(S!);
+  if (!leaving) return void (swap.pass() || load(S!));
   setTimeout(() => {
     if (cue !== now) return;
     leaving = false;
+    if (swap.pass()) return;
     void load(S!);
     run();
   }, 700);
@@ -1179,7 +1207,7 @@ function scrollTiles(sel: number, animate: boolean) {
     behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
   });
 }
-addEventListener("resize", () => {
+pin(window, "resize", () => {
   if (S?.mode === "menu") scrollTiles(S.sel, false);
 });
 
@@ -1296,6 +1324,7 @@ function show(p: View) {
   if (nextCue !== cue && !silence()) {
     cue = nextCue;
     change();
+    if (swap.passing) return; // остальное нарисует уже новая страница
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
     prelude.drop();
     player.currentTime = p.pos;
@@ -1580,7 +1609,7 @@ function tick() {
 // Ход эфира. Таймеры вместо кадров: слабому телевизору 12 раз в секунду хватает с запасом
 
 function step() {
-  if (!S) return;
+  if (!S || swap.passing) return;
   if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
@@ -1655,20 +1684,95 @@ const smsFree = () =>
   Date.now() > tillUntil;
 /** Когда экран трогали в последний раз. Курсор отмечает onpointermove */
 let touched = 0;
-for (const x of ["keydown", "pointerdown"]) addEventListener(x, () => (touched = performance.now()), true);
+for (const x of ["keydown", "pointerdown"]) pin(window, x, () => (touched = performance.now()), true);
 /** Вечер не включён, и рядом никого: терять нечего, новую версию берём простым обновлением */
 const restful = () =>
   quiet({
     off: !!S && !S.on && linked(),
     wide: filled(),
-    open: padOpen() || $("warn").classList.contains("on") || Date.now() < wanted,
+    open: padOpen() || asks(),
     calm: performance.now() - touched,
   });
+/** Новая страница уже сказала, что у неё всё хорошо */
+let settled = false;
+/** Песня идёт со звуком, или ей и не положено идти, или с бедой мы разбираемся сами: перезагружать нас незачем */
+const fine = () =>
+  !!S &&
+  !blocked &&
+  ((loaded > 0 && player.currentTime > 0 && !player.paused) ||
+    !S.on ||
+    S.paused ||
+    S.mode !== "clip" ||
+    moment.on ||
+    !!eve.scene ||
+    !!halted ||
+    stands());
+const swap = makeSwap({
+  room: () => room,
+  picture: tv,
+  calm: () => video.currentTime > 10 && video.readyState > 3 && !!S?.next[0] && enough(S.next[0].clip),
+  now: () => ({
+    linked: linked(),
+    seen: !document.hidden,
+    clip: !!S && S.on && S.mode === "clip" && !S.paused,
+    talk: aside || !voice.paused || !!S?.thinking,
+    open: !!S && (S.panel !== null || S.card !== null || S.qr || padOpen() || asks()),
+    held: !!held,
+    scene: !!opening || ident || moment.on || !!eve.scene || !!S?.midnight?.drill || joined,
+    at: local(),
+  }),
+  give() {
+    const kit = { stock: bequeath(), shown: bubble.shown() };
+    tv.classList.add("swap");
+    loaded = 0;
+    playing = "";
+    unload(video);
+    return kit;
+  },
+  stay() {
+    const last = missed ?? S;
+    missed = S = null;
+    spoiled = true;
+    cue = "";
+    if (last) take(last);
+  },
+  leave() {
+    if (held) release();
+    post.end();
+    unpin();
+    onclick = onkeydown = onkeyup = onpopstate = onpointermove = null;
+    drawLock?.end();
+    drawLock = undefined;
+    closeStock();
+    eve.close();
+    unload(video);
+    hushAll();
+    // Как в leap.ts: таймеры, снег и часы живут, пока живо окно
+    for (let i = Number(setTimeout(() => {})); i > 0; i--) clearTimeout(i);
+    for (let i = requestAnimationFrame(() => {}); i > 0; i--) cancelAnimationFrame(i);
+    S = null;
+  },
+});
+/** На экране просьба нажать на пульте телевизора */
+const asks = () => blocked || !!halted || $("warn").classList.contains("on") || Date.now() < wanted;
 function second() {
-  const mark = demo || inPhone ? "" : stale("tv");
-  if (mark && queue(mark)) void renew("tv", mark, restful, () => reloadRoom("room", room));
-  watching(!!S && S.on && !S.paused);
-  metrika(!!S && S.on && !S.paused);
+  const fresh = demo || inPhone ? "" : stale("tv");
+  const mark = fresh && queue(fresh) ? fresh : "";
+  if (mark) void renew("tv", mark, restful, () => reloadRoom("room", room));
+  swap.second(mark);
+  if (swap.passing || (heir && !S)) return;
+  const on = !!S && S.on && !S.paused;
+  if (heir) {
+    // Гостя, его минуты и Метрику ведёт внешнее окно: страница для них всё та же
+    inform(home, "tick", { on });
+    if (!settled && fine()) {
+      settled = true;
+      inform(home, "plays");
+    }
+  } else {
+    watching(on);
+    metrika(on);
+  }
   if (moment.on) return bubble.step(false);
   seconds++;
   tick();
@@ -1686,13 +1790,13 @@ function second() {
 makeFlakes();
 // Не ноль: немой клип браузер запускает без спроса, а при первом же звуке молча ставит на паузу
 video.volume = 0.02;
-setInterval(step, 80);
-setInterval(second, 1000);
+every(step, 80);
+every(second, 1000);
 // На телефоне и главной часто листают песни. Берём одну следующую со второй половины текущей.
 const oneAhead = !!(demo || inPhone);
 const saver = oneAhead && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 if (!saver)
-  setInterval(() => {
+  every(() => {
     if (!S?.on) return;
     // Пока идёт опенинг, первый клип вечера скачивается целиком: в студии он пойдёт сразу
     if (opening) {
@@ -1728,7 +1832,7 @@ if (inPhone)
   });
 // У телевизора экрана блокировки нет, а кнопки его пульта и так приходят клавишами
 if (!telly)
-  void lazy(() => import("./lock.ts")).then((x) => {
+  void Promise.all([lazy(() => import("./lock.ts")), aired]).then(([x]) => {
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
     drawLock = x.mount({
       video,
@@ -1741,7 +1845,7 @@ if (!telly)
       asleep,
     });
   });
-second();
+if (!heir) second();
 
 // Весь экран. Браузер разрешает его только по нажатию на самом телевизоре
 
@@ -1763,7 +1867,8 @@ function sizeChanged() {
   const on = filled();
   document.body.classList.toggle("wide", on || !canFull());
   write($("wide"), `${on ? "Выйти из полноэкранного режима" : "На весь экран"}${pc ? " (F)" : ""}`);
-  if (on && pc) hud("F: выйти из полноэкранного режима", 4000);
+  // Новой странице полный экран достался от прежней: зритель ничего не нажимал, и подсказывать незачем
+  if (on && pc && (S || !heir)) hud("F: выйти из полноэкранного режима", 4000);
   if (sized()) post({ full: on });
 }
 /** Можно ли разворачивать этот экран с телефона. У эфира в самом телефоне своя рамка */
@@ -1779,8 +1884,8 @@ function grant(e: Event) {
   unblock();
   void fullscreen();
 }
-addEventListener("keydown", grant, true);
-addEventListener("click", grant, true);
+pin(window, "keydown", grant, true);
+pin(window, "click", grant, true);
 /** Кнопка в меню и на пульте. С телефона браузер телевизора войти в полный экран не даёт, только выйти:
  *  просим одно нажатие. was: что видел телефон, экраны могут быть развёрнуты вразнобой */
 async function toggleFull(here: boolean, was = filled()) {
@@ -1794,7 +1899,7 @@ async function toggleFull(here: boolean, was = filled()) {
   hud(`На весь экран: ${how}`, 15_000);
   wanted = Date.now() + 15_000;
 }
-whole.ownerDocument.addEventListener("fullscreenchange", sizeChanged);
+if (!heir) pin(whole.ownerDocument, "fullscreenchange", sizeChanged);
 sizeChanged();
 $("full").onclick = (e) => {
   e.stopPropagation();
@@ -1889,7 +1994,7 @@ function unblock() {
 /** «Назад» на многих телевизорах не клавиша, а «прошлая страница»: ушли бы с эфира посреди песни.
  *  Держим в истории свою ступеньку. До начала вечера уйти можно, а на компьютере это обычная кнопка браузера */
 function stay() {
-  if (S?.on && !demo && !inPhone && !pc && history.state !== "эфир") history.pushState("эфир", "");
+  if (S?.on && !demo && !inPhone && !pc && home.history.state !== "эфир") home.history.pushState("эфир", "");
 }
 onpopstate = () => {
   if (!S?.on || history.state === "эфир") return;
@@ -1954,7 +2059,8 @@ onkeyup = (e) => {
   if (held && KEYS[e.key] === held) release();
 };
 onkeydown = (e) => {
-  if (e.key === "Enter" && e.isTrusted) okAt = Date.now();
+  // Нажатие, которое в рамку передал shell.ts, такое же настоящее. Свои щелчки мы шлём окну, а он странице
+  if (e.key === "Enter" && (e.isTrusted || (heir && e.target === document.body))) okAt = Date.now();
   openSources(true);
   stay();
   moment.poke();
@@ -1967,7 +2073,7 @@ onkeydown = (e) => {
   if (e.code === "KeyF" && !e.repeat) {
     // На лендинге весь экран занимает не рамка, а телевизор вокруг неё
     if (demo) return parent.postMessage({ key: e.key, code: e.code }, location.origin);
-    return void (filled() ? document.exitFullscreen() : fullscreen());
+    return void (filled() ? whole.ownerDocument.exitFullscreen() : fullscreen());
   }
   if (eve.scene) {
     const a = KEYS[e.key] ?? LETTERS[e.code];
@@ -2036,3 +2142,21 @@ onkeydown = (e) => {
   }
   act(waits ? "play" : a);
 };
+
+// Нас держит в рамке прежняя версия страницы: грузимся молча, а в эфир выходим, когда позовут (swap.ts)
+if (heir) {
+  // Она уходит на полном экране и в темноте между песнями: с этого и начинаем
+  tv.classList.remove("idle");
+  tv.classList.add("covered", "swap");
+  tv.dataset.m = "clip";
+  wait((kit) => {
+    inherit(kit.stock);
+    bubble.recall(kit.shown);
+    bubble.step(false); // как после любой смены песни: сначала её название, потом чат
+    onAir();
+    pin(whole.ownerDocument, "fullscreenchange", sizeChanged);
+    sizeChanged();
+    for (const [work, ms] of clocks) setInterval(work, ms);
+    post.connect();
+  });
+}

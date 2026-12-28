@@ -63,6 +63,13 @@ export function makeStore(calm: () => boolean) {
   return {
     film: (id: string) => (film && film.id === id ? film.url : null),
     voice: (x: string) => voices.get(x) || `/voice/${x}`,
+    /** Страница уходит из эфира: запись и голос отдают память */
+    close() {
+      asked = "";
+      drop();
+      voices.forEach((url) => URL.revokeObjectURL(url));
+      voices.clear();
+    },
     /** Раз в секунду. p: расписание с записью, now: точное время */
     tick(e: Eve, p: Plan, now: number) {
       const rec = p.film !== null && e.speech.length && now < p.party ? e.rec : null;

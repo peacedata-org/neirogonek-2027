@@ -23,6 +23,8 @@ const MANY: Record<string, number> = {
   party: 2,
   slow: 2,
   subs: 2,
+  "swap-fail": 2,
+  "swap-wait": 2,
   vitrina: 2,
 };
 /** Самые долгие начинаем первыми, чтобы не ждать их в конце. Последняя в списке идёт раньше всех */
@@ -45,6 +47,7 @@ const CHECKS: Record<string, Check> = Object.fromEntries(
 );
 delete CHECKS.admin;
 delete CHECKS.opener;
+delete CHECKS.swap;
 for (const [part, about] of Object.entries({
   flow: "вход, счёт, перезапуск",
   look: "вид с месяцем чисел",
@@ -58,6 +61,13 @@ for (const [part, about] of Object.entries({
   song: "управление после лампы, перемотка",
 }))
   CHECKS[`opener-${part}`] = { file: "opener.e2e.ts", about: `Опенинг: ${about}`, args: (s) => [part, s] };
+for (const [part, about] of Object.entries({
+  air: "звук, полный экран, кнопки и пульт в Chrome",
+  fox: "то же в настоящем Firefox",
+  wait: "игра, передача, пауза и другое, посреди чего страницу не меняют",
+  fail: "новая не открылась, не заиграла, сервер упал",
+}))
+  CHECKS[`swap-${part}`] = { file: "swap.e2e.ts", about: `Выкладка посреди вечера: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {
   sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
   "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
@@ -88,13 +98,15 @@ bun run test stall opener    быстрая и эти проверки в бра
 bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
 bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
 
-Проверки в браузере (admin и opener: все их части разом):
+Проверки в браузере (admin, opener и swap: все их части разом):
 ${rows(NAMES.filter((n) => !CHECKS[n]!.aside))}
 
 Отдельно, в all не входят:
 ${rows(NAMES.filter((n) => CHECKS[n]!.aside))}`;
 }
 
+/** У кого проверка из частей: по общему имени зовут их все */
+const SPLIT = /^(admin|opener|swap)$/;
 /** Что проверять, когда изменились только эти файлы. Пути от app/. Файла здесь нет: он общий, нужен полный прогон.
  *  Поэтому сюда попадает только то, что живёт отдельно от эфира, комнат и страницы телевизора */
 const AREAS: [files: RegExp, checks: string[]][] = [
@@ -115,7 +127,10 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(midnight|parts\/midnight-plan)\.ts$|^web\/parts\/midnight/, ["midnight"]],
   [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
-  [/^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe)\.ts$|^test\/release\.ts$/, ["fresh", "deploy"]],
+  [
+    /^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe|swap|shell|heir|home|pins)\.ts$|^test\/release\.ts$/,
+    ["fresh", "swap", "deploy"],
+  ],
 ];
 /** Эти файлы проверяет быстрая, браузер им не нужен */
 const QUIET =
@@ -164,13 +179,13 @@ const names = [
     asked.flatMap((x) => {
       if (x === "all") return NAMES.filter((n) => !CHECKS[n]!.aside);
       if (x === "light") return light();
-      return x === "admin" || x === "opener" ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
+      return SPLIT.test(x) ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
     }),
   ),
 ];
 const strange = names.filter((n) => !CHECKS[n]);
 if (strange.length) {
-  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, ${NAMES.join(", ")}`);
+  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, swap, ${NAMES.join(", ")}`);
   process.exit(2);
 }
 

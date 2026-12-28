@@ -70,3 +70,19 @@ export async function serve(data: string, port: number, dist: string, env: objec
     },
   };
 }
+
+/** Сервер, где выкладывают. Страницам не велено ждать своей очереди: в проверке их мало */
+export async function studio(data: string, port: number, more: object = {}) {
+  const env = { SHOW_FRESH: "0", ...more };
+  let server = await serve(data, port, DIST, env);
+  return {
+    base: server.base,
+    data,
+    /** more: что ещё поменять на сервере */
+    async deploy(dist: string, more: object = {}) {
+      await server.stop();
+      server = await serve(data, port, dist, { ...env, ...more });
+    },
+    stop: () => server.stop(),
+  };
+}

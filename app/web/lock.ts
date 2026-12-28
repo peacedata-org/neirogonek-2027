@@ -2,6 +2,7 @@
  *  Телевизор этот файл не скачивает: экрана блокировки у него нет, а кнопки его пульта читает tv.ts */
 import type { View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
+import { pin } from "./pins.ts";
 
 type Tv = {
   video: HTMLVideoElement;
@@ -55,10 +56,11 @@ function describe(p: View | null, busy: string): Card {
   return { title, artist, cover: clip, next: "next", prev: "prev", seek: true };
 }
 
+export type Lock = { (): void; end: () => void };
 /** Возвращает «перерисовать»: зовём, когда поменялся эфир */
-export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv): () => void {
+export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv): Lock {
   const media = navigator.mediaSession as MediaSession | undefined;
-  if (!media || typeof MediaMetadata === "undefined") return () => {};
+  if (!media || typeof MediaMetadata === "undefined") return Object.assign(() => {}, { end() {} });
 
   /** Одно нажатие часть браузеров отдаёт дважды: и карточке, и клавишей. Второй раз не считаем */
   let last = { from: "", at: 0 };
@@ -67,7 +69,8 @@ export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv
     if (!same) last = { from, at: Date.now() };
     return same;
   };
-  addEventListener(
+  pin(
+    window,
     "keydown",
     (e: KeyboardEvent) => {
       if (/^Media(Play|Pause|Track)/.test(e.key) && twice("key")) e.stopImmediatePropagation();
@@ -169,5 +172,12 @@ export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv
   }
   watch(video);
   draw();
-  return draw;
+  return Object.assign(draw, {
+    /** Эфир ушёл новой странице, и карточка теперь её */
+    end() {
+      for (const key of ["play", "pause", "nexttrack", "previoustrack", "seekto"] as const) on(key, null);
+      media!.metadata = null;
+      media!.playbackState = "none";
+    },
+  });
 }

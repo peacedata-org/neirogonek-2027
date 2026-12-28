@@ -30,9 +30,11 @@ export function queue(mark: string) {
 }
 
 const memory = () => tries(stored(KEY, "sessionStorage"));
+/** Память вкладки бывает закрыта: тогда не узнать, пробовали ли уже, и лучше не начинать */
+const remembers = () => save(KEY, stored(KEY, "sessionStorage") ?? "", "sessionStorage");
 /** Можно ли пробовать эту метку */
-export const free = (mark: string) => may(memory(), mark, Date.now());
-/** Запоминает попытку. false: память закрыта, не узнать, пробовали ли уже, значит, не пробуем */
+export const free = (mark: string) => may(memory(), mark, Date.now()) && remembers();
+/** Запоминает попытку. false: не вышло, значит, не пробуем */
 export const note = (mark: string) =>
   save(KEY, JSON.stringify({ at: Date.now(), marks: [...memory().marks, mark].slice(-20) }), "sessionStorage");
 

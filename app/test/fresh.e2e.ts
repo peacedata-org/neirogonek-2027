@@ -2,10 +2,10 @@
  *  Запуск: bun run test fresh */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { type BrowserContext, type BrowserContextOptions, chromium, type Page } from "playwright-core";
+import { type BrowserContext, type BrowserContextOptions, chromium } from "playwright-core";
 import { OFF } from "../server/fresh.ts";
 import { PORT } from "./port.ts";
-import { DIST, edit, serve } from "./release.ts";
+import { DIST, edit, studio } from "./release.ts";
 import { agree } from "./sure.ts";
 
 const dir = mkdtempSync(`${tmpdir()}/fresh-`);
@@ -18,20 +18,6 @@ function check(what: string, ok: boolean, more: unknown = "") {
 const both = edit(edit(DIST, `${dir}/b1`, "index", "B"), `${dir}/b`, "p", "B");
 const remote = edit(both, `${dir}/c`, "p", "C");
 
-/** Сервер, где выкладывают */
-async function studio(port: number) {
-  const data = `${dir}/${port}`;
-  let server = await serve(data, port, DIST, { SHOW_FRESH: "0" });
-  return {
-    base: server.base,
-    data,
-    async deploy(dist: string) {
-      await server.stop();
-      server = await serve(data, port, dist, { SHOW_FRESH: "0" });
-    },
-    stop: () => server.stop(),
-  };
-}
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 const PHONE = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true };
 const errors: string[] = [];
@@ -39,6 +25,7 @@ async function open(url: string, more: BrowserContextOptions = {}, from?: Browse
   const context = from ?? (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...more }));
   const page = await context.newPage();
   await page.addInitScript(() => {
+    if (location.protocol !== "http:") return; // сервер погасили посреди загрузки: это страница ошибки браузера
     localStorage.setItem("taught", "1");
     for (const x of ["home", "music", "screen", "more", "guests", "host"]) localStorage.setItem(`tip-${x}`, "1");
   });
@@ -85,7 +72,7 @@ async function pocket({ page }: Guest) {
 const TV_CODE = "#hello .codes";
 /** Экран, где вечер не включён: обновляется через минуту покоя, а занятый остаётся */
 async function screens() {
-  const s = await studio(PORT);
+  const s = await studio(`${dir}/one`, PORT);
   const [idle, wide, pad, on] = await Promise.all([1, 2, 3, 4].map(() => open(`${s.base}/tv`)));
   const before = await code(idle!, TV_CODE);
   await code(wide!, TV_CODE);
@@ -115,7 +102,7 @@ async function screens() {
 
 /** Пульт и /m: меняются, когда к телефону вернулись, и встают на то же место */
 async function phones() {
-  const s = await studio(PORT + 1);
+  const s = await studio(`${dir}/two`, PORT + 1);
   const tv = await open(`${s.base}/tv?new`);
   const room = await tv.page.evaluate(() => localStorage.getItem("room"));
   await code(tv, TV_CODE);
@@ -178,7 +165,7 @@ async function phones() {
 
 /** Рубильник и беда со связью: страница ждёт */
 async function stopped() {
-  const s = await studio(PORT + 2);
+  const s = await studio(`${dir}/three`, PORT + 2);
   const [tv, cut, late] = [await open(`${s.base}/tv`), await open(`${s.base}/tv`), await open(`${s.base}/tv`)];
   for (const x of [tv, cut, late]) await code(x, TV_CODE);
   // Посредник отдаёт прежнюю страницу: переходить на неё незачем

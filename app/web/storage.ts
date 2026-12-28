@@ -1,3 +1,5 @@
+import { home } from "./home.ts";
+
 /** Браузер может запретить даже само обращение к window.localStorage. */
 export function stored(key: string, area: "localStorage" | "sessionStorage" = "localStorage") {
   try {
@@ -21,13 +23,14 @@ type Place = "room" | "solo" | "remote";
 
 /** Без записи помним комнату только в истории этой вкладки, не в адресе. */
 export function saveRoom(place: Place, id: string) {
-  if (!save(place, id) && (history.state?.place !== place || history.state.id !== id))
-    history.replaceState({ place, id, guard: history.state?.guard }, ""); // guard: ступенька пульта для «Назад»
+  const { history: past } = home;
+  if (!save(place, id) && (past.state?.place !== place || past.state.id !== id))
+    past.replaceState({ place, id, guard: past.state?.guard }, ""); // guard: ступенька пульта для «Назад»
 }
 
 export function reloadRoom(place: Place, id: string) {
   saveRoom(place, id);
-  location.reload();
+  home.location.reload();
 }
 
 export function takeRoom(place: Place): string | undefined {

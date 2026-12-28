@@ -264,6 +264,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
       return rec && { clip: rec.id, at: Math.max(0, (now() - p!.film!) / 1000), gain: rec.gain, mute: false };
     },
     url: store.film,
+    close: () => store.close(),
     /** «Назад» с пульта телевизора: выходим со второго раза, случайным нажатием праздник не сорвать */
     back() {
       const t = now();

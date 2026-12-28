@@ -4,6 +4,8 @@ import type { Sms } from "../shared.ts";
 import { $ } from "./dom.ts";
 
 type Line = Sms["list"][number];
+/** Номер сообщения, сколько раз и когда показали в последний раз */
+export type Shown = [id: string, n: number, at: number];
 /** Каждое сообщение этот экран показывает столько раз и не чаще, чем раз в REST */
 const TIMES = 3;
 const REST = 5 * 60_000;
@@ -67,6 +69,15 @@ export function makeBubble() {
   }
 
   return {
+    /** Что здесь уже показали. Новая версия страницы продолжает с этого места, а не с начала */
+    shown: () => [...seen].map(([id, { n, at }]): Shown => [id, n, at]),
+    recall(list: unknown) {
+      if (!Array.isArray(list)) return;
+      for (const x of list as unknown[]) {
+        const [id, n, at] = Array.isArray(x) ? (x as Partial<Shown>) : [];
+        if (typeof id === "string" && n && at) seen.set(id, { n, at });
+      }
+    },
     news({ on, list: fresh }: Sms) {
       list = fresh;
       // Чат выключили у всех: список пуст, но что уже показали, помним. Иначе после включения всё пошло бы заново

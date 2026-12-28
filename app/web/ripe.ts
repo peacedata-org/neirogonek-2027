@@ -50,3 +50,30 @@ export type Pocket = {
   air: boolean;
 };
 export const pocket = (x: Pocket) => x.back <= BACK && !x.touched && !x.open && !x.typed && !x.air;
+
+/** Экран, где вечер идёт. Меняем страницу только между песнями и только если всё спокойно */
+export type Air = {
+  /** Сервер на связи, иначе новой странице не подключиться */
+  linked: boolean;
+  /** На экран смотрят: в скрытой вкладке браузер придерживает и звук, и таймеры */
+  seen: boolean;
+  /** Вечер идёт, на экране клип, паузы нет */
+  clip: boolean;
+  /** Аркадий говорит или думает над ответом: новая страница повторила бы его с начала */
+  talk: boolean;
+  /** Поверх клипа что-то есть: настройки, код, доска с цифрами, просьба нажать ОК */
+  open: boolean;
+  /** Кнопку пульта ещё держат */
+  held: boolean;
+  /** Заставка, опенинг, «Особый момент», полночь или её репетиция */
+  scene: boolean;
+  /** Часы вечера */
+  at: Date;
+};
+/** Полчаса до полуночи и полчаса после */
+export function night(at: Date) {
+  const minute = at.getHours() * 60 + at.getMinutes();
+  return minute >= 23 * 60 + 30 || minute < 30;
+}
+export const between = (x: Air) =>
+  x.linked && x.seen && x.clip && !x.talk && !x.open && !x.held && !x.scene && !night(x.at);
