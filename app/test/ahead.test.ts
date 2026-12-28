@@ -238,7 +238,8 @@ function fetches(load: (n: number) => Response, probe: () => Response | Promise<
     if (!range) return r;
     // Клип в этих проверках помещается в один кусок
     const blob = r.blob.bind(r);
-    return Object.assign(new Response(null, { status: 206, headers: { "Content-Range": "bytes 0-7/8" } }), { blob });
+    const headers = { "Content-Range": "bytes 0-7/8", ETag: "v1" };
+    return Object.assign(new Response(null, { status: 206, headers }), { blob });
   };
   return it;
 }
@@ -390,6 +391,34 @@ test("файл заменили посреди закачки: начинаем 
   await evening(20, [song("a")]);
   expect(it.asks.slice(5)).toEqual(["3", "0", "1", "2", "3", "3", "4"]);
   expect(!!page.ready("a")).toBe(true);
+});
+test("у файла нет метки: чем он был до обрыва, не проверить, и куски не склеиваем", async () => {
+  const it = clips(torn(), () => "");
+  await evening(40, [song("a")]);
+  expect(it.asks.filter((x) => x !== "весь" && x !== "0")).toEqual([]);
+  expect(page.ready("a")).toBeUndefined();
+});
+test("сервер прислал не тот кусок или не весь: в клип он не попадает", async () => {
+  const it = clips(torn());
+  const main = answer;
+  // Просили второй мегабайт, а пришёл опять первый
+  answer = (url, probe, cut, range) =>
+    main(url, probe, cut, range === "bytes=1000000-1999999" ? "bytes=0-999999" : range);
+  await evening(20, [song("a")]);
+  expect(it.asks.filter((x) => x === "0").length).toBeGreaterThan(1);
+  expect(page.ready("a")).toBeUndefined();
+  // Обещал мегабайт, а отдал половину
+  answer = async (url, probe, cut, range) => {
+    const r = await main(url, probe, cut, range);
+    const blob = async () => await Response.prototype.blob.call(new Response(new Uint8Array(5e5)));
+    return range === "bytes=0-999999" ? Object.assign(r, { blob }) : r;
+  };
+  await evening(40, [song("a")]);
+  expect(page.ready("a")).toBeUndefined();
+  answer = main;
+  await evening(130, [song("a")]);
+  const bytes = new Uint8Array(await page.bequeath()[0]!.blob.arrayBuffer());
+  expect([bytes.length, ...[0, 1, 2, 3, 4].map((n) => bytes[n * 1e6 + 5])]).toEqual([SIZE, 0, 1, 2, 3, 4]);
 });
 test("после обрыва сервер временно ответил 503: уже скачанные куски не теряем", async () => {
   const it = clips(torn());

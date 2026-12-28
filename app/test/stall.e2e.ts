@@ -40,7 +40,7 @@ const ripped = createServer(async (req, res) => {
   const file = Bun.file(`${REAL}/clips/${req.url!.slice(1)}.mp4`);
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
   const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
-  const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from };
+  const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
   res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
   const body = Buffer.from(await file.slice(from, Math.min(to + 1, from + TORN)).arrayBuffer());
   if (to + 1 - from <= TORN) res.end(body);

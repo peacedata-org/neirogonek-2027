@@ -66,22 +66,27 @@ async function pieces(clip: string, url: string, signal: AbortSignal): Promise<L
     const r = await fetch(url, { headers: { Range: `bytes=${p.got}-${p.got + STEP - 1}` }, signal });
     // Временная ошибка сервера ничего не говорит о файле: уже взятое пригодится
     if (r.status >= 500) throw new Error(`piece ${r.status}`);
-    const size = Number((r.headers.get("content-range") || "").split("/")[1]);
-    const mark = `${r.headers.get("etag")} ${size}`;
-    // Файл заменили или кусков сервер не отдаёт: начатое не продолжить
-    if (r.status !== 206 || !size || (p.mark && p.mark !== mark)) {
+    const [, from, to, size] = (/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("content-range") || "") || []).map(
+      Number,
+    );
+    const mark = r.headers.get("etag");
+    // Склеить куски разных файлов хуже любой паузы. Файл заменили, прислали не тот кусок или нечем проверить, что файл
+    // прежний: начатое бросаем
+    const next = r.status === 206 && from === p.got && to! >= from && to! < size!;
+    if (!next || !mark || (p.mark && (p.mark !== mark || p.size !== size))) {
       part = null;
-      if (r.status === 200) frail = false;
+      if (!next || !mark) frail = false; // кусками отсюда не взять, дальше просим целиком
       throw new Error(`piece ${r.status}`);
     }
     Object.assign(p, { size, mark });
-    return r;
+    return { r, bytes: to! - from + 1 };
   };
-  let r: Response | null = await ask();
+  let first: Awaited<ReturnType<typeof ask>> | null = await ask();
   const take = async () => {
-    for (; p.got < p.size; r = null) {
-      const blob = await (r || (await ask())).blob();
-      if (!blob.size) throw new Error("empty piece");
+    for (; p.got < p.size; first = null) {
+      const { r, bytes } = first || (await ask());
+      const blob = await r.blob();
+      if (blob.size !== bytes) throw new Error("wrong piece");
       p.blobs.push(blob);
       p.got += blob.size;
       row = 0;
