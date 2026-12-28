@@ -68,5 +68,10 @@ export function live(
     ws = null;
   }
   /** heard: когда сервер последний раз подавал голос */
-  return Object.assign(post, { heard: () => heard, connect, end });
+  return Object.assign(post, {
+    heard: () => heard,
+    connect,
+    end,
+    open: () => !!ws && ws.readyState === WebSocket.OPEN,
+  });
 }

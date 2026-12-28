@@ -287,6 +287,7 @@ const server = Bun.serve<Client>({
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
     if (name) return page(name);
+    if (path.startsWith("/swap/")) return fresh.gives(path) ? page("index") : fail(404);
     // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
     if (path === "/help.html" || path === "/help/")
       return new Response(null, { status: 301, headers: { Location: `/help${url.search}` } });

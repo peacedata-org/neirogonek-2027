@@ -96,7 +96,8 @@ async function screens() {
   check("вечер идёт: страница не перезагружалась", on!.loads === 1);
   check("лендинг не тронут", !(await version(home)) && home.loads === 1);
   check("новая страница по кругу не ходит", idle!.loads === 2);
-  check("хозяину писать не о чем", ![idle!, wide!, pad!, on!, home].some((x) => x.fails.length));
+  const said = [idle!, wide!, pad!, on!, home].map((x) => x.fails);
+  check("хозяину писать не о чем", !said.some((x) => x.length), said);
   await s.stop();
 }
 

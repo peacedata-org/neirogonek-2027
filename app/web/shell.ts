@@ -23,6 +23,8 @@ let air: HTMLIFrameElement | null = null;
 let next: HTMLIFrameElement | null = null;
 /** Плееры уже у новой */
 let given = false;
+/** Новая уже на экране, хотя ещё не заиграла */
+let shown = false;
 /** Номер попытки и до какого времени её терпим */
 let turn: unknown;
 let patience = 0;
@@ -40,6 +42,11 @@ function frame(url: string) {
   // Невидимая, но в полный размер: страница заранее разложит себя на экране. Слой выше всего, что есть в tv.css
   x.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;border:0;visibility:hidden;z-index:99";
   x.src = url;
+  // Сервер такой страницы не отдал, или связь пропала: ждать минуту незачем
+  x.onload = () => {
+    const page = x.contentDocument;
+    if (x === next && !(page && page.querySelector("meta[name=mark]"))) fall("no such page");
+  };
   document.body.append(x);
   return x;
 }
@@ -47,7 +54,7 @@ function drop() {
   clearTimeout(timer);
   if (!next) return;
   if (given) clear(); // пока рамка цела: вместе с ней пропало бы и видео
-  given = false;
+  given = shown = false;
   next.remove();
   next = null;
 }
@@ -60,14 +67,13 @@ function fall(why: string) {
   current().focus();
   answer(word);
 }
-/** Фокус остался снаружи: нажатие передаём внутрь и отдаём туда же фокус */
+/** Фокус остался снаружи: нажатие передаём внутрь, той странице, что на экране, и отдаём туда же фокус */
 function forward(type: string, x: KeyboardEventInit) {
-  const w = inside(air) as (Window & typeof globalThis) | null;
+  const w = inside(shown ? next : air) as (Window & typeof globalThis) | null;
   if (!w) return true;
   w.focus();
   return w.document.body.dispatchEvent(new w.KeyboardEvent(type, { ...x, bubbles: true, cancelable: true }));
 }
-/** Новую видно, но нажатия и всё остальное пока решает прежняя */
 function show(x: HTMLIFrameElement) {
   x.style.visibility = "visible";
   x.focus();
@@ -77,13 +83,22 @@ function show(x: HTMLIFrameElement) {
 /** Ждём, пока в новой пойдёт песня */
 function expect() {
   clearTimeout(timer);
-  timer = setTimeout(fall, PLAY, "does not play");
+  timer = setTimeout(fall, Math.min(PLAY, patience - Date.now()), "does not play");
+}
+/** Прежняя страница в этом же окне своё нажатие уже не увидит. Щелчки и клавиши, которые страница шлёт себе сама, не наши */
+function press(e: KeyboardEvent) {
+  if (!e.isTrusted || !(shown || air)) return;
+  e.stopImmediatePropagation();
+  const { key, code, repeat, ctrlKey, altKey, metaKey } = e;
+  if (!forward(e.type, { key, code, repeat, ctrlKey, altKey, metaKey })) e.preventDefault();
 }
 
 /** leave: страница, которая живёт в этом же окне, прощается и убирает за собой всё, кроме картинки. picture: сама картинка */
 export function makeShell(leave: () => void, picture: HTMLElement) {
   if (open) return;
   open = true;
+  addEventListener("keydown", press, true);
+  addEventListener("keyup", press, true);
   hear(current, {
     ask({ room, path, turn: now }) {
       drop();
@@ -114,9 +129,10 @@ export function makeShell(leave: () => void, picture: HTMLElement) {
       if (!given) return;
       patience = Date.now() + SLOW;
       expect();
+      shown = true;
       show(next!);
     },
-    loads: () => given && Date.now() < patience && expect(),
+    loads: () => shown && expect(),
     // Слово here могло и не прийти: важно, что эфир у неё идёт
     plays() {
       if (!given) return;
@@ -124,17 +140,11 @@ export function makeShell(leave: () => void, picture: HTMLElement) {
       const old = air;
       air = next!;
       next = null;
-      given = false;
+      given = shown = false;
       show(air);
       if (old) tell(old.contentWindow!, "bye");
       else {
         leave();
-        const press = (e: KeyboardEvent) => {
-          const { key, code, repeat, ctrlKey, altKey, metaKey } = e;
-          if (!forward(e.type, { key, code, repeat, ctrlKey, altKey, metaKey })) e.preventDefault();
-        };
-        addEventListener("keydown", press);
-        addEventListener("keyup", press);
         // Ступеньку «эфир» ставит страница, а сойти с неё браузер даёт только нам
         addEventListener("popstate", () => history.state === "эфир" || forward("keydown", { key: "Escape" }));
       }

@@ -1,5 +1,6 @@
 /** Новая версия, когда вечер идёт: между песнями эфир переходит в рамку с новой страницей. Перезагрузка сорвала бы полный
  *  экран, а в Firefox и звук. Рамку держит внешнее окно (shell.ts), здесь то, что решает страница, которая сейчас в эфире. */
+import { swapPath } from "../shared.ts";
 import { complain } from "./fail.ts";
 import { free, midway, note } from "./fresh.ts";
 import { hear, heir, home, type Kit, tell } from "./home.ts";
@@ -50,15 +51,18 @@ export function makeSwap({ room, now, calm, give, stay, leave, picture }: Hooks)
     lost({ turn: its }) {
       if (its !== turn || !asked) return;
       note(asked);
-      forget();
+      back();
     },
-    stay({ turn: its }) {
-      if (its !== turn || !passing) return;
-      forget();
-      stay();
-    },
+    stay: ({ turn: its }) => its === turn && back(),
     bye: leave,
   });
+  /** Новой страницы больше нет. Упала, когда плееры мы уже освободили: она их не брала или у неё их забрали, берём себе.
+   *  Об одном и том же окно может сказать дважды: и lost, и stay */
+  function back() {
+    const given = passing;
+    forget();
+    if (given) stay();
+  }
   function drop() {
     tell(home, "drop");
     forget();
@@ -78,7 +82,7 @@ export function makeSwap({ room, now, calm, give, stay, leave, picture }: Hooks)
       if (asked || !free(to) || !calm() || !between(now())) return;
       if (!heir) makeShell(leave, picture);
       asked = to;
-      tell(home, "ask", { room: room(), path: location.pathname, turn: ++turn });
+      tell(home, "ask", { room: room(), path: swapPath(to), turn: ++turn });
     },
     /** Замена вот-вот: Аркадия заранее не зовём. Сервер отдаст его слова вместе с новой песней, и начнёт их уже новая страница */
     soon: () => ready && between(now()),

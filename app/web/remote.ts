@@ -116,7 +116,12 @@ function drawAway(p: View, old: View | null) {
   if ($("away").lastElementChild!.textContent !== text) put("away", 1, text);
 }
 
-let post: ReturnType<typeof live> = Object.assign(() => false, { heard: () => 0, connect() {}, end() {} });
+let post: ReturnType<typeof live> = Object.assign(() => false, {
+  heard: () => 0,
+  open: () => false,
+  connect() {},
+  end() {},
+});
 const presses = mountPresses({
   post: (m) => post(m),
   heard: () => post.heard(),

@@ -24,6 +24,7 @@ const MANY: Record<string, number> = {
   slow: 2,
   subs: 2,
   "swap-back": 2,
+  "swap-edge": 2,
   "swap-fail": 2,
   "swap-rush": 2,
   "swap-wait": 2,
@@ -71,6 +72,7 @@ for (const [part, about] of Object.entries({
   rush: "нажатия, пока новая страница подключается",
   fail: "новая не открылась, отдали не ту, сервер упал, рубильники",
   back: "новая взяла плееры и не заиграла: они возвращаются",
+  edge: "неудача в самый неудобный миг: эфир остаётся один и звучит",
 }))
   CHECKS[`swap-${part}`] = { file: "swap.e2e.ts", about: `Выкладка посреди вечера: ${about}`, args: (s) => [part, s] };
 Object.assign(CHECKS, {

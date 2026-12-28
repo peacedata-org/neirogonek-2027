@@ -28,6 +28,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
   const [first, second, last] = [source("theme1"), source("theme2"), source("finale")];
   let speech: ReturnType<typeof setTimeout> | undefined;
   let cover: ReturnType<typeof setTimeout> | undefined;
+  /** Кончившийся момент ещё тает на экране: чем всё убрать */
+  let fading: { timer: ReturnType<typeof setTimeout>; end: () => void } | null = null;
 
   const play = (a: HTMLAudioElement) =>
     a.play().catch((e: Error) => {
@@ -95,7 +97,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
     tv.classList.remove("vowed");
     const old = scene!;
     old.frame.box.classList.remove("on");
-    setTimeout(() => {
+    const end = () => {
+      if (fading && fading.end === end) fading = null;
       old.frame.box.remove();
       if (scene !== old) return; // уже идёт следующий, источники заняты им
       for (const a of [...old.theme, old.finale]) {
@@ -105,7 +108,8 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
         a.load();
       }
       scene = null;
-    }, FADE);
+    };
+    fading = { timer: setTimeout(end, FADE), end };
   }
 
   return {
@@ -141,6 +145,12 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
       if (speaking) voice.volume = volume.voice();
       music();
       return true;
+    },
+    /** Плееры отдают другой странице: прибираемся сразу. Потом остановили бы музыку уже у неё */
+    clear() {
+      if (!fading) return;
+      clearTimeout(fading.timer);
+      fading.end();
     },
     /** Нажали что-то на самом телевизоре: теперь браузер разрешает звук */
     poke() {

@@ -1,6 +1,7 @@
 /** Вышла новая версия страницы, а эта открыта. Сервер называет метки своей сборки (server/fresh.ts), своя лежит в разметке.
  *  Пока они совпадают, страница только сравнивает две строки. Когда можно меняться, решает ripe.ts. */
 import type { Pages } from "../shared.ts";
+import { pathname } from "./home.ts";
 import { may, tries } from "./ripe.ts";
 import { save, stored } from "./storage.ts";
 
@@ -26,6 +27,9 @@ export function stale(kind: "tv" | "remote", page?: Document | null) {
  *  он из прежней выкладки, и его страница в рамке не поймёт, что должна ждать */
 export const midway = (mark: string) => !!now && now.swap === true && stale("tv") === mark;
 
+/** Новой странице: сервер всё ещё хочет в эфире именно её */
+export const welcome = () => !!now && now.swap === true && !!now.tv && now.tv === mine;
+
 let turn = { mark: "", at: 0 };
 /** Дошла ли до нас очередь. О выкладке триста экранов узнают в одну секунду, а новую страницу качают вразнобой */
 export function queue(mark: string) {
@@ -50,7 +54,7 @@ export async function renew(kind: "tv" | "remote", mark: string, fit: () => bool
   if (busy || performance.now() < rest || !fit() || !free(mark)) return;
   busy = true;
   const want = now![kind];
-  const text = await fetch(location.pathname, { cache: "no-store" })
+  const text = await fetch(pathname(), { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : ""))
     .catch(() => "");
   busy = false;

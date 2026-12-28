@@ -14,9 +14,9 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { queue, renew, stale } from "./fresh.ts";
+import { queue, renew, stale, welcome } from "./fresh.ts";
 import { giveUp, wait } from "./heir.ts";
-import { heir, home, tell as inform } from "./home.ts";
+import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
 import type { Lock } from "./lock.ts";
@@ -240,6 +240,7 @@ const post = live(
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
     others = null; // снова без связи: возвращаться пока не к кому
+    if (heir) giveUp("lost the link"); // у прежней страницы связь своя, и пульт её видит
   },
   0,
   !heir,
@@ -270,6 +271,7 @@ function take(m: View) {
   phone?.show(m);
   drawLock?.();
   if (!heir || here) return;
+  if (!welcome() && giveUp("not wanted any more")) return; // пока подключались, повернули рубильник или обновили сервер
   second(); // часы и отсчёт рисуем до того, как нас покажут
   here = true;
   inform(home, "here");
@@ -296,7 +298,7 @@ const act = (
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
 let moved = false;
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
-const pc = location.pathname === "/pc";
+const pc = pathname() === "/pc";
 if (demo) {
   // Большой экран и пульт у пробы свои, кнопки лендинга
   $("full").style.display = $("again2").style.display = "none";
@@ -304,7 +306,10 @@ if (demo) {
   $("enter").remove();
   $("code").querySelector("small")!.remove(); // другой вечер откроют на своём телевизоре
 } else {
-  for (const a of all("#ways a")) a.classList.toggle("on", a.getAttribute("href") === location.pathname);
+  for (const a of all("#ways a")) {
+    a.classList.toggle("on", a.getAttribute("href") === pathname());
+    if (heir) a.setAttribute("target", "_top"); // уходят со всей страницы, а не внутри рамки
+  }
 }
 if (!pc)
   for (const b of all("#big, #again, #again2, #full"))
@@ -1730,7 +1735,9 @@ const fine = () =>
     !!eve.scene ||
     (loaded === S.n && !player.paused && !player.muted && !player.error && moving()));
 function settle() {
-  if (settled || !here || !fine()) return;
+  // Оборвалась связь: прежнюю не отпускаем, пока она у нас не живая. linked() верит в неё ещё несколько секунд
+  if (settled || !here || !post.open() || !fine()) return;
+  if (!welcome() && giveUp("not wanted any more")) return;
   settled = true;
   inform(home, "plays");
 }
@@ -1751,6 +1758,7 @@ const swap = makeSwap({
   give() {
     const kit = { stock: bequeath(), shown: bubble.shown() };
     miss(S!);
+    moment.clear();
     tv.classList.add("swap");
     loaded = 0;
     playing = "";

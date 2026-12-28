@@ -302,18 +302,17 @@ async function whole() {
 const BRO =
   "Mozilla/5.0 (Linux; Android 11; MiTV-MSSP1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 async function start(name: string, at: [number, number], ready: boolean, userAgent?: string) {
-  const { tv, errors, log, until, phone } = await open(PORT, free, userAgent ? { userAgent } : {});
+  const { tv, errors, fails, log, until, phone } = await open(PORT, free, userAgent ? { userAgent } : {});
   if (ready) {
     await phone();
     await tv.locator("#hello.ready").waitFor();
   }
   const what = `${name}, ${ready ? "телефон на связи" : "на экране код"}`;
   await tv.mouse.dblclick(...at); // нажали дважды: вечер не встаёт на паузу и кино не пропадает
-  check(
-    `${what}: щелчок начинает вечер`,
-    await until((x) => x.opener && x.on && x.at > 0.3, 6000),
+  check(`${what}: щелчок начинает вечер`, await until((x) => x.opener && x.on && x.at > 0.3, 6000), [
+    fails,
     (await log()).at(-1),
-  );
+  ]);
   await Bun.sleep(700);
   if (userAgent) await tv.mouse.click(...at);
   check(`${what}: кино идёт дальше`, await tv.locator("#tv.opener:not(.off)").isVisible());
@@ -755,7 +754,11 @@ async function mute() {
 async function landing() {
   const page = await (await free.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   const asked: string[] = [];
-  page.on("request", (r) => r.url().includes("/clip/opener") && asked.push(r.url()));
+  const told: (string | null)[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/clip/opener")) asked.push(r.url());
+    if (r.url().endsWith("/beat") && r.postData()?.includes(`"fail"`)) told.push(r.postData());
+  });
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await Bun.sleep(2500);
   check("лендинг: до «Включить эфир» опенинг не качаем", !asked.length);
@@ -769,7 +772,7 @@ async function landing() {
         () => true,
         () => false,
       );
-  check("лендинг: опенинг пошёл", await has(".opener", 8000));
+  check("лендинг: опенинг пошёл", await has(".opener", 8000), [asked, told]);
   if (shots) await page.screenshot({ path: `${shots}/5-landing.png` });
   check("лендинг: после него говорит Аркадий", await has(".talk:not(.opener)", 32_000));
   if (shots) await page.screenshot({ path: `${shots}/6-landing-talk.png` });

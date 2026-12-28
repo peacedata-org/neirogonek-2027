@@ -58,9 +58,14 @@ async function open(path: string, more: BrowserContextOptions & { old?: boolean;
   page.setDefaultTimeout(20_000);
   page.on("pageerror", (e) => check(`${path}: ошибка на странице: ${e.message}`, false));
   const files: string[] = [];
-  page.on("request", (r) => files.push(new URL(r.url()).pathname));
+  /** Что страница написала в журнал хозяина */
+  const fails: string[] = [];
+  page.on("request", (r) => {
+    files.push(new URL(r.url()).pathname);
+    if (r.url().endsWith("/beat") && r.postData()?.includes(`"fail"`)) fails.push(r.postData()!);
+  });
   await page.goto(base + path, { waitUntil: "domcontentloaded" });
-  return { page, files };
+  return { page, files, fails };
 }
 const card = (f: Frame) =>
   f.evaluate(() => {
@@ -342,14 +347,15 @@ async function solo() {
 async function soloFilm() {
   if (!existsSync(`${data}/opener.mp4`)) return;
   const viewport = { width: 390, height: 844 };
-  const { page } = await open("/m?new", { viewport, isMobile: true, hasTouch: true, userAgent: PHONE, fresh: true });
+  const more = { viewport, isMobile: true, hasTouch: true, userAgent: PHONE, fresh: true };
+  const { page, fails } = await open("/m?new", more);
   await page.locator("#begin:enabled").tap();
   const f = page.frames().find((x) => x.url().includes("/tv"))!;
   await f.locator("#tv.opener").waitFor();
   const a = await until(f, (x) => x.t > 1 && x.state === "playing");
   await dark(page, true);
   const c = await until(f, (x) => x.paused && x.state === "paused", 3000);
-  check("/m, опенинг: экран погас, карточка на паузе", a.t > 1 && c.paused && c.state === "paused", [a, c]);
+  check("/m, опенинг: экран погас, карточка на паузе", a.t > 1 && c.paused && c.state === "paused", [fails, a, c]);
   await dark(page, false);
   const d = await until(f, (x) => !x.paused && x.state === "playing" && x.t > c.t);
   check("/m, опенинг: экран включили, кино идёт дальше", !d.paused && d.state === "playing" && d.t < c.t + 5, d);

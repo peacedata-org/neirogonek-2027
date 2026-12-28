@@ -2,7 +2,7 @@
  *  удобно смениться (web/fresh.ts). Метка другая, а не новее: откат тоже доезжает. */
 import { existsSync, readFileSync } from "node:fs";
 import { markOf } from "../mark.ts";
-import type { Pages } from "../shared.ts";
+import { type Pages, swapPath } from "../shared.ts";
 
 /** Рубильник: файл с этим именем лежит в data, и страницы никто не обновляет. Перезапуск не нужен */
 export const OFF = "fresh-off";
@@ -26,6 +26,9 @@ export function makeFresh(dist: string, data: string) {
   const look = () => ({ stopped: has(OFF), swap: !has(SWAP_OFF) });
   let now = look();
   return {
+    /** Страница для рамки по адресу /swap/ВЕРСИЯ/МЕТКА (web/swap.ts). Спросили не ту, что у нас, или менять не велено: её нет.
+     *  Сборка, которая про рамку не знает, на этот адрес тоже ничего не отдаёт, а на /tv отдала бы второй эфир */
+    gives: (path: string) => !now.stopped && now.swap && !!marks.tv && path === swapPath(marks.tv),
     pages: (): Pages => ({ ...(now.stopped ? { tv: "", remote: "" } : marks), spread: SPREAD, swap: now.swap }),
     /** changed: рубильник повернули, пора сказать всем */
     watch(changed: () => void) {

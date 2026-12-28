@@ -12,17 +12,20 @@ const page = () => {
     ? "hello"
     : path === "/m"
       ? "phone"
-      : path === "/tv" || path === "/pc"
+      : /^\/(tv|pc)$|^\/swap\//.test(path) // третий у страницы в рамке, web/swap.ts
         ? "screen"
         : path === "/admin"
           ? "admin"
           : "remote";
 };
+/** Новая страница, пока эфир не у неё (heir.ts), в журнал не пишет: зритель её беды не увидит, а о неудаче скажет окно */
+let mute = false;
+export const silent = (on: boolean) => void (mute = on);
 const sent: string[] = [];
 /** clip и sec: какой клип не открылся и на какой секунде. Та же беда у другой песни это новая ошибка */
 export function complain(fail: string, at = "", from = page(), clip?: string, sec?: number) {
   const same = fail + at + (clip || "");
-  if (!fail || sent.length >= 5 || sent.indexOf(same) >= 0) return;
+  if (mute || !fail || sent.length >= 5 || sent.indexOf(same) >= 0) return;
   sent.push(same);
   send({ fail: fail.slice(0, 400), at, page: from, clip, sec });
 }
