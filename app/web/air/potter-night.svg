@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 648" preserveAspectRatio="none">
+  <defs>
+    <path id="spark" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12"/>
+    <g id="spire">
+      <path fill="#363559" d="M-12 0V-97H12V0Z"/>
+      <path fill="#252646" d="M2 0V-97H12V0Z"/>
+      <path fill="#181934" d="M-19-93Q-7-112 0-151Q6-113 19-93Z"/>
+      <path fill="#686591" d="M-19-93Q-7-112 0-151L-8-98L11-95Z"/>
+      <path stroke="#e5b878" stroke-width="3" d="M-5-86v8m9 12v7m-9 12v7"/>
+    </g>
+  </defs>
+  <!-- В середине нет узора, даже у длинного вопроса чистая подложка. -->
+  <g fill="#e7c77b">
+    <use href="#spark" transform="translate(390 49) scale(.8)"/>
+    <use href="#spark" transform="translate(433 32) scale(.5)"/>
+    <use href="#spark" transform="translate(466 67) scale(.6)"/>
+    <use href="#spark" transform="translate(769 208) scale(.7)"/>
+    <use href="#spark" transform="translate(21 268) scale(.6)"/>
+    <use href="#spark" transform="translate(30 385) scale(.6)"/>
+    <use href="#spark" transform="translate(754 344) scale(.7)"/>
+  </g>
+  <path d="M413 72h0M450 46h0M498 30h0M20 155h0M764 117h0M774 292h0M20 352h0M64 443h0M127 434h0M701 433h0M26 480h0M647 438h0" stroke="#b09fcc" stroke-width="4" stroke-linecap="round"/>
+  <g opacity=".8" transform="translate(80 52) scale(.9 .92)">
+    <path fill="#9f88ad" d="M788 395a33 33 0 1 0 1 58a32 32 0 0 1-1-58"/>
+    <path fill="#302e53" d="M528 648L644 573L710 565L800 504V648Z"/>
+    <use href="#spire" transform="translate(715 600) scale(.85)"/>
+    <use href="#spire" transform="translate(761 604) scale(1.33)"/>
+    <use href="#spire" transform="translate(790 574) scale(.9)"/>
+    <path fill="#1a1b37" d="M646 600L685 544H745L765 579L800 559V648H549Z"/>
+    <path fill="#44416b" d="M646 600L685 544L715 600Z"/>
+    <path fill="#282746" d="M650 594H718V648H650Z"/>
+    <path fill="#a79685" d="M681 583q4-11 8 0v9h-8zM725 603h5v9h-5zM741 603h5v9h-5zM757 603h5v9h-5z"/>
+    <use href="#spire" transform="translate(783 640) scale(.83)"/>
+    <path fill="#14162e" d="M570 648Q674 632 727 622T800 602V648Z"/>
+  </g>
+  <g transform="translate(8 608) rotate(-59)">
+    <path fill="#9a6549" d="M0-7L46-6L141-2V2L46 6L0 7Z"/>
+    <path fill="#e6b577" d="M0-7H8V7H0ZM34-7H39V7H34ZM44-7H49V7H44ZM51-5L141-2V0H52Z"/>
+    <path d="M12-5L20 5M21-5L29 5" stroke="#563850" stroke-width="4"/>
+  </g>
+  <path d="M17 552C62 557 98 519 67 514C30 508 58 459 86 478Q138 492 133 452" fill="none" stroke="#a981b4" stroke-width="2.5" stroke-dasharray="5 6"/>
+  <g fill="#ffda8b">
+    <use href="#spark" transform="translate(83 482) scale(1.5)"/>
+    <use href="#spark" transform="translate(37 457) scale(.8)"/>
+    <use href="#spark" transform="translate(132 447) scale(.7)"/>
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { potter } from "../server/potter.ts";
 import { frame } from "../server/frames.ts";
 import { ART } from "../server/art.ts";
 import { makeQuiz, type Saved, speech, viewGame } from "../server/game.ts";
@@ -13,9 +14,10 @@ describe("странные картины", () => {
   it("картин не меньше 101, файлы на месте и лёгкие", () => {
     expect(ART.length).toBeGreaterThanOrEqual(101);
     const extra = frame.flatMap((q) => [q.picture!, q.reveal!]);
+    for (const q of potter) if (q.picture) extra.push(q.picture);
     expect(readdirSync(DIR).toSorted()).toEqual([...ART.map((p) => p.file), ...extra].toSorted());
     for (const file of extra) {
-      expect(file).toMatch(/^(frame|scene)\d+\.webp$/);
+      expect(file).toMatch(/^(frame|scene|potter)\d+\.webp$/);
       expect(statSync(`${DIR}/${file}`).size).toBeLessThan(150_000);
     }
     for (const { file } of ART) {

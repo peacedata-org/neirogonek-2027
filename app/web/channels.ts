@@ -10,6 +10,10 @@ const star = (x: number, y: number, r: number) => {
 };
 // Соня вместо совы в «Застольном клубе».
 const lens = `<circle r="16" fill="#22263e"/><circle r="14" fill="#495573" stroke="#ffd160" stroke-width="3"/><path fill="#ffcc47" d="M-10-4q11-1 20 4C7 12-10 10-10-4"/><ellipse cx="1" cy="2" rx="4" ry="6" fill="#171c32"/><circle cx="-1" r="1.7" fill="#fff"/><path d="M-11-5Q0-6 10 0" fill="none" stroke="#171c32" stroke-width="3" stroke-linecap="round"/>`;
+// Стекло очков на плитке «Гарри Поттер».
+const wizardLens = `<circle r="30" fill="#68e1ef" stroke="#15122e" stroke-width="7"/>
+  <path fill="#349bc9" d="M-21.2 15.9A26.5 26.5 0 0 0 21.2-15.9C27 7 3 28-21.2 15.9"/>
+  <path fill="#ecffff" d="M-21 1A21 21 0 0 1 4-21L-20 5ZM-16 10 10-16l3 3-26 26Z"/>`;
 export const CHANNELS: { art: string }[] = [
   {
     art: `<path fill="#07384c" d="M0 0h200v140H0z"/><path fill="#ffce5b" d="M27 29l40 5v7l-34-4zM36 41l31 4v6l-25-3zM45 52l23 3v6l-17-2zM173 29l-40 5v7l34-4zM164 41l-31 4v6l25-3zM155 52l-23 3v6l17-2z"/>
@@ -58,5 +62,16 @@ export const CHANNELS: { art: string }[] = [
   {
     // Домашний: дом, где наградят каждого
     art: `<path fill="#ff7a3c" d="M0 0h200v140H0z"/><path fill="#ff935c" d="M0 140L100 0l100 140z"/><path d="M52 46L100 8l48 38v50H52z" fill="#fff6ea"/><path d="M42 50L100 5l58 45" fill="none" stroke="#c23a1c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 40h32v16q0 17-16 20-16-3-16-20z" fill="#ffb81c"/><path d="M84 45H73q0 16 14 18M116 45h11q0 16-14 18" fill="none" stroke="#ffb81c" stroke-width="5"/><path d="M96 74h8v8h12v7H84v-7h12z" fill="#e0962a"/><path d="M100 64s-9-6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12z" fill="#e2323c"/>`,
+  },
+  {
+    // Круглые очки и золотая молния над переносицей.
+    art: `<path fill="#302066" d="M0 0h200v140H0z"/><path fill="#6443b9" d="M0 98 200 4v136H0z"/>
+     <path fill="#ffda75" d="M36 9q1 11 10 12-9 1-10 12-1-11-10-12 9-1 10-12M173 73q1 13 11 14-10 1-11 14-1-13-11-14 10-1 11-14"/>
+     <path fill="#fff3cd" d="m22 30 3 6-3 6-3-6zM148 8l3 6-3 6-3-6zM22 86l3 6-3 6-3-6z"/>
+     <g transform="rotate(-5 100 62)">
+       <path fill="none" stroke="#15122e" stroke-width="8" stroke-linecap="round" d="M22 55h10m57 6q11-12 22 0m57-6h10"/>
+       <g transform="translate(61 62)">${wizardLens}</g><g transform="translate(139 62)">${wizardLens}</g>
+     </g>
+     <path fill="#ffbc31" d="M99 5h19l-15 17h13L94 46l4-17H84Z"/><path fill="#ffe478" d="M99 5h19L84 29Z"/>`,
   },
 ];

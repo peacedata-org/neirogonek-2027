@@ -1,5 +1,6 @@
 import { reloadRoom, save, stored, takeRoom } from "./storage.ts";
 import qrcode from "qrcode-generator";
+import { potterQuestion } from "./air/potter.ts";
 import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
@@ -234,7 +235,7 @@ const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads&potter${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -1569,6 +1570,7 @@ function drawGame(g: Game | null) {
   tv.classList.toggle("empty", silence());
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
+  tv.classList.toggle("wizard", g?.name === "potter");
   drawPicture(g && g.picture, g && g.soon);
   if (!g) return;
   const end = g.phase === "end";
@@ -1583,6 +1585,9 @@ function drawGame(g: Game | null) {
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
   box.classList.toggle("club", g.name === "frame" && g.phase === "rules");
   box.classList.toggle("options", cinema);
+  const potter = g.name === "potter" && !end && g.phase !== "rules" && g.phase !== "title";
+  box.classList.toggle("potter", potter);
+  write($("topic"), g.topic ?? "");
   write(box.querySelector("header b")!, end ? "Итоги" : (g.source ?? g.kind));
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Заставка рубрики с эмблемой
@@ -1601,7 +1606,8 @@ function drawGame(g: Game | null) {
   }
   // В правилах две строки: что угадываем и за что очко
   const [text, point] = start ? g.text.split("\n") : [g.text];
-  if (cinema && g.phase === "ask") frameQuestion($("ask"), g.text);
+  if (potter) potterQuestion($("ask"), g.text);
+  else if (cinema && g.phase === "ask") frameQuestion($("ask"), g.text);
   else write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
   write($("ans"), point ?? g.answer ?? "");
   write($("note"), g.note ?? "");
@@ -1629,6 +1635,7 @@ function drawGame(g: Game | null) {
     "shown",
     // Вопрос и варианты уже на экране, Аркадий читает их без номеров.
     cinema ||
+      potter ||
       !!readsOwn ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
@@ -1647,6 +1654,8 @@ function frameQuestion(box: HTMLElement, text: string) {
   }
 }
 
+// Кадры с золотой рамкой должны обновиться и на ТВ с суточным кэшем фотографий.
+const pictureUrl = (name: string) => `/art/${name}${name.startsWith("potter") ? "?gold" : ""}`;
 let picture = "";
 // Одна запасная картина: вместе с той, что на экране, в памяти их не больше двух
 const spare = new Image();
@@ -1657,9 +1666,9 @@ function drawPicture(name: string | null, soon: string | null) {
   const pic = $<HTMLImageElement>("pic");
   // Следующую грузим, когда эта уже на экране
   pic.onload = pic.onerror = () => {
-    if (soon) spare.src = `/art/${soon}`;
+    if (soon) spare.src = pictureUrl(soon);
   };
-  pic.src = `/art/${name}`;
+  pic.src = pictureUrl(name);
 }
 
 // Передача
