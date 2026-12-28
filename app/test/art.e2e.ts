@@ -85,11 +85,16 @@ try {
     };
     await tv.waitForFunction(ready, [q.picture, `Вопрос ${i + 1} `] as [string, string], { timeout: 5000 });
     await tv.waitForTimeout(400);
-    const leak = sent.some((x) => {
-      const { game: v } = JSON.parse(x) as { game?: { step: number; phase: string } };
-      return v?.step === i && v.phase === "ask" && (x.includes(q.answer) || x.includes(q.note));
+    const leak = sent.find((x) => {
+      // Песня в эфире может называться так же, как картина: «Миллион алых роз». Это не подсказка
+      const { song: _, next: __, ...view } = JSON.parse(x) as Record<string, unknown>;
+      const v = view.game as { step: number; phase: string } | undefined;
+      const rest = JSON.stringify(view);
+      return v?.step === i && v.phase === "ask" && (rest.includes(q.answer) || rest.includes(q.note));
     });
-    check(`${i + 1} ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
+    const shown = await tv.locator("#ans").innerText();
+    const why = [leak && `«${q.answer}» прислал сервер: ${leak.slice(0, 200)}`, shown && `на экране «${shown}»`];
+    check([`${i + 1} ответ не утёк`, ...why.filter(Boolean)].join(", "), !leak && !shown);
     const want = g.list.slice(0, i + 2).map((x) => x.picture);
     check(`${i + 1} загружены только эта и следующая`, [...new Set(loaded)].join() === want.join());
     check(`${i + 1} вопрос помещается`, await fits());
