@@ -38,8 +38,8 @@ export type Store = {
   mark(id: string): Mark | null;
   /** С from и до to, само to уже не входит. prefix: начало имени или несколько начал, тогда база пройдена один раз */
   read(span: Span, from: number, prefix?: string | string[], to?: number): Row[];
-  /** Начало первых суток, о которых есть числа. prefix: только такие */
-  first(prefix?: string): number | null;
+  /** Начало первых суток, о которых есть числа. prefix: только такие. span и from: первая минута или час не раньше from */
+  first(prefix?: string, span?: Span, from?: number): number | null;
 };
 
 /** Номер комнаты открывает вечер, поэтому наружу и в базу уходит только необратимый отпечаток */
@@ -67,6 +67,8 @@ export class Pulse {
   /** Почему база не пишется. Пусто: всё хорошо */
   trouble = "";
   saved = 0;
+  /** До этого времени минуты не целы: база не писалась, и они не поместились в памяти */
+  lost = 0;
   /** Сколько отказов подряд у голоса, нейросети и клипов, и когда был последний успех */
   readonly streak = new Map<string, { bad: number; good: number }>();
   /** Последние показания, чтобы не ждать конца минуты */
@@ -221,8 +223,10 @@ export class Pulse {
       if (!this.trouble) console.log("Статистика не пишется:", why);
       this.trouble = why;
       // Минуты уже не так важны, а память не резиновая
-      if (this.cells.size > NAMES * 0.8)
+      if (this.cells.size > NAMES * 0.8) {
         for (const [key, row] of this.cells) if (row.span === SPAN.minute) this.cells.delete(key);
+        this.lost = this.clock();
+      }
       return;
     }
     this.trouble = "";
@@ -232,20 +236,20 @@ export class Pulse {
     for (const [id, m] of this.marks) if (this.clock() - m.seen > HOUR && m.steps) this.marks.delete(id);
   };
 
-  /** Начало первых суток, о которых есть числа. null: чисел ещё нет */
-  first(prefix = "") {
-    const old = this.firsts.get(prefix);
+  /** Начало первых суток, о которых есть числа. null: чисел ещё нет. span и from: первая минута или час не раньше from */
+  first(prefix = "", span: Span = SPAN.day, from = 0) {
+    const old = span === SPAN.day && !from ? this.firsts.get(prefix) : undefined;
     if (old !== undefined) return old;
     let first: number | null = null;
     try {
-      first = this.store?.first(prefix) ?? null;
+      first = this.store?.first(prefix, span, from) ?? null;
     } catch (e) {
       this.trouble = e instanceof Error ? e.message : String(e);
     }
     for (const r of this.cells.values())
-      if (r.span === SPAN.day && r.at < (first ?? EVER) && r.name.startsWith(prefix)) first = r.at;
+      if (r.span === span && r.at >= from && r.at < (first ?? EVER) && r.name.startsWith(prefix)) first = r.at;
     // Искать по именам долго, а начало счёта уже не сдвинется
-    if (prefix && first !== null) this.firsts.set(prefix, first);
+    if (prefix && first !== null && span === SPAN.day && !from) this.firsts.set(prefix, first);
     return first;
   }
   /** Числа за срок вместе с теми, что ещё не в базе. Само to в срок уже не входит */

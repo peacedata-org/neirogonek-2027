@@ -5,6 +5,7 @@ import type { AdminData, AdminTrack, Song } from "../shared.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
+import { answer as guestCard, tape } from "./guests.ts";
 import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, places } from "./limits.ts";
@@ -12,10 +13,11 @@ import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
 import { mirrors } from "./mirrors.ts";
 import { online } from "./online.ts";
-import { type Period, period, songDays, spanOf } from "./period.ts";
+import { type Period, period, songDays } from "./period.ts";
 import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
+import { spanOf } from "./span.ts";
 import type { Voice } from "./voice.ts";
 import { stalled } from "./watch.ts";
 import { tags } from "./tags.ts";
@@ -145,6 +147,10 @@ export class Admin {
       const [step, since] = ["step", "since"].map((x) => Number(url.searchParams.get(x)) || 0) as [number, number];
       const list = online(pulse, step, since, Date.now());
       return list ? Response.json(list, { headers: HEAD }) : answer(400);
+    }
+    if (path === "/admin/guests" || path === "/admin/guests/tape") {
+      const card = (path === "/admin/guests" ? guestCard : tape)(url.searchParams, pulse, Date.now());
+      return card ? Response.json(card, { headers: HEAD }) : answer(400);
     }
     if (path === "/admin/journal") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 100);

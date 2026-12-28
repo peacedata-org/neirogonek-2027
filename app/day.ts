@@ -7,8 +7,16 @@ const SHIFT = -3 * HOUR;
 export const LIVES = { minute: 2 * DAY, hour: 40 * DAY, day: 400 * DAY } as const;
 /** То же для деления графика. Деления мельче часа собираем из минут */
 export const lives = (step: number) => (step < HOUR ? LIVES.minute : step < DAY ? LIVES.hour : LIVES.day);
+/** Начало деления, в которое попало это время. Четыре часа и сутки идут от шести утра */
+export const barOf = (at: number, step: number) => Math.floor((at + SHIFT) / step) * step - SHIFT;
 /** Когда начались сутки, в которые попало это время */
-export const dayOf = (at: number) => Math.floor((at + SHIFT) / DAY) * DAY - SHIFT;
+export const dayOf = (at: number) => barOf(at, DAY);
+/** Начала всех делений срока. Первое обрезано его началом, само to уже не входит */
+export function barsOf(from: number, to: number, step: number) {
+  const list: number[] = [];
+  for (let at = from; at < to; at = barOf(at, step) + step) list.push(at);
+  return list;
+}
 /** Имя суток это дата, когда они начались: «2026-12-24» */
 export const dateOf = (day: number) => new Date(day).toISOString().slice(0, 10);
 /** Начало суток по дате. null: это не дата или такого дня нет */

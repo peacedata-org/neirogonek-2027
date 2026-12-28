@@ -1,7 +1,7 @@
 /** «Музыка» на пульте: поиск и ссылки в одном поле, чей заказ, «Сейчас», «Вернуть», место в списке.
  *  Запуск: bun run test music */
 import { chromium, type Locator, type Page } from "playwright-core";
-import type { Asked, Listed, View } from "../shared.ts";
+import type { Asked, FromServer, Listed, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
 import { methods, old } from "./old.ts";
 import { base, shots } from "./site.ts";
@@ -43,8 +43,9 @@ async function evening() {
     if (fake)
       await p.routeWebSocket(/\/live/, (ws) => {
         ws.connectToServer().onMessage((m) => {
-          const x = JSON.parse(String(m)) as View;
-          if (x.type === "state") fake(x);
+          const x = JSON.parse(String(m)) as FromServer;
+          // Длину и место песни сервер шлёт и отдельно, в progress: без подмены там он тут же вернул бы настоящие
+          if (x.type === "state" || x.type === "progress") fake(x as View);
           ws.send(JSON.stringify(x));
         });
       });

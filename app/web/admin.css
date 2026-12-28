@@ -250,22 +250,31 @@ header h1 {
 #online {
   position: relative;
 }
-#steps {
+/* Деления и периоды графиков */
+.steps {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 10px;
+  margin: 0 -10px 10px;
 }
-#steps button {
+.steps button,
+.steps label {
   min-width: 44px;
   padding: 0 10px;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: var(--dim);
 }
-#steps [aria-pressed="true"] {
+.steps [aria-pressed="true"],
+.steps .on {
   background: var(--bg);
   color: var(--ink);
   font-weight: 700;
+}
+.steps button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 /* Одинаково у всех графиков: время и числа под указателем */
 .readout {
@@ -542,6 +551,43 @@ main > footer a {
 }
 .total span {
   color: var(--dim);
+}
+.total .ahead {
+  flex-basis: 100%;
+}
+.ahead small {
+  display: block;
+}
+#guests {
+  transition: opacity 0.15s;
+}
+/* Ответ обычно приходит раньше, чем это заметно */
+#guests.old {
+  opacity: 0.55;
+  transition-delay: 0.3s;
+}
+#guests-range {
+  align-items: center;
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+#guests-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#guests-last {
+  width: 52px;
+  padding: 0 4px;
+  text-align: center;
+  appearance: textfield;
+}
+#guests-last::-webkit-inner-spin-button {
+  display: none;
+}
+#guests-note {
+  color: var(--bad);
+  font-size: 14px;
 }
 /* Таблица из одних чисел */
 .sheet {
@@ -1331,10 +1377,29 @@ em {
     grid-template-columns: 180px repeat(4, minmax(0, 1fr));
     gap: 28px 40px;
   }
+  .steps {
+    margin: 0;
+  }
   #steps {
     position: absolute;
     top: 11px;
     right: 14px;
+  }
+  /* Деления справа, в одной строке с числами графика */
+  #guests-chart {
+    position: relative;
+  }
+  #guests-steps {
+    position: absolute;
+    top: -13px;
+    right: 0;
+    z-index: 1;
+  }
+  #guests-plot .readout {
+    padding-right: 200px;
+  }
+  #guests-range {
+    margin-left: -10px;
   }
   #online .plot {
     height: 380px;

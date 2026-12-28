@@ -98,6 +98,11 @@ try {
       const all = (window as unknown as { sounds: HTMLAudioElement[] }).sounds;
       return all.filter((a) => !a.paused && a.currentTime > 0 && a.src.includes("/tune/")).map((a) => a.volume);
     });
+  /** Песню под немой клип просим, когда он уже открылся, поэтому она всегда чуть позже него: ждём, а не смотрим сразу */
+  const hums = () =>
+    (window as unknown as { sounds: HTMLAudioElement[] }).sounds.some(
+      (a) => !a.paused && a.currentTime > 0 && a.volume > 0 && a.src.includes("/tune/"),
+    );
   let was = 0;
   for (let i = 0; i < 10; i++) {
     const q = g.list[i]!;
@@ -153,7 +158,10 @@ try {
     if (q.ask)
       check(
         `${i + 1} под немым клипом тихо звучит песня эфира`,
-        (await songs()).some((x) => x > 0),
+        await tv.waitForFunction(hums, null, { timeout: 2000 }).then(
+          () => true,
+          () => false,
+        ),
       );
     else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
