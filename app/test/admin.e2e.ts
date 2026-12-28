@@ -288,8 +288,8 @@ function invent() {
   const turn = dayOf(now) - 20 * DAY + 8 * HOUR;
   for (let at = first; at <= now; at += HOUR) {
     const grow = 0.25 + (0.75 * (at - first)) / (30 * DAY);
-    // У сегодняшнего дня должны быть гости и вечера даже при запуске теста сразу после 06:00 МСК.
-    const c = at === dayOf(now) ? 0.1 : crowd(at) * grow;
+    // Для проверки краёв после изменения ширины нужны два непустых часа, если второй уже начался.
+    const c = at === dayOf(now) || at === dayOf(now) + HOUR ? 0.1 : crowd(at) * grow;
     const r = (n: number) => Math.round(n * c);
     for (const [k, n] of [
       ["phone", 210],

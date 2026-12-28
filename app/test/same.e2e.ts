@@ -3,6 +3,7 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Frame, type Page } from "playwright-core";
+import { loadSongs } from "../server/songs.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -179,19 +180,12 @@ try {
   const queue = () => pult.locator("#list .row.q").count();
   await pult.locator("#lists [data-l=all]").click();
   const row = pult.locator("#list .row:not(.on):not(.q)");
-  // Ролик с соседнего телевизора у нас уже есть: качать из сети нечего. Первая песня у вечеров бывает одна, а ту, что
-  // играет, в очередь не поставить: тогда берём следующую
-  const file = async (at: Pult) =>
-    /clip\/([^?]+)/.exec((await at.locator("video").first().getAttribute("src")) ?? "")?.[1] ?? "";
-  const [taken, near] = [await file(tv), await file(screen)];
-  if (near === taken) {
-    await phone.locator(PLACES["Музыка"]).click();
-    await phone.locator("#music [data-a=next]").click();
-    await until(async () => !["", taken].includes(await file(screen)));
-  }
-  const clip = await file(screen);
   await row.nth(1).locator("button").first().click();
   check("песня из списка встала в очередь", await until(async () => (await queue()) === 1));
+  // Уже загруженное видео играет с blob: без кода клипа. Берём другую песню из
+  // того же каталога: она точно есть на диске и ещё не играет и не стоит в очереди.
+  const id = await row.first().getAttribute("data-id");
+  const { clip } = (await loadSongs(data)).find((song) => song.id === id)!;
   await pult.locator("#find").fill(`https://youtu.be/${clip}`);
   await pult.locator("#link button").click();
   check("и песня по ссылке", await until(async () => (await queue()) === 2), clip);
