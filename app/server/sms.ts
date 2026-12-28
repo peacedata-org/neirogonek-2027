@@ -202,13 +202,12 @@ export class SmsChat {
     this.changed();
     return true;
   }
-  /** Сообщение от хозяина: без модератора и сразу со звёздочкой, если есть место. false: пусто или такое уже идёт */
+  /** Сообщение от хозяина: без модератора. Звёздочку, если нужна, он ставит сам. false: пусто или такое уже идёт */
   say(raw: unknown) {
     const text = tidy(raw, TEXT);
     const key = `!${text.toLowerCase()}`; // у гостей ключ с такого знака не начинается
     if (!/[\p{L}\d]/u.test(text) || this.list.some((x) => x.key === key && this.fresh(x))) return false;
-    const star = this.stars < STARS && { star: true as const };
-    this.list.push({ id: crypto.randomUUID(), name: BOSS, text, key, at: this.now(), why: null, boss: true, ...star });
+    this.list.push({ id: crypto.randomUUID(), name: BOSS, text, key, at: this.now(), why: null, boss: true });
     this.trim();
     this.changed();
     return true;

@@ -143,11 +143,14 @@ try {
     await owner.locator("#word button").click();
     const mark = owner.locator(".talk.air li", { hasText: "Где встречаете" });
     await mark.waitFor();
-    check("сообщение хозяина сразу в избранном", (await mark.locator(".star").getAttribute("aria-pressed")) === "true");
+    check(
+      "сообщение хозяина само в избранное не идёт",
+      (await mark.locator(".star").getAttribute("aria-pressed")) === "false",
+    );
     await owner.locator(".talk.air li", { hasText: "чайник" }).locator(".star").click();
     check(
       "счётчик избранного",
-      await until(async () => /★ 2 из 10/.test(await owner.locator(".talk .count").innerText()), 4000),
+      await until(async () => /★ 1 из 10/.test(await owner.locator(".talk .count").innerText()), 4000),
     );
     await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/stars.png` });
     await owner.setViewportSize({ width: 360, height: 800 });

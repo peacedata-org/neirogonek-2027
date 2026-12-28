@@ -178,9 +178,6 @@ test("звёздочек не больше предела", async () => {
       .list.map((l) => x.star(l.id, true))
       .filter(Boolean),
   ).toHaveLength(STARS);
-  expect(x.say("места для звёздочки нет")).toBe(true);
-  expect(x.air().list.at(-1)).toMatchObject({ boss: true });
-  expect(x.air().list.at(-1)!.star).toBeUndefined();
 });
 
 test("хозяина отличает метка, а не подпись", async () => {
@@ -192,7 +189,9 @@ test("хозяина отличает метка, а не подпись", async
   expect(x.say(" !? ")).toBe(false);
   const [guest, , boss] = x.air().list;
   expect(guest!.boss).toBeUndefined();
-  expect(boss).toMatchObject({ name: "Админ", boss: true, star: true });
+  expect(boss).toMatchObject({ name: "Админ", boss: true });
+  expect(boss!.star).toBeUndefined(); // звёздочку хозяин ставит сам
+  expect(x.star(boss!.id, true)).toBe(true);
 });
 
 test("порядок как писали, даже если модератор ответил не по порядку", async () => {
