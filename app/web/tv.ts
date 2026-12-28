@@ -1496,16 +1496,15 @@ function announce() {
 
 // Отсчёт
 
-let chimed = "";
+let shown = "";
 function tick() {
   const c = countdown();
   const [title, text] = child("till", 0).parentElement!.children as unknown as HTMLElement[];
   write(title!, c.title);
   write(text!, c.text);
-  if (S?.on && !eve.scene && c.due && chimed !== c.text) {
-    chimed = c.text;
+  if (S?.on && !eve.scene && c.due && shown !== c.text) {
+    shown = c.text;
     tillUntil = Date.now() + 13_000;
-    sound("clock", master());
   }
   $("till").classList.toggle("on", !S?.on || Date.now() < tillUntil);
 }

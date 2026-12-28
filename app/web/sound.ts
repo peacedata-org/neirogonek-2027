@@ -43,7 +43,7 @@ export function effect(kind: Effect, volume: number) {
   last = Date.now();
   sound(kind, volume);
 }
-export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number) {
+export function sound(kind: "ident" | "power" | Effect, volume: number) {
   if (volume <= 0) return;
   const ctx = kept ?? audio();
   if (!ctx) return;
@@ -139,8 +139,6 @@ export function sound(kind: "clock" | "ident" | "power" | Effect, volume: number
     hit(0, 0.03, 0.3, 2600, 0.003);
     note(72, 0.03, 0.45, 0.3);
     note(1240, 0.16, 0.3, 0.02);
-  } else if (kind === "clock") {
-    [784, 988, 1175, 1568].forEach((f, i) => bell(f, i * 0.17, 1.8, 0.06));
   } else if (kind === "title") {
     // Заставка рубрики: взмах и две ноты
     wind(0.6, 0.2, 400, 3200);
