@@ -6,7 +6,7 @@ import type { Kind } from "../server/device.ts";
 /** Номер счётчика Яндекс Метрики, он публичный. 0: не подключена, тогда и абзац в privacy.html другой */
 export const COUNTER: number = 115407143;
 /** Дата политики и номер редакции за этот день. Сменились: спрашиваем заново */
-const POLICY = "2026-12-28 2";
+const POLICY = "2026-12-28 3";
 const KEY = "policy";
 const HOME = "neirogonek.dorblustudio.ru";
 

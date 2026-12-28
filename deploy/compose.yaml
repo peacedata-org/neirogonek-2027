@@ -9,8 +9,11 @@ services:
     init: true
     # Здесь VOICE_URL: голос живёт на домашнем компьютере, ходим к нему по Tailscale. Нет ответа: Аркадий с субтитрами
     env_file: ../../data/deploy.env
-    # Файла может и не быть. Лежит не в data, чтобы не попадать в копии
-    environment: { YOUTUBE_COOKIES: /secrets/youtube.txt }
+    environment:
+      # Файла может и не быть. Лежит не в data, чтобы не попадать в копии
+      YOUTUBE_COOKIES: /secrets/youtube.txt
+      # Откуда смотрят: базы областей и провайдеров приложение качает само в data/geo, 135 МБ
+      GEO: "1"
     # Наружу не смотрит: гости приходят только через Caddy
     ports: ["127.0.0.1:2028:2028"]
     volumes:
