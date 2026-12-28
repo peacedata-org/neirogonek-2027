@@ -528,11 +528,12 @@ class Room {
     if (heard && screens.length) this.watch.minute(this.watch.place());
     this.viewed();
   }
-  /** Сколько ещё смотрели клипы. На какой странице, помним и после того, как экран закрыли */
+  /** Сколько ещё смотрели клипы */
   private viewed() {
     this.watched();
-    this.watch.viewed(this.stalls.minutes(), this.page);
+    for (const { mark, minutes } of this.stalls.minutes()) this.watch.viewed(minutes, mark);
   }
+  /** Страница экрана, который ведёт вечер. Помним её и после того, как экран закрыли */
   private page: string | undefined;
 
   /** Телефон, который ведёт «Особый момент», на связи */
@@ -584,7 +585,7 @@ class Room {
     const clip = on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
     const { tvs } = this;
     if (tvs.length) this.page = (this.lead ?? tvs[0])!.data.mark;
-    this.stalls.tick(clip && tvs.length > 0);
+    this.stalls.tick(clip && tvs.length > 0, this.page);
   }
   /** Место песни сейчас. В полночь она стоит */
   private roll() {
@@ -695,6 +696,7 @@ class Room {
       return;
     } else if ("tv" in m && m.tv && ws.data.tv) {
       this.reported(ws, m.tv);
+      this.watched(); // вести мог начать другой экран, и страница у него бывает другая
       return this.relag();
     } else if ("ask" in m && typeof m.ask === "string") {
       if (this.show.moment || this.eveOn || !LIMITS.asks.ok(ws.data.ip)) return;

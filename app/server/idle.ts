@@ -66,7 +66,7 @@ export function idle(pulse: Pulse, now: number, started = 0, version = ""): Idle
         continue;
       }
       seen += r.sum * 60;
-      rooms.set(r.at, (rooms.get(r.at) ?? 0) + r.n); // каждый вечер отчитывается раз в минуту
+      rooms.set(r.at, (rooms.get(r.at) ?? 0) + r.sum); // за минуту вечер смотрят не дольше минуты
     }
     const list = [...eves.values()];
     const all = list.reduce((a, b) => a + b, 0);
@@ -75,7 +75,7 @@ export function idle(pulse: Pulse, now: number, started = 0, version = ""): Idle
       share: part(all),
       others: part(all - Math.max(0, ...list)),
       homes: list.filter((s) => s >= EACH).length,
-      of: Math.max(0, ...rooms.values()),
+      of: Math.round(Math.max(0, ...rooms.values())),
     };
   };
   const [long, short] = [spent(WINDOW), spent(FRESH)];

@@ -18,11 +18,14 @@ const TOLD = 2000;
 const SHORT = 1;
 /** Дальше этой секунды клип уже шёл: он встал посреди песни, а не опоздал к её началу */
 const MIDDLE = 0.5;
+/** Столько отрезков и страниц помнит один вечер. В настоящем их меньше, а больше пришлёт только тот, кто балуется */
+const KEEP = 200;
 
 type Screen = { place?: Place | null; demo?: boolean; robot?: boolean; mark?: string; screen?: string };
 /** since: с какого времени клип стоит, а решать рано. over: с этой песней на этом экране всё ясно. broken: клип не открылся.
  *  till: докуда по часам вечера эту остановку уже сложили в секунды, null: клип идёт. last: сколько на них было, когда
  *  экран говорил о песне в последний раз. pos: на какой секунде песни стоит */
+type Span = [from: number, to: number];
 type Seen = {
   since: number;
   heard: number;
@@ -51,8 +54,11 @@ export class Stalls {
   /** С какого места этих часов верим отчёту о паузе: экран подключился или прислал прошлый такой отчёт. После обрыва и
    *  перезапуска сервера он назовёт и то ожидание, которое мы уже сложили: лучше недосчитать, чем посчитать дважды */
   private from = new WeakMap<Screen, number>();
-  /** Докуда простой этого вечера уже сложен. Два телевизора в одном вечере стоят вместе: это одно ожидание, а не два */
-  private till = 0;
+  /** Какие отрезки этих часов уже сложены в простой, по порядку. Вечер стоит, когда стоит хотя бы один экран: два
+   *  телевизора вместе это одно ожидание, а не два */
+  private halts: Span[] = [];
+  /** Какая страница вела вечер и с какого места часов. Делим по ней и просмотр, и простой: доля версии честная */
+  private pages: { at: number; mark?: string }[] = [];
   /** На этих экранах клип хоть раз шёл. Номер экрана переживает обрыв связи и смену страницы */
   private went = new Set<string>();
   /** На каком номере песни клип у этого экрана не открылся: его пауза это не сеть */
@@ -64,18 +70,28 @@ export class Stalls {
     private clock: () => number = Date.now,
   ) {}
 
-  /** Часы вечера. on: сейчас смотрят клип. Зовут перед каждой переменой, после неё и раз в секунду */
-  tick(on: boolean) {
+  /** Часы вечера. on: сейчас смотрят клип, mark: на какой странице. Зовут перед каждой переменой, после неё и раз в секунду */
+  tick(on: boolean, mark?: string) {
     const now = this.clock();
     if (on && this.on) this.air += Math.max(0, now - this.beat);
     if (on && !this.on) this.back = this.air;
     Object.assign(this, { on, beat: now });
+    if (this.pages.length && this.pages.at(-1)!.mark === mark) return;
+    this.pages.push({ at: this.air, mark });
+    if (this.pages.length > KEEP) this.pages.shift();
   }
-  /** Сколько минут смотрели клипы с прошлого раза */
+  /** Сколько минут смотрели клипы с прошлого раза, по страницам */
   minutes() {
-    const passed = this.air - this.shown;
+    const parts = this.split([this.shown, this.air]);
     this.shown = this.air;
-    return passed / MINUTE;
+    return parts.map(({ mark, ms }) => ({ mark, minutes: ms / MINUTE }));
+  }
+  /** Отрезок часов по страницам, которые тогда вели вечер */
+  private split([from, to]: Span) {
+    return this.pages.flatMap(({ at, mark }, i) => {
+      const ms = Math.min(to, this.pages[i + 1]?.at ?? to) - Math.max(from, i ? at : 0);
+      return ms > 0 ? [{ mark, ms }] : [];
+    });
   }
   join(who: Screen) {
     this.from.set(who, this.air);
@@ -156,10 +172,32 @@ export class Stalls {
     this.waited.set(who, { n: this.n, s: (was?.n === this.n ? was.s : 0) + Math.max(0, to - till) / 1000 });
   }
   private spend(who: Screen, from: number, to: number) {
-    from = Math.max(from, this.till);
     if (to <= from || who.demo || who.robot) return;
-    this.till = to;
-    stood(this.room, who, (to - from) / 1000);
+    for (const { mark, ms } of this.add([from, to]).flatMap((x) => this.split(x)))
+      stood(this.room, { mark }, ms / 1000);
+  }
+  /** Кладёт отрезок к уже сложенным. Отдаёт то, чего в них ещё не было */
+  private add([from, to]: Span) {
+    const fresh: Span[] = [];
+    const rest: Span[] = [];
+    const whole: Span = [from, to];
+    let at = from;
+    for (const x of this.halts) {
+      const [a, b] = x;
+      if (b < from || a > to) {
+        rest.push(x);
+        continue;
+      }
+      if (a > at) fresh.push([at, a]);
+      at = Math.max(at, b);
+      whole[0] = Math.min(whole[0], a);
+      whole[1] = Math.max(whole[1], b);
+    }
+    if (to > at) fresh.push([at, to]);
+    this.halts = [...rest, whole].sort(([a], [b]) => a - b);
+    // Самые старые сливаем вместе с тем, что между ними: лучше недосчитать
+    if (this.halts.length > KEEP) this.halts.splice(0, 2, [this.halts[0]![0], this.halts[1]![1]]);
+    return fresh;
   }
   private count(who: Screen, its: Seen) {
     Object.assign(its, { since: 0, over: true });
