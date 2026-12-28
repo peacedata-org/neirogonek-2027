@@ -37,12 +37,22 @@ type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
  *  only: идёт только первый, в запас ничего не скачать. rotten: у первого клипа с этого адреса испорчены байты */
 type Net = "good" | "lost" | "junk" | "first" | "only" | "rotten";
-/** Клип с сервера, а с 256-го килобайта одни нули. Отдаём кусками, целый клип через проверку ехал бы долго */
+/** Где в файле начинаются кадры и звук. Перед ними заголовок, у длинных песен он больше 300 КБ */
+async function mdat(file: Blob) {
+  for (let at = 0; at < file.size;) {
+    const box = Buffer.from(await file.slice(at, at + 8).arrayBuffer());
+    if (box.toString("latin1", 4) === "mdat") return at;
+    at += Math.max(box.readUInt32BE(0), 8);
+  }
+  throw new Error("В клипе нет mdat");
+}
+/** Клип с сервера: первые секунды целы, дальше одни нули. Отдаём кусками, целый клип через проверку ехал бы долго */
 async function rot(id: string, range = "bytes=0-") {
   const file = Bun.file(`${REAL}/clips/${id}.mp4`);
   const from = Number(/=(\d+)/.exec(range)?.[1] ?? 0);
   const body = Buffer.from(await file.slice(from, from + 1e6).arrayBuffer());
-  body.fill(0, Math.max(0, 262_144 - from));
+  const bad = (await mdat(file)) + 600_000 - from;
+  if (bad < body.length) body.fill(0, Math.max(0, bad));
   const headers = { "Content-Range": `bytes ${from}-${from + body.length - 1}/${file.size}`, "Accept-Ranges": "bytes" };
   return { status: 206, contentType: "video/mp4", headers, body };
 }
@@ -208,12 +218,23 @@ async function single() {
 /** До телевизора дошли испорченные байты. Браузер помнит их по адресу, поэтому второй раз берём клип с нового */
 async function rotten() {
   const x = await visit(chrome, "/tv", TV, "rotten");
+  await x.page.evaluate(() => {
+    const v = document.querySelector("video")!;
+    v.addEventListener("error", () => v.src.includes("/clip/opener") || (v.dataset.fell ??= String(v.currentTime)));
+  });
+  const spot = () =>
+    x.page.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { fell: Number(v.dataset.fell ?? -1), now: v.currentTime };
+    });
   await x.page.keyboard.press("Enter");
-  const fine = await soon(() => x.it.tries.includes(true), 25_000);
+  const fine = await soon(() => x.it.tries.includes(true), 30_000);
   check("байты испорчены: второй раз клип просим с нового адреса", fine && !x.it.tries[0], x.it.tries);
-  check("и та же песня пошла", (await soon(x.plays)) && x.show().n === 1, x.show().n);
-  const past = () => x.page.evaluate(() => document.querySelector("video")!.currentTime > 3);
-  check("и прошла испорченное место", (await soon(past)) && x.show().n === 1 && !x.it.fails.length, x.it.fails);
+  check("та же песня пошла", (await soon(x.plays)) && x.show().n === 1, x.show().n);
+  const { fell, now } = await spot();
+  check("с того же места, а не сначала", fell > 0.5 && now >= fell - 0.1, { fell, now });
+  const past = await soon(async () => (await spot()).now > fell + 3);
+  check("и прошла испорченное", past && x.show().n === 1 && !x.it.fails.length, x.it.fails);
   await x.c.close();
 }
 
