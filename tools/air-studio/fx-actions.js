@@ -12,6 +12,56 @@ const stages = {
   G11: "win",
 };
 const feedback = { U1: "#pause", U4: "#panel", U5: "#hud" };
+
+// Один удар на весь кадр: на телефоне текст может быть под ТВ, а кнопки — рядом.
+export function revealAnswer(docs, player, replay, reference) {
+  const tv = docs[docs.length - 1];
+  const phone = docs.length > 1 ? docs[0] : null;
+  const card = tv.getElementById("ans");
+  const answer = card?.offsetWidth ? card : phone?.querySelector("#read strong");
+  if (!answer?.offsetWidth || document.hidden) return;
+  const style = answer.ownerDocument.defaultView.getComputedStyle(answer);
+  if (style.opacity === "0") return;
+  const animations = [];
+  const motion = answer.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lead = reference ? 0 : player.answer[2];
+  const flight = motion ? 120 : 0;
+  const impact = Math.max(lead, (replay ? 560 : 0) + flight);
+  const wait = impact - flight;
+  const fade = (el, delay) => {
+    if (el?.offsetWidth && el.animate)
+      animations.push(
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration: motion ? 130 : 1, fill: "backwards" }),
+      );
+  };
+  if (motion) {
+    // Учитываем угол и масштаб слоя, заданные в редакторе.
+    const base = style.transform === "none" ? "" : style.transform;
+    const pose = (t) => base + " " + t;
+    animations.push(
+      answer.animate(
+        [
+          { transform: pose("translate(-18%, 36%) rotate(-9deg) scale(0.55)"), opacity: 0 },
+          { transform: pose("translate(0, 0) rotate(3deg) scale(1.13)"), opacity: 1, offset: 0.375 },
+          { transform: pose("translate(0, 0) rotate(-1deg) scale(0.97)"), opacity: 1, offset: 0.68 },
+          { transform: pose("translate(0, 0) rotate(0deg) scale(1)"), opacity: 1 },
+        ],
+        { duration: 320, delay: wait, fill: "backwards" },
+      ),
+    );
+  } else if (wait) fade(answer, wait);
+  fade(tv.querySelector("#game footer"), impact);
+  fade(phone?.getElementById("who"), impact);
+  fade(phone?.getElementById("ptext"), impact);
+  const cue = setTimeout(() => {
+    if (answer.isConnected && !document.querySelector("dialog[open]")) player.play(reference || "answer");
+  }, impact - lead);
+  return () => {
+    clearTimeout(cue);
+    for (const a of animations) a.cancel();
+  };
+}
+
 export function sceneCue(doc, player, scene) {
   const game = stages[scene];
   if (game) {
@@ -74,7 +124,8 @@ export function remote(player, toggleSound, screen) {
     const tile = tiles[i];
     tile.classList.add("on");
     grid.classList.toggle("browsing", !!delta);
-    doc.getElementById("about").textContent = ok && i !== row ? "✓ " + tile.querySelector("b").textContent : tile.dataset.about;
+    doc.getElementById("about").textContent =
+      ok && i !== row ? "✓ " + tile.querySelector("b").textContent : tile.dataset.about;
     if (tile.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       tile.animate([{ opacity: ok ? 0.42 : 0.72 }, { opacity: 1 }], { duration: ok ? 210 : 110 });
     if (ok) player.play("ok");

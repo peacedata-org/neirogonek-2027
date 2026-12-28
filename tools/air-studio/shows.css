@@ -184,6 +184,9 @@ html[data-shot="G5"] #game.react #note {
   transform: rotate(-1.4deg);
   font-weight: 800;
 }
+html[data-shot="G4"] #game.answer #ans {
+  box-shadow: 0.5rem 0.5rem var(--pink);
+}
 html[data-shot="G5"] #game.react #note {
   background: var(--aqua);
   font-weight: 650;

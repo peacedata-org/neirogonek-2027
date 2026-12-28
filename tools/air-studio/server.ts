@@ -166,8 +166,8 @@ function listen(hostname: string) {
         if (!ws.data.editor) return;
         try {
           const msg = JSON.parse(String(body));
-          if (msg.type === "minute-preview") {
-            notify({ type: "minute-preview" }, ws);
+          if (msg.type === "minute-preview" || msg.type === "answer-preview") {
+            notify({ type: msg.type, cue: msg.cue }, ws);
             return;
           }
           if (msg.type === "ping") return;

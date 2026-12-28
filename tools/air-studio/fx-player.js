@@ -1,11 +1,15 @@
 import { chimes, gameSounds, chimeEffect } from "./fx-chimes.js";
 import { cutEffect } from "./fx-cuts.js";
 import { popEffect } from "./fx-pop.js";
+import { percussion, answerCues } from "./fx-percussion.js";
+import { brass } from "./fx-brass.js";
 
 const RATE = 22050;
+const answerEffect = (name, rate) => (name === "brass" ? brass(rate) : percussion(name === "drum", rate));
 const synth = new Map([
   ...[...chimes, ...gameSounds].map(([name]) => [name, chimeEffect]),
   ["ok", chimeEffect],
+  ...answerCues.map(([name]) => [name, answerEffect]),
   ...["orbit", "cassette", "spark"].map((name) => [name, cutEffect]),
   ...["land", "sms", "stamp", "ride"].map((name) => [name, popEffect]),
 ]);
@@ -16,6 +20,7 @@ export function createPlayer() {
   const slots = new Map();
   let context, output, nap, waking;
   let volume = 0.3;
+  let answer = answerCues[0];
   let choice = chimes[0][0],
     lastGame = -Infinity;
 
@@ -92,8 +97,11 @@ export function createPlayer() {
   }
 
   function play(name, signal, offset = 0, quiet = false) {
+    if (name === "answer") name = answer[0];
     if (name === "win") name = choice;
-    const make = synth.get(name);
+    // У прикреплённого для сравнения фрагмента уже есть буфер. В банк эффектов он не попадает.
+    const sample = typeof name !== "string" && name;
+    const make = sample ? answerEffect : synth.get(name);
     if (!make || !context || !volume || document.hidden || signal?.aborted) return;
     // Одна кнопка, одна перебивка, один титр. Даже пока контекст просыпается.
     slots.get(make)?.cancel();
@@ -114,7 +122,7 @@ export function createPlayer() {
       clearTimeout(deadline);
       if (performance.now() - requested > 70) return cancel();
       const key = quiet ? name + ":clip" : name;
-      let buffer = buffers.get(key);
+      let buffer = sample || buffers.get(key);
       if (!buffer) {
         const data = make(name, RATE);
         if (quiet) for (let i = 0; i < data.length; i++) data[i] *= 0.5;
@@ -129,7 +137,7 @@ export function createPlayer() {
       source.onended = cancel;
       source.connect(output);
       // У короткого звона важна атака, у перебивки — совпадение с кадром.
-      source.start(0, make === chimeEffect ? 0 : offset + elapsed / 1000);
+      source.start(0, make === chimeEffect || make === answerEffect ? 0 : offset + elapsed / 1000);
     }
     slots.set(make, { start, cancel, playing: () => !!source });
     if (context.state !== "running") deadline = setTimeout(cancel, 70);
@@ -142,6 +150,12 @@ export function createPlayer() {
     enable,
     play,
     stop,
+    get answer() {
+      return answer;
+    },
+    selectAnswer(name) {
+      answer = answerCues.find(([id]) => id === name) || answerCues[0];
+    },
     get choice() {
       return choice;
     },

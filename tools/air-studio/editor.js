@@ -4,8 +4,9 @@ import { icon } from "./icons.js";
 import { playCut } from "./cuts.js";
 import { fitTrack } from "./signal.js";
 import { createPlayer } from "./fx-player.js";
+import { answerCues } from "./fx-percussion.js";
 import { soundPanel } from "./fx-panel.js";
-import { watchCues, remote, sceneCue } from "./fx-actions.js";
+import { watchCues, remote, sceneCue, revealAnswer } from "./fx-actions.js";
 
 function side(id) {
   if (/^(K[1-5]|M3)$/.test(id)) return "clip";
@@ -87,6 +88,11 @@ async function start() {
       const msg = JSON.parse(event.data);
       if (msg.type === "minute-preview") {
         previewMinute();
+        return;
+      }
+      if (msg.type === "answer-preview") {
+        selectAnswer(msg.cue);
+        previewAnswer();
         return;
       }
       if (msg.type === "reload") {
@@ -277,6 +283,7 @@ async function start() {
       return;
     }
     const current = ++revision;
+    stopAnswer();
     player.stop();
     cutController?.abort();
     cutController = null;
@@ -364,8 +371,11 @@ async function start() {
         watchCues(screen, player, () => current === revision && running);
       animate();
       refresh();
-      if (draft.skin === "signal" && oldScene && oldScene !== s.id) sceneCue(screen, player, s.id);
       fit();
+      if (draft.skin === "signal" && oldScene && oldScene !== s.id) {
+        if (s.id === "G4" && running) previewAnswer(false);
+        else sceneCue(screen, player, s.id);
+      }
       $("loading").hidden = true;
       $("page").dataset.scene = s.id;
       for (const doc of docs) doc.addEventListener("scroll", draw);
@@ -563,12 +573,90 @@ async function start() {
     };
     $("align").append(b);
   });
+  let cancelAnswer;
+  function selectAnswer(name) {
+    player.selectAnswer(name);
+    for (const b of all("[data-answer]")) pressed(b, b.dataset.answer === player.answer[0]);
+  }
+  function listen() {
+    if (!$("fx-volume").valueAsNumber) {
+      $("soundBank").click();
+      return false;
+    }
+    if ($("sound").getAttribute("aria-pressed") !== "true") toggleSound();
+    return $("sound").getAttribute("aria-pressed") === "true";
+  }
+  for (const [name, title] of answerCues) {
+    const b = document.createElement("button");
+    b.innerHTML = icon("play") + title;
+    b.title = "Послушать с анимацией ответа";
+    b.dataset.answer = name;
+    b.onclick = () => {
+      selectAnswer(name);
+      if (listen()) $("animate").click();
+    };
+    $("audition").before(b);
+  }
+  selectAnswer(player.answer[0]);
+  // Фрагмент только для этой вкладки. Ни имя, ни данные не пишем в черновик или /sync.
+  let reference;
+  $("attach").onclick = () => $("sample").click();
+  $("sample").onchange = async () => {
+    const file = $("sample").files[0];
+    if (!file) return;
+    $("sample").value = "";
+    $("attach").disabled = true;
+    const error = $("sampleError");
+    error.hidden = true;
+    try {
+      if (file.size > 20 * 1024 * 1024) throw new RangeError();
+      const decoder = new OfflineAudioContext(1, 1, 22050);
+      const sound = await decoder.decodeAudioData(await file.arrayBuffer());
+      if (sound.duration > 30) throw new RangeError();
+      reference = sound;
+      $("audition").title = file.name;
+      $("audition").hidden = false;
+      $("attach").textContent = "Заменить";
+    } catch (e) {
+      error.textContent =
+        e instanceof RangeError
+          ? "Выберите фрагмент до 30 секунд и 20 МБ."
+          : "Не удалось прочитать звук. Попробуйте MP3 или WAV.";
+      error.hidden = $("answers").hidden;
+    } finally {
+      $("attach").disabled = false;
+    }
+  };
+  $("audition").onclick = () => {
+    if (reference && listen()) previewAnswer(true, reference);
+  };
+  function stopAnswer() {
+    cancelAnswer?.();
+    cancelAnswer = null;
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopAnswer();
+  });
+  function previewAnswer(replay = true, sample) {
+    if (loading || draft?.scene !== "G4" || draft.skin !== "signal") return;
+    stopAnswer();
+    player.stop();
+    cancelAnswer = revealAnswer(docs, player, replay, sample);
+  }
   function previewMinute() {
     if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
   }
   function animate() {
     if (!running) player.stop();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
+    $("answers").hidden = view || draft.scene !== "G4" || draft.skin !== "signal";
+    $("sampleError").hidden = true;
+    if (draft.scene === "G4" && draft.skin === "signal") {
+      $("animate").innerHTML = icon("play") + "Показать ответ";
+      $("animate").title = "Повторить появление ответа. Для звука включите динамик рядом";
+      $("animate").removeAttribute("aria-pressed");
+      return;
+    }
     if (draft.scene === "D3" && draft.skin === "signal") {
       $("animate").innerHTML = icon("play") + "Минута за 6 с";
       $("animate").title = "Показать, как снег заполняет цифры и осыпается";
@@ -580,6 +668,11 @@ async function start() {
     pressed($("animate"), running);
   }
   $("animate").onclick = () => {
+    if (draft.scene === "G4" && draft.skin === "signal") {
+      previewAnswer();
+      if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "answer-preview", cue: player.answer[0] }));
+      return;
+    }
     if (draft.scene === "D3" && draft.skin === "signal") {
       previewMinute();
       if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "minute-preview" }));
@@ -656,6 +749,7 @@ async function start() {
 
   viewport.onpointerdown = (e) => {
     if (view || loading || !draft || e.button === 2) return;
+    stopAnswer();
     e.preventDefault();
     document.activeElement?.blur();
     const corner = e.target.dataset.h;
