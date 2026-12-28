@@ -1565,6 +1565,7 @@ function cheer(was: Game, g: Game) {
 
 function drawGame(g: Game | null) {
   tv.classList.toggle("film", !!piece());
+  if (piece() && loaded >= 0) tv.classList.add("dull"); // в видео ещё песня: на доске она не мелькнёт
   tv.classList.toggle("empty", silence());
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
@@ -1772,9 +1773,10 @@ function step() {
       now || player !== video || Math.abs(delta) <= 0.004
         ? want
         : player.volume + delta * (Date.now() < gentleUntil ? 0.11 : 0.45);
-  // Пока отрывок грузится, на доске заставка
+  // Пока отрывок грузится, на доске заставка. Реклама доиграла: на её место возвращается открытый кадр
   const cut = !!m && S.mode === "game" && !eve.scene;
-  tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2));
+  const over = video.ended && tv.classList.contains("cinema");
+  tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2 || over));
   // Немой отрывок музыку не перебивает. На телефоне громкостью ведает solo.ts, там одного источника хватит
   const sings = cut && m.mute && loaded < 0 && !inPhone && S.on && !S.paused && !moment.on;
   monitor.sing(sings ? master() * S.song.gain * 0.3 * (ducked ? 0.2 : 1) : 0);

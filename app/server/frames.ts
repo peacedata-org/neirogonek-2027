@@ -1,7 +1,8 @@
 import type { Question } from "./game.ts";
 
 // Сохраняем номера карточек для истории вечеров. Файлы старой подборки начинались с 21.
-type Genre = "movies" | "cartoons" | "other";
+type Genre = "movies" | "cartoons" | "ads" | "other";
+type Card = Question & { genre: Genre };
 function scene(genre: Genre) {
   return (
     id: number,
@@ -11,7 +12,7 @@ function scene(genre: Genre) {
     correct: 1 | 2 | 3,
     note: string,
     file = 21 + id,
-  ): Question & { genre: Genre } => {
+  ): Card => {
     const options = variants.map((line, i) => i + 1 + ". " + line);
     return {
       genre,
@@ -29,6 +30,82 @@ function scene(genre: Genre) {
 const movie = scene("movies");
 const cartoon = scene("cartoons");
 const detail = scene("other");
+
+export const ADS = "Рекламная пауза";
+/** Реклама: до ответа закрытый кадр, после ответа играет сам ролик. Номер из списка в data/kadr,
+ *  картинки с номером 300 + n, ролик режет tools/kino/cut.py "реклама NN" */
+const ad = (n: number, ...rest: [string, string, [string, string, string], 1 | 2 | 3, string]): Card => ({
+  ...scene("ads")(300 + n, ...rest, 300 + n),
+  kind: ADS,
+  film: `реклама ${String(n).padStart(2, "0")}`,
+});
+
+const ads = [
+  ad(
+    6,
+    "Реклама грузовиков «Вольво»",
+    "Кто сел на шпагат между кабинами на полном ходу?",
+    ["Джеки Чан", "Анастасия Волочкова", "Жан-Клод Ван Дамм"],
+    3,
+    "Дома не повторяем! У меня после такого только стол на двух ножках стоял.",
+  ),
+  ad(
+    15,
+    "Реклама конфет «Эм-энд-эмс»",
+    "Красный и Жёлтый застыли от удивления. Кого они встретили у ёлки?",
+    ["Санта-Клауса", "Зубную фею", "Щелкунчика"],
+    1,
+    "И я бы удивился. Я-то всю жизнь думал, что подарки носит Аркадий!",
+  ),
+  ad(
+    25,
+    "Реклама умного помощника от «Гугл»",
+    "Этот актёр уже оставался здесь один, без родителей. Кто он?",
+    ["Дэниел Рэдклифф", "Маколей Калкин", "Элайджа Вуд"],
+    2,
+    "Вырос, дом тот же, семья опять уехала. Да позвоните вы уже ребёнку!",
+  ),
+  ad(
+    46,
+    "Реклама про деревню Вилларибо",
+    "В Вилларибо уже празднуют! Чем они так быстро отмыли посуду?",
+    ["«Фейри»", "«Пемолюксом»", "Содой"],
+    1,
+    "А в Виллабаджо всё ещё моют. Помогите им кто-нибудь, столько лет прошло!",
+  ),
+  ad(
+    65,
+    "Реклама «Кока-Колы»",
+    "Праздник к нам приходит! А кто нарисован на борту грузовика?",
+    ["Белый медведь", "Снеговик", "Санта-Клаус"],
+    3,
+    "Услышали эту песню, и всё, пора за мандаринами. Условный рефлекс!",
+  ),
+  ad(
+    66,
+    "Реклама батареек",
+    "Серый кролик выдохся. Кто подталкивает его к финишу?",
+    ["Черепаха", "Розовый кролик", "Страус"],
+    2,
+    "Мне бы такую батарейку, я бы и посуду после полуночи помыл!",
+  ),
+  ad(
+    75,
+    "Реклама сока",
+    "Утренник, дети в костюмах вишенок. Какой это сок?",
+    ["«Фруктовый сад»", "«Моя семья»", "«Добрый»"],
+    1,
+    "Я на утреннике всегда был мандарином. Даже костюм шить не пришлось!",
+  ),
+  ad(
+    76,
+    "Реклама «МегаФона»",
+    "Шуба, шапка, московский мороз. Какой голливудский герой к нам приехал?",
+    ["Арнольд Шварценеггер", "Сильвестр Сталлоне", "Стивен Сигал"],
+    3,
+    "В такой шубе и связь ловит лучше! Я в своей даже «Маяк» принимаю.",
+  ),
+];
 
 const cards = [
   detail(
@@ -193,35 +270,47 @@ const cards = [
   ),
 ];
 
-// Из каждой пары берём одну карточку, в следующей партии — другую.
-// Так у каждой компании своя десятка, и два Простоквашино не встретятся за одну игру.
-const pair = (a: number, b: number) => [a, b].map((id) => cards.find((q) => q.id === "frame:" + id)!);
-export const framePools = [
-  pair(199, 181), // фургон и посылка
-  pair(187, 207), // Тосин задачник и зелёный код «Матрицы»
-  pair(193, 201), // Амели и Холли
-  pair(192, 190), // дом в Простоквашино и покупка Шарика
-  pair(194, 188), // торт и каша
-  pair(200, 198), // зимний букет и мечта Мигеля
-  pair(191, 204), // обед Шурика и дом Карла
-  pair(12, 4), // Васнецов и Шишкин
-  pair(50, 0), // да Винчи и Серов
-  pair(83, 1), // выставка в Париже и снимок НАСА
-];
-export const frame = framePools.flat();
+export const frame: Card[] = [...cards, ...ads];
 
-/** Какие кадры отложить при создании следующего вечера на том же телевизоре. */
+/** Из чего складывается десятка */
+export const MIX: [Genre, number][] = [
+  ["movies", 3],
+  ["cartoons", 3],
+  ["other", 2],
+  ["ads", 2],
+];
+/** Два вопроса про одно и то же за одну игру не встречаются */
+const SAGAS = [/Простоквашино/];
+const saga = (q: Card) => SAGAS.findIndex((x) => x.test(q.source!));
+
+/** Десятка вопросов: сначала те, которых здесь ещё не было. Реклама идёт парой в середине */
+export function dealFrames(used: string[], random: () => number): Question[] {
+  const heard = new Map(used.map((id, i) => [id, i]));
+  const mixed = <T>(list: T[]) =>
+    list
+      .map((x) => ({ x, at: random() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ x }) => x);
+  const out: Card[] = [];
+  for (const [genre, count] of MIX) {
+    const pool = frame.filter((q) => q.genre === genre);
+    const old = pool.filter((q) => heard.has(q.id)).sort((a, b) => heard.get(a.id)! - heard.get(b.id)!);
+    // Новые кончились: берём наугад из тех, что звучали давно. Самые давние подряд вернули бы целую прошлую партию
+    const long = Math.max(count, Math.ceil(old.length / 2));
+    const queue = [...mixed(pool.filter((q) => !heard.has(q.id))), ...mixed(old.slice(0, long)), ...old.slice(long)];
+    const until = out.length + count;
+    for (const q of queue) {
+      if (out.length === until) break;
+      if (saga(q) < 0 || !out.some((x) => saga(x) === saga(q))) out.push(q);
+    }
+  }
+  const rest = mixed(out.filter((q) => q.genre !== "ads"));
+  rest.splice(4, 0, ...out.filter((q) => q.genre === "ads"));
+  return rest;
+}
+
+/** Что из прошлого вечера помнить на том же телевизоре: только номера кадров, без счёта и личных вопросов */
 export function previousFrames(used: string[]) {
   const active = new Set(frame.map((q) => q.id));
-  const history = used.filter((id) => active.has(id));
-  if (history.length < active.size) return history;
-
-  // Все 20 уже разыграны. Если просто брать самые давние, вернётся первая десятка целиком.
-  // В пяти парах отложим только что прозвучавший вопрос, в остальных — более давний.
-  // Порядок прошлой партии случайный, поэтому и состав половинок каждый раз разный.
-  const last = history.slice(-framePools.length / 2);
-  return framePools.map((pair) => {
-    const belongs = (id: string) => pair.some((q) => q.id === id);
-    return last.find(belongs) ?? history.find(belongs)!;
-  });
+  return used.filter((id) => active.has(id));
 }

@@ -1,11 +1,11 @@
 /** Игры-викторины: вопрос на экране, команды совещаются, ведущий открывает ответ и отдаёт очко. */
 import { createHash } from "node:crypto";
 import type { Game, GameName, Line, Media, Song } from "../shared.ts";
-import { framePools } from "./frames.ts";
+import { dealFrames } from "./frames.ts";
 import { ART } from "./art.ts";
 import { readable } from "./voice.ts";
 import { REACTIONS } from "./reactions.ts";
-import { RUBRICS, RULES, rulesNote, rulesSpeech } from "./rules.ts";
+import { RUBRICS, RULES, rubricSpeech, rulesNote, rulesSpeech } from "./rules.ts";
 import { BROKEN, MOVIES, NO_CONTINUE, OFFICIAL, REBUS, REVIEWS } from "./questions.ts";
 
 export type Question = {
@@ -19,6 +19,8 @@ export type Question = {
   picture?: string;
   reveal?: string;
   source?: string;
+  /** По этому имени tools/kino/cut.py кладёт ролик, который играет после ответа */
+  film?: string;
   /** Что играет, пока думают, и что после ответа */
   ask?: Media;
   open?: Media;
@@ -158,10 +160,12 @@ export function makeQuiz(
     about("Переводчик сломался", BROKEN),
   ];
   const reviews = riddles("Угадайте покупку", REVIEWS);
-  const movies = riddles("Угадайте фильм", MOVIES).map((q): Question => {
-    const v = scene(q.answer);
-    return v ? { ...q, open: { clip: sceneId(q.answer), at: 0, gain: 1, mute: false, v } } : q;
-  });
+  /** После ответа играет отрывок. Нет файла: покажем ответ без него */
+  const screened = (q: Question, film: string): Question => {
+    const v = scene(film);
+    return v ? { ...q, open: { clip: sceneId(film), at: 0, gain: 1, mute: false, v } } : q;
+  };
+  const movies = riddles("Угадайте фильм", MOVIES).map((q) => screened(q, q.answer));
   const art = ART.map(({ file, text, answer, note }): Question => {
     return {
       id: `art:${file}`,
@@ -186,11 +190,7 @@ export function makeQuiz(
       // Сначала новые, а кончились: самые давние
       return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
-    if (name === "frame")
-      return shuffled(
-        framePools.flatMap((pair) => take(pair, 1)),
-        random,
-      );
+    if (name === "frame") return dealFrames(used, random).map((q) => (q.film ? screened(q, q.film) : q));
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
     const out: Question[] = [];
@@ -280,9 +280,14 @@ const own = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0)
 export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
   const q = g.list[g.i]!;
   if (g.name === "frame") {
-    if (team === -1) return "Счёт остаётся прежним.";
-    if (team === 2) return "По очку обеим командам!";
-    return `Очко команде «${TEAMS[team]}»!`;
+    const score =
+      team === -1
+        ? "Счёт остаётся прежним."
+        : team === 2
+          ? "По очку обеим командам!"
+          : `Очко команде «${TEAMS[team]}»!`;
+    // Пока шёл ролик, Аркадий молчал. Шутку говорит после него
+    return q.open && q.note ? `${score} ${q.note}` : score;
   }
   const answer = (q.kind === "Продолжи песню" ? q.note! : q.answer).replace(/[.!?]+$/, "");
   const text =
@@ -303,7 +308,7 @@ export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   }
   if (g.name === "frame" && phase === "ask") return frameSpeech(q);
   if (phase === "react") return g.react ?? null;
-  if (phase === "title") return RUBRICS[q.kind]?.say ?? null;
+  if (phase === "title") return rubricSpeech(q.kind, own(q.id));
   return announce(q, g.list[i - 1]?.kind !== q.kind);
 }
 

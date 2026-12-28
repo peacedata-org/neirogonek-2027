@@ -1,4 +1,4 @@
-/** Эмблемы заставок музыкальной битвы. Простые фигуры: рисуются один раз и дальше стоят. */
+/** Эмблемы заставок внутри игр. Простые фигуры: рисуются один раз и дальше стоят. */
 const NOTE = "M0 0v-46l34-8v44";
 export const EMBLEMS: Record<string, string> = {
   "Песня языком чиновника":
@@ -8,6 +8,8 @@ export const EMBLEMS: Record<string, string> = {
     '<rect x="8" y="30" width="56" height="56" rx="12" fill="#e52320" transform="rotate(-7 36 58)"/><path transform="rotate(-7 36 58)" d="M36 40l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z" fill="#fff"/><path d="M76 58h16M84 50v16" stroke="#ffcf4a" stroke-width="7" stroke-linecap="round"/><rect x="104" y="28" width="56" height="56" rx="12" fill="#4fa6f5" transform="rotate(6 132 56)"/><path transform="rotate(6 132 56)" d="M112 70l14-22 10 13 6-8 12 17z" fill="#fff"/><path d="M174 50h18M174 64h18" stroke="#ffcf4a" stroke-width="7" stroke-linecap="round"/><text x="100" y="134" text-anchor="middle" font-size="44" font-weight="800" fill="#ffcf4a">?</text>',
   "Немой клип":
     '<rect x="22" y="14" width="156" height="104" rx="14" fill="#8a4b22"/><rect x="33" y="25" width="134" height="82" rx="8" fill="#eaf4ff"/><path d="M62 54v24h16l20 16V38L78 54z" fill="#0a2a63"/><path d="M114 54l24 24M138 54l-24 24" stroke="#e52320" stroke-width="9" stroke-linecap="round"/><path d="M60 118l-10 16M140 118l10 16" stroke="#8a4b22" stroke-width="9" stroke-linecap="round"/>',
+  "Рекламная пауза":
+    '<path d="M74 14L56-4M126 14l18-18" stroke="#fff3d9" stroke-width="6" stroke-linecap="round"/><rect x="22" y="12" width="156" height="106" rx="14" fill="#e52320"/><rect x="34" y="24" width="132" height="82" rx="8" fill="#fff3d9"/><path d="M74 42h18v46H74zM106 42h18v46h-18z" fill="#0a2a63"/><path d="M60 118l-10 16M126 118l8 16" stroke="#e52320" stroke-width="9" stroke-linecap="round"/><g transform="rotate(12 160 106)"><path d="M124 86h52l18 20-18 20h-52z" fill="#ffcf4a"/><circle cx="178" cy="106" r="5" fill="#0a2a63"/><path d="M146 92l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#e52320"/></g>',
   "Переводчик сломался":
     '<path d="M100 8v16" stroke="#d9e4f5" stroke-width="6"/><path d="M100 8l16-4" stroke="#d9e4f5" stroke-width="6" stroke-linecap="round"/><circle cx="118" cy="4" r="6" fill="#ffcf4a"/><rect x="46" y="24" width="108" height="86" rx="20" fill="#c3d3ea"/><rect x="58" y="38" width="84" height="38" rx="14" fill="#0a2a63"/><circle cx="80" cy="57" r="10" fill="#7ce0ff"/><path d="M112 50l14 14M126 50l-14 14" stroke="#ff6a5a" stroke-width="6" stroke-linecap="round"/><path d="M74 94l9-6 9 8 9-8 9 8 9-8 9 6" fill="none" stroke="#0a2a63" stroke-width="5" stroke-linejoin="round"/><path d="M160 60l16-6-6 14 16-4" fill="none" stroke="#ffcf4a" stroke-width="5" stroke-linejoin="round"/><path d="M30 122h44M126 122h44" stroke="#c3d3ea" stroke-width="8" stroke-linecap="round"/>',
 };

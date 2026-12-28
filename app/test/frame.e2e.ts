@@ -1,4 +1,4 @@
-/** «Что за кадром?»: телевизор и пульт, возврат из эфира, новая комната на том же телевизоре. */
+/** «Что за кадром?»: телевизор и пульт, рекламная пауза с роликом, возврат из эфира, новая комната на том же телевизоре. */
 import { strict as assert } from "node:assert";
 import { chromium } from "playwright-core";
 import { selectTile, tileIndex } from "./menu.ts";
@@ -82,6 +82,32 @@ async function image() {
   });
 }
 
+/** После рекламы на месте открытого кадра играет сам ролик, а доиграл, и кадр возвращается */
+async function advert(first: boolean) {
+  await tv.waitForFunction(() => {
+    const v = document.querySelector<HTMLVideoElement>("#v")!;
+    const tv = document.querySelector("#tv")!;
+    return tv.matches(".film.cinema:not(.dull)") && v.readyState > 2 && v.currentTime > 0.3 && !v.paused;
+  });
+  const off = await tv.evaluate(() => {
+    const [clip, pic] = ["#clip", "#pic"].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return Math.max(...(["left", "top", "right", "bottom"] as const).map((k) => Math.abs(clip![k] - pic![k])));
+  });
+  assert.ok(off < 3, `Ролик сдвинут от кадра на ${off.toFixed(1)}px`);
+  assert.ok(await tv.locator("#ans").isVisible());
+  assert.ok(await tv.locator("#note").isVisible());
+  if (!first) return;
+  await tv.screenshot({ path: shots + "/frame-advert.jpg" });
+  await tv.evaluate(() => {
+    const v = document.querySelector<HTMLVideoElement>("#v")!;
+    v.currentTime = v.duration - 0.4;
+  });
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector("#clip")!).visibility === "hidden");
+  assert.ok(await tv.locator("#pic").isVisible());
+  await tv.screenshot({ path: shots + "/frame-advert-end.jpg" });
+  console.log("ok ролик играет ровно на месте кадра, потом кадр возвращается");
+}
+
 async function resume() {
   const question = await tv.innerText("#ask");
   for (const mode of ["clip", "studio", "rest"]) {
@@ -138,6 +164,13 @@ async function play(previous?: string) {
     const first = !previous && i === 0;
     if (first) await phone.locator("#open", { hasText: "Мы готовы" }).click();
     else await enter();
+    // Рекламная пауза: пятый и шестой вопросы, перед ними заставка
+    const pause = i === 4;
+    if (pause) {
+      await tv.locator("#game.title #emblem", { hasText: "Рекламная пауза" }).waitFor();
+      if (!previous) await tv.screenshot({ path: shots + "/frame-pause.jpg" });
+      await enter();
+    }
     await tv.locator("#game.ask").waitFor();
     const picture = await image();
     const frame = picture.src;
@@ -161,6 +194,8 @@ async function play(previous?: string) {
     await tv.locator("#game.answer").waitFor();
     assert.deepEqual(await image(), { ...picture, src: frame.replace("/frame", "/scene") });
     assert.ok(options.includes(await tv.innerText("#ans")));
+    if (i === 4 || i === 5) await advert(!previous && pause);
+    else assert.ok(!(await tv.locator("#tv.film").count()), "Ролик бывает только у рекламы");
     if (first) {
       await tv.screenshot({ path: shots + "/frame-answer.jpg" });
       await phone.click('#who [data-x="2"]', { delay: 650 });

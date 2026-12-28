@@ -6,6 +6,7 @@
   display: block;
 }
 #tv.cinema #game {
+  display: grid;
   left: 2.2rem;
   top: 2.8rem;
   width: 62.5rem;
@@ -54,6 +55,14 @@
   height: 28rem;
   clip-path: inset(var(--mat-y, 0%) var(--mat-x, 0%));
   transform: scale(var(--zoom, 1));
+}
+/* После рекламы ролик встаёт ровно на место кадра. Пока он грузится, виден открытый кадр. */
+#tv.cinema.film #clip {
+  z-index: 4;
+  transform: translate(8.56rem, 8.3rem) scale(0.4978);
+}
+#tv.cinema.film.dull #clip {
+  visibility: hidden;
 }
 #tv.cinema #game.options #ask {
   grid-area: 3 / 1;
@@ -133,6 +142,11 @@
   .solo #tv.cinema #clip {
     display: none;
   }
+  .solo #tv.cinema.film #clip {
+    display: block;
+    z-index: 6;
+    transform: none;
+  }
   .solo #tv.cinema #game,
   .solo #tv.cinema #game #pic {
     left: 0;
@@ -153,6 +167,9 @@
   .solo #tv.cinema #set,
   .solo #tv.cinema #clip {
     display: none;
+  }
+  .solo #tv.cinema.film #clip {
+    display: block;
   }
   .solo #tv.cinema .host {
     top: 2rem;

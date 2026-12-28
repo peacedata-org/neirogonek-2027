@@ -51,6 +51,9 @@ STAGE=$stage bun -e '
   const { MOVIES } = await import(`${process.env.STAGE}/app/server/questions.ts`);
   const { sceneId } = await import(`${process.env.STAGE}/app/server/game.ts`);
   files.push(...MOVIES.map(([film]) => `clips/${sceneId(film)}.mp4`));
+  // И ролики к рекламной паузе в «Что за кадром?»
+  const { frame } = await import(`${process.env.STAGE}/app/server/frames.ts`);
+  files.push(...frame.flatMap((q) => (q.film ? [`clips/${sceneId(q.film)}.mp4`] : [])));
   await Bun.write(`${process.env.STAGE}/files`, [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`${data}/${f}`)).join("\n"));
 '
 rsync -a --partial --stats --files-from="$stage/files" "$near/" "$far/" | grep "files transferred"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { frame, framePools, previousFrames } from "../server/frames.ts";
-import { makeQuiz, speech, viewGame, type Saved } from "../server/game.ts";
+import { ADS, frame, MIX, previousFrames } from "../server/frames.ts";
+import { makeQuiz, opening, reaction, sceneId, speech, viewGame, type Saved } from "../server/game.ts";
 describe("Что за кадром?", () => {
   it("Аркадий представляет изображение и читает варианты без номеров", () => {
     for (const q of frame) {
@@ -22,7 +22,7 @@ describe("Что за кадром?", () => {
     }
   });
   it("У каждого кадра свой вопрос, три варианта и две картинки", () => {
-    expect(new Set(frame.map((q) => q.id)).size).toBe(20);
+    expect(new Set(frame.map((q) => q.id)).size).toBe(frame.length);
     const images = new Set<string>();
     const questions = new Set<string>();
     for (const q of frame) {
@@ -42,38 +42,74 @@ describe("Что за кадром?", () => {
     expect(images.size).toBe(frame.length * 2);
   });
 
-  it("Что за кадром: две разные десятки, в каждой семь сцен из кино и мультфильмов и одно Простоквашино", () => {
-    const quiz = makeQuiz([], new Map());
-    const used: string[] = [];
-    expect(framePools).toHaveLength(10);
-    for (let round = 0; round < 2; round++) {
+  const quiz = makeQuiz([], new Map());
+  const deal = (used: string[]) => {
+    const ids = new Set(quiz("frame", used, Math.random).map((q) => q.id));
+    return frame.filter((q) => ids.has(q.id));
+  };
+  const ids = (list: { id: string }[]) => list.map((q) => q.id);
+
+  it("В десятке поровну из каждого жанра, рекламная пауза посередине, одно Простоквашино", () => {
+    expect(MIX.reduce((sum, [, n]) => sum + n, 0)).toBe(10);
+    for (let round = 0; round < 200; round++) {
+      const used = ids(frame).filter(() => Math.random() < round / 200);
       const list = quiz("frame", used, Math.random);
-      expect(list).toHaveLength(10);
-      const picked = frame.filter((q) => list.includes(q));
-      for (const pair of framePools) {
-        expect(pair).toHaveLength(2);
-        expect(pair.filter((q) => picked.includes(q))).toHaveLength(1);
-      }
-      expect(picked.filter((q) => q.genre === "movies" || q.genre === "cartoons")).toHaveLength(7);
-      expect(picked.filter((q) => q.genre === "other")).toHaveLength(3);
-      expect(picked.filter((q) => q.source?.includes("Простоквашино"))).toHaveLength(1);
-      used.push(...list.map((q) => q.id));
+      expect(new Set(ids(list)).size).toBe(10);
+      expect(list.map((q) => q.kind === ADS)).toEqual(list.map((_, i) => i === 4 || i === 5));
+      expect(list.map((_, i) => opening({ list }, i) === "title")).toEqual(list.map((_, i) => i === 4));
+      const picked = frame.filter((q) => ids(list).includes(q.id));
+      for (const [genre, n] of MIX) expect(picked.filter((q) => q.genre === genre)).toHaveLength(n);
+      expect(picked.filter((q) => q.source?.includes("Простоквашино")).length).toBeLessThan(2);
     }
-    expect(new Set(used).size).toBe(20);
-    const third = quiz("frame", used, Math.random);
-    expect(new Set(third.map((q) => q.id))).toEqual(new Set(used.slice(0, 10)));
   });
 
-  it("В новом вечере после исчерпания банка не повторяется целая партия", () => {
-    const quiz = makeQuiz([], new Map());
-    const first = quiz("frame", [], Math.random).map((q) => q.id);
-    const second = quiz("frame", first, Math.random).map((q) => q.id);
-    const history = previousFrames([...first, "frame:129", "own:1", ...second]);
-    const next = quiz("frame", history, Math.random).map((q) => q.id);
-    expect(next.filter((id) => first.includes(id))).toHaveLength(5);
-    expect(next.filter((id) => second.includes(id))).toHaveLength(5);
-    expect(next.some((id) => second.slice(-5).includes(id))).toBe(false);
-    const after = quiz("frame", [...history, ...next], Math.random);
-    expect(after.every((q) => !next.includes(q.id))).toBe(true);
+  it("Пока у жанра есть новые вопросы, старые не повторяются, а потом прошлая игра целиком не вернётся", () => {
+    const used: string[] = [];
+    let last: string[] = [];
+    for (let round = 0; round < 40; round++) {
+      const picked = deal(used);
+      for (const [genre, n] of MIX) {
+        const pool = frame.filter((q) => q.genre === genre);
+        const fresh = pool.filter((q) => !used.includes(q.id));
+        const old = picked.filter((q) => q.genre === genre && used.includes(q.id));
+        // Одно Простоквашино на игру: ради этого один старый вопрос допустим
+        expect(old.length).toBeLessThanOrEqual(Math.max(0, n - fresh.length) + (genre === "cartoons" ? 1 : 0));
+      }
+      if (last.length) expect(ids(picked).filter((id) => last.includes(id)).length).toBeLessThan(4);
+      last = ids(picked);
+      used.push(...last);
+    }
+  });
+
+  it("В новый вечер на том же телевизоре переходят только номера кадров", () => {
+    const first = ids(deal([]));
+    expect(previousFrames([...first, "frame:129", "own:1", "Ребус:7"])).toEqual(first);
+    expect(ids(deal(previousFrames(first))).filter((id) => first.includes(id))).toEqual([]);
+  });
+
+  it("После рекламы играет сам ролик: Аркадий молчит, шутит уже после него. Ролика нет: говорит сразу", () => {
+    const ads = frame.filter((q) => q.kind === ADS);
+    expect(new Set(ads.map((q) => q.film)).size).toBe(ads.length);
+    const full = makeQuiz([], new Map(), () => "7");
+    const list = full("frame", [], Math.random);
+    list.forEach((q, i) => {
+      const g: Saved = { name: "frame", list, i, phase: "ask", score: [0, 0] };
+      expect(viewGame(g).media).toBeNull();
+      g.phase = "answer";
+      const { media, picture } = viewGame(g);
+      expect(picture).toBe(q.reveal);
+      if (q.kind !== ADS) {
+        expect(media).toBeNull();
+        expect(reaction(g, 0)).toBe("Очко команде «Оливье»!");
+        return;
+      }
+      expect(media).toEqual({ clip: sceneId(q.film!), at: 0, gain: 1, mute: false, v: "7" });
+      expect(speech(g)).toBeNull();
+      expect(reaction(g, -1)).toBe(`Счёт остаётся прежним. ${q.note}`);
+      expect(speech(g, i, "title")).toMatch(/[Рр]еклам|ролик/);
+      g.phase = "title";
+      expect(viewGame(g)).toMatchObject({ kind: ADS, picture: null, answer: null, media: null });
+      expect(JSON.stringify(viewGame(g))).not.toContain(q.source!);
+    });
   });
 });

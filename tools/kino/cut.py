@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Отрывок для «Кино наоборот»: короткий кусок ролика или своего файла, который играет после ответа.
+"""Отрывок для «Кино наоборот» и «Рекламной паузы»: короткий кусок ролика или своего файла, который играет после ответа.
 
     tools/kino/cut.py "Мимино" ССЫЛКА_ИЛИ_ФАЙЛ 1:05 18      кладёт в data/kino/out и рисует лист кадров
     tools/kino/cut.py --take ["Фильм" …]                     проверенное переносит в data/clips, громкость как у песен
 
 Название пишем как в app/server/questions.ts: из него получается имя файла, по нему игра отрывок и находит.
+У рекламы вместо названия «реклама NN», номер из app/server/frames.ts.
 Берём трейлеры и сцены с официальных каналов, не длиннее 22 секунд. В git ничего не попадает.
 """
 
@@ -66,7 +67,7 @@ def looks(file, start=0):
 
 
 def cut(film, source, start, length):
-    if f'"{film}"' not in (ROOT / "app/server/questions.ts").read_text():
+    if not re.fullmatch(r"реклама \d\d", film) and f'"{film}"' not in (ROOT / "app/server/questions.ts").read_text():
         print(f"Внимание: в questions.ts нет фильма «{film}»")
     length = min(length, LONGEST)
     OUT.mkdir(parents=True, exist_ok=True)
