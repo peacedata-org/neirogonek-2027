@@ -383,12 +383,21 @@ async function heap({ cdp }: Awaited<ReturnType<typeof screen>>) {
 }
 
 /** Все источники звука открыты тем нажатием, что было на самой первой странице. Спрашиваем делом и без нажатия */
-const OPEN = (clip: string) => `Promise.all(Object.entries(window.players.all).map(([role, x]) => {
-  if (role === "video") return [];
-  x.src = "/clip/${clip}";
-  x.volume = 0.01;
-  return x.play().then(() => (x.pause(), []), (e) => [role + ": " + e.name]);
-})).then((x) => x.flat())`;
+const OPEN = (clip: string) => `(async () => {
+  const shut = [];
+  for (const [role, x] of Object.entries(window.players.all)) {
+    if (role === "video") continue;
+    x.src = "/clip/${clip}";
+    x.volume = 0.01;
+    const late = new Promise((_, no) => setTimeout(no, 5000, new Error("молчит")));
+    await Promise.race([x.play(), late]).catch((e) => shut.push(role + ": " + e.name + " " + e.message));
+    // По одному и сразу отпуская файл: Firefox держит не больше шести соединений с сервером
+    x.pause();
+    x.removeAttribute("src");
+    x.load();
+  }
+  return shut;
+})()`;
 
 /** Телевизор Саши: звук разрешён только тем плеерам, которые открыло нажатие. Две выкладки, и после них живо всё остальное */
 async function telly() {
