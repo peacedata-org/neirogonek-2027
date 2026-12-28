@@ -151,6 +151,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   function replan() {
     const e = S && S.midnight;
     p = e && e.at !== left ? plan(e, !!e.rec && e.rec.id === broken) : null;
+    if (!p) store.rest(); // ушли к обычному ТВ или выключили полночь: tick больше никто не зовёт
   }
   function draw() {
     const wide = scene === "clock" || scene === "party";

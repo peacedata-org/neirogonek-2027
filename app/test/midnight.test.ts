@@ -162,6 +162,14 @@ describe("запись к полуночи занимает место, пока
       store.close();
       expect(await takes("long")).toBe(true); // запись отпустили, и место снова общее
     });
+  it("ушли к обычному ТВ: место снова общее, а передумали, и запись на месте", async () => {
+    const { store, takes } = await page(true);
+    store.rest();
+    expect([store.film(REC.id), await takes("long")]).toEqual([null, true]);
+    store.tick(eve({ drill: true, speech: [said("слово")] }), night, Date.now());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.film(REC.id)).toBe("blob:x");
+  });
 });
 
 describe("эфир после полуночи", () => {
