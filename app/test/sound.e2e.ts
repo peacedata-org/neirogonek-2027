@@ -35,6 +35,8 @@ const browser = await chromium.launch({ channel: "chrome", args });
 async function screen(prepare = () => {}) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   await page.addInitScript(prepare);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     const heard: string[] = [];
     Object.assign(window, { heard });
@@ -66,7 +68,7 @@ async function screen(prepare = () => {}) {
   };
   await new Promise((ok) => (ws.onopen = ok));
   const send = (x: unknown) => ws.send(JSON.stringify(x));
-  return { page, send, heard: () => ask("heard.join()"), scene: () => ask("tv.dataset.eve"), view: () => view };
+  return { page, errors, send, heard: () => ask("heard.join()"), scene: () => ask("tv.dataset.eve"), view: () => view };
 }
 
 async function talk() {
@@ -83,15 +85,13 @@ async function talk() {
 }
 /** Звуки игр рисует AudioContext. Нет звукового выхода или браузер его не дал: вечер всё равно начинается */
 async function dumb() {
-  const { page, heard } = await screen(() => {
+  const { page, errors, heard } = await screen(() => {
     window.AudioContext = class {
       constructor() {
         throw new DOMException("No audio device", "NotSupportedError");
       }
     } as unknown as typeof AudioContext;
   });
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
   await Bun.sleep(8000);
   const { ident, at } = await page.evaluate(() => ({
     ident: document.querySelector("#ident")!.classList.contains("on"),

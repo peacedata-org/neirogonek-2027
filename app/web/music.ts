@@ -567,9 +567,12 @@ export function mountMusic({ act, post, lost }: Tools) {
     next.forEach((e, k) => {
       const from = tops.get(e);
       if (from !== undefined && Math.abs(from - to[k]!) < 1) return;
-      const start = from === undefined ? { opacity: 0 } : { transform: `translateY(${from - to[k]!}px)` };
-      const rest = { transform: "none", opacity: 1 }; // до Chrome 84 неполный кадр это ошибка
-      e.animate([{ ...rest, ...start }, rest], { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
+      // Оба кадра полные: до Chrome 84 иначе ошибка. Сдвиг у новой строки не трогаем: её уже могут смахивать
+      const frames =
+        from === undefined
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [{ transform: `translateY(${from - to[k]!}px)` }, { transform: "none" }];
+      e.animate(frames, { duration: 420, easing: "cubic-bezier(0.3, 1, 0.4, 1)" });
     });
   }
   let drawn = "";

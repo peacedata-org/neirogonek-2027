@@ -593,6 +593,14 @@ async function hands() {
     .evaluateAll((all) => all.filter((e) => Math.abs(e.getBoundingClientRect().left) > 20).length);
   check("смахнули: песня ушла из ближайших", !(await ids(a)).slice(0, 8).includes(away) && !lost, lost);
   check("и её можно вернуть", (await a.locator("#strip button").innerText()) === "Вернуть", await strip(a));
+  await a.locator("#strip button").tap();
+  await nap(a, 900);
+  const again = await line(away).boundingBox();
+  check(
+    "вернули: строка на прежнем месте, а не за краем",
+    (await ids(a, ":not(.on):not(.q)"))[1] === away && Math.abs(again!.x - left) < 2,
+    again,
+  );
 
   // Клавиши и мышь
   await line(y).locator(".grip").focus();
