@@ -309,6 +309,10 @@ async function quick(name: string, cmd: string[], count?: RegExp): Promise<Resul
   return say({ name, ok: code === 0, sum, why: code === 0 ? [] : trouble(log), log });
 }
 
+/** Звук компьютера проверкам не нужен. Каждый браузер занимал в звуковой системе два места из 64, даже с --mute-audio, и
+ *  когда места кончались, клипы падали с AUDIO_RENDERER_ERROR. Не нашёл ни PulseAudio, ни ALSA: Chrome играет в никуда,
+ *  время и громкость на странице идут как обычно. Одного PulseAudio мало: тогда он идёт через ALSA туда же */
+const SILENT = { PULSE_SERVER: "unix:/nowhere", ALSA_CONFIG_PATH: "/dev/null" };
 let data = process.env.HOME_DATA ?? "";
 async function browser(name: string): Promise<Result> {
   const check = CHECKS[name]!;
@@ -330,6 +334,7 @@ async function browser(name: string): Promise<Result> {
     VITRINA_DIST: `${scratch}/dist`,
     VOICE_URL: "http://127.0.0.1:9",
     NO_PROXY: `${process.env.NO_PROXY ?? ""},127.0.0.1,localhost`,
+    ...SILENT,
     ...check.env,
   };
   const args = (check.args ?? ((s) => [s]))(shots);
