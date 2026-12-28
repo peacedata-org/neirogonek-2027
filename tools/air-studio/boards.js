@@ -2,6 +2,22 @@
 // Как на телевизоре, ширина рабочего пространства всегда равна 100rem.
 const rem = (px) => px / 10.8 + "rem";
 
+// Имена красок для листа D2. Значения и коды читаем из той же палитры, что и у эфира.
+const editions = {
+  chrome: {
+    name: "ХРОМ",
+    colors: ["Ярко-жёлтый", "Фуксия", "Серебристый", "Угольный", "Белый", "Графит"],
+    roles: [
+      "Название песни, караоке",
+      "Акценты на титрах",
+      "Подложка исполнителя",
+      "Текст на ярких плашках",
+      "Субтитры, СМС-чат",
+      "Игровые доски, часы",
+    ],
+  },
+};
+
 const samples = [
   ["Название песни", "3,6 rem"],
   ["СМС-чат", "1,5 rem  /  700"],
@@ -118,39 +134,67 @@ export function boards(doc, id) {
   return layers;
 }
 
-function clockBoard(doc, tv, part) {
-  const modern = !!doc.documentElement.dataset.shot;
-  const ink = modern ? "#101015" : "#0b1c3a";
-  const accent = modern ? "#e2ff39" : "#f3c465";
+function heading(doc, tv, part, id) {
+  const { skin, shot } = doc.documentElement.dataset;
+  const edition = editions[skin];
+  const modern = !!shot;
+  const clock = id === "D3";
+  const ink = modern ? "var(--ink)" : "#0b1c3a";
+  const accent = modern ? "var(--lime)" : "#f3c465";
+  const title = { D1: "ШРИФТЫ", D2: "ПАЛИТРА", D3: "ЧАСЫ И ОТСЧЁТ" }[id];
   tv.style.background = "radial-gradient(circle,#34343b .095rem,transparent .11rem) 0 0/.88rem .88rem," + ink;
-  Object.assign(part("Заголовок листа", 32, 25, 427, 58, "ЧАСЫ И ОТСЧЁТ", 36).style, {
+  Object.assign(part("Заголовок листа", 32, 25, clock ? 427 : 300, 58, title, clock ? 36 : 39).style, {
     fontFamily: modern ? "var(--display)" : "inherit",
     fontWeight: modern ? 400 : 700,
+    letterSpacing: clock ? "normal" : "-.04em",
     background: accent,
     color: ink,
     justifyContent: "center",
-    transform: "rotate(-2deg)",
-    boxShadow: modern ? ".52rem .45rem #ff4488" : "none",
+    transform: skin === "chrome" ? "skewX(-7deg)" : "rotate(-2deg)",
+    boxShadow: modern ? ".52rem .45rem var(--pink)" : "none",
   });
-  part(
-    "Название оформления",
-    654,
-    30,
-    392,
-    48,
-    (modern ? "НУЛЕВЫЕ" : "КЛАССИКА") + "  /  D3",
-    23,
-  ).style.justifyContent = "flex-end";
+  const label = edition?.name ?? (modern ? "НУЛЕВЫЕ" : "КЛАССИКА");
+  const tag = part("Название оформления", 654, 30, 392, 48, label + "  /  " + id, 23);
+  tag.style.justifyContent = "flex-end";
+  if (!clock || edition)
+    Object.assign(tag.style, {
+      fontFamily: "var(--type)",
+      color: "var(--paper)",
+      fontWeight: 850,
+      letterSpacing: ".07em",
+    });
+  if (edition) {
+    // Метки наклонной ленты между названием листа и подписью канала.
+    const mark = part("Метка канала", 539, 37, 95, 32);
+    Object.assign(mark.style, {
+      transform: "skewX(-22deg)",
+      background:
+        "linear-gradient(90deg, var(--pink) 15%, transparent 15% 21%, var(--lime) 21% 37%, transparent 37% 43%, var(--aqua) 43%)",
+    });
+  }
+}
+
+function clockBoard(doc, tv, part) {
+  const { skin, shot } = doc.documentElement.dataset;
+  const modern = !!shot;
+  const accent = modern ? "var(--lime)" : "#f3c465";
+  heading(doc, tv, part, "D3");
   const clock = doc.getElementById("clock"),
     till = doc.getElementById("till");
   function sample(name, x, el, scale, caption, info) {
     const pane = part(name, x, 136, 493, 262);
     pane.style.justifyContent = "center";
-    pane.style.background = modern ? "#653aea" : "#203b68";
+    pane.style.background = modern ? "var(--violet)" : "#203b68";
+    if (editions[skin]) pane.style.boxShadow = "inset 0 .5rem " + (el === clock ? "var(--pink)" : "var(--aqua)");
     pane.append(el);
     el.style.transform = "scale(" + scale + ")";
-    part(name + " · подпись", x, 424, 493, 41, caption, 27).style.color = accent;
+    const title = part(name + " · подпись", x, 424, 493, 41, caption, 27);
+    title.style.color = accent;
     const note = part(name + " · пояснение", x, 478, 493, 80, info, 21);
+    if (editions[skin]) {
+      title.style.fontFamily = note.style.fontFamily = "var(--type)";
+      note.style.color = "var(--paper)";
+    }
     Object.assign(note.style, { fontWeight: 500, whiteSpace: "normal", lineHeight: "1.42", alignItems: "flex-start" });
   }
   sample(
@@ -183,34 +227,20 @@ function clockBoard(doc, tv, part) {
   doc.dispatchEvent(new Event("clockboard"));
 }
 
-// В «Нулевых» каждый образец — живой текст, включая подписи и коды красок.
+// Каждый образец — живой текст, включая подписи и коды красок.
 function signalBoard(doc, tv, id, part) {
+  const { skin } = doc.documentElement.dataset;
+  const edition = editions[skin];
   const vars = doc.defaultView.getComputedStyle(doc.documentElement);
   const paint = (key) => "var(--" + key + ")";
   const paper = paint("paper"),
     ink = paint("ink");
-  tv.style.background = "radial-gradient(circle,#34343b .095rem,transparent .11rem) 0 0/.88rem .88rem," + ink;
   function line(name, x, y, w, h, text, size, style = {}) {
     const node = part(name, x, y, w, h, text, size);
     Object.assign(node.style, { fontFamily: "var(--type)", fontWeight: 700, color: paper, ...style });
     return node;
   }
-  const heading = id === "D1" ? "ШРИФТЫ" : "ПАЛИТРА";
-  line("Заголовок листа", 32, 25, 300, 58, heading, 39, {
-    fontFamily: "var(--display)",
-    fontWeight: 400,
-    letterSpacing: "-.04em",
-    color: ink,
-    background: paint("lime"),
-    justifyContent: "center",
-    transform: "rotate(-2deg)",
-    boxShadow: ".52rem .45rem var(--pink)",
-  });
-  line("Название оформления", 654, 30, 392, 48, "НУЛЕВЫЕ  /  " + id, 23, {
-    justifyContent: "flex-end",
-    fontWeight: 850,
-    letterSpacing: ".07em",
-  });
+  heading(doc, tv, part, id);
   if (id === "D1") {
     const samples = [
       ["Название песни", "Dela", 3.35, 400, "СНЕГ ДО УТРА", "ink", "lime"],
@@ -218,7 +248,7 @@ function signalBoard(doc, tv, id, part) {
       ["СМС-чат", "Golos", 1.56, 650, "Включите песню про снег!", "ink", "paper"],
       ["Субтитры", "Golos", 2.7, 750, "Аркадий на связи", "paper", "ink"],
       ["Игра", "Dela", 4.35, 400, "Кто угадал?", "paper", "violet"],
-      ["Особый момент", "Vow", 4.2, 600, "Вега и Орион", "paper", "#211845"],
+      ["Особый момент", "Vow", 4.2, 600, "Вега и Орион", "paper", edition ? "violet" : "#211845"],
     ];
     samples.forEach(([role, font, size, weight, text, fg, bg], i) => {
       const x = 33 + (i % 2) * 519,
@@ -237,6 +267,27 @@ function signalBoard(doc, tv, id, part) {
           justifyContent: "flex-end",
         },
       );
+      if (edition && i === 0) {
+        // Как в эфире: название и артист на отдельных плашках, каждую можно передвинуть.
+        line(role + " · образец", x, y + 43, 480, 60, text, size * 10.8, {
+          fontFamily: "var(--display)",
+          fontWeight: weight,
+          letterSpacing: "-.034em",
+          paddingLeft: rem(20),
+          color: ink,
+          background: paint("lime"),
+          boxShadow: ".75rem .55rem var(--pink)",
+          transform: "skewX(-6deg)",
+        });
+        line(role + " · исполнитель", x + 17, y + 101, 240, 35, "Декабрь", 21, {
+          paddingLeft: rem(18),
+          fontWeight: 850,
+          color: ink,
+          background: paint("aqua"),
+          transform: "skewX(-6deg)",
+        });
+        return;
+      }
       line(role + " · образец", x, y + 42, 493, 97, text, size * 10.8, {
         fontFamily: font + ", sans-serif",
         fontWeight: weight,
@@ -259,7 +310,9 @@ function signalBoard(doc, tv, id, part) {
     ["paper", "Бумага", "Текст, фон сообщений"],
     ["violet", "Фиолетовый", "Заставки, куранты"],
   ];
-  colors.forEach(([key, name, detail], i) => {
+  colors.forEach(([key, original, role], i) => {
+    const name = edition ? edition.colors[i] : original;
+    const detail = edition ? edition.roles[i] : role;
     const x = 32 + (i % 3) * 342,
       y = 125 + Math.floor(i / 3) * 235;
     const color = key === "ink" || key === "violet" ? paper : ink;
@@ -267,7 +320,7 @@ function signalBoard(doc, tv, id, part) {
       background: paint(key),
       boxShadow: key === "ink" ? "inset 0 0 0 .2rem #4c4c54" : "none",
     });
-    line(name + " · название", x + 16, y + 12, 298, 55, name, 31, {
+    line(name + " · название", x + 16, y + 12, 298, 55, name, name.length > 10 ? 28 : 31, {
       fontFamily: "var(--display)",
       fontWeight: 400,
       color,

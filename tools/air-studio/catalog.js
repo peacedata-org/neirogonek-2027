@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { palettes, recolor, themeOf } from "./palettes.js";
 import { snowClock } from "./snow-clock.js";
 
 const backgrounds = [
@@ -160,8 +161,8 @@ export function catalog(scenes, selectScene, selectTake) {
       } else {
         for (const item of group.scenes) {
           const src =
-            item.id === "D3" && skin === "signal"
-              ? "data:image/svg+xml," + encodeURIComponent(snowClock("23:59"))
+            item.id === "D3" && skin !== "classic"
+              ? "data:image/svg+xml," + encodeURIComponent(recolor(snowClock("23:59"), palettes[skin]))
               : "/img/" + item.img + ".webp";
           preview(item.id, item.id + " · " + item.title, src, item.id, selectScene);
         }
@@ -197,8 +198,7 @@ export function catalog(scenes, selectScene, selectTake) {
     }
     const edited = new Set();
     for (const [key, values] of Object.entries(draft.edits || {})) {
-      if (key.endsWith(":signal") === (draft.skin !== "classic") && values && Object.keys(values).length)
-        edited.add(key.split(":")[0]);
+      if (themeOf(key) === draft.skin && values && Object.keys(values).length) edited.add(key.split(":")[0]);
     }
     for (const [id, entry] of entries) entry.row.classList.toggle("changed", edited.has(id));
     reel(current, draft.take, draft.skin);

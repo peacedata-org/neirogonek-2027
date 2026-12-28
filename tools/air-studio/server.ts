@@ -193,7 +193,7 @@ function listen(hostname: string) {
         return text(await frame(p.endsWith("remote"), url.searchParams.has("solo")), "text/html");
       if (/^\/web\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(css|webp|svg|woff2|jpg|png)$/.test(p))
         return asset(join(web, p.slice(5)));
-      if (p === "/img/orbit.webp") return asset(join(dir, "orbit.webp"));
+      if (p === "/img/orbit.webp" || p === "/img/orbitsignal.webp") return asset(join(dir, p.slice(5)));
       if (/^\/img\/[a-z0-9]+\.webp$/.test(p)) return asset(join(cache, p));
       if (/^\/take(14|10|20|2)\.webp$/.test(p)) return asset(join(cache, p));
       return missing();

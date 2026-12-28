@@ -1,0 +1,70 @@
+/* G0–G1. На телефоне за декорацией видна ещё и рамка монитора. */
+.inbox,
+html[data-shot="G1"] #wall.on {
+  background: var(--ink);
+}
+.inbox [fill="#fff9e9"],
+.debate > svg:first-child [fill="#fff9e9"] {
+  fill: var(--paper);
+}
+.inbox [stroke="#fff9e9"],
+.debate > svg:first-child [stroke="#fff9e9"],
+.mics [stroke="#fff9e9"] {
+  stroke: var(--paper);
+}
+.mics [stroke="#c7c0eb"],
+.mics [stroke="#b3a5e5"] {
+  stroke: var(--aqua);
+}
+.mics [stroke="#ff4488"] {
+  stroke: var(--pink);
+}
+
+/* У Оливье серебро и на табличке гостя, и на табло счёта. */
+.debate .guest-tag.left,
+html[data-shot^="G"] #wall strong:first-child {
+  background-image: var(--silver);
+}
+
+/* G2 и G9. Орбита заставки за звездой, под итогом сплошной графит. */
+html[data-shot="G2"] #emblem::after,
+html[data-shot="G9"] #game.end #ask::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: 9.4rem;
+  width: 40rem;
+  height: 8rem;
+  border: 0.48rem solid var(--aqua);
+  border-left-color: var(--pink);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+}
+html[data-shot="G9"] #game.end #ask::after {
+  top: 50%;
+  width: 55rem;
+  height: 13rem;
+}
+html[data-shot="G9"] #game.end #ask::before {
+  background: var(--ink);
+}
+
+/* G3–G8, G10–G11. Растр на торце и рамка медиа, включая M4/M5. */
+html[data-shot^="G"] #game.ask,
+html[data-shot^="G"] #game.answer,
+html[data-shot^="G"] #game.react {
+  --raster: radial-gradient(circle, var(--spot) 0.13rem, transparent 0.15rem);
+}
+html[data-shot^="G"] .art #pic {
+  outline-color: var(--aqua);
+}
+html[data-shot^="G"] #tv.film #clip {
+  box-shadow:
+    0 0 0 0.45rem var(--aqua),
+    0 0 0 0.9rem var(--ink);
+}
+/* Если в телевизоре нет цветного эмодзи, символ остаётся виден на белой бумаге. */
+html[data-shot="G7"] #game #ask {
+  color: var(--ink);
+}

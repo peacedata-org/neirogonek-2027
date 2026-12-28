@@ -2,7 +2,7 @@ import { music } from "./music.js";
 import { studio } from "./studio.js";
 import { program } from "./program.js";
 import { phone } from "./phone.js";
-import { skin, printMark, fitTrack } from "./signal.js";
+import { skin, airOverlay, printMark, fitTrack } from "./signal.js";
 
 // Вложенный экран создаём в документе пульта: его размеры задаёт тот же #air, что на настоящем телефоне.
 function frame(container, url) {
@@ -80,7 +80,8 @@ function common(tv, id, layers) {
   if (id !== "Z7") add("Фон студии", ".gr-back");
 }
 
-async function television(doc, id, take, inPhone, modern, device) {
+async function television(doc, id, take, inPhone, theme, device) {
+  const modern = theme !== "classic";
   const tv = doc.getElementById("tv");
   tv.classList.remove("idle");
   doc.body.classList.toggle("solo", inPhone);
@@ -89,7 +90,7 @@ async function television(doc, id, take, inPhone, modern, device) {
   video.poster = "/take" + take + ".webp";
 
   const scene = { M1: "S1", M2: "S1", M3: "M3", M4: "G10", M5: "G10", M6: "M3", M7: "U3", A8: "S1" }[id] || id;
-  if (modern) await skin(doc, scene);
+  if (modern) await skin(doc, scene, theme);
   let layers;
   if (scene.startsWith("D")) layers = (await import("./boards.js")).boards(doc, scene);
   else if (scene.startsWith("K") || scene === "M3") layers = music(doc, scene);
@@ -142,7 +143,7 @@ function visible(layers) {
   return result;
 }
 
-export async function mount(container, id, device, take, modern = true) {
+export async function mount(container, id, device, take, theme = "signal") {
   const docs = [];
   let screen = container;
   let remote = [];
@@ -152,6 +153,7 @@ export async function mount(container, id, device, take, modern = true) {
     const doc = await frame(container, "/frame/remote");
     docs.push(doc);
     const parts = phone(doc, id);
+    if (theme === "chrome" && doc.getElementById("air")) await airOverlay(doc, id);
     screen = parts.screen;
     remote = parts.layers;
   }
@@ -161,10 +163,10 @@ export async function mount(container, id, device, take, modern = true) {
     const soloMode = nested && !/^A[1-4]$/.test(id);
     const tv = await frame(screen, soloMode ? "/frame/tv?solo" : "/frame/tv");
     docs.push(tv);
-    air = await television(tv, id, take, soloMode, modern, device);
+    air = await television(tv, id, take, soloMode, theme, device);
   }
   await Promise.all(docs.map((doc) => doc.fonts.ready));
-  if (modern && screen) fitTrack(docs[docs.length - 1]);
+  if (theme !== "classic" && screen) fitTrack(docs[docs.length - 1]);
 
   // Прозрачная рамка занимает весь экран телефона: не заслоняем ею в списке ни текст, ни кнопки.
   const background = (node) => ["air", "veil", "over", "off"].includes(node.id);

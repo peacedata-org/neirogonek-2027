@@ -1,5 +1,6 @@
 import { orbit } from "./orbit.js";
 import { cassette } from "./cassette.js";
+import { recolor } from "./palettes.js";
 
 // Три печатные формы. Один тайл повторяется как фон, никакого движения внутри SVG.
 const spark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
@@ -46,22 +47,42 @@ function tile(shape) {
 }
 for (const cut of Object.values(cuts)) cut.tile = tile(cut.pattern);
 
+// Плитка — самостоятельный SVG в data URL, поэтому переменные кадра в неё не попадают.
+// Готовим печатные формы один раз для каждого набора красок, отдельно от «Нулевых».
+const editions = new Map();
+function edition(palette) {
+  if (editions.has(palette)) return editions.get(palette);
+  const { ink, paper } = palette;
+  const paint = (svg) => recolor(svg, palette);
+  const result = {};
+  for (const [name, cut] of Object.entries(cuts)) {
+    // Последняя группа «Орбиты» — сам знак канала. Не меняем ни заливку, ни обводку.
+    const logo = name === "orbit" ? cut.art.lastIndexOf("<g ") : cut.art.length;
+    const art = paint(cut.art.slice(0, logo)) + cut.art.slice(logo);
+    const pattern = cut.pattern.replace(/(stroke|fill)="#([\da-f]{6})"/g, (_, attr, hex) => {
+      const light = hex === "9370ff" || hex === "ff85ae";
+      const color = light || name === "orbit" ? paper : ink;
+      const opacity = light ? 0.34 : name === "orbit" ? 0.15 : 0.21;
+      return `${attr}="${color}" opacity="${opacity}"`;
+    });
+    result[name] = { ...cut, art, tile: tile(pattern), base: paint(cut.base), edge: paint(cut.edge), ink };
+  }
+  editions.set(palette, result);
+  return result;
+}
+
 // Две фазы: даже при задержке главного потока кадр меняется только под закрытой шторкой.
 // Полотно чуть шире кадра — наклонные края не откроют углы при смене сцены.
-export function playCut(box, name, reverse, swap, signal, onStart) {
-  const cut = cuts[name];
+export function playCut(box, name, reverse, swap, signal, onStart, palette) {
+  const cut = (palette ? edition(palette) : cuts)[name];
   if (!cut || !box.animate || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     swap();
     return;
   }
   const sheet = document.createElement("div");
   const sign = reverse ? -cut.sign : cut.sign;
-  const edge =
-    "linear-gradient(to right,#101015 0.6%," +
-    cut.edge +
-    " 0.6% 2.4%,#101015 2.4% 2.8%,transparent 2.8% 97.2%,#101015 97.2% 97.6%," +
-    cut.edge +
-    " 97.6% 99.4%,#101015 99.4%)";
+  const { ink = "#101015", edge: stripe } = cut;
+  const edge = `linear-gradient(to right,${ink} 0.6%,${stripe} 0.6% 2.4%,${ink} 2.4% 2.8%,transparent 2.8% 97.2%,${ink} 97.2% 97.6%,${stripe} 97.6% 99.4%,${ink} 99.4%)`;
   sheet.style.cssText = "position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none";
   sheet.style.background = edge + "," + cut.tile + " center/18% auto repeat " + cut.base;
   sheet.setAttribute("aria-hidden", "true");

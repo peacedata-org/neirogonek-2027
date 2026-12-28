@@ -1,4 +1,5 @@
 import { mount } from "./scene.js";
+import { palettes, themeOf } from "./palettes.js";
 import { pcDock } from "./pc-dock.js";
 import { catalog } from "./catalog.js";
 import { icon } from "./icons.js";
@@ -61,7 +62,7 @@ async function start() {
     picked = {};
   const last = { clip: "K1", studio: "S1" };
   // Классика сохраняет прежний формат ключа: старые правки остаются у исходной версии.
-  const key = () => draft.scene + ":" + draft.device + (draft.skin === "classic" ? "" : ":signal");
+  const key = () => draft.scene + ":" + draft.device + (draft.skin === "classic" ? "" : ":" + draft.skin);
   const edits = () => draft.edits[key()] || {};
   const val = (l) => ({ x: 0, y: 0, scale: 100, ...edits()[l.id] });
   const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -105,7 +106,7 @@ async function start() {
         return;
       }
       if (msg.type === "answer-preview") {
-        if (!isReveal(draft?.scene) || draft.skin !== "signal") return;
+        if (!isReveal(draft?.scene) || draft.skin === "classic") return;
         selectAnswer(msg.cue);
         playScene(true);
         return;
@@ -136,12 +137,13 @@ async function start() {
       if (msg.type === "preview" && !view) return;
       if ((pending || drag) && !view) return;
       draft = msg.draft;
-      draft.skin ??= "signal";
+      if (!["signal", "classic", "chrome"].includes(draft.skin)) draft.skin = "signal";
       draft.transition ??= "orbit";
       render();
     };
   }
   function navigate(changes) {
+    commit();
     closePanels();
     Object.assign(draft, changes);
     send(true);
@@ -287,7 +289,7 @@ async function start() {
   async function render() {
     const next = side(draft.scene);
     if (next && /^[KS]/.test(draft.scene)) last[next] = draft.scene;
-    $("cuts").hidden = !next || draft.skin !== "signal";
+    $("cuts").hidden = !next || draft.skin === "classic";
     $("switchScene").querySelector("span").textContent = next === "studio" ? "К клипу" : "В студию";
     for (const b of all("[data-cut]")) pressed(b, b.dataset.cut === draft.transition);
     if (rendered === key()) {
@@ -314,8 +316,8 @@ async function start() {
       prev !== next &&
       draft.transition !== "off" &&
       oldDevice === draft.device &&
-      oldSkin === "signal" &&
-      draft.skin === "signal";
+      oldSkin === draft.skin &&
+      draft.skin !== "classic";
     const frame = $("frame");
     const previous = crossing && frame.firstElementChild;
     page.classList.toggle("cutting", !!previous);
@@ -349,7 +351,7 @@ async function start() {
     if (!previous) frame.textContent = "";
     frame.append(holder);
     try {
-      const result = await mount(holder, s.id, draft.device, draft.take, draft.skin !== "classic");
+      const result = await mount(holder, s.id, draft.device, draft.take, draft.skin);
       if (current !== revision) return;
       docs = result.docs;
       videos = result.videos;
@@ -375,6 +377,7 @@ async function start() {
           },
           cutController.signal,
           player.play,
+          palettes[draft.skin],
         );
         cover.remove();
         if (current !== revision) return;
@@ -387,7 +390,7 @@ async function start() {
       running = !!draft.running;
       const screen = docs[docs.length - 1];
       special.show(s.id, screen);
-      if (draft.skin === "signal" && screen.getElementById("tv"))
+      if (draft.skin !== "classic" && screen.getElementById("tv"))
         watchCues(screen, player, () => current === revision && running && !clicked);
       animate();
       refresh();
@@ -543,7 +546,7 @@ async function start() {
     const last = from.pop();
     to.push({ key: last.key, values: draft.edits[last.key] || {} });
     [draft.scene, draft.device] = last.key.split(":");
-    draft.skin = last.key.endsWith(":signal") ? "signal" : "classic";
+    draft.skin = themeOf(last.key);
     draft.edits[last.key] = last.values;
     send(true);
     render();
@@ -649,7 +652,7 @@ async function start() {
     if (reference && listen()) previewAnswer(true, reference);
   };
   function revealSample(replay, sample, lead) {
-    if (draft.skin !== "signal") return;
+    if (draft.skin === "classic") return;
     cancelAnswer = revealAnswer(docs, player, replay, sample, lead);
     return cancelAnswer;
   }
@@ -667,7 +670,7 @@ async function start() {
     if (loading || !draft) return;
     if (broadcast()) {
       // При анимации щелчок совпадает с отскоком графики (watchCues).
-      if (!running || draft.skin !== "signal" || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if (!running || draft.skin === "classic" || matchMedia("(prefers-reduced-motion: reduce)").matches)
         player.play("click");
       return;
     }
@@ -675,10 +678,10 @@ async function start() {
       if (player.audible) special.play();
       return;
     }
-    const reveal = isReveal(draft.scene) && draft.skin === "signal" && (replay || running);
+    const reveal = isReveal(draft.scene) && draft.skin !== "classic" && (replay || running);
     if (bank?.scene(draft.scene, replay, reveal)) return;
     if (reveal) previewAnswer(replay);
-    else if (!replay && draft.skin === "signal") sceneCue(docs[docs.length - 1], player, draft.scene);
+    else if (!replay && draft.skin !== "classic") sceneCue(docs[docs.length - 1], player, draft.scene);
   }
   function soundChanged() {
     stopAnswer();
@@ -708,12 +711,13 @@ async function start() {
     if (document.hidden) stopAnswer();
   });
   function previewAnswer(replay = true, sample) {
-    if (loading || !isReveal(draft?.scene) || draft.skin !== "signal") return;
+    if (loading || !isReveal(draft?.scene) || draft.skin === "classic") return;
     stopPreview();
     cancelAnswer = revealAnswer(docs, player, replay, sample);
   }
   function previewMinute() {
-    if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
+    if (!loading && draft.scene === "D3" && draft.skin !== "classic")
+      docs[0].dispatchEvent(new Event("minute-preview"));
   }
   function drawSpecial() {
     const b = $("specialSound");
@@ -735,15 +739,15 @@ async function start() {
     $("broadcastSound").hidden = view || !broadcast();
     if (!running) stopPreview();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
-    $("answers").hidden = view || !isReveal(draft.scene) || draft.skin !== "signal";
+    $("answers").hidden = view || !isReveal(draft.scene) || draft.skin === "classic";
     $("sampleError").hidden = true;
-    if (isReveal(draft.scene) && draft.skin === "signal") {
+    if (isReveal(draft.scene) && draft.skin !== "classic") {
       $("animate").innerHTML = icon("play") + "Показать ответ";
       $("animate").title = "Повторить появление ответа. Для звука включите динамик рядом";
       $("animate").removeAttribute("aria-pressed");
       return;
     }
-    if (draft.scene === "D3" && draft.skin === "signal") {
+    if (draft.scene === "D3" && draft.skin !== "classic") {
       $("animate").innerHTML = icon("play") + "Минута за 6 с";
       $("animate").title = "Показать, как снег заполняет цифры и осыпается";
       $("animate").removeAttribute("aria-pressed");
@@ -754,12 +758,12 @@ async function start() {
     pressed($("animate"), running);
   }
   $("animate").onclick = () => {
-    if (isReveal(draft.scene) && draft.skin === "signal") {
+    if (isReveal(draft.scene) && draft.skin !== "classic") {
       playScene(true);
       if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "answer-preview", cue: player.answer[0] }));
       return;
     }
-    if (draft.scene === "D3" && draft.skin === "signal") {
+    if (draft.scene === "D3" && draft.skin !== "classic") {
       previewMinute();
       if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "minute-preview" }));
       return;

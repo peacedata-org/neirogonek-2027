@@ -561,6 +561,23 @@ iframe {
 .skins button[data-skin="classic"][aria-pressed="true"] {
   background: #fff9e9;
 }
+.skins button[data-skin="chrome"][aria-pressed="true"] {
+  background: #f8fa00;
+  box-shadow: inset 0 -2px #f237f0;
+}
+@media (min-width: 981px) and (max-width: 1310px), (max-width: 800px) {
+  .foot {
+    flex-wrap: wrap;
+    padding-block: 4px;
+  }
+  .skins {
+    flex: 1 0 100%;
+  }
+  .foot .skins button {
+    flex: 1;
+    padding: 0 2px;
+  }
+}
 @media (max-width: 1180px) {
   #resolution {
     display: none;

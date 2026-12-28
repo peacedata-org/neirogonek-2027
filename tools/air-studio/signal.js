@@ -1,12 +1,9 @@
 import { bauble } from "./bauble.js";
+import { chromeBauble } from "./chrome-bauble.js";
+import { palettes, recolor } from "./palettes.js";
 
-// Графика канала в документах предпросмотра, без изменения исходных страниц эфира.
-export async function skin(doc, shot) {
-  doc.documentElement.dataset.shot = shot;
-  const sheets = ["signal", "broadcast", "station", "shows"];
-  if (shot === "G1") sheets.push("talk");
-  if (shot.startsWith("R")) sheets.push("series");
-  await Promise.all(
+function styles(doc, sheets) {
+  return Promise.all(
     sheets.map(
       (name) =>
         new Promise((resolve, reject) => {
@@ -19,6 +16,39 @@ export async function skin(doc, shot) {
         }),
     ),
   );
+}
+
+function paint(node, palette) {
+  for (const [key, color] of Object.entries(palette)) node.style.setProperty("--" + key, color);
+}
+
+// Эфир поверх мобильного пульта: загрузка, запуск и плеер.
+export function airOverlay(doc, shot) {
+  doc.documentElement.dataset.shot = shot;
+  doc.documentElement.dataset.skin = "chrome";
+  for (const layer of doc.querySelectorAll("#air, #off.connecting")) paint(layer, palettes.chrome);
+  return styles(doc, ["chrome-overlay"]);
+}
+
+// Графика канала в документах предпросмотра, без изменения исходных страниц эфира.
+export async function skin(doc, shot, theme) {
+  doc.documentElement.dataset.shot = shot;
+  doc.documentElement.dataset.skin = theme;
+  const sheets = ["signal", "broadcast", "station", "shows"];
+  if (shot === "G1") sheets.push("talk");
+  if (shot.startsWith("R")) sheets.push("series");
+  if (palettes[theme]) {
+    paint(doc.documentElement, palettes[theme]);
+    sheets.push("remix", "chrome-interface");
+    if (shot.startsWith("G")) sheets.push("chrome-games");
+    if (/^[RZ]/.test(shot)) sheets.push("chrome-shows");
+  }
+  await styles(doc, sheets);
+  if (palettes[theme] && shot === "A6") {
+    const backing = doc.getElementById("still");
+    const image = doc.defaultView.getComputedStyle(backing).backgroundImage;
+    backing.style.backgroundImage = recolor(image, palettes[theme]);
+  }
   // Используем то же местное время, что и на циферблате «Классики».
   const clock = doc.getElementById("cl");
   const face = doc.createElement("div");
@@ -74,7 +104,11 @@ export function printMark(doc, layers) {
   const label = doc.querySelector("#now.show > div");
   if (!label) return;
   const next = doc.documentElement.dataset.shot === "K3";
-  label.style.setProperty("--meter", next ? meter("#e2ff39", "#ff4488") : meter("#ff4488", "#e2ff39"));
+  const theme = doc.documentElement.dataset.skin;
+  const vars = doc.defaultView.getComputedStyle(doc.documentElement);
+  const lime = vars.getPropertyValue("--lime").trim();
+  const pink = vars.getPropertyValue("--pink").trim();
+  label.style.setProperty("--meter", next ? meter(lime, pink) : meter(pink, lime));
   if (doc.querySelector("#tv").dataset.m !== "clip") return;
   label.insertAdjacentHTML(
     "beforeend",
@@ -85,6 +119,6 @@ export function printMark(doc, layers) {
   </svg>`,
   );
   layers.push(["Снег на титре", label.lastElementChild]);
-  label.insertAdjacentHTML("beforeend", bauble);
+  label.insertAdjacentHTML("beforeend", theme === "chrome" ? chromeBauble : bauble);
   layers.push(["Ёлочный шар", label.lastElementChild]);
 }

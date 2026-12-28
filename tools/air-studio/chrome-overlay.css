@@ -1,0 +1,60 @@
+/* В телефоне кнопки над видео и загрузка живут в документе пульта.
+   Цвета ограничены этими двумя областями. */
+#air #veil {
+  background: rgba(16, 15, 21, 0.72);
+}
+#air #begin,
+#air #over #small.on {
+  color: var(--ink);
+  background: var(--lime);
+  box-shadow: 3px 4px var(--pink);
+}
+#air #over button {
+  color: var(--ink);
+  background: var(--aqua);
+}
+/* В этих двух макетах исходный синий фон задан прямо на элементе. */
+[data-shot="A7"] #air,
+[data-shot="A8"] #off.connecting {
+  background: var(--violet) !important;
+}
+#air #tuning [fill="#111124"],
+#off.connecting #tuning [fill="#111124"] {
+  fill: var(--ink);
+}
+#air #tuning [stroke="#111124"],
+#off.connecting #tuning [stroke="#111124"] {
+  stroke: var(--ink);
+}
+#air #tuning [fill="#15ebdd"],
+#off.connecting #tuning [fill="#15ebdd"] {
+  fill: var(--aqua);
+}
+#air #tuning [fill="#ff428e"],
+#off.connecting #tuning [fill="#ff428e"],
+#air #tuning [fill="#fe307d"],
+#off.connecting #tuning [fill="#fe307d"] {
+  fill: var(--pink);
+}
+#air #tuning [fill="#faff27"],
+#off.connecting #tuning [fill="#faff27"] {
+  fill: var(--lime);
+}
+#air #tuning b,
+#off.connecting #tuning b {
+  color: var(--ink);
+  background: var(--pink);
+  border-color: var(--ink);
+}
+#air #tuning i,
+#off.connecting #tuning i {
+  background: linear-gradient(90deg, var(--aqua), #fff 30%, var(--aqua) 55%, #fff);
+}
+#air #tuning i::before,
+#off.connecting #tuning i::before {
+  background: var(--violet);
+}
+#air #tuning i::after,
+#off.connecting #tuning i::after {
+  background: repeating-linear-gradient(90deg, transparent 0 4%, var(--ink) 4% 5%);
+}
