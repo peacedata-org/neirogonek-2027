@@ -2009,7 +2009,18 @@ const KEYS: Record<string, string> = {
   "=": "vp",
   "-": "vm",
 };
-const LETTERS: Record<string, string> = { KeyM: "mute", KeyN: "next", KeyQ: "qr", KeyR: "qr", KeyK: "kar" };
+// А на клавиатуре важно место клавиши: в любой раскладке она делает одно и то же
+const CODES: Record<string, string> = {
+  KeyM: "mute",
+  KeyN: "next",
+  KeyQ: "qr",
+  KeyR: "qr",
+  KeyK: "kar",
+  Space: "play",
+  Equal: "vp",
+  Minus: "vm",
+};
+const meant = (e: KeyboardEvent) => CODES[e.code] ?? KEYS[e.key];
 function unblock() {
   if (!blocked) return false;
   blocked = false;
@@ -2111,7 +2122,7 @@ onkeydown = (e) => {
     return void (filled() ? whole.ownerDocument.exitFullscreen() : fullscreen());
   }
   if (eve.scene) {
-    const a = KEYS[e.key] ?? LETTERS[e.code];
+    const a = meant(e);
     if (a) e.preventDefault();
     if (unblock()) return;
     return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? act(a) : undefined;
@@ -2144,10 +2155,10 @@ onkeydown = (e) => {
     }
   }
   // Любая кнопка, кроме громкости и паузы, пропускает опенинг. Если звук ждал нажатия, первая его включает
-  if (opening === "on" && !/^(vp|vm|mute)$/.test(KEYS[e.key] ?? LETTERS[e.code] ?? "")) {
+  if (opening === "on" && !/^(vp|vm|mute)$/.test(meant(e) ?? "")) {
     e.preventDefault();
     if (!e.repeat && !unblock()) {
-      if (KEYS[e.key] === "play") act("play");
+      if (meant(e) === "play") act("play");
       else if (!S?.paused || e.key === "Enter") skip(e.key === "Enter");
     }
     return;
@@ -2156,8 +2167,9 @@ onkeydown = (e) => {
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
   if (wasBlocked) return;
   const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
-  if (jump && loaded > 0 && player.duration) act("seek", player.currentTime + jump);
-  const a = KEYS[e.key] ?? LETTERS[e.code];
+  // Дальше не идём: в немецкой и испанской раскладке на месте «]» стоит «+»
+  if (jump) return void (loaded > 0 && player.duration && act("seek", player.currentTime + jump));
+  const a = meant(e);
   if (!a) return;
   e.preventDefault();
   if (a === "ok" && S && S.mode === "menu" && S.sel === WIDE && !moved && !S.paused && !moment.on)
