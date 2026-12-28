@@ -6,7 +6,7 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
-import { address, forget, lyrics, note, ready, stock } from "./ahead.ts";
+import { address, forget, guide, leave, lyrics, nearest, note, reach, ready, stock } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -25,7 +25,7 @@ import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
 import { effect, openSources, sound, source } from "./sound.ts";
-import { able, cause, makeStill, reach, tell, WAITS } from "./stall.ts";
+import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
 import { linked } from "./time.ts";
 import { setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
@@ -458,6 +458,8 @@ let standing = 0;
 /** Отчёт ждёт, пока клип пойдёт: по месту замершего клипа соседний экран отмотал бы назад */
 let owed = false;
 const look = makeStill();
+/** Сколько секунд клипу с зеркала нечего играть. Больше шести: берём его с главного сервера */
+let dry = 0;
 const plays = able(video);
 /** Клип эфира сейчас должен идти сам, без кино, полуночи и отрывков. Браузер не дал звук или остановил клип: это не сеть.
  *  Но клип, который не открылся, Chrome останавливает тоже. Клип в запасе сети не ждёт */
@@ -473,6 +475,8 @@ const due = () =>
   !(player.duration - player.currentTime < 0.5) &&
   !(opening || ident || leaving || moment.on || eve.scene || piece() || prelude.on());
 setInterval(() => {
+  dry = !player.paused && !player.ended && player.readyState < 3 ? dry + 0.5 : 0;
+  if (dry >= 6 && leave(player.src)) reopen(true);
   const must = due();
   const { still, goes } = look(player, must && !document.hidden);
   standing = still;
@@ -528,10 +532,10 @@ function playingNow() {
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
-/** Ставит тот же клип заново с того же места */
-function reopen() {
+/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера */
+function reopen(anew = player.src.startsWith("blob:")) {
   const at = player.currentTime;
-  if (S && player.src.startsWith("blob:")) {
+  if (S && anew) {
     forget(playing);
     player.src = address(playing);
   } else player.load();
@@ -544,6 +548,7 @@ function broke() {
     tell(`opener, ${why}`);
     return noOpener();
   }
+  if (leave(player.src)) return reopen(true);
   monitor.fail();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
   if (retried !== cue) {
@@ -671,11 +676,13 @@ let fresh = false;
 let playing = "";
 /** Из запаса, а если его нет, из сети */
 const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(clip);
-function open(clip: string) {
+/** song: песня эфира, её можно взять и с зеркала. Отрывкам игр, монитору и записи полуночи оно ни к чему */
+function open(clip: string, song = false) {
   resume();
+  dry = 0;
   playing = clip;
   if (player === video) filmed = clip;
-  player.src = player === video ? urlOf(clip) : address(clip, `/tune/${clip}`);
+  player.src = player === video ? (song && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
 }
 /** Клип, который стоит именно в видео */
 let filmed = "";
@@ -771,7 +778,7 @@ async function load(p: View) {
   const first = loaded <= 0;
   loaded = p.n;
   fresh = true;
-  open(p.song.clip);
+  open(p.song.clip, true);
   // Пока шёл отрывок, песня на мониторе ушла вперёд
   const pos = monitor.at(p.song) ?? p.pos;
   const kept = ready(p.song.clip);
@@ -780,7 +787,7 @@ async function load(p: View) {
   else if (first && pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const lines = kept ? kept.lines : await lyrics(p.song);
+  const lines = (kept && kept.lines) || (await lyrics(p.song));
   if (loaded === p.n) setLines(lines);
 }
 
@@ -1213,6 +1220,7 @@ function show(p: View) {
   if ((p.mute || p.vol === 0) && player.volume !== 0) player.volume = 0;
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
+  guide(p.mirrors);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;

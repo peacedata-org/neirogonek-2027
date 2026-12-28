@@ -21,6 +21,7 @@ import { Fail } from "./errors.ts";
 import { address, LIMITS, SOCKETS } from "./limits.ts";
 import { Stopwatch } from "./machine.ts";
 import { pulse } from "./pulse.ts";
+import { mirrors } from "./mirrors.ts";
 import { type Client, Rooms } from "./rooms.ts";
 import { Midnight } from "./midnight.ts";
 import { trueZone } from "./parts/midnight-plan.ts";
@@ -71,6 +72,7 @@ const rooms = new Rooms(
 );
 const { crashed } = keep(DATA, rooms);
 watchPlaces(DATA);
+mirrors.watch(`${DATA}/mirrors.json`, songs, rooms.taken, rooms.remind);
 patrol(env);
 const answers = new Stopwatch("answer");
 const gate = new Gate(rooms.find);

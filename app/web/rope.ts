@@ -18,7 +18,8 @@ export function rope() {
     return path;
   });
   const draw = () => {
-    if (document.body.classList.contains("on")) return;
+    // Главную сменили на эфир, не загружая заново (leap.ts): наблюдатель ещё жив, а страницы под ним уже нет
+    if (!hero.isConnected || document.body.classList.contains("on")) return;
     const base = hero.getBoundingClientRect();
     const zoom = base.width / hero.offsetWidth || 1;
     const at = (x: number, y: number) => [(x - base.left) / zoom, (y - base.top) / zoom] as const;

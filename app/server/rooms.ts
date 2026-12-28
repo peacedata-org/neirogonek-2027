@@ -27,7 +27,8 @@ import type { Place } from "./geo.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
-import { type Door, holds, LIMITS, seats, SOCKETS, STUDIO } from "./limits.ts";
+import { type Door, holds, LIMITS, places, seats, SOCKETS, STUDIO } from "./limits.ts";
+import { mirrors } from "./mirrors.ts";
 import { type Aid, brief, chosen, doing, pickTopics } from "./help.ts";
 import type { Midnight } from "./midnight.ts";
 import { makeParts, OWNER } from "./parts/index.ts";
@@ -285,8 +286,13 @@ export class Rooms {
     if (this.rooms.size >= MAX) return false;
     if (!tv || (!demo && this.known.get(room)?.on)) return true;
     const { taken, unlit } = seats(this.seating(), ip);
-    return taken < (demo ? STUDIO.demos : STUDIO.evenings) && (demo || unlit < STUDIO.unlit);
+    const limit = places(mirrors.share);
+    return taken < (demo ? Math.floor(limit * STUDIO.demos) : limit) && (demo || unlit < STUDIO.unlit);
   }
+  /** Сколько мест занято */
+  taken = () => seats(this.seating(), "").taken;
+  /** Зеркало клипов появилось или пропало: экраны должны узнать сразу, а не со следующей песней */
+  remind = () => this.live.forEach((r) => r.remind());
 
   /** Кто сейчас в эфире, для страницы хозяина */
   async census() {
@@ -1184,6 +1190,7 @@ class Room {
   finish() {
     this.disk.finish();
   }
+  remind = () => this.publish();
   /** Вечер ушёл из памяти. Его могли уже открыть заново из файла, поэтому сюда больше не пишем */
   private closed = false;
   close() {
@@ -1296,8 +1303,19 @@ class Room {
               home,
             } satisfies FromServer)),
           );
-        } else
-          ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
+          continue;
+        }
+        ws.send(
+          (screen ||= JSON.stringify({
+            ...state,
+            up: state.up.slice(0, SHOWN),
+            home,
+            mirrors: mirrors.give(
+              this.id,
+              [state.song, ...state.next].map((x) => x.clip),
+            ),
+          } satisfies FromServer)),
+        );
         continue;
       }
       phone ||= JSON.stringify({

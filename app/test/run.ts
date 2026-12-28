@@ -14,6 +14,7 @@ const MANY: Record<string, number> = {
   moment: 3,
   e2e: 2,
   lag: 4,
+  mirrors: 3,
   mobile: 2,
   music: 2,
   "opener-start": 2,
@@ -69,6 +70,7 @@ Object.assign(CHECKS, {
   load: { file: "load.ts", args: () => [], aside: "мерит процессор и память" },
   flood: { file: "flood.ts", args: () => [], aside: "мерит ответ под нагрузкой" },
   caddy: { file: "caddy.e2e.ts", args: () => [], aside: "нужен Docker" },
+  "mirror-caddy": { file: "mirror-caddy.ts", args: () => [], aside: "нужен Docker" },
 } satisfies Record<string, Check>);
 const NAMES = Object.keys(CHECKS).sort();
 
@@ -104,8 +106,9 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^server\/art\.ts$/, ["art"]],
+  [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
-  [/^server\/links\.ts$/, ["links", "dup"]],
+  [/^server\/(links|tint)\.ts$/, ["links", "dup"]],
   [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
   [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],
   [/^server\/parts\/moment(-slides)?\.ts$|^web\/parts\/moment/, ["moment"]],
@@ -114,7 +117,8 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
 ];
 /** Эти файлы проверяет быстрая, браузер им не нужен */
-const QUIET = /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load)\.ts$/;
+const QUIET =
+  /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load|mirror-caddy)\.ts$/;
 
 /** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите */
 function light() {

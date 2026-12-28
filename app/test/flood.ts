@@ -1,6 +1,7 @@
 /** Проверка защиты: шумим с одного адреса и смотрим, что сосед этого не замечает. Запуск: bun run test flood */
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { STUDIO } from "../server/limits.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -44,7 +45,7 @@ try {
   await Bun.sleep(500);
   const open = sockets.filter(Boolean).length;
   check(`подключений с одного адреса ${open}`, open === 100);
-  check(`новых комнат с одного адреса ${rooms() - 1}`, rooms() - 1 === 60);
+  check(`новых комнат с одного адреса ${rooms() - 1}`, rooms() - 1 === STUDIO.unlit);
 
   const noisy = (await connect("8.8.8.8", code(5000)))!;
   const closed = new Promise<number>((done) => (noisy.onclose = (e) => done(e.code)));

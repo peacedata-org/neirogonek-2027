@@ -7,9 +7,10 @@ import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
 import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
-import { Limit, STUDIO } from "./limits.ts";
+import { Limit, places } from "./limits.ts";
 import type { Links } from "./links.ts";
 import { pace, wholeNet } from "./machine.ts";
+import { mirrors } from "./mirrors.ts";
 import { online } from "./online.ts";
 import { type Period, period, songDays, spanOf } from "./period.ts";
 import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
@@ -297,7 +298,7 @@ export class Admin {
     const at = (name: string) => pulse.now.get(name) ?? 0;
     return signs({
       rooms: census.taken,
-      limit: STUDIO.evenings,
+      limit: places(mirrors.share),
       screens: census.tv + census.pc, // обрывы телефонов сюда не входят: у них просто гаснет экран
       refused: sum("full", 10),
       drops: sum("drop:screen", 10),
@@ -356,7 +357,8 @@ export class Admin {
       version: journal.version,
       signs: this.vitals(census),
       census,
-      limit: STUDIO.evenings,
+      limit: places(mirrors.share),
+      mirrors: mirrors.report(),
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },
       brain: { ...p.brain, models, awake: brain.awake },

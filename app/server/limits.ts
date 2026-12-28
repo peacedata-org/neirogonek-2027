@@ -53,10 +53,12 @@ export const LIMITS = {
 };
 /** Сколько комнат живёт разом: дальше канал не успевает отдавать клипы, и тормозит уже у всех.
  *  Пробы на лендинге уступают место настоящим вечерам. Начатый вечер пускаем обратно всегда */
-const evenings = Number(process.env.SHOW_ROOMS ?? 300);
 export const STUDIO = {
-  evenings,
-  demos: Math.floor(evenings * 0.6),
+  evenings: Number(process.env.SHOW_ROOMS ?? 300),
+  /** Выше не поднимаемся и с зеркалами: дальше кончается память главного сервера */
+  top: Number(process.env.SHOW_TOP ?? 700),
+  /** Какую долю мест могут занять пробы */
+  demos: 0.6,
   retry: 10_000,
   /** Все ушли: столько ещё держим вечер в памяти, вдруг вернутся */
   linger: 60_000,
@@ -65,6 +67,10 @@ export const STUDIO = {
   /** Столько ещё не начатых вечеров разом держит один адрес. Начатые не считаем: за адресом бывает целый район */
   unlit: 20,
 };
+/** Сколько мест сейчас. share: какая доля клипов осталась главному серверу (mirrors.ts), без зеркал это 1.
+ *  Вечеров столько, чтобы отдавал он не больше, чем при STUDIO.evenings без зеркал */
+export const places = (share: number) =>
+  Math.max(STUDIO.evenings, Math.min(STUDIO.top, Math.floor(STUDIO.evenings / share)));
 /** Вечер у дверей: чей, когда открыт и включили ли эфир */
 export type Door = { who: string; at: number; on: boolean };
 /** Держит ли вечер место: начатый всегда, не начатый первые десять минут */
