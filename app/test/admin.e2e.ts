@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE, PLACE } from "../day.ts";
-import type { AdminData } from "../shared.ts";
+import type { AdminData, GuestCard } from "../shared.ts";
 import { ASN, CITY } from "./mmdb.ts";
 import { PORT } from "./port.ts";
 
@@ -73,12 +73,12 @@ const bills = (page: Page, block: string) =>
       parts: [...e.querySelectorAll("li:not(.under) b")].map(n),
     }));
   });
-/** Столбики «Гостей» и «Смотрели»: складываем все числа графика */
+/** Столбики «Гостей» и «Смотрели»: складываем все числа графика, без прогноза */
 const columns = (page: Page) =>
   page.locator("#guests-plot .aloud table").evaluate((t) => {
     const sums = [0, 0];
-    for (const row of [...t.querySelectorAll("tr")].slice(1))
-      sums.forEach((_, i) => (sums[i]! += Number(row.children[i + 1]!.textContent!.replace(/\D/g, ""))));
+    for (const row of [...t.querySelectorAll("tr:not(.ahead)")].slice(1))
+      sums.forEach((_, i) => (sums[i]! += Number(row.children[i + 1]!.textContent!.split("→")[0]!.replace(/\D/g, ""))));
     return sums.join();
   });
 /** Ширина графика без шкалы справа */
@@ -141,10 +141,13 @@ async function posts(page: Page, chart: string, names = ["--dim", "--s3"]) {
     }
     return list;
   }, names);
-  const { y, height } = (await plot.boundingBox())!;
+  const { x: edge, y, height } = (await plot.boundingBox())!;
   const rows = (await aloud(page, chart)).reverse();
-  const lit = rows.flatMap(([time, n], i) => (/[1-9]/.test(n!) ? [{ time: time!, i }] : []));
-  return { rows: rows.length, same: lit.length === found.length, list: lit.map((x, k) => ({ ...x, ...found[k]!, y: y + height / 2 })) }; // prettier-ignore
+  const lit = rows.flatMap(([time, n], i) => (/^[^→≈]*[1-9]/.test(n!) ? [{ time: time!, i }] : []));
+  // Правее последнего настоящего столбика стоят контуры прогноза
+  const end = edge + (((lit.at(-1)?.i ?? -1) + 1) * (await field(plot))) / rows.length;
+  const real = found.filter((x) => x.left < end - 1);
+  return { rows: rows.length, same: lit.length === real.length, list: lit.map((x, k) => ({ ...x, ...real[k]!, y: y + height / 2 })) }; // prettier-ignore
 }
 /** Указатель у левого и правого края каждого столбика показывает числа именно его */
 async function edges(page: Page, chart: string, title: string, names?: string[]) {
@@ -270,11 +273,21 @@ function invent() {
     for (const [k, n] of crew(c)) put.run(0, at, `now:${k}`, n * 6, 6, n);
     put.run(0, at, "rooms", 90 * 6, 6, 90);
     put.run(0, at, "evenings", 80 * 6, 6, 80);
-    put.run(0, at, "who:guest:phone", Math.round(8 * c), 1, 1);
   }
   const total: Record<string, Record<number, number>> = {};
+  /** Минуты живут двое суток. Гости часа приходят четырьмя кучками, поэтому из минут выходит то же, что из часов */
+  const spread = (at: number, name: string, n: number) => {
+    const free = [3, 18, 33, 48].filter((m) => {
+      const ago = (minute - at) / MINUTE - m;
+      return ago > 1 && !(ago <= HOLE[0] && ago > HOLE[1]);
+    });
+    const spots = free.length ? free : [0];
+    for (const [i, m] of spots.entries())
+      put.run(0, at + m * MINUTE, name, Math.floor(n / spots.length) + (i ? 0 : n % spots.length), 1, 1);
+  };
   const add = (at: number, name: string, n: number) => {
     put.run(1, at, name, n, 1, n);
+    if (name.startsWith("who:") && at > now - 2 * DAY) spread(at, name, n);
     const day = (total[name] ??= {});
     day[dayOf(at)] = (day[dayOf(at)] ?? 0) + n;
   };
@@ -445,6 +458,7 @@ async function flow() {
     "числа без входа не отдаёт",
     (await fetch(`${base}/admin/data`)).status === 401 &&
       (await fetch(`${base}/admin/music`)).status === 401 &&
+      (await fetch(`${base}/admin/guests?last=20`)).status === 401 &&
       (await fetch(`${base}/admin/journal`)).status === 401,
   );
   const knock = (headers: Record<string, string>) =>
@@ -1347,11 +1361,12 @@ async function days() {
   check("связь жива, вернулись к 7 дням", (await tell("week"))[0]?.starts?.length === 7);
   wire.close();
 
-  const open = async (width: number, colorScheme: "light" | "dark", hash = "") => {
+  const open = async (width: number, colorScheme: "light" | "dark", hash = "", timezoneId?: string) => {
     const context = await browser.newContext({
       viewport: { width, height: width < 500 ? 780 : 900 },
       colorScheme,
       hasTouch: width < 500,
+      timezoneId,
     });
     const [name, value] = cookie.split("=") as [string, string];
     await context.addCookies([
@@ -1371,12 +1386,12 @@ async function days() {
     const width = page.viewportSize()!.width;
     const bad = await page.evaluate(() => ({
       over: document.documentElement.scrollWidth - innerWidth,
-      small: [...document.querySelectorAll("#filter button, #filter input")].filter(
+      small: [...document.querySelectorAll("#filter button, #filter input, #guests button, #guests input")].filter(
         (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
       ).length,
       cut: [
         ...document.querySelectorAll<HTMLElement>(
-          "#filter button, .stat, .sum, .parts li, .sheet, .tabs button, #since",
+          "#filter button, .stat, .sum, .parts li, .sheet, .tabs button, #since, .steps button, .total",
         ),
       ]
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
@@ -1793,6 +1808,312 @@ async function days() {
     await page.getByText("Заведены позже").waitFor();
     check("новая ссылка в прошлых сутках стоит отдельно и после обновления", true);
   };
+  // Свой период у «Гостей»: кнопки, поле, мышь и палец. Браузер живёт во Владивостоке, а время на странице московское
+  const guests = (query: string) => fetch(`${base}/admin/guests?${query}`, { headers: { Cookie: cookie } });
+  const card = async (query: string) => (await (await guests(query)).json()) as GuestCard;
+  const msk = (at: number, how: Intl.DateTimeFormatOptions) =>
+    new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", ...how });
+  const stamp = (at: number) =>
+    `${msk(at, { day: "numeric", month: "short" })}, ${msk(at, { hour: "2-digit", minute: "2-digit" })}`;
+  const about = (page: Page) => page.locator("#guests-head").getAttribute("data-when");
+  const tap = (page: Page, name: string) => page.locator("#guests").getByRole("button", { name, exact: true }).click();
+  /** Ждём, пока карточка ответит на этот вопрос, и сверяем её с ответом сервера */
+  const shows = async (page: Page, what: string, query: string) => {
+    const d = await card(query);
+    const till = d.view.past ? "" : " – сейчас";
+    const good = await page
+      .waitForFunction(
+        ([n, from, till]) =>
+          document.querySelector("#guests-sum .total b")!.textContent === n &&
+          document.querySelector<HTMLElement>("#guests-head")!.dataset.when!.startsWith(from!) &&
+          document.querySelector<HTMLElement>("#guests-head")!.dataset.when!.endsWith(till!) &&
+          !document.querySelector("#guests.old"),
+        [text(d.people.guests), stamp(d.view.from), till],
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    const list = await bills(page, "#guests-sum");
+    const few = d.starts.length <= 48; // таблица для чтения вслух длиннее не бывает
+    const [come] = (await columns(page)).split(",");
+    const step = await page.locator('#guests-steps [aria-pressed="true"]').getAttribute("data-step");
+    check(
+      `${what}: ${await about(page)}, гостей ${text(d.people.guests)}, столбиков ${d.starts.length}`,
+      good && adds(list) && (!few || Number(come) === d.people.guests) && Number(step) === d.step,
+    );
+    return d;
+  };
+  const ranges = async () => {
+    const answers = await Promise.all(
+      [
+        "last=0",
+        "last=961",
+        "last=abc",
+        "from=x",
+        "from=5&to=4",
+        "last=20&step=1",
+        "last=20&span=day",
+        "span=",
+        "",
+      ].map(async (q) => (await guests(q)).status),
+    );
+    check(
+      `мусор вместо периода: ${answers.join(" ")}`,
+      answers.every((x) => x === 400),
+    );
+    const { headers } = await guests("last=20");
+    check("ответ не кешируется и закрыт от поиска", headers.get("cache-control") === "no-store" && !!headers.get("x-robots-tag")); // prettier-ignore
+
+    const page = await open(1440, "light", "", "Asia/Vladivostok");
+    const asked: string[] = [];
+    page.on("request", (r) => r.url().includes("/admin/guests?") && asked.push(r.url().split("?")[1]!));
+    const hour = Math.floor(now / HOUR) * HOUR;
+    /** Когда сутки кончаются прямо сейчас, часы проверки и страницы могут разойтись на час */
+    const passed = Math.floor((Date.now() - today) / HOUR) + 1;
+
+    // Прогноз на сегодня
+    const plain = await card("span=day");
+    const total = (await page.locator("#guests-sum .total").innerText()).replace(/\s+/g, " ");
+    const rows = await page.locator("#guests-plot .aloud tr.ahead").allInnerTexts();
+    check(
+      `прогноз на сутки: ${total}, часов впереди ${rows.length}`,
+      /сегодня к 6:00 ≈ \d/.test(total) && rows.length === 24 - passed && rows.every((x) => /прогноз.*≈/s.test(x)),
+    );
+    await page.locator("#guests-plot .plot").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    const going = await readout(page, "#guests-plot");
+    await page.keyboard.press("ArrowRight");
+    const next = await readout(page, "#guests-plot");
+    const [likely] = plain.forecast!.bars[0]!;
+    check(
+      `стрелки доходят до прогноза: ${going.time}, ${going.nums.join(" ")}, потом ${next.time}, ${next.nums.join(" ")}`,
+      going.time.endsWith("ещё идёт") &&
+        going.nums[0]!.includes("≈") === likely > plain.guests.at(-1)! &&
+        (passed === 24 || (next.time.endsWith("прогноз") && next.nums.every((x) => x.startsWith("≈")))),
+    );
+    if (passed < 24) {
+      await page.mouse.move(...(await column(page, passed, 24)));
+      await page.waitForTimeout(100);
+      const over = await readout(page, "#guests-plot");
+      check(`и мышь тоже: ${over.time}`, over.time === next.time);
+    }
+    await page.mouse.move(0, 0);
+    await page.locator("#guests-plot .plot").blur();
+    await shot(page, "guests-today-light");
+    // Занятые места до утра: пунктиром дальше настоящей линии
+    await page.locator("#f-studio").evaluate((e: HTMLDetailsElement) => (e.open = true));
+    await page.waitForFunction(() => document.querySelector("#studio .aloud tr"));
+    const seats = await page.locator("#studio .aloud tr.ahead").allInnerTexts();
+    check(
+      `прогноз занятых мест, часов впереди ${seats.length}`,
+      seats.length === 24 - passed && seats.every((x) => /прогноз.*≈/s.test(x)),
+    );
+    check(`обычный вид живёт на общих числах, отдельно не спрашивает: ${asked.join(" ")}`, !asked.length);
+
+    // Кнопки и поле
+    await tap(page, "24ч");
+    await shows(page, "24 часа", "last=24");
+    await page.locator("#guests-last").fill("20");
+    await page.keyboard.press("Enter");
+    const twenty = await shows(page, "поле «Последние 20 ч»", "last=20");
+    check(
+      `подпись у числа и один запрос на нажатие: ${asked.join(" ")}`,
+      (await page.locator("#guests-sum .total").innerText()).includes("за 20 часов") &&
+        !(await page.locator("#guests-sum .total").innerText()).includes("накануне") &&
+        twenty.starts.length === 20 &&
+        asked.join() === "last=24,last=20",
+    );
+    await shot(page, "guests-last-light");
+    for (const [name, step] of [
+      ["4ч", 4 * HOUR],
+      ["15м", 15 * MINUTE],
+    ] as const) {
+      await tap(page, name);
+      const d = await shows(page, `20 часов по ${name}`, `last=20&step=${step}`);
+      check(`${name}: число то же`, d.people.guests === twenty.people.guests);
+    }
+    await tap(page, "6ч");
+    const six = await shows(page, "6 часов, деление страница не помнит", "last=6");
+    check("6 часов сами по 15 минут, прогноза на них нет", six.step === 15 * MINUTE && !(await page.locator("#guests-plot tr.ahead").count())); // prettier-ignore
+    await page.locator("#guests-last").fill("5000");
+    await page.keyboard.press("Enter");
+    check(
+      "5000 часов: объяснили, период прежний",
+      (await page.locator("#guests-note").innerText()) === "От 1 до 960 часов" &&
+        (await about(page))!.endsWith("сейчас"),
+    );
+
+    await press(page, "Вчера");
+    await on(page, day(1));
+    const still = asked.length;
+    await page.waitForTimeout(1500);
+    check(
+      "верхняя кнопка сбросила свой период, лишних запросов больше нет",
+      (await first(page)) === came(1) &&
+        (await about(page)) === msk(day(1), { day: "numeric", month: "short" }) &&
+        asked.length === still,
+    );
+    await tap(page, "3д");
+    await shows(page, "3 дня поверх вчерашних суток", "last=72");
+    check("остальные разделы остались на вчера", (await title(page)).startsWith("Вчера"));
+    await page.locator("#back").click();
+    await on(page, day(2));
+    check("стрелка тоже сбрасывает", (await first(page)) === came(2));
+
+    // Мышью, как в TradingView: график тянут, шкалу под ним растягивают
+    const plot = page.locator("#guests-plot .plot");
+    /** Протянуть на столько столбиков, когда их видно of. axis: взялись за шкалу */
+    const drag = async (bars: number, of: number, axis = false) => {
+      await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      const box = (await plot.boundingBox())!;
+      const [x, y] = [box.x + box.width * (bars > 0 ? 0.3 : 0.7), box.y + (axis ? box.height - 10 : box.height / 3)];
+      const n = asked.length;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + ((await field(plot)) * bars) / of, y, { steps: 40 });
+      await page.waitForTimeout(300);
+      const early = asked.length > n; // пока держат, не спрашиваем
+      await page.mouse.up();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(500);
+      return !early && asked.length === n + 1;
+    };
+    const lines = async () => (await page.locator("#guests-plot .aloud tr").count()) - 1;
+    check("потянули сутки вправо на пять часов: один запрос, когда отпустили", await drag(5, 24));
+    const pan = await shows(page, "график утащили в прошлое", asked.at(-1)!);
+    check(
+      `длина та же, границы ровно по часам: ${await about(page)}`,
+      pan.view.from === day(2) - 5 * HOUR && pan.view.to === day(1) - 5 * HOUR && (await lines()) === 24,
+    );
+    await drag(-12, 24);
+    await shows(page, "и обратно, дальше начала суток", asked.at(-1)!);
+    await tap(page, "Сбросить");
+    await drag(10, 24, true);
+    const wide = await shows(page, "шкалу потянули вправо: видно больше", asked.at(-1)!);
+    check(
+      `правый край на месте, часов ${wide.starts.length}`,
+      wide.view.to === day(1) && wide.starts.length > 28 && (await lines()) === Math.min(48, wide.starts.length),
+    );
+    await shot(page, "guests-own-light");
+    await drag(-8, 24, true);
+    const close = await shows(page, "шкалу потянули влево: видно меньше", asked.at(-1)!);
+    check(`часов ${close.starts.length}`, close.starts.length < wide.starts.length && close.step === HOUR);
+    const kept2 = await about(page);
+    await page.reload();
+    await page.locator("#desk").waitFor();
+    await shows(page, "период и деление пережили обновление", asked.at(-1)!);
+    check("и подпись прежняя", (await about(page)) === kept2);
+    await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    const box = (await plot.boundingBox())!;
+    await page.mouse.dblclick(box.x + 300, box.y + box.height - 10);
+    await page.waitForTimeout(400);
+    check(
+      "дважды по шкале: обычный вид",
+      (await first(page)) === came(2) && !(await page.locator("#guests-reset").isVisible()),
+    );
+    await page.reload();
+    await page.locator("#guests-sum .total").waitFor();
+    check("сброшенный период после обновления не вернулся", (await first(page)) === came(2));
+
+    // Сутки: сблизили шкалой, взяли деление мельче
+    const week = async () => {
+      await press(page, "7 дней");
+      await page.waitForFunction(() => document.querySelectorAll("#guests-plot .aloud tr").length === 8);
+    };
+    await week();
+    const barred = await page.locator("#guests-steps :disabled").allInnerTexts();
+    check(`7 дней: недоступно ${barred.join()}`, barred.join() === "15м");
+    await drag(-3, 7, true);
+    const few = await shows(page, "7 дней сблизили шкалой", asked.at(-1)!);
+    check(`суток ${few.starts.length}`, few.step === DAY && few.starts.length < 7 && !few.view.past);
+    await tap(page, "4ч");
+    const fine = await shows(page, "тот же период по 4 часа", `from=${few.view.from}&step=${4 * HOUR}`);
+    check("число от деления не зависит", fine.people.guests === few.people.guests);
+    await week();
+    // Колесо листает страницу, пока по графику не нажали
+    const spot = await column(page, 3, 7);
+    const top = () => page.evaluate(() => scrollY);
+    const was = await top();
+    await page.mouse.move(...spot);
+    await page.mouse.wheel(0, -60);
+    await page.waitForTimeout(500);
+    check("колесо над графиком листает страницу", (await top()) < was && (await about(page)) === "");
+    await page.mouse.click(...(await column(page, 5, 7)));
+    await on(page, day(1));
+    check("короткий щелчок открывает сутки, как раньше", (await first(page)) === came(1));
+    await press(page, "Сегодня");
+    await on(page, today);
+
+    // Долгий ответ на прежний выбор новому не мешает, сбой повторяется сам
+    let fails = 1;
+    await page.route("**/admin/guests?*", async (r) => {
+      const url = r.request().url();
+      if (url.includes("last=24")) await wait(1200);
+      await (url.includes("last=72") && fails-- > 0 ? r.fulfill({ status: 503 }) : r.continue()).catch(() => {});
+    });
+    await tap(page, "24ч");
+    await tap(page, "12ч");
+    await shows(page, "нажали 24 и сразу 12", "last=12");
+    await page.waitForTimeout(1500);
+    const kept = await about(page);
+    check(`опоздавший ответ ничего не изменил: ${kept}`, kept === `${stamp(hour - 11 * HOUR)} – сейчас` || now < Date.now() - HOUR); // prettier-ignore
+    const before = await first(page);
+    await tap(page, "3д"); // первый запрос сорвётся
+    await page.waitForTimeout(500);
+    check(
+      "сбой: прежние числа стоят",
+      (await first(page)) === before && (await page.locator("#guests.old").count()) === 1,
+    );
+    await shows(page, "и карточка собралась сама", "last=72");
+    await page.context().close();
+  };
+  const small = async (width: number, scheme: "light" | "dark") => {
+    const phone = await open(width, scheme, "", "Asia/Vladivostok");
+    await shot(phone, `guests-today-${scheme}`);
+    const asked: string[] = [];
+    phone.on("request", (r) => r.url().includes("/admin/guests?") && asked.push(r.url().split("?")[1]!));
+    await phone.locator("#guests-last").fill("20");
+    await phone.keyboard.press("Enter");
+    const twenty = await shows(phone, `${width} ${scheme}: 20 часов`, "last=20");
+    await shot(phone, `guests-last-${scheme}`);
+    await phone.locator("section.card", { has: phone.locator("#guests") }).screenshot({
+      path: `${shots}/guests-card-${width}-${scheme}.png`,
+    });
+    if (width === 390) {
+      const plot = phone.locator("#guests-plot .plot");
+      const free = await swipe(phone, phone.locator("#now"));
+      const moved = await swipe(phone, plot);
+      check(
+        `${width} ${scheme}: палец вверх листает страницу: ${Math.round(moved)} и ${Math.round(free)}, период прежний`,
+        moved > free * 0.8 && (await phone.locator("#guests-sum .total").innerText()).includes("за 20 часов"),
+      );
+      // Вбок тянет график, а по шкале растягивает
+      const wire = await phone.context().newCDPSession(phone);
+      const side = async (by: number, axis: boolean) => {
+        await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        const { x, y, height } = (await plot.boundingBox())!;
+        const at = (k: number) => [{ x: x + 150 + by * k, y: y + (axis ? height - 10 : 80) }];
+        await wire.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+        for (let i = 1; i <= 8; i++) {
+          await wire.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i / 8) });
+          await phone.waitForTimeout(16);
+        }
+        await wire.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await phone.waitForTimeout(1200); // после пальца график ещё катится
+      };
+      await side(90, false);
+      const pan = await shows(phone, `${width} ${scheme}: пальцем вбок`, asked.at(-1)!);
+      await side(-60, true);
+      const close = await shows(phone, `${width} ${scheme}: пальцем по шкале`, asked.at(-1)!);
+      check(
+        `${width} ${scheme}: сдвинулся, потом сблизился: ${pan.starts.length} и ${close.starts.length} часов`,
+        pan.view.from < twenty.view.from && close.starts.length < pan.starts.length,
+      );
+    }
+    await phone.context().close();
+  };
   // Телефоны, обе темы
   const other = async (width: number, scheme: "light" | "dark") => {
     const phone = await open(width, scheme, `#${dateOf(day(1))}`);
@@ -1831,6 +2152,7 @@ async function days() {
     other(390, "light"),
     other(1280, "dark"),
   ]);
+  await Promise.all([ranges(), small(320, "dark"), small(390, "light"), small(390, "dark")]);
   db.close();
 }
 
@@ -2306,7 +2628,7 @@ async function look() {
   await night.locator("#f-links").screenshot({ path: `${shots}/links-390-dark-30.png` });
   const narrow = await open(360, "dark");
   const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
-  check(`360: страница ${long} точек, было 13 000`, long < 3200);
+  check(`360: страница ${long} точек, было 13 000`, long < 3400);
   const seen = narrow.locator(".talk:visible");
   check(
     "360: из окон чата видно одно, «В эфире»",

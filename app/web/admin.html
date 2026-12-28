@@ -8,14 +8,17 @@
 <header><h1>Нейрогонёк</h1><p id="fresh"></p><button id="song-jump" type="button" aria-controls="f-songs">Песни</button><button id="leave" type="button">Выйти</button></header>
 <section id="signs" aria-live="polite"></section>
 <section class="card"><h2>Сейчас на сайте</h2><div id="now"></div></section>
-<section class="card" id="online"><h2>Сколько людей</h2><div id="steps" role="group" aria-label="Деление графика"><button type="button" data-step="60000">1м</button><button type="button" data-step="300000">5м</button><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="86400000">1д</button></div></section>
+<section class="card" id="online"><h2>Сколько людей</h2><div id="steps" class="steps" role="group" aria-label="Деление графика"><button type="button" data-step="60000">1м</button><button type="button" data-step="300000">5м</button><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="86400000">1д</button></div></section>
 <section class="card"><h2>СМС-чат</h2><div id="sms"></div><form id="word"><input name="text" maxlength="100" placeholder="От админа" aria-label="Сообщение от админа" autocomplete="off" enterkeyhint="send" required><button>Отправить</button><p role="status"></p></form></section>
 <div id="filter"><div id="span" role="group" aria-label="За какой срок"><button data-span="day" type="button">Сегодня</button><button data-span="yesterday" type="button">Вчера</button><button data-span="week" type="button">7 дней</button><button data-span="month" type="button">30 дней</button></div>
 <div id="days" role="group" aria-label="Одни сутки"><button id="back" type="button" aria-label="На день назад"></button><input id="date" type="date" aria-label="Открыть сутки по дате"><button id="forth" type="button" aria-label="На день вперёд"></button></div>
 <div id="since" aria-live="polite"></div></div>
 <section id="void" class="card" hidden></section>
 <div id="scope">
-<section class="card wide"><h2>Гости</h2><div id="guests"><div id="guests-sum"></div><div id="guests-plot"></div></div></section>
+<section class="card wide"><h2 id="guests-head">Гости</h2><div id="guests"><div id="guests-sum"></div>
+<div id="guests-chart"><div id="guests-steps" class="steps" role="group" aria-label="Деление графика гостей"><button type="button" data-step="900000">15м</button><button type="button" data-step="3600000">1ч</button><button type="button" data-step="14400000">4ч</button><button type="button" data-step="86400000">1д</button></div><div id="guests-plot"></div>
+<div id="guests-range" class="steps" role="group" aria-label="Период графика гостей"><button type="button" data-last="6">6ч</button><button type="button" data-last="12">12ч</button><button type="button" data-last="24">24ч</button><button type="button" data-last="72">3д</button><label>Последние<input id="guests-last" type="number" min="1" max="960" step="1" value="20" inputmode="numeric" autocomplete="off" aria-label="Последние, часов">ч</label><button type="button" id="guests-reset" hidden>Сбросить</button></div>
+<p id="guests-note" role="status"></p></div></div></section>
 <details class="card" id="f-ways"><summary><h2>Зрители</h2><b class="key"></b></summary><div id="ways"></div></details>
 <details class="card" id="f-studio"><summary><h2>Студия</h2><b class="key"></b></summary><div id="studio"></div></details>
 <details class="card wide" id="f-geo"><summary><h2>Откуда смотрят</h2><b class="key"></b></summary><div id="geo"></div></details>

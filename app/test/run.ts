@@ -100,7 +100,7 @@ ${rows(NAMES.filter((n) => CHECKS[n]!.aside))}`;
 const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
   [
-    /^(server\/(admin|period|online|watch|readers|geo|stalls)|web\/(admin|admin-music|chart|graph|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
+    /^(server\/(admin|period|span|guests|forecast|online|watch|readers|geo|stalls)|web\/(admin|admin-music|ask|chart|graph|guests|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
     ["admin"],
   ],
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
