@@ -21,53 +21,75 @@ if ($("enter") && $("ways") && !location.hash.startsWith("#solo-")) {
 
 const plate = document.getElementById("now");
 const label = plate.firstElementChild;
+const [tagline, track, artist] = label.children;
+const count = $("count");
 
-let previous;
+// karaoke.ts уже посчитал высоту обеих строк с учётом переносов и масштаба нижней.
+// Меняем подъём только на смене строки, без замеров кадра и отдельного таймера.
+function lyricsSpace() {
+  const space = count.style.getPropertyValue("--over");
+  // Вниз — только после ухода верхней строки. Вверх — сразу, пока новая строка въезжает.
+  const lower = parseFloat(space) < parseFloat(plate.style.getPropertyValue("--lyrics")) && $("kar").querySelector(".past");
+  plate.style.setProperty("--settle", lower ? "0.35s" : "0s");
+  plate.style.setProperty("--lyrics", space);
+}
+new MutationObserver(lyricsSpace).observe(count, { attributes: true, attributeFilter: ["style"] });
+lyricsSpace();
+
+let previous = "";
+let lastTrack = "";
+let hiddenAt = -Infinity;
+let showing = false;
+plate.addEventListener("animationend", (event) => {
+  if (event.animationName === "label-out") delete plate.dataset.departing;
+});
 function title() {
   const visible = plate.classList.contains("show") && tv.dataset.m === "clip";
-  const next = label.firstElementChild.textContent === "Дальше в эфире";
-  const key = visible ? label.textContent : "";
-  if (previous === key) return;
-  previous = key;
+  const song = track.textContent + "\n" + artist.textContent;
+  const key = tagline.textContent + "\n" + song;
   if (!visible) {
+    // Уходит только тот титр, который зритель видел. Новую подпись до включения клипа не показываем.
+    if (showing) hiddenAt = performance.now();
+    if (tv.dataset.m !== "clip" || key !== previous) delete plate.dataset.departing;
+    else if (showing && !reduced.matches) plate.dataset.departing = "";
+    showing = false;
     if (/^K[23]$/.test(root.dataset.shot)) delete root.dataset.shot;
     return;
   }
-  root.dataset.shot = next ? "K3" : "K2";
-  for (const old of label.querySelectorAll(".scratch,.powder")) old.remove();
+  if (showing && previous === key) return;
+  const fit = !showing || song !== lastTrack;
+  if (!showing) plate.toggleAttribute("data-resume", song === lastTrack && performance.now() - hiddenAt < 3500);
+  delete plate.dataset.departing;
+  showing = true;
+  previous = key;
+  lastTrack = song;
+  root.dataset.shot = tagline.textContent === "Дальше в эфире" ? "K3" : "K2";
   printMark(document, []);
+  if (!fit) return;
   fitTrack(document);
-  document.fonts.ready.then(() => fitTrack(document));
+  if (document.fonts.status === "loading") document.fonts.ready.then(() => fitTrack(document));
 }
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const titles = new MutationObserver(title);
 titles.observe(plate, { attributes: true, attributeFilter: ["class"] });
 titles.observe(tv, { attributes: true, attributeFilter: ["data-m"] });
-for (const part of label.querySelectorAll("span,b,i"))
+for (const part of [tagline, track, artist])
   titles.observe(part, { childList: true, characterData: true, subtree: true });
 title();
 
 const face = document.createElement("div");
 face.className = "dial";
 document.getElementById("cl").before(face);
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let timer, minute;
+let timer;
 function snow() {
   clearTimeout(timer);
-  if (document.hidden) {
-    minute = undefined;
-    return;
-  }
+  if (document.hidden) return;
   const time = local();
-  const current = Math.floor(time.getTime() / 60000);
-  const fraction = (time.getTime() % 60000) / 60000;
-  const left = Math.ceil(60000 * (1 - fraction));
-  const step = reduced.matches || !face.animate;
-  fillClock(face, time, fraction, step ? 0 : left, minute + 1 === current && fraction < 0.05);
-  minute = current;
-  timer = setTimeout(snow, step ? Math.min(left, 1000) : left);
+  // На Xiaomi непрерывный сдвиг внутри SVG-маски стоит почти целого ядра.
+  fillClock(face, time, time.getSeconds() / 60, 0, false);
+  timer = setTimeout(snow, 1000 - time.getMilliseconds());
 }
 document.addEventListener("visibilitychange", snow);
-reduced.addListener(snow);
 snow();
 
 const game = document.getElementById("game");
@@ -113,8 +135,9 @@ let current = "";
 let art = [];
 function sync() {
   const id = shot();
-  if (id) root.dataset.shot = id;
-  else if (/^[GRZ]/.test(root.dataset.shot)) delete root.dataset.shot;
+  if (id) {
+    if (root.dataset.shot !== id) root.dataset.shot = id;
+  } else if (/^[GRZ]/.test(root.dataset.shot)) delete root.dataset.shot;
   const key = id.startsWith("R") && !document.body.classList.contains("solo") ? id : "";
   if (key === current) return;
   current = key;

@@ -102,13 +102,14 @@ export function fitTrack(doc) {
 
 export function printMark(doc, layers) {
   const label = doc.querySelector("#now.show > div");
-  if (!label) return;
-  const next = doc.documentElement.dataset.shot === "K3";
+  if (!label || label.querySelector(".scratch")) return;
   const theme = doc.documentElement.dataset.skin;
   const vars = doc.defaultView.getComputedStyle(doc.documentElement);
   const lime = vars.getPropertyValue("--lime").trim();
   const pink = vars.getPropertyValue("--pink").trim();
-  label.style.setProperty("--meter", next ? meter(lime, pink) : meter(pink, lime));
+  // Готовим ленты обоих цветов один раз. При смене подписи их выбирает CSS.
+  label.style.setProperty("--playing", meter(pink, lime));
+  label.style.setProperty("--up-next", meter(lime, pink));
   if (doc.querySelector("#tv").dataset.m !== "clip") return;
   label.insertAdjacentHTML(
     "beforeend",

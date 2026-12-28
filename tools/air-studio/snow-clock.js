@@ -52,22 +52,23 @@ export function snowClock(stamp) {
   </svg>`;
 }
 
+const motions = new WeakMap();
 // Двигается один слой за неподвижным трафаретом. В начале минуты старый снег
 // проваливается вниз, затем до следующей границы минуты работает только браузер.
 export function fillClock(host, date, progress, duration, shed) {
-  const stamp = date.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  const stamp = String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
   if (host.firstElementChild?.getAttribute("aria-label") !== stamp) host.innerHTML = snowClock(stamp);
   const snow = host.querySelector(".drift");
   const y = 57 - progress * 62;
   snow.setAttribute("transform", "translate(0 " + y + ")");
-  if (!snow.animate) return;
-  snow.getAnimations?.().forEach((a) => a.cancel());
-  if (!duration) return;
+  // В живом эфире ничего не анимируем внутри маски и не запрашиваем стили у браузера.
+  motions.get(snow)?.cancel();
+  if (!duration || !snow.animate) return;
   const pose = (height) => ({ transform: "translateY(" + height + "px)" });
   const frames = [pose(y), pose(-5)];
   if (shed) {
     frames[0].offset = Math.min(0.35, 380 / duration);
     frames.unshift({ ...pose(-5), easing: "cubic-bezier(.5,0,.8,.42)" });
   }
-  snow.animate(frames, { duration, fill: "forwards" });
+  motions.set(snow, snow.animate(frames, { duration, fill: "forwards" }));
 }

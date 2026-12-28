@@ -823,12 +823,13 @@ function setStage() {
   tv.classList.toggle("aside", aside); // плашка песни ждёт, пока он договорит
   rest(m === "rest" && !moment.on);
   if (tv.dataset.m === m) return;
+  if (m !== "clip") $("now").classList.remove("show");
   tv.dataset.m = m;
   clearTimeout(covering);
   tv.classList.remove("covered");
   // Студию убираем, только когда клип её полностью закрыл
   if (m === "clip") covering = setTimeout(() => tv.classList.add("covered"), MOVE + 100);
-  drawPlate();
+  if (m !== "clip") drawPlate();
 }
 function duck(on: boolean) {
   if (ducked === on) return;
@@ -1206,6 +1207,7 @@ function show(p: View) {
   const old = S;
   S = p;
   if (old && old.n !== p.n) {
+    peek = 0;
     beside = 0;
     prelude.drop();
   }
@@ -1356,7 +1358,7 @@ function show(p: View) {
   drawPlayer(p, old);
   drawGame(g);
   drawStory(p);
-  drawPlate();
+  if (stage() !== "clip") drawPlate();
   if (!p.say || !p.on || p.mode === "tv") hush();
   else if (speak) say(p);
   freeze(p.paused);
@@ -1509,16 +1511,22 @@ function drawStory(p: View) {
 
 // Плашка с названием песни
 
-let ending = false;
 /** Нажали ▶ один раз: до этого времени показываем, какая песня следующая */
 let peek = 0;
-function drawPlate() {
+let plateSong = "";
+let previewing = false;
+function drawPlate(ahead = false) {
   if (!S) return;
   // Без связи запас песен может кончиться, тогда объявлять нечего
-  const next = ending && stage() === "clip" && S.next[0];
+  const next = ahead && S.next[0];
   const song = next || S.song;
+  if (plateSong === song.id && previewing === !!next) return;
   const [label, title, artist] = child("now", 0).children as unknown as HTMLElement[];
   write(label!, next ? "Дальше в эфире" : "Сейчас играет");
+  previewing = !!next;
+  // Включилась та песня, которую анонсировали: название и исполнитель уже на месте.
+  if (plateSong === song.id) return;
+  plateSong = song.id;
   write(title!, song.title);
   write(artist!, song.artist);
 }
@@ -1538,16 +1546,17 @@ function hello() {
   }, 700);
 }
 function announce() {
+  if (!S || stage() !== "clip" || ident) return;
+  // Очередь уже сдвинулась, но в плеере ещё предыдущая песня. Держим её титр до первого нового кадра.
+  if (leaving || fresh || loaded !== S.n) return;
   const t = video.currentTime;
   const last = video.duration - t < 9 || Date.now() < peek;
-  // Осталось меньше трёх секунд: не выезжаем, вышло бы мельканием
-  const till = $("now").classList.contains("show") ? 9.5 : 6.5;
-  const on = stage() === "clip" && !ident && ((t > 0.8 && t < till) || last);
-  if (last !== ending) {
-    ending = last;
-    drawPlate();
-  }
-  if (on === $("now").classList.contains("show")) return;
+  const visible = $("now").classList.contains("show");
+  // Уже показанный анонс не прячем в первую секунду новой песни.
+  const on = last || (visible ? t < 9.5 : t > 0.8 && t < 6.5);
+  // После одиночного ▶ анонс уезжает со своим текстом, даже когда класс show уже снят.
+  if (on || !previewing) drawPlate(last);
+  if (on === visible) return;
   $("now").classList.toggle("show", on);
   if (on) spinLogo();
 }
@@ -1615,7 +1624,8 @@ function step() {
   }
   if (moment.on || eve.scene) return;
   nearEnd();
-  drawKaraoke(S.kar && stage() === "clip" ? video.currentTime - S.song.shift + 0.1 : null);
+  const lyricsOn = S.kar && stage() === "clip" && loaded === S.n && !leaving && !fresh;
+  drawKaraoke(lyricsOn ? video.currentTime - S.song.shift + 0.1 : null);
   announce();
 }
 /** Соня спит: иногда поведёт ухом, махнёт хвостом или проверит одним глазом, на месте ли все. */

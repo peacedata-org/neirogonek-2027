@@ -1,10 +1,15 @@
 // Перебивка в локальной примерке на живом эфире. В редакторе сменой управляет editor.js.
-import { playCut } from "./cuts.js";
-import { palettes } from "./palettes.js";
+import { prepareSheet, sweep } from "./sweep.js";
+import orbit from "./orbit-sheet.webp";
 
 const tv = document.getElementById("tv");
 const ident = document.getElementById("ident");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const print = new Image();
+prepareSheet(print);
+print.className = "orbit-cut";
+print.src = orbit;
+print.decode?.().catch(() => {});
 
 // Держим единственный видеослой в прежней позиции до закрытия шторки.
 // После swap отключён только штатный зум, вплоть до конца перебивки.
@@ -14,7 +19,7 @@ style.textContent = `
   #tv[data-orbit="clip"] #clip { transform: none; z-index: 4 }
   #tv[data-orbit="studio"] #clip { transform: translate(12.118rem,2.46rem) scale(.7088); z-index: auto }
   #tv[data-orbit="studio"] #now, #tv[data-orbit="studio"] #kar { visibility: hidden }
-  #tv > .orbit-cut { position:absolute; left:0; top:0; width:100%; height:100%; overflow:hidden; z-index:14; pointer-events:none }
+  #tv > .orbit-cut { z-index:14 }
 `;
 document.head.append(style);
 
@@ -26,25 +31,27 @@ function stop() {
 }
 
 function wipe(from) {
-  if (!tv.animate || reduced.matches || document.hidden) return;
+  if (!tv.animate || reduced.matches || document.hidden || !print.naturalWidth) return;
   const control = new AbortController();
   active = control;
-  const layer = document.createElement("div");
-  layer.className = "orbit-cut";
   tv.dataset.orbit = from;
-  tv.append(layer);
+  // setStage снял covered для штатного зума. Пока въезжает «Орбита»,
+  // оставляем студию в исходном состоянии. Раскладка меняется только под шторкой.
+  tv.classList.toggle("covered", from === "clip");
   const swap = () => {
-    if (active === control) tv.dataset.orbit = "covered";
+    if (active !== control) return;
+    tv.dataset.orbit = "covered";
+    tv.classList.toggle("covered", tv.dataset.m === "clip");
   };
   const finish = () => {
-    layer.remove();
     if (active !== control) return;
+    // Быстрая отмена, уход в меню или скрытие вкладки до середины.
+    tv.classList.toggle("covered", tv.dataset.m === "clip");
     delete tv.dataset.orbit;
     active = null;
   };
   control.signal.addEventListener("abort", finish, { once: true });
-  Promise.resolve(playCut(layer, "orbit", from === "studio", swap, control.signal, null, palettes.chrome))
-    .finally(finish);
+  sweep(tv, print, "orbit", from === "studio", swap, control.signal).finally(finish);
 }
 
 function sync() {

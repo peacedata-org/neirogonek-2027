@@ -59,7 +59,7 @@ const bundle = await build({
     rolldownOptions: { input: art + "/live-screen.js" },
   },
 });
-if (!("output" in bundle) || bundle.output.length !== 1 || bundle.output[0].type !== "chunk") {
+if (!("output" in bundle) || bundle.output.filter((item) => item.type === "chunk").length !== 1) {
   throw Error("Ожидался один скрипт примерки эфира");
 }
 
@@ -75,7 +75,10 @@ function asset(name: string, ext: string, content: string) {
 }
 const sheet = (name: string, content: string) =>
   `<link rel="stylesheet" href="${asset(name, "css", content)}">`;
-const script = asset("live-chrome", "js", bundle.output[0].code);
+for (const item of bundle.output) {
+  if (item.type === "asset") writeFileSync(out + "/" + item.fileName, item.source);
+}
+const script = asset("live-chrome", "js", bundle.output.find((item) => item.type === "chunk")!.code);
 const tags = sheet("index-chrome", css) + `<script type="module" src="${script}"></script>`;
 function page(name: string, html: string) {
   const file = out + "/" + name;

@@ -90,8 +90,29 @@ try {
   );
   await page.waitForTimeout(1500);
 
+  // Одно нажатие: до конца выезда виден именно анонс.
+  const preview = page.locator("#now.show span", { hasText: "Дальше в эфире" });
+  act("right");
+  await preview.waitFor();
+  await preview.waitFor({ state: "hidden" });
+  await page.waitForTimeout(300);
+  check("уезжает анонс следующей песни", (await title()) === `Дальше в эфире${second!.title}${second!.artist}`);
+
   // Переключили на ходу: старая песня стихает, новая вступает мягко
   const loud = (await video()).volume;
+  act("right");
+  await preview.waitFor();
+  const plate = await page.evaluateHandle(() => {
+    const box = document.getElementById("now")!;
+    // Ловим даже смену на один кадр: опрос раз в 60 мс её пропускает.
+    const changes: string[] = [];
+    const observer = new MutationObserver((items) => {
+      for (const item of items) changes.push((item.target as Element).tagName);
+    });
+    observer.observe(box, { attributes: true, attributeFilter: ["class"] });
+    for (const line of box.querySelectorAll("b, i")) observer.observe(line, { childList: true });
+    return { changes, observer };
+  });
   act("next");
   const heard: number[] = [];
   let dark = false;
@@ -107,6 +128,15 @@ try {
     heard,
   );
   check("картинка погасла", dark);
+  const changes = await plate.evaluate(({ observer, changes }) => {
+    observer.disconnect();
+    return changes;
+  });
+  check(
+    "из анонса в песню: меняется только подпись, титр не гаснет и не показывает чужую песню",
+    changes.length === 0 && (await title()) === `Сейчас играет${second!.title}${second!.artist}`,
+    changes,
+  );
   check("следующий клип взят из запаса", (await video()).src.startsWith("blob:"), await video());
   check(
     "и громкость вернулась",

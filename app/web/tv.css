@@ -1018,7 +1018,8 @@ body {
 [data-m="clip"] #kar {
   display: block;
 }
-.talk #kar {
+.talk #kar,
+.swap #kar {
   opacity: 0;
 }
 #kar div {

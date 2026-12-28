@@ -2689,6 +2689,7 @@ footer img {
     height: 960px;
   }
   .hero {
+    --window-height: calc(100vh / 0.75);
     padding-top: 6px;
   }
   .logo {
@@ -2921,6 +2922,17 @@ footer {
     align-content: center;
     padding-top: 0;
     padding-bottom: 40px;
+  }
+}
+/* На компьютере сугроб вырастает на 26px плюс 2.5px белой кромки (snowfall.ts).
+   Резервируем место под меню за счёт высоты кадра, чтобы кнопки остались в окне. */
+@media (min-width: 761px) and (pointer: fine) {
+  html:not(.telly) .on .hero {
+    --drift: 32px;
+    padding-top: var(--drift);
+  }
+  html:not(.telly) .on .stage {
+    max-width: max(320px, calc((var(--window-height, 100vh) - 292px - var(--drift)) * 16 / 9));
   }
 }
 /* Первый экран ровно в окно: холмы стоят у его нижнего края, растворять нечего */

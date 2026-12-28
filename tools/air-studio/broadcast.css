@@ -20,7 +20,11 @@
   --accent: var(--aqua);
   --label: var(--lime);
 }
+[data-shot="K3"] #tv #now > div {
+  --meter: var(--up-next);
+}
 #tv #now > div {
+  --meter: var(--playing);
   background: none;
   width: max-content;
   padding: 0;
@@ -31,6 +35,7 @@
   align-items: flex-start;
   max-width: 100%;
   isolation: isolate;
+  transition: none;
   transform: rotate(-2.2deg);
   transform-origin: left bottom;
 }
@@ -188,7 +193,15 @@
   display: none;
 }
 #tv.sung #now {
-  transform: translateY(-8.1rem);
+  transform: translateY(calc(-2.2rem - var(--lyrics, 8.5rem)));
+  transition: transform 0.2s ease-out var(--settle, 0s);
+}
+#tv[data-m="clip"]:not(.sung) #now {
+  transition: transform 0.25s ease-out 0.35s;
+}
+/* Цифры перед вступлением не прячем под длинным названием. */
+body:not(.solo) #tv #now.show ~ #count {
+  left: 80%;
 }
 [data-shot="U4"] #tv #now,
 [data-shot="A4"] #tv #now {
@@ -201,11 +214,22 @@
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .running #tv #now.show > div {
-    animation: label-in 0.42s steps(7, end) both;
+  /* Подпись и шар остаются на месте при смене «Дальше» на «Сейчас». */
+  .running #tv #now > div {
+    animation: label-in 0.32s ease-out both;
   }
-  .running #tv #now.show .scratch {
-    animation: hang 1.65s 0.18s ease-in-out backwards;
+  .running #tv #now .scratch {
+    animation: hang 1.4s ease-in-out;
+  }
+  .running #tv #now[data-resume] > div {
+    animation: label-return 0.16s ease-out both;
+  }
+  .running #tv #now[data-resume] .scratch {
+    animation: none;
+  }
+  .running #tv #now[data-departing] {
+    display: block;
+    animation: label-out 0.16s ease-in both;
   }
   .running #now.show span::before {
     animation: level 1.08s 0.32s steps(8, end) 4;
@@ -217,25 +241,33 @@
   }
   @keyframes label-in {
     from {
-      transform: translateX(-20rem) rotate(5deg);
+      transform: translateX(-12rem) rotate(2deg);
       opacity: 0;
     }
     64% {
-      transform: translateX(1rem) rotate(-4deg);
+      transform: translateX(0.6rem) rotate(-3deg);
       opacity: 1;
     }
     to {
       transform: translateX(0) rotate(-2.2deg);
     }
   }
+  @keyframes label-return {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes label-out {
+    to {
+      opacity: 0;
+    }
+  }
   @keyframes hang {
     from {
-      transform: scale(0.2) rotate(-7deg);
-      opacity: 0;
+      transform: rotate(-7deg);
     }
     12% {
       transform: scale(1.05) rotate(-52deg);
-      opacity: 1;
     }
     32% {
       transform: rotate(-2deg);
@@ -260,9 +292,7 @@
   bottom: 3.18rem;
   text-shadow: none;
 }
-#kar .cur,
-#kar .next,
-#kar .soon {
+#tv #kar div {
   background: var(--ink);
   color: var(--paper);
   width: max-content;
@@ -272,6 +302,9 @@
 }
 #tv #kar .cur {
   color: var(--lime);
+}
+#tv #kar .soon {
+  opacity: 1;
 }
 #tv #kar .next {
   color: #a6a6af;

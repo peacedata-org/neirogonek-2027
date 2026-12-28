@@ -1,3 +1,4 @@
+import { prepareSheet, sweep, tilt } from "./sweep.js";
 import { orbit } from "./orbit.js";
 import { cassette } from "./cassette.js";
 import { recolor } from "./palettes.js";
@@ -17,24 +18,18 @@ const cuts = {
     art: orbit,
     base: "#653aea",
     edge: "#51eee0",
-    tilt: -11,
-    sign: 1,
     pattern: `<g transform="rotate(18 25 24)"><ellipse cx="22" cy="27" rx="13" ry="17" stroke="#4a24c1" stroke-width="7" fill="none"/><path fill="#4a24c1" d="M28 11Q29 0 46 2 44 12 28 11Z"/></g><path fill="#9370ff" d="m55 13 1 4 5 1-5 1-1 6-1-6-4-1 4-1z"/>`,
   },
   cassette: {
     art: cassette,
     base: "#ff4488",
     edge: "#e2ff39",
-    tilt: 9,
-    sign: -1,
     pattern: `<path fill="#d92b6d" d="M5 11 26 24 5 37zM26 11 47 24 26 37z"/><path fill="#ff85ae" d="M50 11h3v26h-3z"/>`,
   },
   spark: {
     art: spark,
     base: "#e2ff39",
     edge: "#ff4488",
-    tilt: -14,
-    sign: 1,
     pattern: `<path fill="#bfd629" d="M22 1h22L29 20h15L13 47l8-21H9Z"/><circle fill="#a9bf14" cx="54" cy="10" r="2"/>`,
   },
 };
@@ -80,53 +75,14 @@ export function playCut(box, name, reverse, swap, signal, onStart, palette) {
     return;
   }
   const sheet = document.createElement("div");
-  const sign = reverse ? -cut.sign : cut.sign;
+  prepareSheet(sheet);
   const { ink = "#101015", edge: stripe } = cut;
   const edge = `linear-gradient(to right,${ink} 0.6%,${stripe} 0.6% 2.4%,${ink} 2.4% 2.8%,transparent 2.8% 97.2%,${ink} 97.2% 97.6%,${stripe} 97.6% 99.4%,${ink} 99.4%)`;
-  sheet.style.cssText = "position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none";
   sheet.style.background = edge + "," + cut.tile + " center/18% auto repeat " + cut.base;
-  sheet.setAttribute("aria-hidden", "true");
   sheet.innerHTML = cut.art;
   sheet.firstChild.style.cssText =
     "position:absolute;width:55%;height:auto;left:50%;top:50%;transform:translate(-50%,-50%) skewX(" +
-    -cut.tilt +
+    -tilt[name] +
     "deg)";
-  box.appendChild(sheet);
-  const pose = (x, easing = "linear") => ({
-    transform: "translate3d(" + x * sign + "%,0,0) skewX(" + cut.tilt + "deg)",
-    easing,
-  });
-  const quick = name === "spark";
-  return new Promise((resolve) => {
-    let motion;
-    function done() {
-      motion.cancel();
-      document.removeEventListener("visibilitychange", finish);
-      if (signal) signal.removeEventListener("abort", finish);
-      sheet.remove();
-      resolve();
-    }
-    function finish() {
-      if (swap) swap();
-      done();
-    }
-    document.addEventListener("visibilitychange", finish);
-    if (signal) signal.addEventListener("abort", finish);
-    onStart?.(name, signal);
-    motion = sheet.animate([pose(-103, "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
-      duration: quick ? 245 : 345,
-      fill: "both",
-    });
-    motion.onfinish = () => {
-      if (!sheet.isConnected) return;
-      swap();
-      swap = null;
-      motion.cancel();
-      motion = sheet.animate([pose(-2), { ...pose(2, "cubic-bezier(.76,0,.61,1)"), offset: 0.38 }, pose(103)], {
-        duration: quick ? 335 : 480,
-        fill: "both",
-      });
-      motion.onfinish = done;
-    };
-  });
+  return sweep(box, sheet, name, reverse, swap, signal, onStart);
 }
