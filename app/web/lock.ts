@@ -14,6 +14,8 @@ type Tv = {
   skip: () => boolean;
   /** Экран занят не песней. film: опенинг или заставка. away: полночь или «Особый момент», кнопки там не действуют */
   busy: () => "" | "film" | "away";
+  /** Экран погас, и то, на что надо смотреть, ждёт: сервер об этой паузе не знает */
+  asleep: () => boolean;
 };
 /** next, prev: команда эфира, пусто: кнопки нет */
 type Card = { title: string; artist: string; cover: string; next: string; prev: string; seek: boolean };
@@ -54,7 +56,7 @@ function describe(p: View | null, busy: string): Card {
 }
 
 /** Возвращает «перерисовать»: зовём, когда поменялся эфир */
-export function mount({ video, player, state, run, act, skip, busy }: Tv): () => void {
+export function mount({ video, player, state, run, act, skip, busy, asleep }: Tv): () => void {
   const media = navigator.mediaSession as MediaSession | undefined;
   if (!media || typeof MediaMetadata === "undefined") return () => {};
 
@@ -127,7 +129,8 @@ export function mount({ video, player, state, run, act, skip, busy }: Tv): () =>
     const card = describe(p, hold);
     const { title, artist, cover, next, prev, seek } = card;
     // На паузе кино тоже говорим «пауза»: иначе телефон считает, что всё идёт, и кнопку «играть» не отдаёт
-    const going = hold === "away" || (!!p && !p.paused && (!!hold || (p.on && p.mode !== "tv" && still < 3)));
+    const going =
+      hold === "away" || (!!p && !p.paused && !asleep() && (!!hold || (p.on && p.mode !== "tv" && still < 3)));
     media!.playbackState = p && (p.on || hold) ? (going ? "playing" : "paused") : "none";
     const now = [!!next, !!prev, seek].join();
     if (keys !== now) {

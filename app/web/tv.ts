@@ -627,11 +627,14 @@ function nearEnd() {
   post({ tv: { n: loaded, pos: player.currentTime, dur: player.duration, near: true } });
 }
 
+/** Стоим, хотя эфир идёт: экран телефона погас, а смотреть надо глазами. Кино ждёт и на обычной паузе */
+const asleep = () => !!phone?.idle() || (opening === "on" && (!!S?.paused || (!inPhone && document.hidden)));
 function run() {
-  if (phone?.idle() || (opening === "on" && (S?.paused || (!inPhone && document.hidden)))) {
+  if (asleep()) {
     if (opening) prelude.pause();
     else prelude.drop();
-    return player.pause();
+    player.pause();
+    return drawLock?.(); // таймеры при погасшем экране засыпают
   }
   if (opening) return void (opening === "on" && video.paused && roll()); // он сам себе хозяин
   if (!loaded || prelude.waiting()) return; // ещё последний кадр кино или клип ждёт песню
@@ -1652,7 +1655,16 @@ if (inPhone)
 if (!telly)
   void lazy(() => import("./lock.ts")).then((x) => {
     const busy = () => (moment.on || eve.scene ? "away" : opening === "on" || ident ? "film" : "");
-    drawLock = x.mount({ video, player: () => player, state: () => S, run, act, skip: () => skip(false), busy });
+    drawLock = x.mount({
+      video,
+      player: () => player,
+      state: () => S,
+      run,
+      act,
+      skip: () => skip(false),
+      busy,
+      asleep,
+    });
   });
 second();
 

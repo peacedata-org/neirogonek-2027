@@ -3,7 +3,7 @@
  *  Запуск: bun run test lock */
 import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { type BrowserContextOptions, chromium, type Frame } from "playwright-core";
+import { type BrowserContextOptions, chromium, type Frame, type Page } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
 import { PORT } from "./port.ts";
 
@@ -232,6 +232,13 @@ async function whole(name: string, path: string, more: Parameters<typeof open>[1
   say("«На ТВ»: «играть» возвращает песню", right(c, v.song) && c.state === "playing", c);
 }
 
+/** Экран телефона погас или снова горит */
+const dark = (page: Page, on: boolean) =>
+  page.evaluate((on) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => on });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, on);
+
 /** Опенинг: «вперёд» его пропускает */
 async function film() {
   if (!existsSync(`${data}/opener.mp4`)) return console.log("  ?? опенинга в данных нет");
@@ -256,6 +263,13 @@ async function film() {
   const g = await until(f, (x) => !x.paused && x.state === "playing" && x.t > p.t + 0.3);
   const on = await page.locator("#tv.opener").count();
   check("опенинг: «играть» продолжает с того же места", !!on && g.t > p.t && g.t < p.t + 5 && g.state === "playing", g);
+  // Экран погас: кино ждёт, хотя для сервера эфир идёт
+  await dark(page, true);
+  const h = await until(f, (x) => x.paused && x.state === "paused", 3000);
+  check("опенинг: экран погас, карточка на паузе", h.paused && h.state === "paused", h);
+  await dark(page, false);
+  const l = await until(f, (x) => !x.paused && x.state === "playing" && x.t > h.t);
+  check("опенинг: экран включили, кино идёт дальше", !l.paused && l.state === "playing" && l.t < h.t + 5, l);
   await press(f, "nexttrack");
   await page.locator("#tv:not(.opener)").waitFor();
   const d = await until(f, (x) => x.art !== "/cover/brand");
@@ -309,10 +323,7 @@ async function solo() {
     for (const end = Date.now() + 8000; Date.now() < end && (await radio()) !== want;) await Bun.sleep(100);
     return (await radio()) === want;
   };
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  await dark(page, true);
   check("/m: экран погас, песня звучит", await sounds(true));
   c = await until(f, (x) => x.paused && x.state === "playing");
   check("/m: экран погас, карточка играет", c.state === "playing" && c.paused && !(await tv.see(() => true)).paused, c);
@@ -325,6 +336,23 @@ async function solo() {
   const n = (await tv.see(() => true)).n;
   await press(f, "nexttrack");
   check("/m: «вперёд» с погасшим экраном", (await tv.see((x) => x.n > n)).n > n && (await sounds(true)));
+}
+
+/** Опенинг внутри телефона: экран погас, кино стоит, а сервер считает, что эфир идёт */
+async function soloFilm() {
+  if (!existsSync(`${data}/opener.mp4`)) return;
+  const viewport = { width: 390, height: 844 };
+  const { page } = await open("/m?new", { viewport, isMobile: true, hasTouch: true, userAgent: PHONE, fresh: true });
+  await page.locator("#begin:enabled").tap();
+  const f = page.frames().find((x) => x.url().includes("/tv"))!;
+  await f.locator("#tv.opener").waitFor();
+  const a = await until(f, (x) => x.t > 1 && x.state === "playing");
+  await dark(page, true);
+  const c = await until(f, (x) => x.paused && x.state === "paused", 3000);
+  check("/m, опенинг: экран погас, карточка на паузе", a.t > 1 && c.paused && c.state === "paused", [a, c]);
+  await dark(page, false);
+  const d = await until(f, (x) => !x.paused && x.state === "playing" && x.t > c.t);
+  check("/m, опенинг: экран включили, кино идёт дальше", !d.paused && d.state === "playing" && d.t < c.t + 5, d);
 }
 
 async function rest() {
@@ -375,6 +403,7 @@ try {
     film(),
     eve(),
     solo(),
+    soloFilm(),
     rest(),
   ]);
   for (const x of all) if (x.status === "rejected") check(String(x.reason), false);
