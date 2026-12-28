@@ -401,6 +401,16 @@ describe.each(["страница", "воркер"])("кусками, %s", (who) 
     expect(it.asks.slice(5)).toEqual(["3", "0", "1", "2", "3", "3", "4"]);
     expect(!!page.ready("a")).toBe(true);
   });
+  test("метка у каждого ответа новая: начинаем заново один раз, дальше только целиком и всё реже", async () => {
+    let n = 0;
+    const it = clips(
+      (from, to) => Math.min(3e6, to - from),
+      () => `v${n++}`,
+    );
+    await evening(300, [song("a")]);
+    expect(it.asks).toEqual(["весь", "0", "1", "0", "1", "весь", "весь", "весь"]);
+    expect([page.ready("a"), home ? home.running() : []]).toEqual([undefined, []]);
+  });
   test("диск полон, а у файла нет метки: целиком его качаем не чаще, чем раньше", async () => {
     const it = clips(
       () => 0,

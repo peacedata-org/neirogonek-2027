@@ -66,6 +66,9 @@ export async function stocked() {
 let frail = false;
 /** Эти адреса кусками не взять (SOLID в haul.ts). Берём целиком */
 const solid = new Set<string>();
+/** У этих файл однажды сменился посреди закачки, и мы начали заново. Сменится снова: кусками больше не берём, иначе
+ *  первый же кусок каждый раз обнулял бы счёт, и клип качался бы по кругу без пауз */
+const swapped = new Set<string>();
 /** Клип, который сорвался на полпути: куски лежат в его воркере, а без него у самой страницы. Следующая попытка продолжит
  *  отсюда. byHand: воркер на этом клипе уже ломался */
 type Begun = { clip: string; url: string; worker?: Carrier; part: Part; byHand: boolean };
@@ -394,7 +397,8 @@ async function fetchClip(song: Song) {
     if (why.indexOf(BROKEN) >= 0) return void (refused = true); // через секунду возьмёмся сами
     if (why.indexOf(HEAVY) >= 0) return void heavy.set(clip, space + 1);
     const spoiled = why.indexOf(SPOILED) >= 0;
-    if (why.indexOf(SOLID) >= 0) solid.add(url);
+    if (why.indexOf(SOLID) >= 0 || (spoiled && swapped.has(url))) solid.add(url);
+    else if (spoiled) swapped.add(url);
     rest = Date.now() + 5000; // сеть пропала
     /** Очередь сменилась или страница ушла из эфира. Бывает и пока ждём ответа сервера: клип уже не нужен, и это не срыв */
     const cut = () => stop.signal.aborted && !late;
