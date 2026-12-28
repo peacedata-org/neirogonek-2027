@@ -71,6 +71,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   white-space: normal;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   text-overflow: clip;
 }
@@ -385,7 +386,7 @@ body:not(.solo) #tv #now.show ~ #count {
   width: 16rem;
   line-height: 1;
 }
-#tv #cl {
+#tv canvas#cl {
   display: none;
 }
 .air-time {
@@ -416,12 +417,17 @@ body:not(.solo) #tv #now.show ~ #count {
 }
 /* Под часами: фирменный значок и записка на отрывном листке. */
 #tv #sms {
-  width: 26.6rem;
+  width: 25.7rem;
   top: 7.8rem;
   right: 3.1rem;
 }
 #tv #sms svg {
   width: 9rem;
+  transform-origin: right top;
+  /* Компенсируем правый отступ облака и выступ наклонённой иконки. */
+  transform: translateX(calc(100% + 6rem)) rotate(14deg);
+}
+#tv #sms.on svg {
   transform: rotate(3deg);
 }
 #tv #sms p {
@@ -576,6 +582,12 @@ body:not(.solo) #tv #now.show ~ #count {
     display: none !important;
   }
   .solo #tv #cap {
-    font-size: 3.9rem;
+    font-size: 4.2rem;
+    line-height: 1.42;
+  }
+}
+@media (max-width: 349px) {
+  .solo #tv #cap {
+    font-size: 4.6rem;
   }
 }

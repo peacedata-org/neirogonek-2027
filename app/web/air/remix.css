@@ -54,28 +54,38 @@
   background: var(--screen);
   box-shadow: 0.5rem 0.5rem var(--pink);
 }
-:is(.inbox, .debate) > svg:first-child :is([fill="#24165b"], [fill="#4122ae"]) {
+.inbox > svg:first-child [fill="#24165b"],
+.inbox > svg:first-child [fill="#4122ae"],
+.debate > svg:first-child [fill="#24165b"],
+.debate > svg:first-child [fill="#4122ae"] {
   fill: var(--ink);
 }
-:is(.inbox, .debate) > svg:first-child [fill="#39209b"] {
+.inbox > svg:first-child [fill="#39209b"],
+.debate > svg:first-child [fill="#39209b"] {
   fill: var(--stage);
 }
-:is(.inbox, .debate) > svg:first-child [fill="#5833cc"] {
+.inbox > svg:first-child [fill="#5833cc"],
+.debate > svg:first-child [fill="#5833cc"] {
   fill: var(--violet);
 }
-:is(.inbox, .debate) > svg:first-child [fill="#7651e4"] {
+.inbox > svg:first-child [fill="#7651e4"],
+.debate > svg:first-child [fill="#7651e4"] {
   fill: var(--spot);
 }
-:is(.inbox, .debate) > svg:first-child [fill="#9571ef"] {
+.inbox > svg:first-child [fill="#9571ef"],
+.debate > svg:first-child [fill="#9571ef"] {
   fill: var(--aqua);
 }
-:is(.inbox, .debate) > svg:first-child [fill="#8562ec"] {
+.inbox > svg:first-child [fill="#8562ec"],
+.debate > svg:first-child [fill="#8562ec"] {
   fill: var(--pink);
 }
-:is(.inbox, .debate) > svg:first-child [stroke="#9971f4"] {
+.inbox > svg:first-child [stroke="#9971f4"],
+.debate > svg:first-child [stroke="#9971f4"] {
   stroke: var(--trim);
 }
-:is(.inbox, .debate) > svg:first-child [stroke="#39209b"] {
+.inbox > svg:first-child [stroke="#39209b"],
+.debate > svg:first-child [stroke="#39209b"] {
   stroke: var(--stage);
 }
 .debate-mark span {
@@ -91,11 +101,13 @@ html[data-shot^="G"] #game.title,
 html[data-shot^="G"] #game.end {
   --raster: radial-gradient(circle, var(--stage) 0.18rem, transparent 0.2rem);
 }
-html[data-shot^="G"] #game:not(.collecting, .rules) header b {
+html[data-shot^="G"] #game:not(.collecting):not(.rules) header b {
   color: var(--label-ink);
   background: var(--label-bg);
 }
-html[data-skin="chrome"] #tv #game:is(.ask, .react, .answer):not(.collecting) {
+html[data-skin="chrome"] #tv #game.ask:not(.collecting),
+html[data-skin="chrome"] #tv #game.react:not(.collecting),
+html[data-skin="chrome"] #tv #game.answer:not(.collecting) {
   background-color: var(--violet);
 }
 html[data-shot^="Z"] #tv #eve {

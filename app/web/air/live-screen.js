@@ -1,17 +1,15 @@
-// Только локальная примерка. Разметку, видео, опенинг и управление оставляет приложению.
-import { cornerKeys, printMark, fitTrack } from "./signal.js";
-import { fillClock } from "./snow-clock.js";
+import { cornerKeys, printMark, fitTrack } from "./marks.js";
+import { pathname } from "../home.ts";
 import { tubeDial } from "./tube-dial.js";
 import { series } from "./series.js";
-import { questionSet } from "./talk.js";
-import { local } from "../../app/web/zone.ts";
+import { questionSet } from "./questions.js";
+import "./screen.css";
 import "./live-cut.js";
-import "./live-rules.js";
 
 const root = document.documentElement;
 const tv = document.getElementById("tv");
 const $ = (id) => document.getElementById(id);
-cornerKeys(document, location.pathname === "/pc");
+cornerKeys(document, pathname() === "/pc");
 for (const caption of document.querySelectorAll("#tiles .tile b")) {
   if (caption.textContent.length > 18) caption.classList.add("long");
 }
@@ -33,7 +31,8 @@ const count = $("count");
 function lyricsSpace() {
   const space = count.style.getPropertyValue("--over");
   // Вниз — только после ухода верхней строки. Вверх — сразу, пока новая строка въезжает.
-  const lower = parseFloat(space) < parseFloat(plate.style.getPropertyValue("--lyrics")) && $("kar").querySelector(".past");
+  const lower =
+    parseFloat(space) < parseFloat(plate.style.getPropertyValue("--lyrics")) && $("kar").querySelector(".past");
   plate.style.setProperty("--settle", lower ? "0.35s" : "0s");
   plate.style.setProperty("--lyrics", space);
 }
@@ -81,22 +80,8 @@ for (const part of [tagline, track, artist])
   titles.observe(part, { childList: true, characterData: true, subtree: true });
 title();
 
-const face = document.createElement("div");
-face.className = "dial";
-document.getElementById("cl").before(face);
-let timer;
-function snow() {
-  clearTimeout(timer);
-  if (document.hidden) return;
-  const time = local();
-  // На Xiaomi непрерывный сдвиг внутри SVG-маски стоит почти целого ядра.
-  fillClock(face, time, time.getSeconds() / 60, 0, false);
-  timer = setTimeout(snow, 1000 - time.getMilliseconds());
-}
-document.addEventListener("visibilitychange", snow);
-snow();
-
 const game = document.getElementById("game");
+const ask = $("ask");
 // G0. Берём из макета только декорации. Текст, счётчик и голос ведёт сам эфир.
 const card = $("card");
 let fan;
@@ -147,7 +132,9 @@ function gameShot() {
     return "G-media";
   }
   if (c.contains("icons") && c.contains("ask")) return "G7";
-  if (c.contains("long") || c.contains("wordy") || c.contains("dense")) return "G-long";
+  // В крупном заголовочном шрифте длинный отзыв занимает место ответа и реплики.
+  // Оставляем ему один и тот же компактный набор на всех трёх шагах.
+  if (c.contains("long") || c.contains("wordy") || c.contains("dense") || ask.textContent.length > 75) return "G-long";
   return c.contains("answer") ? "G4" : c.contains("react") ? "G5" : "G3";
 }
 function shot() {
@@ -169,7 +156,7 @@ function shot() {
 
 // Номер показывают на пальцах. Сохраняем исходную строку для сверки в frameQuestion.
 function markChoices() {
-  for (const row of $("ask").querySelectorAll("span")) {
+  for (const row of ask.querySelectorAll("span")) {
     if (row.firstElementChild) continue;
     const number = document.createElement("i");
     const text = row.textContent;
@@ -179,11 +166,11 @@ function markChoices() {
   }
 }
 
-// В макете премии длинная тестовая номинация. Рисуем в отдельном
-// документе и переносим только декорации, оставляя живые поля на месте.
+// Декорации монтируем один раз на смене рубрики. Текстом управляет сам эфир.
 let current = "";
 let art = [];
 function sync() {
+  if (!tv.isConnected) return;
   if (tv.dataset.m === "tv" && !$("dial").querySelector("#tube-globe")) mountCountdown();
   const id = shot();
   if (id === "G-frame" && game.classList.contains("ask")) markChoices();
@@ -197,19 +184,13 @@ function sync() {
   art = [];
   delete story.dataset.series;
   if (!key) return;
-  const parent = id === "R3" ? tv : id === "R6" ? document.getElementById("set") : story;
-  if (!parent) return;
-  const scratch = document.implementation.createHTMLDocument("");
-  scratch.body.innerHTML =
-    '<div id="tv"><div id="story"><header><b></b></header><h1></h1></div><div id="set"></div><div id="rest"></div></div>';
-  series(scratch, id, []);
-  const theme = scratch.getElementById("story").dataset.series;
-  if (theme) story.dataset.series = theme;
-  art = Array.from(scratch.querySelectorAll(".show-name,.show-art"));
-  for (const node of art) {
+  const layers = [];
+  series(document, id, layers, false);
+  for (const [, node] of layers) {
+    if (!node.classList.contains("show-name") && !node.classList.contains("show-art")) continue;
     node.style.pointerEvents = "none";
     node.setAttribute("aria-hidden", "true");
-    parent.append(node);
+    art.push(node);
   }
 }
 const observer = new MutationObserver(sync);
@@ -218,8 +199,7 @@ observer.observe(tv, {
   attributeFilter: ["class", "data-m", "data-eve"],
   childList: true,
 });
-for (const el of [story, game])
-  observer.observe(el, { attributes: true, attributeFilter: ["class"] });
+for (const el of [story, game]) observer.observe(el, { attributes: true, attributeFilter: ["class"] });
 observer.observe(tag, { childList: true, subtree: true, characterData: true });
 const specials = new MutationObserver(sync);
 specials.observe(tv, { attributes: true, attributeFilter: ["data-k"], subtree: true });

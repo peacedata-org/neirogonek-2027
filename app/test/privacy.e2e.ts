@@ -25,35 +25,43 @@ try {
   const tv = await context.newPage();
   await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(3500);
-  const look = () =>
-    tv.evaluate(() => {
-      const w = window as unknown as { read: CanvasRenderingContext2D["getImageData"]; asked?: number };
-      const c = document.querySelector<HTMLCanvasElement>("#cl")!;
-      const { data } = w.read.call(c.getContext("2d")!, 0, 0, c.width, c.height);
-      /** Где лежит чисто белый снег, долями высоты */
-      const rows: number[] = [];
-      for (let y = 0; y < c.height; y++)
-        for (let x = 0; x < c.width; x++) {
-          const i = (y * c.width + x) * 4;
-          if (data[i]! > 250 && data[i + 1]! > 250 && data[i + 3]! > 250) rows.push(y / c.height);
-        }
-      return { shown: c.getAttribute("aria-label"), asked: !!w.asked, white: rows };
-    });
-  let seen = await look();
-  // Компьютер занят другими проверками, и снег ещё не выпал: подождём
-  for (let i = 0; i < 6 && seen.white.length <= 30; i++) {
-    await tv.waitForTimeout(1000);
-    seen = await look();
-  }
-  const { shown, asked, white } = seen;
-  const top = Math.min(...white);
+  const face = tv.locator("#cl svg");
+  const shown = await face.getAttribute("aria-label");
+  // Проверка читает снимок браузера, не пиксели на странице. В верхней левой части лежит шапка снега.
+  const snapshot = await face.screenshot();
+  const { asked, white } = await tv.evaluate(async (png) => {
+    const w = window as unknown as { read: CanvasRenderingContext2D["getImageData"]; asked?: number };
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const { data } = w.read.call(ctx, 0, 0, Math.floor(image.width * 0.45), Math.floor(image.height * 0.22));
+    image.close();
+    let white = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i]! > 250 && data[i + 1]! > 250 && data[i + 2]! > 250 && data[i + 3]! > 250) white++;
+    }
+    return { asked: !!w.asked, white };
+  }, snapshot.toString("base64"));
   // Минута могла смениться, пока читали экран
   const here = [0, 60_000].map((ago) =>
     new Date(Date.now() - ago).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }),
   );
   check(`время местное, а не по Гринвичу: ${shown}`, here.includes(shown!));
   check("часы не читают пиксели", !asked);
-  check(`снег есть и лежит на цифрах: ${white.length}, сверху ${top.toFixed(2)}`, white.length > 30 && top > 0.12);
+  check(`снег есть и лежит на цифрах: ${white} белых пикселей`, white > 30);
+  const height = () => face.locator(".drift").evaluate((g) => g.getBoundingClientRect().top);
+  const start = await height();
+  let end = start;
+  // На границе минуты снег опускается. Дальше он снова должен подняться.
+  for (let i = 0; i < 6 && end === start; i++) {
+    await tv.waitForTimeout(1000);
+    end = await height();
+  }
+  check("снег в цифрах поднимается или сбрасывается на новой минуте", end < start || end - start > 20);
   await tv.locator("#clock").screenshot({ path: `${shots}/privacy.png` });
 } finally {
   await browser.close();

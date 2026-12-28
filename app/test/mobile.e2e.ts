@@ -134,6 +134,7 @@ async function evening1() {
     .locator("#cap")
     .evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), top: e.getBoundingClientRect().top }));
   check(`телефон: подпись читается (${cap.size.toFixed(1)} точек)`, cap.size >= 14.5 && cap.top > 0);
+  check("телефон: после заставки приветствие не закрыто кнопкой «Продолжить»", await page.locator("#veil").isHidden());
   await page.screenshot({ path: `${shots}/mobile-hello.png` });
   await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
   const a = await look(page);

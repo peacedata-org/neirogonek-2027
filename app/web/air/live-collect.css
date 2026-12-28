@@ -1,14 +1,4 @@
-/* G0. Доска на том же месте, где появятся правила. Справа остаются монитор и ведущий. */
-#tv.collecting #board {
-  left: 2.2rem;
-  top: 5%;
-  width: 62.5rem;
-  height: 90%;
-  z-index: 3;
-  box-shadow: 0.45rem 0.45rem var(--lime);
-}
-#tv.collecting #logo,
-#tv.collecting #now,
+/* G0. Доска делит кадр с монитором так же, как в «Столе заказов». */
 #tv.collecting #card::after {
   display: none;
 }
@@ -123,8 +113,12 @@
 }
 .solo #tv.collecting #cap {
   bottom: 1.2rem;
-  font-size: 2.9rem;
   line-height: 1.36;
+}
+@media (min-width: 500px) {
+  .solo #tv.collecting #cap {
+    font-size: 2.9rem;
+  }
 }
 @media (max-width: 499px) {
   .solo #tv.collecting #board #card.on {
@@ -143,7 +137,12 @@
   .solo #tv.collecting #collected {
     font-size: 5.9rem;
   }
-  .solo #tv.collecting #cap {
-    font-size: 3.3rem;
+}
+
+/* Сбор в альбомном режиме: справа стоит форма. За ней не нужен обрезанный монитор. */
+@media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .solo #tv.collecting #set,
+  .solo #tv.collecting #clip {
+    display: none;
   }
 }

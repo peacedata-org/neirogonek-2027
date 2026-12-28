@@ -12,10 +12,11 @@ const digits = [
   "M1 39L14 37Q14 41 18 41Q23 41 23 29Q20 33 13 33Q0 33 0 18Q0 0 18 0Q36 0 36 24Q36 52 17 52Q3 52 1 39ZM18 23Q22 23 22 17T18 11T14 17T18 23Z",
 ];
 
-export function snowClock(stamp) {
+export function snowClock(stamp: string) {
   const shapes = [0, 1, 3, 4]
     .map(
-      (p, i) => `<path clip-rule="evenodd" transform="translate(${[0, 39, 99, 138][i]} 0)" d="${digits[stamp[p]]}"/>`,
+      (p, i) =>
+        `<path clip-rule="evenodd" transform="translate(${[0, 39, 99, 138][i]} 0)" d="${digits[Number(stamp[p])]}"/>`,
     )
     .join("");
   // Вырезаем окна в тёмной подложке. Контур остаётся внутри цифр,
@@ -51,23 +52,12 @@ export function snowClock(stamp) {
   </svg>`;
 }
 
-const motions = new WeakMap();
-// Двигается один слой за неподвижным трафаретом. В начале минуты старый снег
-// проваливается вниз, затем до следующей границы минуты работает только браузер.
-export function fillClock(host, date, progress, duration, shed) {
+/** Циферблат меняется раз в минуту. Между сменами цифр двигаем только слой снега. */
+export function fillClock(host: Element, date: Date, progress = date.getSeconds() / 60) {
   const stamp = String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
   if (host.firstElementChild?.getAttribute("aria-label") !== stamp) host.innerHTML = snowClock(stamp);
-  const snow = host.querySelector(".drift");
+  const snow = host.querySelector<SVGGElement>(".drift")!;
   const y = 57 - progress * 62;
   snow.setAttribute("transform", "translate(0 " + y + ")");
-  // В живом эфире ничего не анимируем внутри маски и не запрашиваем стили у браузера.
-  motions.get(snow)?.cancel();
-  if (!duration || !snow.animate) return;
-  const pose = (height) => ({ transform: "translateY(" + height + "px)" });
-  const frames = [pose(y), pose(-5)];
-  if (shed) {
-    frames[0].offset = Math.min(0.35, 380 / duration);
-    frames.unshift({ ...pose(-5), easing: "cubic-bezier(.5,0,.8,.42)" });
-  }
-  motions.set(snow, snow.animate(frames, { duration, fill: "forwards" }));
+  return { snow, y };
 }

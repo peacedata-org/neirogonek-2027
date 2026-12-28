@@ -920,7 +920,7 @@ function hush() {
   talking = undefined; // запоздалый playing в enter() не должен вернуть отменённое приветствие
   frozen = false;
   voice.pause();
-  tv.classList.remove("talk", "open");
+  if (tv.classList.contains("talk") || tv.classList.contains("open")) tv.classList.remove("talk", "open");
   aside = false;
   duck(false);
   setStage();
@@ -1003,8 +1003,9 @@ function say(p: View) {
 
 /** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */
 function subtitle(text: string, done: number) {
-  // Соня лежит у самого низа: ей оставляем одну строчку
-  write(child("sub", 0), pieceAt(text, done, stage() === "rest" ? 56 : 78));
+  // Под доской сбора на телефоне помещаются две крупные строки, у Сони оставляем одну.
+  const limit = inPhone && tv.classList.contains("collecting") ? 44 : stage() === "rest" ? 56 : 78;
+  write(child("sub", 0), pieceAt(text, done, limit));
 }
 function follows() {
   if (frozen) lineAt = Date.now();
@@ -1332,7 +1333,8 @@ function show(p: View) {
     if (opening) dropOpener();
     return drawEve(p, old);
   }
-  tv.dataset.eve = "";
+  // За режимом следят титры и шторка. Повторная запись даже пустой строки будит наблюдателей.
+  if (tv.dataset.eve) tv.dataset.eve = "";
   const g = p.mode === "game" ? p.game : null;
   const studio = p.mode === "studio";
   setStage();
@@ -1524,7 +1526,7 @@ function drawGame(g: Game | null) {
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
   drawPicture(g && g.picture, g && g.soon);
-  if (!g) return tv.classList.remove("shown");
+  if (!g) return;
   const end = g.phase === "end";
   const [a, b] = g.score;
   const box = $("game");
@@ -1624,10 +1626,14 @@ function drawStory(p: View) {
   const live = $("live").lastChild!;
   const news = s && s.slide && s.slide.kind === "live" ? s.slide.text || s.slide.title : SONYA;
   if (live.textContent !== news) live.textContent = news;
+  // В игре это уже решил drawGame. В остальных режимах не сбрасываем и не возвращаем класс дважды.
+  const c = s?.slide;
+  if (p.mode !== "game" || !p.game)
+    tv.classList.toggle("shown", !!(c && (c.toon || (c.text && p.say && p.say.endsWith(c.text)))));
   if (!s) return;
   const box = $("story");
-  const c = s.slide;
-  box.className = `${(c && c.kind) || "plain"}${c && c.text ? "" : " bare"}`;
+  const classes = `${(c && c.kind) || "plain"}${c && c.text ? "" : " bare"}`;
+  if (box.className !== classes) box.className = classes;
   const [head, title, text, note, foot] = box.children as unknown as HTMLElement[];
   write(head!.children[0]!, c ? c.tag : s.title);
   write(head!.children[1]!, s.total ? `${s.step + 1} из ${s.total}` : "");
@@ -1636,9 +1642,6 @@ function drawStory(p: View) {
   write(note!, (c && c.note) || "");
   note!.classList.toggle("on", !!c && !!c.note);
   write(foot!, !c ? "" : p.remotes > 0 ? "На телефоне: «Дальше»" : "◀ ▶ листать   ОК: дальше   Назад: меню");
-  // Речь и так на экране, субтитры её не повторяют
-  if (c && c.toon) tv.classList.add("shown");
-  else if (c && c.text && p.say) tv.classList.toggle("shown", p.say.endsWith(c.text));
 }
 
 // Плашка с названием песни
@@ -1914,6 +1917,7 @@ if (inPhone)
       video,
       voice,
       state: () => S,
+      songHeld: () => ident || moment.on,
       run,
       unblock,
       freeze,
@@ -2229,6 +2233,13 @@ onkeydown = (e) => {
   const wasBlocked = unblock();
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
   if (wasBlocked) return;
+  // Нумерация каналов на экране начинается с единицы. Ноль на пульте — десятый.
+  if (S?.mode === "menu" && !S.paused && !moment.on && !eve.scene && !moved && /^\d$/.test(e.key)) {
+    e.preventDefault();
+    const tile = TILES[(Number(e.key) || 10) - 1];
+    if (tile && !e.repeat) act("tile", tileKey(tile));
+    return;
+  }
   const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
   // Дальше не идём: в немецкой и испанской раскладке на месте «]» стоит «+»
   if (jump) return void (loaded > 0 && player.duration && act("seek", player.currentTime + jump));

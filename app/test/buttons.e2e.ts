@@ -1,21 +1,17 @@
 /** Два телефона и телевизор: кнопки игры сами приходят к тому, кто её начал, а занятых не дёргают.
  *  Запуск: bun run test buttons */
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import { DIST, edit, studio } from "./release.ts";
 import { agree } from "./sure.ts";
 import { PORT } from "./port.ts";
 
-const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-buttons";
 mkdirSync(shots, { recursive: true });
-const data = mkdtempSync(`${tmpdir()}/buttons-`);
-for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
-for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
-const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
-const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 100 && !(await fetch(`${base}/robots.txt`).catch(() => null)); i++) await Bun.sleep(100);
+const dir = mkdtempSync(`${tmpdir()}/buttons-`);
+const server = await studio(`${dir}/data`, PORT);
+const { base } = server;
 
 let failed = 0;
 function check(what: string, ok: boolean) {
@@ -45,7 +41,7 @@ try {
   const tv = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   watch(tv);
   await tv.goto(`${base}/tv?new`);
-  await tv.waitForTimeout(1000);
+  await tv.locator("#hello .codes:not(:empty)").waitFor();
   const room = await tv.evaluate(() => localStorage.getItem("room"));
   const host = await phone(`/remote#${room}`);
   await host.locator("#start").click();
@@ -105,24 +101,10 @@ try {
   await add("Кто принёс салат?", "Маша", 2);
   await host.screenshot({ path: `${shots}/own-pass.png` });
   // Пульт со старой меткой обновится, когда следующий гость достанет телефон.
-  await host.route(
-    "**/remote",
-    async (route) => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace(
-        /<meta name="mark" content="\w+">/,
-        '<meta name="mark" content="old">',
-      );
-      await route.fulfill({ response, body });
-    },
-    { times: 1 },
-  );
-  await host.reload();
   await host.locator("#ownTip", { hasText: "2 из 3" }).waitFor();
-  await host.locator("meta[name=mark][content=old]").waitFor({ state: "attached" });
+  await server.deploy(edit(DIST, `${dir}/next`, "p", "next"));
   await host.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await host.locator("meta[name=mark]:not([content=old])").waitFor({ state: "attached" });
-  await host.locator("#ownTip", { hasText: "2 из 3" }).waitFor();
+  await host.locator("html[data-release=next] #ownTip", { hasText: "2 из 3" }).waitFor({ timeout: 12_000 });
   check("после обновления общий телефон не показывает чужие вопросы", await host.locator("#ownManage").isHidden());
   await tv.keyboard.press("Enter");
   check(
@@ -204,18 +186,40 @@ try {
   await solo.setViewportSize({ width: 390, height: 844 });
   await field.waitFor();
   check("поворот телефона не сбросил вопрос", (await field.inputValue()) === "Чья очередь?");
-  await solo.setViewportSize({ width: 844, height: 390 });
   const addMore = solo.locator("#own button");
-  for (const [q, a] of [
-    ["Чья очередь?", "Моя"],
-    ["Кто ведущий?", "Аркадий"],
-    ["Что на столе?", "Салат"],
-  ] as const) {
+  async function submit(q: string, a: string, n: number) {
     await field.fill(q);
     await solo.locator("#own input").last().fill(a);
     await addMore.click();
-    await solo.locator("#ownNote", { hasText: "Вопрос принят" }).waitFor();
+    await solo.locator("#ownNote", { hasText: `Вопрос принят под № ${n}.` }).waitFor();
   }
+  await solo.setViewportSize({ width: 320, height: 568 });
+  await submit("Чья очередь?", "Моя", 1);
+  const caption = frame.locator("#cap.on", { hasText: "Первый вопрос" });
+  await caption.waitFor();
+  check(
+    "на узком телефоне реплика читается и не перекрывает карточку",
+    await caption.evaluate((el) => {
+      const box = el.querySelector("span")!.getBoundingClientRect();
+      const board = document.getElementById("board")!.getBoundingClientRect();
+      return parseFloat(getComputedStyle(el).fontSize) >= 14.5 && box.top >= board.bottom && box.bottom <= innerHeight;
+    }),
+  );
+  check(
+    "после отправки подтверждение и кнопки видны над вкладками",
+    await solo.evaluate(() => {
+      const top = document.getElementById("air")!.getBoundingClientRect().bottom;
+      const bottom = document.querySelector(".dock")!.getBoundingClientRect().top;
+      return ["#own button", "#ownNote", "#ownGo"].every((sel) => {
+        const b = document.querySelector(sel)!.getBoundingClientRect();
+        return b.height > 0 && b.top >= top && b.bottom <= bottom;
+      });
+    }),
+  );
+  await solo.screenshot({ path: `${shots}/own-narrow.png` });
+  await solo.setViewportSize({ width: 780, height: 360 });
+  await submit("Кто ведущий?", "Аркадий", 2);
+  await submit("Что на столе?", "Салат", 3);
   check(
     "лёжа после третьего вопроса можно начать игру или добавить ещё один",
     (await solo.locator("#ownGo").isEnabled()) &&
@@ -223,6 +227,16 @@ try {
       (await addMore.evaluate((b) => getComputedStyle(b).color !== getComputedStyle(b).backgroundColor)),
   );
   await solo.locator("#own button:not(.down):not(.fade)").waitFor();
+  check(
+    "обе кнопки целиком видны без прокрутки после подтверждения",
+    await solo.locator("#guests").evaluate((panel) => {
+      const { top, bottom } = panel.getBoundingClientRect();
+      return ["#own button", "#ownGo"].every((sel) => {
+        const b = panel.querySelector(sel)!.getBoundingClientRect();
+        return b.top >= Math.max(0, top) && b.bottom <= Math.min(innerHeight, bottom) && b.height >= 44;
+      });
+    }),
+  );
   await solo.screenshot({ path: `${shots}/own-wide-ready.png` });
   await solo.locator("#ownGo").click();
   await frame.locator("#game.rules").waitFor();
@@ -231,7 +245,7 @@ try {
   check(e instanceof Error ? e.message : String(e), false);
 } finally {
   await browser.close();
-  server.kill();
-  rmSync(data, { recursive: true });
+  await server.stop();
+  rmSync(dir, { recursive: true });
 }
 process.exit(failed ? 1 : 0);

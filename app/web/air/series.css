@@ -1,7 +1,7 @@
 /* Отдельный рисунок и знак рубрики внутри доски. Тексты остаются редактируемыми. */
 @font-face {
   font-family: Caveat;
-  src: url("/web/hello/caveat-700-cyrillic.woff2") format("woff2");
+  src: url("../hello/caveat-700-cyrillic.woff2") format("woff2");
   font-weight: 700;
 }
 .show-name,
@@ -358,82 +358,6 @@
   text-transform: none;
 }
 
-/* Телефон: над пультом помещаются знак рубрики и тема. */
-#tv #wall[data-series] > b {
-  position: absolute;
-  text-align: left;
-  top: 12rem;
-  left: 4rem;
-  margin: 0;
-  width: 38rem;
-  color: inherit;
-  font: 850 4.1rem/1.1 var(--type);
-}
-#tv #wall[data-series] > div {
-  display: block;
-  margin: 0;
-}
-#tv #wall[data-series] svg {
-  width: 100%;
-  height: auto;
-}
-#tv #wall[data-series="sitcom"] .show-name {
-  top: 6rem;
-  left: 3rem;
-  transform: rotate(-5deg);
-}
-#tv #wall[data-series="sitcom"] .show-name i {
-  font-size: 4.5rem;
-}
-#tv #wall[data-series="sitcom"] .show-art {
-  top: 5rem;
-  right: 2rem;
-  width: 34rem;
-}
-#tv #wall[data-series="sitcom"] > b {
-  top: 24rem;
-  width: 63rem;
-  text-align: center;
-  font-size: 3.98rem;
-}
-#tv #wall[data-series="staff"] .show-name {
-  top: 4.2rem;
-  left: 4rem;
-  padding: 1rem;
-  background: #00384a;
-  width: 27rem;
-}
-#tv #wall[data-series="staff"] .show-name b {
-  top: 23%;
-}
-#tv #wall[data-series="staff"] .show-art {
-  top: 5.7rem;
-  width: 25rem;
-  right: 3.3rem;
-}
-#tv #wall[data-series="customs"] > b {
-  width: 63rem;
-  text-align: center;
-  top: 4rem;
-  color: #ffe436;
-}
-#tv #wall[data-series="customs"] .show-name {
-  top: 15rem;
-  left: 5rem;
-}
-#tv #wall[data-series="customs"] .show-name i {
-  font-size: 3.1rem;
-}
-#tv #wall[data-series="customs"] .show-art {
-  top: 13rem;
-  right: 4rem;
-  width: 32rem;
-}
-[data-shot="R5"] #tv #wall[data-series="customs"] > b {
-  font-size: 7rem;
-  transform: skewX(-11deg);
-}
-
 /* Домашняя видеокамера. В уроке та же заставка попадает в телевизор за ведущим. */
 .tape-title {
   color: #fff9e9;
@@ -483,49 +407,6 @@
   z-index: 5;
   left: 5rem;
   top: 26rem;
-}
-#rest .finder {
-  left: 2rem;
-  right: 2rem;
-  top: 8.6rem;
-  bottom: 3rem;
-  color: white;
-  font: 700 1.7rem/1 monospace;
-  background:
-    linear-gradient(white, white) top left / 3.5rem 0.3rem,
-    linear-gradient(white, white) top left / 0.3rem 3.5rem,
-    linear-gradient(white, white) top right / 3.5rem 0.3rem,
-    linear-gradient(white, white) top right / 0.3rem 3.5rem,
-    linear-gradient(white, white) bottom left / 3.5rem 0.3rem,
-    linear-gradient(white, white) bottom left / 0.3rem 3.5rem,
-    linear-gradient(white, white) bottom right / 3.5rem 0.3rem,
-    linear-gradient(white, white) bottom right / 0.3rem 3.5rem;
-  background-repeat: no-repeat;
-}
-.finder b,
-.finder i {
-  position: absolute;
-  background: var(--ink);
-  padding: 0.38rem 0.7rem;
-  font-style: normal;
-}
-.finder b {
-  right: 1.55rem;
-  top: 1.45rem;
-}
-.finder i {
-  left: 1.4rem;
-  bottom: 1.4rem;
-}
-.finder b:before {
-  content: "";
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  background: #ff3357;
-  border-radius: 50%;
-  vertical-align: bottom;
-  margin-right: 0.5em;
 }
 [data-shot="R6"] #set {
   background: repeating-linear-gradient(120deg, #5b35ca 0 1.2rem, #653aea 1.2rem 2.4rem);

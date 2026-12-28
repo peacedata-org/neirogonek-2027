@@ -1,0 +1,133 @@
+/* A5. «Хром». Блики в визоре уже в WebP, двигаем только целые слои. */
+@font-face {
+  font-family: Caveat;
+  src: url("/web/hello/caveat-700-cyrillic.woff2") format("woff2");
+  font-weight: 700;
+}
+#ident.on.orbit {
+  display: block;
+  animation: none;
+  background: var(--ink);
+  perspective: none;
+  text-align: left;
+}
+#ident.orbit::after {
+  display: none;
+}
+#ident.orbit .orbit-art,
+#ident.orbit .orbit-stars,
+#ident.orbit div svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+#ident.orbit > * {
+  position: absolute;
+  animation: none;
+}
+#ident.orbit > svg {
+  left: 41.8rem;
+  top: 17.3rem;
+  z-index: 2;
+  width: 10.4rem;
+}
+#ident.orbit b,
+#ident.orbit span {
+  color: var(--paper);
+  margin: 0;
+  z-index: 2;
+}
+#ident.orbit b {
+  font: 685 12.9rem/0.856 var(--type);
+  letter-spacing: -0.043em;
+  top: 5rem;
+  left: 4.7rem;
+  width: 59rem;
+  overflow-wrap: normal;
+}
+#ident.orbit span {
+  font:
+    700 6.6rem/1 Caveat,
+    cursive;
+  letter-spacing: -0.039em;
+  color: var(--lime);
+  top: 27.56rem;
+  left: 5.5rem;
+  transform: rotate(-6deg);
+}
+#ident.orbit span::after {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  bottom: -2.35rem;
+  width: 26rem;
+  height: 1.9rem;
+  background: var(--pink);
+  clip-path: polygon(0 65%, 55% 0, 100% 32%, 44% 69%, 75% 97%);
+}
+#ident .cosmonaut {
+  bottom: -5rem;
+  right: -4.3rem;
+  width: 65rem;
+  height: 56.86rem;
+}
+.cosmonaut img {
+  width: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .running #ident.orbit .orbit-ring {
+    transform-origin: left center;
+    animation: orbit-band 0.62s cubic-bezier(0.39, 0.01, 0.16, 1) backwards;
+  }
+  .running #ident .cosmonaut img {
+    animation: orbit-entry 0.85s cubic-bezier(0.17, 0.8, 0.2, 1) backwards;
+  }
+  .running #ident.orbit b {
+    animation: orbit-title 0.44s 0.1s cubic-bezier(0.16, 0.85, 0.24, 1) backwards;
+  }
+  .running #ident.orbit > svg {
+    animation: orbit-pop 0.46s 0.32s cubic-bezier(0.2, 0.8, 0.2, 1.35) backwards;
+  }
+  .running #ident.orbit span {
+    animation: orbit-sign 0.34s 0.54s ease-out backwards;
+  }
+  .running #ident.orbit .orbit-stars {
+    animation: orbit-pop 0.41s 0.7s ease-out backwards;
+  }
+}
+@keyframes orbit-band {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes orbit-entry {
+  from {
+    transform: translate(65%, 38%) rotate(16deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes orbit-title {
+  from {
+    transform: translateX(-22%);
+    opacity: 0;
+  }
+}
+@keyframes orbit-pop {
+  from {
+    transform: scale(0.7) rotate(-17deg);
+    opacity: 0;
+  }
+}
+@keyframes orbit-sign {
+  from {
+    transform: translate(-3rem, 1rem) rotate(-11deg);
+    opacity: 0;
+  }
+}

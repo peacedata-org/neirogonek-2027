@@ -1,4 +1,5 @@
 import "./old.ts";
+import "./air/chrome-overlay.css";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
 import { sure } from "./sure.ts";
 import { PLACE } from "../day.ts";
@@ -609,9 +610,12 @@ function drawOwn(own: Own[]) {
         question.blur();
         answer.blur();
       }
-      const received =
-        `Вопрос принят под № ${added + 1}.` + (full ? "" : " Добавьте ещё один или передайте телефон дальше.");
-      ownNote(accepted ? received : "Все места уже заняты.");
+      ownNote(accepted ? `Вопрос принят под № ${added + 1}.` : "Все места уже заняты.");
+      if (accepted && !full) {
+        const hint = document.createElement("span");
+        hint.textContent = " Добавьте ещё один или передайте телефон дальше.";
+        $("ownNote").append(hint);
+      }
     }
   }
   question.readOnly = answer.readOnly = !!sending;

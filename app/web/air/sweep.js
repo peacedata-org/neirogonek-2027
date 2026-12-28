@@ -11,7 +11,8 @@ export function cutDirection(from, to) {
 }
 
 export function prepareSheet(sheet) {
-  sheet.style.cssText = "position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;will-change:transform";
+  sheet.style.cssText =
+    "position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;will-change:transform";
   sheet.setAttribute("aria-hidden", "true");
 }
 

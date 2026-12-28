@@ -52,7 +52,7 @@ function artwork(parent, style, name, html, layers) {
   return el;
 }
 
-function tape(doc, id, layers) {
+function tape(doc, id, layers, preview) {
   const live = id === "R3";
   const parent = doc.getElementById(live ? "tv" : "set");
   artwork(
@@ -66,18 +66,18 @@ function tape(doc, id, layers) {
     layers.push(["Студийный телевизор", parent]);
     return;
   }
-  artwork(doc.getElementById("rest"), "finder", "Рамка камеры", "<b>REC</b><i>31.12.26</i>", layers);
+  if (preview) artwork(doc.getElementById("rest"), "finder", "Рамка камеры", "<b>REC</b><i>31.12.26</i>", layers);
 }
 
-export function series(doc, id, layers) {
-  if (id === "R3" || id === "R6") return tape(doc, id, layers);
+export function series(doc, id, layers, preview = true) {
+  if (id === "R3" || id === "R6") return tape(doc, id, layers, preview);
   const [theme, name, svg] = shows[id];
   const story = doc.getElementById("story");
-  const wall = doc.getElementById("wall");
+  const wall = preview ? doc.getElementById("wall") : null;
   const board = wall?.offsetWidth ? wall : story;
   // На узком экране подробности уже под видео, оформляем только монитор студии.
   board.dataset.series = theme;
-  if (id === "R5" || id === "R9") {
+  if (preview && (id === "R5" || id === "R9")) {
     const nomination = story.querySelector(id === "R5" ? "header b" : "h1");
     nomination.textContent = "«Высокопревосходительство новогоднего стола»";
     if (id === "R9" && board === wall) wall.querySelector("b").textContent = nomination.textContent;

@@ -60,7 +60,9 @@
   color: var(--ink);
   background: var(--pink);
   font: 400 1.4rem/1.82rem var(--display);
-  box-shadow: 0 0 0 0.14rem var(--ink), 0.22rem 0.27rem var(--ink);
+  box-shadow:
+    0 0 0 0.14rem var(--ink),
+    0.22rem 0.27rem var(--ink);
   transform: rotate(5deg);
 }
 #tiles .tile:nth-child(even) i {

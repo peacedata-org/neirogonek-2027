@@ -80,6 +80,8 @@ async function frame(remote: boolean, solo: boolean) {
     '<link rel="stylesheet" href="/questions.css">';
   let html = (await raw(remote ? "p.html" : "index.html"))
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(' class="running" data-skin="chrome"', "")
+    .replace('<div id="cl" class="dial"></div>', '<canvas id="cl"></canvas>')
     .replaceAll('href="./', 'href="/web/')
     .replaceAll('src="./', 'src="/web/')
     .replaceAll('srcset="./', 'srcset="/web/')
@@ -156,6 +158,14 @@ function listen(hostname: string) {
         const path = join(dir, p);
         return p.endsWith(".js") ? script(path, await Bun.file(path).text()) : asset(path);
       }
+      // Общая графика эфира: исходники те же, что собирает Vite для телевизора.
+      const shared = /^\/([a-z-]+)\.js$/.exec(p);
+      if (shared) {
+        const name = shared[1]!;
+        const file = name === "snow-clock" || name === "palette" ? name + ".ts" : p.slice(1);
+        const path = join(web, "air", file);
+        if (existsSync(path)) return script(path, await Bun.file(path).text());
+      }
       if (p === "/menu.js") return text(menu);
       if (editor && /^\/answers\/(G8|G10)\.mp4$/.test(p)) return answerVideo(join(cache, p), req.headers.get("range"));
       if (editor && /^\/special\/(theme|finale)\.mp3$/.test(p)) return asset(join(web, "parts/moment", p.slice(9)));
@@ -185,6 +195,7 @@ function listen(hostname: string) {
         qr.make();
         return text(qr.createSvgTag({ scalable: true }), "image/svg+xml");
       }
+      if (p === "/dishes.js") return script(join(web, "dishes.ts"), await raw("dishes.ts"));
       if (p === "/clock.js") return script(p, await clockJs());
       if (p === "/scenes.json") return text(await scenes(), "application/json");
       if (p === "/frame/tv" || p === "/frame/remote")

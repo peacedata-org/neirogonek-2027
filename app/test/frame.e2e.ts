@@ -20,7 +20,66 @@ async function image() {
     const pic = document.querySelector<HTMLImageElement>("#pic")!;
     return pic.complete && pic.naturalWidth > 0;
   });
-  return (await tv.getAttribute("#pic", "src"))!;
+  return tv.evaluate(async () => {
+    await document.fonts.ready;
+    const node = (s: string) => document.querySelector<HTMLElement>(s)!;
+    const box = (s: string) => node(s).getBoundingClientRect();
+    const board = box("#tv.cinema #game");
+    const src = node("#pic").getAttribute("src")!;
+    if (board.width < innerWidth * 0.6 || board.height < innerHeight * 0.88 || board.right > innerWidth * 0.66)
+      throw Error(`${src}: доска должна занимать левую часть студии и оставлять место ведущему`);
+    // getBoundingClientRect учитывает масштаб, но включает и срезанные поля исходного кадра.
+    const pic = box("#pic");
+    const clip = getComputedStyle(node("#pic")).clipPath;
+    const inset = /^inset\(([\d.]+)%(?: ([\d.]+)%)?\)$/.exec(clip);
+    if (!inset) throw Error(`${src}: нет полей кадра (${clip})`);
+    const x = (Number(inset[2] ?? inset[1]) * pic.width) / 100;
+    const y = (Number(inset[1]) * pic.height) / 100;
+    const visible = new DOMRect(pic.left + x, pic.top + y, pic.width - 2 * x, pic.height - 2 * y);
+    // От портретной «Моны Лизы» до широкого кино: заполняем доску по высоте или по ширине.
+    if (
+      visible.width < board.width * 0.29 ||
+      visible.height < board.height * 0.4 ||
+      (visible.width < board.width * 0.92 && visible.height < board.height * 0.54)
+    )
+      throw Error(`${src}: кадр слишком мал ${visible.width} × ${visible.height}`);
+    const fits = (b: DOMRect) =>
+      b.width > 0 &&
+      b.height > 0 &&
+      b.left >= board.left - 1 &&
+      b.right <= board.right + 1 &&
+      b.top >= board.top - 1 &&
+      b.bottom <= board.bottom + 1;
+    const header = box("#game header"),
+      foot = box("#game footer");
+    if (![header, visible, foot].every(fits) || visible.top < header.bottom - 1)
+      throw Error(`${src}: шапка, кадр или подсказка за пределами доски либо пересекаются`);
+    const asking = node("#game").classList.contains("ask");
+    const rows = asking ? ["#ask b", "#ask span"] : ["#ans", "#note"];
+    let top = visible.bottom;
+    for (const selector of rows) {
+      let left = board.left;
+      let bottom = top;
+      const cells = document.querySelectorAll<HTMLElement>(selector);
+      if (!cells.length) throw Error(`${src}: пропущена строка ${selector}`);
+      for (const el of cells) {
+        const b = el.getBoundingClientRect();
+        if (
+          !fits(b) ||
+          b.top < top - 1 ||
+          b.left < left - 1 ||
+          b.bottom > foot.top + 1 ||
+          el.scrollWidth > el.clientWidth + 1 ||
+          el.scrollHeight > el.clientHeight + 1
+        )
+          throw Error(`${src}: ${selector} не помещается между кадром и подсказкой: ${el.textContent}`);
+        left = b.right;
+        bottom = Math.max(bottom, b.bottom);
+      }
+      top = bottom;
+    }
+    return { src, clip, width: visible.width, height: visible.height };
+  });
 }
 
 async function resume() {
@@ -80,25 +139,17 @@ async function play(previous?: string) {
     if (first) await phone.locator("#open", { hasText: "Мы готовы" }).click();
     else await enter();
     await tv.locator("#game.ask").waitFor();
-    const frame = await image();
+    const picture = await image();
+    const frame = picture.src;
     assert.match(frame, /^\/art\/frame\d+\.webp$/);
     assert.ok(!seen.has(frame), "Повтор кадра: " + frame);
     seen.add(frame);
     assert.equal(await tv.innerText("#ans"), "");
-    const options = await tv.locator("#ask span").allInnerTexts();
+    // Номер в отдельном <i>: innerText добавляет между ним и текстом перевод строки.
+    const options = await tv.locator("#ask span").allTextContents();
     assert.equal(options.length, 3);
-    const fits = await tv.evaluate(() => {
-      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const pic = box("#pic"),
-        ask = box("#ask");
-      return (
-        pic.width >= innerWidth * 0.65 &&
-        ask.left > pic.right &&
-        ask.top >= box("#game header").bottom &&
-        ask.bottom <= box("#game footer").top + 1
-      );
-    });
-    assert.ok(fits, "Вопрос не поместился рядом с кадром: " + frame);
+    assert.ok(await tv.locator("#ask b").isVisible());
+    assert.deepEqual(await tv.locator("#ask span i").allInnerTexts(), ["1.", "2.", "3."]);
     if (!previous && i === 1) await resume();
     if (first) {
       const source = await tv.innerText("#game header b");
@@ -108,7 +159,7 @@ async function play(previous?: string) {
       await phone.locator("#open", { hasText: "Показать ответ" }).click({ delay: 650 });
     } else await enter();
     await tv.locator("#game.answer").waitFor();
-    assert.equal(await image(), frame.replace("/frame", "/scene"));
+    assert.deepEqual(await image(), { ...picture, src: frame.replace("/frame", "/scene") });
     assert.ok(options.includes(await tv.innerText("#ans")));
     if (first) {
       await tv.screenshot({ path: shots + "/frame-answer.jpg" });

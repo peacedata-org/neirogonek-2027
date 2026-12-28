@@ -265,6 +265,12 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   const field = (e: Event) => (e.target as Element).matches("input:not([type=range]),textarea,select");
   addEventListener("focusin", (e) => document.body.classList.toggle("typing", field(e)));
   addEventListener("focusout", () => document.body.classList.remove("typing"));
+  // Иначе при потере фокуса нижнее меню успевает выехать под палец до click.
+  // После подтверждения отправки drawOwn сам отпустит поле и вернёт меню.
+  const own = $("own");
+  own.querySelector("button")!.addEventListener("mousedown", (e) => {
+    if (own.contains(document.activeElement)) e.preventDefault();
+  });
 
   // Экран не гаснет, пока идёт эфир
   let lock: WakeLockSentinel | null = null;

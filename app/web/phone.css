@@ -338,6 +338,23 @@ html.pinned {
   margin-bottom: calc(-1 * (var(--air) + var(--top)));
   transform: translateY(-100%);
 }
+/* На невысоком экране заголовок и просьба передать телефон уже есть в кадре.
+   Оставляем место над вкладками для подтверждения и обеих кнопок. */
+@media (max-height: 680px) {
+  .solo.questions #ownCard h2,
+  .solo.questions #ownHelp,
+  .solo.questions #ownNote span {
+    display: none;
+  }
+  .solo.questions #ownNote {
+    margin-bottom: 0;
+  }
+  .solo.questions #guests input,
+  .solo.questions #guests button {
+    min-height: 46px;
+    font-size: 16px;
+  }
+}
 /* Лёжа: эфир на весь экран, кнопки по касанию */
 @media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
   body.solo {
@@ -433,14 +450,8 @@ html.pinned {
     background: var(--bg);
     margin: 0;
   }
-  .solo.questions #ownCard h2,
-  .solo.questions #ownCard h2 + p {
+  .solo.questions #ownTip {
     display: none;
-  }
-  .solo.questions #guests input,
-  .solo.questions #guests button {
-    min-height: 46px;
-    font-size: 16px;
   }
   .solo #play {
     margin: 0;

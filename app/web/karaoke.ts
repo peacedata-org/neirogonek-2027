@@ -10,8 +10,9 @@ const PAUSE = 5;
 const NOTHING: Shown = { cur: -1, next: -1, soon: false, count: 0 };
 
 /** Какие строки показывать в момент t. soon: строка ещё не началась, готовимся петь. */
-export function pick(lines: Line[], t: number): Shown {
-  let i = -1;
+export function pick(lines: Line[], t: number, from = -1): Shown {
+  // Между тиками обычно остаёмся на той же строке. После перемотки назад ищем с начала.
+  let i = from >= 0 && lines[from]!.start <= t ? from : -1;
   while (i + 1 < lines.length && lines[i + 1]!.start <= t) i++;
   const now = lines[i];
   const next = lines[i + 1];
@@ -62,8 +63,10 @@ function drawCount(n: number) {
 }
 
 export function drawKaraoke(t: number | null) {
-  const p = t === null ? NOTHING : pick(lines, t);
   const prev = shown;
+  // Пока идёт отсчёт, cur указывает на будущую строку.
+  const from = prev ? prev.cur - (prev.soon ? 1 : 0) : -1;
+  const p = t === null ? NOTHING : pick(lines, t, from);
   shown = p;
   if (p.count !== prev?.count) drawCount(p.count);
   if (prev && p.cur === prev.cur && p.next === prev.next && p.soon === prev.soon) return;

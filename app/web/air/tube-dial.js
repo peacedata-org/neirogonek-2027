@@ -17,11 +17,14 @@ const strokes = [
   [5.5, "#ff6017", 1],
   [2.7, "#ffedb9", 1],
 ];
-const bulbs = wires.map((d, k) =>
-  `<g id="filament-${k}">${strokes.map(([s, color, a]) =>
-    `<path d="${d}" stroke="${color}" stroke-width="${s}" opacity="${a}"/>`
-  ).join("")}</g>`
-).join("");
+const bulbs = wires
+  .map(
+    (d, k) =>
+      `<g id="filament-${k}">${strokes
+        .map(([s, color, a]) => `<path d="${d}" stroke="${color}" stroke-width="${s}" opacity="${a}"/>`)
+        .join("")}</g>`,
+  )
+  .join("");
 const plate = `
 <defs>
   <radialGradient id="tube-glow">
@@ -60,28 +63,31 @@ export function tubeDial(parent) {
     if (shape !== layout) {
       shape = layout;
       const label = (x, y, size, text) => `<text x="${x}" y="${y}" font-size="${size}">${text}</text>`;
-      const row = (n, x, y, s) => Array.from({ length: n }, (_, i) =>
-        `<g transform="translate(${x + (i - (n - 1) / 2) * s * 59} ${y}) scale(${s})">
+      const row = (n, x, y, s) =>
+        Array.from(
+          { length: n },
+          (_, i) =>
+            `<g transform="translate(${x + (i - (n - 1) / 2) * s * 59} ${y}) scale(${s})">
           <use href="#tube-globe"/><use class="wire" fill="none"/>
-        </g>`
-      ).join("");
+        </g>`,
+        ).join("");
       const top = value.split(" ");
       let html = label(0, -89, 19, title);
       if (value.includes(":")) {
         const [left, right] = value.split(":");
-        html += row(left.length, -10 - 26 * left.length, -24, .87) + row(right.length, 62, -24, .87);
+        html += row(left.length, -10 - 26 * left.length, -24, 0.87) + row(right.length, 62, -24, 0.87);
         html += '<g fill="#ff9b50"><circle cy="-34" r="4"/><circle cy="-12" r="4"/></g>';
       } else {
-        const scale = top[1] ? .98 : .9;
+        const scale = top[1] ? 0.98 : 0.9;
         html += row(top[0].length, top[1] ? -22 : 0, -25, scale);
         if (top[1]) html += label(top[0].length * scale * 29.5 + 2, 5, 23, top[1]);
       }
       const parts = detail.split(" ");
       if (parts.length === 4) {
-        html += row(parts[0].length, -45, 61, .68) + row(parts[2].length, 45, 61, .68);
+        html += row(parts[0].length, -45, 61, 0.68) + row(parts[2].length, 45, 61, 0.68);
         html += label(-45, 110, 17, "Ч") + label(45, 110, 17, "МИН");
       } else if (parts.length === 2) {
-        html += row(parts[0].length, -24, 69, .77) + label(parts[0].length * 23 + 4, 87, 22, "мин");
+        html += row(parts[0].length, -24, 69, 0.77) + label(parts[0].length * 23 + 4, 87, 22, "мин");
       } else html += label(0, 79, 32, detail);
       panel.innerHTML = html;
       filaments = panel.querySelectorAll(".wire");
