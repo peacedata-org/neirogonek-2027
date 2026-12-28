@@ -23,6 +23,8 @@
 		Access-Control-Expose-Headers Content-Length
 		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options nosniff
+		# HTTP/3 не предлагаем, почему, сказано там же
+		Alt-Svc clear
 		-Server
 	}
 	# Старый Chrome спрашивает разрешение на Range отдельным запросом
@@ -71,6 +73,7 @@
 		respond 404
 	}
 	handle_errors {
+		header Alt-Svc clear
 		header Cache-Control no-store
 		respond {err.status_code}
 	}

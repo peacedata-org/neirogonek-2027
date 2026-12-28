@@ -16,6 +16,7 @@ function check(what: string, ok: boolean, more: unknown = "") {
 }
 
 for (const f of ["caddy", "data", "clips"]) mkdirSync(`${dir}/${f}`);
+writeFileSync(`${dir}/clips/AAAAAAAAAAA.mp4`, "клип");
 const ours = readFileSync(`${deploy}/caddy/Caddyfile`, "utf8")
   .replace(/^neirogonek\S+ \{/m, `http://:${site} {`)
   .replaceAll("127.0.0.1:2028", `127.0.0.1:${inner}`);
@@ -84,12 +85,25 @@ for (const [path, list] of Object.entries(seen)) {
   else check(`${path.replace(asset, "/assets")}: перезапуск никто не заметил: ${said}`, !bad.length && longest > 1000);
 }
 
+/** Просит ли ответ забыть про HTTP/3, см. deploy/caddy/Caddyfile */
+const forgets = (r: Response) => r.headers.get("alt-svc") === "clear";
+const kinds = ["/m", asset, "/clip/AAAAAAAAAAA", "/clip/AAAAAAAAAAA?v=old", "/clip/BBBBBBBBBBB"];
+const answers = await Promise.all(kinds.map((path) => fetch(base + path)));
+check(
+  "HTTP/3 не предлагаем ни на странице, ни на клипе",
+  answers.map((r) => r.status).join() === "200,200,200,200,404" && answers.every(forgets),
+  answers.map((r) => [r.status, r.headers.get("alt-svc")]),
+);
+
 server.kill();
 await server.exited;
 const down = await fetch(`${base}/tv`);
 check(
   "приложение не вернулось: страница говорит об этом и открывается снова сама",
-  down.status === 502 && down.headers.get("refresh") === "5" && (await down.text()).includes("Сейчас вернётся"),
+  down.status === 502 &&
+    down.headers.get("refresh") === "5" &&
+    forgets(down) &&
+    (await down.text()).includes("Сейчас вернётся"),
 );
 rmSync(dir, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
