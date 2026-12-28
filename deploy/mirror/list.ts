@@ -1,11 +1,11 @@
 /** Правит список зеркал: прежний приходит на вход, новый уходит на выход. Читает его app/server/mirrors.ts, там же и проверка.
- *  add HOST SSH MBIT on|off, turn ИМЯ on|off, drop ИМЯ, from ЧИСЛО, rows: строками для mirror.sh, seen: что видит само приложение */
+ *  one SSH: запись одной машины, add HOST SSH MBIT on|off ПРЕЖНЯЯ_ЗАПИСЬ, turn ИМЯ on|off, drop ИМЯ, from ЧИСЛО, rows: строками для mirror.sh, seen: что видит само приложение */
 import { readFileSync } from "node:fs";
 import type { AdminData } from "../../app/shared.ts";
 import { type Machine, readPlan } from "../../app/server/mirrors.ts";
 
-/** ssh: куда входить, приложению это не нужно */
-type Entry = Machine & { ssh: string };
+/** ssh: куда входить, turned: когда включили или выключили руками. Приложению это не нужно */
+type Entry = Machine & { ssh: string; turned?: number };
 const [what, ...args] = process.argv.slice(2) as [string, ...string[]];
 const fail = (why: string): never => {
   console.error(why);
@@ -38,16 +38,24 @@ if (what === "rows") {
   for (const m of list) console.log([m.name, m.host, m.ssh, m.mbit, m.on ? "on" : "off"].join(" "));
   process.exit();
 }
+const one = (ssh: string) => list.find((m) => m.ssh === ssh);
+if (what === "one") {
+  console.log(JSON.stringify(one(args[0]!)) ?? "");
+  process.exit();
+}
 if (what === "add") {
-  const [host, ssh, mbit, on] = args as [string, string, string, string];
-  const same = list.find((m) => m.ssh === ssh);
+  const [host, ssh, mbit, wish, was] = args as [string, string, string, string, string];
+  const same = one(ssh);
+  // Пока зеркало ставили, его трогали руками: слово за хозяином
+  const on = same && JSON.stringify(same) !== was ? same.on : wish === "on";
   let n = 1;
   while (list.some((m) => m.name === `m${n}`)) n++;
-  const fresh = { name: same?.name ?? `m${n}`, host, ssh, mbit: Number(mbit), on: on === "on" };
-  list = same ? list.map((m) => (m === same ? fresh : m)) : [...list, fresh];
+  const fresh = { name: same?.name ?? `m${n}`, host, ssh, mbit: Number(mbit), on };
+  if (same || !was) list = same ? list.map((m) => (m === same ? fresh : m)) : [...list, fresh];
 } else if (what === "turn") {
   const it = known(args[1] ? args[0] : undefined);
   it.on = args.at(-1) === "on";
+  it.turned = Date.now();
 } else if (what === "drop") {
   const it = known(args[0]);
   list = list.filter((m) => m !== it);

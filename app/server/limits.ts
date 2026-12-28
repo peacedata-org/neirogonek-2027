@@ -67,9 +67,10 @@ export const STUDIO = {
   /** Столько ещё не начатых вечеров разом держит один адрес. Начатые не считаем: за адресом бывает целый район */
   unlit: 20,
 };
-/** Сколько мест сейчас. extra: сколько вечеров взяли на себя зеркала (mirrors.ts) */
-export const places = (extra: number) =>
-  Math.max(STUDIO.evenings, Math.min(STUDIO.top, STUDIO.evenings + Math.max(0, extra)));
+/** Сколько мест сейчас. share: какая доля клипов осталась главному серверу (mirrors.ts), без зеркал это 1.
+ *  Вечеров столько, чтобы отдавал он не больше, чем при STUDIO.evenings без зеркал */
+export const places = (share: number) =>
+  Math.max(STUDIO.evenings, Math.min(STUDIO.top, Math.floor(STUDIO.evenings / share)));
 /** Вечер у дверей: чей, когда открыт и включили ли эфир */
 export type Door = { who: string; at: number; on: boolean };
 /** Держит ли вечер место: начатый всегда, не начатый первые десять минут */

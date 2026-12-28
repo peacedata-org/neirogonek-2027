@@ -28,7 +28,13 @@ say() { echo "$(date +%T) $*"; }
 die() { echo "$*" >&2; exit 1; }
 [ -d "$clips" ] || die "Клипов здесь нет ($clips): запускайте из основной папки проекта"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+sending=''
+tidy() {
+  # Прервали посреди перевозки: её тоже, доедут только начатые песни
+  [ -z "$sending" ] || { pkill -P "$sending" || true; kill "$sending" 2>/dev/null || true; }
+  rm -rf "$tmp"
+}
+trap tidy EXIT
 
 # ——— Список лежит на главном сервере, и только там ———
 main() { ssh ${MIRROR_SSH:-} -o ConnectTimeout=10 -o ServerAliveInterval=10 "$server" "$@"; }
@@ -190,6 +196,10 @@ add() {
   [[ -z $own || $own =~ ^($word\.)+$word$ ]] || die "Своё имя это латинские буквы, цифры, дефисы и точки, а не «$own»"
   lock
   deps
+  # Каким зеркало было до нас: выключат или уберут его, пока ставим, значит так и надо
+  local was name state
+  fetch
+  was=$(bun deploy/mirror/list.ts one "$ssh" <"$tmp/list")
   aim "$ssh"
   say "1. Вхожу на машину и считаю, какие песни везти первыми"
   order 9>&- &
@@ -220,11 +230,9 @@ add() {
   : >"$tmp/done"
   send &
   sending=$!
-  # Прервали нас: перевозку тоже, доедут только начатые песни
-  trap 'pkill -P $sending; kill $sending 2>/dev/null; rm -rf "$tmp"' EXIT
 
   say "4. Жду сертификат"
-  local host='' try name till=$((SECONDS + 180))
+  local host='' try till=$((SECONDS + 180))
   while [ -z "$host" ] && [ $SECONDS -lt $till ]; do
     # Своё имя лучше всех, за ним голый адрес: ему не нужен DNS. Имена sslip.io и nip.io ждём, только если на адрес не дают.
     # Спрашивает главный сервер: у здешнего провайдера машина может быть закрыта, и сертификат тут ни при чём
@@ -266,9 +274,12 @@ add() {
     on=off
   fi
 
-  edit add "$host" "$ssh" "$mbit" "$on"
-  name=$(bun deploy/mirror/list.ts rows <"$tmp/list.new" | awk -v s="$ssh" '$3 == s {print $1}')
-  if [ "$on" = on ]; then
+  edit add "$host" "$ssh" "$mbit" "$on" "$was"
+  read -r name state < <(bun deploy/mirror/list.ts rows <"$tmp/list.new" | awk -v s="$ssh" '$3 == s {print $1, $5}') || true
+  [ -n "${name:-}" ] || die "Пока ставил, зеркало убрали из списка, поэтому останавливаюсь. Нужно снова: та же команда"
+  if [ "$on$state" = onoff ]; then
+    say "6. Пока ставил, зеркало $name выключили, поэтому не включаю. Песни довезу. Включить: $0 on $name"
+  elif [ "$state" = on ]; then
     say "6. Зеркало $name в работе: сайт заметит его секунд через 15. Песни ещё едут, команду не прерывайте"
   else
     say "6. ВНИМАНИЕ: главный сервер зеркало видит, а отсюда песня не скачалась. У гостей с таким же провайдером будет так же,
@@ -279,7 +290,10 @@ add() {
     sleep "${MIRROR_TICK:-20}"
     say "   Доехало $(awk '{s += $1} END {print s + 0}' "$tmp/done") песен"
   done
-  wait $sending || { tail -3 "$tmp/why" >&2; die "Доехали не все песни, остальные отдаёт главный сервер. Повторите ту же команду, продолжит с этого места"; }
+  local sent=0
+  wait $sending || sent=$?
+  sending=''
+  [ $sent = 0 ] || { tail -3 "$tmp/why" >&2; die "Доехали не все песни, остальные отдаёт главный сервер. Повторите ту же команду, продолжит с этого места"; }
   say "7. Все песни на месте"
   "$m" 'ufw status 2>/dev/null | grep -q "Status: active"' && say "   Стена стоит" ||
     say "   Стена ещё ставится: система обновляется сама и держит apt. Проверить позже: $0 status"

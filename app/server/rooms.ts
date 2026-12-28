@@ -286,7 +286,7 @@ export class Rooms {
     if (this.rooms.size >= MAX) return false;
     if (!tv || (!demo && this.known.get(room)?.on)) return true;
     const { taken, unlit } = seats(this.seating(), ip);
-    const limit = places(mirrors.extra);
+    const limit = places(mirrors.share);
     return taken < (demo ? Math.floor(limit * STUDIO.demos) : limit) && (demo || unlit < STUDIO.unlit);
   }
   /** Сколько мест занято */

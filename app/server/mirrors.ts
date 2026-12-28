@@ -197,25 +197,31 @@ export class Mirrors {
   get live() {
     return this.busy ? this.ready.map((m) => m.host).join() : "";
   }
-  /** Сколько мест прибавили зеркала: вечеру хватает 0,72 Мбит/с, берём по целому. Песни ещё докладывают: прибавляем по мере.
-   *  Пока зеркала ждут гостей, мест не прибавляют: from бывает и больше, чем пускает главный сервер */
-  get extra() {
-    if (!this.live) return 0;
-    const share = (m: Machine) => this.seen.get(m.host)!.clips.size / Math.max(1, this.songs.size);
-    return this.ready.reduce((sum, m) => sum + Math.floor(m.mbit * share(m)), 0);
+  /** Какая доля клипов осталась главному серверу. Две машины с одними и теми же песнями помогают меньше, чем с разными,
+   *  поэтому считаем по каждой песне. Пока зеркала ждут гостей, всё отдаёт он: from бывает и больше, чем он пускает */
+  get share() {
+    if (!this.live || !this.songs.size) return 1;
+    const list = this.ready.map((m) => ({ mbit: m.mbit, clips: this.seen.get(m.host)!.clips }));
+    let sum = 0;
+    for (const clip of this.songs.keys())
+      sum += OWN / list.reduce((all, m) => all + (m.clips.has(clip) ? m.mbit : 0), OWN);
+    return sum / this.songs.size;
   }
 
-  /** Откуда этому вечеру брать клипы. Чего в ответе нет, отдаёт главный сервер. undefined: он отдаёт всё */
+  /** Откуда этому вечеру брать клипы. Чего в ответе нет, отдаёт главный сервер. undefined: он отдаёт всё.
+   *  Называем все зеркала в деле, и те, что этому вечеру сейчас не нужны: по ним страница видит, что они живы */
   give(room: string, clips: string[]): View["mirrors"] {
     if (!this.live) return undefined;
     const own: Machine = { name: "", host: "", mbit: OWN, on: true };
     const line = queue(room, [own, ...this.ready]);
     const from = clips.map((x) => line.find((m) => m === own || this.seen.get(m.host)!.clips.has(x)));
-    const list = line.flatMap((m) => {
-      const here = clips.filter((_, i) => m !== own && from[i] === m);
-      return here.length ? [{ host: base(m), since: this.seen.get(m.host)!.since, clips: here }] : [];
-    });
-    return list.length ? list : undefined;
+    return line
+      .filter((m) => m !== own)
+      .map((m) => ({
+        host: base(m),
+        since: this.seen.get(m.host)!.since,
+        clips: clips.filter((_, i) => from[i] === m),
+      }));
   }
 
   /** Для страницы хозяина */

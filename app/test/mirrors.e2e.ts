@@ -193,7 +193,7 @@ async function frozen() {
     r.request().headers().range ? undefined : r.continue({ url: `http://127.0.0.1:${PORT + 2}/` }),
   );
   check("закачка замерла: песня тем временем играет с зеркала", await soon(() => x.from(far)), await x.video());
-  // Обещали мегабайт: срок 14 секунд
+  // Обещали мегабайт: срок 18 секунд
   check("закачка замерла: запас взяли с главного сервера", await soon(() => x.it.near >= 2, 30_000), x.it);
   check("закачка замерла: у хозяина одна запись", x.it.fails.length === 1, x.it.fails);
   check("закачка замерла: песня не прервалась", x.show().n === 1 && (await x.video()).on, x.show().n);

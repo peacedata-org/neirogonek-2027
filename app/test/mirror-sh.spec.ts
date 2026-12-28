@@ -63,6 +63,43 @@ test("файл дошёл не целиком: прежний список це�
   expect(readdirSync(`${dir}/main`)).toEqual(["mirrors.json"]);
 });
 
+test("add не отменяет off и drop, сделанные, пока он шёл, а давний off отменяет", async () => {
+  const edit = async (...args: string[]) => {
+    const p = Bun.spawn(["bun", `${import.meta.dir}/../../deploy/mirror/list.ts`, ...args], {
+      stdin: Bun.file(list),
+      stdout: "pipe",
+    });
+    const text = await new Response(p.stdout).text();
+    if (args[0] !== "one") writeFileSync(list, text);
+    return text.trim();
+  };
+  const ip = "192.0.2.9";
+  const add = (was: string) => edit("add", "new.example.org", ip, "300", "on", was);
+  const mine = () => read().list.find((x) => x.ssh === ip);
+  // Новой машины в списке ещё нет
+  await add(await edit("one", ip));
+  expect(mine()).toMatchObject({ name: "m5", on: true, mbit: 300 });
+  // Никто не трогал: и давно выключенное включает
+  await edit("turn", "m5", "off");
+  await add(await edit("one", ip));
+  expect(mine()!.on).toBe(true);
+  // Выключили по ходу, в том числе ещё раз уже выключенное
+  for (const before of ["on", "off"]) {
+    await edit("turn", "m5", before);
+    const was = await edit("one", ip);
+    await Bun.sleep(5);
+    await edit("turn", "m5", "off");
+    await add(was);
+    expect(mine()!.on).toBe(false);
+  }
+  // Убрали по ходу
+  const was = await edit("one", ip);
+  await edit("drop", "m5");
+  await add(was);
+  expect(mine()).toBeUndefined();
+  expect(read().list.length).toBe(4);
+});
+
 test("песни везут, а off срабатывает сразу", async () => {
   mkdirSync(`${dir}/data/server`, { recursive: true });
   const hold = Bun.spawn(["sh", "-c", `exec 9>${dir}/data/server/.mirror.lock; flock 9; exec sleep 20`]);

@@ -298,7 +298,7 @@ export class Admin {
     const at = (name: string) => pulse.now.get(name) ?? 0;
     return signs({
       rooms: census.taken,
-      limit: places(mirrors.extra),
+      limit: places(mirrors.share),
       screens: census.tv + census.pc, // обрывы телефонов сюда не входят: у них просто гаснет экран
       refused: sum("full", 10),
       drops: sum("drop:screen", 10),
@@ -357,7 +357,7 @@ export class Admin {
       version: journal.version,
       signs: this.vitals(census),
       census,
-      limit: places(mirrors.extra),
+      limit: places(mirrors.share),
       mirrors: mirrors.report(),
       machine: { ...p.machine, whole: wholeNet() },
       voice: { ...p.voice, queue: voice.waiting },

@@ -787,7 +787,7 @@ async function load(p: View) {
   else if (first && pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const lines = kept ? kept.lines : await lyrics(p.song);
+  const lines = (kept && kept.lines) || (await lyrics(p.song));
   if (loaded === p.n) setLines(lines);
 }
 

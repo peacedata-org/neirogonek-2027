@@ -124,7 +124,7 @@ test("закачка в запас замерла: ждёт срок по раз
   page.guide(given());
   await pass();
   page.stock(["x"], [song("a")], true);
-  await pass(29_000);
+  await pass(49_000);
   expect(asked).toEqual([`${M1}/clip/a`, `${M1}/clip/a`]);
   await pass(2000);
   // Спросил у главного сервера два байта: отвечает, значит виновато зеркало
@@ -143,4 +143,77 @@ test("главному серверу срока нет: медленная за
   done(new Response("клип"));
   await pass();
   expect([asked, !!page.ready("a")]).toEqual([["/clip/a"], true]);
+});
+
+/** Клип с зеркала качается, пока не прервут или не отпустят */
+async function loading() {
+  let done = (_: Blob) => {};
+  const cuts: string[] = [];
+  answer = (url, probe, cut) => {
+    if (probe) return piece();
+    cut.catch(() => cuts.push(url));
+    const blob = () => Promise.race([new Promise<Blob>((ok) => (done = ok)), cut]);
+    return Object.assign(new Response(null, { headers: { "Content-Length": "5000000" } }), { blob });
+  };
+  page.guide(given(M1, 1, ["a"]));
+  await pass();
+  page.stock(["x"], [song("a")], true);
+  await pass();
+  return { cuts, finish: () => done(new Blob(["клип"])) };
+}
+test("песню отдали другому зеркалу, а прежнее живо: закачка с него доходит до конца", async () => {
+  const { cuts, finish } = await loading();
+  page.guide([...given(M2, 1, ["a"]), ...given(M1, 1, [])]);
+  await pass();
+  expect(cuts).toEqual([]);
+  finish();
+  await pass();
+  expect(page.ready("a")).toBeDefined();
+});
+test("прежнее зеркало пропало, песню взяло другое: закачку с пропавшего бросает и берёт заново", async () => {
+  const { cuts } = await loading();
+  page.guide(given(M2, 1, ["a"]));
+  await pass();
+  expect(cuts).toEqual([`${M1}/clip/a`]);
+  page.stock(["x"], [song("a")], true);
+  await pass();
+  expect(asked.at(-1)).toBe(`${M2}/clip/a`);
+});
+test("зеркало без песен этого вечера не пробует, пока они не появятся", async () => {
+  page.guide(given(M1, 1, []));
+  await pass();
+  expect(asked).toEqual([]);
+  page.guide(given());
+  await pass();
+  expect(asked).toEqual([`${M1}/clip/a`]);
+});
+
+const sung = (clip: string) => ({ clip, words: true }) as View["song"];
+test("слова зависли: клип ждёт их десять секунд и встаёт в запас без них, а запас идёт дальше", async () => {
+  answer = (url) => (url.startsWith("/words/") ? new Promise(() => {}) : new Response("клип"));
+  page.stock(["x"], [sung("a"), song("b")], true);
+  await pass(9000);
+  expect(page.ready("a")).toBeUndefined();
+  await pass(1500);
+  expect(page.ready("a")).toMatchObject({ lines: null });
+  page.stock(["x"], [sung("a"), song("b")], true);
+  await pass();
+  expect(page.ready("b")).toMatchObject({ lines: [] });
+});
+test("слова зависли, а песня уже не нужна: место в очереди свободно сразу", async () => {
+  answer = (url) => (url.startsWith("/words/") ? new Promise(() => {}) : new Response("клип"));
+  page.stock(["x"], [sung("a")], true);
+  await pass(1000);
+  page.stock(["x"], [song("b")], true);
+  await pass();
+  page.stock(["x"], [song("b")], true);
+  await pass();
+  expect([page.ready("a"), !!page.ready("b")]).toEqual([undefined, true]);
+});
+test("слова дошли: они в запасе вместе с клипом", async () => {
+  const lines = [{ t: 1, text: "ла" }];
+  answer = (url) => (url.startsWith("/words/") ? Response.json({ status: "ok", lines }) : new Response("клип"));
+  page.stock(["x"], [sung("a")], true);
+  await pass();
+  expect(page.ready("a")).toMatchObject({ lines });
 });
