@@ -34,6 +34,9 @@ const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "т�
 /** Сервер клип отдал, а браузер ответил этим, не прочитав ни байта. Испорченный файл Chrome называет иначе (DEMUXER_…),
  *  незнакомый кодек страница помечает «no codec». Остаётся запрет в самом браузере */
 const SHUT = /\bSOURCE, address, net 3, ready 0 \(MEDIA_ELEMENT_ERROR: Format error\), server 206\b/;
+/** Наши файлы сборка называет имя-ОТПЕЧАТОК.js (ошибка приходит с местом в файле). Имя без отпечатка чужое: чаще всего
+ *  это расширение в браузере зрителя, чужие скрипты страница не пускает (GUARD в index.ts) */
+const ALIEN = /^(?!.*-[\w-]{8}\.js:)[\w.-]+\.js:/;
 
 /** Разные гости без номеров: браузер сам помнит, когда был у нас и какое место занял, и называет это.
  *  was: «дата место», просто дата или «бывал» (заходил, когда мест ещё не помнили) или пусто, если у нас впервые.
@@ -107,6 +110,9 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";
       journal.note("info", "Браузер зрителя", fail.slice(0, 400), place, true, why, "shut");
+    } else if (ALIEN.test(spot)) {
+      const why = `${source}, споткнулся чужой скрипт, скорее всего расширение`;
+      journal.note("info", "Браузер зрителя", fail.slice(0, 400), place, true, why, "alien");
     } else journal.note("warn", source, fail.slice(0, 400), place, true, own, reason);
   } else return false;
   return true;
