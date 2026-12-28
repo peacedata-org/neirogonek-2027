@@ -356,8 +356,10 @@ export type AdminData = {
   evenings: number;
   refused: number;
   refusedDemo: number;
-  /** Открыли, подключили пульт, включили, 5, 30 и 60 минут */
+  /** Открыли, подключили пульт, включили, 5, 30 и 60 минут, вернулись: из включивших те, кто включал и в другие сутки */
   ways: Record<"tv" | "pc" | "phone", number[]>;
+  /** С какого времени в этом сроке считаем вернувшихся. null: тогда ещё не считали */
+  returns: number | null;
   minutes: number;
   songDays: SongDay[];
   songs: {

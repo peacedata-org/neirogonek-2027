@@ -211,6 +211,21 @@ describe("прошлые сутки", () => {
     expect(w.look("day").ways.tv.slice(0, 3)).toEqual([0, 0, 0]);
   });
 
+  it("вернулись: за старые дни не знаем, в смешанном сроке видно, с какого числа считаем", () => {
+    const w = world("2026-12-27T20:00");
+    w.p.step("дом", "open", "tv");
+    w.p.step("дом", "on");
+    w.at("2026-12-28T20:00");
+    w.p.step("дом", "open", "tv");
+    w.at("2026-12-29T12:00");
+    const got = (span: string) => (({ ways, returns }) => [ways.tv[2], ways.tv[6], returns])(w.look(span));
+    const since = msk("2026-12-28T06:00");
+    expect(got("2026-12-27")).toEqual([1, 0, null]);
+    expect(got("2026-12-28")).toEqual([1, 1, since]);
+    expect(got("week")).toEqual([2, 1, since]);
+    expect(got("day")).toEqual([0, 0, msk("2026-12-29T06:00")]);
+  });
+
   it("ссылки: сумма за сутки, линия кончается ими же", () => {
     const w = world("2026-12-24T12:00");
     const TAG = "hello|vk||";

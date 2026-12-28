@@ -96,6 +96,49 @@ describe("счётчики", () => {
         [dayOf(NOON) + DAY, 1],
       ]);
     expect(days("stayed:песня")).toEqual([[dayOf(NOON), 1]]);
+    // Вернулся один раз, во вторые сутки
+    expect(days("way:back:tv")).toEqual([[dayOf(NOON) + DAY, 1]]);
+  });
+
+  it("вернулись это часть включивших: открывал, но не включал, ещё не вернулся", () => {
+    let now = NOON;
+    const p = new Pulse(() => now);
+    const got = () => ["open", "on", "back"].map((x) => sum(p, `way:${x}:pc`));
+    p.step(ROOM, "open", "pc");
+    now += DAY;
+    p.step(ROOM, "open", "pc");
+    p.step(ROOM, "on");
+    expect(got()).toEqual([2, 1, 0]);
+    now += DAY;
+    p.step(ROOM, "open", "pc");
+    p.step(ROOM, "open", "pc");
+    expect(got()).toEqual([3, 2, 1]);
+  });
+
+  it("ссылке вечер засчитан один раз, а кто был у нас до неё, не засчитан совсем", () => {
+    let now = NOON;
+    const base = shelf();
+    const p = new Pulse(() => now);
+    p.open(base);
+    const got = (tag: string) => ["open", "on", "pair"].map((x) => sum(p, `tag:${x}:${tag}`));
+    p.step(ROOM, "open", "tv");
+    p.tagged(ROOM, "вк", now);
+    p.step("другая", "open", "tv");
+    now += DAY;
+    p.step(ROOM, "open", "tv");
+    p.tagged(ROOM, "вк", now - DAY);
+    p.step(ROOM, "on");
+    p.step(ROOM, "pair");
+    p.step("другая", "open", "tv");
+    p.tagged("другая", "тг", now);
+    expect([got("вк"), got("тг")]).toEqual([
+      [1, 1, 1],
+      [0, 0, 0],
+    ]);
+    now += DAY;
+    p.step(ROOM, "open", "tv");
+    p.step(ROOM, "pair");
+    expect([got("вк"), sum(p, "way:pair:tv")]).toEqual([[1, 1, 1], 2]);
   });
 
   it("телефон пришёл в старый вечер без экрана: пультов не больше, чем открытых вечеров", () => {

@@ -30,6 +30,8 @@ export type Mark = {
 };
 /** Эти шаги считаем и по метке ссылки */
 const TAGGED = ["open", "on", "pair"];
+/** Так помечены шаги, которые вечер прошёл ещё в прошлые сутки */
+const WAS = "was:";
 export type Store = {
   add(rows: Row[], marks: Mark[]): void;
   mark(id: string): Mark | null;
@@ -127,8 +129,10 @@ export class Pulse {
     this.dirty.add(id);
     const has = (x: string) => ` ${mark.steps} `.includes(` ${x} `);
     // Экран помнит свою комнату. Открыли её в другие сутки: это вечер тех суток, а эфир в нём уже включён
-    if (step === "open" && has("open") && dayOf(at) > dayOf(mark.at))
-      Object.assign(mark, { steps: has("on") ? "on" : "", minutes: 0 });
+    if (step === "open" && has("open") && dayOf(at) > dayOf(mark.at)) {
+      const was = TAGGED.map((x) => (has(x) || has(WAS + x) ? WAS + x : ""));
+      Object.assign(mark, { steps: [...was, has("on") ? "on" : ""].filter(Boolean).join(" "), minutes: 0 });
+    }
     if (has(step)) return;
     // Телефон вернулся в старый вечер раньше экрана: его шаги ждут, пока экран откроется, иначе пультов выйдет больше, чем вечеров
     if (step === "open") Object.assign(mark, { at, kind });
@@ -136,19 +140,23 @@ export class Pulse {
     const steps = mark.steps.split(" ");
     if (!steps.includes("open")) return;
     for (const x of step === "open" ? steps : [step]) {
-      this.spread(`way:${x}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
+      if (x.startsWith(WAS) && x !== `${WAS}on`) continue;
+      // Эфир здесь уже включали в другие сутки: вернулись
+      const name = x.startsWith(WAS) ? "back" : x;
+      this.spread(`way:${name}:${mark.kind}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.hour, SPAN.day]);
       this.credit(mark, x);
     }
   });
   private credit(mark: Mark, step: string) {
-    if (mark.tag && TAGGED.includes(step))
+    // Ссылка привела сюда один раз: за вернувшихся она второй раз не считается
+    if (mark.tag && TAGGED.includes(step) && !mark.steps.split(" ").includes(WAS + step))
       this.spread(`tag:${step}:${mark.tag}`, { sum: 1, n: 1, max: 1 }, mark.at, [SPAN.day]);
   }
   /** Вечер включили после перехода по ссылке. Метка одна, первая. since: когда по ней пришли;
    *  вечер был открыт раньше, значит ссылка ни при чём */
   tagged = guard((room: string, tag: string, since: number) => {
     const mark = this.known(shortRoom(room));
-    if (!mark || mark.tag || since > mark.at + 5000) return;
+    if (!mark || mark.tag || mark.steps.includes(WAS) || since > mark.at + 5000) return;
     mark.tag = tag;
     this.dirty.add(mark.id);
     const steps = mark.steps.split(" ");

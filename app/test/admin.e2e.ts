@@ -158,7 +158,8 @@ async function edges(page: Page, chart: string, title: string, names?: string[])
   await page.mouse.move(0, 0);
   check(
     `${title}, ${page.viewportSize()!.width}: столбиков ${list.length} из ${rows}, у каждого края свои числа ${bad.slice(0, 3).join("; ")}`,
-    same && list.length > 1 && !bad.length,
+    // В первый час суток столбик и правда один
+    same && list.length >= Math.min(2, rows) && !bad.length,
   );
   return list;
 }
@@ -295,8 +296,8 @@ function invent() {
       ["pc", 31],
       ["phone", 58],
     ] as const)
-      ["open", "pair", "on", "5", "30", "60"].forEach((s, i) =>
-        add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22][i]!)),
+      ["open", "pair", "on", "5", "30", "60", "back"].forEach((s, i) =>
+        add(at, `way:${s}:${k}`, r(n * [1, 0.81, 0.74, 0.61, 0.38, 0.22, 0.2][i]!)),
       );
     if (at >= turn && at <= turn + 2 * HOUR) {
       add(at, "seen:1:tv", r(126));
@@ -826,7 +827,10 @@ async function bare() {
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
-      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Вечера,Студия,Песни,Игры и передачи,Туториал");
+      check(
+        `${name} ${width}: с нулём не раскрываются ${nil}`,
+        nil === "Зрители,Студия,Песни,Игры и передачи,Туториал",
+      );
       // На телефоне этой линии нет
       if (guests && width > 500) {
         const days = page.locator("#links .days").first();
@@ -1987,6 +1991,8 @@ async function look() {
     })
     .catch(() => {});
   const point = await readout(wide, "#guests");
+  // В седьмом часу утра сутки только начались: первый час ещё идёт, и он же последний
+  const hour = (x: string) => x.split(", ещё")[0]!;
   const under = await wide.evaluate(() => {
     const { left, top } = document.querySelector("#guests .plot")!.getBoundingClientRect();
     const e = document.elementFromPoint(left + 20, top + 80);
@@ -1994,7 +2000,7 @@ async function look() {
   });
   check(
     `первый час под мышкой: ${point.time}, ${point.nums.join(" ")}, там ${under}`,
-    [point.time, ...point.nums].join() === oldest.join(),
+    [hour(point.time), ...point.nums].join() === [hour(oldest[0]!), ...oldest.slice(1)].join(),
   );
   await wide.screenshot({ path: `${shots}/admin-hover.png` });
   await whole(wide, "1440-light");
@@ -2004,10 +2010,12 @@ async function look() {
   await wide.keyboard.press("ArrowLeft");
   const earlier = await readout(wide, "#studio");
   const spoken = (await aloud(wide, "#studio")).map((x) => x[0]!);
-  const place = (x: string) => spoken.indexOf(x.split(", ещё")[0]!);
+  const place = (x: string) => spoken.findIndex((s) => hour(s) === hour(x));
   check(
     `и с клавиатуры: ${studio.time}, потом ${earlier.time}, предел ${studio.nums[1]}`,
-    place(studio.time) >= 0 && place(earlier.time) === place(studio.time) + 1 && studio.nums[1] === "300",
+    place(studio.time) >= 0 &&
+      place(earlier.time) === Math.min(place(studio.time) + 1, spoken.length - 1) &&
+      studio.nums[1] === "300",
   );
   await wide.locator("#studio .plot").blur();
   const box = (name: string) => wide.locator(`.talk.${name} li`);

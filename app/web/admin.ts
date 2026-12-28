@@ -588,27 +588,32 @@ function draw(d: AdminData) {
   drawLinks(d);
   drawSms(d);
 
-  // Вечера: каждый шаг складывается из телевизоров, компьютеров и телефонов
+  // Зрители: каждое число складывается из телевизоров, компьютеров и телефонов
   const ways = [d.ways.tv, d.ways.pc, d.ways.phone];
-  const opened = add(ways.map((w) => w[0]!));
-  key("ways", `включили ${num(add(ways.map((w) => w[2]!)))}`, "", !opened);
-  put(
-    "ways",
-    sheet(
-      ["", "Всего", "ТВ", "ПК", "Телефон"],
-      (
-        [
-          ["Открыли", 0],
-          ["Включили", 2],
-          ["5 минут", 3],
-          ["30 минут", 4],
-          ["Час", 5],
-          ["С пультом", 1],
-        ] as const
-      ).map(([name, i]) => [name, num(add(ways.map((w) => w[i]!))), ...ways.map((w) => num(w[i]!))]),
-      "five",
-    ),
-  );
+  const step = (name: string | Node, i: number, known = true): [string | Node, ...string[]] => {
+    const kinds = ways.map((w) => w[i]!);
+    return [name, ...[add(kinds), ...kinds].map((n) => (known ? num(n) : "—"))];
+  };
+  key("ways", num(add(ways.map((w) => w[2]!))), "", !add(ways.map((w) => w[0]!)));
+  const returned = make("span", "", "вернулись");
+  // Начали считать посреди срока: видно, с какого числа
+  if (d.returns !== null && d.returns > d.view.from) returned.append(make("em", "", `с ${date(d.returns)}`));
+  const viewers = sheet(
+    ["", "Всего", "ТВ", "ПК", "Телефон"],
+    [
+      step("Включили", 2),
+      step(returned, 6, d.returns !== null),
+      step("5 минут", 3),
+      step("30 минут", 4),
+      step("Час", 5),
+      step("С пультом", 1),
+      step("Открыли", 0),
+    ],
+    Math.max(...ways.map((w) => w[0]!)) < 10_000 ? "five" : "five long",
+  ) as HTMLTableElement;
+  viewers.rows[1]!.className = "on";
+  viewers.rows[2]!.className = "back";
+  put("ways", viewers);
 
   room("studio", "sum", "#peak");
   key(

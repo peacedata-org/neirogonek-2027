@@ -5,6 +5,8 @@ import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { Tags } from "./tags.ts";
 
 const KINDS = ["tv", "pc", "phone"] as const;
+/** С этих суток видно, кто вернулся. Раньше вечер на другой день просто не считали */
+const RETURNS = dayFrom("2026-12-28")!;
 const LONG: Record<string, number | undefined> = { week: 7, month: 30 };
 
 /** Что просит страница: day, week, month или дата прошлых суток. Непонятное и будущее это сегодня */
@@ -182,7 +184,8 @@ export function period(
   const songIds = new Set(
     [played, ordered, skipped, later, recalled, lessonOrders, lessonSkips].flatMap((m) => [...m.keys()]),
   );
-  const ways = (kind: string) => ["open", "pair", "on", ...LISTENED.map(String)].map((x) => total(`way:${x}:${kind}`));
+  const ways = (kind: string) =>
+    ["open", "pair", "on", ...LISTENED.map(String), "back"].map((x) => total(`way:${x}:${kind}`));
   // Показания «сейчас» к прошлым суткам не относятся
   const last = (key: string) => (past ? null : (pulse.now.get(key) ?? null));
   const service = (key: string) => ({
@@ -208,6 +211,7 @@ export function period(
     refused: total("full"),
     refusedDemo: total("full:demo"),
     ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
+    returns: from >= RETURNS ? from : to > RETURNS ? RETURNS : null,
     minutes: total("minutes"),
     songDays: songDays(daily),
     songs: [...songIds].map((id) => ({

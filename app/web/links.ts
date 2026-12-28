@@ -174,7 +174,7 @@ const sourceOf = (tag: string) => {
   return t ? (SOURCES[t.source]?.name ?? t.source) : "Прочие";
 };
 const title = (tag: string, name = "") => [sourceOf(tag), name || parse(tag)?.campaign].filter(Boolean).join(", ");
-/** Те же слова и тот же счёт, что в «Новых вечерах»: по ссылкам пришла их часть */
+/** Те же слова, что в «Зрителях»: по ссылкам пришла их часть, каждый один раз */
 const HEADS = ["Перешли", "Открыли", "Включили", "С пультом"];
 const share = (x: number, of: number) => (of ? `${Math.round((x / of) * 100)}%` : "");
 /** Раскрытые строки: числа по дням и «Убрать» */
