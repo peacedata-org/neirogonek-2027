@@ -31,6 +31,10 @@ const PAGES: Record<string, string> = {
 };
 const DEVICE = { tv: "телевизор", pc: "компьютер", phone: "телефон" };
 
+/** Сервер клип отдал, а браузер ответил этим, не прочитав ни байта. Испорченный файл Chrome называет иначе (DEMUXER_…),
+ *  незнакомый кодек страница помечает «no codec». Остаётся запрет в самом браузере */
+const SHUT = /\bSOURCE, address, net 3, ready 0 \(MEDIA_ELEMENT_ERROR: Format error\), server 206\b/;
+
 /** Разные гости без номеров: браузер сам помнит, когда был у нас и какое место занял, и называет это.
  *  was: «дата место», просто дата или «бывал» (заходил, когда мест ещё не помнили) или пусто, если у нас впервые.
  *  Гость за сутки один раз и на одном месте: сел выше, с прежнего места уходит. Поэтому смотрели + пульты + заглянули = гости.
@@ -94,7 +98,11 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     // За VPN клипы часто рвутся не по нашей вине. Область и провайдера в журнал не пишем
     const far = where(ip)?.host ? `, ${FAR}` : "";
     const place = `${spot}${browserOf(agent)}, ${DEVICE[kind]}${far}`;
-    journal.note("warn", source, fail.slice(0, 400), place, true, own, reason);
+    // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
+    if (page === "clip" && SHUT.test(fail)) {
+      const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";
+      journal.note("info", "Браузер зрителя", fail.slice(0, 400), place, true, why, "shut");
+    } else journal.note("warn", source, fail.slice(0, 400), place, true, own, reason);
   } else return false;
   return true;
 }

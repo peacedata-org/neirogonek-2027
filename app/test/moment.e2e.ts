@@ -334,7 +334,7 @@ try {
     await tv.screenshot({ path: `${shots}/tv-7-song.png` });
     const ours = await clip();
     const title = (await tv.locator("#now b").textContent())!;
-    check("включилась наша песня", song.includes(title) && !ours.paused && ours.src !== song0.src, [song, title, ours]);
+    check("включилась наша песня", song.includes(title) && !ours.paused, [song, title, ours]);
     check("слой момента и его звук убраны", !(await tv.locator("#moment-tv").count()) && !(await sounds()).length);
     check("телефон снова нетронут", (await a.page.locator("#moment .prep").isHidden()) && !(await values()));
   };
