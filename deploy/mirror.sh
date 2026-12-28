@@ -13,6 +13,8 @@
 # МБИТ: сколько ей можно отдавать, без него 500. Берите половину от того, что обещает хостер
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Дата файла с точкой, а не с запятой: иначе здешний список не сойдётся со списком машины
+export LC_ALL=C.UTF-8
 # Смотрим на зеркало так же, как гости: мимо прокси
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
 server=${MIRROR_SERVER:-neirogonek}
@@ -46,7 +48,7 @@ aim() {
   ip=${1%:*}
   local port=22 key
   [ "$ip" = "$1" ] || port=${1##*:}
-  key=${MIRROR_KEY:-$(ssh ${MIRROR_SSH:-} -G "$server" | awk '$1 == "identityfile" {print $2; exit}')}
+  key=${MIRROR_KEY:-$(ssh ${MIRROR_SSH:-} -G "$server" 2>/dev/null | awk '$1 == "identityfile" {print $2; exit}')}
   key=${key/#\~/$HOME}
   [ -r "$key.pub" ] || die "Нет ключа $key.pub, передайте другой: MIRROR_KEY=файл"
   pub=$(cat "$key.pub")
@@ -83,12 +85,14 @@ order() {
   bun deploy/mirror/order.ts 2>&1 | grep -xE '[A-Za-z0-9_-]{11}' >"$tmp/order" ||
     sed -n 's|^clips/\(.\{11\}\)\.mp4$|\1|p' "$SHOW_DATA/server/files" >"$tmp/order"
   [ -s "$tmp/order" ] || die "Не нашёл ни одной песни"
-  sed 's/$/.mp4/' "$tmp/order" | (cd "$clips" && xargs -d '\n' stat -L -c '%n %s %.9Y' 2>/dev/null) >"$tmp/want" || true
+  # Номер клипа бывает и с дефиса: команда приняла бы его за ключ, отсюда -- и ./
+  sed 's/$/.mp4/' "$tmp/order" | (cd "$clips" && xargs -d '\n' stat -L -c '%n %s %.9Y' -- 2>/dev/null) >"$tmp/want" || true
+  [ -s "$tmp/want" ] || die "Не нашёл клипов в $clips"
 }
-have() { "$m" 'cd /srv/mirror/clips && ls | xargs -r -d "\n" stat -c "%n %s %.9Y"'; }
+have() { "$m" 'export LC_ALL=C; cd /srv/mirror/clips && ls | xargs -r -d "\n" stat -c "%n %s %.9Y" --'; }
 missing() {
   have >"$tmp/have" || return 1
-  grep -vxFf "$tmp/have" "$tmp/want" | cut -d' ' -f1 >"$tmp/miss" || true
+  grep -vxFf "$tmp/have" "$tmp/want" | cut -d' ' -f1 | sed 's|^|./|' >"$tmp/miss" || true
 }
 # Везём по три песни в несколько потоков. На место файл встаёт, только когда докачан целиком: в перечень половинка не попадёт
 send() {
@@ -107,7 +111,7 @@ send() {
 lock() {
   mkdir -p "$SHOW_DATA/server"
   exec 9>"$SHOW_DATA/server/.mirror.lock"
-  flock -n 9 || die "Песни на зеркала уже везёт другая команда"
+  flock -w 60 9 || die "Песни на зеркала уже везёт другая команда"
 }
 
 # ——— Команды ———
@@ -119,7 +123,7 @@ add() {
   lock
   aim "$ssh"
   say "1. Вхожу на машину и считаю, какие песни везти первыми"
-  order &
+  order 9>&- &
   local counting=$!
   enter
   wait $counting || exit 1
@@ -130,7 +134,7 @@ add() {
   "$m" 'mkdir -p /etc/mirror'
   if ! "$m" "test -x /usr/local/bin/caddy"; then
     box=$(docker create "$image") || die "Не взял Caddy из $image: работает ли здесь Docker?"
-    docker cp -q "$box:/usr/bin/caddy" "$tmp/caddy"
+    docker cp -q "$box:/usr/bin/caddy" "$tmp/caddy" 2>/dev/null
     docker rm "$box" >/dev/null
     gzip -1c "$tmp/caddy" | "$m" 'gunzip >/etc/mirror/caddy.part && mv /etc/mirror/caddy.part /etc/mirror/caddy'
   fi

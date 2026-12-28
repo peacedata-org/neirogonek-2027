@@ -19,7 +19,7 @@ grep -qi '^Include /etc/ssh/sshd_config.d' /etc/ssh/sshd_config || sed -i '1i In
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\nMaxAuthTries 3\nX11Forwarding no\nMaxStartups 30:30:100\n' >/etc/ssh/sshd_config.d/00-mirror.conf
 sshd -t
 systemctl reload ssh
-sshd -T | grep -qx 'passwordauthentication no' || { echo "Вход по паролю не выключился, смотрите /etc/ssh/sshd_config"; exit 1; }
+[[ $(sshd -T) == *'passwordauthentication no'* ]] || { echo "Вход по паролю не выключился, смотрите /etc/ssh/sshd_config"; exit 1; }
 
 # Как в deploy/setup.sh: ровный поток на дальние и плохие линии. Не вышло, зеркало работает и так
 printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\nnet.core.rmem_max=7500000\nnet.core.wmem_max=7500000\n' >/etc/sysctl.d/90-mirror.conf
