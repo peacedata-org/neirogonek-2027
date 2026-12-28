@@ -1,17 +1,20 @@
 /** Что лендинг отправляет в Яндекс Метрику. Настоящий адрес сайта подставной, настоящий только сам тег:
  *  всё, что он шлёт, перехвачено, счётчик не засоряется. Запуск: bun run test metrika */
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { type BrowserContextOptions, chromium } from "playwright-core";
+import { type BrowserContextOptions, type Page, chromium } from "playwright-core";
 import { COUNTER } from "../web/consent.ts";
 import { PORT } from "./port.ts";
 
 const local = `http://127.0.0.1:${PORT}`;
 const SITE = "https://neirogonek.dorblustudio.ru";
+const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/metrika-`);
+for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
+for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
 const server = Bun.spawn(["bun", "server/index.ts"], {
   cwd: `${import.meta.dir}/..`,
-  env: { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT) },
+  env: { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" },
   stdout: "ignore",
   stderr: "ignore",
 });
@@ -31,25 +34,42 @@ async function visit(
   site = SITE,
   dnt = false,
   from = "",
+  clock = false,
 ) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...more });
+  // Автопроверки эфир не считает, а здесь смотрим как раз на счёт
+  await context.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
   if (dnt) await context.addInitScript(() => Object.defineProperty(navigator, "doNotTrack", { value: "1" }));
   if (from)
     await context.addInitScript((x) => Object.defineProperty(Document.prototype, "referrer", { get: () => x }), from);
   const sent: { url: string; body: string }[] = [];
   let tags = 0;
+  // Эфир живёт на связи с сервером: её тоже ведём на временный
+  await context.routeWebSocket(/\/live\?/, (ws) => {
+    const u = new URL(ws.url());
+    const real = new WebSocket(`${local.replace("http", "ws")}${u.pathname}${u.search}`);
+    const early: string[] = [];
+    real.onopen = () => early.splice(0).forEach((m) => real.send(m));
+    real.onmessage = (m) => ws.send(String(m.data));
+    ws.onMessage((m) => void (real.readyState === 1 ? real.send(String(m)) : early.push(String(m))));
+    ws.onClose(() => real.close());
+  });
   await context.routeWebSocket(/yandex/, (ws) => ws.onMessage((m) => sent.push({ url: ws.url(), body: String(m) })));
   await context.route("**/*", async (route) => {
     const q = route.request();
     const u = new URL(q.url());
     if (u.origin === site) {
-      const r = await fetch(local + u.pathname + u.search, { method: q.method(), redirect: "manual" }).catch(
+      // Клип целиком через подмену не гоним: Chrome падает. Даём по мегабайту
+      const from = /^bytes=(\d+)-/.exec(q.headers().range ?? "")?.[1];
+      const headers: HeadersInit = from ? { Range: `bytes=${from}-${Number(from) + 1_000_000}` } : {};
+      const to = local + u.pathname + u.search;
+      const r = await fetch(to, { method: q.method(), redirect: "manual", headers, body: q.postData() }).catch(
         () => null,
       );
       if (!r) return route.abort();
-      const headers = Object.fromEntries(r.headers);
-      delete headers["content-encoding"];
-      return route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+      const got = Object.fromEntries(r.headers);
+      delete got["content-encoding"];
+      return route.fulfill({ status: r.status, headers: got, body: Buffer.from(await r.arrayBuffer()) });
     }
     if (u.pathname === "/metrika/tag.js") {
       tags++;
@@ -65,6 +85,7 @@ async function visit(
     }
     return route.abort();
   });
+  if (clock) await context.clock.install();
   const page = await context.newPage();
   await page.goto(site + path, { waitUntil: "domcontentloaded", ...(referer ? { referer } : {}) });
   await page.waitForTimeout(3000);
@@ -122,7 +143,7 @@ async function clicks() {
   await v.page.waitForURL("**/pc");
   await v.page.waitForTimeout(700);
   check("цель air ушла, переход случился", goals(v, "air") === 1, v.hits());
-  check("на эфире Метрики нет", v.tags() === 1, v.tags());
+  check("эфир ещё не включили: Метрики там нет", v.tags() === 1, v.tags());
   await v.context.close();
 }
 async function phone() {
@@ -134,6 +155,56 @@ async function phone() {
   await v.page.waitForURL("**/m");
   await v.page.waitForTimeout(700);
   check("телефон: цель air", goals(v, "air") === 1, v.hits());
+  await v.context.close();
+}
+/** Кто читает и ничего не нажимает, через 15 секунд уже не отказ */
+async function stays() {
+  const v = await visit("/");
+  const before = v.hits().length;
+  await v.page.waitForTimeout(14_000);
+  check("через 15 секунд ушло «не отказ»", v.hits().length > before && /[=:]nb:1:/.test(v.raw()), v.raw());
+  await v.context.close();
+}
+/** Минута на часах страницы: сначала прыжок, потом живой тик, чтобы сработали посекундные таймеры */
+const tick = async (page: Page) => {
+  await page.clock.fastForward(61_000);
+  await page.waitForTimeout(120);
+};
+const start = (page: Page) =>
+  page.url().endsWith("/m") ? page.locator("#begin:enabled").click() : page.keyboard.press("Enter");
+/** Эфир на своей странице: начался, пять минут, полчаса */
+async function onAir(path: string, more: BrowserContextOptions, agent = "") {
+  const v = await visit(
+    path,
+    "https://pikabu.ru/story/1",
+    agent ? { ...more, userAgent: agent } : more,
+    SITE,
+    false,
+    "",
+    true,
+  );
+  check(`${path}: до начала тега нет`, !v.tags(), v.tags());
+  const on = await v.page.evaluate(() => location.pathname);
+  await start(v.page);
+  await v.page.waitForTimeout(2500);
+  for (let i = 0; i < 4; i++) await tick(v.page);
+  if (agent) check(`${on}: на телевизоре тишина`, !v.tags() && !v.raw(), v.raw());
+  else {
+    check(`${on}: эфир пошёл`, v.tags() === 1 && goals(v, "live") === 1 && !goals(v, "watch5"), v.hits());
+    check(
+      `${on}: адрес без комнаты, источник без страницы`,
+      v.hits()[0]?.page === SITE + on && v.hits()[0]?.from === "https://pikabu.ru/",
+      v.hits(),
+    );
+    for (let i = 0; i < 4; i++) await tick(v.page);
+    check(`${on}: пять минут`, goals(v, "watch5") === 1 && !goals(v, "watch30"), v.hits());
+    for (let i = 0; i < 28; i++) await tick(v.page);
+    check(
+      `${on}: полчаса один раз`,
+      goals(v, "watch30") === 1 && goals(v, "watch5") === 1 && goals(v, "live") === 1,
+      v.hits(),
+    );
+  }
   await v.context.close();
 }
 async function silent(what: string, site: string, dnt: boolean) {
@@ -149,7 +220,12 @@ async function silent(what: string, site: string, dnt: boolean) {
 try {
   for (let i = 0; i < 100 && !(await fetch(`${local}/robots.txt`).catch(() => null)); i++) await Bun.sleep(100);
   await Promise.all([sources(), own(), android(), direct()]);
-  await Promise.all([clicks(), phone()]);
+  await Promise.all([clicks(), phone(), stays()]);
+  await Promise.all([
+    onAir("/pc?new", {}), // new: иначе эфир продолжит вечер из прошлой проверки и обновит страницу, источник пропадёт
+    onAir("/m", { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }),
+    onAir("/tv", {}, "Mozilla/5.0 (Linux; Android 9; MiTV-AXSO0) AppleWebKit/537.36 Chrome/79.0 Safari/537.36"),
+  ]);
   await Promise.all([silent("не отслеживать", SITE, true), silent("чужой адрес", "https://example.test", false)]);
 } finally {
   await browser.close();

@@ -1,10 +1,10 @@
 /** Лендинг: плашка про политику и Яндекс Метрика. Метрика считает с открытия страницы, «Принять» только прячет плашку.
- *  На эфире, пульте и телевизоре нет ни того, ни другого */
+ *  На компьютере и телефоне Метрика считает и эфир (air.ts), на телевизоре и пульте её нет. Плашка только на лендинге */
 
 /** Номер счётчика Яндекс Метрики, он публичный. 0: не подключена, тогда и абзац в privacy.html другой */
 export const COUNTER: number = 115407143;
 /** Дата политики и номер редакции за этот день. Сменились: спрашиваем заново */
-const POLICY = "2026-12-26";
+const POLICY = "2026-12-28";
 const KEY = "policy";
 const HOME = "neirogonek.dorblustudio.ru";
 
@@ -37,7 +37,7 @@ function whence(url: string) {
 
 let counting = false;
 /** Цель в Метрике. Счётчик не запущен: ничего не делает */
-export function goal(name: "start" | "air") {
+export function goal(name: "start" | "air" | "live" | "watch5" | "watch30") {
   if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "reachGoal", name);
 }
 
@@ -47,25 +47,29 @@ export function hangUp() {
   counting = false;
 }
 
-function count() {
+export function count() {
   // Кто попросил браузер «Не отслеживать», того не считаем
   const veto =
     navigator.doNotTrack === "1" || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
   if (!COUNTER || veto || location.host !== HOME || top !== window) return;
   const w = window as unknown as { ym?: Ym };
-  const ym: Ym = (...x) => void (ym.a ??= []).push(x);
-  ym.l = Date.now();
-  w.ym = ym;
   counting = true;
-  const s = document.createElement("script");
-  s.async = true;
-  s.referrerPolicy = "no-referrer";
-  s.src = `https://mc.yandex.ru/metrika/tag.js?id=${COUNTER}`;
-  document.head.append(s);
+  // Страницу сменили, не загружая заново (leap.ts): тег уже здесь, второй раз не качаем
+  if (!w.ym) {
+    const queue: Ym = (...x) => void (queue.a ??= []).push(x);
+    queue.l = Date.now();
+    w.ym = queue;
+    const s = document.createElement("script");
+    s.async = true;
+    s.referrerPolicy = "no-referrer";
+    s.src = `https://mc.yandex.ru/metrika/tag.js?id=${COUNTER}`;
+    document.head.append(s);
+  }
+  const ym: Ym = (...x) => w.ym!(...x);
   const url = here();
   const referrer = whence(url);
-  // Записи экрана нет: на странице живой пульт
-  const quiet = { webvisor: false, clickmap: false, trackLinks: false, trackHash: false, accurateTrackBounce: false };
+  // Записи экрана нет: на странице живой пульт. Кто пробыл 15 секунд, тот не отказ
+  const quiet = { webvisor: false, clickmap: false, trackLinks: false, trackHash: false, accurateTrackBounce: true };
   ym(COUNTER, "init", { url, referrer, defer: true, ...quiet });
   ym(COUNTER, "hit", url, { referrer });
 }

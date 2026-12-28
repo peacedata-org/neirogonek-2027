@@ -6,7 +6,7 @@ import { mountAid } from "./aid.ts";
 import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
 import { $, all, icon, playFace } from "./dom.ts";
-import { visit } from "./visit.ts";
+import { metrika, visit } from "./visit.ts";
 import { CHANNELS } from "./channels.ts";
 import { BEGIN } from "./legend.ts";
 import { paths } from "./paths.ts";
@@ -797,6 +797,7 @@ for (const b of all(".ad"))
     b.querySelector("small")!.textContent = b.dataset.after!;
   };
 setInterval(drawDeal, 1000);
+if (solo) setInterval(() => metrika(!!S && S.on && !S.paused), 1000); // эфир в рамке, а Метрику зовёт сама страница
 drawDeal();
 const midnight = document.createElement("section");
 $("teach").after(midnight);

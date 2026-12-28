@@ -13,7 +13,7 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { visit, watching } from "./visit.ts";
+import { metrika, visit, watching } from "./visit.ts";
 import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
@@ -1587,6 +1587,7 @@ const smsFree = () =>
   Date.now() > tillUntil;
 function second() {
   watching(!!S && S.on && !S.paused);
+  if (!telly) metrika(!!S && S.on && !S.paused);
   if (moment.on) return bubble.step(false);
   seconds++;
   tick();
