@@ -5,6 +5,7 @@ import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { mute, old } from "./old.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
+import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 
 // Миссии и премия друг от друга не зависят: без PARTY_PART запускаем обе части сразу
@@ -112,7 +113,7 @@ try {
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(4600);
   await step("Escape");
-  for (const k of ["ArrowDown", "ArrowDown", "ArrowRight"]) await step(k);
+  await selectTile(tv, PART === "awards" ? "awards" : "missions");
 
   const NAMES = ["Вега", "Орион", "Константинопольский", "Мистер Кассиопеев"];
   const add = async (page: Page, name: string) => {
@@ -235,7 +236,6 @@ try {
     await page.context().close();
   };
   const awards = async () => {
-    await step("ArrowRight");
     await step();
     check("без гостей телевизор просит имена", await until("Кого награждаем"));
     await shot("awards-empty");

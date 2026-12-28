@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
+import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -59,6 +60,7 @@ try {
     });
   const song = (await video()).src;
   await tv.keyboard.press("Escape");
+  await selectTile(tv, "battle");
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(900);
   let g = await game();
@@ -155,7 +157,7 @@ try {
     else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
     if (shots && i < 5) await tv.screenshot({ path: `${shots}/game-${i + 1}a.png` });
-    if (i % 2) await r.click("#open");
+    if (i % 2) await r.click("#open", { delay: 650 });
     else await tv.keyboard.press("Enter");
     await footer("Какая команда угадала");
     await rolling();
@@ -237,11 +239,9 @@ try {
   check("после игры песня эфира вернулась", after.src === song && !after.paused);
   check("отметка игры ушла", !(await dock.getAttribute("class")));
 
-  // «Пять звёзд, но…»: пятая плитка, под ней ещё одна викторина
+  // «Пять звёзд, но…»
   await tv.keyboard.press("Escape");
-  await tv.waitForTimeout(300);
-  await tv.keyboard.press("ArrowDown");
-  await tv.keyboard.press("ArrowRight");
+  await selectTile(tv, "reviews");
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(500);
   check("правила второй игры на экране", await tv.locator("#game.rules").isVisible());

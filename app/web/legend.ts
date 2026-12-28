@@ -1,4 +1,4 @@
-import type { View } from "../shared.ts";
+import type { GameName, View } from "../shared.ts";
 
 /** Шаг подсказки: где кнопка, как она называется, что сделать и когда этот шаг уместен */
 export type Step = { at: string; name: string; text: string; when?: (p: View) => boolean };
@@ -19,9 +19,9 @@ export const tab = (page: string, name: string): Step => ({
 /** «Гости» лежат внутри «Ещё» */
 export const GUESTS: Step[] = [tab("more", "Ещё"), { at: "#toGuests", name: "Гости", text: "Нажмите «Гости»" }];
 const inGame = (p: View) => p.mode === "game";
-export const game = (k: number, choose: string): Step[] => [
+export const game = (id: GameName, choose: string): Step[] => [
   { ...tab("home", "Игры"), when: (p) => !inGame(p) },
-  { at: `#plays button:nth-child(${k})`, name: "Плитка", text: choose, when: (p) => !inGame(p) },
+  { at: `#plays [data-air=${id}]`, name: "Плитка", text: choose, when: (p) => !inGame(p) },
   { at: "#open", name: "Игра", text: "Кнопки игры появляются сами", when: inGame },
 ];
 
@@ -46,7 +46,7 @@ export const LEGENDS: Record<string, Legend> = {
       },
     ],
   },
-  battle: { how: "Как начать битву", steps: game(1, "Нажмите «Музыкальная битва»") },
+  battle: { how: "Как начать битву", steps: game("battle", "Нажмите «Музыкальная битва»") },
   rest: {
     how: "Как позвать Соню",
     steps: [
@@ -60,7 +60,7 @@ export const LEGENDS: Record<string, Legend> = {
       },
     ],
   },
-  guess: { how: "Как начать угадайку", steps: game(2, "Нажмите «Пять звёзд, но…»") },
+  guess: { how: "Как начать угадайку", steps: game("reviews", "Нажмите «Пять звёзд, но…»") },
   ask: {
     how: "Как спросить Аркадия",
     steps: [

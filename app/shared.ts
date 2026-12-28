@@ -2,7 +2,7 @@
 import type { Choice, Eve } from "./server/parts/midnight-plan.ts";
 
 export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
-export type GameName = "battle" | "reviews" | "movies" | "own" | "art";
+export type GameName = "battle" | "reviews" | "movies" | "own" | "art" | "frame";
 /** Передачи: Аркадий ведёт, кадры сменяются сами */
 export type StoryName = "news" | "missions" | "awards" | "moment" | "guide";
 export type PartName = "news" | "party" | "moment" | "guide";
@@ -43,6 +43,7 @@ export type Media = { clip: string; at: number; gain: number; mute: boolean; v?:
 export type Game = {
   name: GameName;
   kind: string;
+  source?: string;
   text: string;
   big: boolean;
   answer: string | null;

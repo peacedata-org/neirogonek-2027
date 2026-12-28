@@ -178,7 +178,7 @@ async function whole(name: string, path: string, more: Parameters<typeof open>[1
   say("позвонили: «играть» снова пускает клип, эфир не на паузе", !c.paused && !(await tv.see(() => true)).paused, c);
 
   // Игра
-  tv.act("tile", 0);
+  tv.act("tile", "battle");
   c = await until(f, (x) => x.art === "/cover/battle");
   say("игра: название и рисунок", c.title === "Музыкальная битва" && c.artist === "Аркадий объясняет правила", c);
   say("игра: «назад» нет, «вперёд» есть", c.keys === "nexttrack pause play" && !c.place, c);
@@ -211,7 +211,7 @@ async function whole(name: string, path: string, more: Parameters<typeof open>[1
 
   // Передача
   await tv.see((x) => x.mode === "menu");
-  tv.act("tile", 3);
+  tv.act("tile", "news");
   v = await tv.see((x) => x.mode === "story" && !!x.story?.total);
   c = await until(f, (x) => x.art === "/cover/news" && x.artist.startsWith("1 из"));
   say("передача: название, рисунок, номер", c.title === "Семейные новости", c);

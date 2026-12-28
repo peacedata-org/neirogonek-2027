@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { frame } from "../server/frames.ts";
 import { ART } from "../server/art.ts";
 import { makeQuiz, type Saved, speech, viewGame } from "../server/game.ts";
 
@@ -11,7 +12,12 @@ const words = (t: string): string[] => (t.toLowerCase().match(/[а-яё]{4,}/g) 
 describe("странные картины", () => {
   it("картин не меньше 101, файлы на месте и лёгкие", () => {
     expect(ART.length).toBeGreaterThanOrEqual(101);
-    expect(readdirSync(DIR).toSorted()).toEqual(ART.map((p) => p.file).toSorted());
+    const extra = frame.flatMap((q) => [q.picture!, q.reveal!]);
+    expect(readdirSync(DIR).toSorted()).toEqual([...ART.map((p) => p.file), ...extra].toSorted());
+    for (const file of extra) {
+      expect(file).toMatch(/^(frame|scene)\d+\.webp$/);
+      expect(statSync(`${DIR}/${file}`).size).toBeLessThan(150_000);
+    }
     for (const { file } of ART) {
       expect(file).toMatch(/^p\d{2,3}\.webp$/);
       expect(statSync(`${DIR}/${file}`).size).toBeLessThan(150_000);

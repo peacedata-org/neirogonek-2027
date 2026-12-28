@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
+import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -68,6 +69,7 @@ try {
   const r = await phone();
   check("подключился новый пульт, код убран", !(await tv.locator("#code").isVisible()));
   await tv.keyboard.press("ArrowUp");
+  await selectTile(tv, "missions");
   await tv.keyboard.press("Enter");
   await tv.waitForTimeout(2500);
   check("передача открылась", await tv.locator("#story h1").isVisible());

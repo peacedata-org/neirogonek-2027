@@ -95,7 +95,7 @@ try {
     check(`${i + 1} вопрос помещается`, await fits());
     await tv.screenshot({ path: `${shots}/${i + 1}a-${size.width}.png` });
     if (i === 0) await r.screenshot({ path: `${shots}/remote.png` });
-    if (i % 2) await r.click("#open");
+    if (i % 2) await r.click("#open", { delay: 650 });
     else await tv.keyboard.press("Enter");
     await tv.waitForFunction((x) => document.querySelector("#ans")!.textContent === x, q.answer, { timeout: 5000 });
     await tv.waitForTimeout(300);

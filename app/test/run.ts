@@ -104,6 +104,7 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^server\/art\.ts$/, ["art"]],
+  [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
   [/^server\/links\.ts$/, ["links", "dup"]],
   [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
   [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],

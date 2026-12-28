@@ -139,7 +139,7 @@ describe("эфир после полуночи", () => {
     const list = [{ id: "q", kind: "k", text: "t", answer: "a" }];
     const s = new Show(songs, TILES, {}, Math.random, () => list);
     s.do({ a: "go", x: "clip" });
-    s.do({ a: "tile", x: 4 });
+    s.do({ a: "tile", x: "reviews" });
     const { n } = s.s;
     s.giveWay();
     s.celebrate();

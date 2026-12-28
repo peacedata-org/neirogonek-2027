@@ -1,6 +1,16 @@
 import type { Tile } from "./shared.ts";
 
+/** Выбор с пульта не зависит от того, в каком порядке стоят плитки. */
+export const tileKey = (t: Tile) => t.game ?? t.story ?? t.action;
+
 export const TILES: Tile[] = [
+  {
+    game: "frame",
+    name: "Что за кадром?",
+    about: "Картины, фото, кино и мультики",
+    line: "Сейчас проверим, кто в музее смотрел на картину, а кто на табличку.",
+    icon: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  },
   {
     name: "Музыкальная битва",
     about: "Две команды, пять видов загадок",

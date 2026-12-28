@@ -26,7 +26,7 @@ import { mount as mountParty } from "./parts/party.ts";
 import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
-import { TILES } from "../tiles.ts";
+import { TILES, tileKey } from "../tiles.ts";
 import { local, setZone } from "./zone.ts";
 
 visit();
@@ -142,7 +142,7 @@ type More = {
 /** false: нажатие не ушло. Кнопка ещё ждёт ответа на прошлое или связи нет совсем */
 function act(a: string, x?: string | number, { after, n, at = pressed(), still, done }: More = {}): boolean {
   if (!still) navigator.vibrate?.(12);
-  if (STARTS.includes(a)) wished = Date.now();
+  if (STARTS.includes(a) || (a === "go" && x === "game")) wished = Date.now();
   // Отмечаем только те действия, к которым сейчас ведёт рука урока.
   const lesson =
     !!tour.length &&
@@ -289,34 +289,48 @@ function drawKeys(p: View) {
   if (ok.dataset.face !== face) ok.innerHTML = ok.dataset.face = face;
   drawNow();
 }
-/** Очко засчитываем только после удержания: случайное касание не считается. Столько же в remote.css */
+/** Раскрытие ответа и очки защищены от случайного касания. Столько же в remote.css. */
 const HOLD = 500;
-for (const b of all("#who button")) {
+for (const b of all("#open, #who button")) {
+  const open = b.id === "open";
+  const needsHold = () => !open || b.classList.contains("hold");
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const give = () => {
+  let held = false;
+  const cancel = () => {
+    clearTimeout(timer);
     b.classList.remove("held");
-    if ((b as HTMLButtonElement).disabled) return;
-    act("score", Number(b.dataset.x), { at: b });
-    navigator.vibrate?.([30, 40, 60]);
+  };
+  const give = () => {
+    cancel();
+    if ((b as HTMLButtonElement).disabled || !b.offsetWidth) return;
+    if (open) act("open", undefined, { at: b });
+    else act("score", Number(b.dataset.x), { at: b });
+    if (needsHold()) navigator.vibrate?.([30, 40, 60]);
   };
   b.onpointerdown = (e) => {
-    if (e.button) return;
+    if (e.button || !e.isPrimary) return;
+    cancel();
+    held = needsHold();
+    if (!held) return;
+    const g = S?.game;
     navigator.vibrate?.(12);
     b.classList.add("held");
-    clearTimeout(timer);
-    timer = setTimeout(give, HOLD);
+    timer = setTimeout(() => {
+      // За полсекунды другой пульт мог сменить вопрос или открыть ответ.
+      const now = S?.game;
+      if (S?.mode === "game" && now && g && now.name === g.name && now.step === g.step && now.phase === g.phase) give();
+      else cancel();
+    }, HOLD);
   };
-  b.onpointerup =
-    b.onpointerleave =
-    b.onpointercancel =
-      () => {
-        clearTimeout(timer);
-        b.classList.remove("held");
-      };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = cancel;
   b.oncontextmenu = (e) => e.preventDefault();
-  // С клавиатуры и из программ для незрячих случайно не нажмёшь
-  b.onclick = (e) => e.detail || give();
+  // После удержания отпускание не должно нажать уже появившуюся кнопку «Дальше».
+  // С клавиатуры и из программ для незрячих оставляем обычную активацию.
+  b.onclick = (e) => {
+    if (!e.detail || (!held && !needsHold())) give();
+  };
 }
+for (const b of all(".continueGame")) b.onclick = () => act("go", "game");
 for (const b of all("[data-go]")) b.onclick = () => act("go", b.dataset.go);
 const PAGES = ["home", "music", "screen", "guests", "more", "host", "learn", "texting"];
 function open(page: string) {
@@ -756,7 +770,7 @@ function channel(root: string, k: number) {
   const b = button(`${tile.name}: ${tile.about}`, async () => {
     const g = S?.mode === "game" && S.game?.phase !== "end" ? S.game : null;
     if (g && !(await sure(`Включить «${tile.name}»?`, "Включить", `Сейчас идёт «${g.kind}», она закончится`))) return;
-    act("tile", k);
+    act("tile", tileKey(tile));
     if (tile.action === "karaoke") open("screen");
   });
   b.innerHTML = `<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${CHANNELS[k]!.art}</svg><b></b><small></small>`;
@@ -905,11 +919,21 @@ function show(p: View) {
   }
   const stop = locked(p);
   $("hold").classList.toggle("first", stop);
+  const saved = p.on && p.mode !== "game" && p.mode !== "story" && p.game?.phase !== "end" ? p.game : null;
+  for (const b of all(".continueGame")) {
+    b.hidden = !saved;
+    (b as HTMLButtonElement).disabled = stop;
+    if (saved) {
+      const title = TILES.find((t) => t.game === saved.name)?.name ?? "Свои вопросы";
+      b.textContent = `Продолжить «${title}» · ${saved.step + 1}/${saved.total}`;
+    }
+  }
   for (const b of all(
     "#play button, .pad button, #screen .side [data-a=back], #screen .side [data-a=menu], #screen [data-go]",
   ))
     (b as HTMLButtonElement).disabled = stop && !(player() && b.classList.contains("ok"));
   const g = p.mode === "game" ? p.game : null;
+  $("open").classList.toggle("hold", g?.phase === "ask");
   $("repeat").hidden = g?.phase !== "rules";
   const story = p.mode === "story" && p.story?.name !== "moment" ? p.story : null;
   $("play").hidden = !g && !story;
@@ -941,7 +965,7 @@ function show(p: View) {
           ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"
             ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${solo ? "" : `${g.kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
+            : `${solo ? "" : `${g.source ?? g.kind}. `}Вопрос ${g.step + 1} из ${g.total}. ${g.phase === "answer" ? "Кто угадал? Подержите кнопку" : g.phase === "react" ? "Слово ведущему" : "Дайте всем подумать"}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.phase !== "ask" && !rules && !react;

@@ -494,7 +494,7 @@ async function flow() {
   await tv.waitForTimeout(1500);
   const ws = new WebSocket(`ws://localhost:${PORT}/live?room=${room}`);
   await new Promise((ok) => (ws.onopen = ok));
-  ws.send(JSON.stringify({ do: { a: "tile", x: 4 } }));
+  ws.send(JSON.stringify({ do: { a: "tile", x: "reviews" } }));
   ws.send(JSON.stringify({ whisper: "СЕКРЕТ-НА-УХО" }));
   await wait(500);
   let d = await numbers();
@@ -2042,7 +2042,7 @@ async function look() {
     const pult = await join(false);
     live.push(screen, pult);
     if (i % 9) screen.send(JSON.stringify({ do: { a: "ok" } }));
-    if (i % 4 === 1) screen.send(JSON.stringify({ do: { a: "tile", x: 0 } }));
+    if (i % 4 === 1) screen.send(JSON.stringify({ do: { a: "tile", x: "battle" } }));
     if (i % 7 === 2) screen.send(JSON.stringify({ do: { a: "menu" } }));
     if (i % 11 === 3) screen.send(JSON.stringify({ do: { a: "play" } }));
   }

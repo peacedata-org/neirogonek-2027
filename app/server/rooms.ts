@@ -18,6 +18,7 @@ import { clipFrom, linkIn } from "../sites.ts";
 import { TILES } from "../tiles.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
+import { previousFrames } from "./frames.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
@@ -65,6 +66,10 @@ export type Client = {
   ip: string;
   room: string;
   tv: boolean;
+  /** Предыдущий вечер этого телевизора, только при явном начале нового. */
+  previous?: string;
+  /** На телевизоре до обновления нет первой плитки «Что за кадром?». */
+  legacyMenu?: boolean;
   zone?: number;
   home?: string;
   demo?: boolean;
@@ -238,13 +243,21 @@ export class Rooms {
     return fresh;
   }
 
-  private async load(id: string, create: boolean, ip: string, demo?: boolean) {
+  private async load({ room: id, tv, ip, demo, previous }: Client) {
     const file = `${this.dir}/${id}.json`;
-    const saved = await readJson<{ facts?: Fact[]; parts?: Parts }>(file);
-    if (!saved && !(create && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
+    const saved = await readJson<{ facts?: Fact[]; parts?: Parts; used?: string[] }>(file);
+    if (!saved && !(tv && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
     const { facts = [], parts, ...state } = saved ?? {};
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
+    // У продолжающегося вечера своя история. В новый берём только номера кадров,
+    // без счёта, личных вопросов и остальных данных предыдущей комнаты.
+    if (!saved && previous && this.known.get(previous)?.demo === false) {
+      const old =
+        this.live.get(previous) ??
+        (await readJson<{ used?: string[] }>(`${this.dir}/${previous}.json`).catch(() => null));
+      if (Array.isArray(old?.used)) alive.used = previousFrames(old.used);
+    }
     const known = this.remember(id, ip, !!demo);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz, parts?.owners);
     const watch = new Watch(id, known.demo);
@@ -301,7 +314,7 @@ export class Rooms {
     const { room: id, tv } = ws.data;
     let room = this.rooms.get(id);
     if (!room) {
-      const found = this.fits(ws.data) ? this.load(id, tv, ws.data.ip, ws.data.demo) : Promise.resolve(null);
+      const found = this.fits(ws.data) ? this.load(ws.data) : Promise.resolve(null);
       room = found.then((r) => r ?? Promise.reject(new Error("нет комнаты")));
       this.rooms.set(id, room);
       this.doors.set(id, { who: ws.data.ip, at: Date.now() });
@@ -431,6 +444,9 @@ class Room {
 
   get size() {
     return this.clients.size;
+  }
+  get used() {
+    return this.show.s.used;
   }
   /** Эфир включили */
   get lit() {
@@ -661,7 +677,9 @@ class Room {
     const { me, tv } = ws.data;
     const command = this.show.moment ? this.parts.moment.guard(c, me, tv, this.led) : c;
     const { on: wasOn, paused, seek } = this.show.s;
-    if (!command || !this.show.do(command, me)) return;
+    // Стрелки на телефоне двигают выделение на телевизоре.
+    const screen = tv ? ws : this.show.s.mode === "menu" && [...this.clients].find((c) => c.data.tv);
+    if (!command || !this.show.do(command, me, !!screen && screen.data.legacyMenu)) return;
     if (this.show.s.seek !== seek || this.show.s.paused !== paused) this.moved(this.show.s.paused !== paused);
     this.watch.did(command);
     this.publish(undefined, command.lesson === true ? "lesson" : undefined);
@@ -1260,12 +1278,26 @@ class Room {
     const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
     // Общее для всех собираем один раз, своё у телефона только клипы, заказы и «parts»
     let screen = "";
+    let legacy = "";
     let phone = "";
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
       if (tv) {
-        ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
+        if (ws.data.legacyMenu) {
+          const sel = Math.max(0, state.sel - 1);
+          const card = state.card === null ? null : state.card - 1;
+          ws.send(
+            (legacy ||= JSON.stringify({
+              ...state,
+              sel,
+              card,
+              up: state.up.slice(0, SHOWN),
+              home,
+            } satisfies FromServer)),
+          );
+        } else
+          ws.send((screen ||= JSON.stringify({ ...state, up: state.up.slice(0, SHOWN), home } satisfies FromServer)));
         continue;
       }
       phone ||= JSON.stringify({

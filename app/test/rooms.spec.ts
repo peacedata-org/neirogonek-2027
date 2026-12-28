@@ -112,6 +112,45 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
   return { dir, rooms, fake, enter, evening };
 }
 
+test.concurrent("старое меню: цифры пульта, стрелки и ОК открывают ту плитку, которую видно", async () => {
+  const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
+  const old = await enter("same", "before", true, { legacyMenu: true });
+  const tv = await enter("same", "now", true);
+  const remote = await enter("same", ANNA);
+  await old.send({ do: { a: "ok" } });
+  await old.send({ do: { a: "menu" } });
+  await old.send({ do: { a: "ok" } });
+  expect(old.view().game?.name).toBe("battle");
+  await remote.send({ do: { a: "menu" } });
+  await remote.send({ do: { a: "right" } });
+  expect([old.view().sel, tv.view().sel]).toEqual([1, TILES.findIndex((t) => t.action === "orders")]);
+  await old.send({ do: { a: "ok" } });
+  expect([old.view().card, tv.view().card]).toEqual([1, 2]);
+  await remote.send({ do: { a: "tile", x: "frame" } });
+  expect(tv.view().game?.name).toBe("frame");
+  await remote.send({ do: { a: "tile", x: 0 } });
+  expect(tv.view().game?.name).toBe("battle");
+  rooms.finish();
+});
+
+test.concurrent("после перезапуска новый вечер наследует только номера активных кадров", async () => {
+  const { dir, rooms, evening } = studio();
+  const { room } = await evening();
+  rooms.finish();
+  const file = (id: string) => `${dir}/rooms/${id}.json`;
+  const read = (id: string) => JSON.parse(readFileSync(file(id), "utf8"));
+  writeJson(file(room), { ...read(room), used: ["frame:199", "frame:129", "own:1"], facts: [{ text: "Барсик" }] });
+
+  const next = studio(dir);
+  const tv = await next.enter("fresh", "tv", true, { previous: room });
+  next.rooms.finish();
+  const state = read("fresh");
+  expect(state.used).toEqual(["frame:199"]);
+  expect(state.facts).toEqual([]);
+  expect(JSON.stringify(state)).not.toContain(room);
+  expect(tv.view()).not.toHaveProperty("used");
+});
+
 test.concurrent("заказы видит только тот телефон, что заказал, коды телефонов не видит никто", async () => {
   const { dir, rooms, evening } = studio();
   const { room, tv, anna, boris } = await evening();
@@ -971,7 +1010,7 @@ test.concurrent("в загадке с отрывком и в уроке песн
   await anna.send({ do: { a: "stop" } });
   // Клип откроется заново, и экран скажет, как он
   expect([anna.view().mode, lag()]).toEqual(["clip", "идёт"]);
-  await anna.send({ do: { a: "tile", x: TILES.findIndex((x) => x.game) } });
+  await anna.send({ do: { a: "tile", x: "battle" } });
   // Правила: песня идёт фоном и может ждать сеть
   expect(await stands()).toBe("стоит");
   for (let i = 0; i < 5 && !anna.view().game!.media; i++) await anna.send({ do: { a: "ok" } });

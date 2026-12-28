@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:f
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import type { View } from "../shared.ts";
+import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${process.env.HOME}/code/new-2027/data`;
@@ -92,12 +93,7 @@ async function studio(port: number, broken: boolean, width: number, height: numb
     });
   const open = async () => {
     if (now().mode !== "menu") await tv.keyboard.press("Escape");
-    await tv.waitForTimeout(200);
-    for (let i = 0; i < 9 && now().sel !== 3; i++) {
-      const { sel } = now();
-      await tv.keyboard.press(sel % 3 ? "ArrowLeft" : sel < 3 ? "ArrowDown" : "ArrowUp");
-      await tv.waitForTimeout(80);
-    }
+    await selectTile(tv, "news");
     await tv.keyboard.press("Enter");
     for (let i = 0; i < 40 && !now().story?.slide; i++) await tv.waitForTimeout(100);
     await tv.waitForTimeout(500);

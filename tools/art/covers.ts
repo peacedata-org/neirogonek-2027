@@ -16,6 +16,7 @@ const host = /<svg class="host cheer".*?<\/svg>/s.exec(hello)![0];
 type Card = { x: number; y: number; wide: number; ground: string; art?: string };
 const fill = (color: string) => `<path fill="${color}" d="M-60-90h320v300H-60z"/>`;
 const CARDS: Record<string, Card> = {
+  frame: { x: 100, y: 47, wide: 152, ground: fill("#07384c") },
   battle: { x: 92, y: 45, wide: 156, ground: `${fill("#1a0a26")}<path fill="#2a1040" d="M0 160L200-60v90L70 160z"/>` },
   reviews: { x: 110, y: 44, wide: 172, ground: fill("#f1ece0") },
   movies: { x: 95, y: 46, wide: 190, ground: fill("#00994a") },
