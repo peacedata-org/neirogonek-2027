@@ -40,6 +40,16 @@
 
 `/admin`, подробно в [docs/admin.md](../docs/admin.md). `server/pulse.ts` копит числа, `server/period.ts` собирает их за сутки, 7 или 30 дней, `server/watch.ts` смотрит на эфир, `server/readers.ts` и `web/here.ts` знают, кто читает лендинг, `server/online.ts` и `web/online.ts` дают график «Сколько людей», а рисует все графики `web/graph.ts` (Lightweight Charts, только на этой странице), `server/store.ts` пишет в базу, `server/tags.ts` считает ссылки с метками (`web/tag.ts` помнит метку, `web/links.ts` генератор), `server/health.ts` решает, что написать сверху. Со страниц вести приходят на `/beat` (`web/beat.ts`, `web/fail.ts`). Проверка: `bun run test admin`.
 
+## Зеркала клипов
+
+Гостей больше, чем тянет канал сервера: песни отдают ещё и другие машины. Как поставить: [docs/mirrors.md](../docs/mirrors.md), почему так: [docs/decisions.md](../docs/decisions.md).
+
+- `server/mirrors.ts`: читает `data/mirrors.json` без перезапуска, следит за здоровьем машин, решает, какому вечеру какая, и сколько мест они прибавили (`places` в `server/limits.ts`)
+- `web/ahead.ts`: страница пробует зеркало и сама уходит с него при любой беде
+- `deploy/mirror.sh`: поставить, выключить, убрать. На самой машине работает `deploy/mirror/`
+
+Проверка: `bun run test mirrors mirror-caddy`. Вторая берёт настоящий Caddy, нужен Docker.
+
 ## Поиск песен на пульте
 
 `web/search.ts` ищет прямо на телефоне: «абба», «дансинг квин», `ruki vverh`, забытая раскладка (`fuf` это «ага»), опечатка. В словах до шести букв прощает только мелочь: соседние буквы местами, похожий звук, другое окончание, иначе «стинг» находил бы Sultans of Swing. Кириллицу и латиницу приводит к одному звучанию, а что так не угадать («битлз», «эйси диси»), записано в `web/said.ts`.

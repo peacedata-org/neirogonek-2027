@@ -15,7 +15,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Дата файла с точкой, а не с запятой: иначе здешний список не сойдётся со списком машины
 export LC_ALL=C.UTF-8
-# Смотрим на зеркало так же, как гости: мимо прокси
+# Прокси нужен, только если прямой вход по ssh режут: см. brisk
+proxy=${ALL_PROXY:-${all_proxy:-${HTTPS_PROXY:-${https_proxy:-}}}}
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
 server=${MIRROR_SERVER:-neirogonek}
 list=${MIRROR_LIST:-/srv/neirogonek/data/mirrors.json}
@@ -43,8 +44,9 @@ rows() {
 }
 
 # ——— Машина ———
-# aim АДРЕС[:ПОРТ]: дальше $m это вход на неё, одной командой
+# aim АДРЕС[:ПОРТ] [КЛЮЧИ_SSH]: дальше $m это вход на неё, одной командой
 aim() {
+  target=$1
   ip=${1%:*}
   local port=22 key
   [ "$ip" = "$1" ] || port=${1##*:}
@@ -52,16 +54,59 @@ aim() {
   key=${key/#\~/$HOME}
   [ -r "$key.pub" ] || die "Нет ключа $key.pub, передайте другой: MIRROR_KEY=файл"
   pub=$(cat "$key.pub")
-  door=(-p "$port" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o LogLevel=ERROR)
+  door=("${@:2}" -p "$port" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o LogLevel=ERROR)
   m=$tmp/m
-  printf '#!/bin/sh\nexec ssh' >"$m"
-  printf ' %q' ${MIRROR_SSH:-} "${door[@]}" -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes "root@$ip" >>"$m"
-  printf ' "$@"\n' >>"$m"
-  chmod 700 "$m"
+  printf '#!/bin/sh\nexec ssh' >"$m.part"
+  printf ' %q' ${MIRROR_SSH:-} "${door[@]}" -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes "root@$ip" >>"$m.part"
+  printf ' "$@"\n' >>"$m.part"
+  chmod 700 "$m.part"
+  mv "$m.part" "$m"
+  # Гость смотрит без VPN. Если здесь всё идёт через него, на зеркало глядим мимо: через саму сетевую карту
+  near=()
+  if [[ $(ip -4 route get "$ip" 2>/dev/null) =~ dev\ (tun|wg|ppp) ]]; then
+    local card
+    card=$(ip -4 route show default | grep -oP 'dev \K\S+' | grep -vE '^(tun|wg|ppp)' | head -1 || true)
+    [ -z "$card" ] || near=(--interface "$card")
+  fi
+}
+look() { curl --noproxy '*' "${near[@]}" "$@"; }
+# Другой путь: через здешний прокси
+detour() {
+  [ -n "$proxy" ] && command -v nc >/dev/null || return 1
+  local kind=connect
+  [[ $proxy != socks* ]] || kind=5
+  aim "$target" -o "ProxyCommand=nc -X $kind -x ${proxy##*/} %h %p"
+}
+# Прямой ssh за границу провайдеры режут в сотни раз. Пробуем 30 МБ за восемь секунд одним потоком: таких потом шесть, на 13 ГБ хватит
+quick() {
+  sed -n '1,2p' "$tmp/want" | cut -d' ' -f1 | sed "s|^|$clips/|" >"$tmp/probe"
+  (set +o pipefail && xargs -d '\n' cat <"$tmp/probe" 2>/dev/null | head -c 30000000 | timeout 8 "$m" 'cat >/dev/null' 2>/dev/null)
+}
+paved=''
+brisk() {
+  paved=1
+  quick && return
+  cp "$m" "$m.was"
+  if detour && quick; then
+    say "   Напрямую ssh режут, везу через прокси"
+  else
+    mv "$m.was" "$m"
+    say "   ВНИМАНИЕ: по ssh отсюда медленно, песни поедут долго. Включите VPN и повторите ту же команду, продолжит с этого места"
+  fi
+}
+# Пускают ли по ключу. Не соединились вовсе: может, отсюда туда не пройти, а через прокси выйдет
+away() { grep -qiE 'timed out|refused|reset|closed|unreachable|no route' "$tmp/why"; }
+knock() {
+  "$m" true </dev/null 2>"$tmp/why" && return
+  away && detour && "$m" true </dev/null 2>"$tmp/why"
 }
 # Кладёт наш ключ, если его там ещё нет
 enter() {
-  "$m" true 2>"$tmp/why" && return
+  knock && return
+  ! away || {
+    cat "$tmp/why" >&2
+    die "До машины не достучаться по ssh. Проверьте адрес, включена ли она, и включите VPN: за границу ssh отсюда режут"
+  }
   local put="mkdir -p -m 700 ~/.ssh && echo '$pub' >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
   # Хостер мог положить другой наш ключ
   if ! ssh ${MIRROR_SSH:-} "${door[@]}" -o BatchMode=yes "root@$ip" "$put" 2>>"$tmp/why"; then
@@ -97,6 +142,7 @@ missing() {
 # Везём по три песни в несколько потоков. На место файл встаёт, только когда докачан целиком: в перечень половинка не попадёт
 send() {
   local round
+  [ -n "$paved" ] || { missing && [ "$(wc -l <"$tmp/miss")" -lt 10 ]; } || brisk
   "$m" 'rm -rf /srv/mirror/part/*'
   for round in 1 2 3 4 5 6; do
     missing && [ ! -s "$tmp/miss" ] && return 0
@@ -127,6 +173,7 @@ add() {
   local counting=$!
   enter
   wait $counting || exit 1
+  brisk
 
   say "2. Ставлю Caddy, тот же, что на главном сервере"
   local image box magic names need
@@ -156,10 +203,10 @@ add() {
   say "4. Жду сертификат"
   local host='' try name till=$((SECONDS + 180))
   while [ -z "$host" ] && [ $SECONDS -lt $till ]; do
-    # Своё имя лучше всех, за ним голый адрес: ему не нужен DNS. Имена sslip.io и nip.io ждём, только если на адрес не дают
-    for name in $own "$ip" $([ $((till - SECONDS)) -gt 140 ] || echo "$magic.sslip.io $magic.nip.io"); do
-      curl -fsS -m 4 --noproxy '*' --resolve "$name:443:$ip" -o /dev/null "https://$name/sent" 2>"$tmp/curl" && host=$name && break
-    done
+    # Своё имя лучше всех, за ним голый адрес: ему не нужен DNS. Имена sslip.io и nip.io ждём, только если на адрес не дают.
+    # Спрашивает главный сервер: у здешнего провайдера машина может быть закрыта, и сертификат тут ни при чём
+    names="$own $ip $([ $((till - SECONDS)) -gt 140 ] || echo "$magic.sslip.io $magic.nip.io")"
+    host=$(main "for n in $names; do curl -fsS -m 4 --resolve \$n:443:$ip -o /dev/null https://\$n/sent && echo \$n && break; done" 2>"$tmp/curl" || true)
     [ -n "$host" ] || sleep 3
   done
   [ -n "$host" ] || {
@@ -183,7 +230,11 @@ add() {
   version=$(bun -e 'const { version } = await import(process.argv[1]); console.log(version(process.argv[2]))' "$PWD/app/server/files.ts" "$clips/$clip.mp4")
   main "curl -fsS -m 10 -r 0-1 -o /dev/null 'https://$host/clip/$clip'" ||
     die "Главный сервер зеркало не видит. Подождите минуту и повторите ту же команду"
-  if speed=$(curl -fsS -m 90 --noproxy '*' -D "$tmp/head" -o "$tmp/clip" -w '%{speed_download}' "https://$host/clip/$clip?v=$version"); then
+  if [ ${#near[@]} -gt 0 ] && ! look -sS -m 8 -o /dev/null https://ya.ru 2>/dev/null; then
+    near=()
+    say "   Мимо VPN отсюда не выйти: видно ли зеркало обычным гостям, проверить не могу. Откройте с телефона https://$host/clip/$clip"
+  fi
+  if speed=$(look -fsS -m 90 -D "$tmp/head" -o "$tmp/clip" -w '%{speed_download}' "https://$host/clip/$clip?v=$version"); then
     cmp -s "$tmp/clip" "$clips/$clip.mp4" || die "Песня пришла испорченной, зеркало не включаю"
     grep -qi '^access-control-allow-origin: \*' "$tmp/head" && grep -qi 'max-age=2592000' "$tmp/head" ||
       { cat "$tmp/head" >&2; die "Ответ не такой, как у главного сервера, зеркало не включаю"; }
@@ -217,9 +268,11 @@ status() {
   rows >"$tmp/rows"
   [ -s "$tmp/rows" ] || { echo "Зеркал нет, все клипы отдаёт главный сервер"; return; }
   while read -r name host ssh mbit on; do
-    said=$(curl -fsS -m 8 --noproxy '*' -o /dev/null "https://$host/sent" 2>&1 && echo "отсюда видно") || said="ОТСЮДА НЕ ВИДНО"
     aim "$ssh"
-    "$m" 'ufw status 2>/dev/null | grep -q "Status: active"' </dev/null 2>/dev/null || said="$said, СТЕНЫ НЕТ или не войти"
+    said=$(look -fsS -m 8 -o /dev/null "https://$host/sent" 2>&1 && echo "отсюда видно") || said="ОТСЮДА НЕ ВИДНО"
+    if ! knock; then said="$said, по ssh не войти"; else
+      "$m" 'ufw status 2>/dev/null | grep -q "Status: active"' </dev/null 2>/dev/null || said="$said, СТЕНЫ НЕТ"
+    fi
     echo "   $name: https://$host, до $mbit Мбит/с, $on, $said"
   done <"$tmp/rows"
   echo "Что видит сайт:"
@@ -234,7 +287,7 @@ sync() {
   order
   while read -r name host ssh rest; do
     aim "$ssh"
-    if send </dev/null; then echo "   $name: все песни на месте"; else bad=1; echo "   $name: доехало не всё, остальное отдаёт главный сервер"; fi
+    if knock && send </dev/null; then echo "   $name: все песни на месте"; else bad=1; echo "   $name: доехало не всё, остальное отдаёт главный сервер"; fi
   done <"$tmp/rows"
   return $bad
 }
