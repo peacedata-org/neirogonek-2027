@@ -33,11 +33,9 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 SURE = 2
 DOWN = "Сайт не открывается"
 FINE = "Наладилось"
-# Сроки в секундах, каждый на всё дело целиком. Худший случай: сайт 10, интернет 6, вызов дежурства 3, другие дороги 5, звонок 4,
-# письму остаётся 22. Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
+# Сроки в секундах, каждый на всё дело целиком. Худший случай: сайт 10, интернет 6, другие дороги 5, звонок 4,
+# письмам остаётся 25. Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
 SITED, NET, LAUNCH, ROADS, BELL, END = 10, 6, 3, 5, 4, 50
-# Меньше этого письму не оставляем: лучше не ждать звонка
-MAIL = 10
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
 CROWD, CALM = 150, 100
 CROWDED = "Много гостей"
@@ -224,6 +222,10 @@ def count(book, found, near, rooms, last, now):
     """found: сломано, near: ещё не в порядке, last: прошлая проверка. Обновляет книгу поломок, отдаёт новые"""
     found = {name(what): (what, todo) for what, todo in found.items()}
     near = {name(what) for what in near}
+    for key in found:
+        # Успела пройти, а «Наладилось» так и не ушло: теперь это другая поломка
+        if book.get(key, {}).get("clear", 0) >= SURE:
+            del book[key]
     fresh = [key for key in found if key not in book]
     for key, (what, todo) in found.items():
         p = book.setdefault(key, {"since": now, "clean": last, "seen": 0, "told": False})
@@ -235,7 +237,7 @@ def count(book, found, near, rooms, last, now):
             continue  # пока сайт лежит, об остальном ничего не известно
         elif not p["told"]:
             del book[key]
-        elif key in near:  # память была 97%, стала 96%: ещё не наладилось
+        elif key in near and p["clear"] < SURE:  # память была 97%, стала 96%: ещё не наладилось
             p["clear"] = 0
             p.pop("ended", None)
         else:
@@ -285,17 +287,18 @@ def post(env, subject, text, seconds=30):
     print(f"Письмо: {subject}")
 
 
-def wake(env, *call, wait=0):
+def wake(env, call, words, wait=0):
     """Запускает дежурство, не дожидаясь пятиминутки. Отдельной задачей: простой потомок погас бы вместе со сторожем.
-    "fast": мы увидели поломку в первый раз, перепроверь и звони. "letter", тема, текст: сейчас уйдёт письмо, звони сразу. wait: столько секунд ждём, пока позвонит"""
+    fast: мы увидели поломку в первый раз, перепроверь и звони. letter: только words. Это темы и тексты писем, которые сейчас уйдут, о них звони сразу.
+    wait: столько секунд ждём, пока позвонит. Зовём один раз за запуск, сколько бы всего ни сломалось: письма ждать не могут"""
     if not env.get("DUTY_HOOK"):
         return
     # Сторожа запустили на пробу с другим сайтом и папкой: дежурство возьмёт их же, а не настоящие
     same = [f"--setenv=WATCH_SITE={SITE}", f"--setenv=WATCH_DATA={DATA.resolve()}"]
-    task = ["systemd-run", "--user", "--quiet", "--collect", f"--unit=neirogonek-duty-{call[0]}-{time.time_ns()}", "--description=Нейрогонёк: быстрый звонок дежурному"]
+    task = ["systemd-run", "--user", "--quiet", "--collect", f"--unit=neirogonek-duty-{call}-{time.time_ns()}", "--description=Нейрогонёк: быстрый звонок дежурному"]
     limits = ["--property=RuntimeMaxSec=4min", "--property=Nice=10", *(["--wait"] if wait else [])]
     try:
-        subprocess.run([*task, *limits, *same, str(Path(__file__).resolve().with_name("duty.py")), *call], check=True, timeout=wait or LAUNCH)
+        subprocess.run([*task, *limits, *same, str(Path(__file__).resolve().with_name("duty.py")), call, *words], check=True, timeout=wait or LAUNCH)
     except (OSError, subprocess.SubprocessError) as e:
         print(f"Быстрый звонок дежурному не вышел: {type(e).__name__}")
 
@@ -317,8 +320,9 @@ def main():
     fresh = count(book, broken, near, rooms, last, now)
     # Сразу: дежурство прочитает отсюда, а мы не потеряем счёт, что бы ни случилось с письмом
     save(book)
+    words = lambda: [x for _, subject, text in letters(book, rooms) if not subject.startswith(FINE) for x in (subject, text)]
     if fresh:
-        wake(env, "fast")
+        wake(env, "fast", words())
     if DOWN in broken:
         broken = explain(broken, roads())
         [(what, todo)] = broken.items()
@@ -326,19 +330,18 @@ def main():
         save(book)
     for what, todo in broken.items():
         print(f"Сломано: {what}. {todo}")
+    if words() and not fresh:
+        wake(env, "letter", words(), wait=BELL)
     mail = letters(book, rooms)
     for i, (key, subject, text) in enumerate(mail):
         # Письма делят оставшееся время поровну: застряло одно, успеет другое
-        share = lambda: max(0.1, end - time.monotonic()) / (len(mail) - i)
-        fine = subject.startswith(FINE)
-        if not fine:
-            wake(env, "letter", subject, text, wait=BELL if share() > BELL + MAIL else 0)
+        share = max(0.1, end - time.monotonic()) / (len(mail) - i)
         try:
-            post(env, subject, text, share())
+            post(env, subject, text, share)
         except (OSError, smtplib.SMTPException) as e:
             print(f"Письмо не ушло, повторю через минуту: {why(e)}")
             continue
-        if fine:
+        if subject.startswith(FINE):
             del book[key]
         else:
             book[key]["told"] = True

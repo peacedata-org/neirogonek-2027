@@ -143,6 +143,22 @@ def locked():
     return lock
 
 
+def load():
+    """Книга дежурства. Не читается: откладываем её и начинаем заново, иначе молчали бы, пока не починят руками"""
+    try:
+        book = json.loads(BOOK.read_text())
+        if isinstance(book, dict):
+            return book
+        why = "внутри не то"
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        why = type(e).__name__
+    print(f"book.json не читается ({why}): отложил в book.json.bad, начинаю новую")
+    os.replace(BOOK, BOOK.with_name("book.json.bad"))
+    return {}
+
+
 def save(book):
     part = BOOK.with_suffix(f".{os.getpid()}.part")
     part.write_text(json.dumps(book, ensure_ascii=False, indent=1))
@@ -163,49 +179,53 @@ def main():
     env, call = watch.settings(), sys.argv[1] if len(sys.argv) > 1 else ""
     if call in ("show", "done"):
         with locked():
-            book = json.loads(BOOK.read_text()) if BOOK.exists() else {}
+            book = load()
             return show(book) if call == "show" else save({**book, "open": {}})
     key = env.get("ADMIN_KEY")
     if not env.get("DUTY_HOOK") or not key:
         sys.exit("В data/.env нет DUTY_HOOK или ADMIN_KEY, образец в .env.example")
-    looked, found, entries, sure = time.time(), None, None, set()
-    if call != "letter":
-        if call == "fast":
-            # Первую неудачу видел сторож, она у него записана
-            sure = set(watch.load())
-        else:
-            found = watch.look(key)
-            sure = {watch.name(what) for what in found[0]} if found else set()
-        going = {}
-        if call == "fast" or sure:
-            time.sleep(LATER if deploying() else SOON)
-            looked, going = time.time(), watch.roads()
-            found = watch.look(key)
-        if found is None:
-            return print("Дома нет интернета, пропускаю")
-        if watch.DOWN not in found[0]:
-            try:
-                entries = watch.within(watch.SITED, lambda: watch.admin(key, "journal"))
-            except (OSError, ValueError, AttributeError) as e:
-                print(f"Журнал не прочитал, попробую в следующий раз: {watch.why(e)}")
-        found = watch.explain(found[0], going), found[2], sure
+    if words := sys.argv[2:]:
+        # Сторож вот-вот напишет об этом хозяину: звоним сразу
+        with locked():
+            report(env, words, None, None, time.time())
+    if call == "letter":
+        return
+    looked, going, entries = time.time(), {}, None
+    if call == "fast":
+        # Первую неудачу видел сторож, она у него записана
+        found, sure = None, set(watch.load())
+    else:
+        found = watch.look(key)
+        sure = {watch.name(what) for what in found[0]} if found else set()
+    if call == "fast" or sure:
+        time.sleep(LATER if deploying() else SOON)
+        looked, going = time.time(), watch.roads()
+        found = watch.look(key)
+    if found is None:
+        return print("Дома нет интернета, пропускаю")
+    if watch.DOWN not in found[0]:
+        try:
+            entries = watch.within(watch.SITED, lambda: watch.admin(key, "journal"))
+        except (OSError, ValueError, AttributeError) as e:
+            print(f"Журнал не прочитал, попробую в следующий раз: {watch.why(e)}")
+    found = watch.explain(found[0], going), found[2], sure
     with locked():
-        report(env, sys.argv[2:4], found, entries, looked)
+        report(env, [], found, entries, looked)
 
 
 def report(env, words, found, entries, looked):
-    """Записывает новое и звонит. words: о чём письмо сторожа, found: для harm, looked: когда смотрели"""
+    """Записывает новое и звонит. words: темы и тексты писем сторожа, found: для harm, looked: когда смотрели"""
     now = time.time()
-    book = json.loads(BOOK.read_text()) if BOOK.exists() else {}
+    book = load()
     if isinstance(book.get("down"), list):  # так писали до 28 декабря 2026
         book["down"] = dict.fromkeys(book["down"], looked)
     # Другой запуск смотрел позже нас: по прежнему взгляду о той же поломке позвонили бы ещё раз. Время из будущего: часы переводили
     late = looked < book.get("looked", 0) <= now
     if not late:
         book["looked"] = looked
-    if not found:
-        letter(book, *words, looked)
-    elif not late:
+    for what, text in zip(words[::2], words[1::2]):
+        letter(book, what, text, looked)
+    if found and not late:
         harm(book, *found, looked)
     if entries is not None:
         news(book, entries, now)

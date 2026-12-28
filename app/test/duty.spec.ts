@@ -1,6 +1,15 @@
 /** Сторож и дежурство: deploy/watch.py и deploy/duty.py. Сайт и почта не нужны, вместо звонка дежурному свой сервер */
 import { afterAll, expect, test } from "bun:test";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 
 const deploy = `${import.meta.dir}/../../deploy`;
@@ -69,7 +78,7 @@ def call(module, args, views):
     time.sleep(0.02)
     module.main()
 def wake(env, *args, **k):
-    if not lost: call(duty, args, [])
+    if not lost: call(duty, [x for a in args for x in (a if isinstance(a, list) else [a])], [])
 watch.wake = wake
 def note(work):
     said.clear(); work(); out.append("".join(said))
@@ -199,6 +208,24 @@ test("книги ещё нет: забываем старый журнал, но
   ).toEqual(["З", ["Память N%"]]);
 });
 
+test("«Наладилось» не ушло, а сайт снова упал: это новая поломка, и звонок, и письмо", async () => {
+  const fixed = "book()\nturn(bad); turn(bad); mail[0] = False; turn(ok); turn(ok); mail[0] = True";
+  const again = ["З", "П", "", "", "З", "П"];
+  expect(await play(`bad = down; ${fixed}; mail[0] = False; turn(bad); mail[0] = True; turn(bad)`)).toEqual(again);
+  // Перед возвращением показатель побыл жёлтым
+  const yellow = "mail[0] = False; turn(({}, ['Память 91%'], (5, 200))); turn(bad); mail[0] = True; turn(bad)";
+  expect(await play(`bad = red(); ${fixed}; ${yellow}`)).toEqual([...again.slice(0, 4), "", "З", "П"]);
+});
+
+test("книга не читается: откладываем её, о поломке звоним, о старом журнале нет", async () => {
+  const later = "entries.append('старое'); he(ok); entries.append('новое'); he(ok)";
+  expect(await play(`book('{"open": {'); turn(down); ${later}`)).toEqual(["З", "", "З"]);
+  expect(readFileSync(`${dir}/play${plays - 1}/duty/book.json.bad`, "utf8")).toBe('{"open": {');
+  expect(await play(`book('[]'); ${later}`)).toEqual(["", "З"]);
+  expect(await play("book(); he(ok)")).toEqual([""]);
+  expect(existsSync(`${dir}/play${plays - 1}/duty/book.json.bad`)).toBe(false);
+});
+
 test("здоровье мигнуло красным один раз: пятиминутка не звонит", async () => {
   expect(await play("book()\nhe(red(), ok); he(red(), red('Диск 98%')); he(red(), red('Память 98%'))")).toEqual([
     "",
@@ -235,13 +262,39 @@ out.extend([p["seen"], p["told"], time.monotonic() - began < 3.5])`;
     writeFileSync(`${dir}/stuck/${x}`, "#!/bin/sh\nexec sleep 30\n");
     chmodSync(`${dir}/stuck/${x}`, 0o755);
   }
-  const go = (n: number, mail: number) => {
+  // Двенадцать поломок разом, и дежурство не запускается: вызов всё равно один, а письма уходят все
+  const many = `
+import os, smtplib, subprocess
+for x in ("LAUNCH", "BELL", "END", "MAIL"): setattr(watch, x, getattr(watch, x, 0) / 10)
+class Mail:
+    def __init__(self, *a, **k): time.sleep(0.15)
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def login(self, *a): pass
+    def send_message(self, m): out.append(1)
+smtplib.SMTP_SSL = Mail
+names = [f"Беда {x}" for x in "абвгдежзиклм"]
+watch.look = lambda key: ({x: "Чините" for x in [*names, *extra]}, [], (5, 200))
+watch.BOOK.write_text(json.dumps({x: {"since": 1, "seen": 1, "told": False, "clear": 0} for x in names}))
+watch.main()
+out[:] = [len(out), len(open(os.environ["WATCH_DATA"] + "/calls").readlines())]`;
+  writeFileSync(`${dir}/stuck/systemd-run`, "#!/bin/sh\necho x >>$WATCH_DATA/calls\nexec sleep 30\n");
+  const go = (n: number, code: string) => {
     const data = `${dir}/slow${n}`;
     mkdirSync(data);
     writeFileSync(`${data}/.env`, settings);
-    return py(slow(mail), { WATCH_DATA: data, PATH: `${dir}/stuck:${process.env.PATH}` });
+    return py(code, { WATCH_DATA: data, PATH: `${dir}/stuck:${process.env.PATH}` });
   };
-  const [sent, stuck] = await Promise.all([go(1, 0.6), go(2, 30)]);
+  const [sent, stuck, known, fresh] = await Promise.all([
+    go(1, slow(0.6)),
+    go(2, slow(30)),
+    go(3, `extra = []${many}`),
+    go(4, `extra = ["Новая"]${many}`),
+  ]);
+  expect([known, fresh]).toEqual([
+    [12, 1],
+    [12, 1],
+  ]);
   expect(sent).toEqual(["Нейрогонёк: Сайт не открывается", 2, true, true]);
   expect(stuck).toEqual([2, false, true]);
 });
