@@ -630,6 +630,12 @@ describe("вести со страниц", () => {
       for (const fail of ours)
         expect(news(() => say({ clip: one.clip, sec: 0, fail }, PC)).map((x) => x.level)).toEqual(["warn"]);
     });
+    it("новая версия посреди вечера не вышла, играет прежняя: запись тихая", () => {
+      const list = news(() => say({ fail: "Fresh page: does not play", page: "screen", clip: undefined }, TV));
+      expect(list.map((x) => [x.level, x.source, x.text])).toEqual([
+        ["info", "Новая версия", "Осталась прежняя страница: Fresh page: does not play"],
+      ]);
+    });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
       for (const [at, want] of [
         ["192.0.2.1:123", "Chrome 138, телевизор"],

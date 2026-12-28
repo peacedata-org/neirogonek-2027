@@ -3,7 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { markOf, stamp } from "../mark.ts";
-import { makeFresh, OFF } from "../server/fresh.ts";
+import { makeFresh, OFF, SWAP_OFF } from "../server/fresh.ts";
 
 const dir = mkdtempSync(`${tmpdir()}/fresh-`);
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -22,6 +22,9 @@ test("сервер называет метки своей сборки, а с р
   for (const x of [dist, data]) mkdirSync(x);
   for (const x of ["index", "p"]) writeFileSync(`${dist}/${x}.html`, stamp(page(x)));
   const on = makeFresh(dist, data).pages();
+  expect(on.swap).toBe(true);
+  writeFileSync(`${data}/${SWAP_OFF}`, "");
+  expect(makeFresh(dist, data).pages()).toEqual({ ...on, swap: false });
   expect(on).toMatchObject({ tv: markOf(stamp(page("index"))), remote: markOf(stamp(page("p"))) });
   writeFileSync(`${data}/${OFF}`, "");
   expect(makeFresh(dist, data).pages()).toMatchObject({ tv: "", remote: "" });

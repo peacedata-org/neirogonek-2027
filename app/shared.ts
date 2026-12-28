@@ -215,8 +215,9 @@ export type FromServer =
   | { type: "full" }
   | { type: "move"; room: string };
 
-/** Метки страниц, которые сервер отдаёт сейчас (mark.ts). Пусто: не обновляемся. spread: на сколько секунд страницам разойтись */
-export type Pages = { tv: string; remote: string; spread: number };
+/** Метки страниц, которые сервер отдаёт сейчас (mark.ts). Пусто: не обновляемся. spread: на сколько секунд страницам разойтись.
+ *  swap: можно ли менять страницу посреди вечера */
+export type Pages = { tv: string; remote: string; spread: number; swap?: boolean };
 
 /** after: у "place" песня, сразу после которой поставить x.
  *  n: какая песня шла, когда нажали (State.n). Идёт уже другая: нажатие опоздало, сервер его отбрасывает.

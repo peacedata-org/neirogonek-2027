@@ -98,6 +98,11 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     // За VPN клипы часто рвутся не по нашей вине. Область и провайдера в журнал не пишем
     const far = where(ip)?.host ? `, ${FAR}` : "";
     const place = `${spot}${browserOf(agent)}, ${DEVICE[kind]}${far}`;
+    // Новая версия посреди вечера не вышла: играет прежняя, зритель ничего не заметил. Будить дежурного незачем
+    if (fail.startsWith("Fresh page: ")) {
+      journal.note("info", "Новая версия", fail.slice(0, 400), place, true, "Осталась прежняя страница");
+      return true;
+    }
     // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";

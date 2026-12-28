@@ -6,6 +6,8 @@ import type { Pages } from "../shared.ts";
 
 /** Рубильник: файл с этим именем лежит в data, и страницы никто не обновляет. Перезапуск не нужен */
 export const OFF = "fresh-off";
+/** Второй: страницы не меняются посреди вечера, а там, где терять нечего, обновляются как обычно */
+export const SWAP_OFF = "swap-off";
 const EVERY = 5000;
 /** За столько секунд страницы расходятся, чтобы не качать новую всем разом */
 const SPREAD = Number(process.env.SHOW_FRESH ?? 300);
@@ -20,17 +22,21 @@ const read = (dist: string, name: string) => {
 
 export function makeFresh(dist: string, data: string) {
   const marks = { tv: read(dist, "index"), remote: read(dist, "p") };
-  const off = () => existsSync(`${data}/${OFF}`);
-  let stopped = off();
+  const has = (name: string) => existsSync(`${data}/${name}`);
+  const look = () => ({ stopped: has(OFF), swap: !has(SWAP_OFF) });
+  let now = look();
   return {
-    pages: (): Pages => ({ ...(stopped ? { tv: "", remote: "" } : marks), spread: SPREAD }),
+    pages: (): Pages => ({ ...(now.stopped ? { tv: "", remote: "" } : marks), spread: SPREAD, swap: now.swap }),
     /** changed: рубильник повернули, пора сказать всем */
     watch(changed: () => void) {
       setInterval(() => {
-        const now = off();
-        if (now === stopped) return;
-        stopped = now;
-        console.log(now ? "Обновление страниц у зрителей выключено" : "Обновление страниц у зрителей включено");
+        const was = now;
+        now = look();
+        if (now.stopped === was.stopped && now.swap === was.swap) return;
+        const on = (x: boolean) => (x ? "включено" : "выключено");
+        console.log(
+          `Обновление страниц у зрителей ${on(!now.stopped)}, посреди вечера ${on(!now.stopped && now.swap)}`,
+        );
         changed();
       }, EVERY).unref();
     },
