@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, bequeath, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
-import { leave, lyrics, nearest, note, reach, ready, stock, stocked } from "./ahead.ts";
+import { leave, lyrics, nearest, note, reach, ready, stock, stocked, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -778,6 +778,7 @@ function open(clip: string, song = false) {
   dry = 0;
   playing = clip;
   if (player === video) filmed = clip;
+  yieldTo(clip);
   player.src = player === video ? (song && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
 }
 /** Клип, который стоит именно в видео */
