@@ -12,6 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { readJson, version } from "../server/files.ts";
 import { fixKeyframes } from "../server/keyframes.ts";
@@ -87,6 +88,30 @@ test("клип заменили посреди подготовки: громк�
     expect(song.gain).toBe(gain);
     expect(song.v).toBe(version(file));
     expect(await lies(file)).toBe(0);
+  }
+});
+test("клип, который менять не ждали, заменили до починки: громкость и вид меряем заново", async () => {
+  put(second);
+  await Promise.all(["keyframes", "still"].map((f) => rm(`${data}/${f}.json`)));
+  const { gain, still } = await load();
+  expect(still).toBeBoolean();
+  const unsure = {
+    "версии ещё нет, просто число": () => writeFileSync(`${data}/keyframes.json`, JSON.stringify({ [CLIP]: 49 })),
+    "вид не записан": () => rm(`${data}/still.json`),
+  };
+  for (const [name, forget] of Object.entries(unsure)) {
+    put(first);
+    expect((await load()).gain).not.toBe(gain);
+    writeFileSync(`${data}/still.json`, JSON.stringify({ [CLIP]: !still })); // у прежнего было иначе
+    await forget();
+    heard = (text) => {
+      if (!text.startsWith("Проверяю новые клипы")) return;
+      heard = () => {};
+      put(second);
+    };
+    await load().finally(() => (heard = () => {}));
+    const song = await load();
+    expect([name, song.gain, song.still, song.v]).toEqual([name, gain, still, version(file)]);
   }
 });
 test("прежняя запись, просто число: проверяем один раз и запоминаем версию", async () => {

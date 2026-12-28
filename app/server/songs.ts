@@ -94,15 +94,16 @@ export async function loadSongs(data: string): Promise<Song[]> {
   type Fixed = { n: number; v: string };
   const fixed = (await readJson<Record<string, Fixed | number | null>>(`${data}/keyframes.json`)) ?? {};
   const path = (clip: string) => `${data}/clips/${clip}.mp4`;
-  const known = (clip: string) => {
-    const was = (fixed[clip] as Partial<Fixed> | null | undefined)?.v;
-    return typeof was === "string" ? was === versionIfAny(path(clip)) : null;
-  };
   const still = (await readJson<Record<string, boolean | undefined>>(`${data}/still.json`)) ?? {};
   const clips = songs.map((s) => s.clip);
+  // Версию смотрим один раз и дальше сверяем с ней: файл могут заменить в любой миг
+  const seen = new Map(clips.map((c) => [c, versionIfAny(path(c))]));
+  const known = (clip: string) => {
+    const was = (fixed[clip] as Partial<Fixed> | null | undefined)?.v;
+    return typeof was === "string" ? was === seen.get(clip) : null;
+  };
   const swapped = new Set(clips.filter((c) => known(c) === false));
   const fresh = clips.filter((c) => still[c] === undefined || !known(c));
-  const todo = clips.filter((c) => loud[c] == null || swapped.has(c));
   const each = async (list: string[], work: (clip: string) => Promise<void>) => {
     const left = [...list];
     const worker = async () => {
@@ -115,15 +116,18 @@ export async function loadSongs(data: string): Promise<Song[]> {
   if (fresh.length) console.log(`Проверяю новые клипы: ${fresh.length}`);
   await each(fresh, async (c) => {
     try {
-      const { n, v } = await fixKeyframes(path(c));
+      const { n, v, was } = await fixKeyframes(path(c));
+      if (was !== seen.get(c)) swapped.add(c); // заменили только что, прежние замеры не про него
       // ffmpeg и при -c copy возвращает ложные опорные кадры
       if (n === null) console.log(`Оглавление не разобрал, перемотка осталась как есть: ${c}`);
       else fixed[c] = { n, v };
     } catch (e) {
       // На сервере клипы закрыты от записи. Эфир важнее: клип играет как есть, в следующий раз попробуем снова
       console.log(`Перемотку не починил: ${c}.`, e instanceof Error ? e.message : e);
+      if (versionIfAny(path(c)) !== seen.get(c)) swapped.add(c);
     }
   });
+  const todo = clips.filter((c) => loud[c] == null || swapped.has(c));
   if (todo.length) {
     console.log(`Меряю громкость новых клипов: ${todo.length}`);
     await each(todo, async (c) => void (loud[c] = await loudness(path(c))));

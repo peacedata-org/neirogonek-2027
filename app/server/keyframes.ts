@@ -104,12 +104,16 @@ async function take(file: string) {
   }
 }
 
-/** n: сколько ложных опорных кадров убрали, null: оглавление не разобрали и файл не трогали. v: версия того файла, что проверили.
+/** n: сколько ложных опорных кадров убрали, null: оглавление не разобрали и файл не трогали.
+ *  v: версия того файла, что проверили, was: какой она была до починки.
  *  Файл открываем один раз: пока читаем, на его место могут положить новый, и тогда прежняя таблица испортила бы его */
-export async function fixKeyframes(file: string, signal?: AbortSignal): Promise<{ n: number | null; v: string }> {
+export async function fixKeyframes(file: string, signal?: AbortSignal) {
   const { f, locked } = await take(file);
-  const result = async (n: number | null) => ({ n, v: stamp(await f.stat({ bigint: true })) });
+  const now = async () => stamp(await f.stat({ bigint: true }));
+  let was = "";
+  const result = async (n: number | null) => ({ n, v: await now(), was });
   try {
+    was = await now();
     const { at, moov } = await contents(f);
     for (const trak of boxes(moov, "trak")) {
       const stbl = find(trak, "mdia", "minf", "stbl");
