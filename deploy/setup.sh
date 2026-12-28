@@ -15,9 +15,9 @@ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.d
 chmod 644 /usr/share/keyrings/tailscale-archive-keyring.gpg /etc/apt/keyrings/docker.asc
 apt-get update
 apt-get $O install tailscale docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-# автообновления безопасности, при нужде перезагрузка в 6 утра
+# автообновления безопасности. Сам сервер не перезагружается, только руками: кто-то может смотреть
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
-printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "06:00";\n' > /etc/apt/apt.conf.d/52neirogonek
+printf 'Unattended-Upgrade::Automatic-Reboot "false";\n' > /etc/apt/apt.conf.d/52neirogonek
 # вход только по ключу; 00- читается раньше cloud-init, а sshd берёт первое значение
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\nMaxAuthTries 3\nX11Forwarding no\n' > /etc/ssh/sshd_config.d/00-neirogonek.conf
 sshd -t; systemctl reload ssh
