@@ -2,7 +2,7 @@
  *  Запуск: bun run test mobile */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
+import { chromium, type BrowserContextOptions, type Page, type Route } from "playwright-core";
 import { firefox, found } from "./firefox.ts";
 import { mute, old } from "./old.ts";
 import { agree } from "./sure.ts";
@@ -930,6 +930,45 @@ async function withoutStorage() {
   );
 }
 
+/** Список песен оборвался посреди ответа: телефон говорит, что связи нет, и просит ещё раз, а не ждёт студию вечно */
+async function torn() {
+  const page = await phone(390, 780);
+  await page.addInitScript(() => {
+    if (top !== window) return;
+    const real = window.fetch;
+    let left = 1;
+    window.fetch = ((...x: Parameters<typeof fetch>) => {
+      if (x[0] !== "/songs" || left-- <= 0) return real(...x);
+      const body = new ReadableStream<Uint8Array>({
+        start(out) {
+          out.enqueue(new TextEncoder().encode('[{"id":'));
+          setTimeout(() => out.error(new TypeError("Load failed")), 100);
+        },
+      });
+      return Promise.resolve(new Response(body));
+    }) as typeof fetch;
+  });
+  await page.goto(`${base}/m`);
+  const lost = page.locator("#tuning span", { hasText: "Нет связи" });
+  const said = lost.waitFor().then(() => true, () => false); // prettier-ignore
+  const came = page.locator("#off").waitFor({ state: "hidden" }).then(() => true, () => false); // prettier-ignore
+  check("обрыв посреди списка песен: телефон сказал о связи", await said);
+  check("обрыв посреди списка песен: телефон подключился сам", await came);
+}
+
+/** Рамка с эфиром не загрузилась: телефон вставляет её заново, а не включает студию вечно */
+async function lame(name: string, spoil: (x: Route) => unknown) {
+  const page = await phone(390, 780);
+  let asked = 0;
+  await page.route("**/tv", (x) => (asked++ ? x.continue() : void spoil(x)));
+  // Полной загрузки не ждём: рамка нарочно зависла
+  await page.goto(`${base}/m`, { waitUntil: "domcontentloaded" });
+  const veil = page.locator("#off");
+  await page.locator("#tuning span", { hasText: "Экран" }).waitFor();
+  const came = await veil.waitFor({ state: "hidden", timeout: 20_000 }).then(() => true, () => false); // prettier-ignore
+  check(`рамка с эфиром, ${name}: загрузилась со второго раза`, came && asked === 2, `запросов ${asked}`);
+}
+
 type Parts = Record<string, () => Promise<unknown>>;
 const together = (parts: Parts) =>
   Promise.all(
@@ -937,7 +976,23 @@ const together = (parts: Parts) =>
       run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
     ),
   );
-await together({ evening1, games, guests, dark, scan, iphone, aged, hasty, landing, denied, fox, withoutStorage });
+await together({
+  evening1,
+  games,
+  guests,
+  dark,
+  scan,
+  iphone,
+  aged,
+  hasty,
+  landing,
+  denied,
+  fox,
+  withoutStorage,
+  torn,
+  mute: () => lame("ответа нет", () => {}),
+  sick: () => lame("сервер перезапускается", (x) => x.fulfill({ status: 502, body: "Bad Gateway" })),
+});
 // Здесь считаем миллисекунды: рядом с дюжиной страниц замер врал бы
 await together({ seam, pinned: () => seam(true) });
 await browser.close();

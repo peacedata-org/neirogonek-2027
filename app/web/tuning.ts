@@ -22,7 +22,7 @@ export function tune(step: "connect" | "songs" | "screen" | "control" | "full" |
     bar.querySelector("b")!.textContent = percent;
   }
   bar.querySelector("span")!.textContent = retry
-    ? "Ещё попытка"
+    ? "Нет связи"
     : step === "control"
       ? "Пульт"
       : songs
