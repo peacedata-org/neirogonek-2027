@@ -166,7 +166,7 @@ async function midnight() {
   tv.act("eve", "tv");
   broken.act("eve", "show");
   await broken.page.route(/\/clip\/mn/, (r) => r.abort());
-  game.act("tile", 4);
+  game.act("tile", "reviews");
   await Bun.sleep(500);
   game.act("ok");
   await Bun.sleep(500);

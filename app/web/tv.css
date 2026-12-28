@@ -1272,6 +1272,11 @@ body {
   color: var(--gold);
 }
 #menu h2 {
+  position: relative;
+  top: -0.5rem;
+  display: flex;
+  align-items: center;
+  height: 3rem;
   font-size: 2.7rem;
   margin: 0 0 0.6rem;
   line-height: 1.1;
@@ -1457,12 +1462,22 @@ body {
 .shown #sub {
   display: none;
 }
+/* Два ряда и половина следующего. Запас по краям — под золотую рамку. */
+#tileWindow {
+  overflow: hidden auto;
+  margin: -1rem;
+  height: 40.5rem;
+  scrollbar-width: none;
+}
+#tileWindow::-webkit-scrollbar {
+  display: none;
+}
 #tiles {
   display: grid;
+  padding: 1rem;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 1fr;
+  grid-auto-rows: 15rem;
   gap: 1rem;
-  height: calc(100% - 7.6rem);
 }
 /* Плитка похожа на канал: своя картинка, номер зелёным, как на старом телевизоре */
 .tile {
@@ -1931,6 +1946,29 @@ body {
 #intro p + p b {
   color: #b8265e;
 }
+/* Застольный клуб: пока заставка грузится, видно обычное название игры. */
+#game.rules.club header {
+  position: relative;
+  margin: 0 -2.6rem;
+  padding: 0 2.6rem;
+  height: 22.5rem;
+}
+#game.rules.club header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 1rem 1rem 0 0;
+  background: url("./brand/frame-club.webp") center / cover no-repeat;
+}
+#game.rules.club #intro {
+  height: 7.4rem;
+}
+#game.rules.club #intro p {
+  top: 1rem;
+}
 #game.rules #ask {
   margin-top: 1.4rem;
   font-size: 2.9rem;
@@ -2139,4 +2177,91 @@ body {
   background: var(--gold);
   color: #241703;
   box-shadow: 0 0 0 0.35rem #241703;
+}
+
+/* «Что за кадром?»: при раскрытии кадр остаётся в том же месте и масштабе. */
+.cinema .scene,
+.cinema #clip,
+.cinema #clock {
+  display: none;
+}
+[data-m="game"].cinema #game {
+  display: grid;
+  grid-template-columns: 66.4rem 1fr;
+  grid-template-rows: 1fr 15rem 22.35rem 1fr;
+  column-gap: 2.2rem;
+  align-items: center;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 2.2rem;
+  border-radius: 0;
+}
+.cinema #game header {
+  grid-column: 1 / 3;
+  font-size: 2.25rem;
+  line-height: 1.12;
+}
+.cinema #game header b {
+  max-width: 66.4rem;
+}
+.cinema #game header span {
+  font-size: 2rem;
+  white-space: nowrap;
+}
+.cinema #game #pic {
+  position: static;
+  grid-area: 2 / 1 / 4 / 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cinema #game p {
+  position: static;
+  grid-column: 2;
+  text-align: left;
+  white-space: normal;
+}
+.cinema #game.options #ask {
+  grid-row: 2 / 4;
+  white-space: normal;
+  font-size: 2.15rem;
+  line-height: 1.16;
+}
+.cinema #ask b {
+  display: block;
+  font-size: 2.55rem;
+  margin-bottom: 1.9rem;
+}
+.cinema #ask span {
+  display: block;
+  margin-top: 0.85rem;
+  padding: 0.9rem 1.1rem;
+  background: #19345c;
+  border-radius: 0.7rem;
+}
+.cinema #ask span::first-letter {
+  color: var(--gold);
+}
+.cinema #game #ans {
+  grid-row: 2;
+  align-self: end;
+}
+.cinema #game #note {
+  grid-row: 3;
+  align-self: start;
+  margin-top: 1.5rem;
+  font-size: 2.1rem;
+}
+.cinema #game.react #note {
+  grid-row: 2 / 4;
+  align-self: center;
+  margin: 0;
+}
+.cinema #game footer {
+  position: static;
+  grid-area: 4 / 1;
+  text-align: left;
+  white-space: normal;
 }

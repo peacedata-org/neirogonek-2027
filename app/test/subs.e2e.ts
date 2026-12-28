@@ -139,7 +139,7 @@ try {
     mode("clip клип без голоса", PORT, false, []),
     mode("studio студия, голос запрещён", PORT + 1, true, [{ a: "go", x: "studio" }]),
     mode("menu меню с голосом", PORT + 1, false, [{ a: "menu" }]),
-    mode("game игра без голоса", PORT, false, [{ a: "tile", x: 0 }, { a: "ok" }, { a: "ok" }]),
+    mode("game игра без голоса", PORT, false, [{ a: "tile", x: "battle" }, { a: "ok" }, { a: "ok" }]),
     mode("rest едим с голосом", PORT + 1, false, [{ a: "go", x: "rest" }]),
     mode("voice клип с голосом", PORT + 1, false, []),
     midnight(),

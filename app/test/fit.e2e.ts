@@ -66,7 +66,7 @@ frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "ask");
 frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "answer");
 
 // Правила всех игр, в первый раз и на бис: ворчит Аркадий по-разному
-for (const name of ["battle", "reviews", "movies", "art", "own"] as const)
+for (const name of ["battle", "reviews", "movies", "art", "frame", "own"] as const)
   for (const again of [0, 1, 2, 3]) {
     const list = [{ id: "", kind: "", text: "", answer: "" }];
     const game = viewGame({ name, list, i: 0, phase: "rules", score: [0, 0], again });
@@ -101,6 +101,7 @@ function put({ game: g, intro }: Card) {
   const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
   const box = $("game");
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
+  box.classList.toggle("club", g.name === "frame" && g.phase === "rules");
   box.querySelector("header b")!.textContent = g.kind;
   box.querySelector("header span")!.textContent = "Оливье 1 : 1 Шуба";
   $("intro").innerHTML = intro ?? "";

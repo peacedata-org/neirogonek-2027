@@ -185,6 +185,7 @@ class Pult {
     this.$("#play").hidden = false;
     this.text("#ptext", text);
     this.text("#open", open);
+    this.$("#open").classList.toggle("hold", open === "Показать ответ");
     this.$("#open").hidden = !open;
     this.$("#who").hidden = !who;
     this.html('#who [data-x="0"] span', "<small>Команда</small>Оливье");
@@ -480,7 +481,7 @@ const SCENES: Record<string, Step[]> = {
       make: (p) => p.play("Вопросы от своих. Аркадий объясняет правила", "Мы готовы"),
     },
     {
-      text: "Подумали вслух? Нажмите «Показать ответ»",
+      text: "Подумали вслух? Подержите «Показать ответ» полсекунды",
       tv: "ask",
       at: "#open",
       make: (p) => p.play("Вопрос 1 из 5. Дайте всем подумать", "Показать ответ"),

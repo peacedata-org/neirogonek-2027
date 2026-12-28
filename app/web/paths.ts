@@ -115,8 +115,9 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       name: "Прошептать",
       text: "Напишите выше и нажмите сюда",
     }),
-    art: { how: "Как начать игру", steps: game(3, "Нажмите «Нейросеть сошла с ума»") },
-    movies: { how: "Как начать игру", steps: game(4, "Нажмите «Кино наоборот»") },
+    frame: { how: "Как начать игру", steps: game("frame", "Нажмите «Что за кадром?»") },
+    art: { how: "Как начать игру", steps: game("art", "Нажмите «Нейросеть сошла с ума»") },
+    movies: { how: "Как начать игру", steps: game("movies", "Нажмите «Кино наоборот»") },
     karaoke: tile("Как включить караоке", 1, "Караоке"),
     news: early("Как прислать новость", ...GUESTS, {
       at: "#news form",

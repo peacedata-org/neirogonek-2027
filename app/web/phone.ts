@@ -346,6 +346,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
         ? [["h2", g.score[0] === g.score[1] ? "Ничья!" : `Победа: ${g.teams[g.score[0] > g.score[1] ? 0 : 1]}`]]
         : [
             // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
+            ["p", g.source],
             ["strong", g.phase === "react" ? "" : g.answer],
             ["p", rules && `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»`],
             [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(rules ? rules[0] : g.text)],

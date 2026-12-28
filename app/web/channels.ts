@@ -8,7 +8,21 @@ const star = (x: number, y: number, r: number) => {
   }
   return `M${p.join("L")}z`;
 };
+// Соня вместо совы в «Застольном клубе».
+const lens = `<circle r="16" fill="#22263e"/><circle r="14" fill="#495573" stroke="#ffd160" stroke-width="3"/><path fill="#ffcc47" d="M-10-4q11-1 20 4C7 12-10 10-10-4"/><ellipse cx="1" cy="2" rx="4" ry="6" fill="#171c32"/><circle cx="-1" r="1.7" fill="#fff"/><path d="M-11-5Q0-6 10 0" fill="none" stroke="#171c32" stroke-width="3" stroke-linecap="round"/>`;
 export const CHANNELS: { art: string }[] = [
+  {
+    art: `<path fill="#07384c" d="M0 0h200v140H0z"/><path fill="#ffce5b" d="M27 29l40 5v7l-34-4zM36 41l31 4v6l-25-3zM45 52l23 3v6l-17-2zM173 29l-40 5v7l34-4zM164 41l-31 4v6l25-3zM155 52l-23 3v6l17-2z"/>
+     <path fill="#fff0a4" d="M48 7q1 10 8 10-7 0-8 10-1-10-8-10 7 0 8-10M153 4q1 12 10 12-9 0-10 12-1-12-10-12 9 0 10-12"/>
+     <path fill="#bdc8dc" d="M63 37Q58 17 61 4q11 1 24 12 15-5 30 0Q128 5 139 4q3 13-2 33l4 14h-5q-5 25-36 25T64 51h-5z"/>
+     <path fill="#ff9789" d="M66 11l13 8-12 10zM134 11l-13 8 12 10z"/>
+     <path fill="#475473" d="M85 16l7-2 1 11zM96 13h8l-4 15zM115 16l-7-2-1 11z"/>
+     <path fill="#fff8ed" d="M70 53h60q-10 23-30 23T70 53"/>
+     <path d="M86 60l-37 9m38-5L59 80m55-20 37 9m-38-5 28 16" stroke="#fff8ed" stroke-width="2.5" stroke-linecap="round"/>
+     <path d="M94 44q6-5 12 0" fill="none" stroke="#ffd160" stroke-width="4"/><g transform="translate(82 44)">${lens}</g><g transform="translate(118 44) scale(-1 1)">${lens}</g>
+     <path d="M89 66q7 3 11-4 4 7 11 4" fill="none" stroke="#22263e" stroke-width="2.5" stroke-linecap="round"/><path fill="#c45261" d="M94 58q6-4 12 0l-6 6z"/>
+     <path fill="#fc3942" d="M100 79q-28-18-21 12l21-7 21 7q7-30-21-12"/><circle cx="100" cy="81" r="6" fill="#bc1938"/>`,
+  },
   {
     // Муз-ТВ: треугольники сошлись в поединке
     art: `<defs><linearGradient id="k1" x2="1" y2="1"><stop stop-color="#ff9a8a"/><stop offset=".45" stop-color="#ff0a8c"/><stop offset="1" stop-color="#a400e0"/></linearGradient></defs><path fill="#1a0a26" d="M0 0h200v140H0z"/><g fill="url(#k1)" stroke="url(#k1)" stroke-width="8" stroke-linejoin="round"><path d="M34 16l46 30-46 30z"/><path d="M150 16l-46 30 46 30z"/></g><path d="M92 6l-9 26h13l-8 26 25-33h-14l10-19z" fill="#ffe600"/><circle cx="46" cy="46" r="4" fill="#1a0a26"/><circle cx="138" cy="46" r="4" fill="#1a0a26"/>`,

@@ -3,7 +3,7 @@ import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
-import { GUIDE, PANEL } from "../tiles.ts";
+import { GUIDE, PANEL, tileKey } from "../tiles.ts";
 import { hhmm, MOSCOW } from "../shared.ts";
 import type {
   Command,
@@ -182,6 +182,19 @@ export class Show {
     const { again, panel, intro, say, order } = fresh;
     const ours = Object.entries(saved).filter(([key]) => Object.hasOwn(fresh, key));
     this.s = { ...fresh, ...Object.fromEntries(ours), again, panel, intro, say, order };
+    // У открытой игры или карточки мог смениться номер в меню.
+    const { game, story, mode, card } = this.s;
+    if (card !== null) {
+      const k = tiles.findIndex((t) => t.action === "orders");
+      this.s.card = k < 0 ? null : k;
+      if (k >= 0) this.s.sel = k;
+    } else if (mode === "game" && game) {
+      const k = tiles.findIndex((t) => t.game === game.name);
+      if (k >= 0) this.s.sel = k;
+    } else if (mode === "story" && story) {
+      const k = tiles.findIndex((t) => t.story === story.name);
+      if (k >= 0) this.s.sel = k;
+    }
     const old = saved.order ?? [];
     const kept = old.filter((id) => this.songs.has(id));
     const known = new Set(kept);
@@ -793,7 +806,7 @@ export class Show {
   private cut = { n: 0, at: 0, who: "" };
 
   /** Одна команда пульта. true, если что-то поменялось. who: код телефона, с которого она пришла */
-  do(c: Command, who = ""): boolean {
+  do(c: Command, who = "", legacyMenu = false): boolean {
     if (this.missed(c)) return false;
     const { a, x, after } = c;
     const s = this.s;
@@ -807,22 +820,27 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        const last = this.tiles.length; // под плитками ещё ряд из трёх кнопок: урок, «Показать QR-код», «На весь экран»
+        // Вкладка телевизора, открытая до обновления, ещё не рисует первую плитку.
+        const offset = legacyMenu ? 1 : 0;
+        const sel = Math.max(0, s.sel - offset);
+        const last = this.tiles.length - offset; // под плитками ещё ряд из трёх кнопок: урок, «Показать QR-код», «На весь экран»
         const flat = a === "left" || a === "right";
         // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
-        const edge = (a === "down" && s.sel >= last - 3) || (a === "up" && s.sel < 3);
-        if (s.sel >= last || edge) {
-          const col = s.sel < last ? s.sel % 3 : s.sel - last;
+        const edge = (a === "down" && sel >= last - 3) || (a === "up" && sel < 3);
+        if (sel >= last || edge) {
+          const col = sel < last ? sel % 3 : sel - last;
           const next = flat ? col + (a === "right" ? 1 : -1) : col;
           if (next < 0 || next > 2) return false;
-          Object.assign(s, { sel: flat || s.sel < last ? last + next : (a === "up" ? last - 3 : 0) + col, say: null });
+          // Последний ряд может быть неполным. Возвращаемся в свой столбец.
+          const bottom = last - 1 - ((last - 1 - col) % 3);
+          Object.assign(s, { sel: offset + (flat || sel < last ? last + next : a === "up" ? bottom : col), say: null });
           return true;
         }
         const d = { up: -3, down: 3, left: -1, right: 1 }[a];
-        const k = s.sel + d;
-        const sameRow = Math.floor(k / 3) === Math.floor(s.sel / 3);
-        if (k < 0 || k >= this.tiles.length || (Math.abs(d) === 1 && !sameRow)) return false;
-        Object.assign(s, { sel: k, say: null });
+        const k = sel + d;
+        const sameRow = Math.floor(k / 3) === Math.floor(sel / 3);
+        if (k < 0 || k >= last || (Math.abs(d) === 1 && !sameRow)) return false;
+        Object.assign(s, { sel: k + offset, say: null });
         return true;
       }
       case "menu":
@@ -841,6 +859,7 @@ export class Show {
         if (s.panel !== null) return this.inPanel(a);
         if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play", x });
         if (s.mode !== "menu") return this.do({ a: "menu" });
+        if (legacyMenu && s.sel === 0) s.sel = 1;
         const tile = this.tiles[s.sel];
         if (!tile) return this.do({ a: ["guide", "qr", "wide"][s.sel - this.tiles.length]! });
         if (tile.story) return this.tell(tile.story, tile.name);
@@ -855,12 +874,17 @@ export class Show {
         this.say(tile.line);
         return true;
       }
-      case "tile":
-        // Телефон запускает плитку сразу, без стрелок
-        if (typeof x !== "number" || !this.tiles[x]) return false;
+      case "tile": {
+        // Пульты, открытые до «Что за кадром?», присылают номер в старом меню.
+        const old = ["battle", "orders", "karaoke", "news", "reviews", "art", "movies", "missions", "awards"];
+        const name = typeof x === "number" ? old[x] : x;
+        if (!name) return false;
+        const k = this.tiles.findIndex((t) => tileKey(t) === name);
+        if (k < 0) return false;
         if (s.mode !== "menu") this.go("menu");
-        s.sel = x;
+        s.sel = k;
         return this.do({ a: "ok" });
+      }
       case "wide":
         s.wide = (s.wide ?? 0) + 1;
         return true;

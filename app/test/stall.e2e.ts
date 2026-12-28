@@ -194,10 +194,10 @@ async function switched() {
     const m = JSON.parse(String(e.data)) as FromServer;
     if (m.type === "state") view = m;
   };
-  const press = (a: string, n?: number) => pult.send(JSON.stringify({ do: { a, x: n } }));
+  const press = (a: string, n?: number | string) => pult.send(JSON.stringify({ do: { a, x: n } }));
   const now = () => view as View | null;
   await soon(() => !!now());
-  press("tile", 0);
+  press("tile", "battle");
   await soon(() => now()!.mode === "game");
   x.it.net = "junk";
   const nameless = () => x.it.fails.some((f) => f.clip === "");

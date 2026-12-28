@@ -288,8 +288,8 @@ function invent() {
   const turn = dayOf(now) - 20 * DAY + 8 * HOUR;
   for (let at = first; at <= now; at += HOUR) {
     const grow = 0.25 + (0.75 * (at - first)) / (30 * DAY);
-    // Сегодня гости есть в каждом часе: иначе до полудня по Москве на графике один столбик, и соседей не сравнить
-    const c = Math.max(at >= dayOf(now) ? 0.1 : 0, crowd(at) * grow);
+    // Для проверки краёв после изменения ширины нужны два непустых часа, если второй уже начался.
+    const c = at === dayOf(now) || at === dayOf(now) + HOUR ? 0.1 : crowd(at) * grow;
     const r = (n: number) => Math.round(n * c);
     for (const [k, n] of [
       ["phone", 210],
@@ -494,7 +494,7 @@ async function flow() {
   await tv.waitForTimeout(1500);
   const ws = new WebSocket(`ws://localhost:${PORT}/live?room=${room}`);
   await new Promise((ok) => (ws.onopen = ok));
-  ws.send(JSON.stringify({ do: { a: "tile", x: 4 } }));
+  ws.send(JSON.stringify({ do: { a: "tile", x: "reviews" } }));
   ws.send(JSON.stringify({ whisper: "СЕКРЕТ-НА-УХО" }));
   await wait(500);
   let d = await numbers();
@@ -2042,7 +2042,7 @@ async function look() {
     const pult = await join(false);
     live.push(screen, pult);
     if (i % 9) screen.send(JSON.stringify({ do: { a: "ok" } }));
-    if (i % 4 === 1) screen.send(JSON.stringify({ do: { a: "tile", x: 0 } }));
+    if (i % 4 === 1) screen.send(JSON.stringify({ do: { a: "tile", x: "battle" } }));
     if (i % 7 === 2) screen.send(JSON.stringify({ do: { a: "menu" } }));
     if (i % 11 === 3) screen.send(JSON.stringify({ do: { a: "play" } }));
   }

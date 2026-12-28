@@ -9,7 +9,7 @@ import { mail } from "./letters.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
 
-const GAMES: GameName[] = ["battle", "reviews", "movies", "art"];
+const GAMES: GameName[] = ["battle", "reviews", "movies", "art", "frame"];
 
 /** Играем, пока вопросы не кончатся. Место в игре важно: от него зависят запасные реплики. */
 function everyQuestion(quiz: Quiz, name: GameName) {
@@ -23,7 +23,7 @@ function everyQuestion(quiz: Quiz, name: GameName) {
       const first = list[i - 1]?.kind !== q.kind;
       // Без своих реплик вопрос звучит по-разному на соседних местах, запоминаем оба
       for (const at of q.react || name !== "battle" ? [i] : [i - (i % 2), i - (i % 2) + 1])
-        found.set(q.react ? q.id : `${q.id} ${at}`, { q, i: at, first });
+        found.set(q.react || name === "frame" ? q.id : `${q.id} ${at}`, { q, i: at, first });
     });
     idle = found.size === before ? idle + 1 : 0;
   }

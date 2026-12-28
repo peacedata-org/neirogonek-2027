@@ -44,7 +44,7 @@ async function press(ip: string, room: string, times: number) {
   send({ do: { a: "ok" } });
   for (let i = 0; i < times; i++) {
     send({ part: "news", data: { add: `Новость ${i}` } });
-    send({ do: { a: "tile", x: 3 } });
+    send({ do: { a: "tile", x: "news" } });
     for (let k = 0; k < 60 && !view?.story?.slide; k++) await Bun.sleep(20);
     send({ do: { a: "stop" } });
     for (let k = 0; k < 60 && view?.story; k++) await Bun.sleep(20);

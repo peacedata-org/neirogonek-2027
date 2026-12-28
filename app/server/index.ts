@@ -223,6 +223,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
   const id = crypto.randomUUID();
   const me = url.searchParams.get("me") ?? "";
   const tv = url.searchParams.get("as") === "tv";
+  const previous = url.searchParams.get("previous") ?? "";
   const agent = req.headers.get("user-agent") ?? "";
   const via = url.searchParams.get("via") ?? "";
   const kind = kindOf(agent, via, url.searchParams.has("touch"));
@@ -238,6 +239,8 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       ip,
       room,
       tv,
+      legacyMenu: tv && !url.searchParams.has("frames"),
+      previous: tv && !demo && /^[\w-]{16}$/.test(previous) ? previous : undefined,
       zone,
       home,
       demo,

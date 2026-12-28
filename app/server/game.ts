@@ -1,6 +1,7 @@
 /** Игры-викторины: вопрос на экране, команды совещаются, ведущий открывает ответ и отдаёт очко. */
 import { createHash } from "node:crypto";
 import type { Game, GameName, Line, Media, Song } from "../shared.ts";
+import { framePools } from "./frames.ts";
 import { ART } from "./art.ts";
 import { readable } from "./voice.ts";
 import { REACTIONS } from "./reactions.ts";
@@ -16,6 +17,8 @@ export type Question = {
   answer: string;
   note?: string;
   picture?: string;
+  reveal?: string;
+  source?: string;
   /** Что играет, пока думают, и что после ответа */
   ask?: Media;
   open?: Media;
@@ -183,6 +186,11 @@ export function makeQuiz(
       // Сначала новые, а кончились: самые давние
       return mixed.sort((a, b) => at(a) - at(b)).slice(0, n);
     };
+    if (name === "frame")
+      return shuffled(
+        framePools.flatMap((pair) => take(pair, 1)),
+        random,
+      );
     if (name !== "battle") return take(name === "reviews" ? reviews : name === "art" ? art : movies, 8);
     // Из каждого вида по два вопроса, одна песня не встречается дважды
     const out: Question[] = [];
@@ -205,6 +213,7 @@ export function viewGame(g: Saved): Game {
     g.phase === "rules" ? RULES[g.name] : g.phase === "title" ? { ...RUBRICS[q.kind]!, title: q.kind } : null;
   return {
     name: g.name,
+    ...((g.phase === "ask" || open) && q.source ? { source: q.source } : {}),
     kind: rules?.title ?? q.kind,
     text: rules?.text ?? q.text,
     big: !rules && !!q.big,
@@ -226,9 +235,17 @@ export function viewGame(g: Saved): Game {
     score: g.score,
     teams: TEAMS,
     media: (g.phase === "end" || rules ? null : open ? q.open : q.ask) ?? null,
-    picture: g.phase === "end" || rules ? null : (q.picture ?? null),
+    picture: g.phase === "end" || rules ? null : ((open ? q.reveal : null) ?? q.picture ?? null),
     soon: (g.phase !== "end" && g.list[g.phase === "rules" ? 0 : g.i + 1]?.picture) || null,
   };
+}
+
+// Номера вариантов нужны на экране, но не в речи ведущего.
+const unnumber = (line: string) => line.replace(/^[123]\. /, "");
+
+function frameSpeech(q: Question) {
+  const lines = q.text.split("\n").map((line) => unnumber(line).replace(/([^.!?…])$/, "$1."));
+  return q.source + ". " + lines.join(" ");
 }
 
 /** Правила вида уже прозвучали на заставке, здесь только сам вопрос. */
@@ -262,6 +279,11 @@ const own = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0)
 /** Реплика об исходе: team = -1, если не угадал никто, 2, если угадали обе команды. */
 export function reaction(g: Saved, team: 0 | 1 | -1 | 2): string {
   const q = g.list[g.i]!;
+  if (g.name === "frame") {
+    if (team === -1) return "Счёт остаётся прежним.";
+    if (team === 2) return "По очку обеим командам!";
+    return `Очко команде «${TEAMS[team]}»!`;
+  }
   const answer = (q.kind === "Продолжи песню" ? q.note! : q.answer).replace(/[.!?]+$/, "");
   const text =
     q.react?.[team < 0 ? "none" : "hit"] ?? (team < 0 ? NONE : HIT)[(own(q.id) + g.i) % NONE.length]!(answer);
@@ -275,8 +297,11 @@ export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   if (!q) return null;
   if (phase === "end") return verdict(g);
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
-  if (phase === "answer")
-    return q.open && RUBRICS[q.kind] ? null : `${q.answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  if (phase === "answer") {
+    const answer = g.name === "frame" ? unnumber(q.answer) : q.answer;
+    return q.open && RUBRICS[q.kind] ? null : `${answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+  }
+  if (g.name === "frame" && phase === "ask") return frameSpeech(q);
   if (phase === "react") return g.react ?? null;
   if (phase === "title") return RUBRICS[q.kind]?.say ?? null;
   return announce(q, g.list[i - 1]?.kind !== q.kind);

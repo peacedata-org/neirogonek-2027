@@ -7,7 +7,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import type { Entry, Game, Media, Progress, View } from "../shared.ts";
 import { address, forget, guide, leave, lyrics, nearest, note, reach, ready, stock } from "./ahead.ts";
-import { PANEL, TILES } from "../tiles.ts";
+import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
@@ -80,6 +80,7 @@ let phone: Solo | undefined;
 let drawLock: (() => void) | undefined;
 /** Адрес с «?new» начинает вечер с чистого листа */
 const anew = location.search === "?new";
+const previous = anew && !demo && !inPhone ? stored("room") : null;
 if (anew) history.replaceState(null, "", location.pathname);
 else spoiled = !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
 let room = demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
@@ -216,7 +217,7 @@ const WIDE = TILES.length + 2;
 const bubble = makeBubble();
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -1153,16 +1154,31 @@ for (const t of TILES) {
   const e = document.createElement("div");
   e.className = "tile";
   const n = $("tiles").children.length;
+  e.dataset.n = String(n);
   const { art } = CHANNELS[n]!;
   e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
   // На телевизорах с курсором ОК это щелчок
   e.onclick = (x) => {
     x.stopPropagation();
     unblock();
-    act("tile", n);
+    act("tile", tileKey(t));
   };
   $("tiles").append(e);
 }
+
+// Шаг сетки: 15rem плитка и 1rem зазор. Колесо и касания прокручивают её сами.
+function scrollTiles(sel: number, animate: boolean) {
+  const view = $("tileWindow");
+  const row = Math.floor(sel / 3);
+  const from = Math.max(0, Math.min(row - 1, Math.ceil(TILES.length / 3) - 2.5));
+  view.scrollTo({
+    top: (from * 16 * tv.clientWidth) / 100,
+    behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
+  });
+}
+addEventListener("resize", () => {
+  if (S?.mode === "menu") scrollTiles(S.sel, false);
+});
 
 /** Полночь: игра, меню и передача прячутся, но остаются на своих местах. */
 function drawEve(p: View, old: View | null) {
@@ -1171,7 +1187,7 @@ function drawEve(p: View, old: View | null) {
     tv.dataset.eve = eve.scene;
   }
   setStage();
-  tv.classList.remove("bg", "off", "idle", "think", "film", "empty", "art", "shown");
+  tv.classList.remove("bg", "off", "idle", "think", "film", "empty", "art", "shown", "cinema");
   for (const id of ["board", "hello", "card", "code", "panel"]) $(id).classList.remove("on");
   if (padOpen()) openPad(false);
   // Кадр остановленной песни за спиной ведущего ни к чему
@@ -1333,8 +1349,12 @@ function show(p: View) {
 
   // Аркадий смотрит на выбранную плитку
   const menu = p.mode === "menu";
-  tv.style.setProperty("--px", menu ? `${(p.sel % 3) - 7}px` : "0px");
-  tv.style.setProperty("--py", menu ? `${(Math.floor(p.sel / 3) - 1) * 4}px` : "0px");
+  const extra = p.sel >= TILES.length;
+  if (menu && !extra && (old?.mode !== "menu" || old.sel !== p.sel)) scrollTiles(p.sel, old?.mode === "menu");
+  const col = extra ? p.sel - TILES.length : p.sel % 3;
+  const row = extra ? 2 : Math.min(Math.floor(p.sel / 3), 1.5);
+  tv.style.setProperty("--px", menu ? `${col - 7}px` : "0px");
+  tv.style.setProperty("--py", menu ? `${(row - 1) * 4}px` : "0px");
   if (menu && old && old.sel !== p.sel) {
     tv.classList.add("hey");
     setTimeout(() => tv.classList.remove("hey"), 350);
@@ -1378,6 +1398,8 @@ function cheer(was: Game, g: Game) {
 function drawGame(g: Game | null) {
   tv.classList.toggle("film", !!piece());
   tv.classList.toggle("empty", silence());
+  const cinema = g?.name === "frame" && !!g.picture;
+  tv.classList.toggle("cinema", cinema);
   drawPicture(g && g.picture, g && g.soon);
   if (!g) return tv.classList.remove("shown");
   const end = g.phase === "end";
@@ -1390,7 +1412,9 @@ function drawGame(g: Game | null) {
   // Ребус под клип не ужимаем: из одних значков, с дивана мелкие не разобрать
   const icons = !!g.big && !/[a-zа-яё]/i.test(g.text);
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
-  write(box.querySelector("header b")!, end ? "Итоги" : g.kind);
+  box.classList.toggle("club", g.name === "frame" && g.phase === "rules");
+  box.classList.toggle("options", cinema);
+  write(box.querySelector("header b")!, end ? "Итоги" : (g.source ?? g.kind));
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Заставка рубрики с эмблемой
   const top = $("emblem");
@@ -1408,7 +1432,8 @@ function drawGame(g: Game | null) {
   }
   // В правилах две строки: что угадываем и за что очко
   const [text, point] = start ? g.text.split("\n") : [g.text];
-  write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
+  if (cinema && g.phase === "ask") frameQuestion($("ask"), g.text);
+  else write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
   write($("ans"), point ?? g.answer ?? "");
   write($("note"), g.note ?? "");
   // Подсказываем те кнопки, что сейчас в руках: на телефоне они называются по-своему
@@ -1431,9 +1456,23 @@ function drawGame(g: Game | null) {
   const say = (S && S.say) || "";
   tv.classList.toggle(
     "shown",
-    (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
+    // Вопрос и варианты уже на экране, Аркадий читает их без номеров.
+    cinema ||
+      (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
   );
+}
+
+/** В узкой колонке каждый вариант переносится отдельно от соседних. */
+function frameQuestion(box: HTMLElement, text: string) {
+  if (box.textContent === text && box.firstElementChild) return;
+  box.textContent = "";
+  for (const [i, line] of text.split("\n").entries()) {
+    const row = document.createElement(i ? "span" : "b");
+    row.textContent = line;
+    if (i) box.append("\n");
+    box.append(row);
+  }
 }
 
 let picture = "";

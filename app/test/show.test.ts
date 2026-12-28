@@ -9,9 +9,10 @@ import { address, Limit } from "../server/limits.ts";
 import { FIRST } from "../server/first.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
-import type { Song } from "../shared.ts";
+import type { GameName, Song } from "../shared.ts";
 import { LESSONS } from "../lessons.ts";
 import { TILES } from "../tiles.ts";
+import { tileIndex } from "./menu.ts";
 import { LEGENDS } from "../web/legend.ts";
 
 const SONGS: Song[] = Array.from({ length: 60 }, (_, i) => ({
@@ -1285,7 +1286,7 @@ describe("время песни между отчётами экрана", () =>
     const s = new Show(SONGS, TILES, {}, seeded(1), quiz as never);
     s.do({ a: "ok" });
     s.report({ n: 1, pos: 50, dur: 200 });
-    s.do({ a: "tile", x: TILES.findIndex((t) => t.game) });
+    s.do({ a: "tile", x: "battle" });
     for (let i = 0; i < 9 && !s.view().game!.media; i++) {
       expect(after(s, 1)).toBe(51 + i); // пока правила и вопрос, песня идёт фоном
       s.do({ a: "ok" });
@@ -1377,18 +1378,18 @@ describe("игра", () => {
       `ответ три четыре ${i}`,
     ].map((text, k) => ({ start: k * 5 + 10, end: k * 5 + 14, text }));
   const words = new Map(SONGS.map((s, i) => [s.clip, lines(i)]));
-  const play = (tile: number) => {
+  const play = (game: GameName) => {
     const s = new Show(SONGS, TILES, {}, seeded(3), makeQuiz(SONGS, words));
     s.do({ a: "ok" });
     s.do({ a: "menu" });
-    s.s.sel = tile;
+    s.s.sel = tileIndex(game);
     s.do({ a: "ok" });
     return s;
   };
   const ready = (s: Show) => s.do({ a: "ok" });
 
   it("сначала правила, повторяет нехотя, вопросы только после готовности", () => {
-    const s = play(0);
+    const s = play("battle");
     const said = [s.script!];
     expect([s.view().game!.phase, s.view().game!.media, s.view().game!.picture]).toEqual(["rules", null, null]);
     expect(said[0]).toContain("Аркадий Мандаринов");
@@ -1410,7 +1411,7 @@ describe("игра", () => {
   });
 
   it("объявляет каждый вопрос битвы и говорит об исходе", () => {
-    const s = play(0);
+    const s = play("battle");
     ready(s);
     const titles: string[] = [];
     for (let i = 0; i < s.s.game!.list.length; i++) {
@@ -1436,7 +1437,7 @@ describe("игра", () => {
   });
 
   it("угадали все: очко обеим командам", () => {
-    const s = play(4);
+    const s = play("reviews");
     ready(s);
     s.do({ a: "open" });
     s.do({ a: "score", x: 2 });
@@ -1445,7 +1446,7 @@ describe("игра", () => {
     expect(s.do({ a: "score", x: 2 })).toBe(false);
   });
   it("прячет ответ, считает очки и доходит до итога", () => {
-    const s = play(4);
+    const s = play("reviews");
     ready(s);
     const total = s.s.game!.list.length;
     expect(total).toBe(8);
@@ -1466,7 +1467,7 @@ describe("игра", () => {
   });
 
   it("берёт припев, не повторяет вопросы и помнит недоигранное", () => {
-    const s = play(0);
+    const s = play("battle");
     const next = s.s.game!.list.find((q) => q.kind === "Продолжи песню")!;
     expect([next.text.slice(0, 6), next.answer.slice(0, 5)]).toEqual(["Припев", "ответ"]);
     const first = s.s.game!.list.map((q) => q.id);
@@ -1646,9 +1647,23 @@ describe("урок", () => {
 });
 
 describe("меню", () => {
+  it("после перестановки плиток открытый стол заказов остаётся столом заказов", () => {
+    const s = start({ mode: "studio", sel: 1, card: 1 });
+    expect(s.s.card).toBe(tileIndex("orders"));
+    s.do({ a: "back" });
+    expect(s.s.sel).toBe(tileIndex("orders"));
+  });
+  it("неполный ряд не мешает подняться к премии и вернуться к уроку", () => {
+    const s = start({ mode: "menu", on: true, sel: TILES.length });
+    s.do({ a: "up" });
+    expect(s.s.sel).toBe(tileIndex("awards"));
+    expect(s.do({ a: "right" })).toBe(false);
+    s.do({ a: "down" });
+    expect(s.s.sel).toBe(TILES.length);
+  });
   it("телефон запускает плитку сразу, даже до начала эфира", () => {
     const s = start();
-    s.do({ a: "tile", x: 8 });
+    s.do({ a: "tile", x: "awards" });
     expect([s.s.on, s.s.mode, s.s.story?.name]).toEqual([true, "story", "awards"]);
     expect(s.do({ a: "tile", x: 99 })).toBe(false);
     expect(s.do({ a: "tile" })).toBe(false);
@@ -1670,7 +1685,7 @@ describe("меню", () => {
     s.do({ a: "back" });
     expect([s.s.qr, s.s.mode]).toEqual([false, "menu"]);
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(TILES.length - 2);
+    expect(s.s.sel).toBe(tileIndex("movies"));
     s.do({ a: "down" });
     s.do({ a: "right" });
     expect(s.s.sel).toBe(TILES.length + 2);
@@ -1679,9 +1694,11 @@ describe("меню", () => {
     expect(s.s.wide).toBe(1);
     s.do({ a: "left" });
     s.do({ a: "down" });
-    expect(s.s.sel).toBe(1);
+    expect(s.s.sel).toBe(tileIndex("battle"));
+    s.do({ a: "right" });
+    expect(s.s.sel).toBe(tileIndex("orders"));
     s.do({ a: "ok" });
-    expect([s.s.mode, s.s.card]).toEqual(["studio", 1]);
+    expect([s.s.mode, s.s.card]).toEqual(["studio", tileIndex("orders")]);
     s.do({ a: "back" });
     expect(s.s.mode).toBe("menu");
     expect(s.do({ a: "go", x: "nope" })).toBe(false);

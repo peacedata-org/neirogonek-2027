@@ -5,6 +5,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { loadSongs } from "../server/songs.ts";
 import type { Line, State } from "../shared.ts";
+import { selectTile } from "./menu.ts";
 import { PORT as FIRST } from "./port.ts";
 
 // Без PART запускаем обе половины одновременно, каждую на своём порту и со своим состоянием
@@ -117,7 +118,7 @@ try {
     await tv.waitForTimeout(400);
     check("и продолжает", await playing());
     await r.click("[data-a=menu]");
-    await r.click("[data-a=right]");
+    await selectTile(tv, "orders", r);
     await tv.waitForTimeout(900);
     await shot("menu");
     check(
