@@ -1033,8 +1033,9 @@ function leaveFor() {
   const page = PAGES.find((x) => !$(x).hidden) ?? "";
   const spot: Spot = { page, tab: chosen(".dock").t ?? "", list: chosen("#lists").l ?? "", y: scrollY, at: Date.now() };
   save("spot", JSON.stringify(spot), "sessionStorage");
-  // Вечер ещё не начат, и телефон его не записал. Ступеньку истории для «Назад» не трогаем
-  if (solo) history.replaceState({ place: "solo", id: room, guard: history.state?.guard }, "");
+  // Свой вечер помнит сама вкладка: в общей памяти телефона его может ещё не быть, а может лежать чужой, из соседней вкладки.
+  // Ступеньку истории для «Назад» не трогаем
+  history.replaceState({ place: solo ? "solo" : "remote", id: room, guard: history.state?.guard }, "");
   location.reload();
 }
 function backTo() {

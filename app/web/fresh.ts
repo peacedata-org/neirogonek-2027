@@ -49,5 +49,6 @@ export async function renew(kind: "tv" | "remote", mark: string, fit: () => bool
     .catch(() => "");
   busy = false;
   rest = performance.now() + LATER;
-  if (text.indexOf(`content="${want}"`) > 0 && fit() && note(mark)) go();
+  // Пока качали, хозяин мог повернуть рубильник, а сервер назвать уже другую сборку
+  if (now![kind] === want && text.indexOf(`content="${want}"`) > 0 && fit() && note(mark)) go();
 }

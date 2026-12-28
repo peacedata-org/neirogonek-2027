@@ -139,6 +139,9 @@ async function phones() {
   await air.page.locator("#begin:enabled").click();
   await alone.page.locator("#begin:enabled").waitFor();
   const pass = await alone.page.locator("#code").textContent();
+  // В соседней вкладке этого же телефона открыли пульт другого вечера
+  const mine = await music!.page.locator("#code").textContent();
+  await music!.page.evaluate(() => localStorage.setItem("remote", "AAAAAAAAAAAAAAAA"));
 
   await s.deploy(remote);
   await Bun.sleep(5000);
@@ -158,6 +161,8 @@ async function phones() {
     spot.open && spot.tab === "music" && spot.list === "all" && Math.abs(spot.y - 2400) < 5,
     spot,
   );
+  const its = await music!.page.locator("#code").textContent();
+  check("и ведёт свой вечер, а не тот, что в соседней вкладке", !!mine && its === mine, [mine, its]);
   check("/m, где вечер не включён: обновился, вечер тот же", await became(alone, "C", 8000));
   await alone.page.locator("#begin:enabled").waitFor();
   check("код вечера на /m прежний", (await alone.page.locator("#code").textContent()) === pass);
@@ -174,20 +179,35 @@ async function phones() {
 /** Рубильник и беда со связью: страница ждёт */
 async function stopped() {
   const s = await studio(PORT + 2);
-  const [tv, cut] = [await open(`${s.base}/tv`), await open(`${s.base}/tv`)];
-  await code(tv, TV_CODE);
-  await code(cut, TV_CODE);
+  const [tv, cut, late] = [await open(`${s.base}/tv`), await open(`${s.base}/tv`), await open(`${s.base}/tv`)];
+  for (const x of [tv, cut, late]) await code(x, TV_CODE);
   // Посредник отдаёт прежнюю страницу: переходить на неё незачем
   const old = await Bun.file(`${DIST}/index.html`).text();
   await cut.page.route(/\/tv$/, (r) => r.fulfill({ body: old, contentType: "text/html" }));
+  // А сюда новая едет долго: рубильник успеют повернуть, пока она в пути
+  let asked = false;
+  let arrive = () => {};
+  const road = new Promise<void>((ok) => (arrive = ok));
+  await late.page.route(/\/tv$/, async (r) => {
+    asked = true;
+    await road;
+    await r.continue();
+  });
   writeFileSync(`${s.data}/${OFF}`, "");
   await s.deploy(both);
-  await Promise.all([tv, cut].map(minute));
+  await Promise.all([tv, cut, late].map(minute));
   await Bun.sleep(8000);
   check("рубильник выключен: страница прежняя", tv.loads === 1 && !(await version(tv)));
   rmSync(`${s.data}/${OFF}`);
   check("рубильник включили: обновилась", (await became(tv, "B", 20_000)) && tv.loads === 2);
   check("вместо новой отдают прежнюю: не перезагружаемся", cut.loads === 1);
+  for (let i = 0; i < 100 && !asked; i++) await Bun.sleep(100);
+  writeFileSync(`${s.data}/${OFF}`, "");
+  await Bun.sleep(6500);
+  arrive();
+  await Bun.sleep(1500);
+  check("рубильник выключили, пока новая ехала: не перезагружаемся", asked && late.loads === 1, [asked, late.loads]);
+  rmSync(`${s.data}/${OFF}`);
   // Следующая выкладка поправила только пульт
   await s.deploy(remote);
   await minute(tv);
