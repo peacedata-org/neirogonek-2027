@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { OFF, SWAP_OFF } from "../server/fresh.ts";
-import type { FromServer, ToServer, View } from "../shared.ts";
+import type { FromServer, Gap, ToServer, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
 import { PORT } from "./port.ts";
 import { DIST, edit, studio } from "./release.ts";
@@ -181,6 +181,14 @@ async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0,
     if (r.url().endsWith("/beat") && r.postData()?.includes(`"fail"`))
       fails.push((JSON.parse(r.postData()!) as { fail: string }).fail);
   });
+  /** Паузы между песнями, как их насчитал экран: и прежняя страница, и новая */
+  const gaps: Gap[] = [];
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      const m = JSON.parse(String(payload)) as ToServer;
+      if ("tv" in m && m.tv.gap) gaps.push(m.tv.gap);
+    }),
+  );
   // Автопроверки сервер гостями не считает, а здесь смотрим и на счёт
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
   await page.addInitScript(LISTEN);
@@ -211,6 +219,7 @@ async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0,
     cdp,
     room,
     fails,
+    gaps,
     loads: () => loads,
     run,
     look: () => run(LOOK) as Promise<Look>,
@@ -314,6 +323,13 @@ async function air() {
   const [want] = x.phone.last()!.next;
   const seen = await next(x);
   unseen("первая выкладка", seen, "B");
+  const marked = () => x.gaps.filter((g) => g.swap);
+  await until(() => marked().length, 8000);
+  check(
+    `пауза посчитана один раз и помечена: ${marked()[0]?.all}`,
+    marked().length === 1 && marked()[0]!.kept && marked()[0]!.all > 0.6 && marked()[0]!.all < 3,
+    x.gaps,
+  );
   const now = x.phone.last()!;
   check("песня сменилась один раз, и это та, что была следующей", now.n === n + 1 && now.song.clip === want!.clip, [
     song.clip,
@@ -804,9 +820,17 @@ async function back() {
       const s = await studio(`${dir}/back${i}`, PORT + i);
       const x = await screen(browser, s.base, PC, { each: true });
       await sing(x);
+      // Chrome считает и SVG-картинки. До обоих замеров показываем титр с его лентой.
+      x.phone.act("seek", 2);
+      check(
+        `${name}: до обновления показан титр`,
+        await until(() => x.run(`!!document.querySelector("#now.show .scratch")`)),
+      );
+      await sing(x);
       const docs = (await heap(x)).docs;
       await s.deploy(spoil(`back${i}`, code));
       check(`${name}: ждёт`, await waits(x), await x.look());
+      await x.run('void (window.failedDoc = new WeakRef(document.querySelector("iframe").contentDocument))');
       x.phone.tvs.length = 0;
       const { n } = x.phone.last()!;
       const born = Date.now();
@@ -834,7 +858,8 @@ async function back() {
       const last = (await next(x)).at(-1)!;
       check(`${name}: и следующая песня на прежней странице`, last.in === "A" && last.sounds && !last.warn, last);
       const left = (await heap(x)).docs;
-      check(`${name}: от неудачной ничего не осталось в памяти`, left <= docs, [docs, left]);
+      const released = (await x.run("!window.failedDoc.deref()")) === true;
+      check(`${name}: от неудачной ничего не осталось в памяти`, released && left <= docs, { docs, left, released });
       x.phone.end();
       await s.stop();
     }),

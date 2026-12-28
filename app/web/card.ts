@@ -1,7 +1,7 @@
 /** Карточка со своим периодом, всё как в TradingView. График тянут влево и вправо, шкалу под ним растягивают, кнопки внизу
  *  ставят последние часы, а числа сверху считаются по тому, что видно. Срок и деление обычные: карточка живёт на общих числах
- *  страницы. Выбрали своё: спрашивает отдельно, раз в десять секунд. Считает сервер. Таких карточек три, поведение у них
- *  одно, а описание своё: guests.ts, viewers.ts, studio.ts. */
+ *  страницы. Выбрали своё: спрашивает отдельно, раз в десять секунд. Считает сервер. Таких карточек четыре, поведение у них
+ *  одно, а описание своё: gaps.ts, guests.ts, viewers.ts, studio.ts. */
 import { barOf, barsOf, DAY, dateOf, dayOf, HOUR, MINUTE } from "../day.ts";
 import type { AdminData, Lines, Sliced } from "../shared.ts";
 import { choose, clock, date, key, num, stretch } from "./admin.ts";
@@ -52,7 +52,9 @@ type About<C> = {
   /** Числа по столбикам, на каждый ряд графика свои */
   lines: (d: C) => Lines[];
   /** Прогноз: идущий столбик и каждый следующий до шести утра */
-  hopes: (d: C) => number[][] | null;
+  hopes?: (d: C) => number[][] | null;
+  /** Как писать числа графика. Нет: это целые */
+  format?: (x: number) => string;
   rough?: (d: C) => boolean[];
   limit?: (page: AdminData) => Plot["limit"];
 };
@@ -321,7 +323,7 @@ export function periodCard<C extends Sliced>(my: About<C>) {
     const next = barOf(bars[till]!.at, step) + step;
     const live = next > now;
     if (live) {
-      const hopes = my.hopes(d) ?? (tape && my.hopes(tape)) ?? [];
+      const hopes = my.hopes?.(d) ?? (tape && my.hopes?.(tape)) ?? [];
       for (const at of barsOf(next, dayOf(now) + DAY, step))
         bars.push({ at, end: at + step, values: my.rows.map(() => null), rough: false, likely: null });
       // Прогноз идущего деления это всё деление, обрезанному он не подходит
@@ -355,8 +357,8 @@ export function periodCard<C extends Sliced>(my: About<C>) {
       open: bars[till]!.end > page!.now,
       view: [from, to],
       rough: bars.map((x) => x.rough),
-      format: num,
-      whole: true,
+      format: my.format ?? num,
+      whole: !my.format,
       rows: my.rows.map((r, k) => ({
         ...r,
         values: bars.map((x) => x.values[k]!),

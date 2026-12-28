@@ -88,7 +88,7 @@ for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bu
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 
 /** Ставит кадр игры на страницу так же, как drawGame в web/tv.ts, и возвращает, что в нём не так */
-function put({ game: g, intro }: Card) {
+async function put({ game: g, intro }: Card) {
   const $ = (id: string) => document.getElementById(id)!;
   const tv = $("tv");
   tv.classList.remove("idle", "art", "empty");
@@ -118,10 +118,12 @@ function put({ game: g, intro }: Card) {
   if (intro) foot.textContent = "На телефоне: «Мы готовы» или «Повторить правила»";
   const video = $("clip");
   video.style.background = "#3b4658";
+  // Оформление кадра (data-shot) выбирает MutationObserver. Дожидаемся его перед замерами.
+  await Promise.resolve();
   const seen = [
     box.querySelector("header")!,
-    $("intro"),
     $("ask"),
+    $("intro"),
     g.media ? video : null,
     $("ans"),
     $("note"),
@@ -134,10 +136,12 @@ function put({ game: g, intro }: Card) {
     if (i && b.top < boxes[i - 1]!.bottom - 1) bad.push(`#${seen[i]!.id || "низ"} на #${seen[i - 1]!.id || "шапке"}`);
     if (b.left < room.left || b.right > room.right || b.bottom > room.bottom) bad.push(`#${seen[i]!.id} за краем`);
   });
-  // Хвостик ворчания торчит за край плашки нарочно
-  for (const e of seen)
-    if (e !== video && !(g.again && e.id === "note") && e.scrollWidth > e.clientWidth + 1)
-      bad.push(`#${e.id} шире места`);
+  if (intro) {
+    const dishes = $("intro").querySelectorAll("p svg");
+    if (dishes.length !== 2 || [...dishes].some((e) => !e.getBoundingClientRect().height))
+      bad.push("не видно обеих команд");
+  }
+  for (const e of seen) if (e !== video && e.scrollWidth > e.clientWidth + 1) bad.push(`#${e.id} шире места`);
   return bad;
 }
 
@@ -146,7 +150,12 @@ try {
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(800);
-  const all = await tv.evaluate(`(${JSON.stringify(cards)}).map(${put.toString()})`).then((x) => x as string[][]);
+  const all = (await tv.evaluate(`(async () => {
+    const put = ${put.toString()};
+    const result = [];
+    for (const card of ${JSON.stringify(cards)}) result.push(await put(card));
+    return result;
+  })()`)) as string[][];
   const bad = all.flatMap((x, i) => (x.length ? [`${cards[i]!.name}: ${x.join(", ")}`] : []));
   failed = bad.length;
   console.log(failed ? `FAIL не помещается ${failed}:\n${bad.slice(0, 40).join("\n")}` : `  ok ${cards.length} кадров`);

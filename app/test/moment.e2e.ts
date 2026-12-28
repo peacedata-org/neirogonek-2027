@@ -311,12 +311,14 @@ try {
     await a.page.screenshot({ path: `${shots}/phone-live-words.png` });
     await a.page.locator("#moment-live .next").dblclick();
     check("вопрос", await until("ask"));
+    check("оформление сменилось вместе с вопросом", (await tv.locator("html").getAttribute("data-shot")) === "Z5");
     await tv.waitForTimeout(2600);
     await shot("tv-5-ask");
     check("двойное нажатие не ответило «да»", (await kind()) === "ask");
     await a.page.screenshot({ path: `${shots}/phone-live-ask.png` });
     await press(a.page, "next");
     check("«Да»", await until("yes"));
+    check("в кадре оформление финала", (await tv.locator("html").getAttribute("data-shot")) === "Z6");
     await tv.waitForTimeout(2300);
     await shot("tv-6-yes-long");
     check("оба длинных имени помещаются", await fits());

@@ -1,0 +1,190 @@
+/* Только цвет эфира. Размеры и поведение слоёв общие с «Нулевыми». */
+:root[data-skin="chrome"] {
+  --stage: #1d1b25;
+  --spot: #5b5567;
+  --screen: var(--lime);
+  --letter: var(--ink);
+  --label-bg: var(--pink);
+  --label-ink: var(--ink);
+  --trim: var(--pink);
+  --stripe: #ede41a;
+  --silver: linear-gradient(113deg, #858b9d, #f8fbff 22%, #c1c6d6 44%, #fff 60%, #ead8ea 75%, #a5abba);
+}
+
+/* Титр клипа: жёлтое название, серебряная плашка исполнителя. */
+#tv #now b {
+  color: var(--letter);
+  background: var(--screen);
+}
+#tv #now > div::before {
+  background: var(--trim);
+}
+[data-skin="chrome"] #tv #now span {
+  color: var(--paper);
+  background: var(--ink);
+}
+[data-skin="chrome"] #tv #now i {
+  background: var(--silver);
+}
+[data-skin="chrome"] body:not(.solo) #tv #now i::before {
+  background-color: var(--pink);
+}
+#now .scratch [fill="#e2ff39"],
+.air-time [fill="#e2ff39"],
+.inbox [fill="#e2ff39"],
+.debate [fill="#e2ff39"] {
+  fill: var(--lime);
+}
+.air-time [fill="#ff4488"],
+.inbox [fill="#ff4488"] {
+  fill: var(--pink);
+}
+#now .powder [fill="#51eee0"],
+.air-time [fill="#51eee0"],
+.inbox [fill="#51eee0"] {
+  fill: var(--aqua);
+}
+
+/* Краска декораций G0/G1; блюда и фигуры ведущих остаются родными. */
+#tv #game.collecting {
+  --ink: inherit;
+}
+.inbox span {
+  color: var(--letter);
+  background: var(--screen);
+  box-shadow: 0.5rem 0.5rem var(--pink);
+}
+.inbox > svg:first-child [fill="#24165b"],
+.inbox > svg:first-child [fill="#4122ae"],
+.debate > svg:first-child [fill="#24165b"],
+.debate > svg:first-child [fill="#4122ae"] {
+  fill: var(--ink);
+}
+.inbox > svg:first-child [fill="#39209b"],
+.debate > svg:first-child [fill="#39209b"] {
+  fill: var(--stage);
+}
+.inbox > svg:first-child [fill="#5833cc"],
+.debate > svg:first-child [fill="#5833cc"] {
+  fill: var(--violet);
+}
+.inbox > svg:first-child [fill="#7651e4"],
+.debate > svg:first-child [fill="#7651e4"] {
+  fill: var(--spot);
+}
+.inbox > svg:first-child [fill="#9571ef"],
+.debate > svg:first-child [fill="#9571ef"] {
+  fill: var(--aqua);
+}
+.inbox > svg:first-child [fill="#8562ec"],
+.debate > svg:first-child [fill="#8562ec"] {
+  fill: var(--pink);
+}
+.inbox > svg:first-child [stroke="#9971f4"],
+.debate > svg:first-child [stroke="#9971f4"] {
+  stroke: var(--trim);
+}
+.inbox > svg:first-child [stroke="#39209b"],
+.debate > svg:first-child [stroke="#39209b"] {
+  stroke: var(--stage);
+}
+.debate-mark span {
+  background: var(--pink);
+  color: var(--ink);
+}
+.debate-mark em {
+  color: var(--letter);
+  background: var(--screen);
+  box-shadow: 0.12em 0.11em var(--pink);
+}
+html[data-shot^="G"] #game.title,
+html[data-shot^="G"] #game.end {
+  --raster: radial-gradient(circle, var(--stage) 0.18rem, transparent 0.2rem);
+}
+html[data-shot^="G"] #game:not(.collecting):not(.rules) header b {
+  color: var(--label-ink);
+  background: var(--label-bg);
+}
+html[data-skin="chrome"] #tv #game.ask:not(.collecting),
+html[data-skin="chrome"] #tv #game.react:not(.collecting),
+html[data-skin="chrome"] #tv #game.answer:not(.collecting) {
+  background-color: var(--violet);
+}
+html[data-shot^="Z"] #tv #eve {
+  background:
+    linear-gradient(103deg, transparent 0 42%, var(--ink) 42.1%),
+    radial-gradient(circle, var(--stage) 0.24rem, transparent 0.26rem) 0 0/1rem 1rem,
+    var(--violet);
+}
+[data-skin="chrome"] #still > span {
+  color: var(--ink);
+  background: var(--silver);
+}
+/* Оставляем фирменные рисунки рубрик, меняем только бумагу и плашки. */
+#tv [data-series="sitcom"] {
+  color: var(--ink);
+  background: repeating-linear-gradient(105deg, transparent 0 2.8rem, var(--stripe) 2.81rem 4.1rem), var(--lime);
+  box-shadow: 0.45rem 0.45rem var(--pink);
+}
+#story[data-series="sitcom"] header b,
+#story[data-series="sitcom"] header span,
+[data-shot="R6"] #story.toon header b {
+  color: var(--label-ink);
+  background: var(--label-bg);
+}
+#story[data-series="sitcom"] .note,
+#story[data-series="staff"] .note {
+  color: var(--paper);
+  background: var(--ink);
+}
+#tv [data-series="staff"] {
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0.09rem, transparent 0.09rem) 50% 50% / 1.82rem 1.82rem,
+    linear-gradient(rgba(0, 0, 0, 0.07) 0.09rem, transparent 0.09rem) 50% 50% / 1.82rem 1.82rem,
+    var(--aqua);
+  box-shadow: 0.45rem 0.45rem var(--pink);
+}
+#story[data-series="staff"]::before,
+#tv #wall[data-series="staff"] .show-name {
+  background: var(--ink);
+  border-color: var(--pink);
+}
+#story[data-series="staff"] header b {
+  color: var(--lime);
+  border-color: var(--aqua);
+}
+#tv [data-series="customs"],
+[data-shot="R6"] #set {
+  --signal: var(--lime);
+  background:
+    repeating-linear-gradient(
+      169deg,
+      transparent 0 2.45rem,
+      var(--spot) 2.48rem 2.92rem,
+      transparent 2.94rem 3.25rem,
+      var(--spot) 3.27rem 4.2rem
+    ),
+    var(--violet);
+  box-shadow: 0.45rem 0.45rem var(--pink);
+}
+#story[data-series="customs"] h1,
+[data-shot="R6"] #story.toon h1 {
+  color: var(--lime);
+}
+[data-shot="R6"] #story.toon {
+  background-color: var(--ink);
+  box-shadow: 0.4rem 0.4rem var(--pink);
+}
+[data-shot="R6"] #tv.film #clip {
+  box-shadow:
+    0 0 0 0.45rem var(--paper),
+    0 0 0 0.94rem var(--violet);
+}
+[data-skin="chrome"] #tv #game header span,
+[data-skin="chrome"] #tv #panel h2,
+[data-skin="chrome"] #tv #card > span,
+[data-skin="chrome"] #tv #story[data-series] header span {
+  color: var(--ink);
+  background: var(--silver);
+}

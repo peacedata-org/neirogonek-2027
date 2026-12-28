@@ -81,6 +81,8 @@ const gone = await Promise.all(
   [`/clip/${B}`, "/", "/etc/passwd", `/clip/${A}.mp4`, "/clip/..%2f..%2fetc/passwd"].map((x) => get(x)),
 );
 check("остального нет", gone.every((r) => r.status === 404), gone.map((r) => r.status)); // prettier-ignore
+const offers = [two, other, ask, ...gone].map((r) => r.headers.get("alt-svc"));
+check("HTTP/3 не предлагает и на ошибках", offers.every((x) => x === "clear"), offers); // prettier-ignore
 
 // То же самое глазами приложения. Половинка файла лежит под другим именем
 const near = new Mirrors((url, init) => get(new URL(url).pathname, init));

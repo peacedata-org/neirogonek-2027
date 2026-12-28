@@ -14,6 +14,7 @@ import { drawLinks } from "./links.ts";
 import { Graph, type Plot, type Row } from "./graph.ts";
 import { freshen } from "./online.ts";
 import { QUICK } from "./tour.ts";
+import "./gaps.ts";
 import "./guests.ts";
 import "./viewers.ts";
 import "./studio.ts";
@@ -39,6 +40,9 @@ const bits = (x: number) =>
     ? `${((x * 8) / 1e6).toFixed(x * 8 < 1e7 ? 1 : 0).replace(".", ",")} Мбит/с`
     : `${Math.round((x * 8) / 1000)} кбит/с`;
 const ROLE = { main: "основная", spare: "запасная", sms: "СМС-чат" };
+/** Простой: сколько минут из ста клип стоял. null: ещё не смотрели */
+export const hundred = (x: number | null) => (x === null ? "…" : `${tenth(x * 100)} мин`);
+const tenth = (x: number) => (x < 10 ? x.toFixed(1).replace(".", ",").replace(",0", "") : num(x));
 const maybe = (x: number | null, f: (x: number) => string) => (x === null ? "…" : f(x));
 /** Одно, два, пять */
 export function many(n: number, one: string, two: string, five: string) {
@@ -714,6 +718,11 @@ function draw(d: AdminData) {
       make("details", "part", "", make("summary", "", "Графики"), Object.assign(make("div"), { id: "machine-plots" })),
     );
   const drops = stat("Обрывы экранов", num(m.drops));
+  const idle = stat(
+    "Простой на 100 минут",
+    hundred(m.idle),
+    m.stops || m.firsts ? `клип вставал ${num(m.stops)}, первый ${num(m.firsts)}` : "",
+  );
   /** Не видим сеть всей машины, только приложения: клипы раздаёт Caddy */
   const [rate, sent] = m.whole ? ["Отдаём", "Отдали"] : ["Отдаём без клипов", "Отдали без клипов"];
   /** Прошлые сутки: среднее и пик вместо «сейчас» */
@@ -734,6 +743,7 @@ function draw(d: AdminData) {
           range(rate, m.day.rate, bits),
           stat(sent, size(m.sent)),
           drops,
+          idle,
         )
       : stats(
           stat("Процессор", maybe(m.cpu, percent), "", (m.cpu ?? 0) >= 0.85 ? "warn" : ""),
@@ -748,6 +758,7 @@ function draw(d: AdminData) {
           stat(rate, maybe(m.rate, bits)),
           stat(sent, size(m.sent)),
           drops,
+          idle,
           stat("Работает с", clock(d.started), both(date(d.started), d.version)),
         ),
   );
@@ -789,6 +800,18 @@ function draw(d: AdminData) {
     format: num,
     whole: true,
     rows: [row("bar", "Обрывы", ORANGE, m.dropBars)],
+  });
+  plot("#idle", "Простой на 100 минут просмотра", {
+    about: "Сколько минут из ста минут просмотра клип стоял, по времени",
+    format: (v) => hundred(v / 100),
+    rows: [
+      row(
+        "bar",
+        "Клип стоял",
+        ORANGE,
+        m.idleLine.map((v) => v && v * 100),
+      ),
+    ],
   });
   $("machine-more").hidden = [...plots.children].every((e) => (e as HTMLElement).hidden);
 }

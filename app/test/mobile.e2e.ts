@@ -134,6 +134,7 @@ async function evening1() {
     .locator("#cap")
     .evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), top: e.getBoundingClientRect().top }));
   check(`телефон: подпись читается (${cap.size.toFixed(1)} точек)`, cap.size >= 14.5 && cap.top > 0);
+  check("телефон: после заставки приветствие не закрыто кнопкой «Продолжить»", await page.locator("#veil").isHidden());
   await page.screenshot({ path: `${shots}/mobile-hello.png` });
   await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
   const a = await look(page);
@@ -948,7 +949,7 @@ async function torn() {
     }) as typeof fetch;
   });
   await page.goto(`${base}/m`);
-  const lost = page.locator("#off b", { hasText: "Нет связи" });
+  const lost = page.locator("#tuning span", { hasText: "Нет связи" });
   const said = lost.waitFor().then(() => true, () => false); // prettier-ignore
   const came = page.locator("#off").waitFor({ state: "hidden" }).then(() => true, () => false); // prettier-ignore
   check("обрыв посреди списка песен: телефон сказал о связи", await said);
@@ -963,7 +964,7 @@ async function lame(name: string, spoil: (x: Route) => unknown) {
   // Полной загрузки не ждём: рамка нарочно зависла
   await page.goto(`${base}/m`, { waitUntil: "domcontentloaded" });
   const veil = page.locator("#off");
-  await page.locator("#off b", { hasText: "Включаю студию" }).waitFor();
+  await page.locator("#tuning span", { hasText: "Экран" }).waitFor();
   const came = await veil.waitFor({ state: "hidden", timeout: 20_000 }).then(() => true, () => false); // prettier-ignore
   check(`рамка с эфиром, ${name}: загрузилась со второго раза`, came && asked === 2, `запросов ${asked}`);
 }

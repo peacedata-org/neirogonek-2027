@@ -86,6 +86,8 @@ export type Story = {
   step: number;
   total: number;
   slide: Omit<Slide, "say"> | null;
+  /** Урок открыт из меню игр на телевизоре. */
+  fromMenu?: boolean;
   help?: boolean;
 };
 export type Line = { start: number; end: number; text: string };
@@ -136,6 +138,8 @@ export type Fact = { id: string; text: string };
 export type Listed = Brief & { moods: string[]; adult?: true };
 /** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона. fail приходит только ему */
 export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string; mine?: true };
+export const OWN_MIN = 3;
+export const OWN_MAX = 40;
 /** Свой вопрос. Ответ на пульты не отправляем: с них смотрят и игроки */
 export type Own = { id: string; text: string };
 
@@ -163,6 +167,8 @@ export type View = State & {
   thinking: boolean;
   /** Есть опенинг: вечер открывается им, а не заставкой */
   opener: boolean;
+  /** До начала игры телевизору нужно только число вопросов. */
+  ownCount?: number;
   /** Приходит только пультам */
   facts?: Fact[];
   own?: Own[];
@@ -229,12 +235,25 @@ export const swapPath = (mark: string) => `/swap/1/${mark}`;
 
 /** after: у "place" песня, сразу после которой поставить x.
  *  n: какая песня шла, когда нажали (State.n). Идёт уже другая: нажатие опоздало, сервер его отбрасывает.
+ *  turn: какой вопрос и шаг видели на пульте или телевизоре. Запоздалое «Дальше» не должно раскрыть ответ.
  *  У play, mute, kar, sms, qr и talks x это то, чего хотят: 1 включить, 0 выключить (у play 1 играть, 0 пауза). Без x переключаем.
  *  У ok x то же, что у play, но только пока на экране песня: в меню, настройках и играх сервер на него не смотрит */
-export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean; n?: number };
+export type Command = { a: string; x?: string | number; after?: string; lesson?: boolean; n?: number; turn?: string };
+
+/** У сервера номер вопроса — i, у экранов и пультов — step. */
+export function gameTurn(
+  a: string,
+  s: { mode: Mode; game: (Pick<Game, "name" | "phase"> & ({ i: number } | { step: number })) | null } | null,
+) {
+  if (s?.mode !== "game" || !s.game || !/^(open|score|ok|left|right|up|down)$/.test(a)) return;
+  const g = s.game;
+  return `${g.name}:${"step" in g ? g.step : g.i}:${g.phase}`;
+}
+
 /** broken: клип не открылся. Вместе с ended: берём следующий, без него экран ждёт и пробует снова.
  *  stuck: клип должен идти, а стоит, ждёт данных из сети. Пошёл: сразу шлём без него.
- *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне */
+ *  near: до конца песни несколько секунд, пора вступать ведущему. alone: пока не было связи, телевизор сам перешёл к следующей песне.
+ *  gap: пауза перед одной из прошлых песен или этой, по одной в отчёте. Страница, открытая до обновления, её не шлёт */
 export type Report = {
   n: number;
   pos?: number;
@@ -244,6 +263,20 @@ export type Report = {
   alone?: boolean;
   near?: boolean;
   stuck?: boolean;
+  gap?: Gap;
+};
+/** Пауза между клипами, секунды. all: вся, от конца прежнего или нажатия «дальше» до первого движения нового. wait: из неё
+ *  ждали сам клип, хотя ему уже пора было идти. kept: он заранее лежал в запасе. first: первый клип на этой странице,
+ *  прежнего не было, all и wait тогда одно и то же. swap: посреди паузы сменилась страница. lost: клип так и не пошёл.
+ *  talk: сколько из wait Аркадий объявлял эту песню: зритель слушал его и паузы не заметил */
+export type Gap = {
+  all: number;
+  wait: number;
+  kept: boolean;
+  first?: boolean;
+  swap?: boolean;
+  lost?: boolean;
+  talk?: number;
 };
 export type ToServer =
   /** id: номер нажатия, сервер ответит «did» с ним же */
@@ -263,6 +296,8 @@ export type ToServer =
   | { part: PartName; data: unknown }
   /** Экран развернули или свернули */
   | { full: boolean }
+  /** Телевизор начал или закончил реплику после очка. reaction — номер реплики (sayn). */
+  | { reaction: number; speaking: boolean }
   | { tv: Report };
 
 export type Tile = {
@@ -299,7 +334,10 @@ export type AdminData = {
   now: number;
   started: number;
   version: string;
-  signs: { level: "bad" | "warn"; what: string; todo: string }[];
+  /** since: когда началось, если сервер это знает */
+  signs: { level: "bad" | "warn"; what: string; todo: string; since?: number }[];
+  /** Адрес клипа, по которому сторож проверяет, отдаются ли они. Каждый раз другой */
+  probe: string;
   /** Вечера и пробы на лендинге складываются в занятые места, занятия в вечера.
    *  Открыли, но за десять минут не включили: места не держит и сюда не входит */
   census: {
@@ -384,6 +422,8 @@ export type AdminData = {
     /** Каким кончится идущий столбик и какими будут следующие до шести утра: гости, смотрели. Деление мельче часа: пусто */
     bars: [number, number][];
   } | null;
+  /** Карточка «Пауза между клипами» за тот же срок */
+  gaps: GapCard;
   /** Карточки «Зрители» и «Студия» за тот же срок */
   ways: WayCard;
   studio: StudioCard;
@@ -450,6 +490,11 @@ export type AdminData = {
     rateLine: Lines;
     answerLine: Lines;
     dropBars: Lines;
+    /** Простой: доля времени просмотра. stops: сколько раз клип вставал посреди песни, firsts: самый первый на странице */
+    idle: number | null;
+    stops: number;
+    firsts: number;
+    idleLine: Lines;
     /** Прошлые сутки: вместо показаний «сейчас» */
     day: { cpu: Range; memory: Range; rate: Range; answer: Range; disk: Range } | null;
   };
@@ -475,6 +520,35 @@ export type AdminData = {
 export type Sliced = Pick<AdminData, "view" | "step" | "starts" | "steps">;
 /** Карточка «Гости» */
 export type GuestCard = Sliced & Pick<AdminData, "before" | "people" | "guests" | "watched" | "rough" | "forecast">;
+/** Обычная пауза и та, дольше которой только каждая десятая, секунды. null: пауз не было */
+type Usual = readonly [usual: number | null, worst: number | null];
+export type GapLine = {
+  /** Сколько раз сменилась песня. Из них: клип лежал в запасе, посреди паузы сменилась страница, клип так и не пошёл */
+  n: number;
+  kept: number;
+  swap: number;
+  lost: number;
+  /** Клип опоздал, пока Аркадий объявлял песню: зритель слушал его */
+  talk: number;
+  /** Простой: какую долю просмотра клип стоял, и между песнями, и посреди. null: ещё не смотрели */
+  idle: number | null;
+  /** Вся пауза и сколько из неё ждали сам клип, см. Gap */
+  all: Usual;
+  wait: Usual;
+  longest: number;
+  /** Сколько раз ждали первый клип на странице и как долго */
+  first: number;
+  start: Usual;
+};
+/** Карточка «Пауза между клипами» */
+export type GapCard = Sliced &
+  GapLine & {
+    /** Обычная пауза и худшая десятая часть, по столбикам */
+    usual: Lines;
+    worst: Lines;
+    /** То же по версиям страницы, свежие сверху. version: какая выкладка её принесла, since: когда. Не знаем: пусто и 0 */
+    pages: (GapLine & { version: string; since: number })[];
+  };
 /** Карточка «Зрители» */
 export type WayCard = Sliced & {
   /** Открыли, подключили пульт, включили, 5, 30 и 60 минут, вернулись: из включивших те, кто включал и в другие сутки */

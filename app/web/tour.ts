@@ -122,7 +122,7 @@ export const TOUR: Stop[] = [
     look: true,
   },
   { at: "#news form", text: "Ваша новость: Аркадий объявит её в эфире", page: "guests", look: true },
-  { at: "#own", text: "Вопросы о своих: из них выйдет игра про вас", page: "guests", look: true },
+  { at: "#own", text: "«Вопросы от своих»: для игры нужно хотя бы три вопроса", page: "guests", look: true },
 ];
 
 /** Спросить Аркадия и увидеть ответ: шаги у обоих туториалов общие */

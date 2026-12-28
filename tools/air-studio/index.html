@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Эфирная · Нейрогонёк</title>
+    <link rel="icon" href="/web/brand/icon.svg" />
+    <link rel="stylesheet" href="/editor.css" />
+    <link rel="stylesheet" href="/fx-panel.css" />
+    <link rel="stylesheet" href="/pc-dock.css" />
+    <script>
+      if (location.pathname === "/view") document.documentElement.className = "viewer";
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 38" class="mark">
+          <path d="M12 2l8 7L31 1" stroke="#f4f3fc" fill="none" stroke-width="2.7" />
+          <path fill="#ed6fa4" d="M4 13l36-5 2 26-35 4z" />
+          <rect fill="#dafa60" x="1" y="8" width="38" height="26" rx="5" />
+          <rect x="5" y="12" width="25" height="18" rx="3" fill="#17181a" />
+          <path d="M17 12l2 7 8 2-8 2-2 7-2-7-8-2 8-2z" fill="#fff" />
+          <path stroke="#151515" stroke-width="3" d="M32 16h4m-4 6h4" />
+        </svg>
+        <b>Эфирная</b><span>Нейрогонёк</span>
+      </div>
+      <div id="devices" class="seg">
+        <button data-device="tv" data-i="tv">ТВ</button><button data-device="pc" data-i="pc">Компьютер</button
+        ><button data-device="phone" data-i="phone">Телефон</button>
+      </div>
+      <div class="row end">
+        <span id="save" role="status">Подключение</span
+        ><button id="watch" data-i="play" class="primary">Просмотр</button>
+      </div>
+    </header>
+    <div id="workspace">
+      <aside id="left">
+        <div class="head">
+          <strong>Сцены</strong><small id="count"></small
+          ><button aria-label="Закрыть" class="mobile" data-close data-i="close"></button>
+        </div>
+        <div class="search">
+          <i data-i="search"></i
+          ><input
+            id="query"
+            type="search"
+            placeholder="Найти сцену или слой"
+            autocomplete="off"
+            aria-label="Поиск"
+          /><kbd>/</kbd>
+        </div>
+        <nav id="tree"></nav>
+        <button id="monitor" data-i="cast">Открыть на устройстве</button>
+      </aside>
+      <main>
+        <div class="bar">
+          <button data-open="left" class="mobile" data-i="catalog" title="Сцены"></button>
+          <div class="row title"><b id="code"></b><span id="title"></span></div>
+          <button id="undo" data-i="undo" title="Отменить · Ctrl Z"></button
+          ><button id="redo" data-i="redo" title="Повторить · Ctrl Shift Z"></button> <em></em
+          ><button id="rotate" data-i="rotate" title="Повернуть телефон" hidden></button>
+          <button id="guides" data-i="bounds" title="Безопасная зона · G"></button>
+          <button id="snap" data-i="magnet" title="Привязка к центру и краям"></button>
+          <button id="compare" data-i="image" title="Удерживай для сравнения с картой">Эталон</button>
+          <button data-open="right" class="mobile" data-i="layers" title="Слои и свойства"></button>
+        </div>
+        <section id="canvas">
+          <div id="pc-base" hidden></div>
+          <div id="page">
+            <div id="frame"></div>
+            <div id="safe" hidden></div>
+            <div id="xline" hidden></div>
+            <div id="yline" hidden></div>
+            <div id="hover" hidden></div>
+            <div id="box" hidden>
+              <span id="boxtitle"></span><i data-h="nw"></i><i data-h="ne"></i><i data-h="se"></i><i data-h="sw"></i>
+            </div>
+          </div>
+          <div id="pc-dock" hidden>
+            <button id="pc-show" aria-controls="pc-panel" aria-expanded="false" aria-keyshortcuts="P">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="6" y="2" width="12" height="20" rx="4" />
+                <circle cx="12" cy="10" r="2.25" />
+                <path d="M10 15h.1m3.9 0h.1M10 18h.1m3.9 0h.1" />
+              </svg>
+              Пульт <kbd>P</kbd>
+            </button>
+            <section id="pc-panel" aria-label="Пульт" aria-hidden="true" inert>
+              <div>
+                <strong
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="6" y="2" width="12" height="20" rx="4" />
+                    <circle cx="12" cy="10" r="2.25" />
+                    <path d="M10 15h.1m3.9 0h.1M10 18h.1m3.9 0h.1" />
+                  </svg>
+                  Пульт</strong
+                >
+                <button id="pc-hide" aria-keyshortcuts="P">Скрыть <kbd>P</kbd></button>
+              </div>
+              <div id="pc-remote"></div>
+            </section>
+          </div>
+          <img id="reference" alt="Исходный кадр из карты" hidden />
+          <div id="loading">Собираю кадр…</div>
+        </section>
+        <div class="foot">
+          <div class="skins" role="group" aria-label="Оформление эфира">
+            <button data-skin="signal" title="Оформление в духе музыкального ТВ нулевых">Нулевые</button>
+            <button data-skin="chrome" title="Фуксия, ярко-жёлтый и серебро">Хром</button>
+            <button data-skin="classic" title="Исходное оформление">Классика</button>
+          </div>
+          <div class="row">
+            <button id="specialSound" class="primary" hidden></button>
+            <button id="animate" data-i="play" title="Движение в кадре">Анимация</button>
+            <button id="sound" aria-label="Звук эфира"></button>
+            <button id="soundBank" aria-label="Послушать эффекты">Звуки</button>
+            <span id="resolution"></span>
+          </div>
+          <div class="row">
+            <button id="less" data-i="minus" title="Уменьшить"></button><button id="zoom" title="Вписать"></button
+            ><button id="more" data-i="plus" title="Увеличить"></button
+            ><button id="fit" data-i="fit" title="Вписать в окно"></button>
+          </div>
+        </div>
+        <div id="broadcastSound" hidden>
+          <button id="listenClick" class="primary" data-i="play">Послушать щелчок</button>
+        </div>
+        <div id="samples" role="group" aria-label="Звук игры и записи для сравнения" hidden></div>
+        <div id="answers" role="group" aria-label="Послушать звук появления ответа" hidden>
+          <strong>Другие варианты</strong>
+          <button id="audition" data-i="play" hidden>Оригинал</button>
+          <button id="attach" title="Открыть короткий аудио- или видеофрагмент для сравнения">+ Свой файл</button>
+          <input type="file" id="sample" accept="audio/*,video/*" hidden />
+        </div>
+        <div id="sampleError" role="status" hidden></div>
+        <div id="cuts" role="group" aria-label="Переход между клипом и студией" hidden>
+          <strong>Переход</strong>
+          <button data-cut="orbit">Орбита</button>
+          <button data-cut="cassette">Кассета</button>
+          <button data-cut="spark">Разряд</button>
+          <button data-cut="off" title="Без перебивки">Без</button>
+          <button id="switchScene" data-i="play"><span></span></button>
+        </div>
+        <section id="reel">
+          <div class="row">
+            <strong id="reelTitle">Варианты фона</strong>
+            <div id="switches"></div>
+          </div>
+          <div id="takes"></div>
+        </section>
+      </main>
+      <aside id="right">
+        <div class="head">
+          <strong>Слои</strong><small id="nlayers"></small
+          ><button data-i="close" class="mobile" data-close title="Закрыть"></button>
+        </div>
+        <div id="layers"></div>
+        <section id="props">
+          <div class="head">
+            <strong id="name">Параметры</strong><button id="reset" data-i="reset" title="Сбросить слой"></button>
+          </div>
+          <div id="fields">
+            <div class="pair">
+              <label>X<input type="number" step="1" id="x" aria-label="Сдвиг по X" /><span>px</span></label
+              ><label>Y<input type="number" step="1" id="y" aria-label="Сдвиг по Y" /><span>px</span></label>
+            </div>
+            <div class="row sizing">
+              <label for="scale">Масштаб</label
+              ><label class="percent"
+                ><input type="number" id="scale" min="10" max="450" step="1" aria-label="Масштаб в процентах" />%</label
+              >
+            </div>
+            <input type="range" min="10" max="450" id="slider" aria-label="Масштаб" />
+            <div class="row align" id="align"></div>
+            <div id="type" hidden>
+              <div class="row"><span>Текст</span><input type="color" id="color" title="Цвет текста" /></div>
+              <textarea id="caption" rows="2" placeholder="Текст в кадре"></textarea>
+            </div>
+            <p id="tip">Тяни слой за середину, меняй размер за угол. Стрелки сдвигают на 1 px, с Shift — на 10.</p>
+          </div>
+        </section>
+        <footer>
+          <button id="export" data-i="download">Скачать правки</button
+          ><button id="resetScene" data-i="reset" title="Сбросить сцену"></button>
+        </footer>
+      </aside>
+    </div>
+    <div id="shade" hidden></div>
+    <dialog id="display">
+      <div class="head">
+        <strong>Просмотр на устройстве</strong><button data-i="close" data-close title="Закрыть"></button>
+      </div>
+      <p>
+        Открой на телевизоре или телефоне в этой сети. Кадр меняется вместе с редактором. Для звука нажми ОК или коснись
+        экрана.
+      </p>
+      <div id="qr"></div>
+      <a id="url" target="_blank" rel="noopener"></a>
+      <div class="row">
+        <button id="copy" data-i="copy">Скопировать</button
+        ><a id="tab" class="primary" data-i="play" target="_blank" rel="noopener" href="/view">Открыть здесь</a>
+      </div>
+    </dialog>
+    <script type="module" src="/editor.js"></script>
+  </body>
+</html>

@@ -26,6 +26,8 @@ export function makeFresh(dist: string, data: string) {
   const look = () => ({ stopped: has(OFF), swap: !has(SWAP_OFF) });
   let now = look();
   return {
+    /** Метка страницы телевизора, какие бы рубильники ни стояли */
+    mark: marks.tv,
     /** Страница для рамки по адресу /swap/ВЕРСИЯ/МЕТКА (web/swap.ts). Спросили не ту, что у нас, или менять не велено: её нет.
      *  Сборка, которая про рамку не знает, на этот адрес тоже ничего не отдаёт, а на /tv отдала бы второй эфир */
     gives: (path: string) => !now.stopped && now.swap && !!marks.tv && path === swapPath(marks.tv),

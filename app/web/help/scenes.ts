@@ -2,6 +2,7 @@
  *  Пульт не нарисован: это страница /remote без её скрипта, поэтому он меняется вместе с настоящим. */
 import { TILES } from "../../tiles.ts";
 import { CHANNELS } from "../channels.ts";
+import { addDishes } from "../dishes.ts";
 import { HEART, icon, playFace } from "../dom.ts";
 import { moodArt, MOODS } from "../moods.ts";
 import { mount as mountMidnight } from "../parts/midnight.ts";
@@ -60,12 +61,11 @@ class Pult {
     this.$(".scroll").scrollTop = 0;
   }
   /** Режим эфира: «Клип», «Мы едим», «На ТВ» */
-  mode(x: string, status: string) {
+  mode(x: string) {
     for (const b of this.all("#screen [data-go]")) b.setAttribute("aria-pressed", String(b.dataset.go === x));
-    this.text("#now small", status);
+    this.$("#now").classList.toggle("waits", x === "tv");
   }
-  song(k: number, status = "Сейчас играет") {
-    this.text("#now small", status);
+  song(k: number) {
     this.text("#now b", SONGS[k]![0]);
     this.text("#now span", `Дальше: ${SONGS[k + 1]![0]}`);
   }
@@ -136,6 +136,9 @@ class Pult {
       this.text(`.pad [data-a=${a}] small`, name);
     }
     this.$(".pad .ok").innerHTML = playFace(false);
+    addDishes(this.$("#who"));
+    this.text('#who [data-x="0"] span', "Оливье");
+    this.text('#who [data-x="1"] span', "Шуба");
     this.html(
       "#party",
       `<h2 class="mem">Гости</h2><p class="tip">Впишите всех, кто за столом. Телефон нужен не каждому</p><form class="add"><input placeholder="Имя гостя"><button>Добавить</button></form><div class="list"></div><section class="spy" hidden><h2 class="mem">Тайные миссии</h2><div class="mine"></div><p class="tip">Нажмите на своё имя и получите задание на вечер</p><div class="g g2 free"></div></section>`,
@@ -149,7 +152,7 @@ class Pult {
     mountMidnight(eve, () => {});
     this.press("#eve-remote .picks button");
     this.text("#eve-remote .tip", "Часы на экране показывают 21:40");
-    this.text("#ownTip", "Придумайте вопросы о своей компании, Аркадий проведёт по ним игру");
+    this.text("#ownTip", "Собрано для старта: 0 из 3");
     this.text("#code", "204 815");
     this.text("#pin", "3172");
     this.text("#where", SONGS[0]![0]);
@@ -165,7 +168,7 @@ class Pult {
     this.$("#off").hidden = true;
     this.volume(60);
     this.song(0);
-    this.mode("clip", "Сейчас играет");
+    this.mode("clip");
     this.list([[0, "Сейчас играет"], [1], [2], [3], [4]]);
     for (const e of this.all("a,button,input,textarea,summary")) e.tabIndex = -1;
   }
@@ -185,12 +188,10 @@ class Pult {
     this.$("#play").hidden = false;
     this.text("#ptext", text);
     this.text("#open", open);
-    this.$("#open").classList.toggle("hold", open === "Показать ответ");
+    this.$("#open").classList.toggle("hold", open === "Показать ответ" || open === "Дальше");
     this.$("#open").hidden = !open;
     this.$("#who").hidden = !who;
-    this.html('#who [data-x="0"] span', "<small>Команда</small>Оливье");
-    this.html('#who [data-x="1"] span', "<small>Команда</small>Шуба");
-    this.mode("", "Идёт игра, музыка фоном");
+    this.mode("");
   }
 }
 
@@ -334,10 +335,7 @@ const SCENES: Record<string, Step[]> = {
       text: "На экране видно, что дальше. Нажмите ещё раз",
       tv: "again",
       at: ".pad [data-a=right]",
-      make: (p) => (
-        p.$(".pad [data-a=right]").classList.add("again"),
-        p.text("#now small", "Ещё раз: следующая песня")
-      ),
+      make: (p) => p.$(".pad [data-a=right]").classList.add("again"),
     },
     {
       text: "Играет следующая песня",
@@ -484,18 +482,18 @@ const SCENES: Record<string, Step[]> = {
       text: "Подумали вслух? Подержите «Показать ответ» полсекунды",
       tv: "ask",
       at: "#open",
-      make: (p) => p.play("Вопрос 1 из 5. Дайте всем подумать", "Показать ответ"),
+      make: (p) => p.play("Вопрос 1 из 3. Дайте всем подумать", "Показать ответ"),
     },
     {
       text: "Подержите команду, которая угадала",
       tv: "answer",
       at: '#who [data-x="0"]',
-      make: (p) => p.play("Вопрос 1 из 5. Кто угадал? Подержите кнопку", "", true),
+      make: (p) => p.play("Вопрос 1 из 3. Кто угадал? Подержите кнопку", "", true),
     },
     {
       text: "Очко команде «Оливье». Счёт ведётся сам",
       tv: "score",
-      make: (p) => p.play("Вопрос 1 из 5. Слово ведущему", "Дальше"),
+      make: (p) => p.play("Вопрос 1 из 3. Слово ведущему", "Дальше"),
     },
   ],
   news: [
@@ -622,9 +620,9 @@ const SCENES: Record<string, Step[]> = {
       text: "Музыка тише, в эфире кошка Соня. Поели? Нажмите «Клип»",
       tv: "rest",
       at: "#screen [data-go=clip]",
-      make: (p) => p.mode("rest", "Сейчас играет"),
+      make: (p) => p.mode("rest"),
     },
-    { text: "Громкость вернулась", tv: "clip", make: (p) => p.mode("clip", "Сейчас играет") },
+    { text: "Громкость вернулась", tv: "clip", make: (p) => p.mode("clip") },
   ],
   quiet: [
     {
@@ -637,9 +635,9 @@ const SCENES: Record<string, Step[]> = {
       text: "Эфир молчит. Встретили Новый год? Нажмите «Клип»",
       tv: "quiet",
       at: "#screen [data-go=clip]",
-      make: (p) => p.mode("tv", "Эфир ждёт"),
+      make: (p) => p.mode("tv"),
     },
-    { text: "Мы снова в эфире", tv: "clip", make: (p) => p.mode("clip", "Сейчас играет") },
+    { text: "Мы снова в эфире", tv: "clip", make: (p) => p.mode("clip") },
   ],
 };
 
@@ -661,7 +659,7 @@ function type(p: Pult, form: string, ...values: string[]) {
 }
 function paused(p: Pult, on: boolean) {
   p.$(".pad .ok").innerHTML = playFace(on);
-  p.text("#now small", on ? "Пауза. Нажмите ▶, чтобы продолжить" : "Сейчас играет");
+  p.$("#now").classList.toggle("waits", on);
   p.$("#hold path").setAttribute("d", on ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
   for (const b of p.all(
     ".pad button:not(.ok), #screen .side [data-a=back], #screen .side [data-a=menu], #screen [data-go]",
@@ -695,7 +693,9 @@ async function load() {
   const css = (await Promise.all(sheets.map(async (x) => (await fetch(new URL(x, location.origin))).text()))).join(
     "\n",
   );
-  for (const e of page.querySelectorAll("script, #moment")) e.remove();
+  // В показах нет подключения: сразу открываем пульт в том же состоянии, что после tune("done").
+  for (const e of page.querySelectorAll("script, #moment, #tuning")) e.remove();
+  page.querySelector("#off")!.classList.remove("connecting");
   // Внутри показа нет ни html, ни body: их правила достаются обёртке
   const own = css.replace(/:root/g, ":host").replace(/(^|[},\s])body(?=[\s{.,])/g, "$1.body");
   return `<style>${own}${FRAME}</style><div class="body"><div class="scroll">${page.querySelector("body > svg")!.outerHTML}${page.querySelector("main")!.outerHTML}</div>${page.querySelector(".dock")!.outerHTML}${page.querySelector("#off")!.outerHTML}<div id="hand" hidden><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 5a5 5 0 0 1 10 0v20l12 3q6 2 5 8l-3 14q-2 8-10 8H20q-5 0-8-5L3 38q-2-4 2-6t7 1l5 5z" fill="#fff" stroke="#21201f" stroke-width="3" stroke-linejoin="round"/></svg></div></div>`;

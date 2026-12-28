@@ -1,0 +1,561 @@
+/* Отдельный рисунок и знак рубрики внутри доски. Тексты остаются редактируемыми. */
+@font-face {
+  font-family: Caveat;
+  src: url("../hello/caveat-700-cyrillic.woff2") format("woff2");
+  font-weight: 700;
+}
+.show-name,
+.show-art {
+  position: absolute;
+}
+.show-name {
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.show-name svg,
+.show-art svg {
+  width: 100%;
+  display: block;
+}
+.show-name b,
+.show-name i {
+  position: absolute;
+  display: block;
+  width: 100%;
+  left: 0;
+}
+.show-name i {
+  font-style: normal;
+}
+#tv #story[data-series] {
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 0;
+  padding: 1.55rem 2.45rem;
+}
+#story[data-series] > header,
+#story[data-series] > footer,
+#story[data-series] h1,
+#story[data-series] p,
+#story[data-series] .note {
+  position: absolute;
+  left: 2.45rem;
+  right: 2.45rem;
+  margin: 0;
+}
+#story[data-series] > header {
+  top: 1.6rem;
+  z-index: 1;
+}
+#story[data-series] > footer {
+  bottom: 1.4rem;
+}
+#story[data-series] h1 {
+  font: 400 3.75rem/1.1 var(--display);
+  overflow-wrap: break-word;
+  letter-spacing: -0.034em;
+  text-shadow: none;
+  transform: none;
+  color: inherit;
+}
+#story[data-series] p {
+  font: 600 2.17rem/1.23 var(--type);
+  letter-spacing: -0.016em;
+}
+#story[data-series] .note {
+  font: 750 1.87rem/1.16 var(--type);
+  max-width: calc(100% - 4.9rem);
+  padding: 0.5rem 1rem;
+  left: 2.45rem;
+  right: auto;
+  bottom: 5.7rem;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Ситком: диван, подушки и бумажное солнце на старых обоях. */
+#tv [data-series="sitcom"] {
+  --signal: #ff6247;
+  color: #46102b;
+  text-align: left;
+  background: repeating-linear-gradient(105deg, transparent 0 2.8rem, #ffcf50 2.81rem 4.1rem), #ffdd61;
+  box-shadow: 0.45rem 0.45rem #e93544;
+}
+#story[data-series="sitcom"]::before {
+  content: "";
+  position: absolute;
+  left: -2rem;
+  right: -2rem;
+  bottom: -2rem;
+  height: 26rem;
+  background: var(--paper);
+  border-top: 0.4rem solid #46102b;
+  transform: rotate(-1.6deg);
+}
+#story[data-series="sitcom"] header b {
+  color: #fff9e9;
+  background: #751732;
+}
+#story[data-series="sitcom"] header span {
+  background: #751732;
+  box-shadow: 0.32rem 0.3rem #fff9e9;
+}
+[data-series="sitcom"] .show-name {
+  left: 1.2rem;
+  top: 7rem;
+  width: 29rem;
+  transform: rotate(-6deg);
+}
+[data-series="sitcom"] .show-name b {
+  top: 22%;
+  font: 900 4.51rem/1 var(--type);
+  letter-spacing: -0.032em;
+  color: #e72d39;
+  transform: skewX(-11deg);
+  -webkit-text-stroke: 0.52rem #fff9e9;
+  paint-order: stroke fill;
+  text-shadow: 0.14rem 0.46rem #541632;
+}
+[data-series="sitcom"] .show-name i {
+  top: 47%;
+  color: #611b2e;
+  font: 700 4.5rem/1 Caveat;
+}
+[data-series="sitcom"] .show-art {
+  width: 33rem;
+  right: 0.4rem;
+  top: 6rem;
+}
+#story[data-series="sitcom"] h1 {
+  top: 28.2rem;
+}
+#story[data-series="sitcom"] p {
+  top: 33.9rem;
+}
+
+[data-shot="R2"] #story[data-series="sitcom"] header b {
+  visibility: hidden;
+}
+[data-shot="R2"] [data-series="sitcom"] .show-name {
+  left: 1.75rem;
+  top: 3.1rem;
+  transform-origin: top left;
+  transform: scale(0.67) rotate(-5deg);
+}
+[data-shot="R2"] #story[data-series="sitcom"] h1 {
+  top: 13.6rem;
+  right: 31rem;
+  font-size: 2.7rem;
+}
+[data-shot="R2"] [data-series="sitcom"] .show-art {
+  top: 7.3rem;
+  width: 30rem;
+}
+[data-shot="R2"] #story[data-series="sitcom"] p {
+  top: 28.1rem;
+  font-size: 1.89rem;
+  line-height: 1.17;
+  overflow-wrap: break-word;
+}
+#story[data-series="sitcom"] .note {
+  bottom: 5.2rem;
+  font-size: 1.72rem;
+  transform: rotate(-1.5deg);
+  background: #ed3743;
+  color: var(--paper);
+}
+
+/* Папка тайных поручений. */
+#tv [data-series="staff"] {
+  color: #082e45;
+  text-align: left;
+  --signal: #64ffce;
+  background:
+    linear-gradient(90deg, #ace4d9 0.09rem, transparent 0.09rem) 50% 50%/1.82rem 1.82rem,
+    linear-gradient(#ace4d9 0.09rem, transparent 0.09rem) 50% 50%/1.82rem 1.82rem,
+    #d9fcf1;
+  box-shadow: 0.45rem 0.45rem #0d96a6;
+}
+#story[data-series="staff"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 9.2rem;
+  border-bottom: 0.37rem solid #33e4ba;
+  background: #00384a;
+}
+#story[data-series="staff"] header {
+  top: 3.15rem;
+  left: 26.4rem;
+}
+#story[data-series="staff"] header b {
+  color: #7dffe3;
+  background: none;
+  clip-path: none;
+  transform: none;
+  padding: 0;
+  border-left: 0.16rem solid #89e0d9;
+  padding-left: 1.7rem;
+}
+#story[data-series="staff"] header span {
+  background: #072532;
+  box-shadow: none;
+  color: #fff9e9;
+}
+[data-series="staff"] .show-name {
+  width: 24.6rem;
+  top: 2.28rem;
+  left: 0.7rem;
+}
+[data-series="staff"] .show-name b {
+  font: 850 3.19rem/1 var(--type);
+  letter-spacing: -0.02em;
+  color: white;
+  top: 13%;
+  transform: scaleX(0.86);
+}
+[data-series="staff"] .show-art {
+  width: 24rem;
+  right: 0.7rem;
+  top: 12.45rem;
+}
+#story[data-series="staff"] h1 {
+  top: 14rem;
+  right: 25rem;
+  font-size: 4.05rem;
+}
+[data-shot="R4"] #story[data-series] h1.short {
+  font-size: 6.5rem;
+}
+[data-shot="R4"] #story[data-series] h1.long {
+  font-size: 3.1rem;
+}
+#story[data-series="staff"] p {
+  top: 25.5rem;
+  right: 25rem;
+}
+#story[data-series="staff"] .note {
+  background: #00384a;
+  color: #fff9e9;
+  bottom: 5.8rem;
+  box-shadow: 0.28rem 0.3rem #15b697;
+}
+[data-shot="R4"] #story[data-series] .note {
+  background: #0b684e;
+  transform: rotate(-3deg);
+  border: 0.25rem solid #00384a;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+[data-shot="R8"] #story[data-series] h1 {
+  top: 13rem;
+  font-size: 3rem;
+}
+[data-shot="R8"] #story[data-series] p {
+  top: 36rem;
+  color: #fff9e9;
+  background: #00384a;
+  right: auto;
+  padding: 0.6rem 1.3rem;
+  transform: rotate(-2deg);
+  font-weight: 850;
+}
+
+/* Тюнинг-шоу и финишная шашка. */
+#tv [data-series="customs"] {
+  --signal: #ffc514;
+  color: var(--paper);
+  text-align: center;
+  background:
+    repeating-linear-gradient(
+      169deg,
+      transparent 0 2.45rem,
+      #4c20ae 2.48rem 2.92rem,
+      transparent 2.94rem 3.25rem,
+      #4c20ae 3.27rem 4.2rem
+    ),
+    #602bd1;
+  box-shadow: 0.45rem 0.45rem #ffac19;
+}
+#story[data-series="customs"]::before {
+  content: "";
+  position: absolute;
+  top: 24.6rem;
+  left: -4rem;
+  right: -4rem;
+  height: 30rem;
+  background: #161026;
+  border-top: 0.68rem solid var(--signal);
+  transform: rotate(-4deg);
+}
+#story[data-series="customs"]::after {
+  content: "";
+  position: absolute;
+  top: 21.9rem;
+  left: -4rem;
+  right: -4rem;
+  height: 2.9rem;
+  transform: rotate(-4deg);
+  background:
+    linear-gradient(45deg, #161026 25%, transparent 25% 75%, #161026 75%) 0 0/2.9rem 2.9rem,
+    linear-gradient(45deg, #161026 25%, transparent 25% 75%, #161026 75%) 1.45rem 1.45rem/2.9rem 2.9rem,
+    #fff9e9;
+}
+[data-series="customs"] .show-name {
+  width: 24rem;
+  top: 7rem;
+  left: 2rem;
+  transform: rotate(-7deg);
+  z-index: 1;
+}
+[data-series="customs"] .show-name b {
+  font: 400 4.9rem/1 var(--display);
+  letter-spacing: -0.05em;
+  top: 15%;
+  color: #fff9e9;
+  transform: skewX(-12deg);
+  text-shadow:
+    0.19rem 0.2rem #8fbffa,
+    0.33rem 0.4rem #101015;
+}
+[data-series="customs"] .show-name i {
+  top: 48%;
+  color: #ffeb36;
+  font: 700 3.1rem/1 Caveat;
+  transform: rotate(-3deg);
+  text-shadow: 0.16rem 0.17rem #101015;
+}
+[data-series="customs"] .show-art {
+  top: 5.7rem;
+  width: 35.5rem;
+  right: 0.4rem;
+  z-index: 1;
+}
+#story[data-series="customs"] h1 {
+  top: 27.5rem;
+  letter-spacing: -0.025em;
+  font: 900 3.45rem/1.1 var(--type);
+  color: #ffdc24;
+}
+#story[data-series="customs"].big h1 {
+  top: 26.3rem;
+  width: max-content;
+  max-width: 55rem;
+  margin: 0 auto;
+  font: 400 7.8rem/1.14 var(--display);
+  transform: skewX(-12deg) rotate(-5deg);
+  text-shadow: 0.3rem 0.36rem #ed4727;
+}
+#story[data-series="customs"] p {
+  top: 37.5rem;
+  font-size: 2.15rem;
+  letter-spacing: -0.02em;
+}
+[data-shot="R5"] #story[data-series] h1.long {
+  font-size: 3.65rem;
+  top: 27rem;
+  transform: skewX(-8deg);
+}
+/* У короткой заставки премии под текстом есть ещё подсказка. У длинной
+   номинации это место занимает заголовок. Набираем обе строки по порядку. */
+[data-shot="R9"] #tv #story[data-series] {
+  padding-top: 27.5rem;
+}
+[data-shot="R9"] #story[data-series] h1,
+[data-shot="R9"] #story[data-series] p {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  flex: none;
+}
+[data-shot="R9"] #story[data-series] p {
+  margin-top: 1rem;
+}
+#story[data-series="customs"] header span {
+  box-shadow: 0.32rem 0.32rem #ffc514;
+}
+#story[data-series="customs"] header b {
+  transform: skewX(-8deg);
+  clip-path: none;
+}
+[data-shot="R5"] #story[data-series] header b {
+  font-size: 1.65rem;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+/* Домашняя видеокамера. В уроке та же заставка попадает в телевизор за ведущим. */
+.tape-title {
+  color: #fff9e9;
+  transform: rotate(-7deg);
+  width: 28rem;
+  height: 13rem;
+  top: 24rem;
+  left: 2.6rem;
+  z-index: 2;
+  font-size: 1rem;
+}
+.tape-title svg {
+  position: absolute;
+  width: 55%;
+  left: -6%;
+  top: -21%;
+  transform: rotate(-9deg);
+}
+.tape-title b,
+.tape-title i {
+  background: #151320;
+  color: #fff9e9;
+  line-height: 1;
+  width: auto;
+}
+.tape-title b {
+  right: 0;
+  left: auto;
+  top: 7%;
+  font: 400 2.45em/1.26 var(--display);
+  letter-spacing: -0.05em;
+  padding: 0 0.5em 0.1em;
+  transform: rotate(8deg);
+  box-shadow: 0.17em 0.18em #47e5ff;
+}
+.tape-title i {
+  right: 3%;
+  left: auto;
+  top: 33%;
+  color: #0d1336;
+  background: #ffdd2e;
+  font: 700 4.65em/0.98 Caveat;
+  padding: 0 0.3em 0.16em;
+  box-shadow: 0.14em 0.14em #f33450;
+}
+#tv > .tape-title {
+  z-index: 5;
+  left: 5rem;
+  top: 26rem;
+}
+[data-shot="R6"] #set {
+  background: repeating-linear-gradient(120deg, #5b35ca 0 1.2rem, #653aea 1.2rem 2.4rem);
+}
+#set .tape-title {
+  left: 1.6rem;
+  top: 3.4rem;
+  transform: rotate(-6deg) scale(0.84);
+}
+#set .tape-title i {
+  font-size: 5.7em;
+  right: 5%;
+}
+[data-shot="R6"] #story.toon {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 0.4rem, #231e56 0.4rem 0.8rem) left top/3rem 100% no-repeat,
+    #13122c;
+  color: #fff9e9;
+  box-shadow: 0.4rem 0.4rem #ff4178;
+}
+[data-shot="R6"] #story.toon header b {
+  background: #ffdf36;
+  color: #151320;
+}
+[data-shot="R6"] #story.toon h1 {
+  color: #ffdc24;
+}
+[data-shot="R6"] #story.toon p {
+  padding: 0 1rem;
+}
+[data-shot="R6"] #story.toon {
+  text-align: center;
+}
+[data-shot="R6"] #tv.film #clip {
+  box-shadow:
+    0 0 0 0.45rem #fff9e9,
+    0 0 0 0.94rem #6749fe;
+}
+@media (max-width: 559px) {
+  [data-shot="R6"] .solo #tv.film #set {
+    display: block;
+    z-index: 7;
+    left: 53rem;
+    top: -1rem;
+    border: none;
+    background: none;
+  }
+  [data-shot="R4"] #tv #wall[data-series="staff"] > b {
+    top: 14rem;
+    font-size: 6.5rem;
+  }
+  .solo #rest .finder {
+    top: 12rem;
+  }
+  .solo #rest .finder i {
+    display: none;
+  }
+  .solo #tv > .tape-title {
+    transform: rotate(-7deg) scale(1.07);
+    left: 5.8rem;
+  }
+}
+
+/* Только короткий вход целых слоёв. */
+@media (prefers-reduced-motion: no-preference) {
+  .running .show-art svg {
+    animation: land 0.54s cubic-bezier(0.15, 0.83, 0.3, 1) 0.13s backwards;
+  }
+  .running [data-series="staff"] .show-art svg {
+    animation: stamp 0.32s ease-out 0.12s backwards;
+  }
+  .running[data-shot="R9"] .show-art svg {
+    animation: ride-in 0.58s cubic-bezier(0.2, 0.65, 0.16, 1) 0.12s backwards;
+  }
+  .running .tape-title svg {
+    animation: stamp 0.38s steps(6, end) backwards;
+  }
+  .running .finder b:before {
+    animation: record 0.94s steps(1, end) 4;
+  }
+  @keyframes record {
+    50% {
+      opacity: 0.08;
+    }
+  }
+  @keyframes land {
+    from {
+      transform: translateY(-5rem) rotate(7deg);
+      opacity: 0;
+    }
+    65% {
+      transform: translateY(0.7rem) rotate(-3deg);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes stamp {
+    from {
+      transform: scale(1.38) rotate(-12deg);
+      opacity: 0;
+    }
+    78% {
+      transform: scale(0.94) rotate(2deg);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes ride-in {
+    from {
+      transform: translateX(-22rem);
+      opacity: 0;
+    }
+    68% {
+      transform: translateX(1.4rem) rotate(4deg);
+    }
+    to {
+      transform: none;
+    }
+  }
+}

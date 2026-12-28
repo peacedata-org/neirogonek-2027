@@ -64,6 +64,7 @@ try {
   await tv.keyboard.press("ArrowLeft");
   await wait(900);
   check("стрелка на телевизоре возвращает", (await at()).src === "toon.start");
+  check("при первом запуске пульт предлагает музыку", (await phone.locator("#stop").innerText()).includes("к музыке"));
   await phone.locator("#stop").click();
   await wait(2500);
   const song = await at();
@@ -79,6 +80,11 @@ try {
   await wait(500);
   check("урок есть в меню", await tv.locator("#learn.on").isVisible());
   await tv.screenshot({ path: `${shots}/guide-menu.png` });
+  await tv.locator("#learn").click();
+  await tv.locator("#story.toon").waitFor();
+  await phone.getByRole("button", { name: "Вернуться в меню", exact: true }).click();
+  await tv.locator("#learn.on").waitFor();
+  check("с пульта вернулись в меню на ту же кнопку", (await tv.locator("#tv").getAttribute("data-m")) === "menu");
   // Весь экран: третья кнопка, работает туда и обратно
   const full = () => tv.evaluate(() => [!!document.fullscreenElement, document.querySelector("#wide")!.textContent]);
   if ((await full())[0]) await tv.evaluate(() => document.exitFullscreen());

@@ -5,16 +5,18 @@ import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
-import type { Entry, Game, Media, Progress, View } from "../shared.ts";
+import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
-import { leave, lyrics, nearest, note, reach, ready, stock, stocked } from "./ahead.ts";
+import { leave, lyrics, nearest, note, reach, ready, stock, stocked, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
+import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { queue, renew, stale, welcome } from "./fresh.ts";
+import { mine as edition, queue, renew, stale, welcome } from "./fresh.ts";
+import { makeGap } from "./gap.ts";
 import { giveUp, sing, wait } from "./heir.ts";
 import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
@@ -154,7 +156,9 @@ function openPad(on: boolean) {
   typed = refusal = "";
   padAt = 0;
   $("pad").classList.toggle("on", on);
-  if (on) drawTyped();
+  if (!on) return;
+  drawTyped();
+  eager(); // дальше ОК это цифра, а не «начать вечер»
 }
 let idlePad: ReturnType<typeof setTimeout> | undefined;
 /** Открыли случайно и забыли: посреди эфира доска прячется сама, с телефона её не закрыть */
@@ -223,11 +227,14 @@ function full() {
 
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
+/** Служебные кнопки сохранили номера. Для широкой строки запоминаем, из какого столбца пришли. */
+const COLLECT = TILES.length + 3;
 
 const bubble = makeBubble();
+let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -240,6 +247,7 @@ const post = live(
   () => {
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
+    reconnected = true;
     others = null; // снова без связи: возвращаться пока не к кому
     if (heir) giveUp("lost the link"); // у прежней страницы связь своя, и пульт её видит
   },
@@ -266,11 +274,18 @@ function keepUp({ n, pos, dur }: Progress) {
 function take(m: View) {
   if (swap.passing) return miss(m);
   moved = false;
+  // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
+  if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
+  reconnected = false;
   $("hello").classList.remove("full");
   if (demo) parent.postMessage("open", location.origin);
   show(m);
   phone?.show(m);
   drawLock?.();
+  if (eager() && !m.on) {
+    okAt = 0; // это то самое нажатие, а не второе следом
+    document.body.click();
+  }
   if (!heir || here) return;
   if (!welcome() && giveUp("not wanted any more")) return; // пока подключались, повернули рубильник или обновили сервер
   second(); // часы и отсчёт рисуем до того, как нас покажут
@@ -293,8 +308,11 @@ const act = (
   x: string | number | undefined = wish(a),
   n = S && /^(next|prev|seek)$/.test(a) ? S.n : undefined,
 ) => {
+  // Ответа ещё нет. ОК помнит early.ts: дошло бы дважды, и вечер встал бы на паузу. А стрелка включила бы его сразу в меню
+  if (!S && parent === window) return;
   if (a === "back" || !isPlayer()) moved = true;
-  post({ do: { a, x, n } });
+  gap.press(a, isPlayer(), !!S && S.intro);
+  post({ do: { a, x, n, turn: gameTurn(a, S) } });
 };
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
 let moved = false;
@@ -489,6 +507,21 @@ function follow({ n, pos }: Progress) {
   player.playbackRate = far || own || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
 
+/** Пауза между клипами */
+const gap = makeGap();
+/** Считать ли её сейчас */
+const place = () =>
+  !S || !S.on
+    ? "off"
+    : opening || ident
+      ? "show"
+      : moment.on || eve.scene
+        ? "away"
+        : S.mode !== "clip" || piece()
+          ? "left"
+          : S.paused || asleep() || (blocked && player.paused)
+            ? "hold"
+            : "clip";
 /** Песня, на которой наш клип встал и ждёт данных из сети. 0: идёт */
 let stuck = 0;
 /** О какой такой песне уже знает сервер */
@@ -548,7 +581,9 @@ function report() {
   if (!S || loaded <= 0 || (!duration && !stands() && told !== loaded)) return false;
   if (standing >= 1 && !stands()) return !(owed = true);
   const where = duration ? { pos, dur: duration } : {};
-  return post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}) } });
+  const sent = post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}), ...gap.news() } });
+  if (sent) gap.sent();
+  return sent;
 }
 /** Второй плеер в это время молчит, и его события к эфиру не относятся */
 function wire(e: HTMLMediaElement) {
@@ -581,13 +616,18 @@ function playingNow() {
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
-/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера */
-function reopen(anew = player.src.startsWith("blob:")) {
+/** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера.
+ *  spoiled: до декодера дошли испорченные байты. Браузер держит их в памяти и с того же адреса прочтёт их снова,
+ *  на сервер даже не заглянет. С новым адресом скачает клип заново */
+function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
   const at = player.currentTime;
-  if (S && anew) {
-    player.src = address(playing);
-    forget(playing);
-  } else player.load();
+  const own = !!S && anew;
+  const src = own ? address(playing) : player.src;
+  if (spoiled && !src.startsWith("blob:"))
+    player.src = `${src}${src.includes("?") ? "&" : "?"}again=${Date.now().toString(36)}`;
+  else if (own) player.src = src;
+  else player.load();
+  if (own) forget(playing); // только теперь: воркер отпускает клип сразу, а он ещё стоял в плеере
   player.currentTime = at;
   run();
 }
@@ -602,11 +642,11 @@ function broke() {
   }
   if (leave(player.src)) return reopen(true);
   monitor.fail();
-  // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места
+  // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места. 3: MEDIA_ERR_DECODE
   if (retried !== cue) {
     const was = (retried = cue);
     began = why;
-    setTimeout(() => cue === was && player.error && reopen(), 400);
+    setTimeout(() => cue === was && player.error && reopen(undefined, player.error.code === 3), 400);
     return;
   }
   if (eve.scene === "film") return eve.fail();
@@ -739,6 +779,7 @@ function open(clip: string, song = false) {
   dry = 0;
   playing = clip;
   if (player === video) filmed = clip;
+  yieldTo(clip);
   player.src = player === video ? (song && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
 }
 /** Клип, который стоит именно в видео */
@@ -865,6 +906,7 @@ let ducked = false;
 let line = "";
 let lineAt = 0;
 let spoken = false;
+let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
 /** До этого момента громкость едет плавно, а не прыгает */
@@ -889,12 +931,13 @@ function setStage() {
   tv.classList.toggle("aside", aside); // плашка песни ждёт, пока он договорит
   rest(m === "rest" && !moment.on);
   if (tv.dataset.m === m) return;
+  if (m !== "clip") $("now").classList.remove("show");
   tv.dataset.m = m;
   clearTimeout(covering);
   tv.classList.remove("covered");
   // Студию убираем, только когда клип её полностью закрыл
   if (m === "clip") covering = setTimeout(() => tv.classList.add("covered"), MOVE + 100);
-  drawPlate();
+  if (m !== "clip") drawPlate();
 }
 function duck(on: boolean) {
   if (ducked === on) return;
@@ -903,12 +946,16 @@ function duck(on: boolean) {
 }
 /** Замолчать и вернуть клип с музыкой. */
 function hush() {
+  if (reaction !== undefined) {
+    post({ reaction, speaking: false });
+    reaction = undefined;
+  }
   entrance = null;
   clearTimeout(talking);
   talking = undefined; // запоздалый playing в enter() не должен вернуть отменённое приветствие
   frozen = false;
   voice.pause();
-  tv.classList.remove("talk", "open");
+  if (tv.classList.contains("talk") || tv.classList.contains("open")) tv.classList.remove("talk", "open");
   aside = false;
   duck(false);
   setStage();
@@ -930,6 +977,10 @@ function speak() {
   voice.volume = voiceVolume();
   voice.onended = finishTalk;
   talking = setTimeout(finishTalk, 40_000);
+  if (S?.mode === "game" && S.game?.phase === "react") {
+    reaction = S.sayn;
+    post({ reaction, speaking: true });
+  }
   voice.play().catch((e: Error) => {
     if (e.name === "AbortError") return;
     if (e.name === "NotAllowedError" && !demo && !inPhone) {
@@ -987,8 +1038,9 @@ function say(p: View) {
 
 /** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */
 function subtitle(text: string, done: number) {
-  // Соня лежит у самого низа: ей оставляем одну строчку
-  write(child("sub", 0), pieceAt(text, done, stage() === "rest" ? 56 : 78));
+  // Под доской сбора на телефоне помещаются две крупные строки, у Сони оставляем одну.
+  const limit = inPhone && tv.classList.contains("collecting") ? 44 : stage() === "rest" ? 56 : 78;
+  write(child("sub", 0), pieceAt(text, done, limit));
 }
 function follows() {
   if (frozen) lineAt = Date.now();
@@ -1211,10 +1263,10 @@ function drawLink(next: string) {
   for (const e of all(".qr")) e.innerHTML = svg;
 }
 
-for (const t of TILES) {
+const collect = $("collect");
+for (const [n, t] of TILES.entries()) {
   const e = document.createElement("div");
   e.className = "tile";
-  const n = $("tiles").children.length;
   e.dataset.n = String(n);
   const { art } = CHANNELS[n]!;
   e.innerHTML = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art}</svg><i>${n + 1}</i><b>${t.name}</b><u></u>`;
@@ -1224,8 +1276,13 @@ for (const t of TILES) {
     unblock();
     act("tile", tileKey(t));
   };
-  $("tiles").append(e);
+  collect.before(e);
 }
+collect.onclick = (e) => {
+  e.stopPropagation();
+  unblock();
+  act("collect");
+};
 
 // Шаг сетки: 15rem плитка и 1rem зазор. Колесо и касания прокручивают её сами.
 function scrollTiles(sel: number, animate: boolean) {
@@ -1233,7 +1290,7 @@ function scrollTiles(sel: number, animate: boolean) {
   const row = Math.floor(sel / 3);
   const from = Math.max(0, Math.min(row - 1, Math.ceil(TILES.length / 3) - 2.5));
   view.scrollTo({
-    top: (from * 16 * tv.clientWidth) / 100,
+    top: sel >= COLLECT ? view.scrollHeight : (from * 16 * tv.clientWidth) / 100,
     behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
   });
 }
@@ -1274,6 +1331,7 @@ function show(p: View) {
   const old = S;
   S = p;
   if (old && old.n !== p.n) {
+    peek = 0;
     beside = 0;
     prelude.drop();
   }
@@ -1310,7 +1368,8 @@ function show(p: View) {
     if (opening) dropOpener();
     return drawEve(p, old);
   }
-  tv.dataset.eve = "";
+  // За режимом следят титры и шторка. Повторная запись даже пустой строки будит наблюдателей.
+  if (tv.dataset.eve) tv.dataset.eve = "";
   const g = p.mode === "game" ? p.game : null;
   const studio = p.mode === "studio";
   setStage();
@@ -1396,26 +1455,50 @@ function show(p: View) {
             ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
             : `Наведите камеру или откройте на телефоне ${address}`;
   $("code").classList.toggle("on", p.on && p.qr);
-  $("learn").classList.toggle("on", p.sel === TILES.length);
-  $("pair").classList.toggle("on", p.sel === TILES.length + 1);
-  $("wide").classList.toggle("on", p.sel === WIDE);
-  const picked = TILES[p.sel];
-  write($("about"), picked ? picked.about : "");
   if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 
+  const menu = p.mode === "menu";
+  const collecting = studio && p.card === TILES.length;
   const tile = p.card === null ? null : TILES[p.card];
-  $("card").classList.toggle("on", !!tile);
-  if (tile) {
+  $("card").classList.toggle("on", !!tile || collecting);
+  tv.classList.toggle("collecting", collecting);
+  if (menu || collecting) {
+    const count = p.ownCount ?? 0;
+    const enough = count >= OWN_MIN;
+    const collected = enough ? `Вопросов: ${count}` : `${count} из ${OWN_MIN}`;
+    if (menu) {
+      collect.classList.toggle("ready", enough);
+      write(collect.lastElementChild!, `${enough ? "Можно играть" : "Добавьте вопросы на пульте"} · ${collected}`);
+      if (old?.mode !== "menu" || old.sel !== p.sel) {
+        $("learn").classList.toggle("on", p.sel === TILES.length);
+        $("pair").classList.toggle("on", p.sel === TILES.length + 1);
+        $("wide").classList.toggle("on", p.sel === WIDE);
+        write($("about"), p.sel >= COLLECT ? "Игра про вас" : (TILES[p.sel]?.about ?? ""));
+        [...$("tiles").children].forEach((e, i) =>
+          e.classList.toggle("on", e === collect ? p.sel >= COLLECT : i === p.sel),
+        );
+        if (p.sel < TILES.length || p.sel >= COLLECT) scrollTiles(p.sel, old?.mode === "menu");
+      }
+    } else {
+      // Пока телефон передают по кругу, меняются только число и подсказка.
+      if (!$("collected"))
+        $("card").innerHTML = `<span>Вопросы от своих</span>
+          <small>Пульт → Игры → Вопросы от своих</small>
+          <strong>Передайте телефон по кругу</strong>
+          <small>Пусть каждый напишет вопрос и ответ.<br>Можно добавить несколько.</small>
+          <b id="collected"></b><small id="ownHint"></small>`;
+      const start = count >= OWN_MAX ? "Нажмите ОК, чтобы начать" : "Добавьте ещё вопросы или нажмите ОК, чтобы начать";
+      write($("collected"), collected);
+      write($("ownHint"), enough ? start : "Для старта нужно три вопроса");
+    }
+  } else if (tile) {
     const note = tile.action === "orders" ? "Откройте на пульте «Музыка» и выберите песню" : "Ещё репетируем";
     $("card").innerHTML = `${icon(tile.icon)}<span>${tile.name}</span><small>${note}</small>`;
   }
-  [...$("tiles").children].forEach((e, i) => e.classList.toggle("on", i === p.sel));
 
   // Аркадий смотрит на выбранную плитку
-  const menu = p.mode === "menu";
   const extra = p.sel >= TILES.length;
-  if (menu && !extra && (old?.mode !== "menu" || old.sel !== p.sel)) scrollTiles(p.sel, old?.mode === "menu");
-  const col = extra ? p.sel - TILES.length : p.sel % 3;
+  const col = p.sel >= COLLECT ? 1 : extra ? p.sel - TILES.length : p.sel % 3;
   const row = extra ? 2 : Math.min(Math.floor(p.sel / 3), 1.5);
   tv.style.setProperty("--px", menu ? `${col - 7}px` : "0px");
   tv.style.setProperty("--py", menu ? `${(row - 1) * 4}px` : "0px");
@@ -1428,7 +1511,7 @@ function show(p: View) {
   drawPlayer(p, old);
   drawGame(g);
   drawStory(p);
-  drawPlate();
+  if (stage() !== "clip") drawPlate();
   if (!p.say || !p.on || p.mode === "tv") hush();
   else if (speak) say(p);
   freeze(p.paused);
@@ -1441,9 +1524,22 @@ function show(p: View) {
 
 // Игра
 
+/** В «Вопросах от своих» вместо гонга оставляем песню, только если она уже звучит. */
+const songAudible = () =>
+  loaded > 0 &&
+  !player.paused &&
+  !player.muted &&
+  player.volume > 0 &&
+  !player.ended &&
+  !player.seeking &&
+  !player.error &&
+  player.readyState >= 3 &&
+  !stands();
+
 /** Звук на каждый поворот игры. Поверх отрывка из клипа молчим: его надо угадать. */
 function cheer(was: Game, g: Game) {
   if (was.phase === g.phase && was.step === g.step) return;
+  if (g.name === "own" && g.phase === "ask" && songAudible()) return;
   const scored = g.score[0] + g.score[1] > was.score[0] + was.score[1];
   const kind =
     g.phase === "react"
@@ -1465,7 +1561,7 @@ function drawGame(g: Game | null) {
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
   drawPicture(g && g.picture, g && g.soon);
-  if (!g) return tv.classList.remove("shown");
+  if (!g) return;
   const end = g.phase === "end";
   const [a, b] = g.score;
   const box = $("game");
@@ -1518,10 +1614,13 @@ function drawGame(g: Game | null) {
   write(box.querySelector("footer")!, hint[g.phase]);
   // Вопрос уже на экране, субтитры его не повторяют
   const say = (S && S.say) || "";
+  const readsOwn =
+    g.name === "own" && g.phase === "answer" && g.answer && say === `${g.answer.replace(/[.!?]+$/, "")}.`;
   tv.classList.toggle(
     "shown",
     // Вопрос и варианты уже на экране, Аркадий читает их без номеров.
     cinema ||
+      !!readsOwn ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
   );
@@ -1562,10 +1661,14 @@ function drawStory(p: View) {
   const live = $("live").lastChild!;
   const news = s && s.slide && s.slide.kind === "live" ? s.slide.text || s.slide.title : SONYA;
   if (live.textContent !== news) live.textContent = news;
+  // В игре это уже решил drawGame. В остальных режимах не сбрасываем и не возвращаем класс дважды.
+  const c = s?.slide;
+  if (p.mode !== "game" || !p.game)
+    tv.classList.toggle("shown", !!(c && (c.toon || (c.text && p.say && p.say.endsWith(c.text)))));
   if (!s) return;
   const box = $("story");
-  const c = s.slide;
-  box.className = `${(c && c.kind) || "plain"}${c && c.text ? "" : " bare"}`;
+  const classes = `${(c && c.kind) || "plain"}${c && c.text ? "" : " bare"}`;
+  if (box.className !== classes) box.className = classes;
   const [head, title, text, note, foot] = box.children as unknown as HTMLElement[];
   write(head!.children[0]!, c ? c.tag : s.title);
   write(head!.children[1]!, s.total ? `${s.step + 1} из ${s.total}` : "");
@@ -1574,54 +1677,47 @@ function drawStory(p: View) {
   write(note!, (c && c.note) || "");
   note!.classList.toggle("on", !!c && !!c.note);
   write(foot!, !c ? "" : p.remotes > 0 ? "На телефоне: «Дальше»" : "◀ ▶ листать   ОК: дальше   Назад: меню");
-  // Речь и так на экране, субтитры её не повторяют
-  if (c && c.toon) tv.classList.add("shown");
-  else if (c && c.text && p.say) tv.classList.toggle("shown", p.say.endsWith(c.text));
 }
 
 // Плашка с названием песни
 
-let ending = false;
 /** Нажали ▶ один раз: до этого времени показываем, какая песня следующая */
 let peek = 0;
-function drawPlate() {
+let plateSong = "";
+let previewing = false;
+function drawPlate(ahead = false) {
   if (!S) return;
   // Без связи запас песен может кончиться, тогда объявлять нечего
-  const next = ending && stage() === "clip" && S.next[0];
+  const next = ahead && S.next[0];
   const song = next || S.song;
+  if (plateSong === song.id && previewing === !!next) return;
   const [label, title, artist] = child("now", 0).children as unknown as HTMLElement[];
   write(label!, next ? "Дальше в эфире" : "Сейчас играет");
+  previewing = !!next;
+  // Включилась та песня, которую анонсировали: название и исполнитель уже на месте.
+  if (plateSong === song.id) return;
+  plateSong = song.id;
   write(title!, song.title);
   write(artist!, song.artist);
 }
-function spinLogo() {
-  const logo = $("logo");
-  logo.classList.remove("spin");
-  logo.getBoundingClientRect(); // перезапуск анимации
-  logo.classList.add("spin");
-  setTimeout(() => logo.classList.remove("spin"), 1200);
-}
-/** Нулевой канал здоровается: подмигнул и повернулся */
+/** Нулевой канал раз в минуту подмигивает. */
 function hello() {
   $("logo").classList.add("hi");
-  setTimeout(() => {
-    $("logo").classList.remove("hi");
-    spinLogo();
-  }, 700);
+  setTimeout(() => $("logo").classList.remove("hi"), 700);
 }
 function announce() {
+  if (!S || stage() !== "clip" || ident) return;
+  // Очередь уже сдвинулась, но в плеере ещё предыдущая песня. Держим её титр до первого нового кадра.
+  if (leaving || fresh || loaded !== S.n) return;
   const t = video.currentTime;
   const last = video.duration - t < 9 || Date.now() < peek;
-  // Осталось меньше трёх секунд: не выезжаем, вышло бы мельканием
-  const till = $("now").classList.contains("show") ? 9.5 : 6.5;
-  const on = stage() === "clip" && !ident && ((t > 0.8 && t < till) || last);
-  if (last !== ending) {
-    ending = last;
-    drawPlate();
-  }
-  if (on === $("now").classList.contains("show")) return;
+  const visible = $("now").classList.contains("show");
+  // Уже показанный анонс не прячем в первую секунду новой песни.
+  const on = last || (visible ? t < 9.5 : t > 0.8 && t < 6.5);
+  // После одиночного ▶ анонс уезжает со своим текстом, даже когда класс show уже снят.
+  if (on || !previewing) drawPlate(last);
+  if (on === visible) return;
   $("now").classList.toggle("show", on);
-  if (on) spinLogo();
 }
 
 // Отсчёт
@@ -1640,8 +1736,14 @@ function tick() {
 }
 // Ход эфира. Таймеры вместо кадров: слабому телевизору 12 раз в секунду хватает с запасом
 
+const count = () => {
+  const { clip } = S!.song;
+  const talk = !aside ? "" : S!.intro ? "song" : "answer";
+  gap.step(place(), S!.n, loaded === S!.n && !leaving, talk, player, () => !!ready(clip));
+};
 function step() {
   if (!S || swap.passing) return;
+  count();
   if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
@@ -1687,7 +1789,8 @@ function step() {
   }
   if (moment.on || eve.scene) return;
   nearEnd();
-  drawKaraoke(S.kar && stage() === "clip" ? video.currentTime - S.song.shift + 0.1 : null);
+  const lyricsOn = S.kar && stage() === "clip" && loaded === S.n && !leaving && !fresh;
+  drawKaraoke(lyricsOn ? video.currentTime - S.song.shift + 0.1 : null);
   announce();
 }
 /** Соня спит: иногда поведёт ухом, махнёт хвостом или проверит одним глазом, на месте ли все. */
@@ -1761,6 +1864,8 @@ const swap = makeSwap({
     at: local(),
   }),
   give() {
+    count(); // песня могла смениться только что
+    gap.pass();
     const kit = { stock: bequeath(), shown: bubble.shown() };
     miss(S!);
     moment.clear();
@@ -1862,6 +1967,7 @@ if (inPhone)
       video,
       voice,
       state: () => S,
+      songHeld: () => ident || moment.on,
       run,
       unblock,
       freeze,
@@ -2123,6 +2229,7 @@ onkeydown = (e) => {
   moment.poke();
   eve.poke();
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.repeat && e.key === "Enter") return e.preventDefault(); // ОК держат: это одно нажатие, а не вечер и сразу пауза
   if (padOpen()) {
     e.preventDefault();
     return padKey(e.key);
@@ -2177,6 +2284,13 @@ onkeydown = (e) => {
   const wasBlocked = unblock();
   if (e.key === "Enter" && (wasBlocked || !S?.on)) void fullscreen();
   if (wasBlocked) return;
+  // Нумерация каналов на экране начинается с единицы. Ноль на пульте — десятый.
+  if (S?.mode === "menu" && !S.paused && !moment.on && !eve.scene && !moved && /^\d$/.test(e.key)) {
+    e.preventDefault();
+    const tile = TILES[(Number(e.key) || 10) - 1];
+    if (tile && !e.repeat) act("tile", tileKey(tile));
+    return;
+  }
   const jump = { BracketLeft: -15, BracketRight: 15 }[e.code];
   // Дальше не идём: в немецкой и испанской раскладке на месте «]» стоит «+»
   if (jump) return void (loaded > 0 && player.duration && act("seek", player.currentTime + jump));

@@ -1,0 +1,53 @@
+// Все значки вписаны в одну сетку. Цвет и состояния кнопок задаёт редактор.
+const paths = {
+  tv: "M8 3l4 4 4-4M4 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z",
+  pc: "M4 3h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 16v5m-4 0h8",
+  phone: "M7.5 2h9a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18.5h2",
+  play: "M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5a1 1 0 0 1-1.5-.86Z",
+  pause: "M6 4h4v16H6zM14 4h4v16h-4z",
+  stop: "M5 5h14v14H5z",
+  close: "M5 5l14 14M19 5 5 19",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
+  cast: "M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M2 11a9 9 0 0 1 9 9M2 15a5 5 0 0 1 5 5M2 19.5h.5",
+  catalog: "M3 4h5v6H3zM3 14h5v6H3zM12 5h9M12 9h6M12 15h9M12 19h6",
+  undo: "M9 5l-6 6 6 6M3 11h11a7 7 0 0 1 7 7v1",
+  redo: "M15 5l6 6-6 6M21 11H10a7 7 0 0 0-7 7v1",
+  rotate: "M8 8l8 8-5 5-8-8zM13 3a8 8 0 0 1 8 8M17 8l4 3 1-4M11 18l.1.1",
+  bounds: "M7 3v18M17 3v18M3 7h18M3 17h18",
+  magnet: "M4 9l6-6 3.5 3.5-6 6a2.83 2.83 0 0 0 4 4l6-6L21 14l-6 6A7.78 7.78 0 0 1 4 9ZM7 6l3.5 3.5M14.5 13.5 18 17",
+  image:
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 17l5-5 4 4 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0Z",
+  layers: "M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  minus: "M5 12h14",
+  plus: "M5 12h14M12 5v14",
+  fit: "M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 9h10v6H7z",
+  reset: "M3 4v6h6M3.3 10a9 9 0 1 1 1.8 8",
+  download: "M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4",
+  copy: "M8 8h13v13H8zM15 4V3H3v12h1",
+  eye: "M2 12q4-7 10-7t10 7q-4 7-10 7T2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  hide: "M3 3l18 18M6 7q-2.5 2-4 5c3 5 7 7 10 7q2.7 0 4.5-1.2M10 5q7-1 12 7l-2 3M10 10a3 3 0 0 0 4 4",
+  text: "M4 8V4h16v4M12 4v16M8 20h8",
+  frame: "M3 4h18v16H3zM7 8h10v8H7z",
+  grip: "M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2",
+  check: "M4 12l5 5L20 6",
+  folder: "M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z",
+  down: "M6 9l6 6 6-6",
+  right: "M9 6l6 6-6 6",
+  left: "M3 3v18M7 5h14v5H7zM7 14h9v5H7z",
+  centerX: "M12 2v3M12 10v4M12 19v3M3 5h18v5H3zM7 14h10v5H7z",
+  rightEdge: "M21 3v18M3 5h14v5H3zM8 14h9v5H8z",
+  top: "M3 3h18M5 7h5v14H5zM14 7h5v9h-5z",
+  centerY: "M2 12h3M10 12h4M19 12h3M5 3h5v18H5zM14 7h5v10h-5z",
+  bottom: "M3 21h18M5 3h5v14H5zM14 8h5v9h-5z",
+  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  pen: "M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2",
+  open: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8-1M12 15v2",
+  circle: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z",
+  mouse: "M4 3l16 7-7 2 6 6-3 3-6-6-2 6z",
+};
+
+export function icon(name) {
+  const d = Object.prototype.hasOwnProperty.call(paths, name) ? paths[name] : paths.circle;
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+}

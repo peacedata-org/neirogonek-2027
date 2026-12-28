@@ -233,9 +233,28 @@ try {
     const same = before === middle && middle === (await place());
     if (!i || !same) check(`${i + 1} кнопки не прыгают`, same);
     if (shots && i === 2) await tv.screenshot({ path: `${shots}/game-react.png` });
-    if (i % 2) await r.click("#open");
+    if (i === 0) {
+      await r.click("#open");
+      await r.waitForTimeout(250);
+      check("касание «Дальше» не прерывает Аркадия", (await game()).phase === "react");
+      await r.click("#open", { delay: 650 });
+    } else if (i === 2) {
+      // Пока на телефоне держат «Дальше», следующий вопрос уже открыл пульт телевизора.
+      await r.hover("#open");
+      await r.mouse.down();
+      await tv.keyboard.press("Enter");
+      await r.waitForTimeout(650);
+      await r.mouse.up();
+    } else if (i % 2) await r.click("#open", { delay: 650 });
     else await tv.keyboard.press("Enter");
     await tv.waitForTimeout(350);
+    if (i === 0 || i === 2) {
+      const next = await game();
+      check(
+        i === 0 ? "удержание «Дальше» открывает следующий вопрос" : "удержание не раскрывает ответ следующего вопроса",
+        next.i === i + 1 && next.phase === "ask",
+      );
+    }
   }
   await tv.waitForTimeout(700);
   g = await game();

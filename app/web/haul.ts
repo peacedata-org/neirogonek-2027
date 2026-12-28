@@ -5,8 +5,20 @@ export const HEAVY = "clip is too heavy";
 /** Как часто воркер отзывается, пока занят. Клип едет и десять минут, а молчит только сломанный воркер */
 export const PULSE = 3000;
 
-/** Открывает клип. size: сколько он весит, 0: сервер не сказал. take: забрать целиком. room: больше стольких байт не берём */
-export async function haul(url: string, room: number, signal?: AbortSignal) {
+/** Куски не сошлись, взятое выбрасываем и начинаем заново */
+export const SPOILED = "pieces do not match";
+/** Кусками этот адрес не взять: сервер их не отдаёт, прислал не тот или не сказал, от какого они файла */
+export const SOLID = `${SPOILED}, take it whole`;
+/** Клип, который берём кусками: что уже здесь. Следующая попытка продолжит отсюда */
+export type Part = { mark: string; size: number; got: number; blobs: Blob[] };
+export const blank = (): Part => ({ mark: "", size: 0, got: 0, blobs: [] });
+/** Байт в куске. На 1 Мбит/с, пополам с клипом, который играет, это секунд пятнадцать */
+const STEP = 1e6;
+
+/** Открывает клип. size: сколько он весит, 0: сервер не сказал. take: забрать целиком. room: больше стольких байт не берём.
+ *  part: берём кусками и складываем сюда, grew: лёг ещё один */
+export async function haul(url: string, room: number, signal?: AbortSignal, part?: Part, grew?: () => void) {
+  if (part) return pieces(url, part, signal, grew);
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error(String(r.status));
   const size = Number(r.headers.get("content-length"));
@@ -26,4 +38,35 @@ async function measured(r: Response, body: ReadableStream<Uint8Array<ArrayBuffer
     }
     parts.push(new Blob([value]));
   }
+}
+
+async function pieces(url: string, p: Part, signal?: AbortSignal, grew = () => {}) {
+  const ask = async () => {
+    const r = await fetch(url, { headers: { Range: `bytes=${p.got}-${p.got + STEP - 1}` }, signal });
+    // Временная ошибка сервера ничего не говорит о файле: уже взятое пригодится
+    if (r.status >= 500) throw new Error(`piece ${r.status}`);
+    const [, from, to, size] = (/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("content-range") || "") || []).map(
+      Number,
+    );
+    const mark = r.headers.get("etag");
+    // Склеить куски разных файлов хуже любой паузы. Файл заменили: начинаем заново
+    const next = r.status === 206 && from === p.got && to! >= from && to! < size!;
+    if (!next || !mark) throw new Error(SOLID);
+    if (p.mark && (p.mark !== mark || p.size !== size)) throw new Error(SPOILED);
+    Object.assign(p, { size, mark });
+    return { r, bytes: to! - from + 1 };
+  };
+  let first: Awaited<ReturnType<typeof ask>> | null = await ask();
+  const take = async () => {
+    for (; p.got < p.size; first = null) {
+      const { r, bytes } = first || (await ask());
+      const blob = await r.blob();
+      if (blob.size !== bytes) throw new Error(SOLID);
+      p.blobs.push(blob);
+      p.got += blob.size;
+      grew();
+    }
+    return new Blob(p.blobs, { type: "video/mp4" });
+  };
+  return { size: p.size, take };
 }

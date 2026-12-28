@@ -246,7 +246,6 @@ body {
   top: 1.8rem;
   width: 6.6rem;
   z-index: 9;
-  perspective: 40rem;
   transition: opacity 0.4s;
 }
 #logo i,
@@ -254,20 +253,25 @@ body {
   display: block;
   width: 100%;
 }
-/* Нолик дышит, раз в минуту подмигивает и поворачивается.
-   Дышит обёртка: движение самого <svg> телевизор считает процессором, 60 раз в секунду, и под клипом тоже */
-#logo {
-  animation: breathe 1.9s steps(14) infinite alternate;
-}
-[data-m="rest"] #logo {
-  animation: none;
-}
-[data-m="rest"] #logo svg {
-  will-change: transform;
-}
-#zero .hole,
-#zero .wink {
-  transition: 0.12s;
+/* Короткий удар раз в 5 секунд. Двигаем только обёртку, не сам SVG. */
+@media (prefers-reduced-motion: no-preference) {
+  #logo {
+    animation: heartbeat 5s steps(3) infinite;
+  }
+  #zero .hole,
+  #zero .wink {
+    transition: 0.12s;
+  }
+  @keyframes heartbeat {
+    0%,
+    7.5%,
+    100% {
+      transform: scale(1);
+    }
+    2.5% {
+      transform: scale(1.055);
+    }
+  }
 }
 #logo.hi .hole {
   transform: scaleY(0.1);
@@ -276,35 +280,20 @@ body {
 #logo.hi .wink {
   opacity: 1;
 }
-@keyframes breathe {
-  from {
-    transform: scale(0.96);
-  }
-  to {
-    transform: scale(1.04);
-  }
-}
-#logo.spin i {
-  animation: spin 1.1s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-@keyframes spin {
-  from {
-    transform: rotateY(-360deg);
-  }
-  to {
-    transform: none;
-  }
-}
 [data-m="menu"] #logo {
   opacity: 0;
 }
-#ident {
-  inset: 0;
-  z-index: 11;
+#ident,
+#still,
+.hold {
   display: none;
   place-content: center;
   justify-items: center;
   background: radial-gradient(circle at 50% 42%, #2f66b5, #12305f 45%, #061127);
+}
+#ident {
+  inset: 0;
+  z-index: 11;
   perspective: 120rem;
   text-align: center;
   overflow: hidden;
@@ -456,18 +445,14 @@ body {
 /* Заставка: отрывок ещё грузится или монитор не тянет второе видео */
 .hold {
   position: absolute;
-  display: none;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
   z-index: 1;
-  place-content: center;
-  justify-items: center;
   font-size: 5rem;
   font-weight: 700;
   line-height: 1.1;
-  background: radial-gradient(circle at 50% 42%, #2f66b5, #12305f 45%, #061127);
 }
 .hold svg {
   width: 19rem;
@@ -626,18 +611,14 @@ body {
 }
 /* Пока клип вечера не пошёл, на экране студии стоит то же, что в последнем кадре опенинга */
 #still {
-  display: none;
   left: 12.093rem;
   top: 2.435rem;
   width: 70.929rem;
   height: 39.919rem;
-  place-content: center;
-  justify-items: center;
   border-radius: 1rem;
   font-size: 2.54rem;
   font-weight: 700;
   line-height: 1.1;
-  background: radial-gradient(circle at 50% 42%, #2f66b5, #12305f 45%, #061127);
 }
 .wait #still {
   display: grid;
@@ -707,6 +688,10 @@ body {
   width: 7rem;
   height: 7rem;
 }
+.collecting #card strong,
+#collected {
+  color: var(--gold);
+}
 #hello {
   grid-template-columns: auto 1fr;
   gap: 2.4rem;
@@ -752,8 +737,6 @@ body {
   margin: 0.8rem 0 0;
   font-size: 1.35rem;
   line-height: 1.35;
-}
-.codes {
   max-width: 17rem;
   text-align: center;
 }
@@ -772,6 +755,14 @@ body {
   width: 15rem;
   height: 15rem;
 }
+#code,
+#pad {
+  display: none;
+  background: #fff3d9;
+  color: #241703;
+  border-radius: 1.6rem;
+  box-shadow: 0 0 0 0.6rem var(--gold);
+}
 /* Код поверх всего и по центру: его ищут глазами с дивана */
 #code {
   left: 14rem;
@@ -779,14 +770,9 @@ body {
   width: 72rem;
   height: 35rem;
   z-index: 11;
-  background: #fff3d9;
-  color: #241703;
-  border-radius: 1.6rem;
   padding: 2.5rem;
-  display: none;
   align-items: center;
   font-size: 2.4rem;
-  box-shadow: 0 0 0 0.6rem var(--gold);
 }
 #code.on {
   display: flex;
@@ -989,6 +975,11 @@ body {
 .talk #sub {
   opacity: 1;
 }
+/* Титр песни и субтитры перехватывают щелчки по меню, даже когда их не видно. */
+[data-m="menu"] #now,
+[data-m="menu"] #sub {
+  pointer-events: none;
+}
 [data-m="menu"] #sub {
   left: 3%;
   right: 34.5%;
@@ -1013,7 +1004,8 @@ body {
 [data-m="clip"] #kar {
   display: block;
 }
-.talk #kar {
+.talk #kar,
+.swap #kar {
   opacity: 0;
 }
 #kar div {
@@ -1393,7 +1385,10 @@ body {
   z-index: 4;
   transform: translate(9.95rem, 12.5rem) scale(0.467);
 }
-[data-m="game"] #clip {
+/* Рамка за ведущим меняет размер сразу. Клип должен оставаться внутри неё
+   и при повороте экрана, и при открытии пульта рядом с эфиром. */
+[data-m="game"] #clip,
+[data-m="story"] #clip {
   transition: none;
 }
 [data-m="game"] #logo,
@@ -1476,11 +1471,36 @@ body {
   display: grid;
   padding: 1rem;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 15rem;
   gap: 1rem;
+}
+/* Последняя строка — общая игра. Выбрать её можно и до старта, чтобы собрать вопросы. */
+.own-line {
+  grid-column: 1 / -1;
+  height: 3.9rem;
+  background: #394355;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.15rem;
+  color: #fff;
+  font: inherit;
+  font-size: 1.94rem;
+  border: 0;
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+.own-line span {
+  font-size: 1.6rem;
+}
+.own-line.ready {
+  background: #126053;
+}
+.own-line.on {
+  box-shadow: 0 0 0 0.34rem var(--gold);
 }
 /* Плитка похожа на канал: своя картинка, номер зелёным, как на старом телевизоре */
 .tile {
+  height: 15rem;
   position: relative;
   overflow: hidden;
   border-radius: 0.9rem;
@@ -1505,14 +1525,8 @@ body {
   z-index: 2;
   padding: 0.5rem 0.9rem 0.6rem;
   background: #060d1f;
-}
-.tile b {
   font-size: 1.95rem;
   line-height: 1.05;
-}
-.tile.on b {
-  background: var(--gold);
-  color: #241703;
 }
 .tile i {
   position: absolute;
@@ -1520,8 +1534,6 @@ body {
   top: 0.4rem;
   font-style: normal;
   font-weight: 700;
-}
-.tile i {
   right: 0.5rem;
   min-width: 2.3rem;
   text-align: center;
@@ -1644,10 +1656,6 @@ body {
   border-radius: 0.8rem;
   font-size: 2.3rem;
 }
-#panel div.on {
-  background: var(--gold);
-  color: #241703;
-}
 #panel b {
   font-variant-numeric: tabular-nums;
 }
@@ -1697,7 +1705,8 @@ body {
   opacity: 1;
   transition: opacity 0.7s;
 }
-#tv[data-m="tv"] > :not(#standby):not(#dial) {
+/* Во время перебивки исходный кадр и сама шторка ещё нужны. */
+#tv[data-m="tv"]:not([data-orbit]) > :not(#standby):not(#dial) {
   visibility: hidden !important;
   transition: visibility 0s 0.7s !important;
 }
@@ -1752,16 +1761,11 @@ body {
 #extra button {
   flex: 1;
   height: 3.8rem;
-  border: 0;
   border-radius: 0.8rem;
   padding: 0 0.4rem;
-  line-height: 1;
   background: #1d3866;
   color: var(--cream);
-  font: inherit;
   font-size: 1.45rem;
-  font-weight: 700;
-  cursor: pointer;
 }
 #extra button + button {
   margin-left: 0.8rem;
@@ -1769,6 +1773,8 @@ body {
 #extra #wide {
   flex: 1.5;
 }
+.tile.on b,
+#panel div.on,
 #extra .on {
   background: var(--gold);
   color: #241703;
@@ -1874,7 +1880,6 @@ body {
 [data-m="story"].film #clip {
   z-index: 4;
   transform: translate(7.7rem, 7.6rem) scale(0.515);
-  transition: none;
 }
 #story.toon h1 {
   margin: 30.6rem 0 0.4rem;
@@ -1946,22 +1951,12 @@ body {
 #intro p + p b {
   color: #b8265e;
 }
-/* Застольный клуб: пока заставка грузится, видно обычное название игры. */
+/* Застольный клуб: место под название игры и команды. */
 #game.rules.club header {
   position: relative;
   margin: 0 -2.6rem;
   padding: 0 2.6rem;
   height: 22.5rem;
-}
-#game.rules.club header::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 1rem 1rem 0 0;
-  background: url("./brand/frame-club.webp") center / cover no-repeat;
 }
 #game.rules.club #intro {
   height: 7.4rem;
@@ -2123,14 +2118,9 @@ body {
   top: 7rem;
   width: 64rem;
   z-index: 13;
-  display: none;
-  background: #fff3d9;
-  color: #241703;
-  border-radius: 1.6rem;
   padding: 2rem 2.6rem 2.6rem;
   text-align: center;
   font-size: 1.9rem;
-  box-shadow: 0 0 0 0.6rem var(--gold);
 }
 #pad.on {
   display: block;

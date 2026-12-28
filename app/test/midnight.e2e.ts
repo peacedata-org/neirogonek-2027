@@ -125,7 +125,7 @@ const look = (page: Page) =>
       credit: document.querySelector("#eve-credit.on")?.textContent ?? "",
       ask: text("#ask"),
       n: text("#now b"),
-      clock: document.getElementById("cl")!.getAttribute("aria-label"),
+      clock: document.querySelector("#cl svg")?.getAttribute("aria-label"),
     };
   });
 async function until(ok: () => Promise<boolean> | boolean, ms = 10_000) {

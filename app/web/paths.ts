@@ -9,6 +9,8 @@ const host: Step[] = [
   { at: "#home .w[data-open=host]", name: "Аркадий", text: "Нажмите «Аркадий»" },
 ];
 const early = (how: string, ...steps: Step[]): Legend => ({ how, steps, early: true });
+const question = { at: "#own", name: "Вопрос", text: "Впишите вопрос и ответ" };
+export const prepareQuestions = early("Как добавить вопрос", ...GUESTS, question);
 const tile = (how: string, k: number, name: string) =>
   early(how, tab("home", "Игры"), { at: `#shows button:nth-child(${k})`, name, text: `Нажмите «${name}»` });
 
@@ -135,7 +137,12 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       name: "Имена",
       text: "Впишите имена, потом плитка «Премия»",
     }),
-    own: early("Как добавить вопрос", ...GUESTS, { at: "#own", name: "Вопрос", text: "Впишите вопрос и ответ" }),
+    own: early(
+      "Как добавить вопрос",
+      tab("home", "Игры"),
+      { at: "#mine", name: "Свои вопросы", text: "Нажмите «Вопросы от своих»" },
+      question,
+    ),
     contact: early("Куда написать", more, {
       at: "#evening ~ .talk summary",
       name: "Обратная связь",

@@ -269,7 +269,7 @@ try {
     await tv.screenshot({ path: `${shots}/two.png` });
     const at = await tv.evaluate(() => {
       const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
-      const [cloud, icon, clock, kar] = [box("#sms p"), box("#sms svg"), box("#clock canvas"), box("#kar")];
+      const [cloud, icon, clock, kar] = [box("#sms p"), box("#sms svg"), box("#cl svg"), box("#kar")];
       return { cloud, icon, clock, kar: innerHeight - (innerHeight - kar.bottom) - 110 };
     });
     check(

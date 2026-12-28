@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import type { View } from "../shared.ts";
 import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
+import { storyFits } from "./story-fit.ts";
 
 const REAL = process.env.HOME_DATA ?? `${process.env.HOME}/code/new-2027/data`;
 const shots = process.argv[2] ?? "/tmp/shots-news";
@@ -80,17 +81,7 @@ async function studio(port: number, broken: boolean, width: number, height: numb
     await r.waitForTimeout(150);
   };
   const rows = r.locator("#news .fact");
-  /** Влезает ли кадр: ничего не налезает друг на друга и не уходит за край */
-  const fits = () =>
-    tv.evaluate(() => {
-      const box = document.getElementById("story")!;
-      const shown = [...box.children].map((e) => e.getBoundingClientRect()).filter((x) => x.height);
-      const bottom = box.getBoundingClientRect().bottom;
-      return (
-        box.scrollWidth <= box.clientWidth &&
-        shown.every((x, i) => x.bottom <= bottom && (!i || x.top >= shown[i - 1]!.bottom - 1))
-      );
-    });
+  const fits = () => storyFits(tv);
   const open = async () => {
     if (now().mode !== "menu") await tv.keyboard.press("Escape");
     await selectTile(tv, "news");
@@ -132,6 +123,7 @@ async function evening() {
   check("дальше листает сам", now().story!.step === 1);
   check("сюжет модели на экране без меток", (await tv.locator("#story p").innerText()) === TEXT);
   check("плашка на месте", (await tv.locator("#story .note").innerText()) === "Рецепт изучает редакция");
+  check("сюжет модели помещается вместе с плашкой", await fits());
   await tv.screenshot({ path: `${shots}/2-story.png` });
   check(
     "новость помечена на пульте",

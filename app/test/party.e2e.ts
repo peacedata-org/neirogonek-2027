@@ -7,6 +7,7 @@ import { mute, old } from "./old.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
 import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
+import { storyFits } from "./story-fit.ts";
 
 // Миссии и премия друг от друга не зависят: без PARTY_PART запускаем обе части сразу
 const PART = process.env.PARTY_PART;
@@ -73,23 +74,12 @@ try {
     ] as const) {
       await tv.setViewportSize({ width, height });
       await tv.waitForTimeout(150);
+      if (height === 720 && name !== "awards-live") check(`${name} на 720p помещается`, await storyFits(tv));
       await tv.screenshot({ path: `${shots}/${name}-${height}.png` });
     }
     await tv.setViewportSize({ width: 1920, height: 1080 });
   };
-  /** Ничего не вылезает из окна передачи */
-  const fits = () =>
-    tv.evaluate(() => {
-      const box = document.getElementById("story")!;
-      const { bottom, right } = box.getBoundingClientRect();
-      return (
-        box.scrollHeight <= box.clientHeight + 1 &&
-        [...box.children].every((e) => {
-          const r = e.getBoundingClientRect();
-          return r.bottom <= bottom + 1 && r.right <= right + 1 && e.scrollWidth <= e.clientWidth + 1;
-        })
-      );
-    });
+  const fits = () => storyFits(tv);
   const title = () => tv.locator("#story h1").textContent();
   const onScreen = async () => {
     const now = await title();
@@ -115,7 +105,7 @@ try {
   await step("Escape");
   await selectTile(tv, PART === "awards" ? "awards" : "missions");
 
-  const NAMES = ["Вега", "Орион", "Константинопольский", "Мистер Кассиопеев"];
+  const NAMES = ["Вега", "Людмила", "Константинопольский", "Мистер Кассиопеев"];
   const add = async (page: Page, name: string) => {
     await page.locator("#party form input").fill(name);
     await page.locator("#party form button").click();
@@ -127,6 +117,7 @@ try {
   const missions = async () => {
     await step();
     check("без агентов телевизор зовёт к телефону", await until("Агентов пока нет"));
+    check("миссии без агентов: инструкция помещается", await fits());
     await shot("missions-empty");
     // Реплики начинаются одинаково, а на экране только часть: сверяем с той, что сервер прислал последней
     const said = () => {
@@ -141,7 +132,7 @@ try {
 
     const free = (page: Page, name: string) => page.locator("#party .free button", { hasText: name });
     await free(a.page, "Вега").click();
-    await free(b.page, "Орион").click();
+    await free(b.page, NAMES[1]!).click();
     await a.page.waitForTimeout(400);
     const has = (got: string[], text: string) => got.some((x) => x.includes(text));
     const text = async (page: Page) => (await page.locator("#party .card p").first().textContent())!;
@@ -178,6 +169,7 @@ try {
     check("и на первый тоже", !has(a.got, second));
     check("на телевизор до разоблачения не ушло ничего", !MISSIONS.some((m) => has(tvGot, m.text)));
 
+    check("миссии с агентами: инструкция помещается", await fits());
     await shot("missions-start");
     let done = 0;
     for (let k = 1; k <= 3; k++) {
@@ -192,6 +184,7 @@ try {
     check("отметка «Выполнено» дошла", done === 1);
     await step();
     check("итог", (await title()) === "Выполнено 1 из 3");
+    check("итог миссий не закрывает реплику", await fits());
     await shot("missions-total");
     await step();
     check("после итога меню", await tv.locator("#menu").isVisible());
@@ -238,6 +231,7 @@ try {
   const awards = async () => {
     await step();
     check("без гостей телевизор просит имена", await until("Кого награждаем"));
+    check("премия без гостей: инструкция помещается", await fits());
     await shot("awards-empty");
     await addAll();
     await b.page.locator("#party [data-do=peek]").click();
@@ -276,6 +270,7 @@ try {
     );
 
     check("появились гости, и кадр сменился", await until("Награды нашли"));
+    check("премия с гостями: инструкция помещается", await fits());
     await shot("awards-start");
     const winners: string[] = [];
     const shown: string[] = [];
@@ -285,16 +280,13 @@ try {
       shown.push((await title())!);
       if (!k) await shot("awards-prize");
       if (shown[k] === `«${OWN}»`) await shot("awards-own");
-      if (k === 4) break;
       if (!k) await add(a.page, "Лира"); // опоздавший гость
       if (!k) check("номинация сама сменилась именем", await until(NAMES[0]!));
       else await step();
       winners.push((await title())!);
       check(`победитель ${k + 1} влезает`, await fits());
-      if (k < 3) await shot(`awards-winner${k + 1}`);
+      await shot(`awards-winner${k + 1}`);
     }
-    await step();
-    winners.push((await title())!);
     check(
       "награду получил каждый, и опоздавший тоже",
       [...NAMES, "Лира"].every((n) => winners.includes(n)),

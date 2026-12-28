@@ -20,6 +20,9 @@ neirogonek.dorblustudio.ru {
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN
 		Referrer-Policy strict-origin-when-cross-origin
+		# Браузеры, забудьте про HTTP/3: BBR у него нет, и на потерях в 1–2% клип едет в разы медленнее, чем по TCP.
+		# Сам HTTP/3 не выключаем (protocols h1 h2): у тех, кто на сайте, следующая страница висела бы сорок секунд
+		Alt-Svc clear
 		-Server
 		-Via
 	}
@@ -87,6 +90,8 @@ neirogonek.dorblustudio.ru {
 		import app
 	}
 	handle_errors {
+		# Заголовки сайта сюда не доходят
+		header Alt-Svc clear
 		header Content-Type "text/plain; charset=utf-8"
 		# «Сейчас вернётся» это правда: страница откроется снова сама
 		header Refresh 5

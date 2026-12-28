@@ -4,7 +4,7 @@ import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL, tileKey } from "../tiles.ts";
-import { hhmm, MOSCOW } from "../shared.ts";
+import { gameTurn, hhmm, MOSCOW, OWN_MIN } from "../shared.ts";
 import type {
   Command,
   Mode,
@@ -37,7 +37,7 @@ type Saved = State & {
   phase: Phase | null;
   game: SavedGame | null;
   /** Передача. slides = null: ещё сочиняется */
-  story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back } | null;
+  story: { name: StoryName; title: string; slides: Slide[] | null; i: number; back?: Back; fromMenu?: boolean } | null;
   /** Вопросы, которые здесь уже были */
   used: string[];
   own: { id: string; text: string; answer: string }[];
@@ -54,6 +54,7 @@ const USED = 1500;
 /** Песни по обе стороны перебивки */
 export type Between = { prev: Song; next: Song };
 type Random = () => number;
+type Menu = { legacyMenu?: boolean; noCollect?: boolean };
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
 /** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
@@ -184,7 +185,7 @@ export class Show {
     this.s = { ...fresh, ...Object.fromEntries(ours), again, panel, intro, say, order };
     // У открытой игры или карточки мог смениться номер в меню.
     const { game, story, mode, card } = this.s;
-    if (card !== null) {
+    if (card !== null && card !== tiles.length) {
       const k = tiles.findIndex((t) => t.action === "orders");
       this.s.card = k < 0 ? null : k;
       if (k >= 0) this.s.sel = k;
@@ -351,6 +352,7 @@ export class Show {
     return {
       type: "state",
       ...state,
+      ownCount: this.s.own.length,
       game: game && viewGame(game),
       story: story && this.viewStory(),
       song: onAir(this.cur),
@@ -604,14 +606,16 @@ export class Show {
   }
 
   private viewStory(): View["story"] {
-    const { name, title, slides, i } = this.s.story!;
+    const { name, title, slides, i, fromMenu } = this.s.story!;
     const { say: _, ...slide } = slides?.[i] ?? ({} as Slide);
-    return { name, title, step: i, total: slides?.length ?? 0, slide: slides?.[i] ? slide : null };
+    return { name, title, fromMenu, step: i, total: slides?.length ?? 0, slide: slides?.[i] ? slide : null };
   }
 
   /** Открывает передачу. Недосмотренную продолжает, для новой комната готовит кадры и зовёт `ready`. */
   private tell(name: StoryName, title: string) {
     if (this.s.story?.name !== name) this.s.story = { name, title, slides: null, i: 0 };
+    // Недосмотренный урок можно продолжить уже из меню, даже если начали со стартового экрана.
+    if (name === "guide" && this.s.mode !== "story") this.s.story.fromMenu = this.s.mode === "menu";
     this.go("story");
     return true;
   }
@@ -663,9 +667,9 @@ export class Show {
   private endStory() {
     const back = this.s.story?.back;
     if (back) return this.giveBack(back);
-    const lesson = this.s.story?.name === "guide";
+    const music = this.s.story?.name === "guide" && !this.s.story.fromMenu;
     this.s.story = null;
-    if (this.s.mode === "story") this.go(lesson ? "clip" : "menu"); // после урока сразу музыка
+    if (this.s.mode === "story") this.go(music ? "clip" : "menu");
     return true;
   }
   /** Кадр, который сейчас на экране */
@@ -794,8 +798,9 @@ export class Show {
     return this.slide?.say ?? (game && mode === "game" ? speech(game) : null);
   }
 
-  /** Нажатие опоздало: человек видел другую песню */
-  missed = ({ n }: Command) => n !== undefined && n !== this.s.n;
+  /** Нажатие опоздало: человек видел другую песню или игру уже перелистнули. */
+  missed = ({ n, a, turn }: Command) =>
+    (n !== undefined && n !== this.s.n) || (turn !== undefined && turn !== gameTurn(a, this.s));
   /** Выключатель. want: чего хотят, 1 или 0, и опоздавшее второе нажатие первого не отменит. Без want переключаем */
   private flip(key: "mute" | "kar" | "sms" | "qr" | "talks" | "paused", want: unknown = this.s[key] ? 0 : 1) {
     if ((want !== 0 && want !== 1) || this.s[key] === !!want) return false;
@@ -805,8 +810,20 @@ export class Show {
   /** Кто и когда прервал Аркадия кнопкой «Дальше» */
   private cut = { n: 0, at: 0, who: "" };
 
+  /** Старое меню: без первой плитки и/или без строки вопросов. ОК должен сработать на видимом пункте. */
+  menuFor({ legacyMenu, noCollect }: Menu) {
+    const offset = legacyMenu ? 1 : 0;
+    const { sel, card } = this.s;
+    const last = this.tiles.length;
+    const old = legacyMenu || noCollect;
+    return {
+      sel: Math.max(0, sel - offset - (old && sel >= last + 3 ? 3 : 0)),
+      card: card === null || (old && card === last) ? null : card - offset,
+    };
+  }
+
   /** Одна команда пульта. true, если что-то поменялось. who: код телефона, с которого она пришла */
-  do(c: Command, who = "", legacyMenu = false): boolean {
+  do(c: Command, who = "", screen: Menu = {}): boolean {
     if (this.missed(c)) return false;
     const { a, x, after } = c;
     const s = this.s;
@@ -820,20 +837,26 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        // Вкладка телевизора, открытая до обновления, ещё не рисует первую плитку.
-        const offset = legacyMenu ? 1 : 0;
-        const sel = Math.max(0, s.sel - offset);
-        const last = this.tiles.length - offset; // под плитками ещё ряд из трёх кнопок: урок, «Показать QR-код», «На весь экран»
+        const offset = screen.legacyMenu ? 1 : 0;
+        const { sel } = this.menuFor(screen);
+        const last = this.tiles.length - offset;
         const flat = a === "left" || a === "right";
-        // Попасть на них можно и вниз с нижнего ряда, и вверх с верхнего
+        // Служебные кнопки сохраняют номера last…last+2. Над ними — широкая строка вопросов
+        // с номерами last+3…last+5: помним, из какой колонки на неё попали.
         const edge = (a === "down" && sel >= last - 3) || (a === "up" && sel < 3);
         if (sel >= last || edge) {
-          const col = sel < last ? sel % 3 : sel - last;
-          const next = flat ? col + (a === "right" ? 1 : -1) : col;
-          if (next < 0 || next > 2) return false;
-          // Последний ряд может быть неполным. Возвращаемся в свой столбец.
+          const col = sel < last ? sel % 3 : (sel - last) % 3;
+          const actions = last + col;
+          const collect = !screen.legacyMenu && !screen.noCollect;
           const bottom = last - 1 - ((last - 1 - col) % 3);
-          Object.assign(s, { sel: offset + (flat || sel < last ? last + next : a === "up" ? bottom : col), say: null });
+          let next;
+          if (flat) {
+            next = sel + (a === "right" ? 1 : -1);
+            if (sel >= last + 3 || next < last || next >= last + 3) return false;
+          } else if (sel < last) next = a === "down" && collect ? actions + 3 : actions;
+          else if (sel >= last + 3) next = a === "up" ? bottom : actions;
+          else next = a === "down" ? col : collect ? actions + 3 : bottom;
+          Object.assign(s, { sel: offset + next, say: null });
           return true;
         }
         const d = { up: -3, down: 3, left: -1, right: 1 }[a];
@@ -845,7 +868,7 @@ export class Show {
       }
       case "menu":
         if (s.mode === "menu") return this.do({ a: "back" });
-        s.prev = s.mode === "rest" ? "rest" : "clip";
+        if (s.mode !== "story" || !s.story?.fromMenu) s.prev = s.mode === "rest" ? "rest" : "clip";
         this.go("menu");
         return true;
       case "ok": {
@@ -858,9 +881,11 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.panel !== null) return this.inPanel(a);
         if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play", x });
+        if (s.mode === "studio" && this.menuFor(screen).card === this.tiles.length) return this.do({ a: "own" });
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        if (legacyMenu && s.sel === 0) s.sel = 1;
+        s.sel = this.menuFor(screen).sel + (screen.legacyMenu ? 1 : 0);
         const tile = this.tiles[s.sel];
+        if (s.sel >= this.tiles.length + 3) return this.do({ a: "collect" });
         if (!tile) return this.do({ a: ["guide", "qr", "wide"][s.sel - this.tiles.length]! });
         if (tile.story) return this.tell(tile.story, tile.name);
         if (tile.game) return this.play(tile.game);
@@ -890,7 +915,15 @@ export class Show {
         return true;
       case "guide":
         return this.tell("guide", GUIDE);
+      case "collect":
+        if (s.mode === "studio" && s.card === this.tiles.length) return false;
+        if (s.mode !== "menu") s.prev = s.mode === "rest" ? "rest" : "clip";
+        this.go("studio");
+        s.card = this.tiles.length;
+        if (s.sel < this.tiles.length + 3) s.sel = this.tiles.length + 4;
+        return true;
       case "own":
+        if (s.own.length < OWN_MIN) return false;
         s.game = null;
         return this.play("own");
       case "open":

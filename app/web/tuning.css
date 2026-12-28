@@ -1,0 +1,85 @@
+#tuning {
+  --progress: 5%;
+  position: relative;
+  width: 300px;
+  max-width: 90vw;
+  color: #fff;
+  text-align: left;
+  font:
+    900 16px/1 system-ui,
+    sans-serif;
+}
+#tuning svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#tuning span {
+  position: absolute;
+  top: 46%;
+  left: 10%;
+  letter-spacing: -0.035em;
+  transform: rotate(-1deg);
+}
+#tuning b {
+  position: absolute;
+  right: 17%;
+  top: 24%;
+  transform: rotate(4deg) skewX(-5deg);
+  color: #111124;
+  background: #ff559b;
+  border: 3px solid #111124;
+  padding: 6px 7px;
+  font:
+    1000 26px/1 system-ui,
+    sans-serif;
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+}
+#tuning i {
+  position: absolute;
+  overflow: hidden;
+  transform: rotate(-1deg) skewX(-8deg);
+  left: 10%;
+  right: 14%;
+  top: 68%;
+  height: 10%;
+  background: linear-gradient(90deg, #faff27 0 25%, #15ebdd 25% 50%, #ff559b 50% 75%, #a690ff 75%);
+}
+#tuning i::before,
+#tuning i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #39384e;
+  transform: translateX(var(--progress));
+}
+#tuning i::after {
+  transform: none;
+  background: repeating-linear-gradient(90deg, transparent 0 4%, #111124 4% 5%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #tuning i::before {
+    transition: transform 0.18s ease-out;
+  }
+}
+#tuning a {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111124;
+  color: white;
+  padding: 8px 18px;
+  white-space: nowrap;
+  visibility: hidden;
+  animation: tune-in 0s 10s forwards;
+}
+@keyframes tune-in {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

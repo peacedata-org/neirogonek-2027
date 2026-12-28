@@ -1,0 +1,593 @@
+/* Музыкальный подстрочник: три независимые вырезки. Лицо артиста остаётся в кадре. */
+#tv {
+  font-family: var(--type);
+  color: var(--paper);
+}
+#tv #now {
+  --accent: var(--lime);
+  --label: var(--pink);
+  --title: 3.35rem;
+  --artist: 2.1rem;
+  --tag: 1.28rem;
+  left: 4.7rem;
+  bottom: 4.9rem;
+  max-width: 62rem;
+  border: 0;
+  overflow: visible;
+  text-shadow: none;
+}
+[data-shot="K3"] #tv #now {
+  --accent: var(--aqua);
+  --label: var(--lime);
+}
+[data-shot="K3"] #tv #now > div {
+  --meter: var(--up-next);
+}
+#tv #now > div {
+  --meter: var(--playing);
+  background: none;
+  width: max-content;
+  padding: 0;
+  border-radius: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  isolation: isolate;
+  transition: none;
+  transform: rotate(-2.2deg);
+  transform-origin: left bottom;
+}
+#tv #now span,
+#tv #now b,
+#tv #now i {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  text-transform: uppercase;
+  color: var(--ink);
+  border-radius: 0;
+}
+#tv #now span {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.55em 1em 0.55em 3.06em;
+  font: 850 var(--tag)/1 var(--type);
+  letter-spacing: 0.075em;
+  transform: translateX(0.82em) rotate(-1deg);
+}
+#now span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0.49em;
+  width: 2.08em;
+  height: 800%;
+  background: var(--meter) no-repeat center/100% 100%;
+}
+#tv #now b,
+#tv #now i {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+#tv #now.compact b,
+#tv #now.compact i {
+  -webkit-line-clamp: 2;
+  text-transform: none;
+}
+#tv #now.compact b {
+  padding: 0.18em 1.05em 0.26em 0.52em;
+  font-size: calc(0.68 * var(--title));
+}
+#tv #now.compact i {
+  font-size: calc(0.9 * var(--artist));
+}
+#tv #now b {
+  margin: -0.05em 0;
+  padding: 0.13em 0.64em 0.25em 0.42em;
+  font: 400 var(--title)/1.13 var(--display);
+  letter-spacing: -0.034em;
+  background: var(--accent);
+  clip-path: polygon(
+    0 2%,
+    100% 0,
+    99% 18%,
+    99.6% 23%,
+    98% 43%,
+    99.2% 46%,
+    97.6% 80%,
+    98.3% 87%,
+    97% 98%,
+    1% 100%,
+    0.4% 55%,
+    0.8% 52%
+  );
+  z-index: 1;
+}
+#tv #now i {
+  background: var(--paper);
+  padding: 0.21em 0.95em 0.26em 0.78em;
+  font: 900 var(--artist)/1.1 var(--type);
+  letter-spacing: 0.02em;
+  transform: rotate(1.7deg);
+  transform-origin: left top;
+  margin-left: 0.65em;
+  max-width: calc(100% - 0.65em);
+  box-shadow: 0.18em 0.19em 0 var(--ink);
+}
+#now i::before {
+  display: inline-block;
+  content: "";
+  width: 0.47em;
+  height: 0.47em;
+  background: var(--ink);
+  margin-right: 0.48em;
+  vertical-align: 0.12em;
+  transform: rotate(45deg);
+}
+#now > div::before {
+  content: "";
+  position: absolute;
+  left: -0.57em;
+  top: 0.81em;
+  bottom: -0.2em;
+  right: 0.12em;
+  font-size: var(--title);
+  background: var(--label);
+  clip-path: polygon(
+    0 40%,
+    11% 22%,
+    89% 19%,
+    100% 57%,
+    97% 70%,
+    99% 73%,
+    90% 86%,
+    32% 80%,
+    20% 96%,
+    17% 83%,
+    4% 100%,
+    5% 90%,
+    2% 90%,
+    5% 71%
+  );
+  z-index: -1;
+}
+
+#now .powder {
+  position: absolute;
+  font-size: var(--title);
+  width: 3.85em;
+  max-width: calc(100% - 14 * var(--tag));
+  height: auto;
+  top: calc(2.1 * var(--tag) - 0.05em);
+  right: -0.35em;
+  z-index: 2;
+  transform: translateY(-76%);
+}
+/* Шар висит на петле, при качании он не должен перекрывать последнюю букву. */
+#now .scratch {
+  position: absolute;
+  right: -1.1em;
+  top: 0.65em;
+  font-size: var(--title);
+  width: 1.75em;
+  height: auto;
+  transform-origin: 50% 2.63%;
+  transform: rotate(-16deg);
+  z-index: 2;
+  overflow: visible;
+}
+#tv[data-m="studio"] #now {
+  --title: 2.18rem;
+  --artist: 1.55rem;
+  --tag: 1.12rem;
+  left: 2.7rem;
+  bottom: 2.55rem;
+  max-width: 49rem;
+}
+#tv[data-m="studio"] #now .scratch {
+  display: none;
+}
+#tv.sung #now {
+  transform: translateY(calc(-2.2rem - var(--lyrics, 8.5rem)));
+  transition: transform 0.2s ease-out var(--settle, 0s);
+}
+#tv[data-m="clip"]:not(.sung) #now {
+  transition: transform 0.25s ease-out 0.35s;
+}
+/* Цифры перед вступлением не прячем под длинным названием. */
+body:not(.solo) #tv #now.show ~ #count {
+  left: 80%;
+}
+[data-shot="U4"] #tv #now,
+[data-shot="A4"] #tv #now {
+  display: none;
+}
+[data-shot="S3"] #tv[data-m="studio"] #now {
+  max-width: 65rem;
+}
+#tv #now:not(.show) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Подпись и шар остаются на месте при смене «Дальше» на «Сейчас». */
+  .running #tv #now > div {
+    animation: label-in 0.32s ease-out both;
+  }
+  .running #tv #now .scratch {
+    animation: hang 1.24s ease-in-out;
+  }
+  .running #tv #now[data-resume] > div {
+    animation: label-return 0.16s ease-out both;
+  }
+  .running #tv #now[data-resume] .scratch {
+    animation: none;
+  }
+  .running #tv #now[data-departing] {
+    display: block;
+    animation: label-out 0.16s ease-in both;
+  }
+  .running #now.show span::before {
+    animation: level 1.08s 0.32s steps(8, end) 4;
+  }
+  @keyframes level {
+    to {
+      transform: translateY(-100%);
+    }
+  }
+  @keyframes label-in {
+    from {
+      transform: translateX(-12rem) rotate(2deg);
+      opacity: 0;
+    }
+    64% {
+      transform: translateX(0.6rem) rotate(-3deg);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(0) rotate(-2.2deg);
+    }
+  }
+  @keyframes label-return {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes label-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* Пока титр едет вправо, шар отстаёт. После остановки качается на петле и затихает. */
+  @keyframes hang {
+    from {
+      transform: rotate(-16deg);
+    }
+    14% {
+      transform: rotate(-5deg);
+    }
+    33% {
+      transform: rotate(-28deg);
+    }
+    53% {
+      transform: rotate(-10deg);
+    }
+    72% {
+      transform: rotate(-19deg);
+    }
+    90% {
+      transform: rotate(-15deg);
+    }
+    to {
+      transform: rotate(-16deg);
+    }
+  }
+}
+#tv #kar {
+  font: 850 3.64rem/1.23 var(--type);
+  letter-spacing: -0.03em;
+  bottom: 3.18rem;
+  text-shadow: none;
+}
+#tv #kar div {
+  color: var(--paper);
+  width: max-content;
+  max-width: 100%;
+  padding: 0.03em 0.43em 0.12em;
+  margin: auto;
+}
+/* Наклоняем только плашки. Текст и замеры высоты строк остаются прежними. */
+#tv #kar div::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--ink);
+  transform: skew(-5deg, -0.38deg);
+}
+#tv #kar .cur {
+  color: var(--lime);
+}
+#tv #kar .soon {
+  opacity: 1;
+}
+#tv #kar .next {
+  color: #a6a6af;
+  opacity: 1;
+  transform: translateY(calc(var(--y, 0px) + 0.9rem)) scale(0.68);
+}
+#tv #kar .next::before {
+  transform: skew(5deg, 0.45deg);
+}
+#tv #count {
+  color: var(--lime);
+  font-family: var(--display);
+  font-weight: 400;
+}
+#tv #sub,
+#tv #cap {
+  font-weight: 750;
+  line-height: 1.52;
+  color: var(--paper);
+  letter-spacing: -0.02em;
+}
+#tv #sub span,
+#tv #cap span {
+  padding: 0.13em 0.44em 0.19em;
+  background: var(--ink);
+  border-radius: 0;
+}
+#tv #sub span:before,
+#tv #cap span:before {
+  content: "";
+  display: inline-block;
+  width: 0.58em;
+  height: 0.72em;
+  vertical-align: -0.01em;
+  background: var(--lime);
+  transform: skewX(-17deg);
+  margin-right: 0.45em;
+  box-shadow:
+    0.15em 0 var(--ink),
+    0.25em 0 var(--lime);
+}
+#tv #live {
+  display: flex;
+  align-items: center;
+  color: var(--paper);
+  background: var(--ink);
+  font: 650 1.48rem/1.2 var(--type);
+  top: 2.5rem;
+  left: 10rem;
+  border-radius: 0;
+  padding: 0 1rem 0 0;
+}
+#tv #live b {
+  background: var(--pink);
+  color: var(--ink);
+  font-weight: 950;
+  letter-spacing: -0.03em;
+  padding: 0.64rem 1rem;
+  transform: rotate(-2deg);
+  border-radius: 0;
+}
+
+#tv #clock {
+  right: 2.8rem;
+  top: 1.65rem;
+  width: 16rem;
+  line-height: 1;
+}
+#tv canvas#cl {
+  display: none;
+}
+.air-time {
+  display: block;
+  width: 12.35rem;
+  height: auto;
+  margin-left: auto;
+}
+#tv #till {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  font: 750 1.3rem/1.26 var(--type);
+  text-shadow: none;
+}
+#till span,
+#tv #till b {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.26rem 0.55rem;
+  width: max-content;
+  max-width: 23rem;
+  margin-left: auto;
+}
+#tv #till b {
+  background: var(--lime);
+  font: 800 1.7rem/1.12 var(--type);
+  color: var(--ink);
+}
+/* Под часами: фирменный значок и записка на отрывном листке. */
+#tv #sms {
+  width: 25.7rem;
+  top: 7.8rem;
+  right: 3.1rem;
+}
+#tv #sms svg {
+  width: 9rem;
+  transform-origin: right top;
+  /* Компенсируем правый отступ облака и выступ наклонённой иконки. */
+  transform: translateX(calc(100% + 6rem)) rotate(14deg);
+}
+#tv #sms.on svg {
+  transform: rotate(3deg);
+}
+#tv #sms p {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0.47rem 0.5rem 0 var(--ink);
+  border-radius: 0;
+  margin: 1.75rem 0 0 auto;
+  padding: 0 1.32rem 1rem;
+  font: 650 1.56rem/1.26 var(--type);
+  letter-spacing: -0.015em;
+}
+#tv #sms b {
+  float: none !important;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 -0.36rem -0.46rem;
+  position: relative;
+  top: -0.83rem;
+  background: var(--pink);
+  padding: 0.31rem 0.74rem 0.42rem;
+  transform: rotate(-2.2deg);
+  color: var(--ink);
+  font: 900 1.47rem/1.08 var(--type);
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+#sms p:after {
+  content: "";
+  position: absolute;
+  width: 3.5rem;
+  height: 0.94rem;
+  bottom: -0.46rem;
+  right: 1.2rem;
+  transform: rotate(-3deg);
+  background: repeating-linear-gradient(115deg, var(--ink) 0 0.28rem, var(--lime) 0.28rem 0.55rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .running #sms p.on {
+    animation: tear-in 0.3s steps(6, end) both;
+  }
+  @keyframes tear-in {
+    from {
+      transform: translate(1rem, -0.8rem) rotate(5deg);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-width: 559px) {
+  .solo #tv[data-m="clip"] #now.show {
+    --title: 3.85rem;
+    --artist: 3.1rem;
+    left: 13.6rem;
+    top: 2.4rem;
+    bottom: auto;
+    max-width: 60rem;
+    transform: none;
+  }
+  .solo #tv #now > div {
+    transform: rotate(-1deg);
+  }
+  .solo #tv[data-m="clip"] #now.show.compact {
+    max-width: 68rem;
+    left: 12rem;
+    top: 2.9rem;
+  }
+  .solo #tv #now.compact b {
+    font: 900 2.76rem/1.1 var(--type);
+    letter-spacing: -0.02em;
+  }
+  .solo #tv #now.compact i {
+    font-size: 2.63rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .solo #now .powder,
+  .solo #now .scratch,
+  .solo #tv #now span {
+    display: none;
+  }
+  .solo #tv #now > div:before {
+    top: -0.7em;
+  }
+  .solo #tv #now i {
+    padding-left: 1.92em;
+  }
+  .solo #tv #now i::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 800%;
+    width: 1.55em;
+    background: var(--meter) no-repeat center/100% 100% var(--ink);
+    transform: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .running .solo #now.show i::before {
+      animation: level 1.08s 0.32s steps(8, end) 4;
+    }
+  }
+  .solo #tv #kar {
+    font-size: 4.7rem;
+    bottom: 2.6rem;
+  }
+  .solo #tv #clock {
+    width: 20rem;
+  }
+  .solo #tv .air-time {
+    width: 16.4rem;
+  }
+  .solo #tv #sms {
+    width: 52rem;
+    top: 9rem;
+  }
+  .solo #tv[data-m="studio"] #sms {
+    width: 82rem;
+    top: 8rem;
+  }
+  .solo #tv[data-m="studio"] #sms svg {
+    position: absolute;
+    right: 0;
+    top: 1.75rem;
+  }
+  .solo #tv[data-m="studio"] #sms p {
+    max-width: 60rem;
+    margin-right: 21rem;
+  }
+  .solo #tv #sms svg {
+    width: 13rem;
+  }
+  .solo #tv #sms p {
+    font-size: 2.88rem;
+    line-height: 1.13;
+    padding: 0 1.55rem 1.1rem;
+  }
+  .solo #tv #sms b {
+    font-size: 2.6rem;
+    margin-bottom: -0.4rem;
+  }
+  .solo #tv #live {
+    font-size: 3rem;
+    left: 12rem;
+  }
+  .solo #tv #live b {
+    display: none !important;
+  }
+  .solo #tv #cap {
+    font-size: 4.2rem;
+    line-height: 1.42;
+  }
+}
+@media (max-width: 349px) {
+  .solo #tv #cap {
+    font-size: 4.6rem;
+  }
+}

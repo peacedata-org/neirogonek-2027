@@ -6,6 +6,7 @@ import { type Question, type Quiz, reaction, type Saved, speech, verdict } from 
 import { GRUMBLES } from "./gate.ts";
 import { entrance, HELLOS, TIRED } from "./hello.ts";
 import { mail } from "./letters.ts";
+import { OWN_COMMENTS } from "./own-comment.ts";
 import { EVE_LINES } from "./parts/midnight-plan.ts";
 import { HOST, JOY } from "./parts/moment-slides.ts";
 
@@ -37,6 +38,7 @@ export function phrases(quiz: Quiz, songs: Song[] = []): string[] {
     JOY,
     ...EVE_LINES,
     ...HELLOS,
+    ...OWN_COMMENTS,
     ...TIRED,
     ...songs.map(entrance),
     ...mail(),

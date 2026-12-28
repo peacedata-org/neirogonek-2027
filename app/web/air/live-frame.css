@@ -1,0 +1,163 @@
+/* «Что за кадром?» идёт на доске в студии. На узком телефоне картинка
+   занимает весь кадр, а вопрос с вариантами уже есть под ним. */
+#tv.cinema .scene,
+#tv.cinema #clip,
+#tv.cinema #clock {
+  display: block;
+}
+#tv.cinema #game {
+  left: 2.2rem;
+  top: 2.8rem;
+  width: 62.5rem;
+  height: 50.65rem;
+  padding: 0;
+  grid-template-columns: 1fr;
+  grid-template-rows: 5.5rem 28rem 1fr 3.6rem;
+  background: var(--ink);
+  box-shadow: 0.46rem 0.46rem var(--pink);
+}
+#tv.cinema #game header {
+  grid-area: 1 / 1;
+  padding: 0 1.25rem;
+}
+#tv.cinema #game header b {
+  font: 800 1.65rem/1.12 var(--type);
+  letter-spacing: -0.02em;
+  text-transform: none;
+  padding: 0 1.1rem 0 0;
+  color: var(--paper);
+  background: none;
+  transform: none;
+  clip-path: none;
+}
+#tv.cinema #game header span {
+  font-size: 1.65rem;
+  padding: 0.35rem 0.9rem;
+  box-shadow: 0.23rem 0.23rem var(--pink);
+}
+/* По краям — перфорация киноплёнки. */
+#tv.cinema #game::before {
+  content: "";
+  grid-area: 2 / 1;
+  align-self: stretch;
+  --film: repeating-linear-gradient(var(--aqua) 0 0.78rem, transparent 0.78rem 1.75rem);
+  background:
+    var(--film) 0.8rem 0.5rem / 0.7rem 100% no-repeat,
+    var(--film) right 0.8rem top 0.5rem / 0.7rem 100% no-repeat,
+    repeating-linear-gradient(130deg, var(--stage) 0 0.8rem, var(--violet) 0.8rem 0.97rem);
+}
+#tv.cinema #game #pic {
+  grid-area: 2 / 1;
+  justify-self: center;
+  outline: none;
+  width: 49.78rem;
+  height: 28rem;
+  clip-path: inset(var(--mat-y, 0%) var(--mat-x, 0%));
+  transform: scale(var(--zoom, 1));
+}
+#tv.cinema #game.options #ask {
+  grid-area: 3 / 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+  padding: 0 1.25rem;
+  text-align: center;
+}
+#tv.cinema #ask b {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 800 2.28rem/1.1 var(--type);
+  text-align: center;
+  letter-spacing: -0.025em;
+}
+#tv.cinema #ask span {
+  display: grid;
+  grid-template-columns: 3.35rem 1fr;
+  align-items: center;
+  min-height: 5.2rem;
+  margin: 0;
+  padding: 0 0.45rem 0 0;
+  column-gap: 0.45rem;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 750 1.68rem/1.12 var(--type);
+}
+#tv.cinema #ask i {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  background: var(--lime);
+  color: var(--ink);
+  font: 400 2.2rem/1 var(--display);
+  letter-spacing: -0.07em;
+}
+#tv.cinema #game #ans {
+  grid-area: 3 / 1;
+  justify-self: center;
+  align-self: start;
+  margin: 1.05rem 0 0;
+  padding: 0.35rem 1.3rem;
+  font: 400 2.45rem/1.18 var(--display);
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.3rem 0.3rem var(--pink);
+  transform: rotate(-1.3deg);
+}
+#tv.cinema #game:not(.answer) #ans,
+#tv.cinema #game:not(.ask) #ask,
+#tv.cinema #game.ask #note {
+  display: none;
+}
+#tv.cinema #game #note {
+  grid-area: 3 / 1;
+  align-self: center;
+  margin: 5rem 1.6rem 0;
+  text-align: center;
+  font: 600 1.94rem/1.14 var(--type);
+}
+#tv.cinema #game.react #note {
+  margin-top: 0;
+  font: 400 2.8rem/1.2 var(--display);
+  color: var(--lime);
+}
+#tv.cinema #game footer {
+  grid-area: 4 / 1;
+  text-align: center;
+  font-size: 1.57rem;
+  color: var(--aqua);
+}
+@media (max-width: 559px) {
+  .solo #tv.cinema #clock,
+  .solo #tv.cinema .scene,
+  .solo #tv.cinema #clip {
+    display: none;
+  }
+  .solo #tv.cinema #game,
+  .solo #tv.cinema #game #pic {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .solo #tv.cinema #game::before {
+    content: none;
+  }
+  .solo #tv.cinema #game #pic {
+    transform: scale(1.025);
+  }
+}
+/* Лёжа пульт занимает низ правой трети кадра, особенно при выборе команды. */
+@media (min-width: 560px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .solo #tv.cinema #clock,
+  .solo #tv.cinema #set,
+  .solo #tv.cinema #clip {
+    display: none;
+  }
+  .solo #tv.cinema .host {
+    top: 2rem;
+  }
+  .solo #tv.cinema .desk {
+    top: 20rem;
+  }
+}

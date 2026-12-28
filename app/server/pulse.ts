@@ -48,6 +48,12 @@ export const shortRoom = (room: string) => createHash("sha256").update(`комн
 /** Сколько минут слушали */
 export const LISTENED = [5, 30, 60];
 const NAMES = 5000; // разных чисел за минуту: дальше кто-то балуется
+/** Сколько последних страниц помним. На каждую бывает до полусотни имён (gaps.ts, idle.ts), и все вместе они в NAMES помещаются */
+const PAGES = 20;
+/** Страница себя не назвала или назвала незнакомо */
+export const NONE = "none";
+/** last: когда сервер начал отдавать её в последний раз. Откатились: позже, чем since */
+type Page = { version: string; since: number; last: number };
 const guard =
   <A extends unknown[]>(work: (...a: A) => void) =>
   (...a: A) => {
@@ -78,6 +84,7 @@ export class Pulse {
 
   open(store: Store) {
     this.store = store;
+    this.named = null;
     this.saved = this.clock();
   }
 
@@ -99,6 +106,8 @@ export class Pulse {
   count = guard((name: string, n: number = 1) =>
     this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]),
   );
+  /** Мелочь, которая нужна только сейчас: в часы и сутки не идёт */
+  brief = guard((name: string, n: number) => this.spread(name, { sum: n, n: 1, max: n }, this.clock(), [SPAN.minute]));
   /** Событие, у которого много имён (песни, шаги туториала): только по дням */
   tally = guard((name: string, at: number = this.clock()) =>
     this.spread(name, { sum: 1, n: 1, max: 1 }, at, [SPAN.day]),
@@ -114,6 +123,35 @@ export class Pulse {
     if (!Number.isFinite(value)) return;
     this.now.set(name, value);
     this.spread(name, { sum: value, n: 1, max: value }, this.clock(), [SPAN.minute, SPAN.hour, SPAN.day]);
+  });
+  private named: Map<string, Page> | null = null;
+  /** Страницы, которые отдавал этот сервер, по меткам (mark.ts): какая выкладка принесла и когда. Других меток не бывает,
+   *  сколько бы их ни прислали. Помним последние, этого хватает и открытым с прошлых выкладок, и откату */
+  pages(): ReadonlyMap<string, Page> {
+    if (this.named) return this.named;
+    const all = new Map<string, Page>();
+    for (const r of this.read(SPAN.day, 0, "page:")) {
+      const [mark, version, again] = r.name.slice(5).split("|") as [string, string, string?];
+      const old = all.get(mark) ?? { version, since: r.max, last: 0 };
+      // Откат записан отдельно: принесла её всё равно первая выкладка
+      if (!again && r.max < old.since) Object.assign(old, { version, since: r.max });
+      all.set(mark, { ...old, last: Math.max(old.last, r.max) });
+    }
+    return (this.named = new Map([...all].sort(([, a], [, b]) => b.last - a.last).slice(0, PAGES)));
+  }
+  /** Метка, под которой считаем этот экран. Метку присылает браузер, и прислать он может что угодно: в базу идут только
+   *  метки страниц, которые мы сами отдавали. Не назвалась или незнакома: NONE */
+  own = (mark?: string) => (mark && this.pages().has(mark) ? mark : NONE);
+  /** Сервер запущен и отдаёт эту страницу. Перезапуск с той же страницей ничего не пишет */
+  page = guard((mark: string, version: string) => {
+    if (!mark) return;
+    const [latest] = this.pages();
+    if (latest?.[0] === mark) return;
+    const old = this.pages().get(mark);
+    const at = this.clock();
+    const name = old ? `page:${mark}|${old.version}|again` : `page:${mark}|${version}`;
+    this.spread(name, { sum: at, n: 1, max: at }, at, [SPAN.day]);
+    this.named = null; // эта теперь последняя, а самую старую забываем
   });
   /** Чужая служба ответила или нет, и за сколько */
   service = guard((name: string, ok: boolean, ms?: number) => {

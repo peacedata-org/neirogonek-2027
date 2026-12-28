@@ -5,8 +5,10 @@ import type { AdminData, AdminTrack, Song } from "../shared.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
+import * as gaps from "./gaps.ts";
 import * as guests from "./guests.ts";
-import { Homes, signs } from "./health.ts";
+import { Homes, probe, signs } from "./health.ts";
+import { makeIdle } from "./idle.ts";
 import { journal } from "./journal.ts";
 import { Limit, places } from "./limits.ts";
 import type { Links } from "./links.ts";
@@ -59,7 +61,7 @@ export function valid(key: string, cookie: string, now = Date.now()) {
 export type Owner = { cookie: string; span: string; q: string; level: string; sent: Map<string, string>; log: string };
 const OWNERS = 20;
 /** Карточки со своим периодом: /admin/ИМЯ и вся лента, /admin/ИМЯ/tape */
-const CARDS = { guests, ways: viewers, studio };
+const CARDS = { gaps, guests, ways: viewers, studio };
 const TICK = 1000;
 
 type World = {
@@ -152,7 +154,7 @@ export class Admin {
       const list = online(pulse, step, since, Date.now());
       return list ? Response.json(list, { headers: HEAD }) : answer(400);
     }
-    const [, name, whole] = /^\/admin\/(guests|ways|studio)(\/tape)?$/.exec(path) ?? [];
+    const [, name, whole] = /^\/admin\/(gaps|guests|ways|studio)(\/tape)?$/.exec(path) ?? [];
     if (name) {
       const card = CARDS[name as keyof typeof CARDS][whole ? "tape" : "answer"](url.searchParams, pulse, Date.now());
       return card ? Response.json(card, { headers: HEAD }) : answer(400);
@@ -290,6 +292,7 @@ export class Admin {
     this.rips.add(room);
   }
 
+  private idle = makeIdle(pulse);
   private vitals(census: Census) {
     const now = Date.now();
     const recent = pulse.read(SPAN.minute, now - 15 * MINUTE);
@@ -316,6 +319,7 @@ export class Admin {
       torn: this.rips.size,
       broken: sum("broken", 10),
       failed: stalled.size,
+      idle: this.idle(this.world.started, journal.version),
       voice: bad("voice"),
       brain: bad("brain"),
       models: this.world.models.map((m) => ({ ...m, down: lies(m.name) })),
@@ -367,6 +371,7 @@ export class Admin {
       started,
       version: journal.version,
       signs: this.vitals(census),
+      probe: probe(this.world.songs, now),
       census,
       limit: places(mirrors.share),
       mirrors: mirrors.report(),

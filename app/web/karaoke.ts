@@ -10,12 +10,17 @@ const PAUSE = 5;
 const NOTHING: Shown = { cur: -1, next: -1, soon: false, count: 0 };
 
 /** Какие строки показывать в момент t. soon: строка ещё не началась, готовимся петь. */
-export function pick(lines: Line[], t: number): Shown {
-  let i = -1;
+export function pick(lines: Line[], t: number, from = -1): Shown {
+  // Между тиками обычно остаёмся на той же строке. После перемотки назад ищем с начала.
+  let i = from >= 0 && lines[from]!.start <= t ? from : -1;
   while (i + 1 < lines.length && lines[i + 1]!.start <= t) i++;
   const now = lines[i];
   const next = lines[i + 1];
-  if (now && t < now.end + 0.5) return { cur: i, next: next && next.start - t < 6 ? i + 1 : -1, soon: false, count: 0 };
+  if (now && t < now.end + 0.5) {
+    // Уже показанную перед вступлением вторую строку не убираем в начале длинной первой.
+    const below = next && (next.start - now.end < 4 || next.start - t < 6);
+    return { cur: i, next: below ? i + 1 : -1, soon: false, count: 0 };
+  }
   if (next && next.start - t < 3) {
     const after = lines[i + 2];
     const count = next.start - (now?.end ?? 0) >= PAUSE ? Math.ceil(next.start - t) : 0;
@@ -26,12 +31,12 @@ export function pick(lines: Line[], t: number): Shown {
 
 const box = $("kar");
 let lines: Line[] = [];
-let shown = "";
+let shown: Shown | null = null;
 const rows = new Map<number, HTMLElement>();
 
 export function setLines(next: Line[]) {
   lines = next;
-  shown = "";
+  shown = null;
   rows.clear();
   box.textContent = "";
 }
@@ -43,7 +48,6 @@ function row(i: number) {
     e.textContent = lines[i]!.text;
     box.append(e);
     rows.set(i, e);
-    e.getBoundingClientRect(); // чтобы строка въехала, а не появилась сразу на месте
   }
   return e;
 }
@@ -59,23 +63,27 @@ function drawCount(n: number) {
 }
 
 export function drawKaraoke(t: number | null) {
-  const p = t === null ? NOTHING : pick(lines, t);
-  const key = `${p.cur} ${p.next} ${p.soon} ${p.count}`;
-  if (key === shown) return;
-  shown = key;
-  drawCount(p.count);
+  const prev = shown;
+  // Пока идёт отсчёт, cur указывает на будущую строку.
+  const from = prev ? prev.cur - (prev.soon ? 1 : 0) : -1;
+  const p = t === null ? NOTHING : pick(lines, t, from);
+  shown = p;
+  if (p.count !== prev?.count) drawCount(p.count);
+  if (prev && p.cur === prev.cur && p.next === prev.next && p.soon === prev.soon) return;
   $("tv").classList.toggle("sung", p.cur >= 0);
   const below = p.next >= 0 ? row(p.next) : null;
+  const current = p.cur >= 0 ? row(p.cur) : null;
+  // Обе строки уже в DOM. Одним расчётом раскладки фиксируем высоты и старт анимации.
+  const under = below ? below.offsetHeight * 0.68 : 0;
+  const height = current ? current.offsetHeight + under : 0;
   if (below) {
     below.className = "next";
     below.style.setProperty("--y", "0px");
   }
-  if (p.cur >= 0) {
-    const e = row(p.cur);
-    e.className = p.soon ? "soon" : "cur";
-    const under = below ? below.offsetHeight * 0.68 : 0;
-    e.style.setProperty("--y", `${-under}px`);
-    digit.style.setProperty("--over", `${e.offsetHeight + under}px`); // на телефоне отсчёт стоит прямо над строкой
+  if (current) {
+    current.className = p.soon ? "soon" : "cur";
+    current.style.setProperty("--y", `${-under}px`);
+    digit.style.setProperty("--over", `${height}px`); // на телефоне отсчёт стоит прямо над строкой
   }
   for (const [i, e] of rows) {
     if (i === p.cur || i === p.next || e.className === "past") continue;

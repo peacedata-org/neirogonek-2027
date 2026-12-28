@@ -451,7 +451,7 @@ async function pult(port: number, name: string) {
       const [m, s] = text("#seek span").split(":");
       return {
         next: text(".acts [data-a=next] span"),
-        line: text("#song") + text("#now small"),
+        line: text("#song"),
         t: Number(m) * 60 + Number(s),
       };
     });

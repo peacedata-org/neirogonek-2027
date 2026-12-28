@@ -47,6 +47,26 @@
 .solo #story footer {
   display: none;
 }
+/* Пульт уже в руках. Стоя инструкция под кадром, лёжа справа стоит форма. */
+.collecting #card small:first-of-type,
+.collecting #ownHint {
+  display: none;
+}
+@media (max-width: 499px) {
+  .collecting #card small {
+    display: none;
+  }
+}
+@media (min-width: 500px) and (min-aspect-ratio: 3/2) and (max-height: 520px) {
+  .solo .collecting #card {
+    padding-right: 21rem;
+  }
+  .solo .collecting #cap {
+    left: 3%;
+    right: 36%;
+    font-size: 3rem;
+  }
+}
 /* Большой телевизор студии на телефоне стоя: поверх песни, но за гостями и гирляндой */
 #wall {
   display: none;

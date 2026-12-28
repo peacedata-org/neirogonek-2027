@@ -1,7 +1,7 @@
 /** Как страница телевизора обходится с зеркалами: когда пробует, когда верит и когда больше не трогает */
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { View } from "../shared.ts";
-import { haul, PULSE } from "../web/haul.ts";
+import { blank, haul, PULSE } from "../web/haul.ts";
 import type { Ask } from "../web/stock.ts";
 
 const M1 = "https://m1.example.org";
@@ -10,7 +10,7 @@ type Ahead = typeof import("../web/ahead.ts");
 let page: Ahead;
 /** Что спрашивали по сети и как на это отвечают */
 let asked: string[] = [];
-let answer: (url: string, probe: boolean, cut: Promise<never>) => Response | Promise<Response>;
+let answer: (url: string, probe: boolean, cut: Promise<never>, range: string) => Response | Promise<Response>;
 const piece = () => new Response(new Uint8Array(200_000), { status: 206 });
 const given = (host = M1, since = 1, clips = ["a", "b"]): NonNullable<View["mirrors"]> => [{ host, since, clips }];
 /** Время идёт, и ответы доходят */
@@ -27,7 +27,8 @@ beforeEach(async () => {
     const { signal } = init;
     const cut = new Promise<never>((_, fail) => signal?.addEventListener("abort", () => fail(new Error("прервано"))));
     cut.catch(() => {});
-    return Promise.race([answer(url, new Headers(init.headers).has("range"), cut), cut]);
+    const range = new Headers(init.headers).get("range") ?? "";
+    return Promise.race([answer(url, !!range, cut, range), cut]);
   });
   vi.stubGlobal("Math", Object.assign(Object.create(Math), { random: () => 0.5 }));
   vi.resetModules();
@@ -230,10 +231,18 @@ async function evening(seconds: number, next = [song("a"), song("b")]) {
     await pass(1000);
   }
 }
-/** at: на какой секунде брали клип целиком. Два байта для проверки связи страница просит по тому же адресу */
-function fetches(whole: (n: number) => Response, probe: () => Response | Promise<Response>) {
+/** at: на какой секунде брали клип, целиком или кусок. Два байта для проверки связи страница просит по тому же адресу */
+function fetches(load: (n: number) => Response, probe: () => Response | Promise<Response>) {
   const it = { at: [] as number[] };
-  answer = (_, two) => (two ? probe() : whole(it.at.push(Date.now() / 1000)));
+  answer = (_, _any, _cut, range) => {
+    if (range === "bytes=0-1") return probe();
+    const r = load(it.at.push(Date.now() / 1000));
+    if (!range) return r;
+    // Клип в этих проверках помещается в один кусок
+    const blob = r.blob.bind(r);
+    const headers = { "Content-Range": "bytes 0-7/8", ETag: "v1" };
+    return Object.assign(new Response(null, { status: 206, headers }), { blob });
+  };
   return it;
 }
 /** Паузы между попытками такие. Страница смотрит раз в секунду, отсюда две лишние */
@@ -247,25 +256,25 @@ const shelf = async () => {
   await pass(1000);
   return said;
 };
-test("клип оборвался или не лёг, а сервер на связи: ждём всё дольше, но не больше двух минут", async () => {
+test("в запас не ложится ни куска, а сервер на связи: ждём всё дольше, но не больше двух минут", async () => {
   const it = fetches(crammed, alive);
   await evening(480);
-  paused(it, [5, 30, 60, 120, 120, 120]);
-  expect(await shelf()).toBe("stock 0 clips, 0 MB, slipped 7, disk 0 of 0 MB");
+  paused(it, [5, 5, 5, 30, 60, 120, 120, 120]);
+  expect(await shelf()).toBe("stock 0 clips, 0 MB, slipped 9, disk 0 of 0 MB");
 });
 test("после удачи счёт с нуля", async () => {
-  const it = fetches((n) => (n === 4 ? new Response("клип") : crammed()), alive);
-  await evening(145);
-  // Четвёртый раз лёг первый клип, дальше очередь второго
-  paused(it, [5, 30, 60, 0, 5, 30]);
+  const it = fetches((n) => (n === 5 ? new Response("клип") : crammed()), alive);
+  await evening(75);
+  // Пятый раз лёг первый клип, дальше очередь второго
+  paused(it, [5, 5, 5, 30, 0, 5, 5, 5]);
   expect(!!page.ready("a")).toBe(true);
 });
 test("новая версия страницы ждёт запаса после пары обрывов, но не вечно", async () => {
   const it = fetches(crammed, alive);
-  await evening(90);
-  expect([it.at.length, page.enough("a")]).toEqual([3, false]);
+  await evening(100);
+  expect([it.at.length, page.enough("a")]).toEqual([5, false]);
   await evening(20);
-  expect([it.at.length, page.enough("a")]).toEqual([4, true]);
+  expect([it.at.length, page.enough("a")]).toEqual([6, true]);
 });
 test("пока ждали ответа сервера, очередь сменилась: это не срыв, новый клип берём сразу", async () => {
   let reply = (_: Response) => {};
@@ -302,6 +311,191 @@ test("связь оборвалась посреди клипа: это не с�
   await evening(7);
   expect(page.ready("b")).toBeDefined();
 });
+/** Клип из 5 000 000 байт на сервере, который отдаёт и куски. body: что стало с телом ответа. Считает байты, отданные на деле */
+const SIZE = 5_000_000;
+function clips(body: (from: number, to: number) => number, mark = () => "v1") {
+  const it = { asks: [] as string[], sent: 0 };
+  answer = (_url, _any, _cut, range) => {
+    if (range === "bytes=0-1") return alive();
+    const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2]) + 1, SIZE)] : [0, SIZE];
+    it.asks.push(m ? `${from / 1e6}` : "весь");
+    const headers = {
+      "Content-Length": `${to - from}`,
+      ETag: mark(),
+      "Content-Range": `bytes ${from}-${to - 1}/${SIZE}`,
+    };
+    const blob = async () => {
+      const got = body(from, to);
+      it.sent += got;
+      if (got < to - from) throw new TypeError("Failed to fetch");
+      return new Blob([new Uint8Array(got).fill(from / 1e6)]);
+    };
+    return Object.assign(new Response(null, { status: m ? 206 : 200, headers }), { blob });
+  };
+  return it;
+}
+/** Связь держится три мегабайта, потом рвётся */
+function torn() {
+  let left = 3e6;
+  return (from: number, to: number) => {
+    const got = Math.min(left, to - from);
+    left = got < to - from ? 3e6 : left - got;
+    return got;
+  };
+}
+/** Куски копит страница или воркер, а правила у них одни */
+describe.each(["страница", "воркер"])("кусками, %s", (who) => {
+  let home: ReturnType<typeof outer> | null = null;
+  beforeEach(() => {
+    home = who === "воркер" ? outer() : null;
+    if (home) page.carry(home.window, "/stock.js");
+  });
+  test("связь рвётся посреди клипа: дальше качаем кусками с того же места, и клип доезжает целым", async () => {
+    const it = clips(torn());
+    await evening(12, [song("a")]);
+    expect(it.asks).toEqual(["весь", "0", "1", "2", "3", "3", "4"]);
+    expect(!!page.ready("a")).toBe(true);
+    const blob = (home ? home.hands[1]!.blob : page.bequeath()[0]!.blob)!;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect([blob.type, bytes.length, ...[0, 1, 2, 3, 4].map((n) => bytes[n * 1e6 + 5])]).toEqual([
+      "video/mp4",
+      SIZE,
+      0,
+      1,
+      2,
+      3,
+      4,
+    ]);
+  });
+  test("на ровной связи клип берём одним запросом, как и раньше", async () => {
+    const it = clips((from, to) => to - from);
+    await evening(5);
+    expect(it.asks).toEqual(["весь", "весь"]);
+  });
+  test("диск полон, влезает два мегабайта: по кругу клип не качаем, а освободилось место, докачиваем", async () => {
+    let disk = 2e6;
+    // Как на Xiaomi: клип срывается не в конце, а когда кончилось место
+    const it = clips((from, to) => {
+      if (from === 0 && to === SIZE) return 2e6;
+      if (disk < to - from) return (to - from) / 2;
+      disk -= to - from;
+      return to - from;
+    });
+    await evening(300, [song("a")]);
+    expect(page.ready("a")).toBeUndefined();
+    // Брали бы каждый раз с нуля, при тех же паузах вышло бы 10 МБ и больше
+    expect(it.sent).toBeLessThan(9e6);
+    expect(it.asks.slice(0, 5)).toEqual(["весь", "0", "1", "2", "2"]);
+    disk = 5e6;
+    await evening(130, [song("a")]);
+    expect(!!page.ready("a")).toBe(true);
+  });
+  test("файл заменили посреди закачки: начинаем заново, куски разных файлов не склеиваем", async () => {
+    let mark = "v1";
+    const it = clips(torn(), () => mark);
+    await evening(7, [song("a")]);
+    expect(it.asks.at(-1)).toBe("3");
+    mark = "v2";
+    await evening(20, [song("a")]);
+    expect(it.asks.slice(5)).toEqual(["3", "0", "1", "2", "3", "3", "4"]);
+    expect(!!page.ready("a")).toBe(true);
+  });
+  test("диск полон, а у файла нет метки: целиком его качаем не чаще, чем раньше", async () => {
+    const it = clips(
+      () => 0,
+      () => "",
+    );
+    await evening(220, [song("a")]);
+    // Второй раз через 10 секунд, дальше через 30, 60 и 120. Один раз спросили кусок
+    expect(it.asks).toEqual(["весь", "0", "весь", "весь", "весь"]);
+  });
+  test("у файла нет метки: чем он был до обрыва, не проверить, и куски не склеиваем", async () => {
+    const it = clips(torn(), () => "");
+    await evening(40, [song("a")]);
+    expect(it.asks.filter((x) => x !== "весь" && x !== "0")).toEqual([]);
+    expect(page.ready("a")).toBeUndefined();
+  });
+  /** Отвечает на куски после первого по-своему, целиком клип всегда рвётся на трёх мегабайтах */
+  async function odd(reply: (main: typeof answer, range: string) => typeof answer) {
+    const it = clips((from, to) => Math.min(3e6, to - from));
+    const main = answer;
+    answer = (url, probe, cut, range) => {
+      const later = /^bytes=[1-9]/.test(range);
+      return (later ? reply(main, range) : main)(url, probe, cut, range);
+    };
+    await evening(300, [song("a")]);
+    return it;
+  }
+  test.each<[string, Parameters<typeof odd>[0]]>([
+    ["опять первый", (main) => (url, probe, cut) => main(url, probe, cut, "bytes=0-999999")],
+    ["весь клип", (main) => (url, probe, cut) => main(url, probe, cut, "")],
+    ["416", () => () => new Response(null, { status: 416 })],
+    [
+      "половину обещанного",
+      (main) => async (url, probe, cut, range) =>
+        Object.assign(await main(url, probe, cut, range), { blob: async () => new Blob([new Uint8Array(5e5)]) }),
+    ],
+  ])("просим второй кусок, а приходит %s: не склеиваем, дальше только целиком и всё реже", async (_, reply) => {
+    const it = await odd(reply);
+    expect(page.ready("a")).toBeUndefined();
+    // Кусками попробовали один раз
+    expect(it.asks.filter((x) => x === "0").length).toBeLessThan(3);
+    const tries = it.asks.filter((x) => x === "весь").length;
+    expect([tries > 3, tries < 8]).toEqual([true, true]);
+  });
+  test("после обрыва сервер временно ответил 503: уже скачанные куски не теряем", async () => {
+    const it = clips(torn());
+    await evening(7, [song("a")]);
+    const main = answer;
+    answer = () => new Response(null, { status: 503 });
+    await evening(1, [song("a")]);
+    answer = main;
+    await evening(8, [song("a")]);
+    expect(it.asks.slice(5)).toEqual(["3", "4"]);
+    expect(page.ready("a")).toBeDefined();
+  });
+  test("после обрыва появилось зеркало и подвело: прежние куски не считаем успехом зеркала", async () => {
+    clips(torn());
+    await evening(7, [song("a")]);
+    const main = answer;
+    answer = (url, probe, cut, range) =>
+      url.startsWith(M1) ? (probe ? piece() : crammed()) : main(url, probe, cut, range);
+    page.guide(given());
+    await pass();
+    expect(page.nearest("a")).toBe(`${M1}/clip/a`);
+    await evening(1, [song("a")]);
+    expect(page.nearest("a")).toBe("/clip/a");
+    await evening(5, [song("a")]);
+    expect(page.ready("a")).toBeDefined();
+  });
+  test("очередь сменилась посреди закачки: начатый клип забываем", async () => {
+    const it = clips(torn());
+    await evening(7, [song("a")]);
+    expect(it.asks).toEqual(["весь", "0", "1", "2", "3"]);
+    page.stock(["x"], [song("b")], false);
+    await evening(8, [song("a")]);
+    expect(it.asks.slice(5, 7)).toEqual(["0", "1"]);
+    expect(!!page.ready("a")).toBe(true);
+  });
+});
+
+test("песню берёт из сети сам плеер: её же закачку в запас бросаем сразу, чужую не трогаем", async () => {
+  const cuts: string[] = [];
+  answer = (url, _any, cut) => {
+    cut.catch(() => cuts.push(url));
+    return new Promise(() => {});
+  };
+  page.stock(["x"], [song("a")], true);
+  await pass();
+  page.yieldTo("b");
+  await pass();
+  expect(cuts).toEqual([]);
+  page.yieldTo("a");
+  await pass();
+  expect(cuts).toEqual(["/clip/a"]);
+});
+
 test("место на диске: браузер сказал, не умеет, отказал или молчит", async () => {
   const said = [];
   for (const estimate of [
@@ -321,7 +515,7 @@ test("место на диске: браузер сказал, не умеет, 
 
 // Воркеры. Окно, которое их заводит, и сами они здесь подставные: настоящие проверяет ahead.e2e.ts
 
-type Hand = { off: boolean; url: string };
+type Hand = { off: boolean; url: string; blob?: Blob };
 /** Окно, где живут воркеры. deaf: воркер не запускается, mute: молчит, faint: запустился и замолчал на первой же просьбе */
 function outer({ deaf = false, mute = false, faint = false } = {}) {
   const hands: Hand[] = [];
@@ -333,6 +527,8 @@ function outer({ deaf = false, mute = false, faint = false } = {}) {
     onerror: ((e: object) => void) | null = null;
     stop = new AbortController();
     clip: ReturnType<typeof haul> | undefined;
+    part = blank();
+    blob: Blob | undefined;
     constructor() {
       hands.push(this);
       if (it.deaf) queueMicrotask(() => this.onerror && this.onerror({ preventDefault() {} }));
@@ -350,9 +546,13 @@ function outer({ deaf = false, mute = false, faint = false } = {}) {
     }
     async answer(ask: Ask) {
       if (!ask) return {};
-      if (ask !== true) return { size: (await (this.clip = haul(ask.url, ask.room, this.stop.signal))).size };
-      const { size } = await (await this.clip!).take();
-      return { size, url: (this.url = `blob:hand-${hands.indexOf(this)}`) };
+      if (ask !== true) {
+        const grew = () => this.off || this.onmessage!({ data: { alive: true, grew: true } });
+        this.clip = haul(ask.url, ask.room, this.stop.signal, ask.pieces ? this.part : undefined, grew);
+        return { size: (await this.clip).size };
+      }
+      this.blob = await (await this.clip!).take();
+      return { size: this.blob.size, url: (this.url = `blob:hand-${hands.indexOf(this)}`) };
     }
     terminate() {
       this.off = true;
@@ -409,8 +609,65 @@ test("воркер: клип оборвался, паузы те же, что и
   page.carry(window, "/stock.js");
   const it = fetches(crammed, alive);
   await evening(220);
-  paused(it, [5, 30, 60, 120]);
-  expect([hands.length, running()]).toEqual([5, []]);
+  paused(it, [5, 5, 5, 30, 60]);
+  expect([hands.length, running()]).toEqual([6, []]);
+});
+/** Клип оборвался на четвёртом мегабайте, и воркер с тремя ждёт следующей попытки */
+async function halfway() {
+  const it = outer();
+  page.carry(it.window, "/stock.js");
+  const net = clips(torn());
+  await evening(7, [song("a")]);
+  expect([net.asks, it.hands.length, it.running().length]).toEqual([["весь", "0", "1", "2", "3"], 2, 1]);
+  return { ...it, it, net };
+}
+test("воркер с начатым клипом один и тот же, пока клип не доедет, и дальше держит его", async () => {
+  const { hands, running, net } = await halfway();
+  const main = answer;
+  answer = () => Promise.reject(new Error("нет связи"));
+  await evening(30, [song("a")]);
+  expect([hands.length, running().length]).toEqual([2, 1]);
+  answer = main;
+  await evening(8, [song("a")]);
+  expect(net.asks.slice(5)).toEqual(["3", "4"]);
+  expect([page.ready("a")!.url, hands.length, running()]).toEqual(["blob:hand-1", 2, ["blob:hand-1"]]);
+  page.closeStock();
+  expect(running()).toEqual([]);
+});
+test.each<[string, () => unknown]>([
+  ["песню сняли с очереди", () => page.stock(["x"], [song("b")], false)],
+  ["песню уже играет плеер", () => page.stock(["a"], [song("b")], false)],
+  ["страница уходит из эфира", () => page.closeStock()],
+])("начатый клип больше не нужен, %s: его воркер выключен сразу", async (_, act) => {
+  const { running } = await halfway();
+  act();
+  expect(running()).toEqual([]);
+});
+test("начатый клип снова качается, и тут его сняли с очереди: воркер выключен, следующий клип у нового", async () => {
+  const { hands, running } = await halfway();
+  const main = answer;
+  answer = (url, ...more) => (url === "/clip/a" ? new Promise(() => {}) : main(url, ...more));
+  await evening(2, [song("a")]);
+  expect([hands.length, running().length]).toEqual([2, 1]);
+  await evening(5, [song("b")]);
+  expect([hands.length, running(), page.ready("b")!.url]).toEqual([3, ["blob:hand-2"], "blob:hand-2"]);
+});
+test("воркер с начатым клипом замолчал: клип с начала берёт страница, и тоже кусками", async () => {
+  const { it, hands, running, net } = await halfway();
+  it.mute = true;
+  await evening(30, [song("a")]);
+  expect(net.asks.slice(5, 9)).toEqual(["0", "1", "2", "3"]);
+  expect([page.ready("a")!.url.startsWith("blob:hand"), hands.length, running()]).toEqual([false, 2, []]);
+});
+test("куски от воркера не сошлись: он выключен, и клип целиком берёт новый", async () => {
+  const { hands, running, net } = await halfway();
+  const main = answer;
+  answer = (url, probe, cut, range) =>
+    /^bytes=[1-9]/.test(range) ? new Response(null, { status: 416 }) : main(url, probe, cut, range);
+  await evening(1, [song("a")]);
+  expect(running()).toEqual([]);
+  await evening(8, [song("a")]);
+  expect([net.asks.at(-1), hands.length]).toEqual(["весь", 3]);
 });
 for (const [what, how, wait] of [
   ["не запускается", { deaf: true }, 5],

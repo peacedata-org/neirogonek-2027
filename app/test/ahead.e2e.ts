@@ -69,7 +69,20 @@ try {
       const v = document.querySelector("video")!;
       v.currentTime = v.duration - x;
     }, left);
-  const title = () => page.evaluate(() => document.querySelector("#now")!.textContent);
+  // В SVG снега и шарика есть отступы. Сверяем каждое поле титра отдельно.
+  const title = () =>
+    page.evaluate(() => {
+      const box = document.getElementById("now")!;
+      return {
+        label: box.querySelector("span")!.textContent,
+        title: box.querySelector("b")!.textContent,
+        artist: box.querySelector("i")!.textContent,
+      };
+    });
+  const announced = async (label: string, song: View["song"]) => {
+    const shown = await title();
+    return shown.label === label && shown.title === song.title && shown.artist === song.artist;
+  };
 
   await page.goto(`${base}/tv?new`);
   await page.waitForTimeout(500);
@@ -90,8 +103,29 @@ try {
   );
   await page.waitForTimeout(1500);
 
+  // Одно нажатие: до конца выезда виден именно анонс.
+  const preview = page.locator("#now.show span", { hasText: "Дальше в эфире" });
+  act("right");
+  await preview.waitFor();
+  await preview.waitFor({ state: "hidden" });
+  await page.waitForTimeout(300);
+  check("уезжает анонс следующей песни", await announced("Дальше в эфире", second!));
+
   // Переключили на ходу: старая песня стихает, новая вступает мягко
   const loud = (await video()).volume;
+  act("right");
+  await preview.waitFor();
+  const plate = await page.evaluateHandle(() => {
+    const box = document.getElementById("now")!;
+    // Ловим даже смену на один кадр: опрос раз в 60 мс её пропускает.
+    const changes: string[] = [];
+    const observer = new MutationObserver((items) => {
+      for (const item of items) changes.push((item.target as Element).tagName);
+    });
+    observer.observe(box, { attributes: true, attributeFilter: ["class"] });
+    for (const line of box.querySelectorAll("b, i")) observer.observe(line, { childList: true });
+    return { changes, observer };
+  });
   act("next");
   const heard: number[] = [];
   let dark = false;
@@ -107,6 +141,15 @@ try {
     heard,
   );
   check("картинка погасла", dark);
+  const changes = await plate.evaluate(({ observer, changes }) => {
+    observer.disconnect();
+    return changes;
+  });
+  check(
+    "из анонса в песню: меняется только подпись, титр не гаснет и не показывает чужую песню",
+    changes.length === 0 && (await announced("Сейчас играет", second!)),
+    changes,
+  );
   check("следующий клип взят из запаса", (await video()).src.startsWith("blob:"), await video());
   check(
     "и громкость вернулась",
@@ -129,9 +172,7 @@ try {
     check("конец песни стихает", v.volume < full * 0.6, [full, v]);
     check(
       `без связи пошла «${song.title}»`,
-      await until(
-        async () => (await video()).src !== src && (await title()) === `Сейчас играет${song.title}${song.artist}`,
-      ),
+      await until(async () => (await video()).src !== src && (await announced("Сейчас играет", song))),
       await title(),
     );
     check("и она играет", await until(async () => (await video()).at > 0.5 && !(await video()).paused), await video());

@@ -126,6 +126,8 @@ try {
   act("menu");
   await shoot("menu");
   send({ own: { text: "Кто в детстве боялся пылесоса?", answer: "Дядя Гена" } });
+  send({ own: { text: "Кто испёк пирог?", answer: "Оля" } });
+  send({ own: { text: "Кто наряжал ёлку?", answer: "Игорь" } });
   act("own");
   await shoot("rules");
   act("ok");

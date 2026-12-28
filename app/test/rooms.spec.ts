@@ -7,13 +7,25 @@ import { Fail, SAY } from "../server/errors.ts";
 import { linkId, Links, type Report } from "../server/links.ts";
 import { STUDIO } from "../server/limits.ts";
 import { TILES } from "../tiles.ts";
+import { idle } from "../server/idle.ts";
 import { Midnight } from "../server/midnight.ts";
+import type { Brain } from "../server/brain.ts";
+import { ownComment } from "../server/own-comment.ts";
+import type { Voice } from "../server/voice.ts";
 import { pulse, SPAN } from "../server/pulse.ts";
 import { type Client, Rooms } from "../server/rooms.ts";
 import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
 import { SmsChat } from "../server/sms.ts";
-import { type FromServer, type Progress, type Report as Said, SMS_PAUSE, type Song, type View } from "../shared.ts";
+import {
+  gameTurn,
+  type FromServer,
+  type Progress,
+  type Report as Said,
+  SMS_PAUSE,
+  type Song,
+  type View,
+} from "../shared.ts";
 
 const songs = Array.from({ length: 60 }, (_, i) => ({
   id: `Артист ${i} — Песня ${i}`,
@@ -61,18 +73,22 @@ async function until(what: () => unknown) {
 }
 const LINGER = 40;
 STUDIO.linger = LINGER;
-function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
+function studio(
+  dir = mkdtempSync(`${tmpdir()}/rooms-`),
+  quiz: unknown[] = [],
+  host: { write?: Brain["write"]; voice?: Pick<Voice, "ready" | "seconds" | "say"> } = {},
+) {
   const fake = new Fake(`${dir}/links`);
   const rooms = new Rooms(
     songs,
     (() => quiz) as never,
     `${dir}/rooms`,
     {
-      write: async () => null,
+      write: host.write ?? (async () => null),
       between: async () => null,
       answer: () => wait(LINGER * 6).then(() => ({ say: "Угу", remember: ["Кот Барсик"] })),
     } as never,
-    { ready: () => null, seconds: () => null, say: async () => null } as never,
+    (host.voice ?? { ready: () => null, seconds: () => null, say: async () => null }) as never,
     fake.links,
     new Trivia(`${dir}/show.db`),
     new Midnight(dir),
@@ -119,6 +135,155 @@ function studio(dir = mkdtempSync(`${tmpdir()}/rooms-`), quiz: unknown[] = []) {
   return { dir, rooms, fake, enter, evening };
 }
 
+test.concurrent("сбор вопросов: экран считает, удаление и перезапуск не обходят порог старта", async () => {
+  const first = studio();
+  const { room, tv, anna, boris } = await first.evening();
+  await anna.send({ do: { a: "collect" } });
+  await anna.send({ own: { text: "Кто пёк пирог?", answer: "Лена" } });
+  await boris.send({ own: { text: "Кто нарядил ёлку?", answer: "Саша" } });
+  await anna.send({ own: { text: "Кто нашёл подарок?", answer: "  " } });
+  await boris.send({ do: { a: "own" } });
+  expect(tv.view()).toMatchObject({ ownCount: 2, mode: "studio", game: null });
+  expect(tv.view().own).toBeUndefined();
+  expect(tv.all.join()).not.toContain("пирог");
+  await boris.send({ own: { text: "Кто нашёл подарок?", answer: "Костя" } });
+  expect(tv.view()).toMatchObject({ ownCount: 3, mode: "studio" });
+  await anna.send({ drop: anna.view().own![0]!.id });
+  expect(tv.view().ownCount).toBe(2);
+  first.rooms.finish();
+  const later = studio(first.dir);
+  const again = await later.evening(room);
+  await again.tv.send({ do: { a: "ok" } });
+  expect(again.tv.view()).toMatchObject({ ownCount: 2, mode: "studio", game: null });
+  await again.anna.send({ own: { text: "Кто готовил салат?", answer: "Лиза" } });
+  await again.tv.send({ do: { a: "ok" } });
+  expect(again.tv.view().game).toMatchObject({ name: "own", phase: "rules", total: 3 });
+  later.rooms.finish();
+});
+
+test.concurrent("сбор с двух пультов: счёт сразу, реплики по очереди, даже после третьего вопроса", async () => {
+  const ready = new Set<string>();
+  const tasks: string[] = [];
+  let release!: () => void;
+  const held = new Promise<void>((ok) => (release = ok));
+  const { evening, rooms } = studio(undefined, [], {
+    write: async (task, facts) => {
+      tasks.push(JSON.stringify({ task, facts }));
+      await held;
+      return "Я уже под столом!";
+    },
+    voice: {
+      ready: (x) => (ready.has(x) ? "voice" : null),
+      seconds: () => 0.1,
+      say: async (x) => {
+        ready.add(x);
+        return "voice";
+      },
+    },
+  });
+  const { tv, anna, boris } = await evening();
+  await anna.post({ whisper: "Тайный факт" });
+  for (const text of ["Кто ведёт вечер?", "Где ёлка?"]) await anna.post({ own: { text, answer: "За кадром" } });
+  await anna.send({ do: { a: "collect" } });
+  await anna.send({ own: { text: "Не принято", answer: " " } });
+  expect(tasks).toHaveLength(0);
+  await anna.post({ own: { text: "Кто готовил пирог?", answer: "Семён" } });
+  await boris.send({ own: { text: "Чья кошка?", answer: "Марусина" } });
+  expect(tv.view()).toMatchObject({ ownCount: 4, say: null });
+  expect(anna.view().own).toHaveLength(4);
+  release();
+  await wait(150);
+  const first = tv.view();
+  expect(first).toMatchObject({ voice: "voice", sayn: 1 });
+  expect(first.say).toContain("Я уже под столом!");
+  await wait(1500);
+  expect(tv.view()).toMatchObject({ voice: "voice", sayn: 2 });
+  expect(tv.view().say).not.toBe(first.say);
+  expect(tasks).toHaveLength(2);
+  for (const data of [tasks.join(), tv.all.join()]) expect(data).not.toMatch(/Тайный факт|пирог|Семён|кошка|Марусина/);
+  rooms.finish();
+});
+
+test.concurrent("голос недоступен: готовая запись или субтитры, без повторных вызовов", async () => {
+  const text = "Кто пёк пирог?";
+  const { fallback } = await ownComment(text, 1, () => null);
+  let calls = 0;
+  const { evening, rooms } = studio(undefined, [], {
+    write: async () => "Я уже под столом!",
+    voice: {
+      ready: (line) => (line === fallback ? "saved" : null),
+      seconds: () => null,
+      say: async () => {
+        calls++;
+        throw new Error("Нет связи");
+      },
+    },
+  });
+  const { tv, anna } = await evening();
+  await anna.send({ do: { a: "collect" } });
+  await anna.send({ own: { text, answer: "Лена" } });
+  expect(tv.view()).toMatchObject({ say: fallback, voice: "saved" });
+  await anna.post({ own: { text: "Где подарок?", answer: "У ёлки" } });
+  await anna.send({ drop: anna.view().own![0]!.id });
+  expect(tv.view()).toMatchObject({ ownCount: 1, voice: null, sayn: 2 });
+  expect(tv.view().say).toBeTruthy();
+  expect(tv.view().say).not.toContain("Я уже под столом!");
+  expect(calls).toBe(1);
+  rooms.finish();
+});
+
+test.concurrent("модель не отвечает: гость не ждёт, а Аркадий успевает сказать заготовку", async () => {
+  const { evening, rooms } = studio(undefined, [], { write: () => new Promise(() => {}) });
+  const { tv, anna } = await evening();
+  const text = "Зачем коту коробка?";
+  const { fallback } = await ownComment(text, 1, () => null);
+  await anna.send({ do: { a: "collect" } });
+  await anna.send({ own: { text, answer: "Поспать" } });
+  expect(tv.view()).toMatchObject({ ownCount: 1, say: null });
+  await wait(2000);
+  expect(tv.view()).toMatchObject({ say: fallback, voice: null });
+  rooms.finish();
+});
+
+test.concurrent("задержанный голос не оживает после удаления, смены сбора или начала правил", async () => {
+  const release: (() => void)[] = [];
+  const { evening, rooms } = studio(undefined, [], {
+    voice: {
+      ready: () => null,
+      seconds: () => null,
+      say: (text) =>
+        text.includes("Аркадий Мандаринов")
+          ? Promise.resolve(null)
+          : new Promise((ok) => release.push(() => ok("voice"))),
+    },
+  });
+  const { tv, anna } = await evening();
+  const collect = { do: { a: "collect" } };
+  await anna.send(collect);
+  await anna.send({ own: { text: "Кто принёс салат?", answer: "Вася" } });
+  await anna.send({ drop: anna.view().own![0]!.id });
+  release.shift()!();
+  await wait();
+  expect(tv.view()).toMatchObject({ say: null, ownCount: 0 });
+  await anna.send({ own: { text: "Кто любил петь?", answer: "Саша" } });
+  await anna.send({ do: { a: "back" } });
+  await anna.send(collect);
+  release.shift()!();
+  await wait();
+  expect(tv.view().say).toBeNull();
+  await anna.send({ own: { text: "Кто открыл окно?", answer: "Соня" } });
+  await anna.send({ own: { text: "Где конфеты?", answer: "На столе" } });
+  await anna.send({ do: { a: "own" } });
+  expect(tv.view().game?.phase).toBe("rules");
+  expect(tv.view().say).toContain("Аркадий Мандаринов");
+  const before = tv.view().sayn;
+  for (const done of release) done();
+  await wait(150);
+  expect(tv.view().sayn).toBe(before);
+  expect(tv.view().say).toContain("Аркадий Мандаринов");
+  rooms.finish();
+});
+
 test.concurrent("старое меню: цифры пульта, стрелки и ОК открывают ту плитку, которую видно", async () => {
   const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
   const old = await enter("same", "before", true, { legacyMenu: true });
@@ -137,6 +302,60 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   expect(tv.view().game?.name).toBe("frame");
   await remote.send({ do: { a: "tile", x: 0 } });
   expect(tv.view().game?.name).toBe("battle");
+  rooms.finish();
+});
+
+test.concurrent("после очка ждём, пока Аркадий договорит на всех оставшихся экранах", async () => {
+  const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
+  const { enter, rooms, evening } = studio(undefined, quiz, {
+    voice: { ready: () => "voice", seconds: () => 0.1, say: async () => null },
+  });
+  const { room, tv, anna } = await evening();
+  const second = await enter(room, "second", true);
+  const third = await enter(room, "third", true);
+  await tv.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "tile", x: "battle" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "score", x: 0 } });
+  const { sayn: reaction } = tv.view();
+  const turn = gameTurn("open", anna.view());
+  await tv.post({ reaction, speaking: true });
+  await second.post({ reaction, speaking: true });
+  await third.post({ reaction, speaking: true });
+  await anna.post({ reaction, speaking: true }); // пульт не воспроизводит реплику
+  await wait(2800); // расчётное время уже вышло
+  await tv.post({ reaction, speaking: false });
+  await third.leave();
+  await second.send({ reaction: reaction - 1, speaking: false });
+  expect(tv.view().game?.phase).toBe("react");
+  await second.send({ reaction, speaking: false });
+  expect(tv.view().game).toMatchObject({ phase: "ask", step: 1 });
+  await anna.send({ do: { a: "open", turn } });
+  expect(tv.view().game?.phase).toBe("ask");
+  rooms.finish();
+});
+
+test.concurrent("два пульта и телевизор: одно очко и один переход, даже если нажатия пришли вразнобой", async () => {
+  const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
+  const { rooms, evening } = studio(undefined, quiz);
+  const { tv, anna, boris } = await evening();
+  await tv.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "tile", x: "battle" } });
+  await anna.send({ do: { a: "open" } });
+  await anna.send({ do: { a: "open" } });
+  const score = { do: { a: "score", x: 0, turn: gameTurn("score", anna.view()) } };
+  const ok = { do: { a: "ok", turn: gameTurn("ok", tv.view()) } };
+  await anna.post(score);
+  await tv.send(ok);
+  expect(tv.view().game).toMatchObject({ phase: "react", score: [1, 0] });
+  const next = { do: { a: "open", turn: gameTurn("open", boris.view()) } };
+  await boris.post(next);
+  await anna.send(next);
+  expect(anna.view().game).toMatchObject({ phase: "ask", step: 1 });
+  await anna.send({ do: { a: "open" } });
+  await boris.send(score); // та же кнопка, но уже другой вопрос
+  expect(boris.view().game).toMatchObject({ phase: "answer", score: [1, 0] });
   rooms.finish();
 });
 
@@ -1077,6 +1296,139 @@ test.concurrent("в загадке с отрывком и в уроке песн
   expect([anna.view().game!.media, lag(), await stands()]).toEqual([media, "идёт", "идёт"]);
   await anna.send({ do: { a: "go", x: "tv" } });
   expect(await stands()).toBe("идёт");
+});
+
+/** Простой и просмотр страницы с этой меткой: у каждой проверки своя, соседние идут одновременно */
+function halts(mark: string) {
+  pulse.page(mark, `${mark.slice(0, 7)} 2026-12-28`);
+  const sum = (what: string) => pulse.read(SPAN.day, 0, `halt:${what}:${mark}`).reduce((all, { sum }) => all + sum, 0);
+  return { stood: () => sum("sec"), watched: () => sum("min"), stops: () => sum("stop") + sum("first") };
+}
+const LIE = { all: 600, wait: 600, kept: false };
+
+test.concurrent("простой: экран не насчитает больше, чем его смотрели, и о чужой песне не расскажет", async () => {
+  const { rooms, enter } = studio();
+  const mark = "0a0a0a0a0a0a";
+  const { stood, watched } = halts(mark);
+  const born: number[] = [];
+  const all: Awaited<ReturnType<typeof enter>>[] = [];
+  /** Сколько секунд все вечера вместе на связи */
+  const real = () => born.reduce((all, at) => all + (Date.now() - at) / 1000, 0);
+  for (let i = 0; i < 3; i++) {
+    born.push(Date.now());
+    const tv = await enter(crypto.randomUUID(), "", true, { mark });
+    all.push(tv);
+    const was = stood();
+    // Вечер ещё не включили: смотреть нечего
+    await tv.send({ tv: { n: tv.view().n, pos: 1, dur: 200, gap: LIE } });
+    expect(stood()).toBe(was);
+    await tv.send({ do: { a: "ok" } });
+    const { n } = tv.view();
+    for (const x of [n, n, n, n + 1, n + 40, n - 7, -1, 0.5])
+      await tv.send({ tv: { n: x, pos: 1, dur: 200, gap: LIE } });
+  }
+  expect(idle(pulse, Date.now()).level).toBe(null); // троих лжецов мало, чтобы разбудить хозяина
+  // Один вечер закрыли раньше, чем прошла минута: его время тоже в счёте
+  await all[0]!.leave();
+  await wait(LINGER * 4);
+  await rooms.minute();
+  expect(stood()).toBeGreaterThan(0);
+  expect(stood()).toBeLessThanOrEqual(watched() * 60 + 0.001);
+  expect(watched() * 60).toBeLessThan(real());
+});
+
+test.concurrent("простой: песня с чужим номером не в счёт", async () => {
+  const { enter } = studio();
+  const mark = "0b0b0b0b0b0b";
+  const { stood } = halts(mark);
+  const tv = await enter(crypto.randomUUID(), "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await wait(300);
+  const { n } = tv.view();
+  for (const x of [n + 1, n + 40, n - 7, -1, 0, 0.5]) await tv.send({ tv: { n: x, pos: 1, dur: 200, gap: LIE } });
+  expect(stood()).toBe(0);
+});
+
+test.concurrent("простой: сервер перезапустили, пока ждали клип, и дважды это время не сложено", async () => {
+  const first = studio();
+  const mark = "0c0c0c0c0c0c";
+  const { stood } = halts(mark);
+  const room = crypto.randomUUID();
+  const tv = await first.enter(room, "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await tv.send({ do: { a: "next" } });
+  await wait(200);
+  const born = Date.now();
+  // Та же страница вернулась к новому серверу и рассказывает обо всём ожидании, а прежний его уже сложил
+  const back = await studio(first.dir).enter(room, "", true, { mark });
+  await wait();
+  expect(back.view()).toMatchObject({ on: true, mode: "clip" });
+  const was = stood();
+  await back.send({ tv: { n: back.view().n, pos: 0.1, dur: 200, gap: { all: 13, wait: 13, kept: false } } });
+  expect(stood() - was).toBeLessThan((Date.now() - born) / 1000);
+});
+
+test.concurrent("простой: страницу сменили посреди минуты, и у каждой версии свои секунды и свои минуты", async () => {
+  const { rooms, enter } = studio();
+  const [old, fresh] = ["0e0e0e0e0e0e", "0f0f0f0f0f0f"];
+  const [was, now] = [halts(old), halts(fresh)];
+  const [room, screen] = [crypto.randomUUID(), "screen-of-the-hall"];
+  const first = await enter(room, "", true, { mark: old, screen });
+  await first.send({ do: { a: "ok" } });
+  await wait(600);
+  const { n } = first.view();
+  await first.send({ tv: { n, pos: 20, dur: 200, stuck: true } });
+  await first.send({ tv: { n, pos: 20.2, dur: 200 } });
+  // Новая страница подключилась, прежняя ушла
+  const second = await enter(room, "", true, { mark: fresh, screen });
+  await first.leave();
+  const swapped = Date.now();
+  await wait(200);
+  await second.send({ tv: { n, pos: 21, dur: 200 } });
+  await rooms.minute();
+  const after = (Date.now() - swapped) / 1000;
+  expect(was.watched() * 60).toBeGreaterThan(0.6);
+  expect(was.stood()).toBeGreaterThan(0);
+  expect(was.stood()).toBeLessThanOrEqual(was.watched() * 60 + 0.001);
+  expect(now.watched() * 60).toBeGreaterThan(0.2);
+  expect(now.watched() * 60).toBeLessThan(after + 0.05);
+  expect(now.stood()).toBe(0);
+});
+
+test.concurrent("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {
+  const media = { clip: "c", at: 5, gain: 1, mute: false };
+  const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
+  const { rooms, enter } = studio(undefined, quiz);
+  const mark = "0d0d0d0d0d0d";
+  const { stood, watched, stops } = halts(mark);
+  const tv = await enter(crypto.randomUUID(), "", true, { mark });
+  await tv.send({ do: { a: "ok" } });
+  await tv.send({ do: { a: "go", x: "menu" } });
+  await rooms.minute();
+  const [seen, was] = [watched(), stood()];
+  const stop = async (pos: number) => {
+    await tv.send({ tv: { n: tv.view().n, pos, dur: 200, stuck: true } });
+    await tv.send({ tv: { n: tv.view().n, pos: pos + 0.2, dur: 200 } });
+  };
+  await stop(20);
+  expect(tv.view().mode).toBe("menu");
+  await tv.send({ do: { a: "tile", x: "battle" } });
+  expect(tv.view().mode).toBe("game");
+  await tv.send({ do: { a: "next" } });
+  await stop(30);
+  await rooms.minute();
+  expect([watched() - seen, stood() - was, stops()]).toEqual([0, 0, 0]);
+  // Вернулись к клипу: считаем снова, и не с меню, а с возвращения
+  const born = Date.now();
+  await tv.send({ do: { a: "go", x: "clip" } });
+  await wait(200);
+  await stop(40);
+  await rooms.minute();
+  const real = (Date.now() - born) / 1000;
+  for (const s of [stood() - was, (watched() - seen) * 60]) {
+    expect(s).toBeGreaterThan(0);
+    expect(s).toBeLessThanOrEqual(real);
+  }
 });
 
 test.concurrent("откуда смотрят: зритель и минуты на ведущий экран, остановка на свой, проба и робот никуда", async () => {

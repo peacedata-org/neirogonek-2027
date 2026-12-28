@@ -183,7 +183,8 @@ async function fake(start: Partial<Net>, how: Parameters<typeof screen>[2] = {},
   return {
     ...x,
     sent,
-    born: Date.now(),
+    // Состояние отправили при подключении. Пока ждали QR, экран уже мог сообщить об остановке.
+    born: since,
     /** Что экран говорил о клипе с этого момента */
     told: (since = 0) => sent.filter((m) => m.tv && m.at >= since).map((m) => m.tv!),
     async show(p: Partial<View>) {

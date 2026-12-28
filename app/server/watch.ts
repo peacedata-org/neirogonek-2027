@@ -4,6 +4,7 @@ import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import type { Place } from "./geo.ts";
 import { Homes } from "./health.ts";
+import { watched } from "./idle.ts";
 import { pulse } from "./pulse.ts";
 import type { Show } from "./show.ts";
 import { tags } from "./tags.ts";
@@ -117,6 +118,10 @@ export class Watch {
   }
   minute(place?: Place | null) {
     if (!this.off) pulse.listened(this.room, place);
+  }
+  /** Ещё столько минут на экране смотрели клип */
+  viewed(minutes: number, mark?: string) {
+    if (!this.off && minutes > 0) watched({ mark }, minutes);
   }
 }
 

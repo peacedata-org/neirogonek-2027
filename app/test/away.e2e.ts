@@ -70,13 +70,11 @@ const guard = (page: Page) =>
     }, 100);
   });
 const alarms = (page: Page) => page.evaluate(() => (window as unknown as { alarms: number }).alarms);
-const status = (page: Page) => page.locator("#now small").innerText();
 
 async function closed(base: string) {
   const { tv, phone, room } = await evening(base);
-  await phone.waitForFunction(() => document.querySelector("#now small")!.textContent === "Сейчас играет", null, {
-    timeout: 25_000,
-  });
+  await phone.locator('#screen [data-go="clip"][aria-pressed="true"]').waitFor({ timeout: 25_000 });
+  const song = await phone.locator("#now b").innerText();
   const shelf = tv.context();
   await tv.close();
   await phone.waitForTimeout(6000);
@@ -85,7 +83,10 @@ async function closed(base: string) {
   await second.locator("#away").waitFor();
   check("пульт открыли при закрытом телевизоре: говорим сразу", true);
   await phone.locator("#away").waitFor({ timeout: 14_000 });
-  check(`вместо «Сейчас играет»: ${await status(phone)}`, (await status(phone)) === "Телевизор не подключён");
+  check(
+    "отдельное предупреждение об экране",
+    (await phone.locator("#away b").innerText()) === "Телевизор не подключён",
+  );
   const text = await phone.locator("#away").innerText();
   check("подсказка: адрес, код и пароль", text.includes("/tv") && /\d{3} \d{3} и пароль \d{4}/.test(text));
   const at = () => phone.locator("#bar").inputValue();
@@ -95,13 +96,13 @@ async function closed(base: string) {
   await phone.screenshot({ path: `${shots}/away.png` });
   await phone.locator("#screen [data-go=tv]").click();
   await phone.locator("#away").waitFor({ state: "hidden" });
-  check("«На ТВ»: смотрят обычный канал, не тревожим", (await status(phone)) === "Эфир ждёт");
+  check("«На ТВ»: песня ждёт", await phone.locator("#now.waits").isVisible());
   await phone.locator("#screen [data-go=clip]").click();
   await phone.locator("#away").waitFor();
   await open(`${base}/tv`, 0, 0, shelf);
   await phone.locator("#away").waitFor({ state: "hidden" });
   await second.locator("#away").waitFor({ state: "hidden" });
-  check(`эфир вернулся в тот же вечер: ${await status(phone)}`, (await status(phone)) !== "Телевизор не подключён");
+  check("эфир вернулся в тот же вечер", !!song && (await phone.locator("#now b").innerText()) === song);
 }
 async function blinks() {
   const { base, restart, stop } = await studio(PORT + 1);

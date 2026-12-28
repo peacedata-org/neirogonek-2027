@@ -189,6 +189,7 @@ try {
   for (const [q, a] of [
     ["Кто печёт пирог?", "Оля"],
     ["Кто спит в эфире?", "Соня"],
+    ["Кто ведёт эфир?", "Аркадий"],
   ] as const) {
     await r.locator("#own input").first().fill(q);
     await r.locator("#own input").last().fill(a);

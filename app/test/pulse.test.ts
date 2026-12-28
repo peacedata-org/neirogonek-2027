@@ -5,6 +5,7 @@ import { hear, visit } from "../server/beat.ts";
 import { browserOf, kindOf } from "../server/device.ts";
 import { HOSTS, use } from "../server/geo.ts";
 import { Homes, signs, type Vitals } from "../server/health.ts";
+import { CALMLY } from "../server/idle.ts";
 import { clean, FAR, Journal, journal } from "../server/journal.ts";
 import { DAY, dayOf, HOUR, type Mark, MINUTE, Pulse, pulse, type Row, shortRoom, SPAN } from "../server/pulse.ts";
 import { Show } from "../server/show.ts";
@@ -248,7 +249,7 @@ describe("клип ждёт сеть", () => {
   /** Комната, где идёт песня n. got: сколько остановок посчитано у каждого места с прошлого раза */
   function room(name: string) {
     now = NOON;
-    const s = new Stalls(() => now);
+    const s = new Stalls("", () => now);
     const [a, b] = [`${name} А`, `${name} Б`];
     const got = () => [a, b].map((x) => sum(pulse, `geo:stall:${x}|Сеть`));
     return { s, a: () => ({ place: place(a, "Сеть") }), b: () => ({ place: place(b, "Сеть") }), got };
@@ -636,6 +637,21 @@ describe("вести со страниц", () => {
         ["info", "Новая версия", "Осталась прежняя страница: Fresh page: does not play"],
       ]);
     });
+    it("ошибка в чужом файле, то есть в расширении зрителя: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
+      const fail = "TypeError: Cannot read properties of undefined (reading 'x')";
+      const at = (spot: string, page = "screen") =>
+        news(() => hear({ fail, page, at: spot }, PC, `чужой ${++ip}`, songs)).map((x) => [x.level, x.source]);
+      for (const spot of ["200.js:1:761", "content-script.js:1:5", "inject.bundle.js:7"])
+        for (const page of ["hello", "screen"]) expect(at(spot, page)).toEqual([["info", "Браузер зрителя"]]);
+      for (const spot of [
+        "index-CYfjitCd.js:1:761",
+        "moment-frame-DCE85soQ.js:1:7",
+        "p-4LSDjNbM.js:2:1",
+        "tv:12:3",
+        "",
+      ])
+        expect(at(spot)).toEqual([["warn", "Экран"]]);
+    });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
       for (const [at, want] of [
         ["192.0.2.1:123", "Chrome 138, телевизор"],
@@ -757,6 +773,7 @@ const FINE: Vitals = {
   torn: 0,
   broken: 0,
   failed: 0,
+  idle: CALMLY,
   voice: 0,
   brain: 0,
   models: [],

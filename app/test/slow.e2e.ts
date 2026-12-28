@@ -564,7 +564,6 @@ async function still() {
   const look = async ({ p }: Pult) => ({
     song: await p.locator("#song").innerText(),
     eta: await p.locator("#eta").innerText(),
-    now: await p.locator("#now small").first().textContent(),
     t: await seconds(p),
     sled: await p.locator("#sled").getAttribute("style"),
   });
@@ -583,7 +582,6 @@ async function still() {
   await nap(700);
   const was = await look(one);
   check("экран ждёт интернет: так и сказано", was.song.endsWith("Телевизор ждёт интернет") && was.eta === "Стоим", was);
-  check("и на «Пульте»", was.now === "Телевизор ждёт интернет", was);
   check("время там же, где экран", was.t === pos, [was.t, pos]);
   await nap(3000);
   const now = await look(one);
@@ -611,7 +609,7 @@ async function still() {
   await solo.p.locator("#hush").tap();
   await nap(700);
   const m = await look(solo);
-  check("/m: «Ждём интернет»", m.now === "Ждём интернет", m);
+  check("/m: «Ждём интернет»", m.song === "Ждём интернет", m);
 }
 
 /** Подписи длиннее обычных, а страница от них не сдвигается */

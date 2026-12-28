@@ -1,0 +1,175 @@
+/* Только «Хром»: доска на ТВ и её короткая версия на мониторе телефона. */
+#story[data-series="sitcom"]::before {
+  border-color: var(--ink);
+}
+#story[data-series] header span {
+  box-shadow: 0.3rem 0.3rem var(--ink);
+}
+[data-series="sitcom"] .show-name b {
+  color: var(--ink);
+  text-shadow: 0.14rem 0.4rem var(--pink);
+}
+[data-series="sitcom"] .show-name i {
+  color: var(--ink);
+}
+[data-series="sitcom"] .show-name [fill="#ef4445"] {
+  fill: var(--pink);
+}
+
+/* Пропуск, очки и кардиограмма — один комплект. Цвет самого мандарина остаётся. */
+[data-series="staff"] [stroke="#55ffda"],
+[data-series="staff"] [stroke="#51eee0"] {
+  stroke: var(--lime);
+}
+[data-series="staff"] [fill="#51eee0"] {
+  fill: var(--aqua);
+}
+[data-series="staff"] [fill="#008878"],
+[data-series="staff"] [fill="#00988d"],
+[data-series="staff"] [fill="#00a393"] {
+  fill: var(--pink);
+}
+[data-series="staff"] [fill="#e2ff39"] {
+  fill: var(--lime);
+}
+#story[data-series="staff"] .note {
+  box-shadow: 0.28rem 0.3rem var(--pink);
+}
+[data-shot="R4"] #story[data-series] .note {
+  background: var(--lime);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+[data-shot="R8"] #story[data-series] p {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Премия: финишная шашка, серебристый кузов и неон под порогами. */
+#story[data-series="customs"]::before {
+  background: var(--ink);
+}
+#story[data-series="customs"]::after {
+  background-color: var(--aqua);
+}
+#story[data-series="customs"].big h1 {
+  text-shadow: 0.3rem 0.36rem var(--pink);
+}
+#tv #wall[data-series="customs"] > b,
+[data-series="customs"] .show-name i {
+  color: var(--lime);
+  text-shadow: 0.13rem 0.15rem var(--ink);
+}
+[data-series="customs"] .show-name b {
+  color: var(--paper);
+  text-shadow:
+    0.19rem 0.2rem var(--aqua),
+    0.33rem 0.4rem var(--ink);
+}
+[data-series="customs"] .show-name [fill="#ff4b22"] {
+  fill: var(--violet);
+}
+[data-series="customs"] .show-name [fill="#ffcc06"],
+[data-shot="R9"] .show-art [fill="#ffde32"] {
+  fill: var(--lime);
+}
+[data-shot="R9"] .show-art [fill="#ac47ff"],
+[data-shot="R9"] .show-art [fill="#cb6cff"] {
+  fill: var(--aqua);
+}
+[data-shot="R9"] .show-art [fill="#7322de"] {
+  fill: var(--spot);
+}
+[data-shot="R9"] .show-art [fill="#cd6bff"],
+[data-shot="R9"] .show-art [fill="#df85ff"],
+[data-shot="R9"] .show-art [fill="#e89bff"] {
+  fill: var(--paper);
+}
+[data-shot="R9"] .show-art [fill="#6437dd"],
+[data-shot="R9"] .show-art [fill="#ff4380"] {
+  fill: var(--pink);
+}
+[data-shot="R9"] .show-art [stroke="#52f2ff"] {
+  stroke: var(--pink);
+}
+
+/* «Сама себе репортёр» и «Сам себе пульт»: общий камкордер, красный REC. */
+.tape-title b {
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: 0.17em 0.18em var(--aqua);
+}
+.tape-title i {
+  color: var(--ink);
+  background: var(--lime);
+  box-shadow: 0.14em 0.14em var(--pink);
+}
+.tape-title [fill="#a589fc"],
+.tape-title [fill="#7f54fe"] {
+  fill: var(--aqua);
+}
+.tape-title [fill="#4e2eb8"] {
+  fill: var(--violet);
+}
+.tape-title [fill="#42ddff"] {
+  fill: var(--pink);
+}
+[data-shot^="R"] #set {
+  border-color: var(--aqua);
+}
+[data-shot^="R"]:not([data-shot="R6"]) #set {
+  background-color: var(--ink);
+}
+[data-shot="R6"] #story.toon {
+  color: var(--paper);
+  background-image: repeating-linear-gradient(90deg, transparent 0 0.4rem, var(--violet) 0.4rem 0.8rem);
+}
+[data-shot="R6"] #story.toon header span {
+  color: var(--ink);
+  background: var(--silver);
+}
+
+/* Куранты и тестовая запись. Стрелка секунд остаётся розовой. */
+#eve .dial svg > path:not(:last-of-type) {
+  stroke: var(--paper);
+}
+html[data-shot^="Z"] #eve-notice,
+html[data-shot^="Z"] #eve-credit {
+  background: var(--silver);
+}
+[data-shot="Z7"] #clip > div {
+  background: var(--stage);
+  font-family: var(--type);
+}
+[data-shot="Z7"] #clip > div span:nth-child(2) {
+  color: var(--lime);
+  font-family: var(--display);
+  text-shadow: 0.35rem 0.4rem var(--pink);
+}
+
+/* Особый момент: тихая версия той же палитры, без ярких плашек. */
+html[data-shot^="Z"] #moment-tv {
+  background: linear-gradient(165deg, var(--ink) 20%, var(--stage) 65%, var(--violet));
+}
+#moment-tv .glow {
+  background: radial-gradient(ellipse 62% 58% at 50% 52%, rgba(242, 55, 240, 0.18), transparent);
+}
+html[data-shot^="Z"] #moment-tv .say span,
+html[data-shot^="Z"] #moment-tv .say i {
+  color: var(--lime);
+}
+#moment-tv .sky g,
+#moment-tv .burst g {
+  fill: currentColor;
+}
+#moment-tv .burst path {
+  stroke: currentColor;
+}
+#moment-tv .burst:nth-child(2),
+#moment-tv .burst:nth-child(4) {
+  color: var(--pink);
+}
+#moment-tv .burst:first-child,
+#moment-tv .burst:last-child {
+  color: var(--lime);
+}

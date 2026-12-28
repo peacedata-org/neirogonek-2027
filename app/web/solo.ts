@@ -12,6 +12,8 @@ type Tv = {
   video: HTMLVideoElement;
   voice: HTMLAudioElement;
   state: () => View | null;
+  /** Заставка или «Особый момент» сами останавливают клип. */
+  songHeld: () => boolean;
   run: () => void;
   unblock: () => boolean;
   freeze: (on: boolean) => void;
@@ -171,7 +173,7 @@ export function mount(all: Tv) {
     const s = state();
     // В полночь песня молчит по делу, а запись обращения тоже видео: она стоять не должна
     const eve = tv.dataset.eve;
-    const due = s?.on && (eve ? eve === "film" : !s.paused && plain(s));
+    const due = s?.on && (eve ? eve === "film" : !s.paused && plain(s) && !all.songHeld());
     const now = player();
     still = look(now, !!due && now.paused && !now.ended).still;
   }, 500);

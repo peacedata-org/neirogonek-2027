@@ -1,4 +1,5 @@
 import { defineConfig } from "vite-plus";
+import { airCss } from "./air.ts";
 import { stamp } from "./mark.ts";
 import { renderHelp } from "./web/help/render.ts";
 
@@ -9,6 +10,7 @@ export default defineConfig({
   publicDir: false,
   // Текст справки попадает в страницу при сборке: поисковикам и старым браузерам скрипт не нужен
   plugins: [
+    { name: "air", enforce: "pre", transform: airCss },
     {
       name: "help",
       transformIndexHtml: { order: "pre", handler: (html) => renderHelp(html) },

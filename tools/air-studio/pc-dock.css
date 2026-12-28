@@ -1,0 +1,113 @@
+/* Только макет /pc. Пульт сдвигается внутри контура монитора, а не поверх редактора. */
+#pc-base,
+#pc-dock {
+  position: absolute;
+  pointer-events: none;
+  background: #07080b;
+  box-shadow:
+    0 10px 24px #0005,
+    0 0 0 1px #404248;
+}
+#pc-base:not([hidden]) + #page {
+  transform-origin: 0 0;
+  box-shadow: none;
+}
+#pc-dock {
+  z-index: 3;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: transparent;
+  box-shadow: none;
+  --gold: #ffd05b;
+}
+#pc-dock button {
+  pointer-events: auto;
+  min-height: 42px;
+  padding: 0 11px 0 15px;
+  border-radius: 22px;
+  font-size: 16px;
+  font-weight: 680;
+  gap: 9px;
+  color: #281905;
+  background: var(--gold);
+}
+#pc-dock button:hover {
+  background: #ffde83;
+}
+#pc-dock button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#pc-dock kbd {
+  background: #ffebac;
+  color: inherit;
+  font:
+    700 14px/23px Golos,
+    system-ui,
+    sans-serif;
+  text-align: center;
+  border-radius: 7px;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: none;
+}
+#pc-show {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+#pc-dock svg {
+  width: 22px;
+  height: 22px;
+}
+#pc-panel {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 390px;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: #17181c;
+  cursor: default;
+}
+#pc-dock.open #pc-panel {
+  pointer-events: auto;
+  transform: none;
+}
+#pc-panel > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 12px 19px;
+  border-bottom: 1px solid #33363c;
+  background: #17181c;
+}
+#pc-panel strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #fff5dd;
+  font-weight: 670;
+  font-size: 19px;
+}
+#pc-panel strong svg {
+  color: var(--gold);
+}
+#pc-remote {
+  flex: 1;
+  min-height: 0;
+}
+#pc-remote iframe {
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pc-panel {
+    transition: none;
+  }
+}
