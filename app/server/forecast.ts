@@ -64,3 +64,7 @@ export const range = (have: number, rest: number): [number, number, number] => [
   about(have + rest / WIDE, have),
   about(have + rest * WIDE, have),
 ];
+export const add = (list: number[]) => list.reduce((a, b) => a + b, 0);
+/** Чем кончатся столбики: в идущем уже есть have, остальные ещё пустые. parts: сколько придёт в каждый, по часам */
+export const grown = (parts: number[][], have: number) =>
+  parts.map((x, i) => about((i ? 0 : have) + add(x), i ? 0 : have));

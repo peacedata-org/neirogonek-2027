@@ -525,8 +525,7 @@ main > footer a {
 #tour,
 #games,
 #geo,
-#guests,
-#studio {
+.period {
   display: grid;
   gap: 18px;
 }
@@ -555,37 +554,45 @@ main > footer a {
 .total .ahead {
   flex-basis: 100%;
 }
+.ahead {
+  color: var(--dim);
+}
 .ahead small {
   display: block;
 }
-#guests {
+#ways-sum {
+  display: grid;
+  gap: 12px;
+}
+/* Карточка со своим периодом: числа, график и кнопки под ним */
+.period {
   transition: opacity 0.15s;
 }
 /* Ответ обычно приходит раньше, чем это заметно */
-#guests.old {
+.period.old {
   opacity: 0.55;
   transition-delay: 0.3s;
 }
-#guests-range {
+.graph > .range {
   align-items: center;
   margin-top: 8px;
   margin-bottom: 0;
 }
-#guests-range label {
+.range label {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-#guests-last {
+.range input {
   width: 52px;
   padding: 0 4px;
   text-align: center;
   appearance: textfield;
 }
-#guests-last::-webkit-inner-spin-button {
+.range input::-webkit-inner-spin-button {
   display: none;
 }
-#guests-note {
+.note {
   color: var(--bad);
   font-size: 14px;
 }
@@ -637,35 +644,35 @@ main > footer a {
   font-weight: 400;
 }
 /* Зрители и те из них, кто вернулся, стоят на подложке. Она чуть шире таблицы, чтобы числа не сдвигались */
-#ways :is(.on, .back) > * {
+#ways-sum :is(.on, .back) > * {
   border: 0;
   background: var(--bg);
 }
-#ways tr:first-child > * {
+#ways-sum tr:first-child > * {
   border: 0;
 }
-#ways .on > * {
+#ways-sum .on > * {
   padding: 9px 0 2px;
   font-weight: 700;
 }
-#ways .on td {
+#ways-sum .on td {
   font-size: 1.15em;
 }
-#ways .back > * {
+#ways-sum .back > * {
   padding: 0 0 9px;
   color: var(--dim);
   font-size: 14px;
   font-weight: 400;
 }
-#ways .back th {
+#ways-sum .back th {
   padding-left: 10px;
 }
-#ways :is(.on, .back) > :is(:first-child, :last-child) {
+#ways-sum :is(.on, .back) > :is(:first-child, :last-child) {
   position: relative;
   z-index: 0;
 }
 /* Края рисует тень: ширину таблицы она не меняет */
-#ways :is(.on, .back) > :is(:first-child, :last-child)::after {
+#ways-sum :is(.on, .back) > :is(:first-child, :last-child)::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -675,39 +682,39 @@ main > footer a {
   width: 8px;
   box-shadow: -8px 0 var(--bg);
 }
-#ways :is(.on, .back) > :last-child::after {
+#ways-sum :is(.on, .back) > :last-child::after {
   left: auto;
   right: 0;
   box-shadow: 8px 0 var(--bg);
 }
-#ways .on > :first-child::after {
+#ways-sum .on > :first-child::after {
   border-top-left-radius: 8px;
 }
-#ways .on > :last-child::after {
+#ways-sum .on > :last-child::after {
   border-top-right-radius: 8px;
 }
-#ways .back > :first-child::after {
+#ways-sum .back > :first-child::after {
   border-bottom-left-radius: 8px;
 }
-#ways .back > :last-child::after {
+#ways-sum .back > :last-child::after {
   border-bottom-right-radius: 8px;
 }
 /* Пятизначные числа на телефоне: мельче и просторнее */
 @media (max-width: 420px) {
-  #ways .long td,
-  #ways .long .on td {
+  #ways-sum .long td,
+  #ways-sum .long .on td {
     font-size: 12px;
   }
-  #ways .long th:first-child {
+  #ways-sum .long th:first-child {
     width: 25%;
     font-size: 12px;
   }
 }
 /* Открыли, но не обязательно включили: это ещё не зрители */
-#ways tr:nth-last-child(2) > * {
+#ways-sum tr:nth-last-child(2) > * {
   border-bottom-color: var(--axis);
 }
-#ways tr:last-child > * {
+#ways-sum tr:last-child > * {
   color: var(--dim);
   font-weight: 400;
 }
@@ -769,6 +776,12 @@ details.card > summary h2 {
 }
 [open] > summary > .key {
   visibility: hidden;
+}
+/* Длинное: спрятанное, оно ломало бы заголовок со сроком на две строки */
+:is(#f-geo, #f-ways, #f-studio)[open] .key {
+  width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 details.card > summary + * {
   margin-top: 22px;
@@ -1329,21 +1342,22 @@ em {
   .from tr:first-child th {
     font-size: 12px;
   }
-  /* Место на свёрнутой длинное: спрятанное, оно ломало бы заголовок на две строки */
-  #f-geo[open] .key {
-    width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
   .stat b {
     font-size: 22px;
   }
   #scope {
     gap: 8px;
   }
-  /* Срок написан чуть выше, а место нужно числу */
-  details.card:not([open]) h2::after {
+  /* Срок написан чуть выше, а место нужно числу. Свой период больше нигде не написан */
+  #scope details.card:not([open]) h2:not(.own)::after {
     display: none;
+  }
+  #scope details.card:not([open]) h2.own::after {
+    display: block;
+    margin: 0;
+  }
+  .own + .key {
+    flex: none;
   }
   /* Длинные названия ломались бы на четыре строки: полоска уходит под них */
   .rows li {
@@ -1385,21 +1399,49 @@ em {
     top: 11px;
     right: 14px;
   }
-  /* Деления справа, в одной строке с числами графика */
-  #guests-chart {
+  /* У широкой карточки деления справа, в одной строке с числами графика */
+  .wide .graph {
     position: relative;
   }
-  #guests-steps {
+  .wide .graph > .steps:first-child {
     position: absolute;
     top: -13px;
     right: 0;
     z-index: 1;
   }
-  #guests-plot .readout {
+  .wide .graph .readout {
     padding-right: 200px;
   }
-  #guests-range {
+  .graph > .steps {
     margin-left: -10px;
+  }
+  /* В узкой карточке деления стоят над числами графика */
+  .card:not(.wide) .graph > .steps:first-child {
+    margin-bottom: 6px;
+  }
+  /* Соседняя карточка выше: график занимает место, которое иначе осталось бы пустым */
+  #f-studio[open],
+  #f-studio::details-content,
+  #studio .graph,
+  #studio-plot,
+  #studio .chart {
+    display: flex;
+    flex-direction: column;
+  }
+  #f-studio::details-content,
+  #studio .graph,
+  #studio-plot,
+  #studio .chart {
+    flex: 1;
+  }
+  #studio {
+    flex: 1;
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+  #studio .plot {
+    flex: 1 0 220px;
+    min-height: 0;
   }
   #online .plot {
     height: 380px;
@@ -1706,13 +1748,13 @@ em {
   .sheet tr:first-child th {
     font-size: 12px;
   }
-  #ways .on td {
+  #ways-sum .on td {
     font-size: 1em;
   }
-  #ways .back > * {
+  #ways-sum .back > * {
     font-size: 12px;
   }
-  #ways .back th {
+  #ways-sum .back th {
     padding-left: 6px;
   }
 }

@@ -5,7 +5,7 @@ import type { AdminData, AdminTrack, Song } from "../shared.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import type { Brain } from "./brain.ts";
 import { type crew, lies } from "./llm.ts";
-import { answer as guestCard, tape } from "./guests.ts";
+import * as guests from "./guests.ts";
 import { Homes, signs } from "./health.ts";
 import { journal } from "./journal.ts";
 import { Limit, places } from "./limits.ts";
@@ -18,6 +18,8 @@ import { DAY, MINUTE, pulse, SPAN } from "./pulse.ts";
 import type { Client, Rooms } from "./rooms.ts";
 import type { SmsChat } from "./sms.ts";
 import { spanOf } from "./span.ts";
+import * as studio from "./studio.ts";
+import * as viewers from "./viewers.ts";
 import type { Voice } from "./voice.ts";
 import { stalled } from "./watch.ts";
 import { tags } from "./tags.ts";
@@ -56,6 +58,8 @@ export function valid(key: string, cookie: string, now = Date.now()) {
 /** Открытая страница хозяина: что на ней выбрано и что она уже получила */
 export type Owner = { cookie: string; span: string; q: string; level: string; sent: Map<string, string>; log: string };
 const OWNERS = 20;
+/** Карточки со своим периодом: /admin/ИМЯ и вся лента, /admin/ИМЯ/tape */
+const CARDS = { guests, ways: viewers, studio };
 const TICK = 1000;
 
 type World = {
@@ -148,8 +152,9 @@ export class Admin {
       const list = online(pulse, step, since, Date.now());
       return list ? Response.json(list, { headers: HEAD }) : answer(400);
     }
-    if (path === "/admin/guests" || path === "/admin/guests/tape") {
-      const card = (path === "/admin/guests" ? guestCard : tape)(url.searchParams, pulse, Date.now());
+    const [, name, whole] = /^\/admin\/(guests|ways|studio)(\/tape)?$/.exec(path) ?? [];
+    if (name) {
+      const card = CARDS[name as keyof typeof CARDS][whole ? "tape" : "answer"](url.searchParams, pulse, Date.now());
       return card ? Response.json(card, { headers: HEAD }) : answer(400);
     }
     if (path === "/admin/journal") {

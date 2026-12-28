@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { dateOf, DAY, dayOf, HOUR, MINUTE, PLACE } from "../day.ts";
-import type { AdminData, GuestCard } from "../shared.ts";
+import type { AdminData, GuestCard, StudioCard, WayCard } from "../shared.ts";
 import { ASN, CITY } from "./mmdb.ts";
 import { PORT } from "./port.ts";
 
@@ -156,8 +156,11 @@ async function edges(page: Page, chart: string, title: string, names?: string[])
   for (const x of same ? list : [])
     for (const at of [x.left + 0.5, x.right - 0.5]) {
       await page.mouse.move(at, x.y);
-      const { time } = await readout(page, chart);
-      if (time.split(", ещё")[0]!.split(", прим")[0] !== x.time) bad.push(`${x.time}: ${time}`);
+      const read = async () => (await readout(page, chart)).time.split(", ещё")[0]!.split(", прим")[0]!;
+      // Под мышью как раз подъехала лента: библиотека ставит график на место только со следующим кадром
+      if ((await read()) !== x.time) await page.waitForTimeout(150);
+      const time = await read();
+      if (time !== x.time) bad.push(`${x.time}: ${time}`);
     }
   await page.mouse.move(0, 0);
   check(
@@ -271,8 +274,6 @@ function invent() {
     const at = minute - ago * MINUTE;
     const c = 0.1 + crowd(at) * (0.9 + 0.1 * Math.sin(ago / 3));
     for (const [k, n] of crew(c)) put.run(0, at, `now:${k}`, n * 6, 6, n);
-    put.run(0, at, "rooms", 90 * 6, 6, 90);
-    put.run(0, at, "evenings", 80 * 6, 6, 80);
   }
   const total: Record<string, Record<number, number>> = {};
   /** Минуты живут двое суток. Гости часа приходят четырьмя кучками, поэтому из минут выходит то же, что из часов */
@@ -294,6 +295,12 @@ function invent() {
   const gauges: Record<string, { sum: number; n: number; max: number }> = {};
   const gauge = (at: number, name: string, avg: number, max: number) => {
     put.run(1, at, name, avg * 360, 360, max);
+    // Места в минутах те же, что в часах: наибольшее из мелких равно крупному
+    if (["rooms", "evenings"].includes(name) && at > now - 2 * DAY)
+      for (let m = 0; m < 60; m++) {
+        const ago = (minute - at) / MINUTE - m;
+        if (!m || (ago > 1 && !(ago <= HOLE[0] && ago > HOLE[1]))) put.run(0, at + m * MINUTE, name, max * 6, 6, max);
+      }
     const day = (gauges[`${dayOf(at)} ${name}`] ??= { sum: 0, n: 0, max: 0 });
     Object.assign(day, { sum: day.sum + avg * 360, n: day.n + 360, max: Math.max(day.max, max) });
   };
@@ -458,7 +465,13 @@ async function flow() {
     "числа без входа не отдаёт",
     (await fetch(`${base}/admin/data`)).status === 401 &&
       (await fetch(`${base}/admin/music`)).status === 401 &&
-      (await fetch(`${base}/admin/guests?last=20`)).status === 401 &&
+      (
+        await Promise.all(
+          ["guests", "ways", "studio"]
+            .flatMap((x) => [`${x}?last=20`, `${x}/tape?step=${HOUR}`])
+            .map((x) => fetch(`${base}/admin/${x}`)),
+        )
+      ).every((r) => r.status === 401) &&
       (await fetch(`${base}/admin/journal`)).status === 401,
   );
   const knock = (headers: Record<string, string>) =>
@@ -513,7 +526,10 @@ async function flow() {
   await wait(500);
   let d = await numbers();
   check("три браузера это три гостя, хотя страницу обновили", d.people.guests === 3 && d.people.kinds.pc === 3);
-  check("вечер компьютера: открыли, пульт, включили", d.ways.pc.slice(0, 3).join() === "1,1,1" && !d.ways.tv[0]);
+  check(
+    "вечер компьютера: открыли, пульт, включили",
+    d.ways.kinds.pc.slice(0, 3).join() === "1,1,1" && !d.ways.kinds.tv[0],
+  );
   check("все впервые, пульт один", d.people.fresh === 3 && d.people.pults === 1 && d.people.known === 3);
   check(
     "проба на лендинге в вечера не попала, занято два места",
@@ -581,7 +597,7 @@ async function flow() {
   d = await numbers();
   check(
     "после выкладки числа на месте, вход тоже",
-    JSON.stringify(d.people) === came && d.ways.pc[2] === 2 && !d.signs.some((s) => s.what.includes("внезапно")),
+    JSON.stringify(d.people) === came && d.ways.kinds.pc[2] === 2 && !d.signs.some((s) => s.what.includes("внезапно")),
   );
   check("ссылки и их числа пережили выкладку", JSON.stringify(d.links) === JSON.stringify(kept));
   server.kill(9);
@@ -617,7 +633,7 @@ async function whence(Cookie: string, numbers: () => Promise<AdminData>) {
   const table = async () =>
     (await numbers()).geo.map((x) => [x.area, x.net, x.viewers, x.drops, x.stalls].join(" ")).sort();
   check("из домашней сети места не узнать", (await table()).length === 0);
-  const before = (await numbers()).ways.tv[2]!;
+  const before = (await numbers()).ways.kinds.tv[2]!;
   const first = await join("whence0000000001", MOSCOW);
   const second = await join("whence0000000001", PITER);
   const altai = await join("whence0000000002", ALTAI);
@@ -636,7 +652,7 @@ async function whence(Cookie: string, numbers: () => Promise<AdminData>) {
     `два экрана это один зритель, проба, программа и пульт не в счёт: ${list.join("; ")}`,
     list.join() === three.join(),
   );
-  check("зрителей столько же, сколько на всей странице", (await numbers()).ways.tv[2] === before + 3);
+  check("зрителей столько же, сколько на всей странице", (await numbers()).ways.kinds.tv[2] === before + 3);
   second.say({ stuck: true });
   await wait(50);
   second.say({ pos: 6 });
@@ -856,7 +872,7 @@ async function origins(page: Page, scheme: string) {
       .locator("tr td:nth-child(3)")
       .evaluateAll((x) => x.reduce((s, e) => s + Number(e.textContent!.replace(/\D/g, "")), 0)),
     page
-      .locator("#ways td:nth-child(2)")
+      .locator("#ways-sum td:nth-child(2)")
       .first()
       .evaluate((e) => Number(e.textContent!.replace(/\D/g, ""))),
   ]);
@@ -1023,10 +1039,7 @@ async function bare() {
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
-      check(
-        `${name} ${width}: с нулём не раскрываются ${nil}`,
-        nil === "Зрители,Студия,Песни,Игры и передачи,Туториал",
-      );
+      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Песни,Игры и передачи,Туториал");
       // На телефоне этой линии нет
       if (guests && width > 500) {
         const days = page.locator("#links .days").first();
@@ -1350,7 +1363,10 @@ async function days() {
     past.length >= 3 &&
       past
         .slice(1)
-        .every((x) => !["view", "people", "guests", "ways", "songs", "links", "machine", "tour"].some((k) => k in x)),
+        .every(
+          (x) =>
+            !["view", "people", "guests", "ways", "studio", "songs", "links", "machine", "tour"].some((k) => k in x),
+        ),
   );
   for (const bad of ["2026-99-99", "2099-01-01", "__proto__", 5, "y".repeat(500)])
     check(
@@ -1386,7 +1402,7 @@ async function days() {
     const width = page.viewportSize()!.width;
     const bad = await page.evaluate(() => ({
       over: document.documentElement.scrollWidth - innerWidth,
-      small: [...document.querySelectorAll("#filter button, #filter input, #guests button, #guests input")].filter(
+      small: [...document.querySelectorAll("#filter button, #filter input, .period button, .period input")].filter(
         (e) => e.checkVisibility() && e.getBoundingClientRect().height < 43,
       ).length,
       cut: [
@@ -1409,7 +1425,8 @@ async function days() {
     new Date(at).toLocaleString("ru", { timeZone: "Europe/Moscow", day: "numeric", month: "long" });
   const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
   const on = (page: Page, at: number) =>
-    page.waitForFunction((x) => !!document.querySelector("#since h2")?.textContent?.endsWith(x), long(at), {
+    // С пробелом: «27 декабря» тоже кончается на «7 декабря»
+    page.waitForFunction((x) => !!document.querySelector("#since h2")?.textContent?.endsWith(` ${x}`), long(at), {
       timeout: 4000,
     });
 
@@ -1466,7 +1483,7 @@ async function days() {
         };
       });
       seen.push(`${width}: ${x.page}, ${x.fit} из ${x.plots}`);
-      good &&= x.page <= width && x.plots === 7 && x.fit === 7;
+      good &&= x.page <= width && x.plots === 8 && x.fit === 8;
       if (width === 620) await edges(page, "#guests-plot", "после сужения");
     }
     check(`окно сузили и вернули, страница и графики с ним: ${seen.join("; ")}`, good);
@@ -1844,6 +1861,234 @@ async function days() {
     );
     return d;
   };
+  /** Протянуть график карточки на столько столбиков, когда их видно of. axis: взялись за шкалу. В ответе, спросила ли карточка
+   *  сервер ровно один раз и только когда отпустили */
+  const pull = async (
+    page: Page,
+    card: string,
+    asked: string[],
+    bars: number,
+    of: number,
+    axis = false,
+    rest = 500,
+  ) => {
+    const plot = page.locator(`#${card}-plot .plot`);
+    await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    const box = (await plot.boundingBox())!;
+    const [x, y] = [box.x + box.width * (bars > 0 ? 0.3 : 0.7), box.y + (axis ? box.height - 10 : box.height / 3)];
+    const n = asked.length;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + ((await field(plot)) * bars) / of, y, { steps: 40 });
+    await page.waitForTimeout(300);
+    const early = asked.length > n; // пока держат, не спрашиваем
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(rest);
+    return !early && asked.length === n + 1;
+  };
+  // «Зрители» и «Студия»: поведение то же, что у «Гостей», поэтому здесь только то, что у каждой своё
+  const NAMES = ["guests", "ways", "studio"] as const;
+  type Name = "ways" | "studio";
+  const head = (page: Page, name: string) => page.locator(`#${name}-head`).getAttribute("data-when");
+  /** Главное число карточки, и по таблице для чтения вслух */
+  const main = (page: Page, name: Name) =>
+    page.evaluate((name) => {
+      const n = (e: Element | null) => Number((e?.textContent ?? "").split("→")[0]!.replace(/\D/g, ""));
+      const rows = [...document.querySelectorAll(`#${name} .aloud tr:not(.ahead)`)]
+        .slice(1)
+        .map((tr) => n(tr.children[1]!));
+      return name === "ways"
+        ? [n(document.querySelector("#ways-sum .on td")), rows.reduce((a, b) => a + b, 0), rows.length]
+        : [n(document.querySelectorAll("#studio-sum .stat b")[1]!), Math.max(...rows), rows.length];
+    }, name) as Promise<[number, number, number]>;
+  const agree = async (page: Page, name: Name, what: string, query: string) => {
+    const d = (await (await fetch(`${base}/admin/${name}?${query}`, { headers: { Cookie: cookie } })).json()) as
+      | WayCard
+      | StudioCard;
+    const want = "kinds" in d ? d.kinds.tv[2]! + d.kinds.pc[2]! + d.kinds.phone[2]! : d.crowd;
+    const whole = d.view.past && d.view.from === dayOf(d.view.from) && d.view.to - d.view.from === DAY;
+    const good = await page
+      .waitForFunction(
+        ([name, from, till]) => {
+          const when = document.getElementById(`${name}-head`)!.dataset.when!;
+          return when.startsWith(from!) && when.endsWith(till!) && !document.querySelector(`#${name}.old`);
+        },
+        [
+          name,
+          whole ? `Сутки с ${stamp(d.view.from).split(",")[0]}` : stamp(d.view.from),
+          d.view.past ? "" : " – сейчас",
+        ],
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    const [top, sum, rows] = await main(page, name);
+    check(
+      `${name}, ${what}: ${await head(page, name)}, число ${top}, по столбикам ${sum}, их ${d.starts.length}`,
+      good && top === want && (rows < d.starts.length || sum === want), // вслух читаем не больше сорока восьми
+    );
+    return d;
+  };
+  const pair = async (width: number, scheme: "light" | "dark") => {
+    const junk = await Promise.all(
+      [
+        "ways?last=0",
+        "ways?last=20&step=900000",
+        "ways/tape?step=900000",
+        "studio?from=5&to=4",
+        "studio?",
+        "studio/tape",
+      ].map(async (x) => (await fetch(`${base}/admin/${x}`, { headers: { Cookie: cookie } })).status),
+    );
+    check(
+      `мусор у «Зрителей» и «Студии»: ${junk.join(" ")}`,
+      junk.every((x) => x === 400),
+    );
+    const page = await open(width, scheme, "", "Asia/Vladivostok");
+    const asked: Record<string, string[]> = { guests: [], ways: [], studio: [] };
+    page.on("request", (r) => {
+      const [, name, query] = /\/admin\/(guests|ways|studio)\?(.*)/.exec(r.url()) ?? [];
+      if (name) asked[name]!.push(query!);
+    });
+    const count = () => NAMES.map((x) => asked[x]!.length).join();
+    const button = (name: Name, text: string) =>
+      page.locator(`#${name}`).getByRole("button", { name: text, exact: true });
+    const fold = (name: Name, on: boolean) =>
+      page.locator(`#f-${name}`).evaluate((e: HTMLDetailsElement, on) => {
+        if (e.open !== on) e.querySelector("summary")!.click();
+      }, on);
+    for (const x of ["ways", "studio"] as const) await fold(x, true);
+    await page.waitForFunction(
+      () => document.querySelector("#ways .aloud tr") && document.querySelector("#studio .aloud tr"),
+    );
+    const usual = [await main(page, "ways"), await main(page, "studio")].join();
+    const ahead = (await page.locator("#ways-sum .ahead").innerText()).replace(/\s+/g, " ");
+    const hours = (await page.locator("#ways .aloud tr.ahead").allInnerTexts()).filter((x) => /прогноз.*≈.*≈/s.test(x));
+    check(
+      `зрители: ${ahead}, часов впереди ${hours.length}, 15 минут здесь нет`,
+      /сегодня к 6:00 ≈ \d/.test(ahead) &&
+        hours.length === 24 - (Math.floor((Date.now() - today) / HOUR) + 1) &&
+        !(await button("ways", "15м").count()),
+    );
+    check(`обычный вид ни у кого не спрашивает: ${count()}`, count() === "0,0,0");
+    await shot(page, `cards-today-${scheme}`);
+
+    // Последние часы, у каждой карточки свои
+    await page.locator("#ways-last").fill("20");
+    await page.keyboard.press("Enter");
+    await agree(page, "ways", "20 часов", "last=20");
+    check(
+      `остальные две карточки остались на сегодня: ${count()}`,
+      count() === "0,1,0" && !(await head(page, "studio")) && !(await head(page, "guests")),
+    );
+    await button("studio", "3д").click();
+    await agree(page, "studio", "3 дня", "last=72");
+    await button("studio", "4ч").click();
+    const four = (await agree(page, "studio", "3 дня по 4 часа", `last=72&step=${4 * HOUR}`)) as StudioCard;
+    check("прогноз мест по 4 часа есть", !!four.forecast?.bars.length);
+    await button("studio", "6ч").click();
+    const six = (await agree(page, "studio", "6 часов", "last=6")) as StudioCard;
+    check(
+      "6 часов по 15 минут, прогноза на них нет",
+      six.step === 15 * MINUTE && !(await page.locator("#studio .aloud tr.ahead").count()),
+    );
+    await button("ways", "4ч").click();
+    await agree(page, "ways", "20 часов по 4 часа", `last=20&step=${4 * HOUR}`);
+    await shot(page, `cards-own-${scheme}`);
+
+    // Мышь: сдвинули и растянули
+    await button("ways", "24ч").click();
+    await agree(page, "ways", "24 часа", "last=24");
+    check("потянули «Зрителей»: один запрос, когда отпустили", await pull(page, "ways", asked.ways!, 5, 24));
+    const moved = await agree(page, "ways", "сдвинули", asked.ways!.at(-1)!);
+    check("длина прежняя, и это уже прошлое", moved.view.to - moved.view.from === DAY && moved.view.past);
+    await button("studio", "12ч").click();
+    await agree(page, "studio", "12 часов", "last=12");
+    await pull(page, "studio", asked.studio!, 4, 12, true);
+    const wide = await agree(page, "studio", "шкалу растянули", asked.studio!.at(-1)!);
+    check(`видно часов ${wide.starts.length}`, wide.starts.length > 12 && !wide.view.past);
+
+    // Обновили вкладку: у каждой свой срок
+    const kept = [await head(page, "ways"), await head(page, "studio")].join("; ");
+    await page.reload();
+    await page.locator("#desk").waitFor();
+    await agree(page, "ways", "после обновления", asked.ways!.at(-1)!);
+    await agree(page, "studio", "после обновления", asked.studio!.at(-1)!);
+    check("сроки прежние", [await head(page, "ways"), await head(page, "studio")].join("; ") === kept);
+
+    // Свёрнутая не спрашивает, а в строке число за свой период. Раскрыли: спросила сразу
+    const line = page.locator("#f-ways .key");
+    const own = (await main(page, "ways"))[0];
+    await fold("ways", false);
+    const quiet = asked.ways!.length;
+    await page.waitForTimeout(11_000);
+    check(
+      `свёрнутая молчит, в строке ${await line.innerText()}`,
+      asked.ways!.length === quiet &&
+        (await line.innerText()) === text(own) &&
+        (await head(page, "ways")) === kept.split(";")[0],
+    );
+    await fold("ways", true);
+    await page.waitForTimeout(300);
+    check("раскрыли: спросила один раз", asked.ways!.length === quiet + 1);
+    await agree(page, "ways", "снова раскрыта", asked.ways!.at(-1)!);
+    await fold("ways", false);
+    await page.reload();
+    await page.locator("#desk").waitFor();
+    await page.waitForTimeout(500);
+    check(
+      `обновили со свёрнутой: ${await line.innerText()}, ${await head(page, "ways")}`,
+      (await line.innerText()) === "…" &&
+        (await head(page, "ways")) === kept.split(";")[0] &&
+        asked.ways!.length === quiet + 1,
+    );
+    await fold("ways", true);
+    await agree(page, "ways", "раскрыли после обновления", asked.ways!.at(-1)!);
+
+    // «Сбросить» только свою, верхняя кнопка все
+    await button("studio", "Сбросить").click();
+    await page.waitForFunction(() => !document.querySelector<HTMLElement>("#studio-head")!.dataset.when);
+    check("сбросили «Студию», «Зрители» на месте", (await head(page, "ways")) === kept.split(";")[0]);
+    await button("studio", "24ч").click();
+    await tap(page, "12ч");
+    await agree(page, "studio", "24 часа", "last=24");
+    await shows(page, "и свой у «Гостей»", "last=12");
+    await press(page, "Вчера");
+    await on(page, day(1));
+    const heads = await Promise.all(NAMES.map((x) => head(page, x)));
+    const yesterday = await ask(dateOf(day(1)));
+    check(
+      `верхняя кнопка сбросила все три: ${heads.join("; ")}`,
+      heads.every((x) => x === msk(day(1), { day: "numeric", month: "short" })) &&
+        (await main(page, "ways"))[0] === sum("way:on:%", 1) &&
+        (await main(page, "studio"))[0] === yesterday.studio.crowd,
+    );
+    await press(page, "Сегодня");
+    await on(page, today);
+    check("и сегодня числа прежние", [await main(page, "ways"), await main(page, "studio")].join() === usual);
+
+    // Пустые часы: сервер в те сутки лежал. Карточки раскрыты и дают вернуться
+    await page.evaluate(
+      ([from, to]) => {
+        for (const x of ["ways", "studio"])
+          sessionStorage.setItem(x, JSON.stringify({ span: "day", period: { from, to }, step: null }));
+      },
+      [day(DOWN), day(DOWN - 1)],
+    );
+    await page.reload();
+    await page.locator("#desk").waitFor();
+    const zero = [];
+    for (const x of ["ways", "studio"] as const) {
+      await agree(page, x, "сервер лежал", `from=${day(DOWN)}&to=${day(DOWN - 1)}`);
+      zero.push((await main(page, x))[0], await page.locator(`#f-${x}`).evaluate((e: HTMLDetailsElement) => e.open));
+      await button(x, "Сбросить").click();
+      await page.waitForFunction((x) => !document.querySelector<HTMLElement>(`#${x}-head`)!.dataset.when, x);
+    }
+    check(`пустой период карточку не захлопнул: ${zero.join()}`, zero.join() === "0,true,0,true");
+    await page.context().close();
+  };
   const ranges = async () => {
     const answers = await Promise.all(
       [
@@ -1964,22 +2209,8 @@ async function days() {
 
     // Мышью, как в TradingView: график тянут, шкалу под ним растягивают
     const plot = page.locator("#guests-plot .plot");
-    /** Протянуть на столько столбиков, когда их видно of. axis: взялись за шкалу */
-    const drag = async (bars: number, of: number, axis = false, rest = 500) => {
-      await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
-      const box = (await plot.boundingBox())!;
-      const [x, y] = [box.x + box.width * (bars > 0 ? 0.3 : 0.7), box.y + (axis ? box.height - 10 : box.height / 3)];
-      const n = asked.length;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + ((await field(plot)) * bars) / of, y, { steps: 40 });
-      await page.waitForTimeout(300);
-      const early = asked.length > n; // пока держат, не спрашиваем
-      await page.mouse.up();
-      await page.mouse.move(0, 0);
-      await page.waitForTimeout(rest);
-      return !early && asked.length === n + 1;
-    };
+    const drag = (bars: number, of: number, axis = false, rest = 500) =>
+      pull(page, "guests", asked, bars, of, axis, rest);
     const lines = async () => (await page.locator("#guests-plot .aloud tr").count()) - 1;
     const edgesOne = async (name: string) => {
       const { rows, same } = await posts(page, "#guests-plot");
@@ -2151,6 +2382,12 @@ async function days() {
     phone.on("request", (r) => r.url().includes("/admin/guests?") && asked.push(r.url().split("?")[1]!));
     await phone.locator("#guests-last").fill("20");
     await phone.keyboard.press("Enter");
+    for (const x of ["ways", "studio"] as const) {
+      await phone.locator(`#f-${x} > summary`).tap();
+      await phone.locator(`#${x}-last`).fill("20");
+      await phone.keyboard.press("Enter");
+      await agree(phone, x, `${width} ${scheme}: 20 часов`, "last=20");
+    }
     const twenty = await shows(phone, `${width} ${scheme}: 20 часов`, "last=20");
     await shot(phone, `guests-last-${scheme}`);
     await phone.locator("section.card", { has: phone.locator("#guests") }).screenshot({
@@ -2164,6 +2401,10 @@ async function days() {
         `${width} ${scheme}: палец вверх листает страницу: ${Math.round(moved)} и ${Math.round(free)}, период прежний`,
         moved > free * 0.8 && (await phone.locator("#guests-sum .total").innerText()).includes("за 20 часов"),
       );
+      for (const x of ["ways", "studio"]) {
+        const far = await swipe(phone, phone.locator(`#${x}-plot .plot`));
+        check(`${width} ${scheme}: и по графику «${x}»: ${Math.round(far)}`, far > free * 0.8);
+      }
       // Вбок тянет график, а по шкале растягивает
       const wire = await phone.context().newCDPSession(phone);
       const side = async (by: number, axis: boolean) => {
@@ -2227,7 +2468,7 @@ async function days() {
     other(390, "light"),
     other(1280, "dark"),
   ]);
-  await Promise.all([ranges(), small(320, "dark"), small(390, "light"), small(390, "dark")]);
+  await Promise.all([ranges(), pair(1280, "light"), small(320, "dark"), small(390, "light"), small(390, "dark")]);
   db.close();
 }
 
@@ -2563,7 +2804,7 @@ async function look() {
   );
   check(
     `графиков ${set.length}, все в одном виде`,
-    set.length === 7 && set.every((x) => x.good && x.font === set[0]!.font),
+    set.length === 8 && set.every((x) => x.good && x.font === set[0]!.font),
   );
   check("больше ничем не рисуем", (await wide.locator("figure svg, .plot + .tip").count()) === 0);
   await wide.locator("#guests .plot").hover({ position: { x: 20, y: 80 } });
