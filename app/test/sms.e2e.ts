@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
+import { methods } from "./old.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -29,8 +30,8 @@ const model = Bun.serve({
     if (body.model === "small") {
       const letter = JSON.parse(last) as { name: string; text: string };
       asked.push({ model: body.model, ...letter });
-      if (letter.text.includes("молчи")) return new Response("", { status: 500 });
       await Bun.sleep(400);
+      if (letter.text.includes("молчи")) return new Response("", { status: 500 });
       content = `{"verdict":"${letter.text.includes("бубубу") ? "mean" : "ok"}"}`;
     }
     return Response.json({ choices: [{ message: { content } }] });
@@ -61,19 +62,28 @@ const watch = (page: Page) => {
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   void agree(page);
 };
-async function open(path: string, width: number, height: number) {
+/** Сколько сообщений отправил телефон */
+const letters = new WeakMap<Page, number>();
+async function open(path: string, width: number, height: number, aged = false) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.addInitScript(() => localStorage.setItem("taught", "1"));
+  if (aged) await context.addInitScript(methods);
   const page = await context.newPage();
   watch(page);
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      if ("sms" in (JSON.parse(String(payload)) as object)) letters.set(page, (letters.get(page) ?? 0) + 1);
+    }),
+  );
   await page.goto(base + path);
   return page;
 }
-async function screen() {
+/** aged: телефон без новых методов (test/old.ts) */
+async function screen(aged = false) {
   const tv = await open("/tv?new", 1280, 720);
   await tv.waitForTimeout(800);
   const room = await tv.evaluate(() => localStorage.getItem("room"));
-  const phone = await open(`/remote#${room}`, 390, 844);
+  const phone = await open(`/remote#${room}`, 390, 844, aged);
   await phone.locator("#start").click();
   await phone.locator(".dock [data-t=music]").click();
   return { tv, phone };
@@ -92,7 +102,7 @@ async function enter() {
   return owner;
 }
 try {
-  const [a, b] = await Promise.all([screen(), screen()]);
+  const [a, b] = await Promise.all([screen(), screen(true)]);
   const { tv, phone } = a;
   await phone.screenshot({ path: `${shots}/music.png` });
   await phone.locator(".dock [data-t=screen]").click();
@@ -167,12 +177,28 @@ try {
     await b.tv.screenshot({ path: `${shots}/boss.png` });
   }
 
+  /** Пишет и отправляет клавишей Enter. Пустое не уходит, а второй Enter подряд ничего не добавляет */
+  async function enters(who: string, page: Page, words: string) {
+    const [field, before] = [page.locator("#sms textarea"), letters.get(page) ?? 0];
+    const sent = () => (letters.get(page) ?? 0) - before;
+    await field.fill("  ");
+    await field.press("Enter");
+    await page.waitForTimeout(200);
+    check(`${who}, Enter: пустое не уходит`, !sent() && (await page.locator("#sent").innerText()) === "");
+    await field.fill(words);
+    await field.press("Enter");
+    await field.press("Enter");
+    await page.waitForTimeout(150);
+    check(`${who}, Enter: сообщение ушло один раз`, sent() === 1, sent());
+  }
+
   async function talk() {
     check("пустое не отправить", await phone.locator("#sms button").isDisabled());
     await phone.locator("#sms textarea").pressSequentially("я".repeat(104), { delay: 0 });
     check("больше ста знаков не вписать", (await phone.locator("#sms output").innerText()) === "100 из 100");
 
-    await send("оливье <b>на балконе</b>, не ищи", "Лена, Тула");
+    await phone.locator("#sms [name=name]").fill("Лена, Тула");
+    await enters("новый телефон", phone, "оливье <b>на балконе</b>, не ищи");
     check("видно, что модератор читает", /Модератор читает/.test(await sent()));
     check("сообщение принято", /принято/.test(await answer()), await sent());
     await phone.screenshot({ path: `${shots}/yes.png` });
@@ -194,8 +220,7 @@ try {
       /Причина: .*ссылки/.test(await answer()) && asked.length === before,
       await sent(),
     );
-    await other.locator("#sms textarea").fill("молчи, модератор");
-    await other.locator("#sms button").click();
+    await enters("старый телефон", other, "молчи, модератор");
     check(
       "нейросеть упала: в эфир не вышло и это не отказ",
       (await until(async () => /мандаринами/.test(await other.locator("#sent").innerText()), 8000)) &&

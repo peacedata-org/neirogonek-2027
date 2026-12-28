@@ -3,6 +3,7 @@
 import { chromium, type Locator, type Page } from "playwright-core";
 import type { Asked, Listed, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
+import { methods, old } from "./old.ts";
 import { base, shots } from "./site.ts";
 
 let failed = 0;
@@ -13,31 +14,21 @@ const check = (what: string, ok: boolean, more: unknown = "") => {
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 const songs = (await (await fetch(`${base}/songs`)).json()) as Listed[];
 
-/** Чего нет в Chrome 79 и Safari 15.0: телефоны в этих проверках открывают страницу без этих методов */
-function old() {
-  for (const kind of [Array, String, Uint8Array]) Reflect.deleteProperty(kind.prototype, "at");
-  for (const x of ["findLast", "findLastIndex", "toSorted", "toReversed", "toSpliced", "with"])
-    Reflect.deleteProperty(Array.prototype, x);
-  for (const x of ["hasOwn", "groupBy"]) Reflect.deleteProperty(Object, x);
-  Reflect.deleteProperty(String.prototype, "replaceAll");
-  Reflect.deleteProperty(Element.prototype, "replaceChildren");
-  Reflect.deleteProperty(AbortSignal, "timeout");
-  Reflect.deleteProperty(globalThis, "structuredClone");
-}
 /** Команды, которые телефон отправил */
 const sent = new WeakMap<Page, string[]>();
 
-/** Телевизор и телефоны к нему. fake: что дописать к ответу сервера, чтобы не качать ролики из сети */
+/** Телевизор и телефоны к нему. Новых методов нет ни у одного телефона, aged: он не знает и новых стилей.
+ *  fake: что дописать к ответу сервера, чтобы не качать ролики из сети */
 async function evening() {
   const tv = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#tiles .tile").first().waitFor({ state: "attached" });
   const room = await tv.evaluate(() => localStorage.getItem("room"));
-  const open = async (size = { width: 390, height: 844 }, fake?: (v: View) => void) => {
+  const open = async (size = { width: 390, height: 844 }, fake?: (v: View) => void, aged = false) => {
     const more = { viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
     const c = await browser.newContext(more);
     await c.addInitScript(() => localStorage.setItem("taught", "1"));
-    await c.addInitScript(old);
+    await (aged ? old(c) : c.addInitScript(methods));
     const p = await c.newPage();
     const did: string[] = [];
     sent.set(p, did);
@@ -483,7 +474,9 @@ async function clips() {
 /** Порядок в «Очереди»: ручка, долгое нажатие, мышь и клавиши. Второй телефон видит то же */
 async function hands() {
   const { open } = await evening();
-  const a = await open();
+  const a = await open(undefined, undefined, true);
+  const wide = await a.evaluate(() => document.documentElement.scrollWidth);
+  check("старый телефон: страница не шире экрана", wide <= 390, wide);
   await a.locator(".dock [data-t=home]").tap();
   await a.locator("#start").tap();
   await a.locator(".dock [data-t=music]").tap();
@@ -584,6 +577,22 @@ async function hands() {
   check("песня уехала далеко вниз", (await orders(a)).join() === [x, y].join());
   await a.evaluate((y) => scrollTo(0, y), top);
   await nap(a, 300);
+
+  // Смахнули: песня уходит в конец очереди, а строка не остаётся за краем
+  const away = (await ids(a, ":not(.on):not(.q)"))[1]!;
+  const { x: left, y: high } = (await line(away).boundingBox())!;
+  await send("touchStart", left + 300, high + 30);
+  for (let k = 1; k <= 12; k++) {
+    await send("touchMove", left + 300 - 20 * k, high + 30);
+    await nap(a, 16);
+  }
+  await send("touchEnd");
+  await nap(a, 900);
+  const lost = await a
+    .locator("#list .row")
+    .evaluateAll((all) => all.filter((e) => Math.abs(e.getBoundingClientRect().left) > 20).length);
+  check("смахнули: песня ушла из ближайших", !(await ids(a)).slice(0, 8).includes(away) && !lost, lost);
+  check("и её можно вернуть", (await a.locator("#strip button").innerText()) === "Вернуть", await strip(a));
 
   // Клавиши и мышь
   await line(y).locator(".grip").focus();

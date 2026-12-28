@@ -1,6 +1,7 @@
 /** Лендинг: живая проба включается, пульт управляет телевизором, чужую комнату не трогает.
  *  Запуск: bun run test hello. На живом сайте: bun test/hello.e2e.ts http://адрес [папка для снимков] */
 import { chromium, type Page } from "playwright-core";
+import { mute, old } from "./old.ts";
 import { base, shots } from "./site.ts";
 
 let failed = 0;
@@ -132,6 +133,78 @@ async function stays(page: Page) {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return lost;
   });
+}
+/** Старый компьютер и планшет (test/old.ts): эфир включается, пульт достаётся, окно с кодом закрывается */
+async function aged(name: string, width: number, height: number) {
+  const hasTouch = width < 1000;
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch });
+  await old(context);
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${base}/`);
+  await page.locator("body.live").waitFor();
+  await page.locator("#start").click();
+  await page.waitForTimeout(1500);
+  check(`${name}: «Включить эфир» без ошибок ${errors.join("; ")}`, !errors.length);
+  check(`${name}: надписи уехали`, !(await page.locator(".ghost").count()));
+  const video = page.frameLocator("#screen iframe").locator("video");
+  const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  for (let i = 0; i < 50 && !(await time()); i++) await page.waitForTimeout(200);
+  check(`${name}: эфир пошёл`, (await time()) > 0);
+  if (shots) await page.screenshot({ path: `${shots}/hello-${name}.png` });
+  if (hasTouch) {
+    await page.locator("#pull").click();
+    await page.waitForTimeout(700);
+    const box = (await page.locator("#phone").boundingBox())!;
+    check(
+      `${name}: пульт достали, он на экране (${Math.round(box.height)})`,
+      box.height > 400 && box.y > 0 && box.y + box.height <= height + 1,
+    );
+    if (shots) await page.screenshot({ path: `${shots}/hello-${name}-пульт.png` });
+    await page.locator("#pull").click();
+    await page.waitForTimeout(700);
+    // Значок на ручке пульта рисуют по атрибуту
+    const sound = async () => [
+      await page.locator("#sound").getAttribute("aria-pressed"),
+      await page.locator("#sound .no").evaluate((e) => getComputedStyle(e).display !== "none"),
+    ];
+    const was = await sound();
+    await page.locator("#sound").click();
+    await page.waitForTimeout(700);
+    const now = [...was, ...(await sound())].join();
+    check(`${name}: значок звука перечеркнулся (${now})`, now === "true,false,false,true");
+  }
+  const window = page.locator("dialog.pairing");
+  await page.locator("#pair").click();
+  await window.locator(".code.on > svg").waitFor();
+  await window.getByLabel("Закрыть").click();
+  check(`${name}: окно с кодом открылось и закрылось`, !(await window.count()));
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(`${name}: вбок не едет (${wide}), ошибок нет ${errors.join("; ")}`, wide <= 0 && !errors.length);
+  const lost = await mute(page);
+  check(`${name}: все aria дошли до атрибутов ${lost.slice(0, 4).join("; ")}`, !lost.length);
+  await context.close();
+}
+/** Старый телефон: с лендинга в эфир одним нажатием */
+async function pocket() {
+  const viewport = { width: 375, height: 667 };
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+  await old(context);
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  page.on("pageerror", (e) => check(`старый телефон, ошибка: ${e.message}`, false));
+  await page.goto(`${base}/`);
+  await page.waitForTimeout(1500);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  check(`старый телефон: лендинг не шире экрана (${wide})`, wide <= viewport.width);
+  await page.locator("#start").tap();
+  await page.waitForURL("**/m");
+  await page.locator("#veil").waitFor({ state: "attached" });
+  await page.locator("#veil").waitFor({ state: "hidden", timeout: 15_000 });
+  check("старый телефон: одно нажатие, и эфир включился", true);
+  await context.close();
 }
 const args = ["--no-proxy-server", "--autoplay-policy=document-user-activation-required"];
 const browser = await chromium.launch({ channel: "chrome", args });
@@ -369,5 +442,14 @@ await Promise.all(
     check(`${name}: вбок не едет, ошибок нет ${errors.join("; ")}`, wide <= 0 && !errors.length);
   }),
 );
+const relics = [
+  ["старый компьютер", 1280, 800],
+  ["старый планшет", 768, 1024],
+] as const;
+const fell = (name: string) => (e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false);
+await Promise.all([
+  ...relics.map(([name, width, height]) => aged(name, width, height).catch(fell(name))),
+  pocket().catch(fell("старый телефон")),
+]);
 await browser.close();
 process.exit(failed ? 1 : 0);

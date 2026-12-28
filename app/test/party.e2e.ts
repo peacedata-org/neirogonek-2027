@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } 
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
+import { mute, old } from "./old.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
 import { PORT } from "./port.ts";
 
@@ -50,8 +51,9 @@ try {
   await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(600);
   const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
-  const phone = async () => {
+  const phone = async (aged = false) => {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    if (aged) await old(page.context());
     await page.addInitScript(() => localStorage.setItem("taught", "1"));
     page.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
     await agree(page);
@@ -193,6 +195,45 @@ try {
     await step();
     check("после итога меню", await tv.locator("#menu").isVisible());
   };
+  /** Старый телефон не знает dialog: шторка это просто слой поверх страницы */
+  const aged = async () => {
+    const { page } = await phone(true);
+    const sheet = page.locator(".picker");
+    const awards = sheet.locator(".all button");
+    check("старый телефон: закрытой шторки не видно", await sheet.isHidden());
+    await page.locator("#party [data-do=peek]").click();
+    const second = page.locator("#party .prize").nth(1);
+    const open = async () => {
+      await second.click();
+      await page.waitForTimeout(400);
+    };
+    await open();
+    await page.screenshot({ path: `${shots}/phone-picker-old.png` });
+    const now = await sheet.locator('.all [aria-pressed="true"] b').allTextContents();
+    check("старый телефон: шторка открылась, награда отмечена", now.join() === (await second.locator("b").innerText()));
+    await sheet.locator(".all").hover();
+    await page.mouse.wheel(0, 9000);
+    await page.waitForTimeout(400);
+    const { y, height } = (await awards.last().boundingBox())!;
+    check("старый телефон: шторка листается до конца", y > 100 && y + height <= 844);
+    await sheet.getByLabel("Закрыть").click();
+    check("старый телефон: крестик закрывает", await sheet.isHidden());
+    await open();
+    await page.goBack();
+    await page.waitForTimeout(400);
+    check("старый телефон: «Назад» закрывает", (await sheet.isHidden()) && (await second.isVisible()));
+    await open();
+    const next = await awards.last().locator("b").innerText();
+    await awards.last().click();
+    await page.waitForTimeout(400);
+    check(
+      "старый телефон: награда вручена",
+      (await second.locator("b").innerText()) === next && (await sheet.isHidden()),
+    );
+    const lost = await mute(page);
+    check(`старый телефон: все aria дошли до атрибутов ${lost.slice(0, 4).join("; ")}`, !lost.length);
+    await page.context().close();
+  };
   const awards = async () => {
     await step("ArrowRight");
     await step();
@@ -228,6 +269,7 @@ try {
     await b.page.waitForTimeout(300);
     check("своя номинация вписалась", (await values())[0] === OWN && !(await sheet.isVisible()));
     await b.page.screenshot({ path: `${shots}/phone-awards.png`, fullPage: true });
+    await aged();
     check(
       "на телефоне ничего не вылезает вбок",
       await b.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

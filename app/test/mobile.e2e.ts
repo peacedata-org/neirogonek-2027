@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page } from "playwright-core";
 import { firefox, found } from "./firefox.ts";
+import { mute, old } from "./old.ts";
 import { agree } from "./sure.ts";
 import { PORT } from "./port.ts";
 
@@ -452,6 +453,63 @@ async function iphone() {
   check("iPhone: подсказка повернуть", (await page.locator("#toast").innerText()).includes("боком"));
 }
 
+/** Старый телефон: ни новых методов, ни новых стилей (test/old.ts). Всё нужное на экране, и до него можно дотянуться */
+async function aged() {
+  const page = await phone(375, 667);
+  await old(page.context());
+  await page.goto(`${base}/m`);
+  await page.locator("#begin:enabled").waitFor();
+  /** Кнопка целиком в окне и ничем не накрыта */
+  const free = (at: string) =>
+    page.locator(at).evaluate((e) => {
+      const { left, top, right, bottom } = e.getBoundingClientRect();
+      const over = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && e.contains(over);
+    });
+  await page.screenshot({ path: `${shots}/mobile-old.png` });
+  check("старый телефон: закрытая шторка наград не видна", await page.locator(".picker").isHidden());
+  check("старый телефон: вкладки ничем не закрыты", await free(".dock [data-t=music]"));
+  check("старый телефон: «Включить эфир» посреди кадра", await free("#begin"));
+  await page.tap("#begin");
+  await page.locator("#veil").waitFor({ state: "hidden" });
+  await air(page).waitForFunction(() => document.querySelector("video")!.currentTime > 0.5, null, { timeout: 25_000 });
+  check("старый телефон: эфир пошёл", !(await look(page)).paused);
+  await page.tap("#tap");
+  await wait(400);
+  await page.screenshot({ path: `${shots}/mobile-old-tap.png` });
+  check(
+    "старый телефон: пауза и «На весь экран» в кадре",
+    (await free("#over [data-a=play]")) && (await free("#wide")),
+  );
+  for (const tab of ["home", "music", "more", "screen"]) {
+    await page.tap(`.dock [data-t=${tab}]`);
+    await wait(300);
+    // С широкой страницей растёт и innerWidth, поэтому сравниваем с самим телефоном
+    const wide = (await page.evaluate(() => document.documentElement.scrollWidth)) - 375;
+    check(`старый телефон: ${tab} не шире экрана`, wide <= 0, `на ${wide}`);
+  }
+  // Цвет выключателей держится на атрибуте
+  await page.tap(".dock [data-t=home]");
+  const tile = page.locator("#eve-tile");
+  const face = () =>
+    tile.evaluate(
+      (e) => [e.getAttribute("aria-pressed"), getComputedStyle(e.querySelector(".sw")!).backgroundColor] as const,
+    );
+  const was = await face();
+  await tile.tap();
+  await wait(700);
+  const now = await face();
+  await tile.tap();
+  await wait(700);
+  check(
+    "старый телефон: «Президент и куранты» загорается и гаснет",
+    was[0] === "false" && now[0] === "true" && now[1] !== was[1] && (await face()).join() === was.join(),
+    [...was, ...now].join(),
+  );
+  const lost = await mute(page);
+  check("старый телефон: все aria дошли до атрибутов", !lost.length, lost.slice(0, 4).join("; "));
+}
+
 /** Лендинг ведёт в подходящий режим */
 /** Мобильный интернет: на кнопку нажимают раньше, чем пульт дозвонился до сервера */
 async function hasty() {
@@ -632,7 +690,7 @@ async function withoutStorage() {
   );
 }
 
-const parts = { evening1, games, guests, dark, scan, iphone, hasty, landing, denied, fox, withoutStorage };
+const parts = { evening1, games, guests, dark, scan, iphone, aged, hasty, landing, denied, fox, withoutStorage };
 await Promise.all(
   Object.entries(parts).map(([name, run]) =>
     run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
