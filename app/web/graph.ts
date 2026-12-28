@@ -379,11 +379,14 @@ export class Graph {
     const { free, owner } = this;
     const time = (t: Time) => words(t, (this.plot?.step ?? 0) >= DAY ? DATE : { ...DATE, ...CLOCK });
     const format = (x: number) => (x ? this.plot!.format(x) : "0");
+    /** Высокий график библиотека делит и по 2,5. Целым числам такую линию не подписываем: округлённая подпись врала бы */
+    const ticks = (list: number[]) =>
+      list.map((x) => (plot.whole && Math.abs(x - Math.round(x)) > 1e-6 ? "" : format(x)));
     const chart = (this.chart = createChart(this.box, {
       autoSize: true,
       // Знак TradingView не повторяем на каждом графике: имя и ссылка, которых требует лицензия, стоят внизу страницы
       layout: { background: { color: NONE }, fontFamily: "Golos, system-ui, sans-serif", attributionLogo: false },
-      localization: { locale: "ru", priceFormatter: format, timeFormatter: time },
+      localization: { locale: "ru", priceFormatter: format, tickmarksPriceFormatter: ticks, timeFormatter: time },
       rightPriceScale: { borderVisible: false, minimumWidth: 48, entireTextOnly: true },
       timeScale: {
         borderVisible: false,
@@ -509,8 +512,10 @@ export class Graph {
     const { starts, rows, open, rough } = plot;
     const { till, reach } = this;
     const max = Math.max(0, ...rows.flatMap((r) => [...r.values, ...(r.ahead ?? [])].map((v) => v ?? 0)));
-    // Предел далеко: шкала по данным, а о пределе говорят числа сверху
-    const cap = plot.limit && max > plot.limit.value * 0.4 ? plot.limit.value : null;
+    // Предел далеко: шкала по данным, а о пределе говорят числа сверху. Данные те, что видны, а не вся лента
+    const [begin, end] = this.sight;
+    const seen = Math.max(0, ...rows.flatMap((r) => [r.values, r.ahead ?? []].flatMap((x) => x.slice(begin, end + 1).map((v) => v ?? 0)))); // prettier-ignore
+    const cap = plot.limit && seen > plot.limit.value * 0.4 ? plot.limit.value : null;
     const first = this.lines[0]?.main;
     if (cap !== (this.limit?.value ?? null)) {
       if (this.limit) first?.removePriceLine(this.limit.line);
@@ -549,9 +554,10 @@ export class Graph {
       // Прогноз идёт от последнего числа. Впереди только идущее деление или в нём ещё пусто: от прошлого, к тому, чем оно
       // кончится
       const now = value(till);
-      const line = ahead.map((n, i) => (i === till && reach > till ? (now ?? n) : n));
-      if (till && ahead.length && (now === null || (reach === till && ahead[till] !== now)))
-        line[till - 1] = value(till - 1);
+      // Ждём ровно то, что уже есть: рисовать нечего
+      const same = reach === till && ahead[till] === now;
+      const line = same ? [] : ahead.map((n, i) => (i === till && reach > till ? (now ?? n) : n));
+      if (till && line.length && (now === null || reach === till)) line[till - 1] = value(till - 1);
       hope.setData(line.flatMap((n, i) => (n === null ? [] : [{ time: times[i]!, value: n }])));
       dots.setData(
         times.flatMap((time, i) =>
@@ -577,7 +583,6 @@ export class Graph {
       `${plot.about}. Стрелки выбирают время${plot.pick ? ", Enter открывает сутки" : ""}`,
     );
     this.say();
-    const [begin, end] = this.sight;
     const from = Math.max(begin, this.last + 1 - ALOUD);
     this.table.replaceChildren(
       make("tr", "", "", make("th", "", "Когда"), ...rows.map((r) => make("th", "", r.name))),

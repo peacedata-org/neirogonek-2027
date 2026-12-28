@@ -1,15 +1,13 @@
 /** Числа страницы хозяина за срок: любые сутки, 7 или 30 дней. Что творится прямо сейчас, добавляет admin.ts */
-import { DAY, dayFrom, dayOf, HOUR } from "../day.ts";
+import { DAY } from "../day.ts";
 import type { AdminData, Lines, Named, SongDay } from "../shared.ts";
 import { HOSTS } from "./geo.ts";
-import { about, HISTORY, hopes } from "./forecast.ts";
-import { fullFrom, guests } from "./guests.ts";
-import { KEEP, LISTENED, type Pulse, type Row, SPAN } from "./pulse.ts";
+import { guests } from "./guests.ts";
+import { KEEP, type Pulse, type Row, SPAN } from "./pulse.ts";
 import type { View } from "./span.ts";
+import { studio } from "./studio.ts";
 import type { Tags } from "./tags.ts";
-
-/** С этих суток видно, кто вернулся. Раньше вечер на другой день просто не считали */
-const RETURNS = dayFrom("2026-12-28")!;
+import { viewers } from "./viewers.ts";
 
 /** Общий график и разбивка одного клипа. Нет записей за весь день — оставляем пробел. */
 export function songDays(rows: Row[], id?: string): SongDay[] {
@@ -72,7 +70,6 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
       const r = at.get(`${t} ${key}`);
       return r ? r.sum / r.n : null;
     });
-  const most = (key: string) => daily.reduce((max, r) => (r.name === key ? Math.max(max, r.max) : max), 0);
   const range = (key: string): [number, number] | null => {
     const r = daily.find((x) => x.name === key);
     return r ? [r.sum / r.n, r.max] : null;
@@ -88,19 +85,6 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
   };
   const down = (map: Map<string, number>): Named[] => [...map].sort((a, b) => b[1] - a[1]);
 
-  /** Занятые места до шести утра. Это пик часа, а не сумма, поэтому час считаем целиком, сколько бы его ни прошло */
-  const crowded = () => {
-    const since = past ? null : fullFrom(pulse, now);
-    if (since === null) return [];
-    const rooms = new Map(
-      pulse.read(SPAN.hour, dayOf(now) - HISTORY * DAY, "rooms", now + 1).map((r) => [r.at, r.max] as const),
-    );
-    const list = hopes(now, since, 0, (hour) => rooms.get(hour) ?? null) ?? [];
-    const have = peak("rooms").at(-1) ?? 0;
-    // По суткам один столбик, сегодняшний: в нём наибольшее
-    return (single || !list.length ? list : [Math.max(...list)]).map((n, i) => about(n, i ? 0 : have));
-  };
-
   const [played, ordered, skipped, done] = [top("song:"), top("order:"), top("skip:"), top("done:")];
   const [later, recalled] = [top("later:"), top("recall:")];
   const [firstSkip, early, ended, stayed] = [top("firstSkip:"), top("firstEarly:"), top("firstEnd:"), top("stayed:")];
@@ -108,8 +92,6 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
   const songIds = new Set(
     [played, ordered, skipped, later, recalled, lessonOrders, lessonSkips].flatMap((m) => [...m.keys()]),
   );
-  const ways = (kind: string) =>
-    ["open", "pair", "on", ...LISTENED.map(String), "back"].map((x) => total(`way:${x}:${kind}`));
   // Показания «сейчас» к прошлым суткам не относятся
   const last = (key: string) => (past ? null : (pulse.now.get(key) ?? null));
   const service = (key: string) => ({
@@ -122,15 +104,9 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
   return {
     ...card,
     view: { ...card.view, empty: past && !daily.length },
-    peak: peak("rooms"),
-    peakAhead: crowded(),
-    crowd: most("rooms"),
-    evenings: most("evenings"),
-    refused: total("full"),
+    ways: viewers(pulse, asked, now),
+    studio: studio(pulse, asked, now),
     refusedDemo: total("full:demo"),
-    ways: { tv: ways("tv"), pc: ways("pc"), phone: ways("phone") },
-    returns: from >= RETURNS ? from : to > RETURNS ? RETURNS : null,
-    minutes: total("minutes"),
     geo: places(daily),
     songDays: songDays(daily),
     songs: [...songIds].map((id) => ({

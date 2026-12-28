@@ -5,7 +5,9 @@ import { answer, tape } from "../server/guests.ts";
 import { period } from "../server/period.ts";
 import { Pulse, type Row, SPAN, type Span } from "../server/pulse.ts";
 import { spanOf } from "../server/span.ts";
+import * as studio from "../server/studio.ts";
 import { Tags } from "../server/tags.ts";
+import * as viewers from "../server/viewers.ts";
 import { parse } from "../tags.ts";
 
 const msk = (text: string) => Date.parse(`${text}:00+03:00`);
@@ -42,6 +44,11 @@ function world(start: string) {
     ask: (query: string) => answer(new URLSearchParams(query), p, now),
     /** Что ответит /admin/guests/tape */
     tape: (step: number | string) => tape(new URLSearchParams({ step: String(step) }), p, now),
+    /** То же у «Зрителей» и «Студии» */
+    ways: (query: string) => viewers.answer(new URLSearchParams(query), p, now),
+    studio: (query: string) => studio.answer(new URLSearchParams(query), p, now),
+    waysTape: (step: number) => viewers.tape(new URLSearchParams({ step: String(step) }), p, now),
+    studioTape: (step: number) => studio.tape(new URLSearchParams({ step: String(step) }), p, now),
     /** Места в базе не осталось: она не пишется */
     fill: (on: boolean) => (full = on),
     /** Базе не хватило места, и она выбросила старую половину, как sweep в store.ts */
@@ -138,12 +145,12 @@ describe("прошлые сутки", () => {
   it("с 6:00 до 5:59 следующего дня, ровно 24 часа, соседние сутки не попали", () => {
     const d = two().look("2026-12-24");
     expect(d.view).toMatchObject({ span: "2026-12-24", past: true, empty: false, began: null });
-    expect([d.people.guests, d.ways.tv.slice(0, 3)]).toEqual([30, [1, 0, 1]]);
+    expect([d.people.guests, d.ways.kinds.tv.slice(0, 3)]).toEqual([30, [1, 0, 1]]);
     expect(d.starts).toHaveLength(24);
     expect([d.starts[0], d.starts[23]]).toEqual([msk("2026-12-24T06:00"), msk("2026-12-25T05:00")]);
     expect([d.guests[0], d.guests[23]]).toEqual([10, 20]);
     expect(d.songs.map((s) => s.name)).toEqual(["a"]);
-    expect(d.crowd).toBe(7);
+    expect(d.studio.crowd).toBe(7);
   });
 
   it("пропуск песни, начатой до шести утра, не теряется, и список «не открылись» не обрезан", () => {
@@ -176,7 +183,7 @@ describe("прошлые сутки", () => {
 
   it("час, когда сервер не работал, это пропуск, а не ноль", () => {
     const d = two().look("2026-12-24");
-    expect([d.guests[5], d.watched[5], d.peak[5], d.machine.dropBars[5]]).toEqual([null, null, null, null]);
+    expect([d.guests[5], d.watched[5], d.studio.peak[5], d.machine.dropBars[5]]).toEqual([null, null, null, null]);
     expect(d.machine.dropBars[0]).toBe(0);
     const week = two().look("week");
     expect(week.guests).toEqual([7, 30, 100]);
@@ -212,7 +219,7 @@ describe("прошлые сутки", () => {
     w.at("2027-02-10T12:00");
     const d = w.look("2026-12-24");
     expect(d.view.empty).toBe(false);
-    expect([d.people.guests, d.crowd, d.starts, d.guests, d.peak]).toEqual([30, 7, [], [], []]);
+    expect([d.people.guests, d.studio.crowd, d.starts, d.guests, d.studio.peak]).toEqual([30, 7, [], [], []]);
     expect(d.before).toEqual({ guests: 7, began: null }); // с какого часа считали накануне, уже не узнать
   });
 
@@ -228,8 +235,8 @@ describe("прошлые сутки", () => {
     w.p.step("дом", "open", "tv");
     w.at("2026-12-25T07:00");
     w.p.step("дом", "on");
-    expect(w.look("2026-12-24").ways.tv.slice(0, 3)).toEqual([1, 0, 1]);
-    expect(w.look("day").ways.tv.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(w.look("2026-12-24").ways.kinds.tv.slice(0, 3)).toEqual([1, 0, 1]);
+    expect(w.look("day").ways.kinds.tv.slice(0, 3)).toEqual([0, 0, 0]);
   });
 
   it("вернулись: за старые дни не знаем, в смешанном сроке видно, с какого числа считаем", () => {
@@ -239,7 +246,7 @@ describe("прошлые сутки", () => {
     w.at("2026-12-28T20:00");
     w.p.step("дом", "open", "tv");
     w.at("2026-12-29T12:00");
-    const got = (span: string) => (({ ways, returns }) => [ways.tv[2], ways.tv[6], returns])(w.look(span));
+    const got = (span: string) => (({ ways: { kinds, returns } }) => [kinds.tv[2], kinds.tv[6], returns])(w.look(span));
     const since = msk("2026-12-28T06:00");
     expect(got("2026-12-27")).toEqual([1, 0, null]);
     expect(got("2026-12-28")).toEqual([1, 1, since]);
@@ -299,7 +306,7 @@ describe("откуда смотрят", () => {
     expect(w.look("day").geo).toEqual([line(msk2, 1), line(msk1, 0, 0, 1)]);
     const week = w.look("week");
     expect(week.geo).toEqual([line(tver, 2, 90), line(msk1, 1, 0, 4), line(rent, 1, 0, 0, 1), line(msk2, 1)]);
-    const all = Object.values(week.ways).reduce((s, x) => s + x[2]!, 0);
+    const all = Object.values(week.ways.kinds).reduce((s, x) => s + x[2]!, 0);
     expect([week.geo.reduce((s, x) => s + x.viewers, 0), all]).toEqual([5, 6]);
     expect(w.look("2026-12-27").geo).toEqual([]);
   });
@@ -608,7 +615,7 @@ describe("свой период у «Гостей»", () => {
     w.halve(SPAN.hour);
     const d = w.look("day");
     expect([d.people.guests, d.step, d.guests, d.steps]).toEqual([24, DAY, [24], [DAY]]);
-    expect(d.peak).toHaveLength(1);
+    expect(d.studio.peak).toHaveLength(1);
     expect(w.ask(`last=3&step=${HOUR}`)!.guests).toEqual([2, 2, 2]);
     expect(w.ask("last=12")!.people.guests).toBe(24);
     for (const step of [QUARTER, HOUR, FOUR, DAY]) agrees(w.tape(step)!);
@@ -885,17 +892,231 @@ describe("свой период у «Гостей»", () => {
 
   it("прогноз занятых мест: пик каждого часа до шести утра, за 7 дней наибольший за сутки", () => {
     const w = world("2026-12-25T06:00");
-    expect(w.look("day").peakAhead).toEqual([]);
+    expect(w.look("day").studio.forecast).toBeNull();
     for (let at = msk("2026-12-25T06:00"); at < msk("2026-12-28T09:20"); at += HOUR) {
       w.at(new Date(at + 3 * HOUR).toISOString().slice(0, 16));
       w.p.gauge("rooms", new Date(at + 3 * HOUR).getUTCHours() + 1);
     }
     w.at("2026-12-28T09:20");
-    const day = w.look("day").peakAhead;
-    expect(day).toEqual([...barsOf(9, 24, 1), ...barsOf(0, 6, 1)].map((h) => h + 1));
-    expect(w.look("week").peakAhead).toEqual([24]);
+    const day = w.look("day").studio.forecast!;
+    expect(day.bars).toEqual([...barsOf(9, 24, 1), ...barsOf(0, 6, 1)].map((h) => h + 1));
+    expect(w.look("week").studio.forecast).toEqual({ most: 24, bars: [24] });
+    expect(day.most).toBe(24);
     w.p.gauge("rooms", 70); // уже больше, чем ждали
-    expect([w.look("day").peakAhead[0], w.look("week").peakAhead]).toEqual([70, [70]]);
-    expect(w.look("2026-12-27").peakAhead).toEqual([]);
+    expect([w.look("day"), w.look("week")].map((d) => d.studio.forecast!.bars[0])).toEqual([70, 70]);
+    expect(w.look("2026-12-27").studio.forecast).toBeNull();
+  });
+});
+
+describe("свой период у «Зрителей» и «Студии»", () => {
+  const FOUR = 4 * HOUR;
+  const QUARTER = 15 * MINUTE;
+  type World = ReturnType<typeof world>;
+  type Ways = NonNullable<ReturnType<World["ways"]>>;
+  type Studio = NonNullable<ReturnType<World["studio"]>>;
+  const add = (list: (number | null)[]) => list.reduce<number>((a, b) => a + (b ?? 0), 0);
+  const top = (list: (number | null)[]) => Math.max(0, ...list.map((x) => x ?? 0));
+  const span = (from: string, to: string) => `from=${msk(from)}&to=${msk(to)}`;
+  const [PAIR, ON, BACK] = [1, 2, 6];
+  const all = ({ kinds }: Ways, i: number) => add([kinds.tv[i]!, kinds.pc[i]!, kinds.phone[i]!]);
+  /** Верно за любой период и при любом делении: столбики дают числа сверху */
+  const agrees = (ways: Ways, studio: Studio) => {
+    expect([add(ways.on), add(ways.pair)]).toEqual([all(ways, ON), all(ways, PAIR)]);
+    expect(top(studio.peak)).toBe(studio.crowd);
+    for (const d of [ways, studio]) if (d.starts.length) expect(d.steps).toContain(d.step);
+    for (const list of [ways.on, ways.pair]) expect(list).toHaveLength(ways.starts.length);
+    expect(studio.peak).toHaveLength(studio.starts.length);
+  };
+  /** Час по Москве */
+  const clock = (at: number) => new Date(at + 3 * HOUR).getUTCHours();
+  /** Четверо суток с хвостом. Каждый час включают столько экранов, какой это час, каждый третий вечер с пультом, а мест занято
+   *  вдвое больше: в начале часа чуть меньше, чем в половине */
+  function busy(till = "2026-12-28T09:40") {
+    const w = world("2026-12-25T06:00");
+    for (let at = msk("2026-12-25T06:00"); at < msk(till); at += HOUR) {
+      const go = (min: number) => w.at(new Date(at + min * MINUTE + 3 * HOUR).toISOString().slice(0, 16));
+      const h = clock(at);
+      go(5);
+      w.p.gauge("rooms", 2 * h);
+      w.p.gauge("evenings", h);
+      w.p.count("who:guest:pc", 3);
+      for (let i = 0; i < h; i++) {
+        const [room, kind] = [`${at} ${i}`, (["tv", "pc", "phone"] as const)[i % 3]!];
+        w.p.step(room, "open", kind);
+        if (!(i % 3)) w.p.step(room, "pair");
+        w.p.step(room, "on");
+      }
+      go(35);
+      w.p.gauge("rooms", 2 * h + 1);
+      w.p.count("minutes", h);
+      if (h === 23) w.p.count("full", 2);
+    }
+    w.at(till);
+    return w;
+  }
+  const QUERIES = ["span=day", "span=week", "span=month", "span=2026-12-26", "last=1", "last=6", "last=20", "last=72"];
+
+  it("столбики сходятся с числами сверху при каждом делении", () => {
+    const w = busy();
+    for (const query of [...QUERIES, span("2026-12-26T09:00", "2026-12-27T14:00")]) {
+      const [ways, studio] = [w.ways(query)!, w.studio(query)!];
+      agrees(ways, studio);
+      expect(all(ways, ON)).toBeGreaterThan(0);
+      for (const step of [HOUR, FOUR, DAY]) {
+        const [a, b] = [w.ways(`${query}&step=${step}`)!, w.studio(`${query}&step=${step}`)!];
+        agrees(a, b);
+        // Число от деления не зависит
+        expect(a.kinds).toEqual(ways.kinds);
+        expect([b.crowd, b.evenings, b.refused, b.minutes]).toEqual([
+          studio.crowd,
+          studio.evenings,
+          studio.refused,
+          studio.minutes,
+        ]);
+      }
+    }
+  });
+
+  it("крупный столбик мест это наибольшее из мелких, а не сумма", () => {
+    const w = busy();
+    // С 19:00 вчера: 19–22, 22–02, 02–06, 06–10
+    const four = w.studio(`last=15&step=${FOUR}`)!;
+    expect(four.peak).toEqual([43, 47, 11, 19]);
+    expect([four.crowd, four.evenings, four.refused]).toEqual([47, 23, 2]);
+    expect(four.minutes).toBe(add([19, 20, 21, 22, 23, ...barsOf(0, 10, 1)]));
+    const quarters = w.studio(`last=2&step=${QUARTER}`)!;
+    expect([quarters.step, quarters.peak]).toEqual([QUARTER, [16, null, 17, null, 18, null, 19]]);
+  });
+
+  it("одни сутки одинаковы, как их ни выбери, и у всей страницы те же", () => {
+    const w = busy();
+    const day = w.look("2026-12-26");
+    const own = span("2026-12-26T06:00", "2026-12-27T06:00");
+    const { view: _a, ...ways } = w.ways(own)!;
+    const { view: _b, ...studio } = w.studio(own)!;
+    expect(day.ways).toMatchObject(ways);
+    expect(day.studio).toMatchObject(studio);
+    expect([all(day.ways, ON), day.studio.crowd]).toEqual([276, 47]);
+    for (const s of ["day", "week", "month", "2026-12-26"]) {
+      const d = w.look(s);
+      expect([w.ways(`span=${s}`), w.studio(`span=${s}`)]).toEqual([d.ways, d.studio]);
+      // Срок и столбики у всех карточек страницы одни
+      for (const x of [d.ways, d.studio]) expect([x.step, x.starts, x.view]).toEqual([d.step, d.starts, d.view]);
+    }
+  });
+
+  it("минут у зрителей нет: 15 минут не бывает, 6 часов сами по часу", () => {
+    const w = busy();
+    expect([w.ways(`last=6&step=${QUARTER}`), w.waysTape(QUARTER)]).toEqual([null, null]);
+    for (const query of QUERIES) expect(w.ways(query)!.steps.every((x) => x >= HOUR)).toBe(true);
+    expect([w.ways("last=6")!.step, w.ways("last=6")!.on]).toEqual([HOUR, [4, 5, 6, 7, 8, 9]]);
+    expect(w.ways("last=1")).toMatchObject({ step: HOUR, steps: [HOUR], on: [9] });
+    expect(w.studio("last=6")!.step).toBe(QUARTER);
+    for (const query of ["", "last=0", "last=961", "last=20&step=5", "last=20&span=day", "from=5&to=4", "span=вчера"])
+      expect([w.ways(query), w.studio(query)], query).toEqual([null, null]);
+  });
+
+  it("вернулись: в своём периоде то же правило, до 28 декабря не знаем", () => {
+    const w = world("2026-12-27T20:00");
+    const turn = () => (w.p.step("дом", "open", "tv"), w.p.step("дом", "on"));
+    turn();
+    w.at("2026-12-28T20:00");
+    turn();
+    const since = msk("2026-12-28T06:00");
+    const got = (query: string) => (({ kinds, returns }) => [kinds.tv[ON], kinds.tv[BACK], returns])(w.ways(query)!);
+    expect(got("last=1")).toEqual([1, 1, msk("2026-12-28T20:00")]);
+    expect(got("last=30")).toEqual([2, 1, since]);
+    expect(got(span("2026-12-27T19:00", "2026-12-28T06:00"))).toEqual([1, 0, null]);
+  });
+
+  it("прогноз зрителей: сколько включат к шести утра, пультов не больше, чем включили", () => {
+    const w = busy();
+    const { on, bars } = w.look("day").ways.forecast!;
+    // Все сутки одинаковые: к шести утра выйдет столько же, сколько всегда
+    expect(on[0]).toBeGreaterThanOrEqual(270);
+    expect(on[0]).toBeLessThanOrEqual(290);
+    expect([on[1] < on[0], on[0] < on[2]]).toEqual([true, true]);
+    expect([bars.length, bars[1], bars[13]]).toEqual([24 - 3, [10, 4], [22, 8]]);
+    expect(w.ways(`last=20&step=${FOUR}`)!.forecast!.bars[1]).toEqual([add([10, 11, 12, 13]), 4 + 4 + 4 + 5]);
+    expect(w.ways("last=20")!.forecast!.on).toEqual(on);
+    expect([
+      w.look("2026-12-26").ways.forecast,
+      w.ways(span("2026-12-27T06:00", "2026-12-28T06:00"))!.forecast,
+    ]).toEqual([null, null]);
+    // Телефон подключали и к вечерам, которые так и не включили
+    const odd = world("2026-12-25T06:00");
+    for (const day of ["25", "26", "27", "28"])
+      for (const hour of ["06", "12"]) {
+        if (day + hour === "2812") break;
+        odd.at(`2026-12-${day}T${hour}:10`);
+        odd.p.gauge("rooms", 1);
+        for (let i = 0; i < 5; i++) {
+          odd.p.step(`${day} ${hour} ${i}`, "open", "pc");
+          odd.p.step(`${day} ${hour} ${i}`, "pair");
+          if (i < 2) odd.p.step(`${day} ${hour} ${i}`, "on");
+        }
+      }
+    const next = odd.look("day").ways.forecast!.bars;
+    expect(next[0]![1]).toBeGreaterThanOrEqual(5); // эти уже есть
+    expect(next.slice(1).every(([come, hold]) => hold <= come)).toBe(true);
+    expect(next[6]).toEqual([2, 2]);
+  });
+
+  it("прогноз мест: по часу, четырём и суткам, на 15 минутах столбиков нет, а пик к утру известен", () => {
+    const w = busy();
+    const day = w.look("day").studio.forecast!;
+    expect([day.most, day.bars.length, day.bars[1]]).toEqual([47, 21, 21]);
+    expect(w.studio(`span=day&step=${FOUR}`)!.forecast).toEqual({ most: 47, bars: [19, 27, 35, 43, 47, 11] });
+    expect(w.studio(`last=30&step=${DAY}`)!.forecast).toEqual({ most: 47, bars: [47] });
+    expect(w.studio("last=6")!.forecast).toEqual({ most: 47, bars: [] });
+    expect(w.look("2026-12-26").studio.forecast).toBeNull();
+  });
+
+  it("лента сходится с периодом", () => {
+    const w = busy();
+    for (const step of [HOUR, FOUR, DAY]) {
+      const [ways, studio] = [w.waysTape(step)!, w.studioTape(step)!];
+      agrees(ways, studio);
+      for (const d of [ways, studio]) expect([d.step, d.starts[0]]).toEqual([step, msk("2026-12-25T06:00")]);
+    }
+    expect(w.waysTape(HOUR)!.on.slice(-20)).toEqual(w.ways("last=20")!.on);
+    expect(w.studioTape(HOUR)!.peak.slice(-20)).toEqual(w.studio("last=20")!.peak);
+    agrees(w.waysTape(HOUR)!, w.studioTape(QUARTER)!);
+  });
+
+  it("час без сервера это пропуск, пустые часы это нули, а время без чисел не ответ", () => {
+    const w = world("2026-12-28T10:00");
+    w.p.gauge("rooms", 0);
+    w.at("2026-12-28T13:30");
+    const [ways, studio] = [w.ways("last=4")!, w.studio(`last=4&step=${HOUR}`)!];
+    expect([ways.on, studio.peak]).toEqual([
+      [0, null, null, 0],
+      [0, null, null, null], // в этом часу мест ещё не считали
+    ]);
+    agrees(ways, studio);
+    expect(all(ways, ON)).toBe(0);
+    const old = span("2020-01-01T00:00", "2020-01-02T00:00");
+    expect([w.ways(old), w.studio(old)]).toEqual([null, null]);
+    const early = world("2026-12-29T06:05"); // шесть утра, базы ещё нет
+    expect([early.ways("span=day")!.on, early.studio("span=day")!.peak]).toEqual([[0], [null]]);
+  });
+
+  it("базе не хватило места: итоги прежние, столбики сходятся, а карточки спорить не начинают", () => {
+    const w = busy();
+    const was = [w.look("2026-12-26"), w.look("week")].map((d) => [d.ways.kinds, d.studio.crowd, d.studio.minutes]);
+    w.halve(SPAN.minute);
+    w.halve(SPAN.hour);
+    expect([w.look("2026-12-26"), w.look("week")].map((d) => [d.ways.kinds, d.studio.crowd, d.studio.minutes])).toEqual(
+      was,
+    );
+    expect(w.look("2026-12-26").studio.starts).toEqual([]);
+    for (const query of QUERIES.filter((x) => x !== "span=2026-12-26"))
+      for (const step of [null, HOUR, FOUR, DAY])
+        agrees(...([w.ways, w.studio].map((of) => of(step ? `${query}&step=${step}` : query)!) as [Ways, Studio]));
+    for (const step of [HOUR, FOUR, DAY]) agrees(w.waysTape(step)!, w.studioTape(step)!);
+    const own = span("2026-12-26T12:00", "2026-12-27T12:00"); // задел пропавшие часы: целые сутки
+    expect([w.ways(own), w.studio(own), w.ask(own)].map((d) => d!.view.from)).toEqual(
+      Array.from({ length: 3 }, () => msk("2026-12-26T06:00")),
+    );
   });
 });

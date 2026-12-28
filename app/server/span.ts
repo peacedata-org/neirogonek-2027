@@ -1,4 +1,4 @@
-/** Какой срок просит страница хозяина: сутки, 7 и 30 дней или свой период у графика «Гости». */
+/** Какой срок просит страница хозяина: сутки, 7 и 30 дней или свой период карточки. */
 import { barOf, DAY, dateOf, dayFrom, dayOf, HOUR, lives } from "../day.ts";
 
 /** to в срок уже не входит. past: он кончился */
@@ -25,7 +25,7 @@ export function spanOf(asked: string | null, now: number): View {
   return { span: long ? asked! : past ? dateOf(day) : "day", from, to: past ? day + DAY : today + DAY, past };
 }
 
-/** Срок для графика «Гости»: span=, как у всей страницы, last=ЧАСЫ или from= и to= в мс, без to по сейчас.
+/** Срок карточки: span=, как у всей страницы, last=ЧАСЫ или from= и to= в мс, без to по сейчас.
  *  since: с какого часа вообще есть числа, hours: с какого целы часы. null: просят непонятное или чисел за это время нет и
  *  быть не может */
 export function viewOf(q: URLSearchParams, since: number | null, hours: number, now: number): View | null {
