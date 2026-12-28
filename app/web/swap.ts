@@ -1,10 +1,11 @@
-/** Новая версия, когда вечер идёт: между песнями эфир переходит в рамку с новой страницей. Перезагрузка сорвала бы полный
- *  экран, а в Firefox и звук. Рамку держит внешнее окно (shell.ts), здесь то, что решает страница, которая сейчас в эфире. */
+/** Новая версия, когда вечер идёт: между песнями или на паузе эфир переходит в рамку с новой страницей. Перезагрузка
+ *  сорвала бы полный экран, а в Firefox и звук. Рамку держит внешнее окно (shell.ts), здесь то, что решает страница,
+ *  которая сейчас в эфире. */
 import { swapPath } from "../shared.ts";
 import { complain } from "./fail.ts";
 import { free, midway, note } from "./fresh.ts";
 import { hear, heir, home, type Kit, tell } from "./home.ts";
-import { type Air, between } from "./ripe.ts";
+import { type Air, between, resting } from "./ripe.ts";
 import { makeShell } from "./shell.ts";
 
 /** Игра или передача надолго: вторая страница всё это время держала бы память. Уберём, а вернутся к песням, поставим снова */
@@ -67,6 +68,14 @@ export function makeSwap({ room, now, calm, give, stay, leave, picture }: Hooks)
     tell(home, "drop");
     forget();
   }
+  /** true: дальше играет новая страница */
+  function pass() {
+    // Рубильник слушаем до последнего мига
+    if (!ready || !midway(asked) || !(between(now()) || resting(now())) || !note(asked)) return false;
+    passing = true;
+    tell(home, "pass", { kit: give() });
+    return true;
+  }
 
   return {
     /** Плееры у новой страницы: прежняя ничего не рисует и не играет, но готова продолжить */
@@ -77,22 +86,23 @@ export function makeSwap({ room, now, calm, give, stay, leave, picture }: Hooks)
     second(mark: string) {
       const to = mark && midway(mark) ? mark : "";
       if (passing || (!to && !asked)) return;
-      away = now().clip ? 0 : away + 1;
+      const air = now();
+      const rests = resting(air);
+      away = air.clip || rests ? 0 : away + 1;
       if (asked && (asked !== to || away > AWAY)) return drop();
-      if (asked || !free(to) || !calm() || !between(now())) return;
+      // На паузе конца песни не ждём: загрузилась, и сразу меняемся
+      if (asked) {
+        if (rests) pass();
+        return;
+      }
+      if (!free(to) || !(rests || (calm() && between(air)))) return;
       if (!heir) makeShell(leave, picture);
       asked = to;
       tell(home, "ask", { room: room(), path: swapPath(to), turn: ++turn });
     },
     /** Замена вот-вот: Аркадия заранее не зовём. Сервер отдаст его слова вместе с новой песней, и начнёт их уже новая страница */
     soon: () => ready && between(now()),
-    /** Песня сменилась. true: дальше играет новая страница */
-    pass() {
-      // Рубильник слушаем до последнего мига
-      if (!ready || !midway(asked) || !between(now()) || !note(asked)) return false;
-      passing = true;
-      tell(home, "pass", { kit: give() });
-      return true;
-    },
+    /** Песня сменилась */
+    pass,
   };
 }

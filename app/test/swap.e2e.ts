@@ -1,6 +1,6 @@
 /** Выкладка посреди вечера: между песнями эфир переходит в новую страницу, а зритель этого не замечает.
- *  Про звук и полный экран спрашиваем так, чтобы браузер не принял вопрос за нажатие. Части: air, telly, fox, wait, rush,
- *  fail, back, edge.
+ *  Про звук и полный экран спрашиваем так, чтобы браузер не принял вопрос за нажатие. Части: air, telly, fox, wait, rest,
+ *  rush, fail, back, edge.
  *  Запуск: bun run test swap */
 import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -100,6 +100,15 @@ const LATER = `(() => {
   if (x) sessionStorage.setItem("fresh", JSON.stringify({ ...x, at: x.at - 11 * 60000 }));
 })()`;
 
+/** Минуты проходят по нашему слову. idle: на экране тихо, а страница живёт. asleep: телевизор спал, и страница молчала */
+const SLEEPY = `(() => {
+  const own = performance.now.bind(performance), day = Date.now;
+  performance.now = () => own() + (top.idle || 0);
+  Date.now = () => day() + (top.asleep || 0);
+})()`;
+const idle = (x: Screen, sec: number) => x.run(`(window.idle = (window.idle || 0) + ${sec * 1000})`);
+const sleep = (x: Screen) => x.run("(window.asleep = 6 * 60000)");
+
 /** Пульт без страницы: помнит всё, что ему сказал сервер. После выкладки подключается сам */
 function phone(base: string, room: string) {
   const it = { views: [] as View[], tvs: [] as number[] };
@@ -170,7 +179,7 @@ const chrome = (each = false) => {
 };
 type Chrome = Awaited<ReturnType<typeof chrome>>;
 /** Экран в Chrome. Вечер включён нажатием, полный экран и звук настоящие */
-async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0, each = false } = {}) {
+async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0, each = false, sleepy = false } = {}) {
   const context = await browser.newContext({ userAgent, viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
   const fails: string[] = [];
@@ -199,6 +208,7 @@ async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0,
       if (top === self) Object.assign(window, { ahead });
       Date.now = () => real() + (top as unknown as { ahead: number }).ahead;
     }, time - Date.now());
+  if (sleepy) await page.addInitScript(SLEEPY);
   const cdp = await context.newCDPSession(page);
   const run = async (expression: string) => {
     const r = await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -570,6 +580,22 @@ async function fox() {
   check("ждёт следующая", await waits(x), await x.look());
   unseen("вторая выкладка", await next(x), "C");
   await alone("вторая выкладка", x);
+  // Долгая пауза: страница сменится молча, а звук после неё спросят уже у новой
+  await sing(x);
+  it.act("play", 0);
+  await until(() => it.last()!.paused);
+  const { at } = await x.look();
+  await s.deploy(release("D"));
+  await it.ready();
+  await run(LATER);
+  await run(`(() => { const p = document.querySelector("iframe").contentWindow.performance, real = p.now.bind(p);
+    p.now = () => real() + 61000; })()`);
+  check("на паузе страница сменилась", await until(async () => (await x.look()).in === "D", 40_000), await x.look());
+  await alone("на паузе", x);
+  it.act("play", 1);
+  const goes = await until(async () => (await x.look()).sounds, 8000);
+  const after = await x.look();
+  check("сняли с паузы: звучит с того же места", goes && !after.warn && Math.abs(after.at - at) < 3, [at, after]);
   const shut = await page.run<string[]>(OPEN(it.last()!.song.clip));
   check("все источники звука открыты", !shut.length, shut);
   const told = (await page.run<string[]>("window.told")).filter((t) => t.includes(`"fail"`));
@@ -687,6 +713,163 @@ async function wait() {
   ]);
   await browser.close();
   await Promise.all([s.stop(), night.stop()]);
+}
+
+/** Долгая пауза и сон. Песня не меняется, а страница меняется: стоит всё там же и по нажатию играет с того же места */
+async function rest() {
+  const browser = await chrome(true);
+  /** Дольше любой проверки: до кого очередь не дошла, тот сам не обновится */
+  const queue = { SHOW_FRESH: String(30 * 86_400) };
+  type Case = { s: Awaited<ReturnType<typeof studio>>; x: Guest };
+  const pause = async ({ phone }: Guest, mode: "clip" | "menu") => {
+    phone.act("play", 0);
+    if (mode === "menu") phone.act("go", "menu");
+    return until(() => phone.last()!.paused && phone.last()!.mode === mode, 4000);
+  };
+  /** Страница сменилась на паузе, и дальше всё как было */
+  async function changed(name: string, x: Guest, to: string, was: { at: number; n: number; mode: string }) {
+    const came = await until(async () => (await x.look()).in === to, 40_000);
+    const now = await x.look();
+    check(`${name}: страница новая`, came && now.full && !now.warn && !now.idle && !now.ident, now);
+    await alone(name, x);
+    const it = x.phone.last()!;
+    check(`${name}: та же пауза той же песни`, it.paused && it.n === was.n && it.mode === was.mode && !now.sounds, [
+      it.paused,
+      it.n,
+      it.mode,
+      was,
+    ]);
+    single(name, x);
+    await x.shot(name);
+    x.phone.act("go", "clip");
+    x.phone.act("play", 1);
+    const goes = await until(async () => (await x.look()).sounds, 8000);
+    const after = await x.look();
+    check(`${name}: сняли, и звучит с того же места`, goes && !after.warn && Math.abs(after.at - was.at) < 3, [
+      was.at,
+      after,
+    ]);
+    check(`${name}: в паузы между песнями это не попало`, !x.gaps.some((g) => g.swap), x.gaps);
+    const last = (await next(x)).at(-1)!;
+    check(`${name}: следующая песня там же`, last.in === to && last.sounds && !last.warn, last);
+    check(`${name}: без перезагрузки, писать не о чем`, x.loads() === 1 && !x.fails.length, x.fails);
+  }
+  const place = async (x: Guest) => {
+    const { n, mode } = x.phone.last()!;
+    return { at: (await x.look()).at, n, mode };
+  };
+
+  const cases: [name: string, env: object, work: (name: string, it: Case) => Promise<void>][] = [
+    [
+      "пауза в меню",
+      {},
+      async (name, { s, x }) => {
+        check(`${name}: стоим`, await pause(x, "menu"));
+        await s.deploy(release("menu"));
+        await x.phone.ready();
+        await Bun.sleep(3000);
+        check(`${name}: первую минуту не трогаем`, !(await x.look()).frames);
+        await idle(x, 50);
+        const { sel } = x.phone.last()!;
+        x.phone.act("right");
+        await until(() => x.phone.last()!.sel !== sel, 3000);
+        await Bun.sleep(1500);
+        await idle(x, 50);
+        await Bun.sleep(6000); // после скачка часов страница ждёт, пока сервер подаст голос
+        const now = await x.look();
+        check(`${name}: меню листали с телефона, минуту считаем заново`, !now.frames && now.in === "A", now);
+        x.phone.tvs.length = 0;
+        const was = await place(x);
+        await idle(x, 15);
+        await changed(name, x, "menu", was);
+      },
+    ],
+    [
+      "новая ждала конца песни",
+      {},
+      async (name, { s, x }) => {
+        await s.deploy(release("clip"));
+        check(`${name}: ждёт`, await waits(x), await x.look());
+        await sing(x);
+        check(`${name}: стоим`, await pause(x, "clip"));
+        await Bun.sleep(2000);
+        const same = await x.look();
+        check(`${name}: на короткой паузе страница прежняя`, same.in === "A" && !same.words.includes("pass"), same);
+        x.phone.tvs.length = 0;
+        const was = await place(x);
+        await idle(x, 61);
+        await changed(name, x, "clip", was);
+      },
+    ],
+    [
+      "проспал выкладку на паузе",
+      queue,
+      async (name, { s, x }) => {
+        check(`${name}: стоим`, await pause(x, "menu"));
+        const was = await place(x);
+        await s.deploy(release("slept"));
+        await x.phone.ready();
+        await idle(x, 61);
+        await Bun.sleep(6000);
+        check(`${name}: пока не спал, ждёт очереди`, !(await x.look()).frames);
+        await sleep(x);
+        await until(() => x.phone.last()!.tvs === 0, 15_000); // во сне связь пропала, и он подключается заново
+        await until(() => x.phone.last()!.tvs === 1, 15_000);
+        x.phone.tvs.length = 0;
+        await changed(name, x, "slept", was);
+      },
+    ],
+    [
+      "проспал и поёт",
+      queue,
+      async (name, { s, x }) => {
+        await s.deploy(release("awake"));
+        await x.phone.ready();
+        await sing(x);
+        await Bun.sleep(3000);
+        check(`${name}: пока не спал, ждёт очереди`, !(await x.look()).frames);
+        await sleep(x);
+        check(`${name}: проснулся, и новая сразу грузится`, await waits(x), await x.look());
+        const now = await x.look();
+        check(`${name}: песню не прерываем`, now.in === "A" && now.sounds && !now.words.includes("pass"), now);
+        const last = (await next(x)).at(-1)!;
+        check(`${name}: со следующей страница новая`, last.in === "awake" && last.sounds && last.full, last);
+        check(`${name}: писать не о чем`, x.loads() === 1 && !x.fails.length, x.fails);
+      },
+    ],
+    [
+      "на паузе не вышло",
+      {},
+      async (name, { s, x }) => {
+        check(`${name}: стоим`, await pause(x, "clip"));
+        const was = await place(x);
+        await s.deploy(spoil("mute", "window.WebSocket = class { static OPEN = 1; close() {} };"));
+        await x.phone.ready();
+        await idle(x, 61);
+        check(`${name}: плееры вернулись`, await until(async () => (await x.look()).words.includes("stay"), 40_000));
+        const now = await x.look();
+        check(`${name}: прежняя стоит на паузе`, now.in === "A" && now.old && !now.frames && !now.sounds, now);
+        check(`${name}: одна запись в журнале`, x.fails.join() === "Fresh page: did not connect", x.fails);
+        x.phone.act("play", 1);
+        const goes = await until(async () => (await x.look()).sounds, 8000);
+        const after = await x.look();
+        check(`${name}: сняли, и звучит с того же места`, goes && Math.abs(after.at - was.at) < 3, [was.at, after]);
+      },
+    ],
+  ];
+  await Promise.all(
+    cases.map(async ([name, env, work], i) => {
+      const s = await studio(`${dir}/rest${i}`, PORT + i, env);
+      const x = await screen(browser, s.base, TELLY, { each: true, sleepy: true });
+      await sing(x);
+      await work(name, { s, x }).catch((e: Error) =>
+        check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false),
+      );
+      x.phone.end();
+      await s.stop();
+    }),
+  );
+  await browser.close();
 }
 
 /** Что бы ни случилось с новой страницей, вечер идёт дальше */
@@ -1118,7 +1301,7 @@ async function rush() {
   ).catch((e: Error) => check(e.message.split("\n").slice(0, 3).join(" "), false));
   await browser.close();
 }
-const PARTS: Record<string, () => Promise<void>> = { air, telly, fox, wait, rush, fail, back, edge };
+const PARTS: Record<string, () => Promise<void>> = { air, telly, fox, wait, rest, rush, fail, back, edge };
 await PARTS[part]!().catch((e: Error) => check(e.message.split("\n").slice(0, 3).join(" "), false));
 check("ошибок на страницах нет", !errors.length, errors);
 rmSync(dir, { recursive: true, force: true });

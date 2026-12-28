@@ -2,7 +2,7 @@
  *  Пока они совпадают, страница только сравнивает две строки. Когда можно меняться, решает ripe.ts. */
 import type { Pages } from "../shared.ts";
 import { pathname } from "./home.ts";
-import { may, tries } from "./ripe.ts";
+import { may, slept, tries } from "./ripe.ts";
 import { save, stored } from "./storage.ts";
 
 const KEY = "fresh";
@@ -31,10 +31,23 @@ export const midway = (mark: string) => !!now && now.swap === true && stale("tv"
 /** Новой странице: сервер всё ещё хочет в эфире именно её */
 export const welcome = () => !!now && now.swap === true && !!now.tv && now.tv === mine;
 
+/** Столько после сна считаем экран только что проснувшимся: Wi-Fi возвращается не сразу */
+const UP = 2 * 60_000;
+let beat = 0;
+let up = -Infinity;
+/** Зовём раз в секунду. Телевизор спал, значит, замолчали и мы. Спрашиваем часы: performance.now во сне может стоять */
+export function pulse() {
+  if (slept(beat, Date.now())) up = performance.now();
+  beat = Date.now();
+}
+export const woke = () => performance.now() - up < UP;
+
 let turn = { mark: "", at: 0 };
-/** Дошла ли до нас очередь. О выкладке триста экранов узнают в одну секунду, а новую страницу качают вразнобой */
+/** Дошла ли до нас очередь. О выкладке триста экранов узнают в одну секунду, а новую страницу качают вразнобой.
+ *  Проснувшийся экран не ждёт: просыпаются все в разное время, а страница у него бывает старше на несколько выкладок */
 export function queue(mark: string) {
   if (turn.mark !== mark) turn = { mark, at: performance.now() + Math.random() * now!.spread * 1000 };
+  if (woke()) turn.at = 0;
   return performance.now() >= turn.at;
 }
 

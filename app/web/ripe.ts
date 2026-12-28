@@ -51,7 +51,14 @@ export type Pocket = {
 };
 export const pocket = (x: Pocket) => x.back <= BACK && !x.touched && !x.open && !x.typed && !x.air;
 
-/** Экран, где вечер идёт. Меняем страницу только между песнями и только если всё спокойно */
+/** Страница молчала столько: телевизор спал или браузер заморозил вкладку. Скрытую, но живую он будит раз в минуту.
+ *  Начинается с нуля: первый взгляд ещё не с чем сравнить */
+const SLEPT = 5 * 60_000;
+export const slept = (was: number, now: number) => was > 0 && now - was >= SLEPT;
+/** Проснувшемуся экрану минуту тишины не ждём, но рядом с нажатием всё равно не моргаем */
+const WAKING = 5000;
+
+/** Экран, где вечер идёт. Меняем страницу между песнями или на долгой паузе и только если всё спокойно */
 export type Air = {
   /** Сервер на связи, иначе новой странице не подключиться */
   linked: boolean;
@@ -59,6 +66,12 @@ export type Air = {
   seen: boolean;
   /** Вечер идёт, на экране клип, паузы нет */
   clip: boolean;
+  /** Вечер на паузе, на экране клип или меню */
+  paused: boolean;
+  /** Сколько миллисекунд на экране ничего не меняется и его не трогают */
+  still: number;
+  /** Телевизор только что проснулся */
+  woke: boolean;
   /** Аркадий говорит или думает над ответом: новая страница повторила бы его с начала */
   talk: boolean;
   /** Поверх клипа что-то есть: настройки, код, доска с цифрами, просьба нажать ОК */
@@ -75,5 +88,8 @@ export function night(at: Date) {
   const minute = at.getHours() * 60 + at.getMinutes();
   return minute >= 23 * 60 + 30 || minute < 30;
 }
-export const between = (x: Air) =>
-  x.linked && x.seen && x.clip && !x.talk && !x.open && !x.held && !x.scene && !night(x.at);
+const easy = (x: Air) => x.linked && x.seen && !x.talk && !x.open && !x.held && !x.scene && !night(x.at);
+/** Песня сменилась */
+export const between = (x: Air) => x.clip && easy(x);
+/** Стоим на паузе, и рядом никого: песню не прервём, а моргнуть не страшно */
+export const resting = (x: Air) => x.paused && x.still >= (x.woke ? WAKING : CALM) && easy(x);
