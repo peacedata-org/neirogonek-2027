@@ -597,7 +597,6 @@ iframe {
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
-#samples strong,
 #answers strong,
 #cuts strong {
   margin-right: 7px;
@@ -621,6 +620,18 @@ iframe {
   color: #aaaab4;
   font-variant-numeric: tabular-nums;
 }
+#samples .primary {
+  margin-right: 4px;
+  padding: 0 11px;
+}
+#samples .primary[aria-pressed="true"] {
+  background: var(--teal);
+}
+@media (max-width: 1260px) and (min-width: 981px), (max-width: 770px) {
+  #samples small {
+    display: none;
+  }
+}
 #samples button[aria-pressed="true"] svg {
   fill: currentColor;
   stroke: none;
@@ -635,7 +646,6 @@ iframe {
   width: 14px;
 }
 @media (max-width: 470px) {
-  #samples strong,
   #answers strong {
     display: none;
   }

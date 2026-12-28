@@ -17,7 +17,8 @@ async function start() {
   const $ = (id) => document.getElementById(id);
   const view = location.pathname === "/view";
   const player = createPlayer();
-  const toggleSound = soundPanel(player, view);
+  const bank = await samples(view ? null : $("samples"), player, listen, stopPreview, revealSample);
+  const toggleSound = soundPanel(player, view, bank);
   const sizes = { tv: [1920, 1080], pc: [1440, 900], phone: [390, 844], wide: [844, 390] };
   const scenes = await fetch("/scenes.json").then((r) => r.json());
   const all = (q) => [...document.querySelectorAll(q)];
@@ -63,7 +64,15 @@ async function start() {
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const viewport = $("canvas"),
     page = $("page");
-  if (view) remote(player, toggleSound, () => !loading && docs[docs.length - 1]);
+  if (view)
+    remote(
+      player,
+      () => {
+        toggleSound();
+        soundChanged();
+      },
+      () => !loading && docs[docs.length - 1],
+    );
   const status = (message, ok = false) => {
     $("save").textContent = message;
     $("save").classList.toggle("ok", ok);
@@ -92,8 +101,9 @@ async function start() {
         return;
       }
       if (msg.type === "answer-preview") {
+        if (draft?.scene !== "G4" || draft.skin !== "signal") return;
         selectAnswer(msg.cue);
-        previewAnswer();
+        playScene(true);
         return;
       }
       if (msg.type === "reload") {
@@ -284,8 +294,8 @@ async function start() {
       return;
     }
     const current = ++revision;
-    stopAnswer();
-    player.stop();
+    stopPreview();
+    bank?.show(null);
     cutController?.abort();
     cutController = null;
     const [oldScene, oldDevice, oldSkin] = rendered.split(":");
@@ -372,11 +382,9 @@ async function start() {
         watchCues(screen, player, () => current === revision && running);
       animate();
       refresh();
+      bank?.show(s.id);
       fit();
-      if (draft.skin === "signal" && oldScene && oldScene !== s.id) {
-        if (s.id === "G4" && running) previewAnswer(false);
-        else sceneCue(screen, player, s.id);
-      }
+      if (oldScene && oldScene !== s.id) playScene(false);
       $("loading").hidden = true;
       $("page").dataset.scene = s.id;
       for (const doc of docs) doc.addEventListener("scroll", draw);
@@ -594,7 +602,7 @@ async function start() {
     b.dataset.answer = name;
     b.onclick = () => {
       selectAnswer(name);
-      if (listen()) $("animate").click();
+      if (listen()) previewAnswer();
     };
     $("audition").before(b);
   }
@@ -631,26 +639,25 @@ async function start() {
   $("audition").onclick = () => {
     if (reference && listen()) previewAnswer(true, reference);
   };
-  const bank = view
-    ? null
-    : samples(
-        $("samples"),
-        listen,
-        (buffer, lead) => {
-          if (draft.scene === "G4" && lead > 0) {
-            cancelAnswer = revealAnswer(docs, player, true, buffer, lead);
-            return 680 - lead;
-          }
-          player.play(buffer);
-          return 0;
-        },
-        () => {
-          stopAnswer();
-          player.stop();
-        },
-      );
+  function revealSample(replay, sample, lead) {
+    if (draft.skin !== "signal") return;
+    cancelAnswer = revealAnswer(docs, player, replay, sample, lead);
+    return cancelAnswer;
+  }
+  function playScene(replay) {
+    if (loading || !draft) return;
+    const reveal = draft.scene === "G4" && draft.skin === "signal" && (replay || running);
+    if (bank?.scene(draft.scene, replay, reveal)) return;
+    if (reveal) previewAnswer(replay);
+    else if (!replay && draft.skin === "signal") sceneCue(docs[docs.length - 1], player, draft.scene);
+  }
+  function soundChanged() {
+    stopAnswer();
+    if (player.audible && !loading && draft) bank?.scene(draft.scene, true, draft.scene === "G4");
+  }
   if (!view) {
-    for (const id of ["sound", "fx-power", "soundBank"]) $(id).addEventListener("click", stopAnswer);
+    $("sound").addEventListener("click", soundChanged);
+    for (const id of ["fx-power", "soundBank"]) $(id).addEventListener("click", stopAnswer);
     $("fx-volume").addEventListener("input", () => {
       if (!$("fx-volume").valueAsNumber) stopAnswer();
     });
@@ -660,25 +667,24 @@ async function start() {
     cancelAnswer?.();
     cancelAnswer = null;
   }
+  function stopPreview() {
+    stopAnswer();
+    player.stop();
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopAnswer();
   });
   function previewAnswer(replay = true, sample) {
     if (loading || draft?.scene !== "G4" || draft.skin !== "signal") return;
-    stopAnswer();
-    player.stop();
+    stopPreview();
     cancelAnswer = revealAnswer(docs, player, replay, sample);
   }
   function previewMinute() {
     if (!loading && draft.scene === "D3" && draft.skin === "signal") docs[0].dispatchEvent(new Event("minute-preview"));
   }
   function animate() {
-    if (!running) {
-      player.stop();
-      stopAnswer();
-    }
+    if (!running) stopPreview();
     for (const doc of docs) doc.documentElement.classList.toggle("running", running);
-    bank?.show(draft.skin === "signal" ? draft.scene : null);
     $("answers").hidden = view || draft.scene !== "G4" || draft.skin !== "signal";
     $("sampleError").hidden = true;
     if (draft.scene === "G4" && draft.skin === "signal") {
@@ -699,7 +705,7 @@ async function start() {
   }
   $("animate").onclick = () => {
     if (draft.scene === "G4" && draft.skin === "signal") {
-      previewAnswer();
+      playScene(true);
       if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "answer-preview", cue: player.answer[0] }));
       return;
     }
@@ -711,6 +717,7 @@ async function start() {
     running = !running;
     draft.running = running;
     animate();
+    if (running) bank?.scene(draft.scene, true, false);
     send(true);
   };
   $("guides").onclick = () => pressed($("guides"), !($("safe").hidden = !$("safe").hidden));
@@ -779,7 +786,7 @@ async function start() {
 
   viewport.onpointerdown = (e) => {
     if (view || loading || !draft || e.button === 2) return;
-    stopAnswer();
+    if (cancelAnswer) stopAnswer();
     e.preventDefault();
     document.activeElement?.blur();
     const corner = e.target.dataset.h;

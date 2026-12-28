@@ -52,10 +52,24 @@ export function revealAnswer(docs, player, replay, reference, lead = reference ?
   fade(tv.querySelector("#game footer"), impact);
   fade(phone?.getElementById("who"), impact);
   fade(phone?.getElementById("ptext"), impact);
-  const cue = setTimeout(() => {
-    if (answer.isConnected && !document.querySelector("dialog[open]")) player.play(reference || "answer");
-  }, impact - lead);
+  let cue,
+    cancelled = false;
+  function start(buffer) {
+    if (cancelled) return;
+    if (reference?.ready) for (const a of animations) a.play();
+    cue = setTimeout(() => {
+      if (!answer.isConnected || document.querySelector("dialog[open]")) return;
+      if (reference?.ready) reference.fire(buffer);
+      else player.play(reference || "answer");
+    }, impact - lead);
+  }
+  if (reference?.ready) {
+    // Скрываем ответ сразу, а отсчёт до удара начинаем после декодирования MP3.
+    for (const a of animations) a.pause();
+    reference.ready.then(start);
+  } else start();
   return () => {
+    cancelled = true;
     clearTimeout(cue);
     for (const a of animations) a.cancel();
   };

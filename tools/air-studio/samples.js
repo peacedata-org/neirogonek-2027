@@ -1,74 +1,133 @@
 import { icon } from "./icons.js";
 
-// Личные записи доступны только редактору. Декодируем одну по нажатию.
-export function samples(root, listen, play, stop) {
-  let active, end, catalog, current;
+// Точки монтажа в личных записях: название, начало и длина (с), уровень относительно оригинала.
+const videoAnswer = ["Табло", 0, 1.8, 0.45];
+const scenes = {
+  G0: ["Таймер", 0.99, 28.96, 0.8],
+  "G0+": ["Верно", 0.045, 1.87, 0.78],
+  G1: ["Вопрос", 0.055, 1.9, 0.62],
+  G2: ["Реклама", 4.19, 1.94],
+  G3: ["Вопрос", 0.055, 21.32, 0.5],
+  G4: ["Табло"],
+  G5: ["Верно"],
+  G6: ["Вопрос", 8.67, 12.67, 0.5],
+  G7: ["Таймер", 0.055, 29.9, 0.85],
+  G8: videoAnswer,
+  G9: ["Реклама", 0.025, 7.55],
+  G10: videoAnswer,
+  G11: ["Верно", 0, 1.6, 0.5],
+  M4: videoAnswer,
+  M5: videoAnswer,
+};
+const pads = { round: "G2", ask: "G3", answer: "G4", win: "G5", miss: "G7", end: "G9" };
+
+export async function samples(root, player, listen, stop, reveal) {
+  // На сетевой монитор не передаём ни список, ни сами файлы.
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  const list = await fetch("/samples/index.json")
+    .then((r) => r.json())
+    .catch(() => []);
+  if (!Array.isArray(list) || !list.length) return;
+  const tracks = new Map(list.map((item, index) => [item.label, { ...item, index }]));
+  const cache = new Map();
+  let active, current;
+
   function paint(button, playing) {
+    if (!button) return;
     button.setAttribute("aria-pressed", String(playing));
+    if (button.dataset.fx) return;
     button.querySelector("svg").outerHTML = icon(playing ? "stop" : "play");
     button.title = playing ? "Остановить" : "Послушать";
   }
+
   function clear() {
-    clearTimeout(end);
     if (!active) return;
     active.controller.abort();
     paint(active.button, false);
     active = null;
     return true;
   }
-  function buttonFor({ label, seconds, gain = 1, lead = 0 }, index) {
+
+  async function decode(index, signal) {
+    if (cache.has(index)) return cache.get(index);
+    const response = await fetch("/samples/" + index + ".mp3", { signal });
+    if (!response.ok) throw new Error();
+    const decoder = new OfflineAudioContext(1, 1, 22050);
+    const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
+    if (!signal.aborted) {
+      // Не держим всю библиотеку в памяти при проходе по кадрам.
+      if (cache.size >= 2) cache.delete(cache.keys().next().value);
+      cache.set(index, buffer);
+    }
+    return buffer;
+  }
+
+  function play([label, start = 0, duration, level = 1], button, animate, replay) {
+    const { index, gain = 1, lead = 0 } = tracks.get(label);
+    const controller = new AbortController();
+    const { signal } = controller;
+    active = { button, controller };
+    paint(button, true);
+    const ended = () => {
+      if (!signal.aborted) clear();
+    };
+    const ready = decode(index, signal).catch(() => {
+      if (signal.aborted) return;
+      clear();
+      if (button) button.title = "Не удалось открыть запись";
+    });
+    const fire = (buffer) => {
+      if (buffer && !signal.aborted) player.playSample(buffer, { start, duration, gain: gain * level, ended });
+    };
+    if (!animate || !lead || !reveal(replay, { ready, fire }, lead)) ready.then(fire);
+  }
+
+  function buttonFor(cue, title, scene) {
     const button = document.createElement("button");
-    const duration = document.createElement("small");
-    const length = seconds.toFixed(1).replace(".", ",") + " с";
-    duration.textContent = length;
     button.innerHTML = icon("play");
-    button.append(label, duration);
+    button.append(title);
+    if (scene) button.className = "primary";
+    else {
+      const duration = document.createElement("small");
+      duration.textContent = tracks.get(cue[0]).seconds.toFixed(1).replace(".", ",") + " с";
+      button.append(duration);
+    }
     paint(button, false);
-    button.onclick = async () => {
+    button.onclick = () => {
       const same = active?.button === button;
       stop();
-      if (same || !listen()) return;
-      duration.textContent = length;
-      const controller = new AbortController();
-      const { signal } = controller;
-      active = { button, controller };
-      paint(button, true);
-      try {
-        const response = await fetch("/samples/" + index + ".mp3", { signal });
-        if (!response.ok) throw new Error();
-        const decoder = new OfflineAudioContext(1, 1, 22050);
-        const data = await decoder.decodeAudioData(await response.arrayBuffer());
-        if (signal.aborted) return;
-        for (let channel = 0; channel < data.numberOfChannels; channel++) {
-          const samples = data.getChannelData(channel);
-          for (let i = 0; i < samples.length; i++) samples[i] *= gain;
-        }
-        const delay = play(data, lead);
-        end = setTimeout(clear, data.duration * 1000 + delay);
-      } catch {
-        if (signal.aborted) return;
-        clear();
-        button.title = "Не удалось открыть запись";
-        duration.textContent = "Нет файла";
-      }
+      if (!same && listen()) play(cue, button, current === "G4", true);
     };
     return button;
   }
+  const originals = root ? list.map(({ label }) => buttonFor([label], label)) : [];
   return {
     clear,
-    async show(scene) {
+    complete: Object.values(scenes).every(([label]) => tracks.has(label)),
+    show(scene) {
+      if (!root || scene === current) return;
       current = scene;
-      root.hidden = true;
-      if (!["G3", "G4", "G5"].includes(scene)) return;
-      catalog ??= fetch("/samples/index.json")
-        .then((r) => r.json())
-        .then((list) => root.append(...list.map(buttonFor)));
-      try {
-        await catalog;
-        if (current === scene) root.hidden = !root.querySelector("button");
-      } catch {
-        catalog = null;
-      }
+      const cue = scenes[scene];
+      root.hidden = !cue || !tracks.has(cue[0]);
+      root.textContent = "";
+      if (root.hidden) return;
+      const title = { G2: "Рубрика", G9: "Финал" }[scene] || cue[0];
+      root.append(buttonFor(cue, "Миллионер · " + title, true), ...originals);
+    },
+    scene(id, replay, animate) {
+      const cue = scenes[id];
+      if (!cue || !tracks.has(cue[0]) || !player.audible) return false;
+      stop();
+      play(cue, root?.firstElementChild, animate, replay);
+      return true;
+    },
+    pad(button) {
+      const cue = scenes[pads[button.dataset.fx]];
+      if (!cue || !tracks.has(cue[0])) return false;
+      const same = active?.button === button;
+      stop();
+      if (!same) play(cue, button);
+      return true;
     },
   };
 }

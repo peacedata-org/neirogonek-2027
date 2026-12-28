@@ -58,7 +58,7 @@ function speaker(on) {
   return glyph("M3 9h4l5-4v14l-5-4H3z" + (on ? "M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" : "M16 10l5 5m0-5-5 5"));
 }
 
-export function soundPanel(player, view) {
+export function soundPanel(player, view, samples) {
   let on = false;
   let volume = 30;
   player.volume(volume / 100);
@@ -120,6 +120,12 @@ export function soundPanel(player, view) {
   const value = dialog.querySelector("output");
   const note = dialog.querySelector("#fx-note");
   const choices = chimes.map(([id]) => dialog.querySelector('[data-fx="' + id + '"]'));
+  if (samples?.complete) {
+    dialog.querySelector("h3").textContent = "Игры · Миллионер";
+    choices[0].closest("section").hidden = true;
+    const timer = dialog.querySelector('[data-fx="miss"]');
+    timer.innerHTML = glyph("M12 5a8 8 0 1 1 0 16 8 8 0 1 1 0-16M12 5V2m-3 0h6m-3 7v4l3 2") + "Таймер";
+  }
 
   function paint(failed = false) {
     choices.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.fx === player.choice)));
@@ -151,7 +157,10 @@ export function soundPanel(player, view) {
   };
   bank.onclick = () => dialog.showModal();
   dialog.querySelector("#fx-close").onclick = () => dialog.close();
-  dialog.onclose = () => player.stop();
+  dialog.onclose = () => {
+    samples?.clear();
+    player.stop();
+  };
   dialog.onclick = (event) => {
     if (event.target === dialog) {
       const r = dialog.getBoundingClientRect();
@@ -167,6 +176,8 @@ export function soundPanel(player, view) {
     }
     if (!on) toggle();
     if (!on) return;
+    if (samples?.complete && samples.pad(pad)) return;
+    samples?.clear();
     player.stop();
     player.select(pad.dataset.fx);
     paint();

@@ -96,18 +96,39 @@ export function createPlayer() {
     }
   }
 
-  function play(name, signal, offset = 0, quiet = false) {
+  const audible = () => !!context && context.state !== "closed" && volume > 0 && !document.hidden;
+
+  function playSample(buffer, { start = 0, duration, gain = 1, ended } = {}) {
+    const available = buffer?.duration - start;
+    const length = Math.min(duration ?? available, available);
+    if (
+      !Number.isFinite(start) ||
+      start < 0 ||
+      !Number.isFinite(length) ||
+      length <= 0 ||
+      !Number.isFinite(gain) ||
+      gain <= 0
+    )
+      return ended?.();
+    play(buffer, undefined, 0, false, { start, length, gain, ended, trimmed: length < available });
+  }
+
+  function play(name, signal, offset = 0, quiet = false, clip) {
     if (name === "answer") name = answer[0];
     if (name === "win") name = choice;
     // У прикреплённого для сравнения фрагмента уже есть буфер. В банк эффектов он не попадает.
     const sample = typeof name !== "string" && name;
     const make = sample ? answerEffect : synth.get(name);
-    if (!make || !context || !volume || document.hidden || signal?.aborted) return;
+    if (!make || !audible() || signal?.aborted) return clip?.ended?.();
     // Одна кнопка, одна перебивка, один титр. Даже пока контекст просыпается.
     slots.get(make)?.cancel();
+    // Обработчик окончания мог сменить сцену, запустить следующий звук или выключить всё.
+    if (slots.has(make) || !audible() || signal?.aborted) return clip?.ended?.();
     const requested = performance.now();
-    let source, deadline;
+    let source, deadline, level;
+    const slot = { start, cancel, playing: () => !!source };
     function cancel() {
+      if (slots.get(make) !== slot) return;
       clearTimeout(deadline);
       slots.delete(make);
       signal?.removeEventListener("abort", cancel);
@@ -116,9 +137,17 @@ export function createPlayer() {
         source.stop();
         source.disconnect();
       }
+      level?.disconnect();
+      // Запись может быть длиннее таймера засыпания.
+      if (sample && !slots.size) {
+        clearTimeout(nap);
+        nap = setTimeout(rest, 4000);
+      }
+      clip?.ended?.();
     }
     function start() {
-      if (source || context.state !== "running") return;
+      if (slots.get(make) !== slot || source || context.state !== "running") return;
+      if (!audible()) return cancel();
       clearTimeout(deadline);
       if (performance.now() - requested > 70) return cancel();
       const key = quiet ? name + ":clip" : name;
@@ -132,14 +161,37 @@ export function createPlayer() {
       }
       const elapsed = performance.now() - requested;
       if (elapsed > 70) return cancel();
-      source = context.createBufferSource();
-      source.buffer = buffer;
-      source.onended = cancel;
-      source.connect(output);
-      // У короткого звона важна атака, у перебивки — совпадение с кадром.
-      source.start(0, make === chimeEffect || make === answerEffect ? 0 : offset + elapsed / 1000);
+      const node = context.createBufferSource();
+      try {
+        node.buffer = buffer;
+        node.onended = cancel;
+        if (clip) {
+          // Один исходный буфер на все сцены: края и громкость меняем только для этого источника.
+          const { start, length, gain, trimmed } = clip;
+          const now = context.currentTime;
+          level = context.createGain();
+          level.gain.setValueAtTime(start ? 0 : gain, now);
+          if (start) level.gain.linearRampToValueAtTime(gain, now + Math.min(0.008, length / 4));
+          if (trimmed) {
+            level.gain.setValueAtTime(gain, now + length - Math.min(0.12, length / 3));
+            level.gain.linearRampToValueAtTime(0, now + length);
+          }
+          level.connect(output);
+          node.connect(level);
+          node.start(now, start, length);
+        } else {
+          node.connect(output);
+          // У короткого звона важна атака, у перебивки — совпадение с кадром.
+          node.start(0, make === chimeEffect || make === answerEffect ? 0 : offset + elapsed / 1000);
+        }
+        source = node;
+      } catch {
+        node.onended = null;
+        node.disconnect();
+        cancel();
+      }
     }
-    slots.set(make, { start, cancel, playing: () => !!source });
+    slots.set(make, slot);
     if (context.state !== "running") deadline = setTimeout(cancel, 70);
     signal?.addEventListener("abort", cancel, { once: true });
     wake();
@@ -149,6 +201,10 @@ export function createPlayer() {
   return {
     enable,
     play,
+    playSample,
+    get audible() {
+      return audible();
+    },
     stop,
     get answer() {
       return answer;
