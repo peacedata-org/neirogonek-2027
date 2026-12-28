@@ -1,6 +1,8 @@
 /** Как страница телевизора обходится с зеркалами: когда пробует, когда верит и когда больше не трогает */
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { View } from "../shared.ts";
+import { haul } from "../web/haul.ts";
+import type { Ask } from "../web/stock.ts";
 
 const M1 = "https://m1.example.org";
 const M2 = "https://m2.example.org";
@@ -315,4 +317,230 @@ test("место на диске: браузер сказал, не умеет, 
   said.push((await shelf()).split("slipped 0, ")[1]);
   const none = "disk 0 of 0 MB";
   expect(said).toEqual(["disk 12 of 2640 MB", none, none, none, none]);
+});
+
+// Воркеры. Окно, которое их заводит, и сами они здесь подставные: настоящие проверяет ahead.e2e.ts
+
+type Hand = { off: boolean; url: string };
+/** Окно, где живут воркеры. deaf: воркер не запускается, mute: молчит */
+function outer({ deaf = false, mute = false } = {}) {
+  const hands: Hand[] = [];
+  const it = { hands, deaf, mute, running: () => hands.filter((x) => !x.off).map((x) => x.url) };
+  class Worker implements Hand {
+    off = false;
+    url = "";
+    onmessage: ((e: object) => void) | null = null;
+    onerror: ((e: object) => void) | null = null;
+    stop = new AbortController();
+    clip: ReturnType<typeof haul> | undefined;
+    constructor() {
+      hands.push(this);
+      if (it.deaf) queueMicrotask(() => this.onerror && this.onerror({ preventDefault() {} }));
+    }
+    postMessage(ask: Ask) {
+      if (it.deaf || it.mute) return;
+      this.answer(ask).then(
+        (data) => this.off || this.onmessage!({ data }),
+        (e) => this.off || this.onmessage!({ data: { why: String(e) } }),
+      );
+    }
+    async answer(ask: Ask) {
+      if (!ask) return {};
+      if (ask !== true) return { size: (await (this.clip = haul(ask.url, ask.room, this.stop.signal))).size };
+      const { size } = await (await this.clip!).take();
+      return { size, url: (this.url = `blob:hand-${hands.indexOf(this)}`) };
+    }
+    terminate() {
+      this.off = true;
+      this.stop.abort();
+    }
+  }
+  return Object.assign(it, { window: { Worker, Map } as unknown as Window & typeof globalThis });
+}
+/** Вес бывает и не настоящий, поэтому и ссылку на такой клип даём сами */
+class Links extends URL {
+  static override createObjectURL = () => "blob:page";
+  static override revokeObjectURL = () => {};
+}
+const weighing = (size: number) =>
+  Object.assign(new Response(null, { headers: { "Content-Length": String(size) } }), {
+    blob: async () => ({ size }) as Blob,
+  });
+/** Ещё одна страница: своя память, а окно, где живут воркеры, прежнее */
+async function another(random: number) {
+  vi.stubGlobal("Math", Object.assign(Object.create(Math), { random: () => random }));
+  vi.resetModules();
+  return (await import("../web/ahead.ts")) as Ahead;
+}
+
+test("воркер: клип у него, играющий цел, пока плеер не ушёл на другой, а потом место свободно сразу", async () => {
+  const { window, running } = outer();
+  answer = () => weighing(17e6);
+  page.carry(window, "/stock.js");
+  await evening(3);
+  expect([page.ready("a")!.url, page.ready("b")!.url]).toEqual(["blob:hand-0", "blob:hand-1"]);
+  expect(await shelf()).toMatch(/^stock 2 clips, 34 MB, slipped 0,/);
+  page.stock(["a"], [song("b"), song("c")], true);
+  await pass();
+  expect(running()).toEqual(["blob:hand-0", "blob:hand-1", "blob:hand-2"]);
+  page.stock(["b"], [song("c")], false);
+  expect([running(), page.ready("a")]).toEqual([["blob:hand-1", "blob:hand-2"], undefined]);
+  page.closeStock();
+  expect(running()).toEqual([]);
+});
+test("воркер: песню сняли с очереди посреди закачки, он выключен сразу, и это не срыв", async () => {
+  const { window, hands, running } = outer();
+  answer = (url) => (url === "/clip/a" ? new Promise(() => {}) : weighing(17e6));
+  page.carry(window, "/stock.js");
+  await evening(2, [song("a")]);
+  expect(running().length).toBe(1);
+  page.stock(["x"], [song("b")], true);
+  await pass();
+  await evening(1, [song("b")]);
+  expect([hands.length, running(), !!page.ready("b")]).toEqual([2, ["blob:hand-1"], true]);
+  expect(await shelf()).toMatch(/slipped 0,/);
+});
+test("воркер: клип оборвался, паузы те же, что и без него, а выключен он каждый раз", async () => {
+  const { window, hands, running } = outer();
+  page.carry(window, "/stock.js");
+  const it = fetches(crammed, alive);
+  await evening(220);
+  paused(it, [5, 30, 60, 120]);
+  expect([hands.length, running()]).toEqual([5, []]);
+});
+test("воркер не запускается: клип берём сами, а после второго раза воркеров не заводим", async () => {
+  for (const [how, wait] of [
+    ["deaf", 3],
+    ["mute", 22],
+  ] as const) {
+    page = await another(0.5);
+    vi.stubGlobal("URL", Links);
+    const { window, hands, running } = outer({ [how]: true });
+    answer = () => weighing(17e6);
+    page.carry(window, "/stock.js");
+    await evening(wait + 2);
+    expect([page.ready("a")!.url, page.ready("b")!.url]).toEqual(["blob:page", "blob:page"]);
+    page.stock(["b"], [song("c")], true);
+    await pass();
+    expect([!!page.ready("c"), hands.length, running()]).toEqual([true, 2, []]);
+    expect(await shelf()).toMatch(/slipped 0,/);
+  }
+});
+test("связи не было, и воркер не доехал: виноват не он. Связь вернулась, и клип снова у воркера", async () => {
+  const it = outer({ deaf: true });
+  answer = () => Promise.reject(new Error("нет связи"));
+  page.carry(it.window, "/stock.js");
+  await evening(60);
+  expect(it.hands.length).toBeGreaterThan(5);
+  it.deaf = false;
+  answer = () => weighing(17e6);
+  await evening(8);
+  expect(it.running().length).toBe(2);
+});
+test("зеркало замерло, пока клип качал воркер: воркер выключен, клип берём с главного сервера", async () => {
+  const { window, running } = outer();
+  const frozen = () =>
+    Object.assign(new Response(null, { headers: { "Content-Length": "5000000" } }), {
+      blob: () => new Promise(() => {}),
+    });
+  answer = (url, probe) => (probe ? piece() : url.startsWith(M1) ? (frozen() as Response) : weighing(17e6));
+  page.carry(window, "/stock.js");
+  page.guide(given());
+  await pass();
+  await evening(49, [song("a")]);
+  expect([page.ready("a"), running().length]).toEqual([undefined, 1]);
+  await evening(4, [song("a")]);
+  expect([page.ready("a")!.url, running()]).toEqual(["blob:hand-1", ["blob:hand-1"]]);
+  expect(asked.at(-1)).toBe("/clip/a");
+});
+
+test("место одно на всех: клип, который играет из запаса, тоже занимает. Доиграл, и следующий влез", async () => {
+  const sizes: Record<string, number> = { a: 80e6, b: 30e6, c: 17e6 };
+  vi.stubGlobal("URL", Links);
+  answer = (url) => weighing(sizes[url.slice(6)]!);
+  await evening(3);
+  page.stock(["a"], [song("b"), song("c")], true);
+  await pass();
+  expect([!!page.ready("a"), !!page.ready("b"), !!page.ready("c"), page.enough("c")]).toEqual([
+    true,
+    true,
+    false,
+    true,
+  ]);
+  const { length } = asked;
+  for (let i = 0; i < 60; i++) {
+    page.stock(["a"], [song("b"), song("c")], true);
+    await pass(1000);
+  }
+  expect(asked.length).toBe(length); // не влезает: больше и не спрашиваем
+  page.stock(["b"], [song("c")], true);
+  await pass();
+  expect([page.ready("a"), !!page.ready("c")]).toEqual([undefined, true]);
+});
+test("сервер не сказал, сколько клип весит: больше предела не качаем и второй раз не пробуем", async () => {
+  let sent = 0;
+  let closed = false;
+  const chunk = new Uint8Array(10e6);
+  const endless = () =>
+    new Response(
+      new ReadableStream({
+        pull: (c) => (sent++, c.enqueue(chunk)),
+        cancel: () => void (closed = true),
+      }),
+    );
+  answer = (url) => (url === "/clip/a" ? endless() : new Response("клип"));
+  page.stock(["x"], [song("a"), song("b")], true);
+  await vi.waitFor(() => expect(closed).toBe(true));
+  expect(sent).toBeLessThan(16);
+  await evening(20);
+  expect([page.ready("a"), !!page.ready("b"), asked]).toEqual([undefined, true, ["/clip/a", "/clip/b"]]);
+});
+
+/** Прежняя страница с запасом в воркерах и новая рядом с ней */
+async function two() {
+  const it = outer();
+  answer = () => weighing(17e6);
+  const old = page;
+  old.carry(it.window, "/stock.js");
+  await evening(3);
+  return { ...it, old, fresh: await another(0.7) };
+}
+test("новая версия страницы: воркеры переходят к ней, а прежняя, уходя, их не выключает", async () => {
+  const { window, running, old, fresh } = await two();
+  fresh.carry(window, "/other.js");
+  fresh.inherit(structuredClone(old.bequeath()));
+  expect([fresh.ready("a")!.url, fresh.ready("b")!.url]).toEqual(["blob:hand-0", "blob:hand-1"]);
+  fresh.claim();
+  old.closeStock();
+  expect(running().length).toBe(2);
+  fresh.stock(["b"], [], true);
+  expect(running()).toEqual(["blob:hand-1"]);
+});
+test("новая не вышла: что бы она ни забыла, запас у прежней цел", async () => {
+  const { window, running, old, fresh } = await two();
+  fresh.carry(window, "/other.js");
+  fresh.inherit(structuredClone(old.bequeath()));
+  fresh.forget("a");
+  expect([running().length, fresh.ready("a"), !!old.ready("a")]).toEqual([2, undefined, true]);
+  old.claim();
+  old.stock(["a"], [], true);
+  expect(running()).toEqual(["blob:hand-0"]);
+});
+test("откат на страницу без воркеров: чужого запаса она не видит, качает сама, а прежняя выключает своих", async () => {
+  const { running, old, fresh } = await two();
+  const list = structuredClone(old.bequeath());
+  expect(list.some((x) => "blob" in x)).toBe(false);
+  fresh.inherit(list);
+  expect(fresh.ready("a")).toBeUndefined();
+  old.closeStock();
+  expect(running()).toEqual([]);
+});
+test("прежняя страница воркеров не знала: её клипы новая держит у себя, следующие отдаёт воркеру", async () => {
+  const { window, running } = outer();
+  answer = () => weighing(17e6);
+  page.carry(window, "/stock.js");
+  page.inherit([{ clip: "a", blob: new Blob(["клип"]), lines: null }, null, { clip: "b", url: "blob:gone" }]);
+  expect([page.ready("a")!.url.startsWith("blob:"), page.ready("b")]).toEqual([true, undefined]);
+  await evening(1);
+  expect([page.ready("b")!.url, running()]).toEqual(["blob:hand-0", ["blob:hand-0"]]);
 });

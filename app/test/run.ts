@@ -22,6 +22,7 @@ const MANY: Record<string, number> = {
   "opener-song": 2,
   party: 2,
   slow: 2,
+  stock: 2,
   subs: 2,
   "swap-back": 2,
   "swap-edge": 2,

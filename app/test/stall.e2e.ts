@@ -46,13 +46,18 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     Object.defineProperty(navigator, "webdriver", { get: () => false });
     localStorage.setItem("taught", "1");
   });
-  if (full)
-    await c.addInitScript(() => {
-      Response.prototype.blob = async function () {
-        await this.arrayBuffer();
-        throw new TypeError("Failed to fetch");
-      };
+  if (full) {
+    const junk = `Response.prototype.blob = async function () {
+      await this.arrayBuffer();
+      throw new TypeError("Failed to fetch");
+    };`;
+    await c.addInitScript(junk);
+    // Клип складывает воркер, у него всё своё
+    await c.route(/\/assets\/stock-/, async (r) => {
+      const response = await r.fetch();
+      await r.fulfill({ response, body: junk + (await response.text()) });
     });
+  }
   const it = {
     net: start,
     asked: [] as string[],
