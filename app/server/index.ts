@@ -127,6 +127,7 @@ function ranged(file: Blob, range: string | null, type: string) {
 }
 
 const fresh = makeFresh(DIST, DATA);
+pulse.page(fresh.mark, journal.version);
 const ping = (more: object = {}) => JSON.stringify({ type: "ping", now: Date.now(), ...more } satisfies FromServer);
 const sockets = new Map<string, number>();
 let connected = 0;
@@ -250,6 +251,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       // Страница, открытая до обновления, про СМС-чат не знает
       sms: tv && url.searchParams.has("sms"),
       screen: (tv && /^[a-z]{16}$/.exec(url.searchParams.get("screen") ?? "")?.[0]) || undefined,
+      mark: (tv && /^\w{1,16}$/.exec(url.searchParams.get("mark") ?? "")?.[0]) || undefined,
       full: tv && url.searchParams.has("full") ? url.searchParams.get("full") === "1" : undefined,
       kind,
       solo: via === "m",

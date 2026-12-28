@@ -26,6 +26,7 @@ import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
 import type { Place } from "./geo.ts";
+import { hear } from "./gaps.ts";
 import { journal, placeOf } from "./journal.ts";
 import { linkId, type Links, readLink, type Stage, youtubeId } from "./links.ts";
 import { letter, postman } from "./letters.ts";
@@ -99,6 +100,8 @@ export type Client = {
   place?: Place | null;
   /** Метка ссылки и сколько секунд назад по ней пришли */
   tag?: { raw: string; ago: number };
+  /** Метка страницы: по ней видно, какая выкладка её принесла */
+  mark?: string;
   /** Отказ «Студия полна» уже посчитан */
   refused?: boolean;
   /** Это не гость, а страница хозяина */
@@ -777,6 +780,7 @@ class Room {
 
   /** Экран говорит, как идёт песня */
   private reported(ws: Socket, r: Report) {
+    if (r.gap) hear(ws.data, r.gap);
     const { pair, text, facts, news } = this.line;
     const before = this.show.s.intro;
     this.stalls.hear(ws.data, r, this.show.s.n);

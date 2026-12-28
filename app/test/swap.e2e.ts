@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { OFF, SWAP_OFF } from "../server/fresh.ts";
-import type { FromServer, ToServer, View } from "../shared.ts";
+import type { FromServer, Gap, ToServer, View } from "../shared.ts";
 import { firefox, found } from "./firefox.ts";
 import { PORT } from "./port.ts";
 import { DIST, edit, studio } from "./release.ts";
@@ -181,6 +181,14 @@ async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0,
     if (r.url().endsWith("/beat") && r.postData()?.includes(`"fail"`))
       fails.push((JSON.parse(r.postData()!) as { fail: string }).fail);
   });
+  /** Паузы между песнями, как их насчитал экран: и прежняя страница, и новая */
+  const gaps: Gap[] = [];
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      const m = JSON.parse(String(payload)) as ToServer;
+      if ("tv" in m && m.tv.gap) gaps.push(m.tv.gap);
+    }),
+  );
   // Автопроверки сервер гостями не считает, а здесь смотрим и на счёт
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
   await page.addInitScript(LISTEN);
@@ -211,6 +219,7 @@ async function screen(browser: Chrome, base: string, userAgent = PC, { time = 0,
     cdp,
     room,
     fails,
+    gaps,
     loads: () => loads,
     run,
     look: () => run(LOOK) as Promise<Look>,
@@ -314,6 +323,13 @@ async function air() {
   const [want] = x.phone.last()!.next;
   const seen = await next(x);
   unseen("первая выкладка", seen, "B");
+  const marked = () => x.gaps.filter((g) => g.swap);
+  await until(() => marked().length, 8000);
+  check(
+    `пауза посчитана один раз и помечена: ${marked()[0]?.all}`,
+    marked().length === 1 && marked()[0]!.kept && marked()[0]!.all > 0.6 && marked()[0]!.all < 3,
+    x.gaps,
+  );
   const now = x.phone.last()!;
   check("песня сменилась один раз, и это та, что была следующей", now.n === n + 1 && now.song.clip === want!.clip, [
     song.clip,

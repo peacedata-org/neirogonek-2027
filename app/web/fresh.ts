@@ -10,7 +10,8 @@ const KEY = "fresh";
 const LATER = 30_000;
 
 const markIn = (page: Document) => page.querySelector<HTMLMetaElement>("meta[name=mark]")?.content ?? "";
-const mine = markIn(document);
+/** Метка этой страницы. Пусто: собрали без неё */
+export const mine = markIn(document);
 let now: Pages | null = null;
 /** Сервер назвал метки: мы подключились или хозяин повернул рубильник */
 export const news = (x: Pages) => (now = x);

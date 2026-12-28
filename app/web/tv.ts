@@ -15,7 +15,8 @@ import { $, all, icon } from "./dom.ts";
 import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { queue, renew, stale, welcome } from "./fresh.ts";
+import { mine as edition, queue, renew, stale, welcome } from "./fresh.ts";
+import { makeGap } from "./gap.ts";
 import { giveUp, sing, wait } from "./heir.ts";
 import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
@@ -232,7 +233,7 @@ const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -309,6 +310,7 @@ const act = (
   // Ответа ещё нет. ОК помнит early.ts: дошло бы дважды, и вечер встал бы на паузу. А стрелка включила бы его сразу в меню
   if (!S && parent === window) return;
   if (a === "back" || !isPlayer()) moved = true;
+  if (/^(next|prev|left|right)$/.test(a)) gap.press();
   post({ do: { a, x, n, turn: gameTurn(a, S) } });
 };
 /** Нажатие, которое меняет экран, ещё в пути: S пока о прежнем, и решать по нему, что значит следующая кнопка, нельзя */
@@ -504,6 +506,17 @@ function follow({ n, pos }: Progress) {
   player.playbackRate = far || own || Math.abs(late) < 0.06 ? 1 : 1 + Math.max(-0.08, Math.min(0.08, late / 5));
 }
 
+/** Пауза между клипами */
+const gap = makeGap();
+/** Считать ли её сейчас */
+const place = () =>
+  !S || !S.on
+    ? "off"
+    : opening || ident
+      ? "show"
+      : S.mode !== "clip" || S.paused || moment.on || eve.scene || piece() || asleep() || (blocked && player.paused)
+        ? "away"
+        : "clip";
 /** Песня, на которой наш клип встал и ждёт данных из сети. 0: идёт */
 let stuck = 0;
 /** О какой такой песне уже знает сервер */
@@ -563,7 +576,9 @@ function report() {
   if (!S || loaded <= 0 || (!duration && !stands() && told !== loaded)) return false;
   if (standing >= 1 && !stands()) return !(owed = true);
   const where = duration ? { pos, dur: duration } : {};
-  return post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}) } });
+  const sent = post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}), ...gap.news() } });
+  if (sent) gap.sent();
+  return sent;
 }
 /** Второй плеер в это время молчит, и его события к эфиру не относятся */
 function wire(e: HTMLMediaElement) {
@@ -1710,8 +1725,13 @@ function tick() {
 }
 // Ход эфира. Таймеры вместо кадров: слабому телевизору 12 раз в секунду хватает с запасом
 
+const count = () => {
+  const { clip } = S!.song;
+  gap.step(place(), S!.n, loaded === S!.n && !leaving, aside && !S!.intro, player, () => !!ready(clip));
+};
 function step() {
   if (!S || swap.passing) return;
+  count();
   if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
   tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
@@ -1831,6 +1851,8 @@ const swap = makeSwap({
     at: local(),
   }),
   give() {
+    count(); // песня могла смениться только что
+    gap.pass();
     const kit = { stock: bequeath(), shown: bubble.shown() };
     miss(S!);
     moment.clear();

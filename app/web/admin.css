@@ -491,6 +491,7 @@ main > footer a {
   font-size: 14px;
 }
 /* Прошлые сутки: дата у каждого раздела */
+#gaps-head::after,
 #scope h2::after {
   content: attr(data-when);
   margin-left: 8px;
@@ -563,6 +564,14 @@ main > footer a {
 #ways-sum {
   display: grid;
   gap: 12px;
+}
+#gaps-sum {
+  display: grid;
+  gap: 14px 24px;
+  align-items: start;
+}
+#gaps-pages h3 {
+  margin: 0 0 6px;
 }
 /* Карточка со своим периодом: числа, график и кнопки под ним */
 .period {

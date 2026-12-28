@@ -304,6 +304,20 @@ function invent() {
     const day = (gauges[`${dayOf(at)} ${name}`] ??= { sum: 0, n: 0, max: 0 });
     Object.assign(day, { sum: day.sum + avg * 360, n: day.n + 360, max: Math.max(day.max, max) });
   };
+  /** Паузы между клипами: сколько раз и каждая по столько секунд. Число это не сумма, поэтому рядом с add своё */
+  const wait = (at: number, name: string, n: number, s: number) => {
+    if (!n) return;
+    put.run(1, at, name, n * s, n, s);
+    if (at > now - 2 * DAY) put.run(0, at + 3 * MINUTE, name, n * s, n, s);
+    const day = (waits[`${dayOf(at)} ${name}`] ??= { sum: 0, n: 0, max: s });
+    Object.assign(day, { sum: day.sum + n * s, n: day.n + n });
+  };
+  const waits: Record<string, { sum: number; n: number; max: number }> = {};
+  /** Страницу сменили трое суток назад: пауз по семь секунд стало меньше, а клипов из запаса больше */
+  const RELEASES = [
+    ["0123456789ab", "a1b2c3d 2026-12-20", dayOf(now) - 25 * DAY, 0.3],
+    ["ba9876543210", "d4e5f6a 2026-12-27", dayOf(now) - 3 * DAY + 14 * HOUR, 0.06],
+  ] as const;
   const first = dayOf(now) - 29 * DAY;
   const turn = dayOf(now) - 20 * DAY + 8 * HOUR;
   for (let at = first; at <= now; at += HOUR) {
@@ -346,6 +360,22 @@ function invent() {
       add(at, "who:stayed", r(82));
       add(at, "who:pult", r(150));
     }
+    const [mark, , since, bad] = RELEASES[at < RELEASES[1][2] ? 0 : 1];
+    if (at >= since) {
+      const songs = r(900);
+      for (const [from, s, share] of [
+        [0, 0.35, 0.55 - bad],
+        [1, 1.3, 0.35],
+        [5, 6.4, bad],
+        [15, 21, bad / 2],
+      ] as const) {
+        wait(at, `gap:all:${from}:${mark}`, Math.round(songs * share), s);
+        wait(at, `gap:wait:${from === 1 ? 0 : from}:${mark}`, Math.round(songs * share), from === 1 ? 0.2 : s);
+      }
+      wait(at, `gap:first:2:${mark}`, r(126), 2.4);
+      add(at, `gap:kept:${mark}`, Math.round(songs * (0.9 - bad)));
+      add(at, `gap:lost:${mark}`, Math.round(songs * 0.01));
+    }
     add(at, "minutes", r(3400));
     add(at, "ask", r(60));
     add(at, "drop:screen", r(5));
@@ -379,10 +409,12 @@ function invent() {
       ] as const)
         if (x) put.run(2, Number(day), `geo:${what}:${area}|${net}`, x, x, 1);
     }
-  for (const key in gauges) {
-    const [day, name] = key.split(" ");
-    put.run(2, Number(day), name!, gauges[key]!.sum, gauges[key]!.n, gauges[key]!.max);
-  }
+  for (const all of [gauges, waits])
+    for (const key in all) {
+      const [day, name] = key.split(" ");
+      put.run(2, Number(day), name!, all[key]!.sum, all[key]!.n, all[key]!.max);
+    }
+  for (const [mark, version, since] of RELEASES) put.run(2, dayOf(since), `page:${mark}|${version}`, since, 1, since);
   // Ссылки: у каждой площадки своя доля включивших и свой день, когда вышел пост
   const link = db.query("INSERT OR REPLACE INTO pulse_links VALUES (?, ?, ?)");
   for (const [i, [tag, name, n, ago, live, rate]] of (
@@ -467,7 +499,7 @@ async function flow() {
       (await fetch(`${base}/admin/music`)).status === 401 &&
       (
         await Promise.all(
-          ["guests", "ways", "studio"]
+          ["gaps", "guests", "ways", "studio"]
             .flatMap((x) => [`${x}?last=20`, `${x}/tape?step=${HOUR}`])
             .map((x) => fetch(`${base}/admin/${x}`)),
         )
@@ -1483,7 +1515,7 @@ async function days() {
         };
       });
       seen.push(`${width}: ${x.page}, ${x.fit} из ${x.plots}`);
-      good &&= x.page <= width && x.plots === 8 && x.fit === 8;
+      good &&= x.page <= width && x.plots === 9 && x.fit === 9;
       if (width === 620) await edges(page, "#guests-plot", "после сужения");
     }
     check(`окно сузили и вернули, страница и графики с ним: ${seen.join("; ")}`, good);
@@ -2650,6 +2682,23 @@ async function graph(page: Page) {
 }
 
 /** Вид страницы. База заполнена, живых комнат 46 */
+/** Главная метрика стоит первой, числа словами, обе версии страницы рядом */
+async function pauses(page: Page, name: string) {
+  const card = page.locator("section.card", { has: page.locator("#gaps") });
+  const head = (await page.locator("#gaps-sum .total").innerText()).replace(/\s+/g, " ");
+  check(
+    `пауза первой карточкой: ${head}`,
+    (await page.locator("main .card").first().locator("#gaps").count()) === 1 &&
+      /^\d+(,\d)? с обычно, каждая десятая дольше \d+(,\d)? с Из неё ждали сам клип: \d+(,\d)? с, каждая десятая дольше \d+(,\d)? с$/.test(
+        head,
+      ),
+  );
+  const rows = await page
+    .locator("#gaps-pages tr:not(:first-child)")
+    .evaluateAll((all) => all.map((tr) => [...tr.children].map((td) => (td as HTMLElement).innerText)));
+  check(`версии страницы: ${rows.map((x) => x.join(" ")).join("; ")}`, rows.length === 1 && rows[0]![0]!.startsWith("d4e5f6a")); // prettier-ignore
+  await card.screenshot({ path: `${shots}/gaps-${name}.png` });
+}
 async function look() {
   let server = await serve({ ADMIN_KEY: KEY });
   servers.push(server);
@@ -2836,8 +2885,9 @@ async function look() {
   );
   check(
     `графиков ${set.length}, все в одном виде`,
-    set.length === 8 && set.every((x) => x.good && x.font === set[0]!.font),
+    set.length === 9 && set.every((x) => x.good && x.font === set[0]!.font),
   );
+  await pauses(wide, "1440-light");
   check("больше ничем не рисуем", (await wide.locator("figure svg, .plot + .tip").count()) === 0);
   await wide.locator("#guests .plot").hover({ position: { x: 20, y: 80 } });
   const oldest = (await aloud(wide, "#guests")).at(-1)!;
@@ -2924,10 +2974,16 @@ async function look() {
   await wide.waitForTimeout(700);
   await origins(wide, "light");
   await maker(wide);
-  await maker(await open(390, "light", "7 дней"));
+  const slim = await open(390, "light", "7 дней");
+  const both = await slim.locator("#gaps-pages tr:not(:first-child) > :first-child").allInnerTexts();
+  check(`за неделю видно, что было до выкладки: ${both.join("; ").replace(/\s+/g, " ")}`, both.length === 2 && both[1]!.includes("a1b2c3d")); // prettier-ignore
+  await slim
+    .locator("section.card", { has: slim.locator("#gaps") })
+    .screenshot({ path: `${shots}/gaps-390-light.png` });
+  await maker(slim);
   const night = await open(390, "dark", "30 дней");
   const drawnOn = () => night.locator("figure.chart:has(canvas)").count();
-  check(`390: в свёрнутых разделах графиков нет, нарисовано ${await drawnOn()}`, (await drawnOn()) === 2);
+  check(`390: в свёрнутых разделах графиков нет, нарисовано ${await drawnOn()}`, (await drawnOn()) === 3);
   // Первый жест мимо графика: сколько листает палец вообще
   const free = await swipe(night, night.locator("#now"));
   for (const id of ["#online", "#guests-plot"]) {
@@ -2940,7 +2996,7 @@ async function look() {
   await origins(night, "dark");
   await unfold(night, "studio");
   await night.waitForTimeout(500);
-  check("390: раскрыли раздел, график появился", (await drawnOn()) === 3);
+  check("390: раскрыли раздел, график появился", (await drawnOn()) === 4);
   await night.getByRole("button", { name: "Сегодня" }).click();
   await night.waitForTimeout(700);
   await whole(night, "390-dark");
@@ -2976,7 +3032,7 @@ async function look() {
   await night.locator("#f-links").screenshot({ path: `${shots}/links-390-dark-30.png` });
   const narrow = await open(360, "dark");
   const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
-  check(`360: страница ${long} точек, было 13 000`, long < 3400);
+  check(`360: страница ${long} точек, было 13 000`, long < 4500);
   const seen = narrow.locator(".talk:visible");
   check(
     "360: из окон чата видно одно, «В эфире»",
