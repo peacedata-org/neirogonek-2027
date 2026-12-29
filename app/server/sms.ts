@@ -226,7 +226,7 @@ export class SmsChat {
   pass(id: string) {
     const x = this.list.find((x) => x.id === id && refused(x));
     if (!x) return false;
-    const there = this.list.some((o) => o.key === x.key && this.fresh(o)); // гость успел написать ещё раз, и прошло
+    const there = this.round().some((o) => o.key === x.key); // гость успел написать ещё раз, и оно на экранах
     this.list = this.list.filter((o) => o.key !== x.key || !refused(o));
     if (!there) this.list.push({ ...x, at: this.now(), why: null });
     this.trim();

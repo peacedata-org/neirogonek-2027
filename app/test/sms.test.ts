@@ -291,6 +291,19 @@ test("пускаем то, что гость уже отправил ещё ра
   expect([x.report().air.n, x.report().refused.n]).toEqual([1, 0]);
 });
 
+test("пускаем то, что прошло со второго раза, но уже вытеснено: на экраны возвращается", async () => {
+  let why: Why | "ok" = "hack";
+  const { x } = chat(async () => why);
+  await x.send("Влад", "Всем любви!", guest("p"));
+  why = "ok";
+  await x.send("Влад", "Всем любви!", guest("ещё раз"));
+  for (let i = 0; i < ROUND; i++) await x.send("", `привет номер ${i}`, guest(`p${i}`));
+  const shown = () => x.air().list.filter((l) => l.text === "Всем любви!").length;
+  expect(shown()).toBe(0);
+  expect(x.pass(x.report().refused.list[0]!.id)).toBe(true);
+  expect([shown(), x.air().list.at(-1)!.text, x.report().refused.n]).toEqual([1, "Всем любви!", 0]);
+});
+
 test("звёздочка: не устаревает, не вытесняется, ушедшее возвращает", async () => {
   const { x, clock, file } = chat();
   await x.send("Лена", "вопрос всем", guest("p"));
