@@ -1,4 +1,5 @@
-/** Вечер не начинается заново: дома сам, по коду, по телефону, который его помнит.
+/** Вечер не начинается заново: дома сам, по коду, по телефону, который его помнит. А новый начинают с пульта, и прошлый
+ *  можно вернуть.
  *  Запуск: bun run test evening */
 import { chromium, type Page } from "playwright-core";
 import { base, shots } from "./site.ts";
@@ -18,15 +19,19 @@ const screen = async (url: string) => {
   return page;
 };
 const room = (p: Page) => p.evaluate(() => localStorage.getItem("room"));
+const phoneAt = async (id: string | null) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage();
+  page.on("pageerror", (e) => check(e.message, false));
+  await page.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("taught", "1")));
+  await page.goto(`${base}/remote#${id}`);
+  await wait(900);
+  return page;
+};
 try {
   const first = await screen("/tv?new");
   const evening = await room(first);
   await first.keyboard.press("Enter");
-  const phone = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage();
-  phone.on("pageerror", (e) => check(e.message, false));
-  await phone.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("taught", "1")));
-  await phone.goto(`${base}/remote#${evening}`);
-  await wait(900);
+  const phone = await phoneAt(evening);
   await phone.locator(".dock [data-t=more]").click();
   await phone.locator("#evening summary").click();
   const code = (await phone.locator("#code").innerText()).replace(/\D/g, "");
@@ -89,6 +94,64 @@ try {
   await lost.locator("#off form button").click();
   await wait(1500);
   check("телефон без комнаты вошёл по коду", await lost.locator("#off").isHidden());
+
+  // Новый вечер на том же месте: страница телевизора та же, иначе браузер не дал бы звук
+  const tv = await screen("/tv?new");
+  const id = await room(tv);
+  const [mum, son] = [await phoneAt(id), await phoneAt(id)];
+  await tv.keyboard.press("Enter");
+  const plays = (from: number) =>
+    tv.waitForFunction(
+      (from) => {
+        const v = document.querySelector("video")!;
+        return !document.querySelector("#tv.idle, #tv.opener") && !v.paused && v.currentTime > from;
+      },
+      from,
+      { timeout: 60_000 },
+    );
+  const now = () =>
+    tv.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { at: v.currentTime, still: v.paused, same: "stay" in window };
+    });
+  await plays(8);
+  await tv.evaluate(() => void Object.assign(window, { stay: true }));
+  await son.locator(".dock [data-t=more]").click();
+  await son.locator("#renew").click();
+  await son.locator(".sure[open] .no").click();
+  check("отменили: песня идёт", !(await now()).still);
+  await son.locator("#renew").scrollIntoViewIfNeeded();
+  await son.screenshot({ path: `${shots}/evening-renew.png` });
+  await son.locator("#renew").click();
+  await son.screenshot({ path: `${shots}/evening-sure.png` });
+  const before = await now();
+  const song = await mum.locator("#where").textContent();
+  await son.locator(".sure[open] .yes").click();
+  await tv.locator("#tv.idle").waitFor({ timeout: 4000 });
+  await wait(1200);
+  const clean = await now();
+  check("песня остановилась, страница телевизора та же", clean.still && clean.same);
+  check("комната та же", (await room(tv)) === id);
+  check("кто нажал, видит «Поехали»", await son.locator("#start").isVisible());
+  await tv.screenshot({ path: `${shots}/evening-clean.png` });
+  await mum.locator(".dock [data-t=home]").click();
+  check("и второй телефон тоже", await mum.locator("#start").isVisible());
+
+  await mum.locator(".dock [data-t=more]").click();
+  const label = await mum.locator("#renew b").innerText();
+  check(`на втором телефоне: ${label}`, label === "Вернуть прошлый вечер");
+  await mum.locator("#renew").click();
+  await mum.locator(".sure[open] .yes").click();
+  await tv.locator("#tv:not(.idle)").waitFor({ timeout: 4000 });
+  check("вернули: ни кино, ни заставки", !(await tv.locator("#tv.opener, #ident.on").count()));
+  await plays(before.at - 3);
+  const again = await now();
+  check(
+    `та же песня с того же места: ${before.at.toFixed(1)} и ${again.at.toFixed(1)}`,
+    (await mum.locator("#where").textContent()) === song && !!song && again.at < before.at + 8 && again.same,
+  );
+  await mum.locator(".dock [data-t=more]").click();
+  check("снова можно начать новый", (await mum.locator("#renew b").innerText()) === "Начать новый вечер");
 } catch (e) {
   check(e instanceof Error ? e.message.split("\n")[0]! : "сбой", false);
 }

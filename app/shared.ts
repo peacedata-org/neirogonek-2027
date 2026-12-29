@@ -191,6 +191,8 @@ export type View = State & {
   zone?: number;
   /** Полночь этого вечера. У пробы на лендинге её нет */
   midnight?: Eve;
+  /** Что сделает кнопка в «Ещё»: new начнёт новый вечер, back вернёт прошлый. Поля нет: сейчас нельзя */
+  evening?: "new" | "back";
 };
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
@@ -293,6 +295,8 @@ export type ToServer =
   | { drop: string }
   /** Позвать телевизор в прошлый вечер: код комнаты телефон помнит сам */
   | { move: string }
+  /** Начать новый вечер в этой же комнате или вернуть прошлый: то, что предлагал View.evening */
+  | { evening: "new" | "back" }
   | { part: PartName; data: unknown }
   /** Экран развернули или свернули */
   | { full: boolean }

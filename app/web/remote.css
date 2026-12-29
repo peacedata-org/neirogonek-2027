@@ -2396,6 +2396,7 @@ form.code button {
 /* Уроки: ролик, два слова и «Попробовать» */
 #share,
 #teach,
+#renew,
 #toGuests {
   display: flex;
   align-items: center;
@@ -2406,8 +2407,12 @@ form.code button {
   border-radius: 24px;
   text-align: left;
 }
+#renew {
+  margin: 10px 0 0;
+}
 #share small,
 #teach small,
+#renew small,
 #toGuests small {
   display: block;
   font-weight: 400;

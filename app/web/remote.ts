@@ -866,6 +866,34 @@ drawDeal();
 const midnight = document.createElement("section");
 $("teach").after(midnight);
 const drawMidnight = mountMidnight(midnight, act);
+/** «Начать новый вечер», а сразу после него «Вернуть прошлый»: пультов в гостях много, и нажать мог кто угодно */
+const renewal = document.createElement("button");
+renewal.id = "renew";
+renewal.innerHTML = `${icon("M4 12a8 8 0 1 0 3-6.200M7 2v4h4")}<span><b></b><small></small></span>`;
+$("evening").after(renewal);
+renewal.onclick = async () => {
+  const evening = S?.evening;
+  if (!evening) return;
+  const yes = await (evening === "new"
+    ? sure(
+        "Начать новый вечер?",
+        "Начать",
+        "Сотрутся очередь песен, счёт, игры, имена гостей и память Аркадия. Телевизор и телефоны останутся на связи. Передумаете: 10 минут прошлый вечер можно вернуть этой же кнопкой",
+      )
+    : sure("Вернуть прошлый вечер?", "Вернуть", "Всё встанет на свои места, а новый вечер сотрётся"));
+  if (!yes) return;
+  if (!post({ evening })) return lost();
+  leaveTip();
+  open(evening === "new" ? "home" : "screen");
+};
+function drawEvening({ evening }: View) {
+  renewal.hidden = trial || !evening;
+  const back = evening === "back";
+  renewal.querySelector("b")!.textContent = back ? "Вернуть прошлый вечер" : "Начать новый вечер";
+  renewal.querySelector("small")!.textContent = back
+    ? "Начали новый случайно? Всё встанет на место"
+    : "Очередь, счёт и имена сотрутся";
+}
 const tile = document.createElement("button");
 $("start").after(tile);
 const drawTile = mountTile(tile, act);
@@ -923,6 +951,7 @@ function show(p: View) {
   setVol(p);
   drawHome(p);
   drawMidnight(p);
+  drawEvening(p);
   drawTile(p);
   drawPad(p, old);
   // Эфир уже идёт: нужен пульт, а не список игр

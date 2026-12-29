@@ -1,5 +1,6 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
+import { previousFrames } from "./frames.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
@@ -71,6 +72,8 @@ const LOVED = 200;
 export const SHOWN = 40;
 /** Столько помним отменённое, если ту же песню следом ещё и смахнули */
 const UNDO = 60_000;
+/** Вечер сменился: на столько дальше уходит номер песни. Экран без связи листает их сам и мог уйти вперёд */
+const AHEAD = 100;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -223,6 +226,31 @@ export class Show {
     this.settle();
     // Клип исчез, а следом без заказа стояла запрещённая 18+
     if (gone && !orders && !this.allowed(this.cur.id)) this.jump();
+  }
+
+  /** Относится к дому, а не к компании за столом: переходит и в новый вечер, и обратно. Выбор на полночь и выход из неё
+   *  тоже, иначе куранты пропали бы или пробили второй раз. Счётчики только растут: по ним узнаём опоздавшее */
+  private get house() {
+    const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = this.s;
+    return { vol, mute, kar, sms, shift: { ...shift }, wide, eve, eveOff, zoneFix, n: n + AHEAD, seek, sayn };
+  }
+  /** Новый вечер в том же доме. Из прошлого берём ещё номера показанных кадров, чтобы вопросы не повторялись.
+   *  Настроение уходит, а с ним и разрешение на песни 18+ */
+  afresh() {
+    const guests = new Set(this.s.mine.map((x) => x.id));
+    const songs = [...this.songs.values()].filter((x) => !guests.has(x.id));
+    const saved = { ...this.house, used: previousFrames(this.s.used) };
+    const next = new Show(songs, this.tiles, saved, this.random, this.quiz);
+    next.zone = this.zone;
+    return next;
+  }
+  /** Этот вечер вернули вместо другого: идёт с того же места. Экран ещё открывает клип, и его первым отчётам
+   *  верим как после перемотки */
+  revive(other: Show) {
+    Object.assign(this.s, other.house);
+    this.zone = other.zone;
+    this.giveWay();
+    this.sought = { n: this.s.n, at: Date.now(), ran: 0 };
   }
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
