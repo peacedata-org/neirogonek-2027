@@ -165,6 +165,7 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
       idle: idle(daily),
       stops: [...top("halt:stop:").values()].reduce((a, b) => a + b, 0),
       firsts: [...top("halt:first:").values()].reduce((a, b) => a + b, 0),
+      hints: total("halt:hint"),
       idleLine: starts.map((t) => idle(halts.get(t) ?? [])),
       day: past
         ? {

@@ -4,8 +4,9 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { type Browser, chromium, type Page, webkit } from "playwright-core";
+import { type Browser, chromium, type Frame, type Page, webkit } from "playwright-core";
 import type { FromServer, State, View } from "../shared.ts";
+import { WORDS } from "../server/weak.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -35,7 +36,7 @@ const env = {
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 
 /** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
- *  поэтому страница узнаёт об этом только в конце */
+ *  поэтому страница узнаёт об этом только в конце. /thin: отдаёт первые секунды и замолкает, а связь держит */
 const TORN = 3_000_000;
 const caddy = createServer(async (req, res) => {
   const [, id, torn] = req.url!.split("/");
@@ -44,6 +45,13 @@ const caddy = createServer(async (req, res) => {
   const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
   const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
   res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
+  if (torn === "thin") {
+    res.flushHeaders();
+    const end = Math.min(to + 1, (await mdat(file)) + 600_000);
+    const part = Buffer.from(await file.slice(from, Math.max(from, end)).arrayBuffer());
+    if (part.length) res.write(part);
+    return;
+  }
   const body = Buffer.from(await file.slice(from, torn ? Math.min(to + 1, from + TORN) : to + 1).arrayBuffer());
   if (!torn || to + 1 - from <= TORN) res.end(body);
   else res.write(body, () => setTimeout(() => res.destroy(), 100));
@@ -52,8 +60,9 @@ const caddy = createServer(async (req, res) => {
 type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
  *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ.
- *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места */
-type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted";
+ *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места.
+ *  thin: первый клип доезжает только до первых секунд */
+type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted" | "thin";
 /** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
  *  Кусок без конца отдаём по мегабайту, целый клип через проверку ехал бы долго */
 async function shift(url: string, range: string) {
@@ -133,8 +142,11 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
       it.tries.push(again);
       if (!again) return r.fulfill(await rot(id, r.request().headers().range));
     }
-    if (r.request().resourceType() !== "fetch") return r.continue();
     const file = `http://127.0.0.1:${PORT + 1}/${id}`;
+    // На этом клипе Chrome встаёт на 4,16 с при buffered.end 7,819 с и readyState 2.
+    if (it.net === "thin" && it.asked[0] === id)
+      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
+    if (r.request().resourceType() !== "fetch") return r.continue();
     if (it.net === "torn") return r.continue({ url: `${file}/torn` });
     // Воркер с подменённым blob() на чужой порт Chrome не пускает: ответ приносим сами. Вкладку могли уже закрыть
     if (full && it.net === "good")
@@ -215,11 +227,60 @@ async function untouched() {
   const n = x.show().n;
   await Bun.sleep(4000);
   check("ждём на той же песне", x.show().n === n && n === 1, [n, x.show().n]);
+  const small = await plate(
+    x.page.frames().find((f) => f.url().includes("#solo-"))!,
+    WORDS.phone,
+  );
+  check("подсказка о слабой связи на телефоне помещается", small.lines <= 3 && small.fits, small);
   x.it.net = "good";
   await soon(() => seen(x.page), 6000);
   if (await seen(x.page)) await x.page.locator("#begin").tap();
   check("связь вернулась: та же песня пошла", (await soon(x.plays)) && x.show().n === n, x.show().n);
   check("кнопка ушла", await soon(() => x.page.locator("#veil").isHidden(), 4000));
+  await x.c.close();
+}
+/** Плашка о слабой связи с такими словами: сколько в ней строк и помещается ли она в верхнюю треть кадра */
+const plate = (where: Frame, words: string) =>
+  where.evaluate((words) => {
+    const e = document.getElementById("weak")!;
+    const was = e.textContent;
+    e.textContent = words;
+    const [r, box] = [e, document.getElementById("tv")!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
+    const { lineHeight, paddingTop } = getComputedStyle(e);
+    e.textContent = was;
+    return {
+      lines: Math.round((r.height - 2 * parseFloat(paddingTop)) / parseFloat(lineHeight)),
+      fits: r.left >= box.left && r.right <= box.right && r.bottom <= box.top + box.height / 3,
+    };
+  }, words);
+/** Связь жива, а данных нет: начало клипа идёт, дальше впереди пусто */
+async function thin() {
+  const x = await visit(chrome, "/tv", TV, "thin");
+  const weak = async () => (await x.page.locator("#weak.on").count()) > 0;
+  await x.page.keyboard.press("Enter");
+  check("связь слабая: начало клипа идёт", await soon(x.plays, 20_000));
+  check("сразу о связи не говорим", !(await weak()));
+  // Приветствие без озвучки читают до 16 с, под ним ожидание не в счёт. Дальше полминуты
+  check("полминуты ждём данных: подсказка", await soon(weak, 75_000), x.show().n);
+  console.log(
+    "thin",
+    await x.page
+      .locator("video")
+      .evaluate((v: HTMLVideoElement) => [v.currentTime, v.buffered.length && v.buffered.end(0), v.readyState]),
+  );
+  const text = await x.page.locator("#weak").innerText();
+  check("слова для телевизора", text === WORDS.tv, text);
+  await shoot(x.page, "tv-weak");
+  for (const words of [WORDS.tv, WORDS.pc]) {
+    const it = await plate(x.page.mainFrame(), words);
+    check("она в две строки", it.lines <= 2 && it.fits, it);
+  }
+  const pult = new WebSocket(`${base.replace("http", "ws")}/live?room=${x.room}`);
+  await new Promise((ok) => (pult.onopen = ok));
+  pult.send(JSON.stringify({ do: { a: "tile", x: "battle" } }));
+  const game = await soon(async () => (await x.page.locator('#tv[data-m="game"]').count()) > 0, 5000);
+  check("в игре её нет", game && !(await weak()), game);
+  pult.close();
   await x.c.close();
 }
 /** Обрыв посреди песни */
@@ -423,7 +484,18 @@ async function shaky() {
 }
 
 try {
-  await Promise.all([untouched(), telly(), keys(), single(), switched(), crammed(), shaky(), rotten(), shifted()]);
+  await Promise.all([
+    untouched(),
+    telly(),
+    keys(),
+    single(),
+    switched(),
+    crammed(),
+    shaky(),
+    rotten(),
+    shifted(),
+    thin(),
+  ]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
   const log = (await (await fetch(`${base}/admin/journal`, { headers })).json()) as Record<string, string>[];
@@ -440,9 +512,11 @@ try {
     why.some((x) => /^Не песня из каталога, \d+ с: /.test(x)),
     why,
   );
-  const { signs } = (await (await fetch(`${base}/admin/data`, { headers })).json()) as {
+  const { signs, machine } = (await (await fetch(`${base}/admin/data`, { headers })).json()) as {
     signs: { level: string; what: string }[];
+    machine: { hints: number };
   };
+  check("подсказка у хозяина в счёте, и она одна", machine.hints === 1, machine.hints);
   const sign = signs.find((s) => s.what.startsWith("Клипы не"));
   check("у всех сразу: это уже тревога", sign?.level === "bad", signs);
 } finally {

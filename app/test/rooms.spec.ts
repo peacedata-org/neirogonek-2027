@@ -1,6 +1,6 @@
 /** Что видит каждый телефон: свои заказы, клипы по ссылке, их названия, отказы и отмена.
  *  И что бывает при плохой связи: ответы на нажатия и экраны, которые ждут клип. Запуск: bun test test/rooms.spec.ts */
-import { expect, test } from "bun:test";
+import { expect, onTestFinished, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Fail, SAY } from "../server/errors.ts";
 import { TILES } from "../tiles.ts";
@@ -8,6 +8,7 @@ import { idle } from "../server/idle.ts";
 import { ownComment } from "../server/own-comment.ts";
 import { pulse, SPAN } from "../server/pulse.ts";
 import { writeJson } from "../server/files.ts";
+import { WEAK, WORDS } from "../server/weak.ts";
 import { STUDIO } from "../server/limits.ts";
 import { gameTurn, type Progress, type Report as Said, SMS_PAUSE } from "../shared.ts";
 import { clock, studio, wait, until, LINGER, songs, ANNA, tube, idOf, pair, told, exact, time } from "./studio.ts";
@@ -1347,6 +1348,93 @@ test("простой: страницу сменили посреди минут�
   expect(now.watched() * 60).toBeGreaterThan(0.2);
   expect(now.watched() * 60).toBeLessThan(after + 0.05);
   expect(now.stood()).toBe(0);
+});
+
+test("слабая связь: подсказка только на экране, который ждёт, только поверх клипа и один раз", async () => {
+  const real = { ...WEAK };
+  onTestFinished(() => void Object.assign(WEAK, real));
+  Object.assign(WEAK, { neighbor: 0.15, enough: 0.2 }); // короткие остановки, чтобы их уместилось много
+  const media = { clip: "c", at: 5, gain: 1, mute: false };
+  const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
+  const { dir, enter } = studio({ quiz });
+  const room = crypto.randomUUID();
+  const hall = await enter(room, "", true, { screen: "screen-of-the-hall", kind: "tv" });
+  const other = await enter(room, "", true, { screen: "screen-in-the-room", kind: "pc" });
+  const anna = await enter(room, ANNA);
+  await anna.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "hush" } }); // под голосом Аркадия ожидание не в счёт
+  /** Клип стоит треть секунды и идёт дальше */
+  const stop = async (tv: typeof hall, more: Partial<Said>) => {
+    await tv.send({ tv: { n: tv.view().n, pos: 5, dur: 200, ...stuck, ...more } });
+    await wait(330);
+    await tv.send({ tv: { n: tv.view().n, pos: 5.1, dur: 200 } });
+  };
+  const seen = () => [hall, other, anna].map((x) => x.view().weak);
+  await stop(hall, {}); // страница, открытая до обновления, о буфере молчит
+  expect(seen()).toEqual([undefined, undefined, undefined]);
+  // Оба вечера ждут данные. Минутная статистика ещё не знает об этом.
+  const next = await enter(crypto.randomUUID(), "", true, { screen: "screen-next-door", kind: "tv" });
+  await next.send({ do: { a: "ok" } });
+  await next.send({ do: { a: "hush" } });
+  await next.send({ tv: { n: next.view().n, pos: 5, dur: 200, ...stuck, empty: true } });
+  await wait(180);
+  await next.send({ tv: { n: next.view().n, pos: 5.1, dur: 200 } });
+  await stop(hall, { empty: true });
+  expect(seen()).toEqual([undefined, undefined, undefined]);
+  await next.leave();
+  await stop(hall, { empty: true });
+  expect(seen()).toEqual([WORDS.tv, undefined, undefined]);
+  await anna.send({ do: { a: "play", x: 0 } });
+  expect([hall.view().paused, hall.view().weak]).toEqual([true, undefined]);
+  await anna.send({ do: { a: "play", x: 1 } });
+  expect([hall.view().paused, hall.view().weak]).toEqual([false, WORDS.tv]);
+  for (const [a, x, mode] of [
+    ["tile", "battle", "game"],
+    ["go", "menu", "menu"],
+    ["go", "rest", "rest"],
+    ["go", "tv", "tv"],
+  ]) {
+    await anna.send({ do: { a, x } });
+    expect([hall.view().mode, hall.view().weak]).toEqual([mode!, undefined]);
+  }
+  await anna.send({ do: { a: "go", x: "clip" } });
+  // На вечер один счёт: соседнему экрану тут же то же самое не говорим. И сервер, запущенный заново, об этом помнит
+  await stop(other, { empty: true });
+  expect(other.view().weak).toBe(undefined);
+  const file = () => JSON.parse(readFileSync(`${dir}/rooms/${room}.json`, "utf8")) as { parts: { weak?: number[] } };
+  await until(() => file().parts.weak?.length === 1);
+  const back = await studio({ dir }).enter(room, "", true, { screen: "screen-of-the-hall", kind: "tv" });
+  await stop(back, { empty: true });
+  expect([back.view().mode, back.view().weak]).toEqual(["clip", undefined]);
+  // Новой компании в той же комнате подсказываем заново, а вернули прошлую: её счёт прежний
+  await hall.send({ tv: { n: hall.view().n, pos: 5, dur: 200, ...stuck, empty: true } });
+  await wait(330);
+  await anna.send(anew);
+  await until(() => file().parts.weak?.length === 0);
+  await anna.send({ evening: "back" });
+  await until(() => file().parts.weak?.length === 1);
+  await anna.send(anew);
+  await until(() => file().parts.weak?.length === 0);
+  await wait(600); // нажатия сразу после смены вечера ещё о прежнем
+  await anna.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "hush" } });
+  await stop(hall, {});
+  expect([hall.view().mode, hall.view().weak]).toEqual(["clip", undefined]); // прежнее ожидание сюда не перешло
+  await stop(hall, { empty: true });
+  expect(seen()).toEqual([WORDS.tv, undefined, undefined]);
+  // Встали и соседи: дело в нас, совет про роутер убираем, не дожидаясь срока
+  const third = await enter(crypto.randomUUID(), "", true, { screen: "screen-upstairs", kind: "tv" });
+  await third.send({ do: { a: "ok" } });
+  await third.send({ do: { a: "hush" } });
+  await stop(third, { empty: true });
+  await until(() => !hall.view().weak);
+  await third.leave();
+  // Проба на лендинге
+  const demo = await enter(crypto.randomUUID(), "", true, { demo: true, screen: "screen-of-a-guest", kind: "pc" });
+  await demo.send({ do: { a: "ok" } });
+  await demo.send({ do: { a: "hush" } });
+  await stop(demo, { empty: true });
+  expect([demo.view().mode, demo.view().weak]).toEqual(["clip", undefined]);
 });
 
 test("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {

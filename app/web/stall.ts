@@ -28,6 +28,18 @@ export function makeStill() {
   };
 }
 
+/** Клип стоит, потому что впереди пусто, то есть ждёт сеть. Данные есть, а он не играет: задумался сам телевизор. После
+ *  перемотки пусто и на хорошей связи, а клип с ошибкой уже ничего не ждёт: их не считаем */
+export function empty({ buffered, currentTime: at, duration, seeking, error, readyState }: HTMLMediaElement) {
+  if (seeking || error) return false;
+  // Chrome бывает ждёт с 2,5 с впереди. При большом запасе readyState падает и от медленного декодера.
+  const ahead = readyState < 3 ? 5 : 1;
+  for (let i = 0; i < buffered.length; i++)
+    // Первый кадр бывает не в самом нуле, а у конца песни секунды впереди уже нет
+    if (buffered.start(i) <= at + 0.5 && buffered.end(i) >= Math.min(at + ahead, duration - 0.2)) return false;
+  return true;
+}
+
 /** Chrome называет пакет, на котором споткнулся декодер, но длинно: до размера журнал не дочитывал, а секунду прятал. По ним
  *  видно, что виновато. Первый пакет после перемотки, и со свежей закачкой он же: сам декодер. Каждый раз другой: байты */
 export const brief = (message: string) =>
