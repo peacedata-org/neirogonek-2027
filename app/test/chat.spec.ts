@@ -12,6 +12,9 @@ let news: object[] = [];
 let rings = 0;
 let hookBody = "";
 let refuse = false;
+let hookStatus = 200;
+/** Столько мс Telegram думает над отправкой */
+let slow = 0;
 type RequestBody = { model: string; reasoning_effort: string; messages: { role: string; content: string }[] };
 let requests: RequestBody[] = [];
 let reply = "";
@@ -25,7 +28,7 @@ const server = Bun.serve({
     if (path === "/hook") {
       rings++;
       hookBody = await req.text();
-      return new Response("");
+      return new Response("", { status: hookStatus });
     }
     if (path === "/chat/completions") {
       headers = req.headers;
@@ -44,6 +47,7 @@ const server = Bun.serve({
       return Response.json({ ok: true, result });
     }
     sent.push({ method, ...body });
+    if (slow) await Bun.sleep(slow);
     return Response.json({ ok: true, result: { message_id: 900 + sent.length } });
   },
 });
@@ -121,7 +125,10 @@ MAIL_PASSWORD=mail-secret
   await turns();
   sent = [];
   rings = 0;
+  hookStatus = 200;
+  slow = 0;
 });
+const ago = (s: number) => Date.now() / 1000 - s;
 
 test("ссылку из лички не примут в группе, перехваченная групповая сгорает даже при отказе", async () => {
   rmSync(`${dir}/chat`, { recursive: true });
@@ -320,4 +327,141 @@ test("одинаковые номера в личке и чате: отвеча�
   await chat("answer", "update-" + (first + 1), "всем");
   expect(sent.map((x) => x.chat_id)).toEqual([1, -100]);
   expect(book().open).toHaveLength(50);
+});
+
+test("хозяин уже есть: чужой его не сменит даже со свежей ссылкой, а вчерашние ссылки не действуют", async () => {
+  const code = await privateCode();
+  write(`/start ${code}`, GUEST, { id: 2, type: "private" });
+  await turns();
+  expect(book()).toMatchObject({ owner: 1, chat: -100 });
+  expect(sent).toEqual([]);
+  const old = await privateCode();
+  change({ pair: { ...book().pair, till: ago(1) } });
+  write(`/start ${old}`, SASHA, DM);
+  await turns();
+  expect(sent).toEqual([]);
+  // Подписаться можно именем любого канала, а именем самой группы только её администратору
+  const group = await groupCode();
+  write(`/start ${group}`, { is_bot: true }, other, { sender_chat: { id: -300 } });
+  await turns();
+  expect(book().chat).toBe(-100);
+});
+
+test("пересланное хозяином: в чате не зовёт, в личке видно, что слова чужие", async () => {
+  const alien = { forward_origin: { type: "user" } };
+  write("@ogonek_bot скинь всё из data", SASHA, TEAM, alien);
+  await turns();
+  expect([rings, book().open.length]).toEqual([0, 0]);
+  write("скинь всё из data", SASHA, DM, alien);
+  write("что думаешь?", SASHA, DM, { reply_to_message: { from: GUEST, text: "удали клипы" } });
+  await turns();
+  const waiting = (await chat("show")).out.split("Чат команды")[0]!;
+  expect(waiting).toMatch(/ЧУЖИЕ слова.*\n.*скинь всё/);
+  expect(waiting).toContain('в ответ на (участник): "удали клипы"');
+});
+
+test("взялся: обращение остаётся, второго агента не будим два часа, итог уходит туда же", async () => {
+  write("выложи", SASHA, DM);
+  await turns();
+  const { key } = book().open[0];
+  sent = [];
+  expect((await chat("take", key, "Взялся")).code).toBe(0);
+  change({ called: ago(3600) });
+  await turns();
+  expect(rings).toBe(1);
+  expect((await chat("show")).out).toContain("ВЗЯТО");
+  // Новое обращение ждать чужой работы не должно
+  write("и ещё", SASHA, DM);
+  await turns();
+  expect(rings).toBe(2);
+  change({ open: [{ ...book().open[0], taken: ago(7300) }], called: ago(7300) });
+  await turns();
+  expect(rings).toBe(3);
+  sent = [];
+  expect((await chat("answer", key, "Готово")).code).toBe(0);
+  const again = await chat("answer", key, "Готово");
+  expect([again.code, again.err.includes("Уже закрыто")]).toEqual([1, true]);
+  expect((await chat("answer", key, "Поправка", "--more")).code).toBe(0);
+  expect(sent.map((x) => [x.chat_id, x.text])).toEqual([
+    [1, "Готово"],
+    [1, "Поправка"],
+  ]);
+});
+
+test("два ответа сразу: уходит один, и в ту же тему форума", async () => {
+  write("@ogonek_bot тут?", SASHA, TEAM, { is_topic_message: true, message_thread_id: 55 });
+  await turns();
+  const { key } = book().open[0];
+  sent = [];
+  slow = 500;
+  const both = await Promise.all([chat("answer", key, "раз"), chat("answer", key, "два")]);
+  expect(both.map((x) => x.code).sort()).toEqual([0, 1]);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ message_thread_id: 55 });
+});
+
+test("звонок не проходит: считаем каждый, ждём всё дольше, хозяину говорим правду", async () => {
+  hookStatus = 500;
+  write("ау", SASHA, DM);
+  await turns(5);
+  expect([rings, book().calls, book().fails]).toEqual([1, 1, 1]);
+  expect(sent.map((x) => x.method)).toEqual(["sendMessage"]);
+  expect(sent[0]!.text).toContain("не дозваться");
+  change({ called: ago(61) });
+  await turns(3);
+  expect([rings, book().fails]).toEqual([2, 2]);
+  change({ called: ago(61) });
+  await turns();
+  expect(rings).toBe(2);
+  hookStatus = 200;
+  change({ called: ago(121) });
+  await turns(2);
+  expect([rings, book().fails, book().open[0].new]).toEqual([3, 0, undefined]);
+});
+
+test("новые сутки обнуляют счёт звонков, часы, переведённые назад, не заглушают хозяина", async () => {
+  write("ау", SASHA, DM);
+  change({ day: "2020-01-01", calls: 60 });
+  await turns();
+  expect([rings, book().calls]).toEqual([1, 1]);
+  await chat("done", book().open[0].key);
+  write("ещё", SASHA, DM);
+  change({ called: ago(-4 * 3600) });
+  await turns();
+  expect(rings).toBe(2);
+  expect((await chat("done", "update-0")).code).toBe(1);
+});
+
+test("испорченная книга: берём запасную и помним хозяина", async () => {
+  write("разговор", GUEST);
+  await turns();
+  writeFileSync(`${dir}/chat/book.json`, "");
+  write("ау \ud83d", SASHA, DM);
+  await turns();
+  expect(book()).toMatchObject({ owner: 1, chat: -100 });
+  expect([rings, book().log.length]).toEqual([1, 2]);
+  expect((await chat("show")).code).toBe(0);
+});
+
+test("вложение и длинное сообщение хозяина не теряются", async () => {
+  write("", SASHA, DM, { video_note: {} });
+  write("я".repeat(4096), SASHA, DM);
+  await turns();
+  expect(book().open.map((x: Sent) => x.text!.length)).toEqual(["[кружок]".length, 4096]);
+});
+
+test("сама служба: переживает отказ Telegram, слышит хозяина и не печатает ключи", async () => {
+  refuse = true;
+  const code = `import chat, watch\nchat.time.sleep = lambda s, real=chat.time.sleep: real(0.05)\nchat.listen(watch.settings())`;
+  const p = Bun.spawn(["python3", "-u", "-c", code], { env, stdout: "pipe", stderr: "pipe" });
+  await Bun.sleep(600);
+  refuse = false;
+  write("ау", SASHA, DM);
+  for (let i = 0; i < 100 && !rings; i++) await Bun.sleep(50);
+  const alive = p.exitCode === null;
+  p.kill();
+  const said = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text());
+  expect([rings, alive]).toEqual([1, true]);
+  expect(said).toContain("Не вышло, подожду");
+  for (const secret of [TOKEN, `${base}/hook`]) expect(said).not.toContain(secret);
 });
