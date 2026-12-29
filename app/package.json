@@ -10,6 +10,7 @@
     "vitrina": "vp build --logLevel warn && bun server/vitrina.ts",
     "check": "vp check",
     "test": "bun test/run.ts",
+    "test:play": "bun test/run.ts play",
     "test:light": "bun test/run.ts light",
     "test:full": "bun test/run.ts all"
   },

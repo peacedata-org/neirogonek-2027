@@ -1,4 +1,6 @@
 /** Все проверки одной командой: `bun run test`, `bun run test stall opener`, `bun run test:light`, `bun run test:full`, список: `bun run test list`.
+ *  `bun run test:play ИМЯ`: только сборка и один сценарий, пока правишь. Идёт на своём снимке кода, поэтому не мешает
+ *  прогону в этой же копии.
  *  Каждой проверке своя временная папка, свои порты и свой сервер, поэтому соседние копии друг другу не мешают. */
 import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
@@ -22,11 +24,21 @@ const SMALL = 10;
 /** Следят за временем: начинаем их, когда быстрая часть уже не занимает процессор */
 const CALM = /^(midnight|moment)\b/;
 
-const app = resolve(import.meta.dir, "..");
-const copy = dirname(app);
-const logs = `${copy}/cache/test`;
+const asked = process.argv.slice(2);
+const play = asked[0] === "play";
+if (play) asked.shift();
+const copy = resolve(import.meta.dir, "../..");
+const logs = `${copy}/cache/${play ? "play" : "test"}`;
 
 const text = (file: string) => readFileSync(`${import.meta.dir}/${file}`, "utf8");
+
+/** Что годится для test:play: один браузер и настоящий Playwright */
+const single = play
+  ? NAMES.filter((n) => {
+      const { aside, seats = 1, file } = CHECKS[n]!;
+      return !aside && seats === 1 && text(file).includes("playwright-core");
+    })
+  : [];
 
 function list() {
   const about = (name: string) => {
@@ -40,7 +52,9 @@ function list() {
     names
       .map((n) => `  ${n.padEnd(14)} ${CHECKS[n]!.aside ? `${CHECKS[n]!.aside}. ` : ""}${about(n)}${seats(CHECKS[n]!)}`)
       .join("\n");
+  if (play) return `bun run test:play ИМЯ — свежая сборка и ровно один сценарий Playwright:\n${rows(single)}`;
   return `bun run test                 быстрая: формат, check, модульные тесты, сборка
+bun run test:play frame      только сборка и один сценарий Playwright, без повторов
 bun run test stall opener    быстрая и эти проверки в браузере
 bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
 bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
@@ -80,10 +94,13 @@ let advice = "";
 
 /** Входят в полный прогон */
 const common = NAMES.filter((n) => !CHECKS[n]!.aside);
-const asked = process.argv.slice(2);
 if (asked.some((x) => /^(list|-h|--help)$/.test(x))) {
   console.log(list());
   process.exit(0);
+}
+if (play && (asked.length !== 1 || !single.includes(asked[0]!))) {
+  console.error(`Укажите один сценарий: bun run test:play ИМЯ. Доступны: ${single.join(", ")}`);
+  process.exit(2);
 }
 const names = [
   ...new Set(
@@ -134,6 +151,8 @@ function tidy() {
 tidy();
 // Сначала замок, потом папка: иначе её уберёт тот, кто запустился одновременно с нами
 const scratch = `${tmpdir()}/neirogonek-test-${crypto.randomUUID().slice(0, 8)}`;
+/** Откуда запускаем. У test:play это снимок кода во временной папке */
+const app = `${play ? scratch : copy}/app`;
 hold(scratch);
 mkdirSync(scratch);
 process.on("exit", () => sweep(scratch));
@@ -379,7 +398,8 @@ async function all(names: string[], rest: Promise<unknown>) {
   const task = (name: string): Task => {
     const { seats = 1, aside } = CHECKS[name]!;
     const calm = CALM.test(name);
-    return { name, seats: Math.min(seats, SEATS), seconds: guess(name, past), calm, tries: 1, last: !!aside };
+    const last = !!aside || play; // пока правишь, повтор только прячет ответ
+    return { name, seats: Math.min(seats, SEATS), seconds: guess(name, past), calm, tries: 1, last };
   };
   const finish = (r: Result) => {
     done++;
@@ -498,7 +518,16 @@ async function browsers(rest: Promise<unknown>) {
 // ——— Сам прогон ———
 
 mkdirSync(logs, { recursive: true });
-await lock(`копия ${copy}`);
+if (play) {
+  // Даже в той же копии не меняем зависимости, сборку и снимки идущего прогона
+  await lock(`play ${copy}`);
+  console.log(`Playwright: ${asked[0]}. Только сборка и этот сценарий, без повтора.`);
+  cpSync(`${copy}/app`, app, {
+    recursive: true,
+    filter: (path) => !/\/(node_modules|dist|cache|data|\.env[^/]*)$/.test(path),
+  });
+  symlinkSync(`${copy}/tools`, `${scratch}/tools`);
+} else await lock(`копия ${copy}`);
 
 // Общая папка на две копии опасна: установка в одной меняет зависимости другой
 const modules = `${app}/node_modules`;
@@ -506,7 +535,7 @@ if (lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(
 const fresh = !existsSync(modules);
 const setup = `${logs}/установка.log`;
 rmSync(setup, { force: true });
-if (await run(["bun", "install", "--frozen-lockfile"], setup, {})) {
+if ((await run(["bun", "install", "--frozen-lockfile"], setup, {})) !== 0) {
   console.error(`Зависимости не поставились:\n${readFileSync(setup, "utf8")}`);
   process.exit(1);
 }
@@ -518,13 +547,17 @@ const slow = new Set(Object.values(CHECKS).map((x) => x.file));
 const specs = readdirSync(import.meta.dir).filter((f) => f.endsWith(".spec.ts") && !slow.has(f));
 const slot = await wait("быстрая 0", () => any("быстрая", QUICK));
 const build = quick("сборка", ["bun", "run", "build"]);
-const rest = Promise.all([
-  quick("формат", [vp, "fmt", "--check"]),
-  quick("check", [vp, "check", "--no-fmt", "--quiet"]),
-  quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
-  quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
-  build,
-]).then(async (done) => {
+const rest = Promise.all(
+  play
+    ? [build]
+    : [
+        quick("формат", [vp, "fmt", "--check"]),
+        quick("check", [vp, "check", "--no-fmt", "--quiet"]),
+        quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
+        quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
+        build,
+      ],
+).then(async (done) => {
   await slot.free();
   quiet = true;
   return done;
@@ -546,6 +579,7 @@ const longest = seen.toSorted((a, b) => b.took! - a.took!).slice(0, 3);
 if (longest.length)
   console.log(`\nДольше всех: ${longest.map((r) => `${r.name} ${Math.round(r.took! / 1000)} с`).join(", ")}`);
 if (advice) console.log(`\n${advice}`);
+if (play) console.log(`\nСнимки и журнал: ${logs}`);
 const bad = results.filter((r) => !r.ok).length;
 const again = results.filter((r) => r.again).length;
 console.log(

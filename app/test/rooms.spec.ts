@@ -183,6 +183,45 @@ test("старое меню: цифры пульта, стрелки и ОК о�
   rooms.finish();
 });
 
+test("страница до Гарри Поттера сохраняет номера кнопок, ОК и сбор вопросов", async () => {
+  const { enter, rooms } = studio();
+  const old = await enter("same", "before", true, { noPotter: true });
+  const tv = await enter("same", "now", true);
+  const remote = await enter("same", ANNA, false, { noPotter: true });
+  const last = TILES.length - 1;
+  await old.send({ do: { a: "ok" } });
+  await old.send({ do: { a: "menu" } });
+  await old.send({ do: { a: "up" } });
+  await old.send({ do: { a: "right" } });
+  expect([old.view().sel, tv.view().sel]).toEqual([last + 1, last + 2]);
+  await old.send({ do: { a: "ok" } });
+  expect(tv.view().qr).toBe(true);
+  await old.send({ do: { a: "back" } });
+  await old.send({ do: { a: "up" } });
+  await old.send({ do: { a: "ok" } });
+  expect([old.view().card, remote.view().card, tv.view().card]).toEqual([last, last, last + 1]);
+  await old.send({ do: { a: "back" } });
+  await old.send({ do: { a: "up" } });
+  expect(TILES[old.view().sel]?.game).toBe("movies");
+  rooms.finish();
+});
+
+test("в старом файле вечера сбор вопросов не превращается в стол заказов", async () => {
+  const { dir, rooms, evening } = studio();
+  const { room } = await evening();
+  rooms.finish();
+  const file = `${dir}/rooms/${room}.json`;
+  const old = JSON.parse(readFileSync(file, "utf8"));
+  delete old.menuSize;
+  writeJson(file, { ...old, on: true, mode: "studio", card: 10, sel: 14 });
+  for (let i = 0; i < 2; i++) {
+    const next = studio({ dir });
+    const tv = await next.enter(room, "tv", true);
+    expect(tv.view()).toMatchObject({ card: TILES.length, sel: TILES.length + 4 });
+    next.rooms.finish();
+  }
+});
+
 test("ролик рекламы получает только страница, которая умеет поставить его на место кадра", async () => {
   const open = { clip: "ad", at: 0, gain: 1, mute: false, v: "1" };
   const card = { id: "frame:1", kind: "Что за кадром?", source: "Реклама", text: "Что?", answer: "1. Да", note: "Ха!" };
@@ -309,19 +348,23 @@ test("СМС-чат: ответ приходит вслед за паузой, �
   rooms.finish();
 });
 
-test("после перезапуска новый вечер наследует только номера активных кадров", async () => {
+test("новый вечер наследует только номера активных кадров и вопросов про Гарри Поттера", async () => {
   const { dir, rooms, evening } = studio();
   const { room } = await evening();
   rooms.finish();
   const file = (id: string) => `${dir}/rooms/${id}.json`;
   const read = (id: string) => JSON.parse(readFileSync(file(id), "utf8"));
-  writeJson(file(room), { ...read(room), used: ["frame:199", "frame:129", "own:1"], facts: [{ text: "Барсик" }] });
+  writeJson(file(room), {
+    ...read(room),
+    used: ["frame:199", "frame:129", "own:1", "potter:Кино:1:0", "potter:нет"],
+    facts: [{ text: "Барсик" }],
+  });
 
   const next = studio({ dir });
   const tv = await next.enter("fresh", "tv", true, { previous: room });
   next.rooms.finish();
   const state = read("fresh");
-  expect(state.used).toEqual(["frame:199"]);
+  expect(state.used).toEqual(["frame:199", "potter:Кино:1:0"]);
   expect(state.facts).toEqual([]);
   expect(JSON.stringify(state)).not.toContain(room);
   expect(tv.view()).not.toHaveProperty("used");
