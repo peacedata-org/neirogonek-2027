@@ -1068,12 +1068,15 @@ body:not(.on) .remote {
   --strip: clamp(46px, var(--wide) * 0.058, 108px);
   --panel: calc(var(--wide) - 6 * var(--strip));
   --head: clamp(104px, var(--room) * 0.155, 160px);
-  /* На узком экране рассказ начинается под маленьким телевизором */
-  --drop: 0px;
-  --free: calc(var(--panel) - var(--screen));
-  --name: clamp(30px, min(var(--panel) * 0.075, var(--free) / 9.1), 92px);
-  --fine: clamp(16px, min(var(--panel) * 0.0245, var(--room) * 0.026), 27px);
-  --part: 0.64;
+  /* Слева сверху цифра, рядом название и рассказ: они начинаются под маленьким телевизором */
+  --drop: max(0px, var(--tv) - var(--head));
+  --fig: clamp(170px, min(var(--panel) * 0.4, var(--room) * 0.42), 480px);
+  --free: calc(var(--panel) - 2 * var(--pad) - var(--fig) - 16px);
+  --name: clamp(24px, min(var(--panel) * 0.075, var(--free) / 8.5), 84px);
+  --fine: clamp(15px, min(var(--panel) * 0.026, var(--room) * 0.026, var(--free) * 0.047), 26px);
+  /* Сколько всё это занимает в высоту. Остальное достаётся сценке */
+  --top: max(var(--fig) * 0.82 + 24px, var(--drop) + 2.1 * var(--name) + 5 * var(--fine) + 20px);
+  --scene: min(var(--panel) - 2 * var(--pad), (var(--room) - var(--head) - var(--top) - 150px) * 1.77);
   height: 440vh;
 }
 .list {
@@ -1169,7 +1172,7 @@ body:not(.on) .remote {
 }
 .list .open h3 {
   width: var(--free);
-  margin: calc(var(--drop) + clamp(18px, 3.4vh, 38px)) 0 0 var(--pad);
+  margin: calc(var(--drop) + 20px) 0 0 calc(var(--pad) + var(--fig) + 16px);
   font-size: var(--name);
 }
 .list .open h3 button {
@@ -1193,7 +1196,6 @@ body:not(.on) .remote {
 }
 /* Ширина не зависит от полосы: пока та едет, внутри ничего не перевёрстывается */
 .open .show {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1207,7 +1209,7 @@ body:not(.on) .remote {
 }
 .about p {
   max-width: 27em;
-  margin: 0.75em 0 1em;
+  margin: 0.7em 0 20px calc(var(--fig) + 16px);
   font:
     500 var(--fine) / 1.36 "Golos",
     sans-serif;
@@ -1216,22 +1218,18 @@ body:not(.on) .remote {
 .about img {
   position: absolute;
   z-index: 2;
-  right: 14px;
-  bottom: clamp(16px, 2.6vh, 28px);
-  width: calc(var(--panel) * 0.46);
+  left: calc(var(--pad) - 6px);
+  top: 16px;
+  width: var(--fig);
+  height: calc(var(--fig) * 0.82);
+  object-fit: contain;
   max-width: none;
   pointer-events: none;
 }
 .show [data-toon] {
-  width: max(
-    300px,
-    min(
-      var(--panel) * var(--part),
-      (var(--room) - var(--head) - var(--drop) - 2.1 * var(--name) - 4.4 * var(--fine) - 182px) * 1.77
-    )
-  );
+  width: max(300px, var(--scene));
   max-width: 100%;
-  margin-top: auto;
+  margin: auto 0;
 }
 .show .toon {
   display: grid;
@@ -1389,57 +1387,46 @@ body:not(.on) .remote {
     }
   }
 }
-/* Планшет: рассказ начинается под маленьким телевизором */
+/* Широкий экран: подпись и плеер встают справа от сценки, она забирает всю высоту */
+@media (min-width: 900px) and (min-aspect-ratio: 13/10) {
+  body:not(.on) .track {
+    --scene: min(var(--panel) - 2 * var(--pad) - 190px, (var(--room) - var(--head) - var(--top) - 56px) * 1.77);
+  }
+  body:not(.on) .show [data-toon] {
+    width: 100%;
+    margin: auto 0 0;
+  }
+  body:not(.on) .show .toon {
+    grid-template: auto 1fr / max(300px, var(--scene)) minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  body:not(.on) .show .toon .frame {
+    grid-row: 1 / 3;
+  }
+  body:not(.on) .show .toon p {
+    grid-area: 1 / 2;
+    align-self: start;
+    max-width: 17em;
+    margin: 26px 0 0 -46px;
+    padding: 10px 18px 12px;
+  }
+  body:not(.on) .show .deck {
+    grid-area: 2 / 2;
+    align-self: end;
+    max-width: 330px;
+    margin: 0;
+  }
+}
+/* Узкая открытая полоса: заголовку раздела хватает места, Аркадию уже нет */
 @media (min-width: 761px) and (max-width: 899px),
   (min-width: 761px) and (max-width: 1100px) and (max-aspect-ratio: 3/2) {
-  .track {
-    --drop: max(0px, var(--tv) - var(--head));
-    --free: calc(var(--panel) - 2 * var(--pad));
-    --name: clamp(27px, var(--panel) * 0.068, 60px);
-  }
   .side {
     display: none;
   }
 }
-/* То же, когда справа открыт пульт */
 @media (min-width: 761px) and (max-width: 1560px) {
-  .on .track {
-    --drop: max(0px, var(--tv) - var(--head));
-    --free: calc(var(--panel) - 2 * var(--pad));
-    --name: clamp(27px, var(--panel) * 0.068, 60px);
-  }
   .on .side {
     display: none;
-  }
-}
-/* Стоячий планшет: цифра стоит на сценке */
-@media (min-width: 761px) and (max-aspect-ratio: 9/10) {
-  .track {
-    --part: 1;
-    --fig: min(var(--panel) * 0.62, (var(--room) - var(--tv) - var(--panel) * 0.5625 - 270px) * 1.2);
-  }
-  /* Наклейка висит на свободном месте слева от цифры */
-  .show .toon {
-    position: relative;
-  }
-  .show .toon p {
-    position: absolute;
-    left: 0;
-    bottom: calc(100% + var(--fig) * 0.4);
-    max-width: calc(var(--panel) - 2 * var(--pad) - var(--fig) + 10px);
-    margin: 0;
-    font-size: clamp(16px, var(--panel) * 0.03, 24px);
-  }
-  .about img {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    align-self: flex-end;
-    width: var(--fig);
-    margin: auto 0 -26px;
-  }
-  .show [data-toon] {
-    margin-top: 0;
   }
 }
 /* Низкий экран и телевизор: ничего не держим, места открывают нажатием */
@@ -1450,8 +1437,8 @@ body:not(.on) .remote {
   position: relative;
   height: auto;
 }
-.telly .show [data-toon] {
-  width: calc(var(--panel) * var(--part));
+.telly .track {
+  --scene: calc(var(--panel) * 0.62);
 }
 .telly .list .here {
   outline-color: var(--pink);
@@ -1465,8 +1452,9 @@ body:not(.on) .remote {
     position: relative;
     height: auto;
   }
-  .show [data-toon] {
-    width: calc(var(--panel) * var(--part));
+  .track,
+  body:not(.on) .track {
+    --scene: calc(var(--panel) * 0.62);
   }
 }
 @media (min-width: 761px) and (max-height: 749px) {
@@ -1818,7 +1806,8 @@ body:not(.on) .remote {
 .quizzes .ice {
   --tile: #e1e8f3;
 }
-/* Картинка, поверх неё тот же фон без фигурки (quiz-*-floor.webp) и сама фигурка (quiz-*-cut.webp). Между фоном и фигуркой идёт снег */
+/* Обычная картинка одна на всё. Где браузер умеет больше, вместо неё два слоя: чистый фон (quiz-*-floor.webp)
+   и фигурка вместе со своей тенью (quiz-*-cut.webp), а между ними идёт снег */
 .pic {
   position: relative;
   display: flex;
@@ -1850,37 +1839,45 @@ body:not(.on) .remote {
 .pic > .floor,
 .pic > .cut {
   display: none;
+}
+/* Фигурка сразу вся помещается в карточку: когда она вырастает, ничего нового из-за края не появляется */
+.pic > .cut {
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
   height: 100%;
-}
-/* Фигурка стоит точно на своём месте на картинке, но сама не обрезана: край карточки режет её через clip-path */
-.pic > .cut {
   clip-path: inset(0);
 }
 .pic > .cut img {
   position: absolute;
   left: 50%;
-  top: 0;
-  width: auto;
-  height: 100%;
+  bottom: 0;
+  width: 100%;
+  height: auto;
   max-width: none;
   /* Растёт вокруг середины самой фигурки: transform-origin у каждой свой, он в разметке */
-  transform: translate(-50%, var(--up, 0)) scale(var(--grow, 1));
+  transform: translate(var(--aside, -50%), var(--down, 0)) scale(var(--grow, 1));
+}
+.quizzes .potter .cut img {
+  width: 112%;
 }
 .quizzes .battle .cut img {
-  --up: -10%;
-  top: 10%;
-  width: 100%;
-  height: auto;
+  --down: 12%;
 }
 .quizzes .neyroset .cut img {
-  --up: -50%;
-  top: 50%;
-  width: 100%;
-  height: auto;
+  --down: 8%;
+}
+/* Эти карточки тянутся по высоте: фигурка берёт сколько может и в ширину, и в высоту */
+.quizzes .own .cut img,
+.dare .cut img {
+  width: auto;
+  max-width: 128%;
+  max-height: 100%;
+}
+.quizzes .own .cut img {
+  --aside: -57%;
+  max-width: 114%;
 }
 /* Снег за фигурками, а телевизор и пульт выше них. Без :has маленький телевизор не поднять,
    поэтому в старых браузерах всё по-прежнему: снег поверх картинок */
@@ -1888,6 +1885,9 @@ body:not(.on) .remote {
   html.js:not(.telly) .pic > .floor,
   html.js:not(.telly) .pic > .cut {
     display: block;
+  }
+  html.js:not(.telly) .pic > img:first-child {
+    display: none;
   }
   .pic > .cut {
     z-index: 4;
@@ -1912,39 +1912,24 @@ body:not(.on) .remote {
     z-index: 5;
   }
 }
-/* Под курсором, а на телефоне посреди экрана (класс out ставит hello.ts), фигурка выпрыгивает из карточки. Фон остаётся на месте */
-.pic > .floor {
-  opacity: 0;
-}
+/* Под курсором, а на телефоне посреди экрана (класс out ставит hello.ts), фигурка вместе с тенью выпрыгивает из карточки. Фон остаётся на месте */
 @media (prefers-reduced-motion: no-preference) {
-  .pic > .floor {
-    transition: opacity 0s 0.45s; /* прячем, когда фигурка уже вернулась */
-  }
   .pic > .cut {
     transition: clip-path 0.3s;
   }
   .pic > .cut img {
     transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
-  .pic.out > .floor {
-    opacity: 1;
-    transition-delay: 0s;
-  }
   .pic.out > .cut {
-    clip-path: inset(-90px);
+    clip-path: inset(-140px);
   }
   .pic.out > .cut img {
     --grow: 1.15;
   }
   @media (hover: hover) {
-    .quizzes article:hover .floor,
-    .dare:hover .floor {
-      opacity: 1;
-      transition-delay: 0s;
-    }
     .quizzes article:hover .cut,
     .dare:hover .cut {
-      clip-path: inset(-90px);
+      clip-path: inset(-140px);
     }
     .quizzes article:hover .cut img,
     .dare:hover .cut img {
