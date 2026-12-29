@@ -1652,56 +1652,105 @@ article.open h3 button {
 .quiz header p b:hover img {
   transform: rotate(10deg) scale(1.3);
 }
+/* Кладка: две стопки, каждая карточка занимает своё, следующая встаёт сразу под ней. Низ ровный: последние в стопках дотягиваются */
 .quizzes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(245px, 26%)), 1fr));
-  gap: 26px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
   margin-top: clamp(38px, 3.6vw, 54px);
 }
-.quizzes article {
+.quizzes > div {
+  display: flex;
+  flex-direction: column;
+}
+.quizzes article,
+.dare {
+  --tile: #fff;
+  --label: var(--pink);
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-bottom: 18px;
-  border: 3px solid #fff; /* иначе чёрные картинки сливаются с фоном */
-  background: #fff;
+  background: var(--tile);
   color: var(--ink);
-  box-shadow: 8px 8px 0 var(--pink);
 }
-/* В новых браузерах вопросы и темы соседей стоят на одной высоте. В старых остаётся flex. */
-@supports (grid-template-rows: subgrid) {
-  .quizzes article:not(:last-child) {
-    display: grid;
-    grid-row: span 6;
-    grid-template-rows: subgrid;
-    row-gap: 0;
-  }
+.quizzes article + article,
+.dare {
+  margin-top: 18px;
 }
-.quizzes img {
+.quizzes .own,
+.dare {
+  flex: 1 0 auto;
+}
+/* Цвет плитки снят с нижнего края картинки, поэтому шва между ними нет */
+.quizzes .night {
+  --tile: #343240;
+  --label: var(--lime);
+  color: #fff;
+}
+/* Маджента только на плашках и мелочах: чёрный текст на ней рябит */
+.quizzes .lilac {
+  --tile: #c0aefd;
+  --label: var(--lime);
+}
+.quizzes .ice {
+  --tile: #e1e8f3;
+}
+.quizzes article > img,
+.dare img {
   width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+.quizzes .own > img,
+.dare img {
+  flex: 1 0 auto;
+}
+/* Старые браузеры не знают aspect-ratio, там картинки просто обычной высоты */
+.quizzes .potter > img {
+  aspect-ratio: 1 / 0.8;
+}
+.quizzes .neyroset > img {
+  aspect-ratio: 1 / 0.56;
+}
+.quizzes .battle > img {
+  aspect-ratio: 1 / 0.58;
+  object-position: 50% 10%;
+}
+.quizzes article > div {
+  position: relative;
+  padding: 0 22px 22px;
+  background: var(--tile);
+}
+/* Край картинки растворяется в плитке */
+.quizzes article > div::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 34px;
+  background: linear-gradient(to top, var(--tile), transparent);
 }
 .quizzes h3 {
   position: relative;
-  margin: -25px 0 0 -9px;
+  margin: -6px 0 0 -31px;
   font:
-    400 clamp(20px, 1.55vw, 25px) / 1.12 "Dela",
+    400 clamp(20px, 1.75vw, 29px) / 1.12 "Dela",
     sans-serif;
 }
 /* Плашка рвётся по строкам, поэтому длинное название не вылезает за карточку */
 .quizzes h3 b {
   font-weight: 400;
   padding: 0.12em 0.45em 0.26em;
-  background: var(--pink);
+  background: var(--label);
+  color: var(--ink);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   line-height: 1.5;
 }
-/* На маджентовых картинках плашка жёлтая: цвет на такой же не ложится */
-.quizzes article:nth-child(4n + 2) h3 b {
-  background: var(--lime);
-}
 .quizzes em {
+  z-index: 1; /* выше соседней стопки */
   position: absolute;
   top: -44px;
   right: -34px;
@@ -1713,6 +1762,29 @@ article.open h3 button {
     sans-serif;
   transform: rotate(8deg);
 }
+.quizzes p {
+  margin-top: 10px;
+  font-size: 16.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.quizzes .q {
+  margin-top: 14px;
+  font-size: clamp(20px, 1.6vw, 25px);
+  font-weight: 800;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.quizzes .total {
+  font-weight: 600;
+}
+.quizzes a {
+  white-space: nowrap;
+}
+.quizzes a:focus {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
 /* Ближе к краю звезда вылезла бы за экран */
 @media (max-width: 1100px) {
   .quizzes em {
@@ -1720,64 +1792,53 @@ article.open h3 button {
     right: -14px;
   }
 }
-.quizzes p {
-  padding: 10px 18px 0;
-  font-size: 16.5px;
-  line-height: 1.4;
-  text-wrap: pretty;
+/* На телефоне одна стопка, порядок прежний: новинки первыми */
+@media (max-width: 699px) {
+  .quizzes {
+    display: flex;
+    flex-direction: column;
+  }
+  .quizzes > div {
+    display: contents;
+  }
+  .quizzes article + article,
+  .dare {
+    margin-top: 0;
+  }
+  .quizzes .battle {
+    order: 1;
+  }
+  .quizzes .kino {
+    order: 2;
+  }
+  .quizzes .otzyvy {
+    order: 3;
+  }
+  .quizzes .neyroset {
+    order: 4;
+  }
+  .quizzes .own {
+    order: 5;
+  }
+  .dare {
+    order: 6;
+  }
+  .quizzes .frame {
+    order: -1;
+  }
 }
-.quizzes .q {
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.24;
-}
-.quizzes .total {
-  margin-top: auto;
-  font-weight: 600;
-}
-.quizzes a:focus {
-  outline: 3px solid var(--pink);
-  outline-offset: 2px;
-}
-/* Шесть карточек встают рядами, седьмая занимает ряд целиком: картинка и текст рядом, на узком экране друг под другом */
-.quizzes article:last-child {
-  grid-column: 1 / -1;
-  flex-flow: row wrap;
-  padding-bottom: 0;
-}
-.quizzes article:last-child img {
-  flex: 1 1 260px;
-  width: 0;
-  min-width: 0;
-  max-height: 340px;
-  object-fit: cover;
-}
-.quizzes article:last-child > div {
-  flex: 1.6 1 290px;
-  padding: 26px 0 20px;
-}
-.quizzes article:last-child h3 {
-  margin-top: 0;
-}
-/* Под карточками, а не справа: там маленький телевизор, он ложился бы поверх плашки */
+/* Последний кубик */
 .dare {
-  grid-column: 1;
-  display: flex;
-  flex-wrap: wrap;
+  --tile: #ff0; /* как низ картинки */
   align-items: center;
-  justify-content: center;
-  gap: 22px 40px;
+  padding-bottom: 30px;
   text-align: center;
 }
 .dare p {
-  padding: 0.18em 0.5em 0.36em;
-  background: var(--lime);
-  color: var(--ink);
-  box-shadow: 6px 6px 0 var(--pink);
+  margin: -8px 18px 22px;
   font:
-    400 clamp(20px, 2vw, 34px) / 1.14 "Dela",
+    400 clamp(24px, 2.3vw, 38px) / 1.12 "Dela",
     sans-serif;
-  transform: rotate(-3deg);
   text-wrap: balance;
 }
 @media (max-width: 1100px) {
