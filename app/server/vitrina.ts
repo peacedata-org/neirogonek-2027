@@ -23,7 +23,7 @@ const voice = new Voice(`${OURS}/voice`, `${DATA}/phrases`);
 const songs = tracks(
   await Bun.file(`${LIST}/index.html`).text(),
   (await readJson<Playlist>(`${LIST}/playlist.json`))!,
-  (await readJson<Record<string, { adult?: boolean }>>(`${LIST}/tags.json`)) ?? {},
+  (await readJson<Record<string, { adult?: boolean; hidden?: boolean }>>(`${LIST}/tags.json`)) ?? {},
   (clip) => existsSync(`${DATA}/clips/${clip}.mp4`),
 );
 const pools = makePools(songs, letter);

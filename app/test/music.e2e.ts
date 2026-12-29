@@ -97,6 +97,27 @@ async function order(p: Page, s: Listed) {
   await nap(p);
 }
 
+/** Скрытую песню сами не показываем, а по поиску она находится и заказывается */
+async function quiet() {
+  const near = (s: Listed) => songs.find((x) => !x.hidden && x.artist === s.artist);
+  const song = songs.find((s) => s.hidden && near(s));
+  check("в прогоне есть скрытая песня", !!song);
+  if (!song) return;
+  const { open } = await evening();
+  const p = await open();
+  await p.locator(".dock [data-t=home]").tap();
+  await p.locator("#start").tap();
+  await p.locator(".dock [data-t=music]").tap();
+  await nap(p, 900);
+  await p.locator("#lists [data-l=all]").tap();
+  // Строки появляются, когда до буквы долистали. Весь список не листаем: рядом другие проверки держат палец на кнопках
+  await p.locator("#list h3", { hasText: new RegExp(`^${song.artist[0]!}$`) }).scrollIntoViewIfNeeded();
+  await row(p, near(song)!).waitFor();
+  check("скрытой песни во «Всех песнях» нет", !(await row(p, song).count()));
+  await order(p, song);
+  check("а поиск находит, и она заказывается", (await row(p, song).getAttribute("class"))!.split(" ").includes("q"));
+}
+
 /** Поле, список под ним, фильтры, ссылки и место на странице. Окно низкое: остальное заняла клавиатура */
 async function search() {
   const { open, link } = await evening();
@@ -690,7 +711,8 @@ async function fingers() {
   const { a, b, did, line, side, button, playing, orders, rest, hold } = await duet();
   // Плюс, крестик и сердечко, пока на них палец, меняет сосед
   const first = await rest(0);
-  await hold(side(first), () => side(first, b).tap());
+  // Палец ниже середины: над строкой встанет заголовок «Заказали», и она съедет, но не из-под пальца
+  await hold(side(first), () => side(first, b).tap(), 0.8);
   check("палец на плюсе, а песню заказал сосед: заказ цел", !did.length && (await orders()).join() === first, did);
   check("и говорим, какая она", (await strip(a)).endsWith("следующая"), await strip(a));
   await hold(side(first), () => side(first, b).tap());
@@ -937,7 +959,7 @@ async function fox() {
     await other.close();
   }
 }
-const all = [search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
+const all = [quiet(), search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
 const done = await Promise.allSettled(all);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
 await browser.close();

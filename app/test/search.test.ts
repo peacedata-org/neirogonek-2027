@@ -366,7 +366,13 @@ describe("запросы гостей", () => {
     for (const x of ["кинл", "крук", "ммма"]) expect(ids(found(x)), x).toEqual([]);
   });
   it("пустой запрос: все песни на своих местах", () => {
-    for (const x of ["", "  ", "...", "—"]) expect(found(x)).toEqual(songs);
+    for (const x of ["", "  ", "...", "—"]) expect(found(x)).toEqual(songs.filter((s) => !s.hidden));
+  });
+  it("скрытую песню находят слова, а не пустой запрос и не знаки", () => {
+    const [first, ...others] = songs.map((s) => ({ ...s, hidden: undefined }));
+    const list = [{ ...first!, hidden: true as const }, ...others];
+    for (const x of ["", "...", "!", "🎄"]) expect(ids(search(list, x)), x).toEqual(ids(others));
+    expect(ids(search(list, `${first!.artist} ${first!.title}`))).toContain(first!.id);
   });
   it("одинаково подходящие стоят в прежнем порядке", () => {
     const own = ids(songs.filter((s) => s.artist === "Земфира"));

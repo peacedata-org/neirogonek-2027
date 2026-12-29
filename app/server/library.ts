@@ -13,9 +13,12 @@ export async function library(data: string) {
     if (k?.lines && k.status !== "none") words.set(clip, k.lines);
   }
   const tags = await loadTags();
-  for (const s of songs) Object.assign(s, { tags: tagsOf(s, tags, words.get(s.clip)), adult: !!tags[s.id]?.adult });
-  // Песни 18+ в игры не берём: играют и дети
-  const calm = songs.filter((s) => !s.adult);
+  for (const s of songs) {
+    const { adult, hidden } = tags[s.id] ?? {};
+    Object.assign(s, { tags: tagsOf(s, tags, words.get(s.clip)), adult: !!adult, ...(hidden && { hidden }) });
+  }
+  // Песни 18+ в игры не берём: играют и дети. Скрытые тоже: их гости пропускают
+  const calm = songs.filter((s) => !s.adult && !s.hidden);
   const scene = (film: string) => versionIfAny(`${data}/clips/${sceneId(film)}.mp4`);
   return { songs, quiz: makeQuiz(calm, words, scene) };
 }

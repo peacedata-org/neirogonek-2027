@@ -14,13 +14,13 @@ export type Playlist = {
 export function tracks(
   page: string,
   { state }: Playlist,
-  tags: Record<string, { adult?: boolean }>,
+  tags: Record<string, { adult?: boolean; hidden?: boolean }>,
   has: (clip: string) => boolean,
 ): Track[] {
   const all = JSON.parse(page.split("const SONGS=")[1]!.split(";\n")[0]!) as Picked[];
   return [...all, ...(state.own ?? [])].flatMap(({ id, artist = "", title, videos }) => {
     const vote = state.votes[id];
-    if ((vote !== "must" && vote !== "yes") || !videos?.length) return [];
+    if ((vote !== "must" && vote !== "yes") || !videos?.length || tags[id]?.hidden) return [];
     if (!has(videos[(state.alt[id] ?? 0) % videos.length]!.id)) return [];
     return [{ id, artist, title: title || id, adult: !!tags[id]?.adult }];
   });
