@@ -335,6 +335,8 @@ async function games() {
     return said;
   });
   check("focusin без поля ошибки не даёт", !strange.length, strange.join("; "));
+  const still = await page.evaluate(() => document.body.classList.contains("typing"));
+  check("и человеку, который печатает, вкладки не возвращает", still);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.locator("#own input").first().blur();
   await page.tap(".dock [data-t=music]");
