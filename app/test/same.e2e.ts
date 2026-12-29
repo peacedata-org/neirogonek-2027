@@ -63,7 +63,9 @@ const list = (at: Pult) =>
       .map((e) => {
         const r = e.getBoundingClientRect();
         const { a = "", x = "", go = "", open: to = "", t = "", l = "" } = e.dataset;
-        const name = [e.tagName, e.id, a, x, go, to, t, l, e.ariaLabel ?? e.textContent!.trim()].join(" ");
+        // На «Поделиться песней» название песни, а она у вечеров разная
+        const words = e.id === "share-song" ? "" : (e.ariaLabel ?? e.textContent!.trim());
+        const name = [e.tagName, e.id, a, x, go, to, t, l, words].join(" ");
         return `${name.replace(/ +/g, " ")} ${[r.x, r.y + scrollY, r.width, r.height].map(Math.round).join()}`;
       }),
   );
@@ -86,7 +88,11 @@ async function walk(at: Pult, page: Page, snap: string) {
     if (name === "СМС-чат") await at.locator(PLACES["Пульт"]).click();
     if (name === "Как это работает") await at.locator(PLACES["Ещё"]).click();
     await at.locator(button).click();
-    if (name === "Ещё") await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
+    if (name === "Ещё") {
+      await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
+      // Длинное название заняло бы две строки и сдвинуло всё, что ниже
+      await at.locator("#share-song small").evaluate((e: HTMLElement) => (e.style.display = "none"));
+    }
     await page.waitForTimeout(250);
     // Нажатая кнопка ещё сжата: меряем, когда отпустит
     await at.waitForFunction(() => !document.querySelector(".down, .fade"));
