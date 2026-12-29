@@ -2,6 +2,7 @@
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
+import type { FromServer } from "../shared.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -10,7 +11,8 @@ for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`
 for (const f of ["loudness", "still", "keyframes"]) cpSync(`${REAL}/${f}.json`, `${data}/${f}.json`);
 const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(PORT), VOICE_URL: "http://127.0.0.1:9" };
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
-await Bun.sleep(1200);
+for (let i = 0; i < 200 && !(await fetch(`http://127.0.0.1:${PORT}/robots.txt`).catch(() => null)); i++)
+  await Bun.sleep(50);
 let failed = 0;
 function check(what: string, ok: boolean, more: unknown = "") {
   if (!ok) failed++;
@@ -31,9 +33,23 @@ try {
   check("до начала вечера «Назад» уводит со страницы", (await back()).startsWith("/privacy"));
   await page.goto(`http://localhost:${PORT}/tv?new`);
   await page.waitForTimeout(700);
+  // Аркадий здоровается, и клип ещё в углу. Реплику обрываем, но не раньше, чем она началась: иначе снимать нечего
+  const room = await page.evaluate(() => localStorage.getItem("room"));
+  const hand = new WebSocket(`ws://127.0.0.1:${PORT}/live?room=${room}&me=0123456789abcdef`);
+  let hushed = false;
+  hand.onmessage = (e) => {
+    const m = JSON.parse(String(e.data)) as FromServer;
+    if (hushed || m.type !== "state" || !m.on || !m.say) return;
+    hushed = true;
+    hand.send(JSON.stringify({ do: { a: "hush" } }));
+  };
   await page.keyboard.press("Enter");
-  // Аркадий здоровается: клип ещё в углу
-  await page.waitForFunction(() => document.getElementById("tv")!.dataset.m === "clip", null, { timeout: 30_000 });
+  const clip = () =>
+    document.getElementById("tv")!.dataset.m === "clip" && !document.getElementById("ident")!.classList.contains("on");
+  await page
+    .waitForFunction(clip, null, { timeout: 30_000 })
+    .catch(() => check("после заставки и приветствия открылся клип", false));
+  hand.close();
   const seen = [await mode(), await back(), await back(), await back(), await back()];
   const want = ["clip", "menu", "clip", "menu", "clip"].map((x) => `/tv ${x}`);
   check("во время эфира открывает и закрывает меню", String(seen) === String(want), seen);
@@ -74,7 +90,6 @@ try {
     });
   };
   const same = (what: string, seen: string, wanted: string) => check(what, seen === wanted, seen);
-  const room = await page.evaluate(() => localStorage.getItem("room"));
   const pult = await phone(`/remote#${room}`);
   const tab = (name: string) => pult.locator(`.dock [data-t=${name}]`).tap();
   await pult.locator("#screen").waitFor();
@@ -111,19 +126,27 @@ try {
   same("закрывает окошко «точно?»", await press(pult), "/remote music");
   check("окошка больше нет", !(await pult.locator(".sure").count()));
   await tab("screen");
+  // Срок просьбы считает страница: её часы двигаем, а история и касания настоящие
+  await pult.clock.install();
+  const returned = () =>
+    pult
+      .waitForFunction(() => history.state?.guard === true, null, { timeout: 5000 })
+      .then(() => {})
+      .catch(() => check("пульт вернулся на свою ступеньку в истории", false));
   same("на «Пульте» просит нажать ещё раз", await press(pult), "/remote screen ещё раз?");
   await pult.screenshot({ path: `${process.argv[2] ?? tmpdir()}/back-pult.png` });
-  await pult.waitForTimeout(3300);
+  await pult.clock.runFor(3300);
+  await returned();
   check("передумали: просьба уходит сама", !(await pult.locator("#leave:not(:empty)").count()));
   same("и снова просит, а не закрывает", await press(pult), "/remote screen ещё раз?");
   await tab("screen");
   check("нажали на пульт: просьба уходит сразу", !(await pult.locator("#leave:not(:empty)").count()));
   await press(pult);
-  await pult.waitForTimeout(1500);
+  await pult.clock.runFor(1500);
   await pult.evaluate(() => history.forward());
-  await pult.waitForTimeout(200);
+  await returned();
   await press(pult);
-  await pult.waitForTimeout(1900);
+  await pult.clock.runFor(1900);
   check("просьба держится свои три секунды", (await pult.locator("#leave:not(:empty)").count()) === 1);
   await tab("screen");
   await pult.reload();

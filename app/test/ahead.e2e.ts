@@ -1,7 +1,7 @@
 /** Запас клипов: телевизор теряет связь, доигрывает две песни сам и потом догоняет сервер. Запуск: bun run test ahead */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import type { View } from "../shared.ts";
 import { PORT } from "./port.ts";
 
@@ -25,7 +25,15 @@ const browser = await chromium.launch({
   channel: "chrome",
   args: ["--no-proxy-server", "--autoplay-policy=no-user-gesture-required"],
 });
-try {
+const waits =
+  (page: Page) =>
+  async (ok: () => Promise<boolean> | boolean, ms = 12_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(50)) if (await ok()) return true;
+    return false;
+  };
+
+/** Телевизор: запас двух песен, смена на ходу и обрыв связи */
+async function telly() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -61,10 +69,7 @@ try {
       const v = document.querySelector("video")!;
       return { src: v.src, at: v.currentTime, left: v.duration - v.currentTime, volume: v.volume, paused: v.paused };
     });
-  const until = async (ok: () => Promise<boolean> | boolean, ms = 12_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(50)) if (await ok()) return true;
-    return false;
-  };
+  const until = waits(page);
   const seek = (left: number) =>
     page.evaluate((x) => {
       const v = document.querySelector("video")!;
@@ -86,8 +91,8 @@ try {
   };
 
   await page.goto(`${base}/tv?new`);
-  await page.waitForTimeout(500);
-  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  await page.locator("#hello .codes:not(:empty)").waitFor();
+  const room = await page.evaluate(() => localStorage.getItem("room")); // в папке лежит и вечер с главной
   const phone = new WebSocket(`ws://127.0.0.1:${PORT}/live?room=${room}&me=0123456789abcdef`);
   await new Promise((r) => (phone.onopen = r));
   const act = (a: string, x?: string | number) => phone.send(JSON.stringify({ do: { a, x } }));
@@ -196,8 +201,27 @@ try {
   check("в адресе каждого клипа версия файла", !bare.length, bare);
   check("ошибок на странице нет", !errors.length, errors);
   phone.close();
+}
 
-  // На главной запас нужен только тому, кто включил эфир и слушает, а не листает песни.
+/** На главной запас нужен только тому, кто включил эфир и слушает, а не листает песни.
+ *  Страница своя, поэтому обрыв связи у телевизора её не касается */
+async function home() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const until = waits(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Аркадий начал здороваться: просим помолчать, иначе смена песни ждёт конца реплики
+  let hushed = false;
+  await page.routeWebSocket(/\/live\?.*as=tv/, (ws) => {
+    const up = ws.connectToServer();
+    up.onMessage((m) => {
+      ws.send(m);
+      const v = JSON.parse(String(m)) as View;
+      if (hushed || v.type !== "state" || !v.on || !v.say) return;
+      hushed = true;
+      up.send(JSON.stringify({ do: { a: "hush" } }));
+    });
+  });
   const saved: string[] = [];
   page.on("requestfinished", (r) => {
     if (r.resourceType() === "fetch" && /\/clip\/[\w-]{11}/.test(r.url())) saved.push(r.url());
@@ -208,7 +232,7 @@ try {
   const air = page.frameLocator("#screen iframe").locator("#v");
   const progress = () =>
     air.evaluate((v: HTMLVideoElement) => ({ at: v.currentTime, buffered: v.src.startsWith("blob:"), on: !v.paused }));
-  check("главная: эфир пошёл", await until(async () => (await progress()).at > 1));
+  check("главная: эфир пошёл", await until(async () => (await progress()).at > 1, 20_000), errors);
   check("главная: в начале запас не качаем", !saved.length);
   await air.evaluate((v: HTMLVideoElement) => (v.currentTime = v.duration * 0.6));
   check("главная: следующая песня загрузилась заранее", await until(() => saved.length > 0));
@@ -221,7 +245,14 @@ try {
       const v = await progress();
       return v.on && v.buffered && v.at > 0.3;
     }),
+    errors,
   );
+}
+
+try {
+  // Упала одна часть: вторая договорит до конца
+  for (const x of await Promise.allSettled([telly(), home()]))
+    if (x.status === "rejected") check(x.reason instanceof Error ? x.reason.message : String(x.reason), false);
 } finally {
   await browser.close();
   server.kill();

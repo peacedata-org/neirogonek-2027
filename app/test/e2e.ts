@@ -8,6 +8,7 @@ import type { Line, State } from "../shared.ts";
 import { selectTile } from "./menu.ts";
 import { PORT as FIRST } from "./port.ts";
 
+// PART: 1 это эфир и пульт, 2 это Аркадий между песнями и обрыв связи. test/run.ts зовёт их по отдельности.
 // Без PART запускаем обе половины одновременно, каждую на своём порту и со своим состоянием
 const PART = Number(process.env.PART ?? 0);
 if (!PART) {
@@ -46,6 +47,19 @@ function check(what: string, ok: boolean) {
   console.log(ok ? "  ok" : "FAIL", what);
 }
 
+/** Перебивку пишет поддельная модель: текст известной длины Аркадий ещё читает, когда начинается следующая песня */
+const SAY =
+  "Вот это было громко! Салат дослушал вместе с нами и просит добавки. Устраивайтесь поудобнее, ложки не убирайте: дальше ещё одна хорошая песня.";
+const model =
+  PART === 2
+    ? Bun.serve({
+        port: PORT + 4,
+        hostname: "127.0.0.1",
+        fetch: () => Response.json({ choices: [{ message: { content: JSON.stringify({ say: SAY, remember: [] }) } }] }),
+      })
+    : null;
+if (model) await Bun.write(`${data}/.env`, `LLM_BASE_URL=http://127.0.0.1:${PORT + 4}\nLLM_API_KEY=x\nLLM_MODEL=x\n`);
+
 let server = await start();
 // Звук без нажатия запрещён, как в обычном браузере
 const args = ["--no-proxy-server", "--autoplay-policy=document-user-activation-required"];
@@ -70,47 +84,55 @@ try {
     .find((x) => x?.family === "IPv4" && x.address.startsWith("192.168."))?.address;
   const base = `http://${ip}:${PORT}`;
   await tv.goto(`${base}/tv?new`); // как с настоящего телевизора, по сети
-  await tv.waitForTimeout(1200);
-  await shot("start");
-  room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
-  const live = async (query: string, headers = {}) => (await fetch(`${base}/live?${query}`, { headers })).status;
-  check(
-    "чужой сайт и кривой код отбиты",
-    (await live(`room=${room}`, { Origin: "http://evil.com" })) === 403 && (await live("room=../../x")) === 400,
-  );
-
   const phone = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   await phone.addInitScript(() => localStorage.setItem("taught", "1"));
-  const stranger = await phone.newPage();
-  await stranger.goto(`${base}/remote#AAAAAAAAAAAAAAAA`);
-  await stranger.waitForTimeout(600);
-  check("с чужим кодом пульт не пускает", (await stranger.locator("#off b").innerText()).startsWith("Наведите"));
-  await stranger.close();
-  const r = await phone.newPage();
-  r.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
-  await r.goto(`${base}/remote#${room}`);
-  await r.waitForTimeout(700);
-  check("пульт подключился, кода в адресе нет", (await r.locator("#off").isHidden()) && !r.url().includes("#"));
-  check("до старта тихо", (await peek("v.paused")) === true);
-  await r.click("[data-t=screen]");
-  await r.click(".ok");
-  await tv.waitForTimeout(2000);
-  await shot("ident");
-  check("на заставке музыка ждёт", (await peek("v.paused")) === true);
-  await tv.waitForTimeout(2300);
-  check(
-    "без нажатия клип идёт молча и просит включить звук",
-    (await peek("warn.className + v.paused + v.muted")) === "onfalsetrue",
-  );
-  await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(1500);
-  check("ОК включает звук и весь экран", await tv.evaluate(() => !!document.fullscreenElement));
-  await shot("clip");
-  check("после заставки клип играет", (await playing()) && (await time()) > 1);
-  check("пульт влезает без прокрутки", await r.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
-  if (shots) await r.screenshot({ path: `${shots}/remote-screen.png` });
+  const remote = async () => {
+    const r = await phone.newPage();
+    r.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
+    await r.goto(`${base}/remote#${room}`);
+    return r;
+  };
 
   if (PART === 1) {
+    await tv.waitForTimeout(1200);
+    await shot("start");
+    room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+    const live = async (query: string, headers = {}) => (await fetch(`${base}/live?${query}`, { headers })).status;
+    check(
+      "чужой сайт и кривой код отбиты",
+      (await live(`room=${room}`, { Origin: "http://evil.com" })) === 403 && (await live("room=../../x")) === 400,
+    );
+
+    const stranger = await phone.newPage();
+    await stranger.goto(`${base}/remote#AAAAAAAAAAAAAAAA`);
+    await stranger.waitForTimeout(600);
+    check("с чужим кодом пульт не пускает", (await stranger.locator("#off b").innerText()).startsWith("Наведите"));
+    await stranger.close();
+    const r = await remote();
+    await r.waitForTimeout(700);
+    check("пульт подключился, кода в адресе нет", (await r.locator("#off").isHidden()) && !r.url().includes("#"));
+    check("до старта тихо", (await peek("v.paused")) === true);
+    await r.click("[data-t=screen]");
+    await r.click(".ok");
+    await tv.waitForTimeout(2000);
+    await shot("ident");
+    check("на заставке музыка ждёт", (await peek("v.paused")) === true);
+    const silent = async () => (await peek("warn.className + v.paused + v.muted")) === "onfalsetrue";
+    for (let i = 0; i < 40 && !(await silent()); i++) await tv.waitForTimeout(200);
+    check("без нажатия клип идёт молча и просит включить звук", await silent());
+    await tv.keyboard.press("Enter");
+    // Не дождались: об этом скажут проверки ниже
+    const going = () => {
+      const v = document.querySelector("video")!;
+      return !!document.fullscreenElement && !v.paused && v.currentTime > 1;
+    };
+    await tv.waitForFunction(going, null, { timeout: 8000 }).catch(() => {});
+    check("ОК включает звук и весь экран", await tv.evaluate(() => !!document.fullscreenElement));
+    await shot("clip");
+    check("после заставки клип играет", (await playing()) && (await time()) > 1);
+    check("пульт влезает без прокрутки", await r.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+    if (shots) await r.screenshot({ path: `${shots}/remote-screen.png` });
+
     await r.click("#hold");
     await tv.waitForTimeout(400);
     check("пауза останавливает клип", !(await playing()));
@@ -135,7 +157,8 @@ try {
     await r.click("[data-go=tv]");
     await tv.waitForTimeout(400);
     check("ушли на ТВ: музыка ещё стихает", await playing());
-    await tv.waitForTimeout(4200);
+    // Не дождались: об этом скажет проверка ниже
+    await tv.waitForFunction(() => document.querySelector("video")!.paused, null, { timeout: 9000 }).catch(() => {});
     await shot("tv");
     check("стихла и встала на паузу", !(await playing()) && (await tv.locator("#standby").isVisible()));
     await r.click("[data-go=clip]");
@@ -193,12 +216,32 @@ try {
     await r.waitForTimeout(150);
     check("в истории есть Прованс", (await r.locator(".row").first().innerText()).includes("Прованс"));
   } else {
+    // Заставку, код и первое нажатие проверяет первая половина. Здесь сразу клип, без приветствия.
+    // Звук включён без ОК: waitForFunction у Playwright тоже считается нажатием
+    await tv.locator("#hello .codes:not(:empty)").waitFor();
+    room = (await tv.evaluate(() => localStorage.getItem("room")))!;
+    const hand = new WebSocket(`${base.replace("http", "ws")}/live?room=${room}&me=0123456789abcdef`);
+    await new Promise((ok, no) => {
+      hand.onopen = ok;
+      hand.onerror = () => no(new Error("Телефон без браузера не подключился"));
+    });
+    hand.send(JSON.stringify({ do: { a: "go", x: "clip" } }));
+    const r = await remote();
+    const sings = () => {
+      const v = document.querySelector("video")!;
+      return !document.querySelector("#ident")!.classList.contains("on") && v.currentTime > 1 && !v.paused && !v.muted;
+    };
+    await tv.waitForFunction(sings, null, { timeout: 20_000 }).catch(() => {
+      throw new Error("Клип со звуком после заставки не пошёл");
+    });
+    hand.close();
     await r.click("[data-t=music]");
     const n = (await state()).n;
     const duration = await tv.evaluate(() => document.querySelector("video")!.duration);
     const quiet = () => !document.querySelector("#tv")!.classList.contains("talk");
-    await tv.waitForFunction(quiet, null, { timeout: 20_000 }); // сначала здоровается
-    await setTime(duration - 24);
+    await tv.waitForFunction(quiet, null, { timeout: 20_000 });
+    // Не ближе: по отчёту с этого места сервер ещё готовит перебивку
+    await setTime(duration - 15);
     const talks = () => tv.evaluate(() => document.querySelector("#tv")!.classList.contains("talk"));
     await tv.waitForFunction(() => document.querySelector("#tv")!.classList.contains("talk"), null, {
       timeout: 25_000,
@@ -213,6 +256,7 @@ try {
       "за Аркадием доигрывает клип без карточки следующей песни",
       (await tv.locator('#tv[data-m="studio"] #clip video').isVisible()) && (await tv.locator("#board").isHidden()),
     );
+    await setTime(duration - 3);
     for (let i = 0; i < 60 && (await state()).n === n; i++) await tv.waitForTimeout(200);
     await tv.waitForTimeout(800);
     await shot("between");
@@ -229,18 +273,28 @@ try {
     await setTime(80);
     await tv.waitForTimeout(700);
     s = await state();
+    const [at, since] = [await time(), Date.now()];
     server.kill("SIGINT");
     await server.exited;
     await tv.waitForTimeout(800);
     const blink = await r.evaluate(() => document.body.classList.contains("blink"));
     const calm = await r.locator("#off").isHidden();
     check("сервер упал: клип играет, пульт предупреждает, но не закрывается", (await playing()) && blink && calm);
+    const got: string[] = [];
+    tv.on("websocket", (ws) => ws.on("framereceived", (f) => got.push(String(f.payload))));
     server = await start();
-    await tv.waitForTimeout(3500);
+    // Клип идёт и без сервера, поэтому ждём, что телевизор и правда на связи, и даём состоянию подействовать
+    const linked = () => got.some((x) => x.includes('"type":"state"'));
+    for (let i = 0; i < 75 && !linked(); i++) await tv.waitForTimeout(200);
+    const calmed = () => !document.body.classList.contains("blink");
+    await r.waitForFunction(calmed, null, { timeout: 15_000 }).catch(() => {});
+    await tv.waitForTimeout(1000);
     check("предупреждение ушло", !(await r.evaluate(() => document.body.classList.contains("blink"))));
+    // Столько клип должен был пройти с тех пор, как пропал сервер
+    const passed = (Date.now() - since) / 1000;
     check(
       "пульт вернулся сам, клип не сбился",
-      (await r.locator("#off").isHidden()) && (await time()) > 83 && (await state()).n === s.n,
+      linked() && (await r.locator("#off").isHidden()) && (await time()) > at + passed - 2 && (await state()).n === s.n,
     );
     await tv.reload();
     await tv.waitForTimeout(1000);
@@ -255,6 +309,7 @@ try {
 } finally {
   await browser.close();
   server.kill();
+  void model?.stop(true);
   rmSync(data, { recursive: true });
 }
 check(`ошибок на страницах нет ${errors.join("; ")}`, !errors.length);

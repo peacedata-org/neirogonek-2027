@@ -12,6 +12,8 @@ mkdirSync(shots, { recursive: true });
 const dir = mkdtempSync(`${tmpdir()}/buttons-`);
 const server = await studio(`${dir}/data`, PORT);
 const { base } = server;
+// Вечеру на одном телефоне свой сервер: этот посередине перезапускаем
+const other = await studio(`${dir}/solo`, PORT + 5);
 
 let failed = 0;
 function check(what: string, ok: boolean) {
@@ -20,16 +22,16 @@ function check(what: string, ok: boolean) {
 }
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 const watch = (page: Page) => {
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   void agree(page);
 };
-async function phone(path: string, taught = true) {
+async function phone(path: string, taught = true, at = base) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   if (taught) await context.addInitScript(() => localStorage.setItem("taught", "1"));
   const page = await context.newPage();
   watch(page);
-  await page.goto(base + path);
+  await page.goto(at + path);
   return page;
 }
 const tab = (page: Page, name: string) => page.locator(`.dock [data-t=${name}]`).click();
@@ -37,7 +39,9 @@ const guests = async (page: Page) => (await tab(page, "more"), page.locator("#to
 const open = (page: Page, name: string) => page.locator(`#${name}`).isVisible();
 const tile = (page: Page, name: string) => page.locator("#home button", { hasText: name }).first().click();
 const called = (page: Page) => page.locator("#call").isVisible();
-try {
+
+/** Телевизор, хозяин и гости */
+async function party() {
   const tv = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   watch(tv);
   await tv.goto(`${base}/tv?new`);
@@ -155,14 +159,16 @@ try {
   await host.locator("#call", { hasText: "Вопросы от своих" }).waitFor();
   check("игру начал телевизор: телефон на «Музыке» зовут", (await open(host, "music")) && (await called(host)));
   check("в туториале вкладку не меняем", (await open(novice, "home")) && !(await called(novice)));
+}
 
-  // Весь вечер на одном телефоне
-  const solo = await phone("/m");
+/** Весь вечер на одном телефоне */
+async function alone() {
+  const solo = await phone("/m", true, other.base);
   await solo.locator("#begin:enabled").click();
   await solo.waitForTimeout(1500);
   await guests(solo);
   const evening = await solo.evaluate(() => localStorage.getItem("solo"));
-  const second = await phone(`/remote#${evening}`);
+  const second = await phone(`/remote#${evening}`, true, other.base);
   await second.locator("#screen").waitFor();
   await tab(second, "home");
   await tile(second, "Кино наоборот");
@@ -241,11 +247,15 @@ try {
   await solo.locator("#ownGo").click();
   await frame.locator("#game.rules").waitFor();
   check("старт прямо из сбора открывает кнопки игры", await solo.locator("#open").isVisible());
-} catch (e) {
-  check(e instanceof Error ? e.message : String(e), false);
+}
+
+try {
+  // Упала одна часть: вторая договорит до конца
+  for (const x of await Promise.allSettled([party(), alone()]))
+    if (x.status === "rejected") check(x.reason instanceof Error ? x.reason.message : String(x.reason), false);
 } finally {
   await browser.close();
-  await server.stop();
+  await Promise.all([server.stop(), other.stop()]);
   rmSync(dir, { recursive: true });
 }
 process.exit(failed ? 1 : 0);
