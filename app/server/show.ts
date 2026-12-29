@@ -491,8 +491,8 @@ export class Show {
     const last = before.find((x) => this.free(x) || (this.allowed(x) && s.hist.some(([h]) => h === x)));
     // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
     if (!last) return;
-    // Прерванная 18+ при запрете была заказом, им и остаётся
-    if (s.q || !this.allowed(id)) {
+    // Прерванная 18+ при запрете и скрытая были заказом, им и остаются
+    if (s.q || !this.free(id)) {
       this.remember(id);
       this.turn = [id, ...this.turn.filter((x) => x !== id)];
       s.q++;

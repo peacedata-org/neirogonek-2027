@@ -2098,6 +2098,16 @@ describe("скрытые песни", () => {
       expect(s.view().up.filter(hidden(s))).toEqual([]);
     }
   });
+  it("заказ прервали «Назад»: остаётся заказом, новая очередь его не уберёт", () => {
+    const s = make();
+    s.do({ a: "add", x: IDS[0]! });
+    s.do({ a: "next" });
+    s.do({ a: "prev" });
+    expect([s.s.q, s.view().up[0]]).toEqual([1, IDS[0]!]);
+    // «Перемешать» и смена настроения складывают очередь одинаково
+    s.do({ a: "shuffle" });
+    expect(s.view().up[0]).toBe(IDS[0]!);
+  });
   it("в сохранённом вечере стояла впереди без заказа: уходит", () => {
     const ids = list.map((x) => x.id);
     const order = [ids[0]!, IDS[0]!, ...ids.slice(1).filter((x) => x !== IDS[0])];

@@ -181,12 +181,13 @@ const judge = ({ words, name, heard }: Query, fit: Fit) => {
 /** Готовит песни к поиску заранее, чтобы первая буква не ждала. Можно не звать: тогда подождёт */
 export const warm = (songs: Listed[]) => songs.forEach(ready);
 
-/** Песни, в которых нашлись все слова запроса, точные выше. Пустой запрос: все песни как есть.
+/** Песни, в которых нашлись все слова запроса, точные выше. Пустой запрос или одни знаки: все
+ *  песни как есть, кроме скрытых.
  *  Другая раскладка и опечатки идут в ход, только если просто так ничего не нашлось */
 export function search(songs: Listed[], text: string): Listed[] {
   const query = text.slice(0, 100);
   const plain = read(query);
-  if (!plain.words.length) return songs;
+  if (!plain.words.length) return songs.filter((s) => !s.hidden);
   const other = read(flip(query));
   const [exact, flipped] = [judge(plain, fit), judge(other, strict)];
   // От трёх букв сверяем обе раскладки сразу: «фииф» немного похоже на «фифти», но это «abba»
