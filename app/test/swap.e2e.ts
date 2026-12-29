@@ -331,7 +331,10 @@ async function keys(x: Screen, press: (key: string) => Promise<unknown>, click?:
   if (!click) return;
   await Bun.sleep(900); // щелчок сразу вслед за ОК это то же нажатие: так делают телевизоры с курсором
   await click();
-  check("щелчок посреди экрана тоже пауза", await until(() => x.phone.last()!.paused, 3000));
+  check(
+    "щелчок посреди экрана тоже пауза",
+    await until(async () => x.phone.last()!.paused && !(await x.look()).sounds, 3000),
+  );
   await click();
   check("и второй снимает", await until(async () => !x.phone.last()!.paused && (await x.look()).sounds, 3000));
 }
