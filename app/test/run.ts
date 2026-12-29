@@ -7,7 +7,7 @@ import { dirname, resolve } from "node:path";
 import { pick } from "./areas.ts";
 import { ALL, CHECKS, expand, GROUPS, NAMES } from "./checks.ts";
 import { ask, Desk, hold, type Lock, ports, take } from "./hold.ts";
-import { blend, guess, type Job, LIMIT, limit, Line, noon, same, type Times } from "./queue.ts";
+import { blend, guess, type Job, LIMIT, limit, Line, noon, same, SMALL, type Times } from "./queue.ts";
 
 /** Сколько Chrome работает одновременно на всём компьютере. Замер 26 декабря 2026, 16 ядер: на 4 и 6 всё ровно, на 10
  *  проверки начинают падать, а раньше на 6–8 у Chrome отказывал звук. Берём с запасом: рядом живой эфир и другие агенты.
@@ -18,7 +18,8 @@ const SIDE = 4;
 /** Сколько быстрых частей идёт разом. Замерам нужно, чтобы не шла ни одна */
 const QUICK = 4;
 /** Прогон больше этого считаем большим: такие идут по одному, маленькие делят места с ними */
-const SMALL = 10;
+/** Большой прогон: браузерных проверок больше SMALL. Проверки без браузера мест не просят и в счёт не идут */
+const big = (names: string[]) => names.filter((name) => (CHECKS[name]?.seats ?? 1) > 0).length > SMALL;
 /** Следят за временем: начинаем их, когда быстрая часть уже не занимает процессор */
 const CALM = /^(midnight|moment)\b/;
 
@@ -355,6 +356,9 @@ function times(file: string): Times {
 }
 /** Одни на все рабочие копии: в новой очередь сразу верная */
 let shared = "";
+/** След полного прогона и код, с которого он начался */
+let trace = "";
+let began = { commit: "", dirty: false };
 function remember(name: string, took: number) {
   const past = times(shared);
   past[name] = blend(past[name], took / 1000);
@@ -439,7 +443,7 @@ async function all(names: string[], rest: Promise<unknown>) {
   const seats = new Desk(SEATS, about);
   let desk = guest ? new Desk(1, about, "гость: ") : seats;
   // Большой прогон спрашивает места реже: освободилось одно, и маленький успевает взять его первым
-  const beat = names.length > SMALL ? 300 : 100;
+  const beat = big(names) ? 300 : 100;
   /** Запускает всё из очереди и ждёт конца. Повтор возвращается в неё же */
   async function drain(line: Line<Task>) {
     let busy = 0;
@@ -499,13 +503,15 @@ async function all(names: string[], rest: Promise<unknown>) {
 async function browsers(rest: Promise<unknown>) {
   const [common = ""] = git("rev-parse", "--path-format=absolute", "--git-common-dir");
   shared = `${common}/neirogonek-test-times.json`;
+  trace = `${common}/neirogonek-test-full.json`;
+  began = { commit: git("rev-parse", "HEAD")[0] ?? "", dirty: git("status", "--porcelain").length > 0 };
   data ||= `${dirname(common)}/data`;
   if (!existsSync(`${data}/clips`)) stop(`Нет клипов в ${data}. Где они, скажите через HOME_DATA`, 1);
   // Свой снимок сборки: пока идут проверки, в папке можно собирать дальше
   cpSync(`${app}/dist`, `${scratch}/dist`, { recursive: true });
   // Прежний код в соседних копиях мест не знает и на любом прогоне держит этот замок, а таких прогонов очередь:
   // маленький ждал их по сорок минут. Поэтому он идёт рядом гостем, по одной проверке, а большой ждёт, как раньше
-  if (names.length > SMALL) gate = await lock("браузеры");
+  if (big(names)) gate = await lock("браузеры");
   else guest = !!(await ask("браузеры"))?.old;
   if (guest) console.log("Рядом идёт прогон с прежним кодом: проверки пойдут по одной, не дожидаясь его");
   return all(names, rest);
@@ -558,6 +564,16 @@ const results = [...(await rest), ...seen];
 const took = Object.fromEntries(results.map((r) => [r.name, Math.round((r.took ?? 0) / 100) / 10]));
 const known = Object.entries(times(`${logs}/times.json`)).filter(([n]) => CHECKS[n] || took[n] !== undefined);
 writeFileSync(`${logs}/times.json`, JSON.stringify({ ...Object.fromEntries(known), ...took }, null, 1));
+// Полный прогон оставляет след рядом с длительностями: по нему расписание видит, что этот код уже проверен целиком.
+// Код меняли по ходу или дерево было грязным: dirty, и такой след проверенным не считается
+if (trace && common.every((name) => names.includes(name))) {
+  const failed = results.filter((r) => !r.ok).map((r) => r.name);
+  const twice = results.filter((r) => r.again).map((r) => r.name);
+  const moved = git("rev-parse", "HEAD")[0] !== began.commit || git("status", "--porcelain").length > 0;
+  const full = { commit: began.commit, dirty: began.dirty || moved, at: new Date().toISOString(), failed, twice };
+  writeFileSync(`${trace}.new`, JSON.stringify(full, null, 1));
+  renameSync(`${trace}.new`, trace);
+}
 for (const r of results.filter((r) => !r.ok || r.again))
   console.log(`\n${r.ok ? `Прошла ${r.again}` : "Не прошла"}: ${r.name}\n  ${r.why.join("\n  ")}\n  Журнал: ${r.log}`);
 const longest = seen.toSorted((a, b) => b.took! - a.took!).slice(0, 3);

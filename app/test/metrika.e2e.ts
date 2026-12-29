@@ -172,14 +172,14 @@ async function stays() {
   check("через 15 секунд ушло «не отказ»", v.hits().length > before && /[=:]nb:1:/.test(v.raw()), v.raw());
   await v.context.close();
 }
-/** Минута на часах страницы: сначала прыжок, потом живой тик, чтобы сработали посекундные таймеры */
-const tick = async (page: Page) => {
-  await page.clock.fastForward(61_000);
+/** Прыжок на часах страницы, потом живой тик, чтобы сработали посекундные таймеры */
+const tick = async (page: Page, seconds = 61) => {
+  await page.clock.fastForward(seconds * 1000);
   await page.waitForTimeout(120);
 };
 const start = (page: Page) =>
   page.url().endsWith("/m") ? page.locator("#begin:enabled").click() : page.keyboard.press("Enter");
-/** Эфир на своей странице: начался, пять минут, полчаса */
+/** Эфир на своей странице: от запуска до получаса */
 async function onAir(path: string, kind: string, more: BrowserContextOptions, agent = "") {
   const live = (v: Awaited<ReturnType<typeof visit>>) => goals(v, `live_${kind}`);
   const v = await visit(
@@ -202,7 +202,23 @@ async function onAir(path: string, kind: string, more: BrowserContextOptions, ag
     live(v) === 1 && !others.some((k) => goals(v, `live_${k}`)),
     v.hits(),
   );
-  for (let i = 0; i < 4; i++) await tick(v.page);
+  const early = () => [30, 60, 180].map((s) => goals(v, `watch_s${s}`)).join();
+  if (kind === "tv") {
+    // Таймер проснулся сразу за двумя порогами.
+    await tick(v.page, 66);
+  } else {
+    await tick(v.page, 20);
+    check(`${on}: до полуминуты`, early() === "0,0,0", v.hits());
+    await tick(v.page, 20);
+    check(`${on}: полминуты`, early() === "1,0,0", v.hits());
+    await tick(v.page, 26);
+  }
+  check(`${on}: минута`, early() === "1,1,0" && !goals(v, "watch30"), v.hits());
+  await tick(v.page);
+  check(`${on}: до трёх минут`, early() === "1,1,0", v.hits());
+  await tick(v.page);
+  check(`${on}: три минуты`, early() === "1,1,1", v.hits());
+  await tick(v.page);
   check(`${on}: эфир пошёл`, v.tags() === 1 && live(v) === 1 && !goals(v, "watch5"), v.hits());
   check(
     `${on}: адрес без комнаты, источник без страницы`,
@@ -212,6 +228,7 @@ async function onAir(path: string, kind: string, more: BrowserContextOptions, ag
   for (let i = 0; i < 4; i++) await tick(v.page);
   check(`${on}: пять минут`, goals(v, "watch5") === 1 && !goals(v, "watch30"), v.hits());
   for (let i = 0; i < 28; i++) await tick(v.page);
+  check(`${on}: ранние цели по одному разу`, early() === "1,1,1", v.hits());
   check(`${on}: полчаса один раз`, goals(v, "watch30") === 1 && goals(v, "watch5") === 1 && live(v) === 1, v.hits());
   await v.context.close();
 }
