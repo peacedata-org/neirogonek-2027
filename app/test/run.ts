@@ -129,7 +129,10 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^web\/early\.ts$/, ["early"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
-  [/^server\/potter\.ts$|^web\/art\/potter\d+\.webp$|^web\/air\/potter(?:-[a-z]+\.svg|\.(?:css|ts))$/, ["fit"]],
+  [
+    /^server\/potter\.ts$|^web\/art\/potter\d+\.webp$|^web\/air\/potter(?:-[a-z]+\.svg|\.(?:css|ts))$/,
+    ["potter", "fit"],
+  ],
   [/^server\/art\.ts$/, ["art"]],
   [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
