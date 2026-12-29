@@ -135,7 +135,10 @@ try {
           box("#pic").width > innerWidth * 0.5 &&
           seen.every((b) => b.bottom <= innerHeight && b.right <= innerWidth) &&
           seen.every((b, i) => !i || b.top >= seen[i - 1]!.bottom - 2);
-        if (!ok) bad.push(x ? x.file : "кадр");
+        if (!ok) {
+          const edges = seen.map((b) => [b.top, b.bottom].map(Math.round).join("–"));
+          bad.push(`${x ? x.file : "кадр"} (по вертикали: ${edges.join(", ")})`);
+        }
       }
       return bad;
     }, list);
@@ -195,6 +198,11 @@ try {
     if (i < 2) {
       const bad = await tight(lines);
       check(`все реплики об исходе помещаются на ${size.width} ${bad.join()}`, !bad.length);
+      if (bad.length) {
+        const first = lines.find((x) => bad[0]!.startsWith(x.file))!;
+        await tight([first]);
+        await snap(tv, `react-${size.width}`);
+      }
     }
     await tv.keyboard.press("Enter");
   }
