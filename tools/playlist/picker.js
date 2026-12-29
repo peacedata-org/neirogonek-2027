@@ -10,9 +10,15 @@ const el = (tag, props, ...children) => {
   return item;
 };
 let st = { votes: {}, alt: {}, own: [], kar: {} };
-let picks = [], votes = {}, cur, shelf = "new", ready;
+let picks = [], votes = {}, selected = {}, cur, shelf = "new", ready;
 const library = () => SONGS.concat(st.own);
-const vid = s => s?.videos?.length ? s.videos[(st.alt[s.id] || 0) % s.videos.length] : null;
+const onDisk = v => v && (v.local || ready.ready.includes(v.id));
+const available = s => shelf === "local" ? s.videos.filter(onDisk) : s.videos || [];
+function vid(s) {
+  if (!s?.videos?.length) return null;
+  if (s.section) return s.videos.find(v => v.id === selected[s.id]) || s.videos[0];
+  return s.videos[(st.alt[s.id] || 0) % s.videos.length];
+}
 const rating = s => (s.section ? votes : st.votes)[s.id] || "";
 const section = s => s.section || names[s.category];
 const decade = s => Math.floor(s.year / 10) * 10;
@@ -21,6 +27,7 @@ const clean = str => str.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").r
 function subset() {
   if (shelf === "rap") return picks.filter(s => rap.includes(s.section));
   if (shelf === "scene") return picks.filter(s => s.note);
+  if (shelf === "local") return picks.concat(library()).filter(s => s.videos?.some(onDisk));
   if (shelf === "all") return picks.concat(library());
   return picks;
 }
@@ -30,8 +37,10 @@ function shown() {
   const cat = $("cat").value, years = $("decade").value, status = $("st").value;
   return subset().filter(s => {
     if (cat && section(s) !== cat || years && decade(s) !== +years) return false;
-    if (status === "kar") {
-      if (!vid(s) || !["yes", "must"].includes(rating(s)) || st.kar[vid(s).id]?.w) return false;
+    if (status === "versions") {
+      if (available(s).length < 2) return false;
+    } else if (status === "kar") {
+      if (s.section || !vid(s) || !["yes", "must"].includes(rating(s)) || st.kar[vid(s).id]?.w) return false;
     } else if (status && (rating(s) || "none") !== status) return false;
     const words = clean(s.artist + " " + s.title + " " + (s.year || ""));
     return query.every(word => words.includes(word));
@@ -46,7 +55,7 @@ function shelves(key) {
   const years = [...new Set(items.map(decade).filter(Boolean))].sort().reverse();
   $("cat").replaceChildren(new Option("Все разделы", ""), ...sections.map(name => new Option(name, name)));
   $("decade").replaceChildren(new Option("Годы", ""), ...years.map(y => new Option(y + "-е", y)));
-  $("st").querySelector('[value="kar"]').disabled = key !== "all";
+  $("st").querySelector('[value="kar"]').disabled = !["all", "local"].includes(key);
   $("st").value = $("q").value = "";
 }
 
@@ -57,6 +66,7 @@ function list(items = shown()) {
     const button = el("button", { className: "song" },
       el("span", { className: "year", textContent: s.year || "" }),
       el("span", {}, el("span", { className: "name", textContent: s.title }), el("small", { textContent: s.artist })),
+      el("span", { className: "takes", textContent: available(s).length, title: "Вариантов клипа" }),
       el("span", { className: "mark", textContent: marks[m] || "" }));
     button.dataset.m = m;
     button.setAttribute("aria-current", s === cur);
@@ -77,7 +87,7 @@ const pending = new Map();
 let sending = false, revision = 0;
 function save(s) {
   revision++;
-  if (s?.section) pending.set(s.id, { id: s.id, vote: votes[s.id] || null });
+  if (s?.section) pending.set(s.id, { id: s.id, vote: votes[s.id] || null, video: vid(s).id });
   else pending.set("library", null);
   flush();
 }
@@ -126,11 +136,12 @@ async function pull() {
   st.kar ||= {};
   if (!picks.length) picks = draft.songs;
   votes = draft.votes;
+  selected = draft.selected;
   ready = files;
 }
 
 let token = 0, local, karaoke = null, lyricsOn = true;
-const clipId = () => !local && vid(cur)?.id;
+const clipId = () => !local && !cur?.section && vid(cur)?.id;
 const shiftOf = () => st.kar[clipId()] || {};
 async function words() {
   const id = clipId();
@@ -183,17 +194,27 @@ for (const b of document.querySelectorAll("[data-w]")) {
 $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("video").requestFullscreen();
 
 
-// Ссылка — для просмотра в отдельной вкладке, файл — для проигрывания здесь.
+// Ролики с диска играют здесь. Для внешних версий показываем неподвижную миниатюру.
+function poster(img, v) {
+  img.hidden = false;
+  img.onerror = () => {
+    img.onerror = () => { img.hidden = true };
+    if (v.id.startsWith("ng-")) { img.hidden = true; return }
+    img.src = "https://i.ytimg.com/vi/" + v.id + "/hqdefault.jpg";
+  };
+  img.src = "/poster/" + v.id;
+}
 function still(message = "") {
   V.hidden = $("skip").hidden = $("full").hidden = true;
-  $("studio").hidden = false;
-  $("wait").textContent = message || cur.variant || "";
-  const ref = cur.ref || vid(cur)?.id;
-  const direct = ref && !ref.startsWith("ng-");
-  $("link").href = direct ? "https://www.youtube.com/watch?v=" + ref
+  const v = current();
+  $("wait").textContent = message || (v?.id === cur.ref && cur.variant) || "";
+  const direct = v && !v.local && !v.id.startsWith("ng-");
+  $("link").href = direct ? "https://www.youtube.com/watch?v=" + v.id
     : "https://www.youtube.com/results?search_query=" + encodeURIComponent(cur.artist + " " + cur.title + " клип");
-  $("link").textContent = direct ? "Открыть на YouTube ↗" : "Найти клип ↗";
+  $("watch").textContent = direct ? "Смотреть на YouTube ↗" : "Найти клип ↗";
   $("link").hidden = false;
+  if (direct) poster($("poster"), v);
+  else $("poster").hidden = true;
 }
 function reset() {
   token++;
@@ -206,10 +227,11 @@ function reset() {
   karaoke = null;
   $("lyrics").hidden = true;
   $("kar").replaceChildren();
-  $("left").textContent = "";
+  $("wait").textContent = $("left").textContent = "";
 }
 function watch(url, auto) {
-  $("studio").hidden = true;
+  $("link").hidden = true;
+  $("wait").textContent = "";
   V.hidden = $("skip").hidden = $("full").hidden = false;
   V.onloadedmetadata = () => {
     if ($("mid").checked) V.currentTime = Math.min(40, V.duration * .3);
@@ -219,27 +241,90 @@ function watch(url, auto) {
   V.src = url;
 }
 $("file").onclick = () => $("source").click();
-$("source").onchange = e => {
-  const file = e.target.files[0];
-  if (!file || !cur) return;
-  reset();
-  local = URL.createObjectURL(file);
-  watch(local, true);
+$("source").onchange = async e => {
+  const song = cur, files = [...e.target.files];
   e.target.value = "";
+  if (!files.length || !song) return;
+  if (!song.section) {
+    reset();
+    local = URL.createObjectURL(files[0]);
+    watch(local, true);
+    return;
+  }
+  $("file").disabled = true;
+  try {
+    for (const file of files) {
+      $("attachment").textContent = "Сохраняю " + file.name;
+      const r = await request("/local/" + song.ref, {
+        method: "PUT", headers: { "X-Name": encodeURIComponent(file.name) }, body: file
+      });
+      const v = await r.json();
+      song.videos.push(v);
+      if (cur === song) { choose(v); list() }
+    }
+    $("attachment").textContent = "";
+  } catch {
+    $("attachment").textContent = "Не добавилось. Нужен MP4 до 1 ГБ и место на диске.";
+  } finally { $("file").disabled = false }
 };
 $("mid").onchange = () => {
   V.currentTime = $("mid").checked ? Math.min(40, V.duration * .3) : 0;
 };
 
-function altLabel() {
-  const versions = cur.videos || [];
-  $("alt").hidden = versions.length < 2;
-  $("alt").textContent = "Другой ролик · " + (versions.indexOf(vid(cur)) + 1) + " из " + versions.length;
+function current() {
+  const v = vid(cur);
+  if (shelf === "local" && !onDisk(v)) return cur.videos.find(onDisk);
+  return v;
 }
+function choose(v, failures = 0) {
+  if (cur.section) selected[cur.id] = v.id;
+  else st.alt[cur.id] = cur.videos.indexOf(v);
+  save(cur);
+  play(true, failures);
+}
+function versions() {
+  const options = available(cur).map((v, i) => {
+    const active = v === current();
+    const label = v.local ? v.title : v.channel || v.title || cur.artist;
+    const image = el("img", { alt: "" });
+    if (v.local) image.hidden = true;
+    else poster(image, v);
+    const time = v.duration ? Math.floor(v.duration / 60) + ":" + String(v.duration % 60).padStart(2, "0") : "";
+    const caption = el("span", {className:"channel", textContent:label});
+    const frame = el("span", {className:"frame"}, image, el("b", {textContent: (active ? "✓ " : "") + (i + 1)}));
+    if (time) frame.append(el("small", {textContent:time}));
+    if (onDisk(v)) frame.append(el("i", {textContent:"Файл"}));
+    const b = el("button", {title:v.title || label}, frame, caption);
+    b.setAttribute("aria-label", "Версия " + (i + 1) + ": " + (v.title || label) + " " + time);
+    b.setAttribute("aria-pressed", active);
+    b.onclick = () => {
+      if (active && !local && !V.hidden) { V.play().catch(() => {}); return }
+      choose(v);
+      $("versions").children[i]?.focus({preventScroll: true});
+    };
+    return b;
+  });
+  const strip = $("versions");
+  strip.replaceChildren(...options);
+  strip.hidden = !options.length;
+  const active = strip.querySelector('[aria-pressed=true]');
+  if (active) {
+    const offset = active.offsetLeft - strip.scrollLeft;
+    if (offset < 0 || offset + active.offsetWidth > strip.clientWidth) {
+      strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+    }
+  }
+  $("source").multiple = !!cur.section;
+  $("source").accept = cur.section ? "video/mp4,.mp4" : "video/*";
+  $("file").textContent = cur.section ? "+ Добавить MP4 с диска" : "Открыть файл";
+  $("note").textContent = current()?.id === cur.ref ? cur.note || "" : current()?.title || "";
+}
+
 async function play(auto, failures = 0) {
   reset();
-  const t = token, id = vid(cur)?.id || cur.ref;
-  altLabel();
+  const t = token, v = current(), id = v?.id;
+  versions();
+  if (v?.local) return watch("/local/" + cur.ref + "/" + id, auto);
   if (!id) return still();
   if (!ready.ready.includes(id)) {
     if (cur.section || !ready.prefetch) return still();
@@ -257,7 +342,7 @@ async function play(auto, failures = 0) {
         if (ready.ready.includes(id)) break;
         if (ready.failed[id]) {
           if (failures + 1 >= cur.videos.length) return still("Нет доступной версии");
-          return nextVersion(auto, failures + 1);
+          return choose(cur.videos[(cur.videos.indexOf(v) + 1) % cur.videos.length], failures + 1);
         }
         await new Promise(resolve => setTimeout(resolve, 300));
       }
@@ -268,13 +353,11 @@ async function play(auto, failures = 0) {
   words();
 }
 
-function nextVersion(auto, failures) {
-  st.alt[cur.id] = ((st.alt[cur.id] || 0) + 1) % cur.videos.length;
-  save();
-  play(auto, failures);
+function switchVideo(delta) {
+  const versions = [...$("versions").children];
+  const index = versions.findIndex(b => b.getAttribute("aria-pressed") === "true");
+  if (versions.length > 1) versions[(index + delta + versions.length) % versions.length].click();
 }
-$("alt").onclick = () => nextVersion(true, 0);
-
 function buttons() {
   for (const b of $("votes").children) b.setAttribute("aria-pressed", !!cur && rating(cur) === b.dataset.v);
 }
@@ -285,7 +368,6 @@ function openSong(s, auto, items = shown()) {
   if (!s) { reset(); return }
   $("title").textContent = s.title;
   $("who").textContent = [s.artist, s.year, s.section?.replace("-", "‑")].filter(Boolean).join(" · ");
-  $("note").textContent = s.note || "";
   buttons();
   if (!mobile.matches) document.querySelector(".song[aria-current=true]")?.scrollIntoView({block: "nearest"});
   play(auto);
@@ -301,6 +383,10 @@ function vote(value) {
   const undo = rating(cur) === value;
   if (undo) delete target[cur.id];
   else target[cur.id] = value;
+  if (shelf === "local") {
+    if (cur.section) selected[cur.id] = current().id;
+    else st.alt[cur.id] = cur.videos.indexOf(current());
+  }
   save(cur);
   const remaining = shown();
   if (undo && remaining.includes(cur)) { buttons(); list(remaining); return }
@@ -333,6 +419,7 @@ onkeydown = e => {
   const action = {
     1: () => vote("must"), 2: () => vote("yes"), 3: () => vote("no"),
     "[": () => shift(-.2), "]": () => shift(.2),
+    ArrowDown: () => switchVideo(1), ArrowUp: () => switchVideo(-1),
     ArrowRight: () => step(1), ArrowLeft: () => step(-1),
     " ": () => V.paused ? V.play().catch(() => {}) : V.pause()
   }[e.key];
