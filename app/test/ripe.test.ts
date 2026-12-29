@@ -1,6 +1,6 @@
 /** Можно ли сейчас сменить страницу: каждое условие по отдельности */
 import { describe, expect, test } from "vite-plus/test";
-import { type Air, between, may, night, pocket, quiet, tries } from "../web/ripe.ts";
+import { type Air, between, may, night, pocket, quiet, resting, slept, tries } from "../web/ripe.ts";
 
 const MINUTE = 60_000;
 
@@ -52,6 +52,9 @@ describe("вечер идёт, песня сменилась", () => {
     linked: true,
     seen: true,
     clip: true,
+    paused: false,
+    still: 0,
+    woke: false,
     talk: false,
     open: false,
     held: false,
@@ -69,6 +72,35 @@ describe("вечер идёт, песня сменилась", () => {
     ["заставка, момент или полночь", { scene: true }],
     ["скоро полночь", { at: new Date(2026, 11, 31, 23, 40) }],
   ])("%s: остаёмся", (_, more) => expect(between({ ...free, ...more })).toBe(false));
+  test("на паузе песня не сменится, это другое правило", () => {
+    expect(between({ ...free, clip: false, paused: true, still: 5 * MINUTE })).toBe(false);
+    expect(resting({ ...free, still: 5 * MINUTE })).toBe(false);
+  });
+  const rest: Air = { ...free, clip: false, paused: true, still: MINUTE };
+  test("минуту стоим на паузе, и рядом никого: меняем", () => expect(resting(rest)).toBe(true));
+  test.each<[string, Partial<Air>]>([
+    ["вечер идёт, в игре или в передаче", { paused: false }],
+    ["только что нажали или листают меню", { still: MINUTE - 1 }],
+    ["связи нет", { linked: false }],
+    ["вкладка скрыта", { seen: false }],
+    ["пауза застала Аркадия на полуслове", { talk: true }],
+    ["открыт набор кода", { open: true }],
+    ["кнопку пульта держат", { held: true }],
+    ["«Особый момент» или полночь", { scene: true }],
+    ["скоро полночь", { at: new Date(2026, 11, 31, 23, 40) }],
+  ])("на паузе %s: остаёмся", (_, more) => expect(resting({ ...rest, ...more })).toBe(false));
+  test("проснулся на паузе: минуту не ждём, но и рядом с нажатием не моргаем", () => {
+    expect([4999, 5000].map((still) => resting({ ...rest, woke: true, still }))).toEqual([false, true]);
+  });
+  test("спал, если молчал пять минут: скрытую вкладку браузер будит раз в минуту", () => {
+    const now = Date.UTC(2026, 11, 31, 18);
+    expect([now - MINUTE, now - 5 * MINUTE, now + MINUTE, 0].map((was) => slept(was, now))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
   test("полчаса до полуночи и полчаса после не трогаем в любой день", () => {
     const say = (h: number, m: number) => night(new Date(2026, 11, 30, h, m));
     expect([say(23, 29), say(23, 30), say(23, 59), say(0, 0), say(0, 29), say(0, 30)]).toEqual([

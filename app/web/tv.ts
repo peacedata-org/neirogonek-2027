@@ -15,7 +15,7 @@ import { $, all, icon } from "./dom.ts";
 import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { mine as edition, queue, renew, stale, welcome } from "./fresh.ts";
+import { mine as edition, pulse, queue, renew, stale, welcome, woke } from "./fresh.ts";
 import { makeGap } from "./gap.ts";
 import { giveUp, sing, wait } from "./heir.ts";
 import { heir, home, pathname, tell as inform } from "./home.ts";
@@ -1867,7 +1867,11 @@ const swap = makeSwap({
     linked: linked(),
     seen: !document.hidden,
     clip: !!S && S.on && S.mode === "clip" && !S.paused,
-    talk: aside || !voice.paused || !!S?.thinking,
+    paused: !!S && S.on && S.paused && (S.mode === "clip" || S.mode === "menu"),
+    still: performance.now() - Math.max(touched, posed.at),
+    woke: woke(),
+    // frozen: пауза застала его на полуслове, и договорить он должен здесь
+    talk: aside || frozen || !voice.paused || !!S?.thinking,
     open: !!S && (S.panel !== null || S.card !== null || S.qr || padOpen() || asks()),
     held: !!held,
     scene: !!opening || ident || moment.on || !!eve.scene || !!S?.midnight?.drill || joined,
@@ -1877,7 +1881,10 @@ const swap = makeSwap({
     count(); // песня могла смениться только что
     gap.pass();
     const kit = { stock: bequeath(), shown: bubble.shown() };
-    miss(S!);
+    // На паузе песня та же, и продолжать её с того места, где она стоит
+    const same = loaded === S!.n && !!player.duration;
+    if (same) report();
+    miss(same ? { ...S!, pos: player.currentTime } : S!);
     moment.clear();
     tv.classList.add("swap");
     loaded = 0;
@@ -1915,12 +1922,17 @@ const swap = makeSwap({
 });
 /** На экране просьба нажать на пульте телевизора */
 const asks = () => blocked || !!halted || $("warn").classList.contains("on") || Date.now() < wanted;
+/** Что на экране и с какого времени: меню на паузе листают и с телефона */
+let posed = { is: "", at: 0 };
 function second() {
+  pulse();
+  const is = S ? [S.on, S.paused, S.mode, S.n, S.seek, S.sel, S.card, S.vol, S.mute].join() : "";
+  if (posed.is !== is) posed = { is, at: performance.now() };
   const fresh = demo || inPhone ? "" : stale("tv");
   const mark = fresh && queue(fresh) ? fresh : "";
   if (mark) void renew("tv", mark, restful, () => reloadRoom("room", room));
   swap.second(mark);
-  if (heir && !S) return;
+  if (swap.passing || (heir && !S)) return;
   const on = !!S && S.on && !S.paused;
   if (heir) {
     // Гостя, его минуты и Метрику ведёт внешнее окно: страница для них всё та же
