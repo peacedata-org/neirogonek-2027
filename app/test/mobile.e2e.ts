@@ -325,6 +325,16 @@ async function games() {
     });
   check("клавиатура: поле ничем не закрыто", hit);
   await page.screenshot({ path: `${shots}/mobile-typing.png` });
+  // Робот соцсети шлёт focusin не полю, а самой странице
+  const strange = await page.evaluate(() => {
+    const said: string[] = [];
+    const hear = (e: ErrorEvent) => void said.push(e.message);
+    addEventListener("error", hear);
+    for (const x of [document, window]) x.dispatchEvent(new Event("focusin", { bubbles: true }));
+    removeEventListener("error", hear);
+    return said;
+  });
+  check("focusin без поля ошибки не даёт", !strange.length, strange.join("; "));
   await page.setViewportSize({ width: 360, height: 640 });
   await page.locator("#own input").first().blur();
   await page.tap(".dock [data-t=music]");
