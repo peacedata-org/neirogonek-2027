@@ -260,6 +260,54 @@ test("хозяин убирает сообщение и выключает ст�
   expect((JSON.parse(readFileSync(file, "utf8")) as { on: boolean }).on).toBe(false);
 });
 
+test("хозяин пускает непрошедшее: идёт как новое, на полный срок, и переживает перезапуск", async () => {
+  let why: Why | "ok" = "hack";
+  const { x, clock, news, file } = chat(async () => why);
+  for (let i = 0; i < 3; i++) await x.send("Влад ис лав", "Всем любви!", guest(`p${i}`));
+  await x.send("", "другое", guest("p"));
+  clock.now += FRESH + 1;
+  why = "ok";
+  await x.send("Лена", "привет", guest("p4"));
+  clock.now += 1000;
+  const row = x.report().refused.list.find((l) => l.times === 3)!;
+  expect(x.pass(row.id)).toBe(true);
+  expect(news.at(-1)).toEqual(["привет", "Всем любви!"]);
+  expect(x.report().air.list[0]).toMatchObject({ id: row.id, name: "Влад ис лав", at: clock.now, note: "", can: true });
+  expect([x.report().refused.n, x.pass(row.id), x.pass("нет такого")]).toEqual([1, false, false]);
+  const again = new SmsChat(
+    file,
+    async () => "ok",
+    () => clock.now,
+  );
+  expect(again.air().list.map((l) => l.text)).toEqual(["привет", "Всем любви!"]);
+  // Промахнулся кнопкой: убирается как любое другое, и второй раз «В эфир» ему уже не нажать
+  x.drop(row.id);
+  expect([news.at(-1), x.report().gone.list[0]!.note, x.pass(row.id)]).toEqual([["привет"], "убрали вы", false]);
+});
+
+test("пускаем то, что гость уже отправил ещё раз и прошло: второго такого же нет", async () => {
+  let why: Why | "ok" = "hack";
+  const { x } = chat(async () => why);
+  await x.send("Влад", "Всем любви!", guest("p1"));
+  why = "ok";
+  await x.send("Влад", "Всем любви!", guest("p2"));
+  expect(x.pass(x.report().refused.list[0]!.id)).toBe(true);
+  expect([x.report().air.n, x.report().refused.n]).toEqual([1, 0]);
+});
+
+test("пускаем то, что прошло со второго раза, но уже вытеснено: на экраны возвращается", async () => {
+  let why: Why | "ok" = "hack";
+  const { x } = chat(async () => why);
+  await x.send("Влад", "Всем любви!", guest("p"));
+  why = "ok";
+  await x.send("Влад", "Всем любви!", guest("ещё раз"));
+  for (let i = 0; i < ROUND; i++) await x.send("", `привет номер ${i}`, guest(`p${i}`));
+  const shown = () => x.air().list.filter((l) => l.text === "Всем любви!").length;
+  expect(shown()).toBe(0);
+  expect(x.pass(x.report().refused.list[0]!.id)).toBe(true);
+  expect([shown(), x.air().list.at(-1)!.text, x.report().refused.n]).toEqual([1, "Всем любви!", 0]);
+});
+
 test("звёздочка: не устаревает, не вытесняется, ушедшее возвращает", async () => {
   const { x, clock, file } = chat();
   await x.send("Лена", "вопрос всем", guest("p"));

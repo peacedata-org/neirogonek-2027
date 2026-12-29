@@ -981,6 +981,7 @@ function drawSms({ sms: { on, till, round, stars, most, air, gone, refused }, no
                 make("p", "", x.text),
                 ...(x.can ? [star(x)] : []),
                 ...(mood === "air" ? [button("Убрать", "quiet", { drop: x.id })] : []),
+                ...(mood === "refused" ? [button("В эфир", "quiet", { pass: x.id })] : []),
               ),
             ),
             ...(mood === "refused" && rest > 0
@@ -1015,13 +1016,15 @@ function drawSms({ sms: { on, till, round, stars, most, air, gone, refused }, no
 $("sms").onclick = async (e) => {
   const b = (e.target as Element).closest("button");
   if (!b) return;
-  const { drop, star, on, tab: to } = b.dataset;
+  const { drop, pass, star, on, tab: to } = b.dataset;
   if (to) {
     tab = to;
     return drawSms(last!);
   }
   b.disabled = true;
-  await toSms(drop ? { drop } : star ? { star, keep: b.ariaPressed !== "true" } : { on: on === "true" });
+  await toSms(
+    drop ? { drop } : pass ? { pass } : star ? { star, keep: b.ariaPressed !== "true" } : { on: on === "true" },
+  );
   b.disabled = false; // сама страница обновится через секунду
 };
 const toSms = (what: object) =>

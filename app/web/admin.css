@@ -1672,8 +1672,14 @@ em {
   align-self: center;
   padding: 0 10px;
 }
-.talk.gone li {
+.talk.gone li,
+.talk.refused li {
   grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.talk.refused li .quiet {
+  grid-area: 1 / 3 / 3;
+  align-self: center;
+  padding: 0 10px;
 }
 .talk li button.star {
   grid-area: 1 / 3 / 3;
