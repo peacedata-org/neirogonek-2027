@@ -7,7 +7,7 @@ import { dirname, resolve } from "node:path";
 import { pick } from "./areas.ts";
 import { ALL, CHECKS, expand, GROUPS, NAMES } from "./checks.ts";
 import { ask, Desk, hold, type Lock, ports, take } from "./hold.ts";
-import { blend, guess, type Job, LIMIT, limit, Line, same, type Times } from "./queue.ts";
+import { blend, guess, type Job, LIMIT, limit, Line, noon, same, type Times } from "./queue.ts";
 
 /** Сколько Chrome работает одновременно на всём компьютере. Замер 26 декабря 2026, 16 ядер: на 4 и 6 всё ровно, на 10
  *  проверки начинают падать, а раньше на 6–8 у Chrome отказывал звук. Берём с запасом: рядом живой эфир и другие агенты.
@@ -298,6 +298,8 @@ async function browser(name: string, most: number): Promise<Result> {
     ...check.env,
   };
   const args = (check.args ?? ((s) => [s]))(shots);
+  // Только тем, кто выкладывает новую версию: остальным чужой пояс ни к чему
+  if (/from "\.\/release\.ts"/.test(text(check.file))) Object.assign(env, noon(new Date(), process.env.TZ));
   if (/from "\.\/site\.ts"/.test(text(check.file))) args.unshift(await site(port, dir, env, log));
   // Долгий модульный тест идёт здесь же: у bun test свои слова для удачи и неудачи
   const spec = check.file.endsWith(".spec.ts");

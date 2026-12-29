@@ -82,8 +82,8 @@ const PLACES = {
 };
 async function walk(at: Pult, page: Page, snap: string) {
   const out: Record<string, string[]> = {};
-  // Песня и реплика у вечеров разные, занимают то одну строку, то две
-  const even = await at.addStyleTag({ content: "#reply, #where, #song { display: none !important }" });
+  // Песня и реплика у вечеров разные, занимают то одну строку, то две. Нового вечера у пробы нет, см. ниже
+  const even = await at.addStyleTag({ content: "#reply, #where, #song, #renew { display: none !important }" });
   for (const [name, button] of Object.entries(PLACES)) {
     if (name === "СМС-чат") await at.locator(PLACES["Пульт"]).click();
     if (name === "Как это работает") await at.locator(PLACES["Ещё"]).click();
@@ -92,6 +92,8 @@ async function walk(at: Pult, page: Page, snap: string) {
       await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
       // Длинное название заняло бы две строки и сдвинуло всё, что ниже
       await at.locator("#share-song small").evaluate((e: HTMLElement) => (e.style.display = "none"));
+      // Новый вечер на пробном пульте лендинга не предлагают: стирать там нечего
+      await at.locator("#renew").evaluate((e: HTMLElement) => (e.style.display = "none"));
     }
     await page.waitForTimeout(250);
     // Нажатая кнопка ещё сжата: меряем, когда отпустит
@@ -133,6 +135,10 @@ try {
     walk(pult, land, "лендинг"),
     walk(guest, guest, "по коду"),
   ]);
+  const renew = await Promise.all(
+    [phone, pult, guest].map((x) => x.locator("#renew").evaluate((e: HTMLElement) => e.hidden)),
+  );
+  check("новый вечер начинают только у настоящего телевизора", renew.join() === "false,true,true", renew);
   for (const name of Object.keys(PLACES)) {
     for (const [who, mine] of [
       ["пульт на лендинге", site[name]!],

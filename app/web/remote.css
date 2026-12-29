@@ -2419,6 +2419,53 @@ form.code button {
   display: block;
   font-weight: 400;
 }
+/* Позвать друзей: главная кнопка вкладки */
+#share {
+  min-height: 96px;
+  margin-bottom: 14px;
+  padding: 14px 126px 14px 22px;
+  border-radius: 28px;
+  background: var(--gold);
+  color: #21201f;
+}
+/* Подарок чуть выше кнопки. Открыли вкладку: один раз встряхнётся */
+#share .gift {
+  position: absolute;
+  right: 6px;
+  top: -12px;
+  width: 116px;
+  height: 107px;
+  transform-origin: 50% 90%;
+  animation: gift 0.9s 0.5s;
+}
+@keyframes gift {
+  20% {
+    transform: rotate(-7deg) scale(1.05);
+  }
+  40% {
+    transform: rotate(6deg) scale(1.05);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #share .gift {
+    animation: none;
+  }
+}
+#share b {
+  font-size: 24px;
+  line-height: 1.15;
+}
+#share small {
+  margin-top: 3px;
+  color: inherit;
+  font-size: 15px;
+}
 #share-url {
   margin: 0 18px 12px;
   overflow-wrap: anywhere;

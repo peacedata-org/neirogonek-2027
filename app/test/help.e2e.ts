@@ -272,7 +272,7 @@ async function arkady() {
 
 /** «Поделиться» на пульте. В Chrome на Linux своего окна нет, поэтому navigator.share подменяем */
 async function share() {
-  const url = "https://neirogonek.dorblustudio.ru/";
+  const url = "https://neirogonek.dorblustudio.ru/podarok";
   const tv = await open(960, 540);
   await tv.goto(`${base}/tv?new`);
   await tv.locator("#hello .codes").filter({ hasText: "Код" }).waitFor({ state: "attached" });

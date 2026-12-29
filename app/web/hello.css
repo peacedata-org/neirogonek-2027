@@ -998,15 +998,16 @@ body:not(.on) .remote {
   background: var(--wine);
   overflow-x: clip; /* подарок открывается с пружинкой: край экрана от неё не раздвигается */
 }
-/* Занавес и столики тают в цвет программы, а не обрываются по линейке */
+/* Косой край, как у плашек: синий режет чёрный блок над собой */
 .program::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: calc(100% - 1px);
-  height: clamp(130px, 15vw, 260px);
-  background: linear-gradient(rgba(11, 82, 189, 0), rgba(11, 82, 189, 0.72) 55%, var(--wine));
+  height: 3.4vw;
+  background: var(--wine);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
 /* Справа при прокрутке остаётся маленький телевизор. */
@@ -1561,132 +1562,228 @@ article.open h3 button {
   }
 }
 /* Как включить */
-/* Квизы: карточки на зелёном сукне, сверху у каждой вопрос с экрана. Справа место маленького телевизора */
+/* Квизы: палитра эфира из air/palette.ts, косые плашки как в перебивках. Справа место маленького телевизора */
 .quiz {
+  --ink: #100f15;
+  --lime: #f8fa00;
+  --pink: #f237f0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(200px, 25vw, 390px);
   gap: clamp(20px, 2.6vw, 44px);
-  padding-top: clamp(40px, 5vw, 84px);
-  padding-bottom: clamp(48px, 6vw, 100px);
-  background: #0f5447;
+  padding-top: clamp(44px, 5vw, 84px);
+  padding-bottom: clamp(52px, 6vw, 100px);
+  position: relative; /* иначе зал из шапки ложится сверху */
+  background: var(--ink);
+  color: #fff;
+  font-family: "Golos", sans-serif;
+}
+/* Чёрный с жёлтой кромкой косо отрезает зал первого экрана */
+.quiz::before,
+.quiz::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  height: 4.4vw;
+  background: var(--lime);
+  clip-path: polygon(0 60%, 100% 0, 100% 40%, 0 90%); /* низ спрятан под чёрным, иначе на стыке видна нитка */
+  pointer-events: none;
+}
+.quiz::after {
+  height: 3.4vw;
+  background: var(--ink);
+  clip-path: polygon(0 80%, 100% 0, 100% 100%, 0 100%);
 }
 .quiz h2 {
+  rotate: -2deg; /* transform занят: заголовки въезжают */
+  transform-origin: 0 100%;
   font:
-    400 clamp(31px, calc((100vw - var(--side)) * 0.047), 78px) / 1.02 "Dela",
+    400 clamp(27px, calc((100vw - var(--side)) * 0.043), 72px) / 1.06 "Dela",
     sans-serif;
+  letter-spacing: -0.02em;
+}
+.quiz h2 span {
+  display: block;
+  width: fit-content;
+  padding: 0.04em 0.32em 0.17em;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.1em 0.1em 0 var(--pink);
+}
+.quiz h2 span + span {
+  margin: -0.03em 0 0 0.55em;
+  background: #fff;
 }
 .quiz header p {
-  max-width: 54ch;
-  margin-top: 16px;
-  font-size: clamp(18px, 1.5vw, 23px);
-  line-height: 1.4;
+  max-width: 50ch;
+  margin-top: clamp(20px, 2vw, 30px);
+  font-size: clamp(18px, 1.45vw, 22px);
+  font-weight: 500;
+  line-height: 1.6;
   text-wrap: pretty;
+}
+/* Команды: наклейка с названием, еда выпирает за край. Отрицательные поля не дают строкам раздвинуться */
+.quiz header p span {
+  white-space: nowrap;
+}
+.quiz header p b {
+  display: inline-block;
+  margin: 0 0.62em 0 0.12em;
+  padding: 0 0.1em 0.06em 0.4em;
+  background: var(--pink);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.3;
+  transform: rotate(-3deg);
+}
+.quiz header p span + span b {
+  background: var(--lime);
+  transform: rotate(2deg);
+}
+.quiz header p img {
+  display: inline-block;
+  width: auto;
+  height: 1.75em;
+  margin: -0.8em -0.62em -0.6em 0.14em;
+  vertical-align: middle;
+  transition: transform 0.2s;
+}
+.quiz header p b:hover img {
+  transform: rotate(10deg) scale(1.3);
 }
 .quizzes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(245px, 26%)), 1fr));
-  gap: 18px;
-  margin-top: clamp(22px, 2.6vw, 40px);
+  gap: 26px;
+  margin-top: clamp(38px, 3.6vw, 54px);
 }
 .quizzes article {
+  position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding-bottom: 18px;
-  border-radius: 16px;
-  background: #fbf4e2;
+  border: 3px solid #fff; /* иначе чёрные картинки сливаются с фоном */
+  background: #fff;
   color: var(--ink);
-  overflow: hidden;
+  box-shadow: 8px 8px 0 var(--pink);
 }
-/* В новых браузерах границы вопросов и заголовки совпадают по высоте. В старых остаётся flex. */
+/* В новых браузерах вопросы и темы соседей стоят на одной высоте. В старых остаётся flex. */
 @supports (grid-template-rows: subgrid) {
-  .quizzes article {
+  .quizzes article:not(:last-child) {
     display: grid;
-    grid-row: span 5;
+    grid-row: span 6;
     grid-template-rows: subgrid;
     row-gap: 0;
   }
 }
-.quizzes a:focus {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-/* Шесть карточек встают рядами, седьмая закрывает ряд целиком */
-.quizzes article:last-child {
-  grid-column: 1 / -1;
+.quizzes img {
+  width: 100%;
 }
 .quizzes h3 {
-  padding: 16px 20px 0;
+  position: relative;
+  margin: -25px 0 0 -9px;
   font:
-    400 clamp(21px, 1.6vw, 26px) / 1.12 "Dela",
+    400 clamp(20px, 1.55vw, 25px) / 1.12 "Dela",
     sans-serif;
 }
-.quizzes .q {
-  order: -1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 118px;
-  padding: 18px 20px;
-  border-bottom: 4px solid var(--gold);
-  background: #111f3b;
-  color: #fff;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-wrap: balance;
+/* Плашка рвётся по строкам, поэтому длинное название не вылезает за карточку */
+.quizzes h3 b {
+  font-weight: 400;
+  padding: 0.12em 0.45em 0.26em;
+  background: var(--pink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  line-height: 1.5;
 }
-/* Где картинки нет, вопрос крупнее: рядом с картиной шапка не пустует */
-.quizzes article:nth-child(n + 3) .q {
-  font-size: 22px;
+/* На маджентовых картинках плашка жёлтая: цвет на такой же не ложится */
+.quizzes article:nth-child(4n + 2) h3 b {
+  background: var(--lime);
 }
-.quizzes .q img {
-  width: calc(100% + 40px);
-  max-width: none;
-  margin: -18px -20px 14px;
+.quizzes em {
+  position: absolute;
+  top: -44px;
+  right: -34px;
+  padding: 34px 30px 38px;
+  background: url("./hello/burst.svg") 0 0 / 100% 100% no-repeat;
+  color: var(--ink);
+  font:
+    400 18px/1 "Dela",
+    sans-serif;
+  transform: rotate(8deg);
 }
-.quizzes .q .hat {
-  width: min(62%, 190px);
-  margin: 6px auto 20px;
+/* Ближе к краю звезда вылезла бы за экран */
+@media (max-width: 1100px) {
+  .quizzes em {
+    top: -38px;
+    right: -14px;
+  }
 }
-.quizzes article > p {
-  padding: 10px 20px 0;
-  font-size: 17px;
-  line-height: 1.38;
+.quizzes p {
+  padding: 10px 18px 0;
+  font-size: 16.5px;
+  line-height: 1.4;
   text-wrap: pretty;
 }
-.quizzes article > .total {
-  margin-top: auto;
-  color: #66542f;
+.quizzes .q {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.24;
 }
+.quizzes .total {
+  margin-top: auto;
+  font-weight: 600;
+}
+.quizzes a:focus {
+  outline: 3px solid var(--pink);
+  outline-offset: 2px;
+}
+/* Шесть карточек встают рядами, седьмая занимает ряд целиком: картинка и текст рядом, на узком экране друг под другом */
+.quizzes article:last-child {
+  grid-column: 1 / -1;
+  flex-flow: row wrap;
+  padding-bottom: 0;
+}
+.quizzes article:last-child img {
+  flex: 1 1 260px;
+  width: 0;
+  min-width: 0;
+  max-height: 340px;
+  object-fit: cover;
+}
+.quizzes article:last-child > div {
+  flex: 1.6 1 290px;
+  padding: 26px 0 20px;
+}
+.quizzes article:last-child h3 {
+  margin-top: 0;
+}
+/* Под карточками, а не справа: там маленький телевизор, он ложился бы поверх плашки */
 .dare {
-  position: sticky;
-  top: calc(clamp(200px, 25vw, 390px) * 0.72 + 40px);
-  align-self: start;
-  display: grid;
-  justify-items: center;
-  gap: 20px;
-  margin-top: clamp(150px, 17vw, 250px);
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px 40px;
   text-align: center;
 }
 .dare p {
+  padding: 0.18em 0.5em 0.36em;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--pink);
   font:
-    700 clamp(30px, 2.6vw, 42px) / 1.05 "Caveat",
-    cursive;
+    400 clamp(20px, 2vw, 34px) / 1.14 "Dela",
+    sans-serif;
+  transform: rotate(-3deg);
   text-wrap: balance;
-}
-.dare small {
-  max-width: 34ch;
-  font-size: 15px;
-  line-height: 1.4;
 }
 @media (max-width: 1100px) {
   .quiz {
     scroll-margin-top: clamp(156px, 40vw, 224px);
     grid-template-columns: minmax(0, 1fr);
-  }
-  .dare {
-    position: static;
-    margin-top: 6px;
   }
 }
 /* Вся программа: газетный разворот на скатерти, пометки ручкой. Справа вверху живёт маленький телевизор */
@@ -1762,8 +1859,7 @@ article.open h3 button {
 .pen path {
   vector-effect: non-scaling-stroke;
 }
-.sheet em,
-.quizzes em {
+.sheet em {
   display: inline-block;
   color: #d8283c;
   font:
@@ -2973,7 +3069,7 @@ footer {
     position: relative;
     min-height: calc(100vh - 127px);
     padding-top: 0;
-    padding-bottom: 60px;
+    padding-bottom: calc(56px + 3vw);
   }
   /* Лишняя высота уходит под логотип: он стоит у шапки и не ложится на телевизор */
   body:not(.on) .logo {
@@ -2982,7 +3078,7 @@ footer {
   body:not(.on) .down {
     position: absolute;
     left: 50%;
-    bottom: 6px;
+    bottom: calc(3.1vw + 4px); /* над косым краем квизов */
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3048,9 +3144,6 @@ footer {
   /* Рассказ не поместился в окно: под холмами тот же синий, что у следующего раздела */
   body {
     background: linear-gradient(var(--wine), var(--wine)) 0 100vh / 100% 400px no-repeat var(--night);
-  }
-  .program::before {
-    display: none;
   }
 }
 /* Снег с кнопки сметают курсором: вместо нарисованной шапки холст (web/snowfall.ts) */
