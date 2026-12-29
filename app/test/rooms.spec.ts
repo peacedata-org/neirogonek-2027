@@ -1720,27 +1720,26 @@ test.concurrent("проба: нового вечера нет", async () => {
   rooms.finish();
 });
 
-// Не concurrent: часы общие на все проверки
-test("новый вечер перед полуночью: начать уже нельзя, а вернуть случайно сброшенный можно", async () => {
-  const real = Date.now;
-  let ahead = 0;
-  Date.now = () => real() + ahead;
-  try {
-    const { at } = (await studio().evening()).anna.view().midnight!;
-    ahead = at - 11 * 60_000 - real();
-    const { rooms, anna } = await party();
-    await anna.send(anew);
-    expect(anna.view()).toMatchObject({ on: false, evening: "back" });
-    ahead += 3 * 60_000;
-    await anna.send(back);
-    expect(anna.view().on).toBe(true);
-    expect(anna.view()).not.toHaveProperty("evening");
-    await anna.send(anew);
-    expect(anna.view().on).toBe(true);
-    rooms.finish();
-  } finally {
-    Date.now = real;
-  }
+test.concurrent("новый вечер перед полуночью: начать уже нельзя, а вернуть случайно сброшенный можно", async () => {
+  const { rooms, room, anna } = await party();
+  // Двигаем полночь, а не часы: часы общие с комнатами соседних проверок
+  type Inside = { rooms: Map<string, Promise<{ eve(): object }>> };
+  const inside = (await (rooms as unknown as Inside).rooms.get(room))!;
+  const eve = inside.eve.bind(inside);
+  const midnight = (minutes: number) => {
+    const at = Date.now() + minutes * 60_000;
+    inside.eve = () => ({ ...eve(), at });
+  };
+  midnight(11);
+  await anna.send(anew);
+  expect(anna.view()).toMatchObject({ on: false, evening: "back" });
+  midnight(8);
+  await anna.send(back);
+  expect(anna.view().on).toBe(true);
+  expect(anna.view()).not.toHaveProperty("evening");
+  await anna.send(anew);
+  expect(anna.view().on).toBe(true);
+  rooms.finish();
 });
 
 // Не concurrent: срок общий на все проверки

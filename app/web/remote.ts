@@ -1,7 +1,7 @@
 import "./old.ts";
 import "./air/chrome-overlay.css";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
-import { sure } from "./sure.ts";
+import { sure, unasked } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import { gameTurn, OWN_MAX, OWN_MIN } from "../shared.ts";
 import type { Brief, Entry, Fact, Help, Listed, Own, PartName, ToServer, Tuning, View } from "../shared.ts";
@@ -876,7 +876,7 @@ renewal.id = "renew";
 renewal.innerHTML = `${icon("M4 12a8 8 0 1 0 3-6.200M7 2v4h4")}<span><b></b><small></small></span>`;
 $("evening").after(renewal);
 renewal.onclick = async () => {
-  const { evening, era } = S ?? {};
+  const evening = S?.evening;
   if (!evening) return;
   const yes = await (evening === "new"
     ? sure(
@@ -886,8 +886,7 @@ renewal.onclick = async () => {
       )
     : sure("Вернуть прошлый вечер?", "Вернуть", "Всё встанет на свои места, а новый вечер сотрётся"));
   if (!yes) return;
-  // Пока вопрос висел, с другого телефона уже решили иначе
-  if (S?.era !== era) return music.say("Вечер уже сменили с другого телефона");
+  // Пока вопрос висел, вышел срок или подошла полночь
   if (S?.evening !== evening) return music.say("Сейчас уже не получится");
   if (!post({ evening })) return lost();
   leaveTip();
@@ -939,6 +938,8 @@ let aired = false;
 function show(p: View) {
   const old = S;
   S = p;
+  // Вопрос на экране был о прежнем вечере. «Забыть всё» и «Стереть» сработали бы уже в этом
+  if (old && old.era !== p.era && unasked()) music.say("Вечер сменили с другого телефона");
   if (!solo && !trial) visit(PLACE.pult); // на /m пульт в том же телефоне, что и эфир, а пробы не считаем
   setZone(p.zone);
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";

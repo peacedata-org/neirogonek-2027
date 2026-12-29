@@ -115,6 +115,17 @@ try {
       return { at: v.currentTime, still: v.paused, same: "stay" in window };
     });
   await plays(8);
+  // Форма «Особого момента» закрыта, заполняем её, не открывая
+  const names = (at: Page, to: string) =>
+    at.evaluate((to) => {
+      for (const e of document.querySelectorAll<HTMLInputElement>("#moment [name=to], #moment [name=from]")) {
+        e.value = to;
+        e.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }, to);
+  const nameAt = (at: Page) => at.locator("#moment [name=to]").inputValue();
+  await names(son, "Оля");
+  await wait(900);
   await tv.evaluate(() => void Object.assign(window, { stay: true }));
   await son.locator(".dock [data-t=more]").click();
   await son.locator("#renew").click();
@@ -125,17 +136,13 @@ try {
   await son.locator("#renew").click();
   await son.screenshot({ path: `${shots}/evening-sure.png` });
   const before = await now();
-  // Мама дописывает «Особый момент», а вечер сбрасывают раньше, чем её слова сохранились
-  const words = () => mum.locator("#moment [name=to]").inputValue();
   const song = await mum.locator("#where").textContent();
-  await mum.locator("#moment [name=to]").evaluate((e: HTMLInputElement) => {
-    e.value = "Маша";
-    e.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // Мама дописывает «Особый момент», а вечер сбрасывают раньше, чем её слова сохранились
+  await names(mum, "Маша");
   await son.locator(".sure[open] .yes").click();
   await tv.locator("#tv.idle").waitFor({ timeout: 4000 });
   await wait(1200);
-  check("недописанный «Особый момент» в новый вечер не попал", (await words()) === "");
+  check("недописанный «Особый момент» в новый вечер не попал", (await nameAt(mum)) + (await nameAt(son)) === "");
   const clean = await now();
   check("песня остановилась, страница телевизора та же", clean.still && clean.same);
   check("комната та же", (await room(tv)) === id);
@@ -148,6 +155,12 @@ try {
   const label = await mum.locator("#renew b").innerText();
   check(`на втором телефоне: ${label}`, label === "Вернуть прошлый вечер");
   await mum.locator("#renew").click();
+  // Сын в новом вечере вписал другие имена, открыл вопрос и держит «Начать», а мама тем временем возвращает прошлый
+  await names(son, "Катя");
+  await wait(900);
+  await son.locator(".dock [data-t=more]").click();
+  await son.locator("#renew").click();
+  await son.locator("#moment .hold").dispatchEvent("pointerdown");
   await mum.locator(".sure[open] .yes").click();
   await tv.locator("#tv:not(.idle)").waitFor({ timeout: 4000 });
   check("вернули: ни кино, ни заставки", !(await tv.locator("#tv.opener, #ident.on").count()));
@@ -156,6 +169,12 @@ try {
   check(
     `та же песня с того же места: ${before.at.toFixed(1)} и ${again.at.toFixed(1)}`,
     (await mum.locator("#where").textContent()) === song && !!song && again.at < before.at + 8 && again.same,
+  );
+  await wait(1000);
+  check("вопрос о другом вечере на телефоне закрылся сам", !(await son.locator(".sure").count()));
+  check(
+    "его слова вернулись, а «Особый момент» сам не начался",
+    (await nameAt(son)) === "Оля" && !(await son.locator("body.vowing").count()),
   );
   await mum.locator(".dock [data-t=more]").click();
   check("снова можно начать новый", (await mum.locator("#renew b").innerText()) === "Начать новый вечер");
