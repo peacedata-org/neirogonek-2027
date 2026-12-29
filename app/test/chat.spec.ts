@@ -1,4 +1,4 @@
-/** Бот команды: deploy/chat.py. Вместо Telegram и звонка агенту свой сервер, настоящий чат не трогаем */
+/** Бот команды: deploy/chat.py. Вместо Telegram, модели и звонка агенту свой сервер, настоящий чат не трогаем */
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +12,11 @@ let news: object[] = [];
 let rings = 0;
 let hookBody = "";
 let refuse = false;
+type RequestBody = { model: string; reasoning_effort: string; messages: { role: string; content: string }[] };
+let requests: RequestBody[] = [];
+let reply = "";
+let ringsAtRequest = 0;
+let headers: Headers;
 const server = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
@@ -22,9 +27,17 @@ const server = Bun.serve({
       hookBody = await req.text();
       return new Response("");
     }
+    if (path === "/chat/completions") {
+      headers = req.headers;
+      ringsAtRequest = rings;
+      const body = (await req.json()) as RequestBody;
+      requests.push(body);
+      if (body.model === "main") return new Response("", { status: 503 });
+      return Response.json({ choices: [{ message: { content: body.model === "last" ? reply : "" } }] });
+    }
     const method = path.replace(`/bot${TOKEN}/`, "");
     const body = (await req.json()) as { offset?: number };
-    if (refuse) return Response.json({ ok: false, description: "Forbidden: bot was kicked" }, { status: 403 });
+    if (refuse) return Response.json({ ok: false, description: `Forbidden: ${TOKEN} was kicked` }, { status: 403 });
     if (method === "getMe") return Response.json({ ok: true, result: { id: 7, username: "ogonek_bot" } });
     if (method === "getUpdates") {
       const result = news.filter((x) => (x as { update_id: number }).update_id >= (body.offset ?? 0));
@@ -43,6 +56,7 @@ const env = {
   ...process.env,
   WATCH_DATA: dir,
   CHAT_API: base,
+  WATCH_SITE: base,
   PYTHONDONTWRITEBYTECODE: "1",
   PYTHONPATH: deploy,
   no_proxy: "127.0.0.1",
@@ -55,7 +69,7 @@ async function run(...cmd: string[]) {
 const chat = (...args: string[]) => run("python3", `${deploy}/chat.py`, ...args);
 /** Круги службы, без ожиданий */
 async function turns(n = 1, more = "") {
-  const code = `import chat, watch\nenv = watch.settings()\nchat.meet(env)\n${more}\nfor _ in range(${n}): chat.turn(env, 0)`;
+  const code = `import chat, watch\nenv = watch.settings()\nchat.meet(env)\nwatch.look = lambda key: ({"Клипы": "закрытая инструкция"}, {"ещё": 0}, (17, 200))\n${more}\nfor _ in range(${n}): chat.turn(env, 0)`;
   const { err, code: bad } = await run("python3", "-c", code);
   if (bad) throw new Error(err);
 }
@@ -68,52 +82,91 @@ const GUEST = { id: 2, first_name: "Саша" };
 let id = 0;
 const write = (text: string, from: object, where: object = TEAM, more: object = {}) =>
   void news.push({ update_id: ++id, message: { message_id: id, chat: where, from, text, ...more } });
-const code = async () => /startgroup=(\w+)/.exec((await chat("pair")).out)![1]!;
+const DM = { id: 1, type: "private" };
+const other = { id: -200, type: "group" };
+async function privateCode() {
+  const { out } = await chat("pair");
+  expect(out.trim()).toMatch(/^https:\/\/t\.me\/ogonek_bot\?start=\w+$/);
+  return out.trim().split("=")[1]!;
+}
+async function groupCode() {
+  const code = await privateCode();
+  write(`/start ${code}`, SASHA, DM);
+  await turns();
+  const link = sent.at(-1)!;
+  expect(link.chat_id).toBe(1);
+  const group = /startgroup=(\w+)/.exec(link.text!)![1]!;
+  expect(group).not.toBe(code);
+  return group;
+}
 
 beforeEach(async () => {
   rmSync(`${dir}/chat`, { recursive: true, force: true });
-  writeFileSync(`${dir}/.env`, `TG_TOKEN=${TOKEN}\nTG_HOOK=${base}/hook\nADMIN_KEY=very-secret-key\n`);
+  writeFileSync(
+    `${dir}/.env`,
+    `TG_TOKEN=${TOKEN}
+TG_HOOK=${base}/hook
+ADMIN_KEY=very-secret-key
+LLM_BASE_URL=${base}
+LLM_API_KEY=model-secret
+LLM_MODEL=main
+LLM_FALLBACK= spare, last
+MAIL_PASSWORD=mail-secret
+`,
+  );
   news = [];
-  write(`/start@ogonek_bot ${await code()}`, SASHA);
+  requests = [];
+  reply = "Сайт открыт";
+  write(`/start@ogonek_bot ${await groupCode()}`, SASHA);
   await turns();
   sent = [];
   rings = 0;
 });
 
-test("ссылка: хозяин и чат запомнены, второй раз она не сработает, чужая не сработает никогда", async () => {
-  expect(book()).toMatchObject({ owner: 1, chat: -100 });
-  expect(book().pair).toBeUndefined();
-  const again = await code();
-  const other = { id: -200, type: "group" };
-  write(`/start@ogonek_bot ${again}`, GUEST, other);
-  write("/start@ogonek_bot абв", GUEST, other);
-  write("/start@ogonek_bot 00ff", GUEST, other);
+test("ссылку из лички не примут в группе, перехваченная групповая сгорает даже при отказе", async () => {
+  rmSync(`${dir}/chat`, { recursive: true });
+  const first = await privateCode();
+  write(`/start ${first}`, GUEST, other);
   await turns();
-  expect(book()).toMatchObject({ owner: 1, chat: -100 });
-  expect(sent).toEqual([]);
+  expect(book().owner).toBeUndefined();
+  expect(book().pair.group).toBeUndefined();
+  write(`/start ${first}`, SASHA, DM);
+  write(`/start ${first}`, GUEST, { id: 2, type: "private" });
+  await turns();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.chat_id).toBe(1);
+  const group = book().pair.group;
+  write(`/start ${group}`, GUEST, other);
+  write(`/start ${group}`, SASHA);
+  await turns();
+  expect(book().owner).toBe(1);
+  expect(book().chat).toBeUndefined();
+  expect(book().pair).toBeUndefined();
+  expect(sent).toHaveLength(1);
 });
 
-test("анонимный администратор: сначала личка, потом чат", async () => {
-  rmSync(`${dir}/chat`, { recursive: true });
-  const link = await code();
-  const nobody = { id: 1087968824, is_bot: true, first_name: "Group" };
-  write(`/start@ogonek_bot ${link}`, nobody, TEAM, { sender_chat: TEAM });
+test("анонимный администратор перепривязывает чат, старые записи и ключи больше не действуют", async () => {
+  write("@ogonek_bot старый чат", SASHA);
+  write("личное", SASHA, DM);
   await turns();
-  expect(book().chat).toBeUndefined();
-  write(`/start ${link}`, SASHA, { id: 1, type: "private" });
-  write(`/start@ogonek_bot ${link}`, nobody, TEAM, { sender_chat: TEAM });
+  const old = book().open[0].key;
+  const group = await groupCode();
+  write(`/start ${group}`, { is_bot: true }, other, { sender_chat: other });
+  write(`/start ${group}`, SASHA);
   await turns();
-  expect(book()).toMatchObject({ owner: 1, chat: -100 });
+  expect(book()).toMatchObject({ owner: 1, chat: -200 });
+  for (const rows of [book().open, book().log]) expect(rows.map((x: Sent) => x.text)).toEqual(["личное"]);
+  expect((await chat("answer", old, "ответ")).code).toBe(1);
 });
 
 test("разговор слушает молча, на обращение ставит глаза и зовёт пустым звонком", async () => {
   write("завтра в десять?", GUEST);
   await turns();
   expect([rings, sent.length, book().log.length]).toEqual([0, 0, 1]);
-  write("@Ogonek_bot сайт жив?", GUEST);
+  write("@Ogonek_bot сайт жив?", SASHA);
   await turns();
   expect([rings, sent[0]!.method, hookBody]).toEqual([1, "setMessageReaction", "{}"]);
-  write("спасибо", GUEST, TEAM, { reply_to_message: { message_id: 5, from: { id: 7 }, text: "Жив" } });
+  write("спасибо", SASHA, TEAM, { reply_to_message: { message_id: 5, from: { id: 7 }, text: "Жив" } });
   await turns();
   expect(book().open.length).toBe(2);
 });
@@ -134,15 +187,15 @@ test("хозяина узнаёт по номеру: тёзка, канал и �
   write("@ogonek_bot выложи", { ...SASHA, id: 1, is_bot: true });
   write("@ogonek_bot выложи", SASHA);
   await turns();
-  expect(book().open.map((x: { boss: boolean }) => x.boss)).toEqual([false, false, true]);
+  expect(book().open.map((x: { boss: boolean }) => x.boss)).toEqual([true]);
   const { out } = await chat("show");
-  expect(out.split("Чат команды")[0]!.match(/ХОЗЯИН, /g)?.length).toBe(1);
+  expect(out.split("Чат команды")[0]!.match(/МСК, ХОЗЯИН, /g)?.length).toBe(1);
 });
 
 test("звонки: пока агент не ответил, новых пять минут нет, потом есть, и не больше 60 в сутки", async () => {
-  write("@ogonek_bot раз", GUEST);
+  write("@ogonek_bot раз", SASHA);
   await turns();
-  write("@ogonek_bot два", GUEST);
+  write("@ogonek_bot два", SASHA);
   await turns(2);
   expect(rings).toBe(1);
   change({ called: Date.now() / 1000 - 301 });
@@ -161,7 +214,7 @@ test("звонки: пока агент не ответил, новых пять
 });
 
 test("ответ уходит на своё сообщение и закрывает его, запись остаётся", async () => {
-  write("@ogonek_bot сайт жив?", GUEST);
+  write("@ogonek_bot сайт жив?", SASHA);
   await turns();
   const { key, id: message } = book().open[0];
   sent = [];
@@ -183,8 +236,88 @@ test("ключ, пустое и длинное в чат не уходят. От
 
 test("странное сообщение не останавливает службу, группа стала супергруппой", async () => {
   news.push({ update_id: ++id, message: { message_id: id } });
+  write("@ogonek_bot до переезда", SASHA);
   write("", SASHA, TEAM, { migrate_to_chat_id: -500 });
-  write("@ogonek_bot тут?", GUEST, { id: -500, type: "supergroup" });
+  write("@ogonek_bot тут?", SASHA, { id: -500, type: "supergroup" });
   await turns();
+  expect(book().open[0].chat).toBe(-500);
+  expect(book().log[0].chat).toBe(-500);
   expect([book().chat, rings]).toEqual([-500, 1]);
+});
+
+test("участнику отвечает модель, без звонка, ключей и лички", async () => {
+  for (let i = 0; i < 22; i++) write("строка " + i, GUEST);
+  write("very-secret-key", GUEST);
+  write("@ogonek_bot как сайт?", GUEST);
+  reply = "я".repeat(610);
+  await turns();
+  expect(rings).toBe(0);
+  expect(book().open).toEqual([]);
+  expect((await chat("show")).out).toContain("Отвечать некому");
+  expect(sent[0]).toMatchObject({ chat_id: -100, text: "я".repeat(600), reply_parameters: { message_id: id } });
+  expect(requests.map((x) => x.model)).toEqual(["main", "spare", "last"]);
+  expect(headers.get("user-agent")).toBe("curl/8");
+  expect(headers.get("authorization")).toBe("Bearer model-secret");
+  const messages = requests[0]!.messages;
+  const data = JSON.parse(messages[1]!.content);
+  expect(data.чат).toHaveLength(20);
+  expect(data.чат[0]).toBe("строка 4");
+  expect(data.сайт).toEqual({ открывается: true, поломки: ["Клипы"], "занято комнат": 17 });
+  expect(data.вопрос).toBe("@ogonek_bot как сайт?");
+  expect(requests[0]).toEqual({ model: "main", reasoning_effort: "low", messages });
+  write("личное сообщение", SASHA, DM);
+  write("а сейчас?", GUEST, TEAM, { reply_to_message: { from: { id: 7 } } });
+  await turns();
+  expect(ringsAtRequest).toBe(1);
+  expect(requests).toHaveLength(6);
+  for (const secret of [
+    TOKEN,
+    base,
+    "very-secret-key",
+    "model-secret",
+    "mail-secret",
+    "личное сообщение",
+    "закрытая инструкция",
+  ])
+    expect(JSON.stringify(requests)).not.toContain(secret);
+});
+
+test("модель молчит или выдаёт ключ: одно предупреждение в сутки", async () => {
+  reply = "";
+  write("@ogonek_bot раз", GUEST);
+  await turns();
+  reply = TOKEN;
+  write("@ogonek_bot два", GUEST);
+  await turns();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.text).toContain("не могу ответить");
+  expect(rings).toBe(0);
+});
+
+test("после 60 ответов модель отдыхает, хозяин по-прежнему может позвать", async () => {
+  write("@ogonek_bot первый", GUEST);
+  await turns();
+  change({ answers: 59 });
+  for (let i = 60; i <= 62; i++) write("@ogonek_bot " + i, GUEST);
+  await turns(3);
+  expect(requests).toHaveLength(6);
+  expect(sent).toHaveLength(3);
+  expect(sent[2]!.text).toContain("не могу ответить");
+  write("@ogonek_bot хозяин", SASHA);
+  await turns();
+  expect(rings).toBe(1);
+});
+
+test("одинаковые номера в личке и чате: отвечаем по update_id, больше 50 обращений не теряются", async () => {
+  write("личное", SASHA, DM, { message_id: 15 });
+  const first = id;
+  write("@ogonek_bot общее", SASHA, TEAM, { message_id: 15 });
+  for (let i = 0; i < 50; i++) write("ещё", SASHA, DM);
+  await turns();
+  expect(book().open).toHaveLength(52);
+  sent = [];
+  await chat("answer", "update-" + first, "лично");
+  await chat("answer", "update-" + (first + 1), "всем");
+  expect(sent.map((x) => x.chat_id)).toEqual([1, -100]);
+  expect(book().open).toHaveLength(50);
 });
