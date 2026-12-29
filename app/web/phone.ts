@@ -262,8 +262,11 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   if (lying.matches) turn();
 
   // Клавиатура съедает полэкрана: пока печатают, кадр не прилипает к верху, а вкладки спрятаны
-  const field = (e: Event) => (e.target as Element).matches("input:not([type=range]),textarea,select");
-  addEventListener("focusin", (e) => document.body.classList.toggle("typing", field(e)));
+  // Робот или расширение присылает focusin прямо в document или window. Фокус при этом никуда не ушёл: пропускаем
+  addEventListener("focusin", ({ target }) => {
+    if (target instanceof Element)
+      document.body.classList.toggle("typing", target.matches("input:not([type=range]),textarea,select"));
+  });
   addEventListener("focusout", () => document.body.classList.remove("typing"));
   // Иначе при потере фокуса нижнее меню успевает выехать под палец до click.
   // После подтверждения отправки drawOwn сам отпустит поле и вернёт меню.

@@ -28,6 +28,7 @@ import { pocket } from "./ripe.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
+import { mountShare } from "./share.ts";
 import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
@@ -374,6 +375,7 @@ const OPEN: Record<string, () => void> = {
   },
 };
 for (const b of all("[data-open]")) b.onclick = () => (OPEN[b.dataset.open!] ?? (() => open(b.dataset.open!)))();
+mountShare();
 $("start").onclick = () => {
   if (!S?.on) act("ok");
   open("screen");
