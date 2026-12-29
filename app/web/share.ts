@@ -25,6 +25,8 @@ export function mountShare() {
       if ((e as Error).name === "AbortError") return; // передумали и закрыли окно
     }
     const ok = await copy(url);
+    clearTimeout(back);
+    note.textContent = ok ? "Ссылка скопирована" : about;
     address.hidden = ok;
     if (!ok) {
       const link = address.querySelector("b")!;
@@ -32,8 +34,6 @@ export function mountShare() {
       getSelection()?.selectAllChildren(link);
       return;
     }
-    note.textContent = "Ссылка скопирована";
-    clearTimeout(back);
     back = setTimeout(() => (note.textContent = about), 2500);
   };
 }
