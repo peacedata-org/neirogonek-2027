@@ -2043,7 +2043,9 @@ describe("новый вечер", () => {
 describe("скрытые песни", () => {
   const IDS = ["Земфира — Прогулка", "Земфира — Ромашки", "Imany — Don't Be So Shy"];
   /** Последние в списке: там они стоят и в эфире, прямо перед первой */
-  const list = SONGS.map((x, i) => (i < 57 ? x : { ...x, id: IDS[i - 57]!, hidden: true, tags: ["настр:рок"] }));
+  const list = SONGS.map((x, i) =>
+    i < 57 ? x : { ...x, id: IDS[i - 57]!, hidden: true, tags: ["настр:рок", "настр:хором"] },
+  );
   const hidden = (s: Show) => (id: string) => !!s.songs.get(id)!.hidden;
   const make = (seed = 1, saved = {}) => new Show(list, TILES, { on: true, mode: "clip", ...saved }, seeded(seed));
 
@@ -2110,6 +2112,13 @@ describe("скрытые песни", () => {
     s.do({ a: "next" });
     s.do({ a: "next" });
     expect(s.cur.id).toBe(IDS[1]!);
+    // Сердечек помним двести: лишнее вытесняет самое старое, и скрытая уходит
+    const full = make();
+    full.do({ a: "love", x: IDS[0]! });
+    full.s.loved = [IDS[0]!, ...Array.from({ length: 199 }, (_, i) => `x${i}`)];
+    expect(full.view().up.filter(hidden(full))).toEqual([IDS[0]!]);
+    full.do({ a: "love", x: "s7" });
+    expect(full.view().up.filter(hidden(full))).toEqual([]);
   });
   it("заказ прервали «Назад»: остаётся заказом, новая очередь его не уберёт", () => {
     const s = make();
@@ -2120,6 +2129,11 @@ describe("скрытые песни", () => {
     // «Перемешать» и смена настроения складывают очередь одинаково
     s.do({ a: "shuffle" });
     expect(s.view().up[0]).toBe(IDS[0]!);
+    // И с сердечком тоже
+    s.do({ a: "love", x: IDS[0]! });
+    s.do({ a: "next" });
+    s.do({ a: "prev" });
+    expect([s.s.q, s.view().up[0]]).toEqual([1, IDS[0]!]);
   });
   it("в сохранённом вечере стояла впереди без заказа: уходит", () => {
     const ids = list.map((x) => x.id);

@@ -494,7 +494,7 @@ export class Show {
     // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
     if (!last) return;
     // Прерванная 18+ при запрете и скрытая были заказом, им и остаются
-    if (s.q || !this.free(id)) {
+    if (s.q || this.songs.get(id)!.hidden || !this.allowed(id)) {
       this.remember(id);
       this.turn = [id, ...this.turn.filter((x) => x !== id)];
       s.q++;
@@ -547,8 +547,6 @@ export class Show {
     const s = this.s;
     if (s.loved.includes(id)) {
       s.loved = s.loved.filter((k) => k !== id);
-      // Скрытую держало впереди одно сердечко
-      if (this.shy(id)) this.tune();
     } else {
       this.wake(id);
       let to = s.q + 1;
@@ -556,6 +554,8 @@ export class Show {
       s.loved = [...s.loved, id].slice(-LOVED);
       if (s.order.indexOf(id) - s.i > to && this.fits(id)) this.move(id, to);
     }
+    // Скрытую держало впереди одно сердечко. Его сняли или вытеснило новое: уходит
+    this.tune();
     return true;
   }
 
