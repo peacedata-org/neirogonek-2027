@@ -466,6 +466,18 @@ function about(e: HTMLElement) {
     $("pull").querySelector("span")!.textContent = LEGENDS[topic]?.how ?? "Достать пульт";
 }
 
+// На телефоне курсора нет: фигурка выпрыгивает из карточки квиза, пока та посреди экрана, под маленьким телевизором
+
+if (!telly && matchMedia("(hover: none)").matches) {
+  const pop = new IntersectionObserver(
+    (list) => {
+      for (const x of list) x.target.classList.toggle("out", x.isIntersecting);
+    },
+    { rootMargin: "-42% 0px -34% 0px" },
+  );
+  for (const e of all(".quizzes .pic")) pop.observe(e);
+}
+
 // Программа: чарт из семи передач, открыта одна
 
 const program = $("program");

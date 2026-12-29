@@ -309,6 +309,11 @@ async function modern(name: keyof typeof sizes) {
             paper.x + paper.width,
           )),
     );
+    // Курсора нет: фигурка выпрыгивает из карточки, пока та посреди экрана
+    const pic = page.locator(".quizzes .pic").nth(1);
+    await pic.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+    const leaps = await until(() => pic.evaluate((e) => e.classList.contains("out")));
+    check(`${name}: фигурка квиза выпрыгивает из карточки`, leaps && (await page.locator(".pic.out").count()) === 1);
     const rows = page.locator("#program article");
     const second = rows.nth(1).locator("button").first();
     await second.scrollIntoViewIfNeeded();
@@ -423,16 +428,28 @@ async function modern(name: keyof typeof sizes) {
       const opened = () => shows.nth(k).evaluate((e) => e.classList.contains("open"));
       if (!(await until(opened))) check(`${name}: в программе открылась передача ${k + 1}`, false);
     }
-    // Пока сценка идёт, у неё класс play: чужое правило .play однажды сжало её вдвое
+    // У сценки свои классы play и cut: чужие правила с такими именами её уже сжимали и обрезали
     const toon = page.locator("#program article.open .toon.play");
     await toon.waitFor({ timeout: 3000 }).catch(() => {});
-    const frames = await toon.evaluateAll((all) =>
-      all.map((e) => [e.querySelector(".frame")!.clientWidth, e.parentElement!.clientWidth] as const),
+    const spoiled = await toon.evaluateAll((all) =>
+      all.flatMap((e) => {
+        const look = () => [e.clientWidth, getComputedStyle(e).clipPath].join(" ");
+        const now = e.getAttribute("class")!;
+        e.setAttribute("class", "toon");
+        const calm = look();
+        const bad = ["play", "cut"].filter((kind) => {
+          e.setAttribute("class", `toon ${kind}`);
+          return look() !== calm;
+        });
+        e.setAttribute("class", now);
+        return calm.endsWith("none") ? bad : [...bad, calm];
+      }),
     );
-    check(
-      `${name}: сценка идёт во всю ширину (${frames.join("; ")})`,
-      frames.length === 1 && frames.every(([frame, column]) => frame > column * 0.9),
+    check(`${name}: сценка идёт, и её никто не режет (${spoiled})`, (await toon.count()) === 1 && !spoiled.length);
+    const above = await toon.evaluate(
+      (e) => e.querySelector("p")!.getBoundingClientRect().top < e.querySelector(".frame")!.getBoundingClientRect().top,
     );
+    check(`${name}: подпись над сценкой, лица не закрывает`, above);
     // Облачко меняется, когда взгляд остановился
     const speaks = await until(async () => {
       const line = await page.locator("#program article.open").getAttribute("data-line");
