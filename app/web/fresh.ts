@@ -35,10 +35,13 @@ export const welcome = () => !!now && now.swap === true && !!now.tv && now.tv ==
 const UP = 2 * 60_000;
 let beat = 0;
 let up = -Infinity;
-/** Зовём раз в секунду. Телевизор спал, значит, замолчали и мы. Спрашиваем часы: performance.now во сне может стоять */
+/** Зовём раз в секунду. Телевизор спал, значит, замолчали и мы. Спрашиваем часы: performance.now во сне может стоять.
+ *  true: только что проснулись */
 export function pulse() {
-  if (slept(beat, Date.now())) up = performance.now();
+  const rose = slept(beat, Date.now());
+  if (rose) up = performance.now();
   beat = Date.now();
+  return rose;
 }
 export const woke = () => performance.now() - up < UP;
 

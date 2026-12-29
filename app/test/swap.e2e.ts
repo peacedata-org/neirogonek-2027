@@ -108,6 +108,8 @@ const SLEEPY = `(() => {
 })()`;
 const idle = (x: Screen, sec: number) => x.run(`(window.idle = (window.idle || 0) + ${sec * 1000})`);
 const sleep = (x: Screen) => x.run("(window.asleep = 6 * 60000)");
+/** Страница смотрит на себя раз в секунду. Переведи часы раньше, чем она заметит паузу, и минута пойдёт уже после скачка */
+const NOTICE = 2500;
 
 /** Пульт без страницы: помнит всё, что ему сказал сервер. После выкладки подключается сам */
 function phone(base: string, room: string) {
@@ -584,6 +586,7 @@ async function fox() {
   await sing(x);
   it.act("play", 0);
   await until(() => it.last()!.paused);
+  await Bun.sleep(NOTICE);
   const { at } = await x.look();
   await s.deploy(release("D"));
   await it.ready();
@@ -724,7 +727,14 @@ async function rest() {
   const pause = async ({ phone }: Guest, mode: "clip" | "menu") => {
     phone.act("play", 0);
     if (mode === "menu") phone.act("go", "menu");
-    return until(() => phone.last()!.paused && phone.last()!.mode === mode, 4000);
+    const stands = await until(() => phone.last()!.paused && phone.last()!.mode === mode, 4000);
+    await Bun.sleep(NOTICE);
+    return stands;
+  };
+  /** Связь пропала и вернулась: дальше считаем экраны с этого места. Новая страница бывает быстрее, чем мы спросим */
+  const rejoined = async ({ phone: { tvs } }: Guest) => {
+    await until(() => tvs.includes(0) && tvs.at(-1) === 1);
+    tvs.splice(0, tvs.lastIndexOf(0) + 1);
   };
   /** Страница сменилась на паузе, и дальше всё как было */
   async function changed(name: string, x: Guest, to: string, was: { at: number; n: number; mode: string }) {
@@ -812,11 +822,34 @@ async function rest() {
         await idle(x, 61);
         await Bun.sleep(6000);
         check(`${name}: пока не спал, ждёт очереди`, !(await x.look()).frames);
-        await sleep(x);
-        await until(() => x.phone.last()!.tvs === 0, 15_000); // во сне связь пропала, и он подключается заново
-        await until(() => x.phone.last()!.tvs === 1, 15_000);
         x.phone.tvs.length = 0;
+        await sleep(x); // во сне связь пропала, и он подключается заново
+        await rejoined(x);
         await changed(name, x, "slept", was);
+      },
+    ],
+    [
+      "проснулся раньше Wi-Fi",
+      queue,
+      async (name, { s, x }) => {
+        check(`${name}: стоим`, await pause(x, "clip"));
+        const was = await place(x);
+        const dawn = release("dawn");
+        await s.deploy(dawn);
+        await x.phone.ready();
+        await idle(x, 61);
+        await Bun.sleep(6000);
+        x.phone.tvs.length = 0;
+        await s.stop();
+        await sleep(x);
+        await Bun.sleep(4000);
+        const now = await x.look();
+        check(`${name}: без связи новую не просим`, !now.words.includes("ask") && now.in === "A", now);
+        await s.deploy(dawn);
+        await x.phone.ready();
+        await until(() => x.phone.tvs.includes(1));
+        x.phone.tvs.splice(0, x.phone.tvs.indexOf(1));
+        await changed(name, x, "dawn", was);
       },
     ],
     [
@@ -854,6 +887,66 @@ async function rest() {
         const goes = await until(async () => (await x.look()).sounds, 8000);
         const after = await x.look();
         check(`${name}: сняли, и звучит с того же места`, goes && Math.abs(after.at - was.at) < 3, [was.at, after]);
+      },
+    ],
+    [
+      "на паузе клип не открылся",
+      {},
+      async (name, { s, x }) => {
+        check(`${name}: стоим`, await pause(x, "clip"));
+        const was = await place(x);
+        // Пока плеер у новой страницы, любой клип для него пропал
+        const code = `addEventListener("message", (e) => { if (e.data.fresh !== "go") return;
+          const v = parent.players.all.video;
+          const { get, set } = Object.getOwnPropertyDescriptor(parent.HTMLMediaElement.prototype, "src");
+          Object.defineProperty(v, "src", { configurable: true, get() { return get.call(v); }, set(to) {
+            if (${gone}) delete v.src;
+            set.call(v, ${gone} ? to : "/clip/none");
+          } });
+        });`;
+        await s.deploy(spoil("torn", code));
+        await x.phone.ready();
+        await idle(x, 61);
+        check(`${name}: плееры вернулись`, await until(async () => (await x.look()).words.includes("stay"), 40_000));
+        await Bun.sleep(5000);
+        const now = await x.look();
+        const it = x.phone.last()!;
+        check(`${name}: прежняя стоит на паузе`, now.in === "A" && !now.frames && !now.sounds && !now.warn, now);
+        check(`${name}: вечер сам с паузы не снялся`, it.paused && it.n === was.n, [it.paused, it.n, was.n]);
+        check(`${name}: одна запись в журнале`, x.fails.join() === "Fresh page: clip does not open", x.fails);
+        x.phone.act("play", 1);
+        const goes = await until(async () => (await x.look()).sounds, 8000);
+        const after = await x.look();
+        check(`${name}: сняли, и звучит с того же места`, goes && Math.abs(after.at - was.at) < 3, [was.at, after]);
+      },
+    ],
+    [
+      "клип сломался на паузе",
+      {},
+      async (name, { x }) => {
+        check(`${name}: стоим`, await pause(x, "clip"));
+        const { n, at } = await place(x);
+        await x.run(`(() => {
+          const v = document.querySelector("video");
+          const { get, set } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+          window.torn = true;
+          Object.defineProperty(v, "src", { configurable: true, get() { return get.call(v); }, set(to) { set.call(v, window.torn ? "/clip/none" : to); } });
+          v.src = "";
+        })()`);
+        await Bun.sleep(8000);
+        const it = x.phone.last()!;
+        const now = await x.look();
+        check(`${name}: песню не листаем, вечер стоит`, it.paused && it.n === n && !now.warn, [
+          it.paused,
+          it.n,
+          n,
+          now.warn,
+        ]);
+        await x.run("(window.torn = false)");
+        x.phone.act("play", 1);
+        const goes = await until(async () => (await x.look()).sounds, 15_000);
+        const after = await x.look();
+        check(`${name}: сняли, и играет она же`, goes && x.phone.last()!.n === n && !after.warn, [n, at, after]);
       },
     ],
   ];
