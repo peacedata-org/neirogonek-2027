@@ -1691,7 +1691,10 @@ describe("меню", () => {
     expect(s.s.sel).toBe(TILES.length + 3);
     s.do({ a: "up" });
     expect(s.s.sel).toBe(tileIndex("awards"));
+    expect(s.do({ a: "right" })).toBe(true);
+    expect(s.s.sel).toBe(tileIndex("potter"));
     expect(s.do({ a: "right" })).toBe(false);
+    s.do({ a: "left" });
     s.do({ a: "down" });
     expect(s.s.sel).toBe(TILES.length + 3);
     s.do({ a: "down" });
@@ -1726,7 +1729,7 @@ describe("меню", () => {
     expect(s.do({ a: "ok" })).toBe(false);
     s.do({ a: "back" });
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(tileIndex("movies"));
+    expect(s.s.sel).toBe(tileIndex("potter"));
     s.do({ a: "down" });
     s.do({ a: "down" });
     s.do({ a: "right" });

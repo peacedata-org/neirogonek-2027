@@ -2394,6 +2394,8 @@ form.code button {
   overflow-wrap: anywhere;
 }
 /* Уроки: ролик, два слова и «Попробовать» */
+#share,
+#share-song,
 #teach,
 #toGuests {
   display: flex;
@@ -2405,10 +2407,20 @@ form.code button {
   border-radius: 24px;
   text-align: left;
 }
+#share small,
+#share-song small,
 #teach small,
 #toGuests small {
   display: block;
   font-weight: 400;
+}
+#share-url {
+  margin: 0 18px 12px;
+  overflow-wrap: anywhere;
+}
+#share-url b {
+  -webkit-user-select: all;
+  user-select: all;
 }
 #learn > button {
   width: 100%;

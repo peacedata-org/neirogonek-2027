@@ -28,6 +28,8 @@ import { pocket } from "./ripe.ts";
 import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
+import { mountShare } from "./share.ts";
+import { wanted } from "./song-link.ts";
 import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
@@ -49,6 +51,8 @@ const given = location.hash.slice(trial ? 6 : 1);
 const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
 const hurry = solo && given === "play";
+/** Пришли по ссылке на песню. Пока её не включили, она остаётся в адресе */
+const invited = solo ? wanted() : null;
 if (solo) keepPath();
 let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
@@ -66,7 +70,7 @@ const own = () =>
     .replaceAll("/", "_");
 const room = solo ? own() : given || (takeRoom("remote") ?? stored("remote") ?? "");
 
-if (demo || (!trial && (location.hash || location.search))) clean();
+if (demo || (!trial && !invited && (location.hash || location.search))) clean();
 if (given && !trial && !solo) saveRoom("remote", given);
 
 const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
@@ -374,6 +378,7 @@ const OPEN: Record<string, () => void> = {
   },
 };
 for (const b of all("[data-open]")) b.onclick = () => (OPEN[b.dataset.open!] ?? (() => open(b.dataset.open!)))();
+const share = mountShare();
 $("start").onclick = () => {
   if (!S?.on) act("ok");
   open("screen");
@@ -907,6 +912,7 @@ function show(p: View) {
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
   if (p.on) $("resume").hidden = true;
+  share(p);
   if (old?.n !== p.n) turned = old?.on ? performance.now() : 0;
   if (!old?.on && p.on) opening = p.n;
   hear(p);
@@ -1016,6 +1022,7 @@ function show(p: View) {
   // Кнопки сменились на том же месте
   if (changed) freshen();
   if (g) {
+    const kind = g.topic ? `${g.kind} · ${g.topic}` : (g.source ?? g.kind);
     // У длинного названия своя высота, а меняется только последняя строка.
     const hint =
       g.phase === "answer"
@@ -1032,7 +1039,7 @@ function show(p: View) {
           ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"
             ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${solo ? "" : `${g.source ?? g.kind}. `}Вопрос ${g.step + 1} из ${g.total}.${solo ? " " : "\n"}${hint}`;
+            : `${solo ? "" : `${kind}. `}Вопрос ${g.step + 1} из ${g.total}.${solo ? " " : "\n"}${hint}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.phase !== "ask" && !rules && !react;
@@ -1480,14 +1487,14 @@ async function start() {
   if (coming) {
     phone = await (
       await coming
-    ).mount({ room, act, open, off, hurry, state: () => S, send: (a, x) => post({ do: { a, x } }) });
+    ).mount({ room, act, open, off, hurry, song: invited, state: () => S, send: (a, x) => post({ do: { a, x } }) });
     tune("screen");
   }
   await catalog;
   tune("control");
   post = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}&potter${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново

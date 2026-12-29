@@ -18,7 +18,7 @@ export function card({ toon, title, text }: Lesson, go?: () => void) {
   const video = document.createElement("video");
   Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "none", src: `/clip/toon.${toon}` });
   video.setAttribute("aria-label", title);
-  video.onclick = () => (video.paused ? void video.play() : video.pause());
+  video.onclick = () => (video.paused ? void video.play().catch(() => {}) : video.pause());
   const head = document.createElement("h3");
   const line = document.createElement("p");
   head.textContent = title;

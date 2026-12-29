@@ -1,6 +1,7 @@
 /** Весь вечер на одном телефоне: сверху эфир, под ним тот же пульт.
  *  Эфир это обычная страница телевизора в рамке, поэтому логика у них одна. Здесь только то, чего нет у пульта от телевизора. */
-import { saveRoom } from "./storage.ts";
+import { type Asked, follow } from "./song-link.ts";
+import { save, saveRoom } from "./storage.ts";
 import "./phone.css";
 import qrcode from "qrcode-generator";
 import type { View } from "../shared.ts";
@@ -15,12 +16,14 @@ type Remote = {
   room: string;
   /** Эфир уже попросили на лендинге: второго нажатия не ждём */
   hurry: boolean;
+  /** Пришли по ссылке на песню: эфир начнётся с неё */
+  song: Asked | null;
   act: (a: string, x?: string | number) => boolean;
   open: (page: string) => void;
   off: (title?: string, text?: string) => void;
   state: () => View | null;
   /** Команда без вибрации. false: связи нет */
-  send: (a: string, x: number) => boolean;
+  send: (a: string, x: string | number) => boolean;
 };
 export type Phone = Awaited<ReturnType<typeof mount>>;
 
@@ -36,7 +39,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "")
   return e;
 }
 
-export async function mount({ room, hurry, act, open, off, state, send }: Remote) {
+export async function mount({ room, hurry, song: asks, act, open, off, state, send }: Remote) {
   document.title = "Нейрогонёк: эфир на телефоне";
   document.body.classList.add("solo");
   document.documentElement.classList.add("pinned");
@@ -44,6 +47,13 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   for (const m of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) m.content = "#000000";
   const viewport = document.querySelector<HTMLMetaElement>("meta[name=viewport]")!;
   viewport.content += ",interactive-widget=resizes-content";
+
+  /** Песня из ссылки, пока она не пошла */
+  let song = asks;
+  /** Когда её попросили у сервера. Нажатие могло пропасть вместе со связью: не дождались, возвращаем кнопку */
+  let called = 0;
+  let pressed = false;
+  if (song) save("opener", "1"); // рамка кино уже не покажет
 
   // Кадр
   const air = make("section", "air");
@@ -57,7 +67,13 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   const over = make("div", "over");
   over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="small" aria-label="Клип в окошко" hidden>${icon(SMALL)}</button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
   const veil = make("div", "veil");
-  veil.innerHTML = `<button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  veil.innerHTML = `<div id="from" hidden><img alt=""><p><b></b><span></span></p></div><button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  const from = veil.firstElementChild as HTMLElement;
+  if (song) {
+    from.querySelector("img")!.src = `/cover/${song.clip}`;
+    from.querySelector("b")!.textContent = song.title;
+    from.querySelector("span")!.textContent = song.artist;
+  }
   air.append(frame, tap, over, veil);
   document.querySelector("main")!.before(air);
   const screen = () => (frame.contentWindow as (Window & { screenApi?: Screen }) | null)?.screenApi;
@@ -159,7 +175,12 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function begin() {
     const s = state();
     wish = !s;
-    if (s && !s.on) {
+    if (song) {
+      if (!s || !send("song", song.clip)) return void (wish = true);
+      called = Date.now();
+      pressed = true;
+      open("screen");
+    } else if (s && !s.on) {
       act("ok");
       open("screen");
     } else if (s?.paused) act("play");
@@ -174,19 +195,26 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function drawVeil() {
     const s = state();
     const x = screen();
-    const need = !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
+    if (called && Date.now() - called > 8000) {
+      called = 0;
+      if (s?.on && s.mode !== "clip") song = null; // в эфире полночь или игра, песня туда не вступает
+    }
+    const need = !!song || !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
+    from.hidden = !song;
     const trouble = x?.trouble() ?? "";
-    const busy = wish || asked === "try";
+    const busy = wish || !!called || asked === "try";
     $("begin").lastElementChild!.textContent = busy
       ? "Включаю…"
       : asked && !trouble
         ? "Включить звук"
-        : !s?.on
-          ? "Включить эфир"
-          : trouble && !s.paused
-            ? "Включить снова"
-            : "Продолжить";
+        : song
+          ? "Играть"
+          : !s?.on
+            ? "Включить эфир"
+            : trouble && !s.paused
+              ? "Включить снова"
+              : "Продолжить";
     ($("begin") as HTMLButtonElement).disabled = !x || busy;
     veil.lastElementChild!.textContent =
       trouble ||
@@ -197,6 +225,11 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
           : "Со звуком. Без Wi-Fi около 300 МБ в час");
   }
   drawVeil();
+  // «Назад» и возврат на ступеньку приносят адрес прежней песни
+  addEventListener("popstate", () => {
+    const s = state();
+    if (s?.on && !song) follow(s.song);
+  });
   setInterval(() => {
     if (!document.hidden) drawVeil();
     // Окошко есть, а клип встал: заблокировали экран
@@ -262,8 +295,11 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   if (lying.matches) turn();
 
   // Клавиатура съедает полэкрана: пока печатают, кадр не прилипает к верху, а вкладки спрятаны
-  const field = (e: Event) => (e.target as Element).matches("input:not([type=range]),textarea,select");
-  addEventListener("focusin", (e) => document.body.classList.toggle("typing", field(e)));
+  // Робот или расширение присылает focusin прямо в document или window. Фокус при этом никуда не ушёл: пропускаем
+  addEventListener("focusin", ({ target }) => {
+    if (target instanceof Element)
+      document.body.classList.toggle("typing", target.matches("input:not([type=range]),textarea,select"));
+  });
   addEventListener("focusout", () => document.body.classList.remove("typing"));
   // Иначе при потере фокуса нижнее меню успевает выехать под палец до click.
   // После подтверждения отправки drawOwn сам отпустит поле и вернёт меню.
@@ -359,7 +395,7 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
         ? [["h2", g.score[0] === g.score[1] ? "Ничья!" : `Победа: ${g.teams[g.score[0] > g.score[1] ? 0 : 1]}`]]
         : [
             // Ответ сверху: на маленьком экране вопрос ушёл бы вместе с ним под кнопки
-            ["p", g.source],
+            ["p", g.topic ? `${g.kind} · ${g.topic}` : g.source],
             ["strong", g.phase === "react" ? "" : g.answer],
             [g.answer ? "p" : "h2", g.phase === "react" ? "" : home(rules ? rules[0] : g.text)],
             ["p", rules && `Слева от телефона «${g.teams[0]}», справа\u00a0«${g.teams[1]}»`],
@@ -427,6 +463,12 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     show(p: View, old: View | null) {
       if (p.on) saveRoom("solo", room);
       if (p.on && asked === "try") asked = "";
+      // Пошла она. Или вечер включили большой кнопкой пульта
+      if (p.on && ((old && !old.on) || (pressed && p.mode === "clip" && p.song.clip === song?.clip))) {
+        song = null;
+        called = 0;
+      }
+      if (p.on && !song) follow(p.song);
       has.hidden = p.on;
       joined.hidden = kept || p.tvs < 2;
       if (p.tvs < 2) kept = false;

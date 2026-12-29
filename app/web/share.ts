@@ -1,0 +1,69 @@
+/** «Поделиться», первые кнопки в «Ещё»: весь сайт или песня, которая играет. Зовём на сайт, а не на свой пульт: по ссылке
+ *  с кодом комнаты чужой человек управлял бы этим телевизором. Адрес всегда публичный, даже если пульт открыт с домашнего */
+import type { View } from "../shared.ts";
+import { SITE } from "../tags.ts";
+import { copy } from "./copy.ts";
+import { $ } from "./dom.ts";
+import { linkable, songLink } from "./song-link.ts";
+
+type Card = { title: string; text: string; url: string };
+
+/** Возвращает подпись кнопки: новую покажет сразу или после «Ссылка скопирована» */
+function mount(id: string, card: () => Card) {
+  const button = $(id);
+  const note = button.querySelector("small")!;
+  let about = note.textContent;
+  const address = $("share-url");
+  let last = 0;
+  let back: ReturnType<typeof setTimeout> | undefined;
+  button.onclick = async () => {
+    // Второе касание подряд: окно уже открывается
+    if (Date.now() - last < 1000) return;
+    last = Date.now();
+    const { title, text, url } = card(); // пока окно открыто, песня может смениться
+    try {
+      // Старый браузер или страница без HTTPS: такого метода нет, и это тоже отказ
+      return await navigator.share({ title, text, url });
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return; // передумали и закрыли окно
+    }
+    const ok = await copy(url);
+    address.hidden = ok;
+    if (!ok) {
+      const link = address.querySelector("b")!;
+      link.textContent = url;
+      getSelection()?.selectAllChildren(link);
+      return;
+    }
+    note.textContent = "Ссылка скопирована";
+    clearTimeout(back);
+    back = setTimeout(() => {
+      back = undefined;
+      note.textContent = about;
+    }, 2500);
+  };
+  return (text: string) => {
+    if (text === about) return;
+    about = text;
+    if (!back) note.textContent = text;
+  };
+}
+
+const SITE_CARD: Card = {
+  title: "Нейрогонёк",
+  text: "Нейрогонёк: караоке и игры на новогодний вечер. Аркадий Мандаринов уже в студии",
+  url: `${SITE}/`,
+};
+
+/** Дальше зовут с каждым новым состоянием эфира */
+export function mountShare() {
+  let song: View["song"] | null = null;
+  const name = () => (song!.artist ? `${song!.artist} — ${song!.title}` : song!.title);
+  mount("share", () => SITE_CARD);
+  const label = mount("share-song", () => ({ title: name(), text: name(), url: songLink(song!) }));
+  return (p: View) => {
+    song = p.song;
+    $("share-song").hidden = !p.on || !linkable(song);
+    label(name());
+  };
+}

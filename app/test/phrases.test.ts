@@ -20,7 +20,7 @@ it("всё, что Аркадий говорит в играх, озвучено
   const ready = new Set(phrases(quiz));
   const missing: string[] = [];
   for (let round = 0; round < 30; round++)
-    for (const name of ["battle", "reviews", "movies", "art", "frame"] as const) {
+    for (const name of ["battle", "reviews", "movies", "art", "frame", "potter"] as const) {
       const g: Saved = { name, list: quiz(name, [], Math.random), i: 0, phase: "ask", score: [0, 0] };
       for (g.i = 0; g.i < g.list.length; g.i++) {
         const said = [

@@ -1,5 +1,6 @@
 import { reloadRoom, save, stored, takeRoom } from "./storage.ts";
 import qrcode from "qrcode-generator";
+import { potterQuestion } from "./air/potter.ts";
 import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
 import { CHANNELS } from "./channels.ts";
@@ -31,6 +32,7 @@ import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
+import { callPhone, door, follow as followSong, wanted as songAsked } from "./song-link.ts";
 import { closeSound, effect, openSources, sound, source } from "./sound.ts";
 import carrier from "./stock.ts?worker&url";
 import { makeSwap } from "./swap.ts";
@@ -96,6 +98,8 @@ const anew = location.search === "?new";
 const previous = anew && !demo && !inPhone ? stored("room") : null;
 if (anew) history.replaceState(null, "", location.pathname);
 else spoiled = !!heir || !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
+/** Пришли по ссылке на песню: ждём нажатия и начинаем прямо с неё, без кино и заставки */
+let invited = heir || demo || inPhone ? null : songAsked();
 let room = heir ?? demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
@@ -216,6 +220,7 @@ $("enter").onclick = (e) => {
 function full() {
   if (inPhone) return parent.postMessage("full", location.origin);
   if (demo) parent.postMessage("full", location.origin);
+  closeDoor();
   tv.classList.add("idle");
   $("board").classList.add("on");
   $("hello").classList.add("on", "ready", "full");
@@ -226,6 +231,14 @@ function full() {
     : "Гостей сегодня больше, чем стульев. Не уходите: место освободится, и эфир начнётся сам";
 }
 
+/** Код в углу: зовёт телефон, когда эфир начался по ссылке */
+let call: HTMLElement | null = null;
+function hideCall() {
+  if (call) call.remove();
+  call = null;
+}
+let holdDoor: (m: View) => void = () => {};
+
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
 /** Служебные кнопки сохранили номера. Для широкой строки запоминаем, из какого столбца пришли. */
@@ -235,7 +248,7 @@ const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads&potter${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -248,6 +261,7 @@ const post = live(
   () => {
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
+    begged = false;
     reconnected = true;
     if (S) S.weak = undefined; // убрать подсказку сервер уже не сможет
     others = null; // снова без связи: возвращаться пока не к кому
@@ -273,8 +287,51 @@ const miss = (view: View) => void (missed = { view, at: Date.now() });
 function keepUp({ n, pos, dur }: Progress) {
   if (missed && missed.view.n === n) miss({ ...missed.view, pos, dur });
 }
+/** Песню из ссылки уже попросили у сервера */
+let begged = false;
+let closeDoor = () => {};
+/** Последнее, что сказал сервер, пока экран закрыт кнопкой «Играть» */
+let behindDoor: View | null = null;
+if (invited) {
+  let sent = 0;
+  const beg = () => {
+    if (!invited || begged) return;
+    begged = post({ do: { a: "song", x: invited.clip } });
+    sent = Date.now();
+  };
+  let pressed = false;
+  const shut = door(invited, () => {
+    pressed = true;
+    openSources(true);
+    save("opener", "1"); // обновит страницу посреди песни, и кино его тоже не ждёт
+    spoiled = true;
+    if (behindDoor) beg();
+    // Просьба дошла, а сервер включил не то, например в эфире полночь: показываем что есть.
+    // Пропала связь: ждём её и просим снова, это делает holdDoor
+    const late = setInterval(() => {
+      if (!invited) return clearInterval(late);
+      if (begged && Date.now() - sent > 6000 && post.heard() > sent + 1000) enterDoor(behindDoor!);
+    }, 1000);
+  });
+  closeDoor = () => {
+    invited = null;
+    shut();
+  };
+  const enterDoor = (m: View) => {
+    closeDoor();
+    if (pc && m.on && !m.remotes) call = callPhone();
+    if (call) setTimeout(hideCall, 25_000);
+    take(m);
+  };
+  holdDoor = (m) => {
+    behindDoor = m;
+    if (pressed && m.on && m.mode === "clip" && !m.paused && m.song.clip === invited!.clip) return enterDoor(m);
+    if (pressed) beg();
+  };
+}
 function take(m: View) {
   if (swap.passing) return miss(m);
+  if (invited) return holdDoor(m);
   moved = false;
   // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
   if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
@@ -1418,7 +1475,8 @@ function show(p: View) {
     if (opening && p.mode === "clip") playOpener();
     else {
       if (opening) dropOpener();
-      playIdent();
+      // Начали по ссылке на песню: Аркадий молчит, и заставка тоже ни к чему
+      if (p.say || p.mode !== "clip") playIdent();
     }
   } else if (opening === "on" && (p.mode !== "clip" || (!p.say && !joined) || (old && old.n !== p.n))) {
     // С пульта нажали что-то другое: кино уступает
@@ -1451,6 +1509,8 @@ function show(p: View) {
     else prelude.pause(); // ещё последний кадр: место песни понадобится при открытии клипа
   }
   run();
+  if (p.remotes) hideCall();
+  if (pc && !demo && !inPhone && p.on) followSong(p.song);
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
   // Между песнями за Аркадием доигрывает клип. Название следующей уже показали в углу.
@@ -1586,6 +1646,7 @@ function drawGame(g: Game | null) {
   tv.classList.toggle("empty", silence());
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
+  tv.classList.toggle("wizard", g?.name === "potter");
   drawPicture(g && g.picture, g && g.soon);
   if (!g) return;
   const end = g.phase === "end";
@@ -1600,6 +1661,9 @@ function drawGame(g: Game | null) {
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${!g.big && g.text.length > 100 ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
   box.classList.toggle("club", g.name === "frame" && g.phase === "rules");
   box.classList.toggle("options", cinema);
+  const potter = g.name === "potter" && !end && g.phase !== "rules" && g.phase !== "title";
+  box.classList.toggle("potter", potter);
+  write($("topic"), g.topic ?? "");
   write(box.querySelector("header b")!, end ? "Итоги" : (g.source ?? g.kind));
   write(box.querySelector("header span")!, `${g.teams[0]} ${a} : ${b} ${g.teams[1]}`);
   // Заставка рубрики с эмблемой
@@ -1618,7 +1682,8 @@ function drawGame(g: Game | null) {
   }
   // В правилах две строки: что угадываем и за что очко
   const [text, point] = start ? g.text.split("\n") : [g.text];
-  if (cinema && g.phase === "ask") frameQuestion($("ask"), g.text);
+  if (potter) potterQuestion($("ask"), g.text);
+  else if (cinema && g.phase === "ask") frameQuestion($("ask"), g.text);
   else write($("ask"), end ? (a === b ? "Ничья!" : `Победа: ${g.teams[a > b ? 0 : 1]}`) : text!);
   write($("ans"), point ?? g.answer ?? "");
   write($("note"), g.note ?? "");
@@ -1646,6 +1711,7 @@ function drawGame(g: Game | null) {
     "shown",
     // Вопрос и варианты уже на экране, Аркадий читает их без номеров.
     cinema ||
+      potter ||
       !!readsOwn ||
       (!!say && (g.phase === "rules" || g.phase === "title" || g.phase === "react")) ||
       (!!say && !end && (say.endsWith(g.text) || (!!g.note && say.endsWith(g.note)))),
@@ -1664,6 +1730,8 @@ function frameQuestion(box: HTMLElement, text: string) {
   }
 }
 
+// Кадры с золотой рамкой должны обновиться и на ТВ с суточным кэшем фотографий.
+const pictureUrl = (name: string) => `/art/${name}${name.startsWith("potter") ? "?gold" : ""}`;
 let picture = "";
 // Одна запасная картина: вместе с той, что на экране, в памяти их не больше двух
 const spare = new Image();
@@ -1674,9 +1742,9 @@ function drawPicture(name: string | null, soon: string | null) {
   const pic = $<HTMLImageElement>("pic");
   // Следующую грузим, когда эта уже на экране
   pic.onload = pic.onerror = () => {
-    if (soon) spare.src = `/art/${soon}`;
+    if (soon) spare.src = pictureUrl(soon);
   };
-  pic.src = `/art/${name}`;
+  pic.src = pictureUrl(name);
 }
 
 // Передача

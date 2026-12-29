@@ -4,7 +4,7 @@ import { song, tune } from "./tune.ts";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { DAY } from "../day.ts";
-import { type Entry, type FromServer, MOSCOW } from "../shared.ts";
+import { type Entry, type FromServer, MOSCOW, type Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
 import { Admin } from "./admin.ts";
 import { beat } from "./beat.ts";
@@ -31,6 +31,7 @@ import { shelve } from "./shelf.ts";
 import { keep } from "./sentry.ts";
 import { moderator } from "./moderator.ts";
 import { SmsChat } from "./sms.ts";
+import { dress, songUrl } from "./song-link.ts";
 import { listed } from "./taste.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
@@ -103,14 +104,19 @@ const fail = (status: number) => new Response(null, { status, headers: NO_STORE 
 const GUARD =
   "script-src 'self' https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 /** Из страниц в поиске нужны только лендинг и справка */
-const page = (name: string) =>
-  new Response(Bun.file(`${DIST}/${name}.html`), {
+const page = (name: string, body: BodyInit = Bun.file(`${DIST}/${name}.html`)) =>
+  new Response(body, {
     headers: {
       "Cache-Control": "no-cache",
+      "Content-Type": "text/html;charset=utf-8",
       "Content-Security-Policy": GUARD,
       ...(name === "hello" || name === "help" || name === "privacy" ? {} : { "X-Robots-Tag": "noindex" }),
     },
   });
+const cardOf = (clip: string) => `${DATA}/cards/${clip}.jpg`;
+/** Эфир по ссылке на песню */
+const songPage = async (name: string, song: Song) =>
+  page(name, dress(await Bun.file(`${DIST}/${name}.html`).text(), song, existsSync(cardOf(song.clip))));
 
 const video = (path: string, range: string | null, skew: boolean) => ranged(Bun.file(path), range, "video/mp4", skew);
 /** skew: тело шлём с самого начала файла, хотя в заголовках всё как просили. Зачем, сказано у skewed в web/ahead.ts */
@@ -246,6 +252,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       legacyMenu: tv && !url.searchParams.has("frames"),
       noCollect: tv && !url.searchParams.has("collect"),
       noAds: tv && !url.searchParams.has("ads"),
+      noPotter: !url.searchParams.has("potter"),
       previous: tv && !demo && /^[\w-]{16}$/.test(previous) ? previous : undefined,
       zone,
       home,
@@ -292,7 +299,16 @@ const server = Bun.serve<Client>({
     if (path === "/lend" && req.method === "POST" && process.env.SHOW_LENDS === "1") return lend(req, srv);
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const name = PAGES[path];
-    if (name) return page(name);
+    const asked = /^(index|p)$/.test(name ?? "") && byClip.get(url.searchParams.get("s") ?? "");
+    if (name) return asked ? songPage(name, asked) : page(name);
+    const link = /^\/s\/([\w-]{11})\/?$/.exec(path);
+    if (link) {
+      // Песню убрали из эфира: открываем сайт как обычно
+      const to = byClip.has(link[1]!)
+        ? songUrl(kindOf(req.headers.get("user-agent") ?? ""), link[1]!, url.search)
+        : `/${url.search}`;
+      return new Response(null, { status: 302, headers: { ...NO_STORE, Location: to } });
+    }
     if (path.startsWith("/swap/")) return fresh.gives(path) ? page("index") : fail(404);
     // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
     if (path === "/help.html" || path === "/help/")
@@ -330,6 +346,13 @@ const server = Bun.serve<Client>({
       const file = [`${drawn}/${cover[1]}.jpg`, `${DATA}/covers/${cover[1]}.jpg`].find((f) => existsSync(f));
       return new Response(Bun.file(file ?? `${drawn}/brand.jpg`), {
         headers: { "Cache-Control": `public, max-age=${file ? 86400 : 600}`, "X-Robots-Tag": "noindex" },
+      });
+    }
+    const card = /^\/card\/([\w-]{11})$/.exec(path);
+    if (card) {
+      if (!existsSync(cardOf(card[1]!))) return fail(404);
+      return new Response(Bun.file(cardOf(card[1]!)), {
+        headers: { "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex" },
       });
     }
     const said = /^\/voice\/([0-9a-f]{16})$/.exec(path);
