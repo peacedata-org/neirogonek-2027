@@ -4,7 +4,7 @@ import { served } from "./served.ts";
 let site: Awaited<ReturnType<typeof served>>;
 beforeAll(async () => {
   site = await served({ clips: ["fkOtn_o4XNU"] });
-});
+}, 20_000); // внутри ffmpeg и запуск сервера, а рядом идут сборка и остальные тесты
 afterAll(() => site?.stop());
 
 test("пульт меняет громкость телевизора через /live, сервер видит клип", async () => {

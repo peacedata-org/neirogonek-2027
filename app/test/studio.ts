@@ -76,7 +76,8 @@ export async function wait(ms = 90) {
   await vi.advanceTimersByTimeAsync(ms);
   await turn();
 }
-/** Ждёт события, а не угаданное время: под нагрузкой рассылка опаздывает */
+/** Ждёт события, а не угаданное время: под нагрузкой рассылка опаздывает. Только для того, что случается на
+ *  переведённых часах: предел тоже идёт по ним, и диск или чужой процесс он дождаться не даст */
 export async function until(what: () => unknown) {
   for (const end = Date.now() + 4000; !what(); await wait(10))
     if (Date.now() > end) throw new Error(`Нет: ${what.toString()}`);

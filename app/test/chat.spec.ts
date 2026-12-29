@@ -23,6 +23,7 @@ function world() {
     rings: 0,
     hookBody: "",
     refuse: false,
+    refused: 0,
     hookStatus: 200,
     slow: 0,
     requests: [] as RequestBody[],
@@ -51,6 +52,7 @@ function world() {
       }
       const method = path.replace(`/bot${TOKEN}/`, "");
       const body = (await req.json()) as { offset?: number };
+      if (state.refuse) state.refused++;
       if (state.refuse)
         return Response.json({ ok: false, description: `Forbidden: ${TOKEN} was kicked` }, { status: 403 });
       if (method === "getMe") return Response.json({ ok: true, result: { id: 7, username: "ogonek_bot" } });
@@ -561,7 +563,9 @@ test.concurrent("сама служба: переживает отказ Telegram
   state.refuse = true;
   const code = `import chat, watch\nchat.time.sleep = lambda s, real=chat.time.sleep: real(0.05)\nchat.listen(watch.settings())`;
   const p = Bun.spawn(["python3", "-u", "-c", code], { env, stdout: "pipe", stderr: "pipe" });
-  await Bun.sleep(600);
+  // Рядом стартуют ещё два десятка python3: ждём сам отказ, а не угаданное время
+  for (let i = 0; i < 200 && !state.refused; i++) await Bun.sleep(50);
+  await Bun.sleep(200);
   state.refuse = false;
   write("ау", SASHA, DM);
   for (let i = 0; i < 100 && !state.rings; i++) await Bun.sleep(50);

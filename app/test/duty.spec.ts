@@ -322,7 +322,8 @@ test.concurrent("клипы отдались, но всё равно стоят:
   expect(said.lastIndexOf("З")).toBeGreaterThan(6);
 });
 
-test.concurrent("проба клипа: ошибка, не клип, домашний интернет, прежний сервер", async () => {
+// По одному: срок ответа здесь сжат до полусекунды, рядом с двумя десятками python3 обычный ответ опоздает
+test("проба клипа: ошибка, не клип, домашний интернет, прежний сервер", async () => {
   let clip: () => Response | Promise<Response> = () => new Response("");
   let data: object = {};
   const asked: (string | null)[] = [];
