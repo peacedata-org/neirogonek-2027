@@ -4,95 +4,29 @@ import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, 
 import { readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { hold, holder, ports } from "./hold.ts";
+import { pick } from "./areas.ts";
+import { ALL, CHECKS, expand, GROUPS, NAMES } from "./checks.ts";
+import { ask, Desk, hold, type Lock, ports, take } from "./hold.ts";
+import { blend, guess, type Job, LIMIT, limit, Line, same, type Times } from "./queue.ts";
 
-/** Сколько Chrome работает одновременно. Замер 26 декабря 2026, 16 ядер: на 4 и 6 всё ровно, на 10 проверки начинают
- *  падать, а раньше на 6–8 у Chrome отказывал звук. Берём с запасом: рядом живой эфир и другие агенты */
-const BROWSERS = 5;
-/** Кто открывает не один браузер, а несколько */
-const MANY: Record<string, number> = {
-  moment: 3,
-  e2e: 2,
-  lag: 4,
-  mirrors: 3,
-  mobile: 2,
-  music: 2,
-  "opener-start": 2,
-  "opener-film": 2,
-  "opener-song": 2,
-  party: 2,
-  slow: 2,
-  stock: 2,
-  subs: 2,
-  "swap-back": 2,
-  "swap-edge": 2,
-  "swap-fail": 2,
-  "swap-rest": 2,
-  "swap-rush": 2,
-  "swap-wait": 2,
-  vitrina: 2,
-};
-/** Самые долгие начинаем первыми, чтобы не ждать их в конце. Последняя в списке идёт раньше всех */
-const LONG = ["e2e", "moment", "midnight"];
-/** Дольше ни одна проверка не идёт: значит, повисла */
-const LIMIT = 6 * 60_000;
-
-/** Проверка в браузере. args: что передать, для остальных это папка для снимков. aside: почему не входит в all */
-type Check = { file: string; about?: string; args?: (shots: string) => string[]; env?: object; aside?: string };
+/** Сколько Chrome работает одновременно на всём компьютере. Замер 26 декабря 2026, 16 ядер: на 4 и 6 всё ровно, на 10
+ *  проверки начинают падать, а раньше на 6–8 у Chrome отказывал звук. Берём с запасом: рядом живой эфир и другие агенты.
+ *  TEST_SEATS: другое число для замеров */
+const SEATS = Math.max(1, Math.floor(Number(process.env.TEST_SEATS)) || 5);
+/** Сколько проверок без браузера идёт рядом с ними */
+const SIDE = 4;
+/** Сколько быстрых частей идёт разом. Замерам нужно, чтобы не шла ни одна */
+const QUICK = 4;
+/** Прогон больше этого считаем большим: такие идут по одному, маленькие делят места с ними */
+const SMALL = 10;
+/** Следят за временем: начинаем их, когда быстрая часть уже не занимает процессор */
+const CALM = /^(midnight|moment)\b/;
 
 const app = resolve(import.meta.dir, "..");
 const copy = dirname(app);
 const logs = `${copy}/cache/test`;
 
 const text = (file: string) => readFileSync(`${import.meta.dir}/${file}`, "utf8");
-const CHECKS: Record<string, Check> = Object.fromEntries(
-  readdirSync(import.meta.dir)
-    .filter((f) => /(^e2e|\.e2e)\.ts$/.test(f))
-    .map((file) => [file.replace(/(\.e2e)?\.ts$/, ""), { file }]),
-);
-delete CHECKS.admin;
-delete CHECKS.opener;
-delete CHECKS.swap;
-for (const [part, about] of Object.entries({
-  flow: "вход, счёт, перезапуск",
-  look: "вид с месяцем чисел",
-  days: "прошлые сутки",
-  bare: "почти пустая страница",
-}))
-  CHECKS[`admin-${part}`] = { file: "admin.e2e.ts", about: `Страница хозяина: ${about}`, args: (s) => [part, s] };
-for (const [part, about] of Object.entries({
-  start: "кино с начала, пропуск, меню, лендинг и телефон",
-  film: "кино целиком с песней и без неё",
-  song: "управление после лампы, перемотка",
-}))
-  CHECKS[`opener-${part}`] = { file: "opener.e2e.ts", about: `Опенинг: ${about}`, args: (s) => [part, s] };
-for (const [part, about] of Object.entries({
-  air: "звук, полный экран, кнопки и пульт в Chrome",
-  fox: "то же в настоящем Firefox",
-  wait: "игра, передача, короткая пауза и другое, посреди чего страницу не меняют",
-  rest: "долгая пауза и телевизор, который проспал выкладку",
-  telly: "телевизор, где звук разрешают каждому плееру отдельно",
-  rush: "нажатия, пока новая страница подключается",
-  fail: "новая не открылась, отдали не ту, сервер упал, рубильники",
-  back: "новая взяла плееры и не заиграла: они возвращаются",
-  edge: "неудача в самый неудобный миг: эфир остаётся один и звучит",
-}))
-  CHECKS[`swap-${part}`] = { file: "swap.e2e.ts", about: `Выкладка посреди вечера: ${about}`, args: (s) => [part, s] };
-Object.assign(CHECKS, {
-  sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
-  "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
-  qr: { file: "qr.ts" },
-  links: { file: "links.ts", about: "Клипы по ссылке: очередь и отказы, без сети", env: { OFFLINE: "1" } },
-  helper: { file: "helper.e2e.ts", args: () => [], aside: "качает ролик из сети" },
-  "links-live": { file: "links.ts", args: (s) => ["", s], aside: "качает ролик из сети" },
-  "help-live": { file: "help-live.ts", args: () => ["--real"], aside: "тратит ключ модели" },
-  "sms-live": { file: "sms-live.ts", args: () => [], aside: "тратит ключ модели" },
-  load: { file: "load.ts", args: () => [], aside: "мерит процессор и память" },
-  flood: { file: "flood.ts", args: () => [], aside: "мерит ответ под нагрузкой" },
-  caddy: { file: "caddy.e2e.ts", args: () => [], aside: "нужен Docker" },
-  "mirror-caddy": { file: "mirror-caddy.ts", args: () => [], aside: "нужен Docker" },
-} satisfies Record<string, Check>);
-const NAMES = Object.keys(CHECKS).sort();
 
 function list() {
   const about = (name: string) => {
@@ -101,87 +35,51 @@ function list() {
     const line = about ?? /^.*?(?=[.!] |[.!]?$)/.exec(head.trim())?.[0] ?? "";
     return line.length > 100 ? `${line.slice(0, 100).replace(/[\s,:]+\S*$/, "")}…` : line;
   };
+  const seats = ({ seats = 1 }) => (seats === 1 ? "" : `. Мест: ${seats === ALL ? "все" : seats}`);
   const rows = (names: string[]) =>
-    names.map((n) => `  ${n.padEnd(12)} ${CHECKS[n]!.aside ? `${CHECKS[n]!.aside}. ` : ""}${about(n)}`).join("\n");
+    names
+      .map((n) => `  ${n.padEnd(14)} ${CHECKS[n]!.aside ? `${CHECKS[n]!.aside}. ` : ""}${about(n)}${seats(CHECKS[n]!)}`)
+      .join("\n");
   return `bun run test                 быстрая: формат, check, модульные тесты, сборка
 bun run test stall opener    быстрая и эти проверки в браузере
 bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
 bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
 
-Проверки в браузере (admin, opener и swap: все их части разом):
+Проверки в браузере (${Object.keys(GROUPS).join(", ")}: все их части разом):
 ${rows(NAMES.filter((n) => !CHECKS[n]!.aside))}
 
 Отдельно, в all не входят:
 ${rows(NAMES.filter((n) => CHECKS[n]!.aside))}`;
 }
 
-/** У кого проверка из частей: по общему имени зовут их все */
-const SPLIT = /^(admin|opener|swap)$/;
-/** Что проверять, когда изменились только эти файлы. Пути от app/. Файла здесь нет: он общий, нужен полный прогон.
- *  Поэтому сюда попадает только то, что живёт отдельно от эфира, комнат и страницы телевизора */
-const AREAS: [files: RegExp, checks: string[]][] = [
-  [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
-  [
-    /^(server\/(admin|period|span|card|gaps|guests|viewers|studio|forecast|online|watch|readers|geo|stalls|idle)|web\/(admin|admin-music|ask|card|chart|graph|gaps|guests|viewers|studio|online|links))\.(ts|css|html)$|^web\/admin\.(css|html)$|^test\/mmdb\.ts$/,
-    ["admin"],
-  ],
-  [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
-  [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
-  [/^web\/early\.ts$/, ["early"]],
-  [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
-  [/^server\/art\.ts$/, ["art"]],
-  [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
-  [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
-  [/^server\/(links|tint|rate)\.ts$/, ["links", "dup"]],
-  [/^test\/story-fit\.ts$/, ["news", "party"]],
-  [/^server\/(parts\/(news|news-texts)|letters)\.ts$|^web\/parts\/news\./, ["news"]],
-  [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],
-  [/^server\/parts\/moment(-slides)?\.ts$|^web\/parts\/moment/, ["moment"]],
-  [/^server\/(midnight|parts\/midnight-plan)\.ts$|^web\/parts\/midnight/, ["midnight"]],
-  [/^server\/(brain|questions|trivia|reactions)\.ts$/, ["game", "fit"]],
-  [/^web\/(music|moods|search|said)\.ts$/, ["music", "hearts"]],
-  [
-    /^mark\.ts$|^server\/fresh\.ts$|^web\/(fresh|ripe|swap|shell|heir|home|pins|players)\.ts$|^test\/release\.ts$/,
-    ["fresh", "swap", "deploy"],
-  ],
-];
-/** Эти файлы проверяет быстрая, браузер им не нужен */
-const QUIET =
-  /\.md$|\.(test|spec)\.ts$|^test\/(run|hold|sms-live|help-live|firefox|helpshots|phones|flood|load|mirror-caddy)\.ts$/;
+const git = (...args: string[]) => {
+  const p = Bun.spawnSync(["git", "-C", copy, "-c", "core.quotePath=false", ...args]);
+  if (p.exitCode) {
+    console.error(`git ${args[0]}: ${p.stderr.toString().trim()}`);
+    process.exit(1);
+  }
+  return p.stdout.toString().split("\n").filter(Boolean);
+};
 
-/** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите */
+/** Проверки по изменениям ветки от origin/main, вместе с тем, что ещё не в коммите. Выбирает areas.ts */
 function light() {
-  const git = (...args: string[]) => {
-    const p = Bun.spawnSync(["git", "-C", copy, "-c", "core.quotePath=false", ...args]);
-    if (p.exitCode) {
-      console.error(`git ${args[0]}: ${p.stderr.toString().trim()}`);
-      process.exit(1);
-    }
-    return p.stdout.toString().split("\n").filter(Boolean);
-  };
   const [base = ""] = git("merge-base", "HEAD", "origin/main");
   const files = [
     ...git("diff", "--name-only", "--no-renames", base),
     ...git("ls-files", "--others", "--exclude-standard", "--full-name"),
   ];
-  const picked = new Set<string>();
-  const common: string[] = [];
-  for (const full of new Set(files)) {
-    if (!full.startsWith("app/")) continue; // документы, выкладка и tools: их эти проверки не смотрят
-    const file = full.slice(4);
-    if (QUIET.test(file)) continue;
-    const own = NAMES.filter((n) => `test/${CHECKS[n]!.file}` === file && !CHECKS[n]!.aside);
-    const areas = AREAS.filter(([where]) => where.test(file)).flatMap(([, checks]) => checks);
-    for (const x of [...own, ...areas]) picked.add(x);
-    if (!own.length && !areas.length) common.push(file);
-  }
-  const names = [...picked].flatMap((x) => (CHECKS[x] ? [x] : NAMES.filter((n) => n.startsWith(`${x}-`)))).sort();
-  console.log(names.length ? `По изменениям: ${names.join(", ")}` : "Проверок в браузере по изменениям нет");
-  if (common.length) needsFull = `Затронут общий код, перед пушем нужен bun run test:full: ${common.join(", ")}`;
+  const own = Object.fromEntries(NAMES.map((n) => [n, `test/${CHECKS[n]!.file}`]));
+  const { names, tier, why } = pick([...new Set(files)], common, own);
+  if (names.length) console.log(`По изменениям: ${names.join(", ")}`);
+  console.log([`Ступень: ${tier}`, ...why].join("\n  "));
+  if (tier === "ядро") advice = why.join("\n");
   return names;
 }
-let needsFull = "";
+/** Повторим в самом конце: начало прогона к тому времени уже далеко */
+let advice = "";
 
+/** Входят в полный прогон */
+const common = NAMES.filter((n) => !CHECKS[n]!.aside);
 const asked = process.argv.slice(2);
 if (asked.some((x) => /^(list|-h|--help)$/.test(x))) {
   console.log(list());
@@ -190,15 +88,18 @@ if (asked.some((x) => /^(list|-h|--help)$/.test(x))) {
 const names = [
   ...new Set(
     asked.flatMap((x) => {
-      if (x === "all") return NAMES.filter((n) => !CHECKS[n]!.aside);
+      if (x === "all") return common;
       if (x === "light") return light();
-      return SPLIT.test(x) ? NAMES.filter((n) => n.startsWith(`${x}-`)) : [x];
+      const found = expand(x);
+      return found.length ? found : [x]; // незнакомое назовём ниже
     }),
   ),
 ];
-const strange = names.filter((n) => !CHECKS[n]);
+const strange = names.filter((n) => !NAMES.includes(n));
 if (strange.length) {
-  console.error(`Нет такой проверки: ${strange.join(", ")}. Есть all, light, admin, opener, swap, ${NAMES.join(", ")}`);
+  console.error(
+    `Нет такой проверки: ${strange.join(", ")}. Есть ${["all", "light", ...Object.keys(GROUPS), ...NAMES].join(", ")}`,
+  );
   process.exit(2);
 }
 
@@ -225,9 +126,12 @@ const sweep = (dir: string) => {
   quell(dir);
   rmSync(dir, { recursive: true, force: true });
 };
-// Прошлый запуск могли убить так, что убрать он не успел
-for (const f of readdirSync(tmpdir()))
-  if (f.startsWith("neirogonek-test-") && hold(`${tmpdir()}/${f}`)) sweep(`${tmpdir()}/${f}`);
+/** Прошлый или соседний запуск могли убить так, что убрать он не успел: места его свободны, а Chrome ещё живы */
+function tidy() {
+  for (const f of readdirSync(tmpdir()))
+    if (f.startsWith("neirogonek-test-") && hold(`${tmpdir()}/${f}`)) sweep(`${tmpdir()}/${f}`);
+}
+tidy();
 // Сначала замок, потом папка: иначе её уберёт тот, кто запустился одновременно с нами
 const scratch = `${tmpdir()}/neirogonek-test-${crypto.randomUUID().slice(0, 8)}`;
 hold(scratch);
@@ -249,24 +153,53 @@ const born = Date.now();
 const seconds = (since: number) => `${Math.round((Date.now() - since) / 1000)} с`;
 let done = 0;
 
-/** Ждёт замок и говорит, кого ждёт */
-async function wait(name: string) {
-  const about = () =>
-    `${copy.replace(process.env.HOME ?? "", "~")}, ${Math.round((Date.now() - born) / 60_000)} мин${names.length ? `, готово ${done} из ${names.length}` : ""}`;
+/** Что мы отвечаем тем, кто ждёт нас */
+const about = () =>
+  `${copy.replace(process.env.HOME ?? "", "~")}, ${Math.round((Date.now() - born) / 60_000)} мин${names.length ? `, готово ${done} из ${names.length}` : ""}`;
+
+/** Повторяет get, пока он не даст своё, и говорит, кого ждёт. name: чей замок об этом спросить */
+async function wait<T>(name: string, get: () => T | null | Promise<T | null>): Promise<T> {
   const since = Date.now();
-  for (let said = 0; !hold(name, about); await Bun.sleep(1000)) {
+  for (let said = 0; ; await Bun.sleep(1000)) {
+    const got = await get();
+    if (got !== null) return got;
     if (Date.now() - said < 60_000) continue;
     said = Date.now();
-    console.log(
-      `Жду${said - since > 5000 ? ` уже ${seconds(since)}` : ""}: проверки идут в ${(await holder(name)) || "другой копии"}`,
-    );
+    const who = (await ask(name))?.about || "другой копии";
+    console.log(`Жду${said - since > 5000 ? ` уже ${seconds(since)}` : ""}: проверки идут в ${who}`);
   }
 }
+const lock = (name: string) => wait(name, () => take(name, about));
+/** Любой из одинаковых замков, если есть свободный */
+function any(name: string, count: number): Lock | null {
+  for (let i = 0; i < count; i++) {
+    const got = take(`${name} ${i}`, about);
+    if (got) return got;
+  }
+  return null;
+}
 
-type Result = { name: string; ok: boolean; sum: string; why: string[]; log: string; again?: boolean; took?: number };
+type Result = {
+  name: string;
+  ok: boolean;
+  sum: string;
+  why: string[];
+  /** Все строки FAIL, а нет их, так why. По ним узнаём, та же ли это неудача */
+  fails?: string[];
+  log: string;
+  again?: string;
+  took?: number;
+  late?: boolean;
+};
 
 /** Рядом с журналом лежит он же с секундами от запуска в начале каждой строки: видно, на чём проверка стоит */
 const clock = (log: string) => log.replace(/\.log$/, ".clock.log");
+/** Все журналы проверки. n: номер неудачной попытки, её журналы лежат отдельно */
+const papers = (name: string, n?: number) =>
+  [".log", ".server.log"].flatMap((x) => {
+    const log = `${logs}/${name}${n ? `.${n}` : ""}${x}`;
+    return [log, clock(log)];
+  });
 
 /** Выполняет команду, вывод пишет в журнал. Код null: не уложилась */
 async function run(cmd: string[], log: string, env: object, limit = LIMIT) {
@@ -341,13 +274,13 @@ async function quick(name: string, cmd: string[], count?: RegExp): Promise<Resul
  *  время и громкость на странице идут как обычно. Одного PulseAudio мало: тогда он идёт через ALSA туда же */
 const SILENT = { PULSE_SERVER: "unix:/nowhere", ALSA_CONFIG_PATH: "/dev/null" };
 let data = process.env.HOME_DATA ?? "";
-async function browser(name: string): Promise<Result> {
+async function browser(name: string, most: number): Promise<Result> {
   const check = CHECKS[name]!;
   const since = Date.now();
   const log = `${logs}/${name}.log`;
   const shots = `${logs}/${name}`;
   rmSync(shots, { recursive: true, force: true });
-  for (const f of [log, clock(log), clock(log.replace(".log", ".server.log"))]) rmSync(f, { force: true });
+  for (const f of papers(name)) rmSync(f, { force: true });
   mkdirSync(shots, { recursive: true });
   const dir = `${scratch}/${name}`;
   mkdirSync(dir);
@@ -366,18 +299,23 @@ async function browser(name: string): Promise<Result> {
   };
   const args = (check.args ?? ((s) => [s]))(shots);
   if (/from "\.\/site\.ts"/.test(text(check.file))) args.unshift(await site(port, dir, env, log));
-  const code = await run(["bun", `test/${check.file}`, ...args], log, env);
+  // Долгий модульный тест идёт здесь же: у bun test свои слова для удачи и неудачи
+  const spec = check.file.endsWith(".spec.ts");
+  const cmd = spec ? ["bun", "test", `./test/${check.file}`] : ["bun", `test/${check.file}`, ...args];
+  const code = await run(cmd, log, env, most);
   sweep(dir);
   const lines = read(log);
-  const good = lines.filter((x) => /^\s*ok\b/.test(x)).length;
-  const bad = lines.filter((x) => /^\s*FAIL\b/.test(x)).length;
+  const good = lines.filter((x) => /^\s*(ok\b|\(pass\))/.test(x)).length;
+  const fails = lines.filter((x) => /^\s*(FAIL\b|\(fail\))/.test(x));
+  const bad = fails.length;
   const ok = code === 0 && (good > 0 || !!check.aside) && !bad;
   const why = ok ? [] : reasons(log);
-  if (code === null) why.unshift(`не закончилась за ${LIMIT / 60_000} мин`);
+  if (code === null) why.unshift(`не закончилась за ${Math.round(most / 1000)} с`);
   else if (code === 0 && !good && !bad) why.unshift("ничего не проверила");
   if (check.aside) console.log(readFileSync(log, "utf8").trimEnd());
   const sum = `проверок ${bad ? `${good} из ${good + bad}` : good}, ${seconds(since)}`;
-  return { name, ok, sum, why, log, took: Date.now() - since };
+  const took = Date.now() - since;
+  return { name, ok, sum, why, fails: bad ? fails : why, log, took, late: code === null };
 }
 
 /** Сервер с пустой временной папкой и клипами проекта */
@@ -402,8 +340,165 @@ function say(r: Result) {
   return r;
 }
 
+// ——— Прошлые длительности ———
+
+function times(file: string): Times {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as Times;
+  } catch {
+    return {}; // ещё не писали
+  }
+}
+/** Одни на все рабочие копии: в новой очередь сразу верная */
+let shared = "";
+function remember(name: string, took: number) {
+  const past = times(shared);
+  past[name] = blend(past[name], took / 1000);
+  const next = `${shared}.${process.pid}`;
+  try {
+    writeFileSync(next, JSON.stringify(past, null, 1));
+    renameSync(next, shared);
+  } catch {} // очередь обойдётся и без них
+}
+
+// ——— Очередь проверок в браузере ———
+
+/** last: больше не повторяем, как бы ни кончилось. long: своего предела ей уже не хватило, даём общий */
+type Task = Job & { tries: number; last?: boolean; long?: boolean };
+let quiet = false;
+
+/** Все проверки: браузеров не больше SEATS на весь компьютер */
+async function all(names: string[], rest: Promise<unknown>) {
+  const past = times(shared);
+  const total: Result[] = [];
+  /** Прошлая неудача */
+  const fallen = new Map<string, Result>();
+  const lonely: Task[] = [];
+  const line = new Line<Task>();
+
+  const task = (name: string): Task => {
+    const { seats = 1, aside } = CHECKS[name]!;
+    const calm = CALM.test(name);
+    return { name, seats: Math.min(seats, SEATS), seconds: guess(name, past), calm, tries: 1, last: !!aside };
+  };
+  const finish = (r: Result) => {
+    done++;
+    total.push(say(r));
+  };
+  /** Что дальше: прошла, повторить сразу, повторить в одиночку или это настоящая ошибка */
+  function settle(job: Task, r: Result) {
+    const { name, tries } = job;
+    const before = fallen.get(name);
+    if (r.ok) {
+      // Не уложилась в свой предел, а с общим прошла: она стала дольше, это и запоминаем
+      if (!CHECKS[name]!.aside && (!before || (tries === 2 && before.late))) remember(name, r.took!);
+      if (!before) return finish(r);
+      const again = tries === 2 ? "со второго раза" : "с третьего раза";
+      return finish({ ...r, again, sum: `${r.sum}, прошла ${again}`, why: before.why, log: before.log });
+    }
+    if (job.last || (before && ((before.late && r.late) || same(before.fails!, r.fails!)))) return finish(r);
+    const [log = ""] = papers(name, tries);
+    papers(name).forEach((f, i) => existsSync(f) && renameSync(f, papers(name, tries)[i]!));
+    fallen.set(name, { ...r, log });
+    const next = { ...job, tries: tries + 1, since: undefined, long: job.long || r.late };
+    console.log(`   ? ${name.padEnd(16)} ${r.sum}, ${before ? "упала иначе, в конце повторю в одиночку" : "повторю"}`);
+    if (before) lonely.push({ ...next, seats: SEATS, last: true });
+    else line.add({ ...next, first: true, seats: Math.min(job.seats + 1, SEATS) }); // место в запас: рядом свободнее
+  }
+
+  /** Замерам нужен пустой компьютер: места уже наши, ждём остальных */
+  async function silence() {
+    const mine: Lock[] = [];
+    for (const [name, count] of [
+      ["сбоку", SIDE],
+      ["быстрая", QUICK],
+    ] as const)
+      for (let i = 0; i < count; i++) mine.push(await lock(`${name} ${i}`));
+    return mine;
+  }
+  async function start(job: Task, held: Lock[]) {
+    const { name, tries } = job;
+    const { seats, aside } = CHECKS[name]!;
+    tidy();
+    if (tries === 1) for (const f of [...papers(name, 1), ...papers(name, 2)]) rmSync(f, { force: true });
+    if (seats === ALL) held.push(...(await silence()));
+    const r = await browser(name, aside || job.long ? LIMIT : limit(past[name]));
+    settle(job, r);
+    // Папка уже убрана, Chrome погашен: место и правда свободно
+    await Promise.all(held.map((x) => x.free()));
+  }
+
+  const desk = new Desk(SEATS, about);
+  // Большой прогон спрашивает места реже: освободилось одно, и маленький успевает взять его первым
+  const beat = names.length > SMALL ? 300 : 100;
+  /** Запускает всё из очереди и ждёт конца. Повтор возвращается в неё же */
+  async function drain(line: Line<Task>) {
+    let busy = 0;
+    const go = (job: Task, held: Lock[]) => {
+      busy++;
+      start(job, held).then(
+        () => busy--,
+        (e: Error) => stop(`${job.name}: ${e.stack ?? e.message}`, 1),
+      );
+    };
+    const since = Date.now();
+    let idle = since;
+    let said = 0;
+    for (; line.size || busy; await Bun.sleep(beat)) {
+      while (line.sides) {
+        const side = any("сбоку", SIDE);
+        if (!side) break;
+        go(line.side()!, [side]);
+      }
+      if (line.size) {
+        let job: Task | undefined;
+        const held = await desk.take((room) => {
+          const next = line.next(room, Date.now(), quiet);
+          job = next.go;
+          return next.save ? null : (job?.seats ?? 0);
+        });
+        if (job) go(job, held);
+      }
+      if (busy || !line.size) idle = Date.now();
+      if (Date.now() - idle < 2000 || Date.now() - said < 60_000) continue;
+      const who = [...new Set((await Promise.all(desk.names.map(ask))).map((x) => x?.about))];
+      const others = who.filter((x) => x && x.split(",")[0] !== about().split(",")[0]);
+      if (!others.length) continue;
+      said = Date.now();
+      console.log(
+        `Жду места для браузера${said - since > 5000 ? ` уже ${seconds(since)}` : ""}: проверки идут в ${others.join("; ")}`,
+      );
+    }
+  }
+
+  for (const n of names) if (!CHECKS[n]!.aside) line.add(task(n));
+  await drain(line);
+  for (const x of lonely) await drain(new Line([x]));
+  // Замеры, Docker и настоящая модель: по одной, без повтора и когда своя быстрая кончилась
+  const alone = names.filter((n) => CHECKS[n]!.aside);
+  if (alone.length) await rest;
+  for (const n of alone) await drain(new Line([task(n)]));
+  return total;
+}
+
+/** Готовит клипы и снимок сборки, пропускает вперёд большой прогон и запускает очередь */
+async function browsers(rest: Promise<unknown>) {
+  const [common = ""] = git("rev-parse", "--path-format=absolute", "--git-common-dir");
+  shared = `${common}/neirogonek-test-times.json`;
+  data ||= `${dirname(common)}/data`;
+  if (!existsSync(`${data}/clips`)) stop(`Нет клипов в ${data}. Где они, скажите через HOME_DATA`, 1);
+  // Свой снимок сборки: пока идут проверки, в папке можно собирать дальше
+  cpSync(`${app}/dist`, `${scratch}/dist`, { recursive: true });
+  // Прежний код в соседних копиях мест не знает и на любом прогоне держит этот замок: его ждут и маленькие
+  if (names.length > SMALL) await lock("браузеры");
+  else await wait("браузеры", async () => ((await ask("браузеры"))?.old ? null : true));
+  return all(names, rest);
+}
+
+// ——— Сам прогон ———
+
 mkdirSync(logs, { recursive: true });
-await wait(`копия ${copy}`);
+await lock(`копия ${copy}`);
 
 // Общая папка на две копии опасна: установка в одной меняет зависимости другой
 const modules = `${app}/node_modules`;
@@ -418,87 +513,39 @@ if (await run(["bun", "install", "--frozen-lockfile"], setup, {})) {
 if (fresh) console.log("Зависимости поставлены");
 
 const vp = `${modules}/.bin/vp`;
-const specs = readdirSync(import.meta.dir).filter((f) => f.endsWith(".spec.ts"));
-const results = await Promise.all([
+// Долгие модульные тесты записаны в таблице проверок и идут вместе с браузерами
+const slow = new Set(Object.values(CHECKS).map((x) => x.file));
+const specs = readdirSync(import.meta.dir).filter((f) => f.endsWith(".spec.ts") && !slow.has(f));
+const slot = await wait("быстрая 0", () => any("быстрая", QUICK));
+const build = quick("сборка", ["bun", "run", "build"]);
+const rest = Promise.all([
   quick("формат", [vp, "fmt", "--check"]),
   quick("check", [vp, "check", "--no-fmt", "--quiet"]),
   quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
   quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
-  quick("сборка", ["bun", "run", "build"]),
-]);
+  build,
+]).then(async (done) => {
+  await slot.free();
+  quiet = true;
+  return done;
+});
 
-if (names.length && !results.at(-1)!.ok) console.log("Сборки нет, проверки в браузере не запускаю");
-else if (names.length) {
-  if (!data) {
-    const git = Bun.spawnSync(["git", "-C", copy, "rev-parse", "--path-format=absolute", "--git-common-dir"]);
-    data = `${dirname(git.stdout.toString().trim())}/data`;
-  }
-  if (!existsSync(`${data}/clips`)) stop(`Нет клипов в ${data}. Где они, скажите через HOME_DATA`, 1);
-  // Свой снимок сборки: пока идут проверки, в папке можно собирать дальше
-  cpSync(`${app}/dist`, `${scratch}/dist`, { recursive: true });
-  await wait("браузеры");
-  results.push(...(await all(names)));
-}
+// Браузерам нужна только сборка, остальная быстрая идёт рядом с ними
+const built = (await build).ok;
+if (names.length && !built) console.log("Сборки нет, проверки в браузере не запускаю");
+const seen = names.length && built ? await browsers(rest) : [];
+const results = [...(await rest), ...seen];
 
-/** Все проверки: не больше BROWSERS браузеров разом, упавшие потом ещё раз по одной */
-async function all(names: string[]) {
-  const size = (n: string) => MANY[n] ?? 1;
-  const alone = names.filter((n) => CHECKS[n]!.aside);
-  const queue = names
-    .filter((n) => !CHECKS[n]!.aside)
-    .sort((a, b) => LONG.indexOf(b) - LONG.indexOf(a) || size(b) - size(a));
-  const total: Result[] = [];
-  const fallen: Result[] = [];
-  let room = BROWSERS;
-  await new Promise<void>((over, no) => {
-    const next = () => {
-      if (!queue.length && room === BROWSERS) return over();
-      for (let i = 0; i < queue.length; i++) {
-        const name = queue[i]!;
-        if (size(name) > room) continue;
-        queue.splice(i--, 1);
-        room -= size(name);
-        browser(name).then((r) => {
-          room += size(name);
-          if (r.ok) {
-            done++;
-            total.push(say(r));
-          } else {
-            console.log(`   ? ${name.padEnd(16)} ${r.sum}, повторю в одиночку`);
-            fallen.push(r);
-          }
-          next();
-        }, no);
-      }
-    };
-    next();
-  });
-  for (const first of fallen) {
-    const log = first.log.replace(".log", ".1.log");
-    renameSync(first.log, log);
-    if (existsSync(clock(first.log))) renameSync(clock(first.log), clock(log));
-    const r = await browser(first.name);
-    done++;
-    total.push(say(r.ok ? { ...r, again: true, sum: `${r.sum}, прошла со второго раза`, why: first.why, log } : r));
-  }
-  // Замеры и настоящая модель: по одной и без повтора
-  for (const name of alone) {
-    total.push(say(await browser(name)));
-    done++;
-  }
-  return total;
-}
-
-// Сколько шла каждая: по этому видно, что ускорять
-writeFileSync(
-  `${logs}/times.json`,
-  JSON.stringify(Object.fromEntries(results.map((r) => [r.name, Math.round((r.took ?? 0) / 100) / 10])), null, 1),
-);
+// Сколько шла каждая: по этому видно, что ускорять. Записи прошлых прогонов остаются
+const took = Object.fromEntries(results.map((r) => [r.name, Math.round((r.took ?? 0) / 100) / 10]));
+const known = Object.entries(times(`${logs}/times.json`)).filter(([n]) => CHECKS[n] || took[n] !== undefined);
+writeFileSync(`${logs}/times.json`, JSON.stringify({ ...Object.fromEntries(known), ...took }, null, 1));
 for (const r of results.filter((r) => !r.ok || r.again))
-  console.log(
-    `\n${r.ok ? "Прошла со второго раза" : "Не прошла"}: ${r.name}\n  ${r.why.join("\n  ")}\n  Журнал: ${r.log}`,
-  );
-if (needsFull) console.log(`\n${needsFull}`);
+  console.log(`\n${r.ok ? `Прошла ${r.again}` : "Не прошла"}: ${r.name}\n  ${r.why.join("\n  ")}\n  Журнал: ${r.log}`);
+const longest = seen.toSorted((a, b) => b.took! - a.took!).slice(0, 3);
+if (longest.length)
+  console.log(`\nДольше всех: ${longest.map((r) => `${r.name} ${Math.round(r.took! / 1000)} с`).join(", ")}`);
+if (advice) console.log(`\n${advice}`);
 const bad = results.filter((r) => !r.ok).length;
 const again = results.filter((r) => r.again).length;
 console.log(
