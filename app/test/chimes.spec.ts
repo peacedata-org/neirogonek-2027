@@ -8,7 +8,7 @@ afterAll(() => rmSync(dir, { recursive: true }));
 const run = async (cmd: string[]) => expect(await Bun.spawn(cmd, { stdout: "ignore" }).exited).toBe(0);
 
 test("полночь ставится на перезвон, а без него отсчитывается от первого удара", async () => {
-  await run(["bun", `${import.meta.dir}/../../tools/midnight/stub.ts`, `${dir}/all.mp4`, "--short"]);
+  await run(["bun", `${import.meta.dir}/../../tools/midnight/stub.ts`, `${dir}/all.mp4`, "--short", "--sound"]);
   const all = (await findChimes(`${dir}/all.mp4`))!;
   expect(all.peal).toBeCloseTo(20, 1);
   expect(all.first).toBeCloseTo(40.92, 1);
