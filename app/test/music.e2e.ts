@@ -99,7 +99,8 @@ async function order(p: Page, s: Listed) {
 
 /** Скрытую песню сами не показываем, а по поиску она находится и заказывается */
 async function quiet() {
-  const song = songs.find((s) => s.title === "Прогулка" && s.hidden);
+  const song = songs.find((s) => s.hidden);
+  check("в прогоне есть скрытая песня", !!song);
   if (!song) return;
   const { open } = await evening();
   const p = await open();
