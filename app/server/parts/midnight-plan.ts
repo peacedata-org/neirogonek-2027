@@ -111,11 +111,14 @@ export function sceneAt(p: Plan | null, now: number): Scene {
   return p.film === null ? "clock" : "film";
 }
 
+/** Когда эфир уступает место полуночи */
+const startOf = (e: Eve) => (e.choice === "tv" ? e.at - HUSH : plan(e)!.from);
+/** О полуночи вот-вот предупредят, уже предупредили, или она идёт: другим плашкам на экране не место */
+export const eveNear = (e: Eve, now: number) => !e.off && now > startOf(e) - 11 * MINUTE && now < (plan(e)?.to ?? e.at);
 /** Предупреждаем заранее, чтобы ничего не оборвать на полуслове */
 export function warning(e: Eve, now: number, busy: boolean): string {
   if (e.off || now >= e.at) return "";
-  const start = e.choice === "tv" ? e.at - HUSH : plan(e)!.from;
-  const left = (start - now) / MINUTE;
+  const left = (startOf(e) - now) / MINUTE;
   const near = [10, 3].find((x) => left <= x && left > x - 0.25);
   if (!near) return "";
   const when = near === 10 ? "Через 10 минут" : "Через 3 минуты";

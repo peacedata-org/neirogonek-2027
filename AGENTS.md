@@ -22,6 +22,8 @@
 
 Bun, Vite+, TypeScript, папка `app/`. Команды: `bun run build`, `bun run start`, `bun run test`. Python остался только в `tools/` для отбора песен и караоке.
 
+Добавляем или меняем песни по скиллу `neirogonek-clips`: `.agents/skills/neirogonek-clips/SKILL.md`. Правила для песен дописываем туда же. `.claude/skills` ссылается на ту же папку.
+
 ## Передачи
 
 - Передача (новости, миссии, премия) это список кадров `Slide`. Экран, голос, листание и пульт общие, содержание лежит в `app/server/parts/ИМЯ.ts`, её часть пульта в `app/web/parts/ИМЯ.ts`. Договор описан в `app/server/parts/part.ts`.

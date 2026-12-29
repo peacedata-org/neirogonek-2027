@@ -291,6 +291,9 @@ async function share() {
   const note = button.locator("small");
   const about = (await note.textContent())!;
   const address = phone.locator("#share-url");
+  // Не boundingBox: нажатая кнопка чуть сжимается
+  const height = () => button.evaluate((e: HTMLElement) => e.offsetHeight);
+  const tall = await height();
 
   type Stub = Window & { got: ShareData[] };
   /** ok: окно отработало; none: метода нет; иначе имя ошибки, с которой он отказывает */
@@ -345,6 +348,8 @@ async function share() {
     await fill();
     await tap();
     await says("Ссылка скопирована");
+    const now = await height();
+    check(`${name}: кнопка не выросла, ${tall} → ${now}`, now === tall);
     check(`${name}: ссылка в буфере`, (await clipboard()) === url);
     check(`${name}: адрес не показан`, await address.isHidden());
     await says(about);
