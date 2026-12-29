@@ -998,7 +998,7 @@ body:not(.on) .remote {
   background: var(--wine);
   overflow-x: clip; /* подарок открывается с пружинкой: край экрана от неё не раздвигается */
 }
-/* Косой край, как у плашек: синий режет жёлтый блок над собой */
+/* Косой край, как у плашек: синий режет чёрный блок над собой */
 .program::before {
   content: "";
   position: absolute;
@@ -1573,11 +1573,11 @@ article.open h3 button {
   padding-top: clamp(44px, 5vw, 84px);
   padding-bottom: clamp(52px, 6vw, 100px);
   position: relative; /* иначе зал из шапки ложится сверху */
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
   font-family: "Golos", sans-serif;
 }
-/* Жёлтый с чёрной кромкой косо отрезает зал первого экрана */
+/* Чёрный с жёлтой кромкой косо отрезает зал первого экрана */
 .quiz::before,
 .quiz::after {
   content: "";
@@ -1586,13 +1586,13 @@ article.open h3 button {
   right: 0;
   bottom: calc(100% - 1px);
   height: 4.4vw;
-  background: var(--ink);
-  clip-path: polygon(0 60%, 100% 0, 100% 40%, 0 90%); /* низ спрятан под жёлтым, иначе на стыке видна нитка */
+  background: var(--lime);
+  clip-path: polygon(0 60%, 100% 0, 100% 40%, 0 90%); /* низ спрятан под чёрным, иначе на стыке видна нитка */
   pointer-events: none;
 }
 .quiz::after {
   height: 3.4vw;
-  background: var(--lime);
+  background: var(--ink);
   clip-path: polygon(0 80%, 100% 0, 100% 100%, 0 100%);
 }
 .quiz h2 {
@@ -1607,14 +1607,13 @@ article.open h3 button {
   display: block;
   width: fit-content;
   padding: 0.04em 0.32em 0.17em;
-  background: var(--ink);
-  color: #fff;
+  background: var(--lime);
+  color: var(--ink);
   box-shadow: 0.1em 0.1em 0 var(--pink);
 }
 .quiz h2 span + span {
   margin: -0.03em 0 0 0.55em;
   background: #fff;
-  color: var(--ink);
 }
 .quiz header p {
   max-width: 50ch;
@@ -1636,8 +1635,9 @@ article.open h3 button {
   flex-direction: column;
   min-width: 0;
   padding-bottom: 18px;
-  border: 3px solid var(--ink);
+  border: 3px solid #fff; /* иначе чёрные картинки сливаются с фоном */
   background: #fff;
+  color: var(--ink);
   box-shadow: 8px 8px 0 var(--pink);
 }
 /* В новых браузерах вопросы и темы соседей стоят на одной высоте. В старых остаётся flex. */
@@ -1651,7 +1651,6 @@ article.open h3 button {
 }
 .quizzes img {
   width: 100%;
-  border-bottom: 3px solid var(--ink);
 }
 .quizzes h3 {
   position: relative;
@@ -1664,16 +1663,14 @@ article.open h3 button {
 .quizzes h3 b {
   font-weight: 400;
   padding: 0.12em 0.45em 0.26em;
-  background: var(--ink);
-  color: #fff;
+  background: var(--pink);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   line-height: 1.5;
 }
-/* На чёрных картинках плашка маджентовая, на остальных чёрная: цвет на такой же не ложится */
-.quizzes article:nth-child(4n + 1) h3 b {
-  background: var(--pink);
-  color: var(--ink);
+/* На маджентовых картинках плашка жёлтая: цвет на такой же не ложится */
+.quizzes article:nth-child(4n + 2) h3 b {
+  background: var(--lime);
 }
 .quizzes em {
   position: absolute;
@@ -1681,7 +1678,7 @@ article.open h3 button {
   right: -12px;
   padding: 3px 10px 6px;
   border: 3px solid var(--ink);
-  background: #fff;
+  background: var(--lime);
   color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   font:
@@ -1719,13 +1716,11 @@ article.open h3 button {
   width: 0;
   min-width: 0;
   max-height: 340px;
-  border: 0;
   object-fit: cover;
 }
 .quizzes article:last-child > div {
   flex: 1.6 1 290px;
   padding: 26px 0 20px;
-  border-left: 3px solid var(--ink);
 }
 .quizzes article:last-child h3 {
   margin-top: 0;
@@ -1742,8 +1737,8 @@ article.open h3 button {
 }
 .dare p {
   padding: 0.18em 0.5em 0.36em;
-  background: var(--ink);
-  color: #fff;
+  background: var(--lime);
+  color: var(--ink);
   box-shadow: 6px 6px 0 var(--pink);
   font:
     400 clamp(20px, 2vw, 34px) / 1.14 "Dela",
