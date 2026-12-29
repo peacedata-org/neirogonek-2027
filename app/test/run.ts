@@ -40,9 +40,12 @@ const LIMIT = 6 * 60_000;
 /** Проверка в браузере. args: что передать, для остальных это папка для снимков. aside: почему не входит в all */
 type Check = { file: string; about?: string; args?: (shots: string) => string[]; env?: object; aside?: string };
 
-const app = resolve(import.meta.dir, "..");
-const copy = dirname(app);
-const logs = `${copy}/cache/test`;
+const asked = process.argv.slice(2);
+const play = asked[0] === "play";
+if (play) asked.shift();
+const copy = resolve(import.meta.dir, "../..");
+const logs = `${copy}/cache/${play ? "play" : "test"}`;
+const lane = "браузеры: play";
 
 const text = (file: string) => readFileSync(`${import.meta.dir}/${file}`, "utf8");
 const CHECKS: Record<string, Check> = Object.fromEntries(
@@ -93,6 +96,9 @@ Object.assign(CHECKS, {
   "mirror-caddy": { file: "mirror-caddy.ts", args: () => [], aside: "нужен Docker" },
 } satisfies Record<string, Check>);
 const NAMES = Object.keys(CHECKS).sort();
+const single = play
+  ? NAMES.filter((n) => !CHECKS[n]!.aside && !MANY[n] && text(CHECKS[n]!.file).includes("playwright-core"))
+  : [];
 
 function list() {
   const about = (name: string) => {
@@ -103,7 +109,9 @@ function list() {
   };
   const rows = (names: string[]) =>
     names.map((n) => `  ${n.padEnd(12)} ${CHECKS[n]!.aside ? `${CHECKS[n]!.aside}. ` : ""}${about(n)}`).join("\n");
+  if (play) return `bun run test:play ИМЯ — свежая сборка и ровно один сценарий Playwright:\n${rows(single)}`;
   return `bun run test                 быстрая: формат, check, модульные тесты, сборка
+bun run test:play frame      только сборка и один сценарий Playwright, без повторов
 bun run test stall opener    быстрая и эти проверки в браузере
 bun run test:light           быстрая и проверки того, что изменилось в ветке: выбирает сама
 bun run test:full            быстрая и все проверки в браузере, то же, что bun run test all
@@ -182,10 +190,13 @@ function light() {
 }
 let needsFull = "";
 
-const asked = process.argv.slice(2);
 if (asked.some((x) => /^(list|-h|--help)$/.test(x))) {
   console.log(list());
   process.exit(0);
+}
+if (play && (asked.length !== 1 || !single.includes(asked[0]!))) {
+  console.error(`Укажите один сценарий: bun run test:play ИМЯ. Доступны: ${single.join(", ")}`);
+  process.exit(2);
 }
 const names = [
   ...new Set(
@@ -230,6 +241,7 @@ for (const f of readdirSync(tmpdir()))
   if (f.startsWith("neirogonek-test-") && hold(`${tmpdir()}/${f}`)) sweep(`${tmpdir()}/${f}`);
 // Сначала замок, потом папка: иначе её уберёт тот, кто запустился одновременно с нами
 const scratch = `${tmpdir()}/neirogonek-test-${crypto.randomUUID().slice(0, 8)}`;
+const app = `${play ? scratch : copy}/app`;
 hold(scratch);
 mkdirSync(scratch);
 process.on("exit", () => sweep(scratch));
@@ -344,7 +356,8 @@ async function browser(name: string): Promise<Result> {
     ...check.env,
   };
   const args = (check.args ?? ((s) => [s]))(shots);
-  if (/from "\.\/site\.ts"/.test(text(check.file))) args.unshift(await site(port, dir, env, log));
+  if (/from "\.\/site\.ts"/.test(readFileSync(`${app}/test/${check.file}`, "utf8")))
+    args.unshift(await site(port, dir, env, log));
   const code = await run(["bun", `test/${check.file}`, ...args], log, env);
   sweep(dir);
   const lines = read(log);
@@ -381,7 +394,17 @@ function say(r: Result) {
 }
 
 mkdirSync(logs, { recursive: true });
-await wait(`копия ${copy}`);
+if (play) {
+  // Одно дополнительное место на весь компьютер. Даже в той же копии не меняем
+  // зависимости, сборку и снимки запущенной полной проверки.
+  await wait(lane);
+  console.log(`Playwright: ${asked[0]}. Только сборка и этот сценарий, без повтора.`);
+  cpSync(`${copy}/app`, app, {
+    recursive: true,
+    filter: (path) => !/\/(node_modules|dist|cache|data|\.env[^/]*)$/.test(path),
+  });
+  symlinkSync(`${copy}/tools`, `${scratch}/tools`);
+} else await wait(`копия ${copy}`);
 
 // Общая папка на две копии опасна: установка в одной меняет зависимости другой
 const modules = `${app}/node_modules`;
@@ -389,7 +412,7 @@ if (lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(
 const fresh = !existsSync(modules);
 const setup = `${logs}/установка.log`;
 rmSync(setup, { force: true });
-if (await run(["bun", "install", "--frozen-lockfile"], setup, {})) {
+if ((await run(["bun", "install", "--frozen-lockfile"], setup, {})) !== 0) {
   console.error(`Зависимости не поставились:\n${readFileSync(setup, "utf8")}`);
   process.exit(1);
 }
@@ -397,13 +420,16 @@ if (fresh) console.log("Зависимости поставлены");
 
 const vp = `${modules}/.bin/vp`;
 const specs = readdirSync(import.meta.dir).filter((f) => f.endsWith(".spec.ts"));
-const results = await Promise.all([
-  quick("формат", [vp, "fmt", "--check"]),
-  quick("check", [vp, "check", "--no-fmt", "--quiet"]),
-  quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
-  quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
-  quick("сборка", ["bun", "run", "build"]),
-]);
+const build = quick("сборка", ["bun", "run", "build"]);
+const results = play
+  ? [await build]
+  : await Promise.all([
+      quick("формат", [vp, "fmt", "--check"]),
+      quick("check", [vp, "check", "--no-fmt", "--quiet"]),
+      quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
+      quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
+      build,
+    ]);
 
 if (names.length && !results.at(-1)!.ok) console.log("Сборки нет, проверки в браузере не запускаю");
 else if (names.length) {
@@ -414,8 +440,13 @@ else if (names.length) {
   if (!existsSync(`${data}/clips`)) stop(`Нет клипов в ${data}. Где они, скажите через HOME_DATA`, 1);
   // Свой снимок сборки: пока идут проверки, в папке можно собирать дальше
   cpSync(`${app}/dist`, `${scratch}/dist`, { recursive: true });
-  await wait("браузеры");
-  results.push(...(await all(names)));
+  if (play) {
+    results.push(say(await browser(names[0]!)));
+    console.log(`Снимки и журнал: ${logs}`);
+  } else {
+    await wait("браузеры");
+    results.push(...(await all(names)));
+  }
 }
 
 /** Все проверки: не больше BROWSERS браузеров разом, упавшие потом ещё раз по одной */
@@ -451,6 +482,7 @@ async function all(names: string[]) {
     };
     next();
   });
+  if (fallen.length || alone.length) await wait(lane);
   for (const first of fallen) {
     const log = first.log.replace(".log", ".1.log");
     renameSync(first.log, log);
