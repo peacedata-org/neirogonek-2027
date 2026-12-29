@@ -1343,7 +1343,15 @@ body:not(.on) .remote {
   }
   @media (hover: hover) and (min-width: 761px) {
     .list h3 button:hover img {
-      transform: translateY(-9px) rotate(-6deg);
+      transform: translateY(-9px) rotate(-6deg) scale(1.12);
+    }
+    /* transform занят покачиванием */
+    .open .about img {
+      pointer-events: auto;
+      transition: scale 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+    }
+    .open .about img:hover {
+      scale: 1.1;
     }
   }
   .open .show [data-toon] {
@@ -1801,6 +1809,7 @@ body:not(.on) .remote {
   display: flex;
   flex-direction: column;
   align-self: stretch;
+  overflow: hidden; /* под курсором картинка подрастает и не вылезает из карточки */
 }
 .pic > img {
   width: 100%;
@@ -1812,6 +1821,17 @@ body:not(.on) .remote {
 .quizzes .own > .pic > img,
 .dare > .pic > img {
   flex: 1 0 auto;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pic > img {
+    transform-origin: 50% 0; /* головы и звёзды стоят у верхнего края: растём вниз */
+    transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  /* Фон и вырезанная фигурка растут вместе, иначе у фигурки двоится край */
+  .quizzes article:hover .pic > img,
+  .dare:hover .pic > img {
+    transform: scale(1.07);
+  }
 }
 /* Старые браузеры не знают aspect-ratio, там картинки просто обычной высоты */
 .quizzes .potter .pic > img {
