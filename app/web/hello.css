@@ -1705,9 +1705,10 @@ article.open h3 button {
   position: absolute;
   top: -14px;
   right: -12px;
-  padding: 5px 12px 9px;
-  background: #a81a2a;
-  color: var(--ink);
+  padding: 7px 13px 11px;
+  /* Рамка это красный фон, белое лежит поверх: у border на повороте рвётся край */
+  background: linear-gradient(#fff, #fff) 50% / calc(100% - 6px) calc(100% - 6px) no-repeat #a81a2a;
+  color: #a81a2a;
   box-shadow: 4px 4px 0 var(--ink);
   font:
     400 17px/1 "Dela",
