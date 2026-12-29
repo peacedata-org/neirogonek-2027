@@ -250,23 +250,15 @@ try {
     check("нейросеть упала: паузы нет, можно повторить", await other.locator("#sms button").isEnabled());
 
     /** Ждёт слово на обоих экранах. Часы у каждого свои, и останавливаются они, как только слово вышло */
-    const onBoth = async (word: string, ms: number, advance = true) =>
-      (
-        await Promise.all(
-          [tv, b.tv].map((x) =>
-            soon(
-              x,
-              async () => (await text(x)).includes(word),
-              ms,
-              () => advance,
-            ),
-          ),
-        )
-      ).every(Boolean);
+    const onBoth = async (word: string, ms: number) =>
+      (await Promise.all([tv, b.tv].map((x) => soon(x, async () => (await text(x)).includes(word), ms)))).every(
+        Boolean,
+      );
     check("на заставке чата нет", !(await shown(tv)));
     // Хозяин входит заранее: убирать сообщение надо, пока оно висит
-    // Первое облако ждём в реальном времени: иначе второе выходит ещё в студии, где нет караоке.
-    const [owner, first] = await Promise.all([enter(), onBoth("оливье", 45_000, false)]);
+    // Часы двигаем только на клипе: иначе второе облако выходит ещё в студии, где нет караоке
+    const clips = () => Promise.all([tv, b.tv].map((x) => x.locator("#tv[data-m=clip]").waitFor({ timeout: 45_000 })));
+    const [owner, first] = await Promise.all([enter(), clips().then(() => onBoth("оливье", 45_000))]);
     check("вышло на обоих экранах", first);
     check(
       "разметка из сообщения не сработала",

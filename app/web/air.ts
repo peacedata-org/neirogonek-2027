@@ -5,33 +5,32 @@ import { kindOf } from "../server/device.ts";
 import { count, goal } from "./consent.ts";
 import { touch } from "./tag.ts";
 
+// Пороги в секундах. Имена минутных целей уже в Метрике: watch30 означает полчаса.
 const MARKS = [
-  [5, "watch5"],
-  [30, "watch30"],
+  [30, "watch_s30"],
+  [60, "watch_s60"],
+  [180, "watch_s180"],
+  [300, "watch5"],
+  [1800, "watch30"],
 ] as const;
 let counted = false;
 let started = false;
-let watched = 0;
-let last = 0;
 let passed = 0;
 
-/** Зовут раз в секунду. on: эфир идёт, не на паузе. Скрытой странице часы дают раз в минуту, поэтому меряем, а не считаем */
-export function air(on: boolean) {
+/** watched: сколько миллисекунд шёл эфир без пауз с открытия страницы */
+export function air(on: boolean, watched: number) {
   if (!counted) {
     counted = true;
     count();
   }
-  const now = Date.now();
-  if (on && last) watched += Math.max(0, Math.min(now - last, 70_000));
-  last = on ? now : 0;
-  if (!on) return;
+  if (!on && !watched) return;
   if (!started) {
     started = true;
     // Устройства те же, что в /admin
     goal(`live_${kindOf(navigator.userAgent, location.pathname === "/m" ? "m" : "", touch)}`);
   }
-  const mark = MARKS[passed];
-  if (!mark || watched < mark[0] * 60_000) return;
-  passed++;
-  goal(mark[1]);
+  // Скрытую страницу браузер может разбудить сразу за двумя порогами.
+  while (passed < MARKS.length && watched >= MARKS[passed]![0] * 1000) {
+    goal(MARKS[passed++]![1]);
+  }
 }

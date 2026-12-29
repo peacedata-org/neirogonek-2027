@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "bun:test";
 import { AREAS, CORE, EXTRA, pick, QUIET, THROUGH } from "./areas.ts";
 import { CHECKS, NAMES } from "./checks.ts";
+import { SMALL } from "./queue.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const isFile = (file: string) => existsSync(`${app}/${file}`) && statSync(`${app}/${file}`).isFile();
@@ -163,7 +164,7 @@ describe("примеры из истории main", () => {
   test("ядро: общий код и добавки к нему", () => {
     const tv = choose("app/web/tv.ts", "app/test/lag.e2e.ts");
     expect(tv.tier).toBe("ядро");
-    expect(tv.names).toEqual(expect.arrayContaining(wide(...CORE, "fit", "lag", "opener-start", "swap-telly")));
+    expect(tv.names).toEqual(wide(...CORE, "fit", "lag", "opener-start", "swap-rest", "early", "midnight"));
     expect(tv.names.length).toBeLessThan(all.length);
     expect(tv.why.join("\n")).toContain("web/tv.ts");
     for (const file of ["web/home.ts", "web/players.ts", "web/tv.css", "server/game.ts", "server/files.ts"])
@@ -171,14 +172,22 @@ describe("примеры из истории main", () => {
     const rooms = choose("app/server/rooms.ts", "app/server/show.ts", "app/web/admin.css");
     expect(rooms.tier).toBe("ядро");
     expect(rooms.names).toEqual(
-      expect.arrayContaining(wide(...CORE, "two", "lag", "mirrors", "sms", "party", "moment", "admin")),
+      wide(...CORE, "two", "party-missions", "sms-stars", "midnight", "admin-flow", "admin-bare"),
     );
+  });
+
+  test("ядро не разрастается и с добавками одного файла идёт рядом с чужим полным прогоном", () => {
+    expect(CORE.length).toBeLessThanOrEqual(10);
+    expect(CORE.filter((name) => !all.includes(name))).toEqual([]);
+    const browsers = (file: string) => choose(`app/${file}`).names.filter((name) => (CHECKS[name]!.seats ?? 1) > 0);
+    for (const file of ["web/tv.ts", "web/remote.ts", "web/players.ts", "web/home.ts", "server/rooms.ts", "shared.ts"])
+      expect(browsers(file).length, file).toBeLessThanOrEqual(SMALL);
   });
 
   test("ядро: файла нет в таблице, и об этом сказано", () => {
     const fresh = choose("app/web/unheard.ts");
     expect(fresh.tier).toBe("ядро");
-    expect(fresh.names).toEqual(expect.arrayContaining(wide(...CORE)));
+    expect(fresh.names).toEqual(wide(...CORE));
     expect(fresh.why.at(-1)).toContain("web/unheard.ts");
   });
 

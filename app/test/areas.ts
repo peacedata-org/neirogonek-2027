@@ -1,11 +1,16 @@
 /** Какие проверки в браузере нужны после правки: `bun run test:light`. Здесь только таблицы и выбор, запускает run.ts.
  *  Новая часть живёт отдельно от эфира: её файлы дописываем в AREAS, иначе они считаются общими и тянут ядро.
+ *  Старое целиком проверяет полный прогон по расписанию, здесь только то, что нужно до пуша.
  *  Таблица не стареет молча: areas.test.ts сверяет её с файлами и импортами */
 
 /** нет: браузер не нужен. часть: все файлы известны таблице. ядро: задет общий код. полный: задето то, на чём стоит всё */
 export type Tier = "нет" | "часть" | "ядро" | "полный";
 export type Pick = { names: string[]; tier: Tier; why: string[] };
 type Row = [files: RegExp, checks: string[]];
+
+/** Страницу хозяина смотрят двое: по изменениям хватает входа и пустой страницы. Вид с числами и графики за сутки
+ *  (admin-look, admin-days) идут в полном прогоне по расписанию, графики ещё и при правке самих графиков */
+const ADMIN = ["admin-flow", "admin-bare"];
 
 /** Что проверять, когда изменились только эти файлы. Пути от app/. Подошло несколько строк: проверки складываются.
  *  Общее имя («swap») означает все части. Строки пишем плоско, без скобок в скобках: так тест видит каждое имя файла */
@@ -20,16 +25,16 @@ export const AREAS: Row[] = [
   [/^vitrina\.ts$|^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina(\.|\/)/, ["vitrina"]],
   [
     /^server\/(admin|period|span|card|gaps|guests|viewers|studio|forecast|online|watch|readers|geo|stalls|idle)\.ts$/,
-    ["admin"],
+    ADMIN,
   ],
-  [
-    /^web\/(admin|admin-music|ask|card|chart|graph|gaps|guests|viewers|studio|online|links|music-poster)\.ts$/,
-    ["admin"],
-  ],
-  [/^web\/(admin|admin-music)\.css$|^web\/admin\.html$|^test\/mmdb\.ts$/, ["admin"]],
+  [/^web\/(admin|admin-music|ask|card|chart|graph|gaps|guests|viewers|studio|online|links|music-poster)\.ts$/, ADMIN],
+  // Сами графики: карточки за сутки смотрит admin-days, общий график «Сколько людей» смотрит admin-look
+  [/^web\/(chart|graph|card|ask)\.ts$/, ["admin-days"]],
+  [/^web\/(graph|online)\.ts$/, ["admin-look"]],
+  [/^web\/(admin|admin-music)\.css$|^web\/admin\.html$|^test\/mmdb\.ts$/, ADMIN],
   [
     /^server\/(beat|pulse|store|journal|health|sentry|tags|device|machine)\.ts$|^(tags|day)\.ts$|^web\/beat\.ts$/,
-    ["admin", "drops", "stall"],
+    [...ADMIN, "drops", "stall"],
   ],
   [/^server\/(watch|stalls|idle|online|readers)\.ts$/, ["drops"]],
   [/^server\/(watch|weak)\.ts$/, ["stall"]],
@@ -50,7 +55,7 @@ export const AREAS: Row[] = [
     ["tour", "guide", "help", "back"],
   ],
   [/^web\/(legend|tour|tuning)\.ts$|^web\/tuning\.css$/, ["mobile"]],
-  [/^web\/tour\.ts$/, ["admin"]],
+  [/^web\/tour\.ts$/, ["admin-flow"]],
   [
     /^web\/(remote|aid)\.css$/,
     ["music", "hearts", "same", "slow", "party", "sms", "sms-stars", "tour", "mobile", "help"],
@@ -91,7 +96,7 @@ export const AREAS: Row[] = [
   [/^server\/(links|tint|rate|spawn|errors)\.ts$|^sites\.ts$/, ["links", "dup"]],
   [/^server\/(links|errors)\.ts$|^sites\.ts$/, ["music"]],
   [/^server\/(spawn|tune)\.ts$/, ["game", "lock", "mobile", "opener-start"]],
-  [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
+  [/^server\/mirrors\.ts$/, ["mirrors", "admin-flow"]],
 
   // Игры и передачи
   [/^server\/(rules|questions)\.ts$|^letters\.json$/, ["fit", "game", "frame", "art", "leak", "buttons"]],
@@ -124,7 +129,7 @@ export const AREAS: Row[] = [
 
   // Гости, выкладка
   [/^server\/(limits|gate)\.ts$/, ["guard", "evening", "full", "budget", "mirrors", "sms"]],
-  [/^server\/limits\.ts$/, ["admin", "drops"]],
+  [/^server\/limits\.ts$/, ["admin-flow", "drops"]],
   [/^mark\.ts$|^server\/(fresh|shelf)\.ts$|^web\/(fresh|ripe|swap|shell|heir|pins)\.ts$/, ["fresh", "swap", "deploy"]],
 
   // Помощники проверок
@@ -165,29 +170,38 @@ export const QUIET =
 export const THROUGH =
   /^(vite\.config\.ts|package\.json|bun\.lock|tsconfig\.json)$|^web\/(dom|storage|lazy)\.ts$|^test\/(port|hold)\.ts$/;
 
-/** Общий код эфира целиком: по одной-две проверки на каждую беду, от фокуса и звука до обрывов и выкладки на ходу */
+/** Дымовой набор для общего кода: по одной проверке на беду, которая сорвала бы эфир. Эфир с пультом, игра, зависание,
+ *  телефон с Firefox, звук, сопряжение, обрыв, выкладка на ходу, чужие тайны и защита. Около минуты на пяти местах.
+ *  Имена здесь точные, без общих: «e2e» или «swap» привели бы все части, за этим следит areas.test.ts.
+ *  Всё остальное по общему коду смотрит полный прогон по расписанию (решение Саши, 30 декабря 2026) */
 export const CORE = [
-  ...["e2e", "game", "stall", "mobile", "sound", "ahead", "slow", "same"],
-  ...["back", "lock", "swap-air", "pair", "blink", "evening", "leak", "guard"],
+  ...["e2e-air", "game", "stall", "mobile-phone", "sound"],
+  ...["pair", "blink", "swap-air", "leak", "guard"],
 ];
-/** Чего ядру мало для любого общего файла: зеркала, чат, гости и «Особый момент» ходят через те же комнаты */
-const WIDE = ["mirrors", "sms", "party", "moment"];
-/** Общие файлы и что добавить к ядру. Файл не нашёлся ни в одной таблице: он тоже общий, к ядру идёт WIDE */
+/** Общие файлы и что добавить к ядру: только то, что ломалось именно от них. Файла нет ни в одной таблице: идёт ядро */
 export const EXTRA: Row[] = [
-  [/^web\/tv\.ts$|^web\/index\.html$/, ["fit", "lag", "opener-start", "swap-telly"]],
-  [/^web\/tv\.css$/, ["fit", "frame", "art", "news", "opener-start", "privacy", "subs", "midnight", ...WIDE]],
+  // От tv.ts ломались пауза после выкладки, экран после обрыва связи и раннее ОК на пульте телевизора
+  [/^web\/tv\.ts$|^web\/index\.html$/, ["fit", "opener-start", "swap-rest", "lag-pair", "early"]],
+  // Полночь это главный миг первого эфира: до него проверяем её при каждой правке экрана и комнаты
+  [/^web\/tv\.ts$|^server\/(rooms|show)\.ts$/, ["midnight"]],
+  [/^web\/tv\.css$/, ["fit", "frame", "art", "privacy"]],
   // На них стоят и телевизор, и пульт, и лендинг: связь со сменой страницы, жалобы, плееры
-  [/^web\/(home|fail|guard)\.ts$/, ["fresh", "swap", "deploy", "early", "hello", ...WIDE]],
-  [/^web\/fail\.ts$/, ["admin"]], // страница хозяина жалуется через него же
-  [/^web\/players\.ts$/, ["fresh", "swap", "deploy", "opener", "lag", ...WIDE]],
-  [/^web\/remote\.ts$|^web\/p\.html$/, ["music", "hearts", "tour", ...WIDE]],
-  [/^server\/(rooms|show|soon)\.ts$/, ["lag", "two", ...WIDE]],
-  [/^web\/live\.ts$|^server\/(index|root)\.ts$/, ["lag", "fresh", ...WIDE]],
+  [/^web\/(home|fail|guard)\.ts$/, ["fresh", "deploy", "early"]],
+  [/^web\/fail\.ts$/, ["admin-flow"]], // страница хозяина жалуется через него же
+  // Отказ зеркала останавливал песню
+  [/^web\/players\.ts$/, ["fresh", "swap-rest", "mirrors-life"]],
+  // От remote.ts ломались кнопки на плохой связи и вопрос о прежнем вечере после «Начать новый вечер»
+  [/^web\/remote\.ts$|^web\/p\.html$/, ["music", "hearts", "tour", "slow", "evening"]],
+  // Чужая миссия и чужое избранное не должны утечь соседу по комнате
+  [/^server\/(rooms|show|soon)\.ts$|^shared\.ts$/, ["two", "party-missions", "sms-stars"]],
+  [/^web\/live\.ts$|^server\/(index|root)\.ts$/, ["fresh", "two"]],
   // Игра, каталог и сохранённая комната: без них не живёт ни одна комната
-  [/^server\/(game|library)\.ts$/, ["fit", "frame", "art", "buttons", ...WIDE]],
-  [/^server\/(songs|files)\.ts$/, ["dup", "links", "ready", "stock", "vitrina", ...WIDE]],
-  [/^shared\.ts$/, WIDE],
-  [/^tiles\.ts$/, ["art", "frame", "news", "help", "lag", ...WIDE]],
+  [/^server\/(game|library)\.ts$/, ["fit", "frame", "art", "buttons"]],
+  [/^server\/(songs|files)\.ts$/, ["dup", "links", "ready", "stock", "vitrina"]],
+  // Эти проверки подключают файл сами: его правка может сломать их, а не эфир
+  [/^server\/files\.ts$/, ["mirrors"]],
+  [/^server\/songs\.ts$/, ["same"]],
+  [/^tiles\.ts$/, ["art", "frame", "help", "lag"]],
 ];
 /** Вне app/ проверки смотрят только это. Пути от корня репозитория */
 export const OUTSIDE: Row[] = [[/^deploy\/(watch|duty)\.py$|^deploy\/timer\.sh$/, ["duty"]]];
@@ -243,7 +257,7 @@ export function pick(files: string[], all: string[], own: Record<string, string>
     common.push(file);
     const extra = matching(EXTRA, file);
     if (!extra.length) strange.push(file);
-    add(extra.length ? extra : WIDE);
+    add(extra);
   }
 
   const why: string[] = [];
@@ -257,9 +271,7 @@ export function pick(files: string[], all: string[], own: Record<string, string>
   } else if (common.length) {
     tier = "ядро";
     add(CORE);
-    why.push(
-      `Ядро: задет общий код ${said(common)}. Полный прогон не запускался: он нужен перед пушем сквозных правок`,
-    );
+    why.push(`Ядро: задет общий код ${said(common)}. Остальное смотрит полный прогон по расписанию`);
   } else if (picked.size) {
     tier = "часть";
     why.push(`Часть: хватает проверок того, что изменилось: ${said(known)}`);
