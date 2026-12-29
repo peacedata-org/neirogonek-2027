@@ -103,8 +103,12 @@ Object.assign(CHECKS, {
   dup: { file: "dup.e2e.ts", seats: 0 },
   guard: { file: "guard.e2e.ts", seats: 0 },
   leak: { file: "leak.e2e.ts", seats: 0 },
-  // Модульный тест, но с ffmpeg и долгий: в быстрой ему не место, идёт здесь через bun test
+  // Модульные тесты, но долгие: в быстрой им не место, идут здесь через bun test
   ready: { file: "ready.spec.ts", about: "Запись полуночи: ready.ts готовит её из ролика", seats: 0 },
+  // Настоящий сервер-помощник: отмена доходит до него через его же отсрочку в 5 секунд
+  "links-home": { file: "links-home.spec.ts", about: "Клип через домашний компьютер: название, отмена", seats: 0 },
+  // Два десятка python3 и настоящие сроки ответа: быстрее 5 секунд не бывает
+  duty: { file: "duty.spec.ts", about: "Сторож и дежурство: deploy/watch.py и deploy/duty.py", seats: 0 },
   sms: { file: "sms.e2e.ts", args: (s) => ["talk", s] },
   "sms-stars": { file: "sms.e2e.ts", about: "СМС-чат: своё раньше чужих, избранное, админ", args: (s) => ["stars", s] },
   qr: { file: "qr.ts" },

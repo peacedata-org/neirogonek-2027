@@ -305,7 +305,9 @@ async function browser(name: string, most: number): Promise<Result> {
   const code = await run(cmd, log, env, most);
   sweep(dir);
   const lines = read(log);
-  const good = lines.filter((x) => /^\s*(ok\b|\(pass\))/.test(x)).length;
+  // Удачи bun test берём из итога: строки «(pass)» он пишет не везде, у агентов их нет
+  const passed = lines.map((x) => /^\s*(\d+) pass$/.exec(x)?.[1]).find(Boolean);
+  const good = spec ? Number(passed ?? 0) : lines.filter((x) => /^\s*ok\b/.test(x)).length;
   const fails = lines.filter((x) => /^\s*(FAIL\b|\(fail\))/.test(x));
   const bad = fails.length;
   const ok = code === 0 && (good > 0 || !!check.aside) && !bad;

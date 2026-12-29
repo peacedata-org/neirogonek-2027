@@ -120,11 +120,16 @@ describe("примеры из истории main", () => {
   test("нет: документы, модульные тесты и всё вне app/", () => {
     for (const changed of [
       ["docs/decisions.md"],
-      ["app/test/duty.spec.ts", "deploy/duty.py"],
+      ["app/test/store.spec.ts", "deploy/sync.sh"],
       ["app/README.md", "app/test/run.ts", "tools/midnight/chimes.ts"],
       [],
     ])
       expect(choose(...changed)).toMatchObject({ tier: "нет", names: [] });
+  });
+
+  test("часть: сторож и дежурство лежат вне app/, а проверка у них своя", () => {
+    for (const changed of ["deploy/duty.py", "deploy/watch.py", "deploy/timer.sh", "app/test/duty.spec.ts"])
+      expect(choose(changed)).toMatchObject({ tier: "часть", names: ["duty"] });
   });
 
   test("часть: файлы живут отдельно от эфира", () => {

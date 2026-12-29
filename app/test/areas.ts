@@ -188,6 +188,8 @@ export const EXTRA: Row[] = [
   [/^shared\.ts$/, WIDE],
   [/^tiles\.ts$/, ["art", "frame", "news", "help", "lag", ...WIDE]],
 ];
+/** Вне app/ проверки смотрят только это. Пути от корня репозитория */
+export const OUTSIDE: Row[] = [[/^deploy\/(watch|duty)\.py$|^deploy\/timer\.sh$/, ["duty"]]];
 /** Столько общих файлов разом это уже не правка, а переделка */
 const MANY = 8;
 
@@ -209,7 +211,13 @@ export function pick(files: string[], all: string[], own: Record<string, string>
   const through: string[] = [];
   const apart: string[] = [];
   for (const full of new Set(files)) {
-    if (!full.startsWith("app/")) continue; // документы, выкладка и tools: их эти проверки не смотрят
+    if (!full.startsWith("app/")) {
+      // Документы, выкладка и tools: их проверки не смотрят, кроме записанного в OUTSIDE
+      const outside = matching(OUTSIDE, full);
+      add(outside);
+      if (outside.length) known.push(full);
+      continue;
+    }
     const file = full.slice(4);
     // Правили саму проверку: она и запускается. Та, что в полный не входит, остальных не касается
     const mine = Object.keys(own).filter((name) => own[name] === file);
