@@ -247,7 +247,8 @@ const sizes = { большой: { width: 1440, height: 900 }, телефон: { 
 /** Нынешний браузер: компьютер проходит лендинг целиком, телефон до своего вечера */
 async function modern(name: keyof typeof sizes) {
   const viewport = sizes[name];
-  const page = await browser.newPage({ viewport });
+  // Без hasTouch у «телефона» есть курсор, и фигурка ждёт наведения
+  const page = await browser.newPage({ viewport, hasTouch: name === "телефон" });
   page.setDefaultTimeout(9000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
