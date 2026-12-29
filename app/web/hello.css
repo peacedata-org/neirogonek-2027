@@ -1688,8 +1688,8 @@ article.open h3 button {
   --label: var(--lime);
   color: #fff;
 }
+/* Маджентовая только картинка: мелкий чёрный текст на мадженте рябит */
 .quizzes .hot {
-  --tile: #ff3afe;
   --label: var(--lime);
 }
 .quizzes .ice {
@@ -1776,6 +1776,12 @@ article.open h3 button {
 }
 .quizzes .total {
   font-weight: 600;
+}
+.quizzes .hot > div::before {
+  display: none;
+}
+.quizzes a {
+  white-space: nowrap;
 }
 .quizzes a:focus {
   outline: 3px solid currentColor;

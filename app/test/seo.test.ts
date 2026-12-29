@@ -60,5 +60,5 @@ test("квизы на лендинге: обещанные вопросы ест
     const more = /больше (\d+)/.exec(cards[i]!);
     if (stock[id]) expect(stock[id]).toBeGreaterThan(Number(more![1]));
   }
-  expect(cards[6]).toContain(`От ${OWN_MIN} до ${OWN_MAX} вопросов`);
+  expect(cards[ids.indexOf("svoi-voprosy")]).toContain(`От ${OWN_MIN} до ${OWN_MAX} вопросов`);
 });
