@@ -423,6 +423,16 @@ async function modern(name: keyof typeof sizes) {
       const opened = () => shows.nth(k).evaluate((e) => e.classList.contains("open"));
       if (!(await until(opened))) check(`${name}: в программе открылась передача ${k + 1}`, false);
     }
+    // Пока сценка идёт, у неё класс play: чужое правило .play однажды сжало её вдвое
+    const toon = page.locator("#program article.open .toon.play");
+    await toon.waitFor({ timeout: 3000 }).catch(() => {});
+    const frames = await toon.evaluateAll((all) =>
+      all.map((e) => [e.querySelector(".frame")!.clientWidth, e.parentElement!.clientWidth] as const),
+    );
+    check(
+      `${name}: сценка идёт во всю ширину (${frames.join("; ")})`,
+      frames.length === 1 && frames.every(([frame, column]) => frame > column * 0.9),
+    );
     // Облачко меняется, когда взгляд остановился
     const speaks = await until(async () => {
       const line = await page.locator("#program article.open").getAttribute("data-line");

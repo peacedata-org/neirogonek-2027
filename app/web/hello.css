@@ -1658,7 +1658,7 @@ article.open h3 button {
   margin-top: auto;
   color: #66542f;
 }
-.play {
+.dare {
   position: sticky;
   top: calc(clamp(200px, 25vw, 390px) * 0.72 + 40px);
   align-self: start;
@@ -1668,13 +1668,13 @@ article.open h3 button {
   margin-top: clamp(150px, 17vw, 250px);
   text-align: center;
 }
-.play p {
+.dare p {
   font:
     700 clamp(30px, 2.6vw, 42px) / 1.05 "Caveat",
     cursive;
   text-wrap: balance;
 }
-.play small {
+.dare small {
   max-width: 34ch;
   font-size: 15px;
   line-height: 1.4;
@@ -1684,7 +1684,7 @@ article.open h3 button {
     scroll-margin-top: clamp(156px, 40vw, 224px);
     grid-template-columns: minmax(0, 1fr);
   }
-  .play {
+  .dare {
     position: static;
     margin-top: 6px;
   }
