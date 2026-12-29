@@ -63,7 +63,9 @@ const list = (at: Pult) =>
       .map((e) => {
         const r = e.getBoundingClientRect();
         const { a = "", x = "", go = "", open: to = "", t = "", l = "" } = e.dataset;
-        const name = [e.tagName, e.id, a, x, go, to, t, l, e.ariaLabel ?? e.textContent!.trim()].join(" ");
+        // Под «Поделиться песней» стоит название песни, а она у вечеров разная
+        const text = (e.id === "share-song" ? e.querySelector("b")! : e).textContent!.trim();
+        const name = [e.tagName, e.id, a, x, go, to, t, l, e.ariaLabel ?? text].join(" ");
         return `${name.replace(/ +/g, " ")} ${[r.x, r.y + scrollY, r.width, r.height].map(Math.round).join()}`;
       }),
   );
