@@ -32,7 +32,7 @@ export const AREAS: Row[] = [
     ["admin", "drops", "stall"],
   ],
   [/^server\/(watch|stalls|idle|online|readers)\.ts$/, ["drops"]],
-  [/^server\/watch\.ts$/, ["stall"]],
+  [/^server\/(watch|weak)\.ts$/, ["stall"]],
   [/^server\/(journal|pulse|sentry)\.ts$/, ["deploy"]],
   [/^server\/device\.ts$/, ["metrika"]],
   [/^web\/qr\.ts$|^web\/glyphs\.json$|^web\/brand\/(logo-dark|logo-light|zero)\.svg$/, ["qr", "hello", "admin-look"]],

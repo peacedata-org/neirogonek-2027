@@ -44,6 +44,7 @@ import {
   type Choice,
   DEFAULT,
   type Eve,
+  eveNear,
   HORIZON,
   HUSH,
   newYear,
@@ -64,6 +65,7 @@ import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { readers } from "./readers.ts";
 import { census, type Glance, Watch } from "./watch.ts";
+import { compare, WEAK, Weak } from "./weak.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
 export type Client = {
@@ -173,8 +175,9 @@ function shortly(work: Promise<string | null>, ms: number) {
     .finally(() => clearTimeout(timer));
 }
 
-/** Память передач и чьи заказы. Незнакомое здесь прежняя версия сервера никому не показывает: откат не раскроет коды */
-type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string>; tale?: string };
+/** Память передач, чьи заказы и когда подсказывали о слабой связи. Незнакомое здесь прежняя версия сервера никому не
+ *  показывает: откат не раскроет коды */
+type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string>; tale?: string; weak?: number[] };
 
 /** Всё, что относится к компании за столом. Новый вечер в той же комнате меняет это целиком, а прежнее ждёт: вдруг вернут */
 type Evening = {
@@ -187,6 +190,8 @@ type Evening = {
   talk: Turn[];
   lines: string[];
   breaks: number;
+  /** Когда этой компании подсказывали о слабой связи: у новой свой счёт */
+  weak: Weak;
 };
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
@@ -257,6 +262,7 @@ export class Rooms {
     }
     setInterval(() => this.sweep(), 3600_000);
     setInterval(() => {
+      safely("Слабая связь", this.compare);
       for (const room of this.rooms.values())
         room.then(
           (r) => safely("Полночь", () => r.tick()),
@@ -354,8 +360,17 @@ export class Rooms {
       watch,
       this.midnight,
       this.sms,
+      this.compare,
     );
   }
+
+  private compare = () => {
+    const watching: Stalls[] = [];
+    for (const { watching: s } of this.live.values()) if (s) watching.push(s);
+    const common = compare(watching);
+    if (common.size) for (const room of this.live.values()) room.ours(common);
+    return common;
+  };
 
   private seating = () => [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
@@ -477,6 +492,7 @@ class Room {
   /** Докуда ведущие довели эту песню. at: когда о ней сказали первое слово */
   private peak = { n: 0, pos: 0, at: 0 };
   private stalls;
+  private weak;
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
@@ -506,8 +522,10 @@ class Room {
     private watch: Watch,
     private midnight: Midnight,
     private sms: SmsChat,
+    private compare: () => Set<Stalls>,
   ) {
     this.stalls = new Stalls(id);
+    this.weak = new Weak(saved?.weak);
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
@@ -632,13 +650,33 @@ class Room {
     this.count();
   }
 
+  /** На экране смотрят клип: не меню, не игра, не передача, не «Мы едим», не «На ТВ», не пауза, не полночь и не «Особый момент» */
+  private get clip() {
+    const { on, paused, mode } = this.show.s;
+    return on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
+  }
+  /** Только живые зрители клипа участвуют в сравнении вечеров. */
+  get watching() {
+    if (this.clip) for (const { data } of this.clients) if (data.tv && !data.demo && !data.robot) return this.stalls;
+    return undefined;
+  }
   /** Часы, по которым считаем простой и просмотр: идут, пока на экране смотрят клип */
   private watched() {
-    const { on, paused, mode } = this.show.s;
-    const clip = on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
     const { tvs } = this;
     if (tvs.length) this.page = (this.lead ?? tvs[0])!.data.mark;
-    this.stalls.tick(clip && tvs.length > 0, this.page);
+    this.stalls.tick(this.clip && tvs.length > 0, this.page);
+  }
+  /** Экран долго ждёт сеть: пора ли сказать об этом зрителю */
+  private hint({ data }: Socket) {
+    if (!this.stalls.thirsty(data, WEAK.window, WEAK.enough)) return;
+    if (!this.clip || eveNear(this.eve(), Date.now())) return;
+    if (this.compare().has(this.stalls) || !this.weak.offer(data)) return;
+    this.publish();
+    this.save();
+  }
+  /** Встало сразу у многих: дело в нас, и совет, который ещё на экране, убираем */
+  ours(common: Set<Stalls>) {
+    if (common.has(this.stalls) && this.weak.over(true)) this.publish();
   }
   /** Место песни сейчас. В полночь она стоит */
   private roll() {
@@ -855,7 +893,7 @@ class Room {
   /** Комната, код, пульты и экраны прежние, меняется только вечер. Страницу телевизора не перезагружаем: после этого
    *  браузер не даёт звук, пока не нажмут на пульте самого телевизора */
   private turnOver(to: "new" | "back") {
-    const { show, facts, parts, tale, asked, talk, lines, breaks, past } = this;
+    const { show, facts, parts, tale, asked, talk, lines, breaks, weak, past } = this;
     const now = Date.now();
     this.discardComments();
     // Клип доехал бы уже в другой вечер
@@ -870,8 +908,8 @@ class Room {
       next.show.revive(show);
       this.past = null;
     } else {
-      this.past = { show, facts, parts, tale, asked, talk, lines, breaks, till: now + STUDIO.regret };
-      const blank = { facts: [], asked: [], talk: [], lines: [], breaks: 0 };
+      this.past = { show, facts, parts, tale, asked, talk, lines, breaks, weak, till: now + STUDIO.regret };
+      const blank = { facts: [], asked: [], talk: [], lines: [], breaks: 0, weak: new Weak() };
       next = { ...blank, show: show.afresh(), parts: this.noParts(), tale: `${this.id}:${now}` };
     }
     ({
@@ -883,7 +921,9 @@ class Room {
       talk: this.talk,
       lines: this.lines,
       breaks: this.breaks,
+      weak: this.weak,
     } = next);
+    this.stalls.forget(); // секунды, что прождала прежняя компания, новой не в счёт
     this.line = { pair: "", text: "", facts: {} };
     this.thinking = false;
     this.drill = 0;
@@ -931,6 +971,7 @@ class Room {
     const { pair, text, facts, news } = this.line;
     const before = this.show.s.intro;
     this.stalls.hear(ws.data, r, this.show.s.n, before);
+    this.hint(ws);
     if (r.ended && !r.broken) {
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась.
       // Решил, что связи нет, и ушёл вперёд один, а другой ещё в середине: ничего не кончилось
@@ -1029,6 +1070,7 @@ class Room {
     if (this.empty) return;
     this.roll();
     this.relag();
+    if (this.weak.over()) this.publish();
     const now = Date.now();
     if (this.past && now >= this.past.till) this.past = null;
     if (this.offer !== this.offered) this.publish();
@@ -1517,7 +1559,7 @@ class Room {
         who: known.who,
         demo: known.demo,
         facts: this.facts,
-        parts: { ...this.saved(), owners: this.show.owners, tale: this.tale } satisfies Parts,
+        parts: { ...this.saved(), owners: this.show.owners, tale: this.tale, weak: this.weak.told } satisfies Parts,
       }),
     );
   }
@@ -1609,21 +1651,21 @@ class Room {
       if (tv) {
         const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + potterAt(ws.data) * 3;
         const plain = !!ws.data.noAds && state.game?.name === "frame";
-        ws.send(
-          (screens[layout + (home ? 9 : 0) + (plain ? 18 : 0)] ??= JSON.stringify({
-            ...state,
-            ...(plain && { game: { ...state.game!, media: null } }),
-            ...this.show.menuFor(ws.data),
-            up: state.up.slice(0, SHOWN),
-            home,
-            mirrors: ws.data.legacyMenu
-              ? undefined
-              : mirrors.give(
-                  this.id,
-                  [state.song, ...state.next].map((x) => x.clip),
-                ),
-          } satisfies FromServer)),
-        );
+        const text = (screens[layout + (home ? 9 : 0) + (plain ? 18 : 0)] ??= JSON.stringify({
+          ...state,
+          ...(plain && { game: { ...state.game!, media: null } }),
+          ...this.show.menuFor(ws.data),
+          up: state.up.slice(0, SHOWN),
+          home,
+          mirrors: ws.data.legacyMenu
+            ? undefined
+            : mirrors.give(
+                this.id,
+                [state.song, ...state.next].map((x) => x.clip),
+              ),
+        } satisfies FromServer));
+        const weak = this.clip && this.weak.words(ws.data);
+        ws.send(weak ? `${text.slice(0, -1)},${JSON.stringify({ weak } satisfies Partial<View>).slice(1)}` : text);
         continue;
       }
       const phone = (phones[potterAt(ws.data)] ??= JSON.stringify({
