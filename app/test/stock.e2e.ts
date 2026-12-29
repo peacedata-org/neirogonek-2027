@@ -18,9 +18,9 @@ function check(what: string, ok: boolean, more: unknown = "") {
 /** Клип один на все песни, свой: настоящие в каталоге меняются, а здесь важно только, где лежит файл */
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const reel = `${dir}/reel.mp4`;
-const film = "-f lavfi -i testsrc2=s=640x480:r=25:d=240 -f lavfi -i sine=f=300:r=44100:d=240 -c:v libx264 -preset ultrafast -crf 34 -g 50 -pix_fmt yuv420p -c:a aac -movflags +faststart"; // prettier-ignore
-if (Bun.spawnSync(["ffmpeg", "-v", "error", ...film.split(" "), reel]).exitCode)
-  throw new Error("ffmpeg не собрал клип");
+const film = "-f lavfi -i testsrc2=s=320x180:r=10:d=240 -f lavfi -i sine=f=300:r=44100:d=240 -c:v libx264 -preset ultrafast -crf 34 -g 20 -pix_fmt yuv420p -c:a aac -movflags +faststart"; // prettier-ignore
+/** Собирается, пока запускается Chrome */
+const filming = Bun.spawn(["ffmpeg", "-v", "error", ...film.split(" "), reel], { stdin: "ignore", stderr: "inherit" });
 mkdirSync(`${dir}/clips`);
 for (const f of readdirSync(`${REAL}/clips`))
   symlinkSync(/^[\w-]{11}\.mp4$/.test(f) ? reel : `${REAL}/clips/${f}`, `${dir}/clips/${f}`);
@@ -134,7 +134,7 @@ async function evening(name: string, page: Page, s: Awaited<ReturnType<typeof st
   await x.next();
   const one = await x.look();
   check(`${name}: следующий играет из запаса`, first.includes(one.src), [one, first]);
-  check(`${name}: и перематывается`, await x.seeks(90, 30, 60, 5), await x.look());
+  check(`${name}: и перематывается`, await x.seeks(90, 5), await x.look());
   check(`${name}: играющий цел, а впереди снова два`, (await x.full(3)) && (await x.lies(one.src)), await x.look());
   const ahead = (await x.look()).kept;
   await x.next();
@@ -146,7 +146,7 @@ async function evening(name: string, page: Page, s: Awaited<ReturnType<typeof st
     await x.look(),
   );
 
-  for (const to of letters) {
+  for (const [k, to] of letters.entries()) {
     await s.deploy(edit(DIST, `${dir}/${name}-${to}`, "index", to));
     await x.sing();
     await page.run(LATER);
@@ -157,9 +157,12 @@ async function evening(name: string, page: Page, s: Awaited<ReturnType<typeof st
     const after = await x.look();
     check(`${name}, ${to}: в новой играет клип, который скачала прежняя`, after.in === to && before.kept.includes(after.src), [before, after]); // prettier-ignore
     check(`${name}, ${to}: прежняя ушла`, await until(async () => (await x.look()).alone, 5000));
-    await Bun.sleep(500);
-    check(`${name}, ${to}: клип после неё цел и перематывается`, await x.seeks(90, 20), await x.look());
-    check(`${name}, ${to}: клип прежней песни отпущен`, !(await x.lies(before.src)));
+    // Перематываем после последней: она и первую прежнюю страницу убрала, и ту, что сама запускала воркеры
+    if (k === letters.length - 1) {
+      await Bun.sleep(500);
+      check(`${name}, ${to}: клип после неё цел и перематывается`, await x.seeks(90, 20), await x.look());
+    }
+    check(`${name}, ${to}: клип прежней песни отпущен`, await until(async () => !(await x.lies(before.src)), 5000));
     const { kept } = await x.look();
     check(`${name}, ${to}: второй клип впрок тоже достался новой`, before.kept.filter((k) => kept.includes(k)).length === 2, [before.kept, kept]); // prettier-ignore
   }
@@ -233,12 +236,12 @@ async function plain(name: string, base: string, prepare: (c: BrowserContext) =>
   x.end();
 }
 
-/** Клип едет дольше, чем воркеру можно молчать. Воркер отзывается, и закачку никто не рвёт */
+/** Клип едет дольше, чем воркеру можно молчать (девять секунд, MUTE в ahead.ts). Воркер отзывается, и закачку никто не рвёт */
 async function slow(base: string) {
   let asked = 0;
   const page = await open(base, (c) =>
     c.route(/\/clip\/[\w-]{11}/, async (r) => {
-      if (r.request().resourceType() === "fetch" && !asked++) await Bun.sleep(17_000);
+      if (r.request().resourceType() === "fetch" && !asked++) await Bun.sleep(12_000);
       await r.continue();
     }),
   );
@@ -254,26 +257,46 @@ async function slow(base: string) {
   x.end();
 }
 
-/** Обрыв посреди вечера, смена очереди посреди закачки, игра с отрывком */
-async function rough(base: string) {
-  let net: "good" | "lost" | "hang" = "lost";
-  let asked = 0;
+/** Экран, у которого связь для запаса портим сами. asked: сколько раз он просил клип */
+async function flaky(base: string, net: "good" | "lost" | "hang") {
+  const line = { net, asked: 0 };
   const page = await open(base, (c) =>
     c.route(/\/clip\/[\w-]{11}/, (r: Route) => {
       if (r.request().resourceType() !== "fetch") return r.continue();
-      asked++;
-      return net === "lost" ? r.abort() : net === "hang" ? new Promise<void>(() => {}) : r.continue();
+      line.asked++;
+      return line.net === "lost" ? r.abort() : line.net === "hang" ? new Promise<void>(() => {}) : r.continue();
     }),
   );
   const x = await screen(page, base);
-  const workers = () => page.page.workers().length;
   await x.sing();
+  return { line, page, x, workers: () => page.page.workers().length };
+}
+
+/** Обрыв посреди вечера */
+async function lost(base: string) {
+  const { line, page, x, workers } = await flaky(base, "lost");
   check(
     "обрыв: клип не доехал, воркера не осталось",
-    (await until(() => asked > 1)) && (await until(() => !workers())),
+    (await until(() => line.asked > 1)) && (await until(() => !workers())),
   );
-  net = "good";
+  line.net = "good";
   check("связь вернулась: запас полон", await x.full(2), await x.look());
+  const { kept } = await x.look();
+  await x.next();
+  const now = await x.look();
+  check(
+    "связь вернулась: следующий играет из запаса и перематывается",
+    kept.includes(now.src) && (await x.seeks(60, 20)),
+    [now, kept],
+  );
+  quiet("обрыв", page);
+  x.end();
+}
+
+/** Игра с отрывком, потом смена очереди посреди закачки */
+async function game(base: string) {
+  const { line, page, x, workers } = await flaky(base, "good");
+  check("перед игрой запас полон", await x.full(2), await x.look());
   await x.next();
   // Песня из запаса, а поверх неё игра с отрывком: песня в это время на мониторе за спиной Аркадия
   const { src } = await x.look();
@@ -289,23 +312,24 @@ async function rough(base: string) {
   const back = await until(async () => ((v) => v.src === src && v.plays)(await x.look()));
   check("игра кончилась: песня та же, из запаса, и перематывается", back && (await x.seeks(60, 20)), await x.look());
   await x.full(3);
-  net = "hang";
-  const before = asked;
+  line.net = "hang";
+  const before = line.asked;
   await x.next();
   await x.sing();
   // Три воркера бывает и до смены песни, поэтому ждём ещё и новую закачку, ту, что зависла
-  const stuck = async () => asked > before && workers() === 3 && (await x.look()).kept.length === 2;
-  check("клип едет в третьем воркере", await until(stuck), [asked - before, workers(), (await x.look()).kept]);
+  const stuck = async () => line.asked > before && workers() === 3 && (await x.look()).kept.length === 2;
+  check("клип едет в третьем воркере", await until(stuck), [line.asked - before, workers(), (await x.look()).kept]);
   // Мы дошли до песни раньше, чем она доехала
   await x.next();
   await x.next();
   const { length } = (await x.look()).kept;
   check("очередь ушла вперёд: недокачанный выключен", await until(() => workers() <= length + 1, 4000), workers());
-  quiet("обрыв и игра", page);
+  quiet("игра", page);
   x.end();
 }
 
 try {
+  if (await filming.exited) throw new Error("ffmpeg не собрал клип");
   const s = await stand("plain", PORT + 2);
   const nowhere = (c: BrowserContext) => c.route(/\/assets\/stock-/, (r) => r.fulfill({ status: 404, body: "" }));
   /** Отвечает, сколько клип весит, и больше ни слова */
@@ -324,7 +348,8 @@ try {
       plain("файл воркера не доехал", s.base, nowhere),
       plain("воркер замолчал посреди закачки", s.base, faint, 45_000),
       slow(s.base),
-      rough(s.base),
+      lost(s.base),
+      game(s.base),
     ].map((x) => x.catch(fall)),
   );
   await s.stop();

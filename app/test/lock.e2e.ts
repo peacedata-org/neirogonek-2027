@@ -107,9 +107,20 @@ async function remote(room: string) {
   ws.onmessage = (e) => {
     const m = JSON.parse(String(e.data)) as FromServer;
     if (m.type === "state") now = m;
+    // Длину и место песни сервер шлёт отдельно
+    if (m.type === "progress" && now?.n === m.n) now = { ...now, pos: m.pos, dur: m.dur };
   };
+  /** Не дождались: говорим чего, иначе проверка молча шла бы дальше */
   const see = async (want: (v: View) => boolean, ms = 12_000) => {
-    for (const end = Date.now() + ms; Date.now() < end && !(now && want(now));) await Bun.sleep(50);
+    for (const end = Date.now() + ms; !(now && want(now)); await Bun.sleep(50))
+      if (Date.now() > end) {
+        check(
+          `пульт не дождался: ${want}`,
+          false,
+          now && { mode: now.mode, n: now.n, dur: now.dur, paused: now.paused },
+        );
+        break;
+      }
     return now!;
   };
   await see(() => true);
