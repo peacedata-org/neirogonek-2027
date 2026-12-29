@@ -52,6 +52,7 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
   let song = asks;
   /** Когда её попросили у сервера. Нажатие могло пропасть вместе со связью: не дождались, возвращаем кнопку */
   let called = 0;
+  let pressed = false;
   if (song) save("opener", "1"); // рамка кино уже не покажет
 
   // Кадр
@@ -177,6 +178,7 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
     if (song) {
       if (!s || !send("song", song.clip)) return void (wish = true);
       called = Date.now();
+      pressed = true;
       open("screen");
     } else if (s && !s.on) {
       act("ok");
@@ -223,6 +225,11 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
           : "Со звуком. Без Wi-Fi около 300 МБ в час");
   }
   drawVeil();
+  // «Назад» и возврат на ступеньку приносят адрес прежней песни
+  addEventListener("popstate", () => {
+    const s = state();
+    if (s?.on && !song) follow(s.song);
+  });
   setInterval(() => {
     if (!document.hidden) drawVeil();
     // Окошко есть, а клип встал: заблокировали экран
@@ -457,7 +464,7 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
       if (p.on) saveRoom("solo", room);
       if (p.on && asked === "try") asked = "";
       // Пошла она. Или вечер включили большой кнопкой пульта
-      if (p.on && ((old && !old.on) || (called && p.mode === "clip" && p.song.clip === song?.clip))) {
+      if (p.on && ((old && !old.on) || (pressed && p.mode === "clip" && p.song.clip === song?.clip))) {
         song = null;
         called = 0;
       }
