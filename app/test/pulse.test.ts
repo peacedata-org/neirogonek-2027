@@ -13,6 +13,7 @@ import { Stalls } from "../server/stalls.ts";
 import { census, type Glance, Watch } from "../server/watch.ts";
 import type { Song } from "../shared.ts";
 import { TILES } from "../tiles.ts";
+import { spotOf } from "../web/fail.ts";
 
 const ROOM = "AbCdEfGh12345678";
 const NOON = Date.UTC(2026, 11, 31, 9); // полдень в Москве
@@ -662,6 +663,18 @@ describe("вести со страниц", () => {
         "",
       ])
         expect(at(spot)).toEqual([["warn", "Экран"]]);
+    });
+    it("чужой код в самой странице: место видно и на главной, где у адреса нет имени", () => {
+      for (const [path, want] of [
+        ["", "hello:1:1325"],
+        ["?t=vk#top", "hello:1:1325"],
+        ["m?t=vk", "m:1:1325"],
+        ["assets/hello-B0vTXFfW.js", "hello-B0vTXFfW.js:1:1325"],
+      ]) {
+        const at = spotOf({ filename: `https://example.com/${path}`, lineno: 1, colno: 1325 });
+        const list = news(() => hear({ fail: `беда ${path}`, page: "hello", at }, PC, `место ${++ip}`, songs));
+        expect(list.map((x) => [x.level, x.source, x.place.split(", ")[0]])).toEqual([["warn", "Лендинг", want]]);
+      }
     });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
       for (const [at, want] of [

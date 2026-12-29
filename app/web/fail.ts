@@ -37,9 +37,13 @@ export function report(x: unknown) {
 /** Ошибка в нашем коде. Без имени файла: чужое расширение или картинка, к нам не относится.
  *  ResizeObserver loop: браузер перенёс замер на следующий кадр, это не поломка */
 export const ours = (e: ErrorEvent) => !!e.message && !!e.filename && !/^ResizeObserver loop/.test(e.message);
+/** Файл и место. У главной имени в адресе нет, а без него сервер место не примет. Имя страницы вместо файла значит,
+ *  что код вставлен снаружи, например приложением, внутри которого открыли ссылку */
+export const spotOf = (e: Pick<ErrorEvent, "filename" | "lineno" | "colno">) =>
+  `${e.filename.split(/[?#]/)[0]!.split("/").pop() || "hello"}:${e.lineno}:${e.colno}`;
 export function fails() {
   window.addEventListener("error", (e) => {
-    if (ours(e)) complain(e.message, `${e.filename.split(/[?#]/)[0]!.split("/").pop()}:${e.lineno}:${e.colno}`);
+    if (ours(e)) complain(e.message, spotOf(e));
   });
   window.addEventListener("unhandledrejection", (e) => report(e.reason));
 }
