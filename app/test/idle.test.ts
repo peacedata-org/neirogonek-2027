@@ -203,7 +203,10 @@ describe("сколько секунд клип стоял", () => {
     s.tick(true, was);
     // Стоит второй экран, а ведёт первый, и закрыли его посреди этой остановки
     s.hear(two, { n: 1, pos: 60, stuck: true }, 1);
-    now += 8000;
+    now += 5000;
+    s.tick(true, was);
+    s.hear(two, { n: 1, pos: 60, stuck: true }, 1);
+    now += 3000;
     s.tick(true, was);
     s.tick(true, next);
     now += 4000;

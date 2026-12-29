@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { type Eve, eveNear, type Rec, plan } from "../server/parts/midnight-plan.ts";
 import { HOUR, MINUTE, pulse, SPAN } from "../server/pulse.ts";
 import { Stalls } from "../server/stalls.ts";
-import { WEAK, Weak, WORDS } from "../server/weak.ts";
+import { compare, WEAK, Weak, WORDS } from "../server/weak.ts";
 import type { Report } from "../shared.ts";
 
 const NOON = Date.UTC(2026, 11, 29, 9);
@@ -27,6 +27,7 @@ function evening(told?: number[]) {
   const said = (who: Who, r: Omit<Report, "n">) => {
     stalls.tick(clip);
     stalls.hear(who, { n: 1, ...r }, 1);
+    compare([stalls], common);
     return stalls.thirsty(who, WEAK.window, WEAK.enough) && weak.offer(who);
   };
   /** Клип идёт столько секунд */
@@ -142,10 +143,50 @@ describe("когда говорить", () => {
     now += 5 * MINUTE;
     expect(evening(first.weak.told).stands(TV, 40)).toBe(false);
   });
+  it("среди остальных стоит половина или хотя бы два вечера, даже если у них уже сбросили счёт", () => {
+    const rooms = Array.from({ length: 6 }, () => new Stalls("", () => now));
+    for (const s of rooms) {
+      s.tick(true);
+      s.join(TV);
+    }
+    const wait = (s: Stalls, seconds: number) => {
+      for (let t = 0; t < seconds; t += 5) {
+        s.tick(true);
+        s.hear(TV, { n: 1, stuck: true, empty: true }, 1);
+        now += 5000;
+      }
+      s.tick(true);
+      s.hear(TV, { n: 1, pos: 10 }, 1);
+    };
+    const [mine, one, two] = rooms;
+    const hint = (count: number) => {
+      wait(mine!, 30);
+      compare(rooms.slice(0, count), false);
+      return mine!.thirsty(TV, WEAK.window, WEAK.enough);
+    };
+    wait(one!, 10);
+    expect(hint(4)).toBe(true);
+    expect(hint(3)).toBe(false);
+    wait(two!, 10);
+    expect(hint(6)).toBe(false);
+    now += WEAK.window;
+    expect(hint(6)).toBe(true);
+  });
+  it("после одного отчёта экран молчал 32 секунды: верим только первым восьми", () => {
+    const s = new Stalls("", () => now);
+    s.tick(true);
+    s.join(TV);
+    s.hear(TV, { n: 1, stuck: true, empty: true }, 1);
+    now += 32_000;
+    s.tick(true);
+    s.hear(TV, { n: 1, pos: 10 }, 1);
+    expect(s.thirsty(TV, WEAK.window, 8.001)).toBe(false);
+    expect(s.thirsty(TV, WEAK.window, 8)).toBe(true);
+  });
   it("клипы стоят у многих: дело в нас, молчим. И потом старым не попрекаем", () => {
     const { stands, plays, all } = evening();
     all(true);
-    expect(stands(TV, 40)).toBe(false);
+    expect(stands(TV, 29)).toBe(false);
     all(false);
     plays(TV, 5);
     expect(stands(TV, 3)).toBe(false);

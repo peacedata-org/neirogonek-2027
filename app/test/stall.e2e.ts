@@ -143,7 +143,9 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
       if (!again) return r.fulfill(await rot(id, r.request().headers().range));
     }
     const file = `http://127.0.0.1:${PORT + 1}/${id}`;
-    if (it.net === "thin" && it.asked[0] === id) return r.continue({ url: `${file}/thin` });
+    // На этом клипе Chrome встаёт на 4,16 с при buffered.end 7,819 с и readyState 2.
+    if (it.net === "thin" && it.asked[0] === id)
+      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
     if (r.request().resourceType() !== "fetch") return r.continue();
     if (it.net === "torn") return r.continue({ url: `${file}/torn` });
     // Воркер с подменённым blob() на чужой порт Chrome не пускает: ответ приносим сами. Вкладку могли уже закрыть
@@ -245,6 +247,12 @@ async function thin() {
   check("сразу о связи не говорим", !(await weak()));
   // Приветствие без озвучки читают до 16 с, под ним ожидание не в счёт. Дальше полминуты
   check("полминуты ждём данных: подсказка", await soon(weak, 75_000), x.show().n);
+  console.log(
+    "thin",
+    await x.page
+      .locator("video")
+      .evaluate((v: HTMLVideoElement) => [v.currentTime, v.buffered.length && v.buffered.end(0), v.readyState]),
+  );
   const text = await x.page.locator("#weak").innerText();
   check("слова для телевизора", text === WORDS.tv, text);
   await shoot(x.page, "tv-weak");

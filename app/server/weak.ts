@@ -4,16 +4,19 @@ import { HOUR, MINUTE } from "../day.ts";
 import type { Kind } from "./device.ts";
 import { makeIdle } from "./idle.ts";
 import { pulse } from "./pulse.ts";
+import type { Stalls } from "./stalls.ts";
 
 /** Все пороги здесь.
  *  window и enough: за три последние минуты просмотра экран прождал сеть полминуты. Из 19 вечеров с остановками за шесть
  *  часов 29 декабря 2026 столько набрал один, и связь там правда была плохая: 181 секунда ожидания за пять минут.
+ *  neighbor: сколько секунд за это же время ждали в другом вечере, чтобы считать его пострадавшим.
  *  shown: столько мс плашка на экране, хватит оторваться от стола и прочитать две строки.
  *  rest и most: совет либо помог, либо помочь нечем, и дальше это уже ворчание. evening: комната живёт трое суток,
  *  а вечер это полсуток, завтра можно подсказать снова */
 export const WEAK = {
   window: 3 * MINUTE,
   enough: 30,
+  neighbor: 10,
   shown: 15_000,
   rest: 30 * MINUTE,
   most: 2,
@@ -30,6 +33,16 @@ export const WORDS: Record<Kind, string> = {
 const look = makeIdle(pulse);
 /** Клипы стоят сразу у нескольких вечеров: дело, похоже, в нас, и валить на интернет зрителя нечестно */
 const ours = () => look(0, "").level !== null;
+
+/** Сравниваем с другими вечерами, не с экранами. Минутная статистика может ещё не видеть общий сбой. */
+export function compare(rooms: Stalls[], busy = ours()) {
+  const others = rooms.length - 1;
+  const slow = new Set(rooms.filter((s) => s.waitedRecently(WEAK.window, WEAK.neighbor)));
+  for (const room of rooms) {
+    const n = slow.size - Number(slow.has(room));
+    if (busy || n >= 2 || (others > 0 && n * 2 >= others)) room.forget();
+  }
+}
 
 type Who = { screen?: string; kind: Kind; demo?: boolean; robot?: boolean };
 

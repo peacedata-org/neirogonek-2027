@@ -1458,6 +1458,7 @@ test.concurrent("простой: страницу сменили посреди 
 });
 
 test.concurrent("слабая связь: подсказка только на экране, который ждёт, только поверх клипа и один раз", async () => {
+  WEAK.neighbor = 0.15;
   WEAK.enough = 0.2; // полминуты здесь ждать некогда. Другие проверки о пустом буфере не говорят
   const media = { clip: "c", at: 5, gain: 1, mute: false };
   const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
@@ -1477,6 +1478,16 @@ test.concurrent("слабая связь: подсказка только на �
   const seen = () => [hall, other, anna].map((x) => x.view().weak);
   await stop(hall, {}); // страница, открытая до обновления, о буфере молчит
   expect(seen()).toEqual([undefined, undefined, undefined]);
+  // Оба вечера ждут данные. Минутная статистика ещё не знает об этом.
+  const next = await enter(crypto.randomUUID(), "", true, { screen: "screen-next-door", kind: "tv" });
+  await next.send({ do: { a: "ok" } });
+  await next.send({ do: { a: "hush" } });
+  await next.send({ tv: { n: next.view().n, pos: 5, dur: 200, ...stuck, empty: true } });
+  await wait(180);
+  await next.send({ tv: { n: next.view().n, pos: 5.1, dur: 200 } });
+  await stop(hall, { empty: true });
+  expect(seen()).toEqual([undefined, undefined, undefined]);
+  await next.leave();
   await stop(hall, { empty: true });
   expect(seen()).toEqual([WORDS.tv, undefined, undefined]);
   await anna.send({ do: { a: "play", x: 0 } });

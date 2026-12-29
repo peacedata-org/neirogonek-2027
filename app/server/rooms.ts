@@ -65,7 +65,7 @@ import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { readers } from "./readers.ts";
 import { census, type Glance, Watch } from "./watch.ts";
-import { WEAK, Weak } from "./weak.ts";
+import { compare, WEAK, Weak } from "./weak.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
 export type Client = {
@@ -237,6 +237,7 @@ export class Rooms {
     }
     setInterval(() => this.sweep(), 3600_000);
     setInterval(() => {
+      this.compare();
       for (const room of this.rooms.values())
         room.then(
           (r) => safely("Полночь", () => r.tick()),
@@ -324,8 +325,15 @@ export class Rooms {
       watch,
       this.midnight,
       this.sms,
+      this.compare,
     );
   }
+
+  private compare = () => {
+    const watching: Stalls[] = [];
+    for (const { watching: s } of this.live.values()) if (s) watching.push(s);
+    compare(watching);
+  };
 
   private seating = () => [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
   /** Есть ли место ещё одному экрану. Вечер, который уже шёл, после обрыва связи возвращается без очереди */
@@ -475,8 +483,9 @@ class Room {
     private watch: Watch,
     private midnight: Midnight,
     private sms: SmsChat,
+    compare: () => void,
   ) {
-    this.stalls = new Stalls(id);
+    this.stalls = new Stalls(id, Date.now, compare);
     this.weak = new Weak(saved?.weak);
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
@@ -603,6 +612,11 @@ class Room {
   private get clip() {
     const { on, paused, mode } = this.show.s;
     return on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
+  }
+  /** Только живые зрители клипа участвуют в сравнении вечеров. */
+  get watching() {
+    if (this.clip) for (const { data } of this.clients) if (data.tv && !data.demo && !data.robot) return this.stalls;
+    return undefined;
   }
   /** Часы, по которым считаем простой и просмотр: идут, пока на экране смотрят клип */
   private watched() {

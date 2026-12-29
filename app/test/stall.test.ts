@@ -40,6 +40,12 @@ test("впереди пусто: клип ждёт сеть", () => {
   // Хвост песни скачан, а до него дыра
   expect(film(60, [[0, 60.2], [150, 200]])).toBe(true); // prettier-ignore
 });
+test("Chrome остановился с остатком в две с половиной секунды, но большой запас исключает сеть", () => {
+  expect(film(4.899, [[0, 7.424]], { readyState: 2 })).toBe(true);
+  expect(film(5, [[0, 10]], { readyState: 2 })).toBe(false);
+  expect(film(5, [[0, 7]], { readyState: 3 })).toBe(false);
+  expect(film(5, [[0, 5.9]], { readyState: 4 })).toBe(true);
+});
 test("данные есть, а не играет: сеть ни при чём", () => {
   expect(film(60, [[0, 62]])).toBe(false);
   expect(film(60, [[0, 20], [59, 90]])).toBe(false); // prettier-ignore

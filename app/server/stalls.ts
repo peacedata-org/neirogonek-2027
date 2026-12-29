@@ -69,9 +69,13 @@ export class Stalls {
   private waited = new WeakMap<Screen, { n: number; s: number }>();
   /** Когда по часам вечера какой экран ждал сеть. По номеру экрана: на плохой связи он то и дело возвращается как новый */
   private dry = new Map<string, Span[]>();
+  /** Для сравнения вечеров нужны обычные часы и один счёт на все экраны. Подсказка его не обнуляет. */
+  private recent: Span[] = [];
+  private reset = 0;
   constructor(
     private room = "",
     private clock: () => number = Date.now,
+    private compare?: () => void,
   ) {}
 
   /** Часы вечера. on: сейчас смотрят клип, mark: на какой странице. Зовут перед каждой переменой, после неё и раз в секунду */
@@ -99,6 +103,14 @@ export class Stalls {
   }
   join(who: Screen) {
     this.from.set(who, this.air);
+  }
+  waitedRecently(window: number, enough: number) {
+    const since = this.clock() - window;
+    return this.recent.reduce((s, [a, b]) => s + Math.max(0, b - Math.max(a, since)), 0) >= enough * 1000;
+  }
+  forget() {
+    this.dry.clear();
+    this.reset = this.air;
   }
   /** За последние window мс этих часов экран прождал сеть enough секунд и больше. Сказали об этом, и счёт с нуля. Иначе
    *  беда у всех прошла бы, а секунды от неё остались, и подсказка о слабой связи (weak.ts) пришла бы зрителю зря */
@@ -138,6 +150,8 @@ export class Stalls {
     const fresh: Seen = { since: 0, heard: now, over: false, broken: false, till: null, last: 0, pos: 0, empty: true };
     const its = this.seen.get(who) ?? fresh;
     this.seen.set(who, its);
+    // От прошлого отчёта верим лишь первым восьми секундам, даже если связь так и не закрылась.
+    if (its.till !== null && this.air > its.last + ALIVE && !r.broken) this.end(who, its);
     Object.assign(its, { heard: now, last: this.air });
     if (r.broken) {
       Object.assign(its, { since: 0, over: true, broken: true, till: null });
@@ -147,6 +161,7 @@ export class Stalls {
     if (r.stuck) {
       its.pos = r.pos ?? 0;
       // В меню и в игре песня всего лишь фон: стоит она там или идёт, зритель не видит
+      if (its.till === null) its.empty = true;
       if (this.on) its.till ??= Math.max(this.air - TOLD, this.back, this.from.get(who) ?? this.air);
       if (!its.over) its.since ||= now;
     }
@@ -180,17 +195,20 @@ export class Stalls {
   private stand(who: Screen, { till, pos, empty }: Seen, to: number) {
     if (till === null) return;
     this.spend(who, till, to);
-    if (empty) this.parch(who, till, to);
+    if (empty && !who.demo && !who.robot && to > till) this.parch(who, till, to);
     if (pos > MIDDLE) return;
     const was = this.waited.get(who);
     this.waited.set(who, { n: this.n, s: (was?.n === this.n ? was.s : 0) + Math.max(0, to - till) / 1000 });
   }
   private parch({ screen = "" }: Screen, from: number, to: number) {
+    const offset = this.beat - this.air;
+    this.add([from + offset, to + offset], this.recent);
     if (this.dry.size > 50) this.dry.clear(); // столько экранов в одном вечере не бывает
     const list = this.dry.get(screen) ?? [];
     // Прежняя связь этого экрана могла досказать своё позже новой: дважды одно время не сложим
-    const start = Math.max(from, list.at(-1)?.[1] ?? 0);
+    const start = Math.max(from, this.reset, list.at(-1)?.[1] ?? 0);
     if (to > start) this.dry.set(screen, [...list, [start, to] satisfies Span].slice(-KEEP));
+    this.compare?.();
   }
   private spend(who: Screen, from: number, to: number) {
     if (to <= from || who.demo || who.robot) return;
@@ -198,12 +216,12 @@ export class Stalls {
       stood(this.room, { mark }, ms / 1000);
   }
   /** Кладёт отрезок к уже сложенным. Отдаёт то, чего в них ещё не было */
-  private add([from, to]: Span) {
+  private add([from, to]: Span, spans = this.halts) {
     const fresh: Span[] = [];
     const rest: Span[] = [];
     const whole: Span = [from, to];
     let at = from;
-    for (const x of this.halts) {
+    for (const x of spans) {
       const [a, b] = x;
       if (b < from || a > to) {
         rest.push(x);
@@ -215,9 +233,12 @@ export class Stalls {
       whole[1] = Math.max(whole[1], b);
     }
     if (to > at) fresh.push([at, to]);
-    this.halts = [...rest, whole].sort(([a], [b]) => a - b);
-    // Самые старые сливаем вместе с тем, что между ними: лучше недосчитать
-    if (this.halts.length > KEEP) this.halts.splice(0, 2, [this.halts[0]![0], this.halts[1]![1]]);
+    spans.splice(0, spans.length, ...rest, whole);
+    spans.sort(([a], [b]) => a - b);
+    if (spans.length > KEEP) {
+      if (spans === this.halts) spans.splice(0, 2, [spans[0]![0], spans[1]![1]]);
+      else spans.shift();
+    }
     return fresh;
   }
   private count(who: Screen, its: Seen) {
