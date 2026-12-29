@@ -19,13 +19,11 @@
       <div id="video">
         <video id="v" controls playsinline hidden></video>
         <div id="kar" aria-live="off"></div>
-        <div id="studio">
-          <div id="screen">
-            <div class="bars"></div>
-            <a id="link" target="_blank" rel="noopener noreferrer" hidden></a>
-            <p id="wait" role="status">Открываем список…</p>
-          </div>
-        </div>
+        <a id="link" target="_blank" rel="noopener noreferrer" hidden>
+          <img id="poster" alt="">
+          <span id="watch"></span>
+        </a>
+        <p id="wait" role="status">Открываем список…</p>
       </div>
       <div class="track">
         <div>
@@ -41,7 +39,7 @@
           </button>
         </nav>
       </div>
-      <p id="note"></p>
+      <div id="versions" role="group" aria-label="Выбрать версию"></div>
       <div id="votes" role="group" aria-label="Отметка">
         <button data-v="must"><span>★</span> Обязательно <kbd>1</kbd></button>
         <button data-v="yes"><span>✓</span> Берём <kbd>2</kbd></button>
@@ -50,10 +48,11 @@
       <div class="row extras">
         <button id="file">Открыть файл</button>
         <input id="source" type="file" accept="video/*" hidden>
-        <button id="alt" hidden></button>
+        <span id="attachment" role="status"></span>
         <button id="full" hidden>Во весь экран</button>
         <label id="skip" hidden><input type="checkbox" id="mid" checked> Пропускать вступление</label>
       </div>
+      <p id="note"></p>
       <details id="lyrics" hidden>
         <summary>Караоке</summary>
         <div class="row">
@@ -71,13 +70,14 @@
   <aside aria-label="Отбор песен">
     <div id="top">
       <div class="heading">
-        <h2>Отбор песен</h2>
+        <h2>Клипы</h2>
         <span id="count"></span>
       </div>
       <div id="shelves" role="group" aria-label="Подборка">
         <button data-shelf="new" aria-pressed="true">Новые</button>
         <button data-shelf="rap" aria-pressed="false">Русский рэп</button>
         <button data-shelf="scene" aria-pressed="false">С первого кадра</button>
+        <button data-shelf="local" aria-pressed="false">На диске</button>
         <button data-shelf="all" aria-pressed="false">Все</button>
       </div>
       <input id="q" type="search" placeholder="Песня или исполнитель" aria-label="Песня или исполнитель">
@@ -87,6 +87,7 @@
         <select id="st" aria-label="Отметка">
           <option value="">Отметки</option>
           <option value="none">Без отметки</option>
+          <option value="versions">Есть выбор</option>
           <option value="must">★ Обязательно</option>
           <option value="yes">✓ Берём</option>
           <option value="no">× Нет</option>

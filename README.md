@@ -6,7 +6,7 @@
 
 [Как включить эфир](https://neirogonek.dorblustudio.ru/help) · [Правила разработки](AGENTS.md)
 
-- [tools/playlist](tools/playlist): отбор песен, запуск `tools/playlist/start.sh`, адрес http://localhost:2027. В «Новых» предложения из `picks.txt` (год, исполнитель, песня, раздел, номер видео, заметка и необязательная подпись версии через `|`). Их отметки лежат в `data/playlist-picks.json`. Во «Всех» есть и прежний каталог: его отметки по-прежнему пишутся в `playlist.json`. «Открыть файл» проигрывает видео с компьютера в браузере.
+- [tools/playlist](tools/playlist): отбор песен, запуск `tools/playlist/start.sh`, адрес http://localhost:2027. Стрелки влево и вправо листают песни, вверх и вниз меняют версию. В «Новых» предложения из `picks.txt`, варианты из `versions.json`. Отметки хранятся в `data/playlist-picks.json`, выбранные номера в `data/playlist-versions.json`. Свои MP4 можно добавить прямо к песне: они останутся в `data/playlist-files` для просмотра на этом компьютере. Во «Всех» есть и прежний каталог, его отметки пишутся в `playlist.json`.
 - [docs/decisions.md](docs/decisions.md): принятые решения
 - [docs/mirrors.md](docs/mirrors.md): гостей много, канала не хватает. Как за двадцать минут добавить машину, которая отдаёт песни
 - [app](app/README.md): сайт эфира «Нейрогонёк». Запуск `app/start.sh`, на этом компьютере http://localhost:2028, на телевизоре адрес из консоли
