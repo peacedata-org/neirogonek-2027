@@ -122,6 +122,7 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       name: "Прошептать",
       text: "Напишите выше и нажмите сюда",
     }),
+    potter: { how: "Как начать игру", steps: game("potter", "Нажмите «Гарри Поттер»") },
     frame: { how: "Как начать игру", steps: game("frame", "Нажмите «Что за кадром?»") },
     art: { how: "Как начать игру", steps: game("art", "Нажмите «Нейросеть сошла с ума»") },
     movies: { how: "Как начать игру", steps: game("movies", "Нажмите «Кино наоборот»") },

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 218">
+  <!-- Загнутые поля, высокая тулья из лоскутов и простроченная лента. -->
+  <g stroke="#321c29" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M7 175Q35 180 72 162L244 157Q277 180 314 162C310 206 244 211 203 207Q136 195 80 211Q32 218 7 175Z" fill="#613530"/>
+    <path d="M54 181Q69 162 78 132L75 118L102 104L110 70L138 52L119 34L75 43L46 32Q65 29 86 13L145 4L192 26L199 53L218 83L213 95L236 111L231 136L265 180Q165 208 54 181Z" fill="#a65c38"/>
+  </g>
+  <path fill="#71382e" d="M53 32L121 23L158 41L156 55L145 63L189 56L179 39L189 29L196 55L215 84L178 74L209 96L232 113L222 114L220 138L258 180L173 185L185 153L161 135L190 136L201 110L179 91L143 83L149 69L113 72L141 52L120 31L75 40Z"/>
+  <path fill="#d88a4e" d="M58 31L87 15L144 7L177 24L142 17L112 22ZM114 74L142 61L134 80L109 98ZM81 120L107 105L152 113L128 121L101 113Z"/>
+  <path fill="#482531" d="M80 119L106 115L150 129L126 130L111 124L92 128ZM169 125L192 106L225 104L202 111L193 123ZM139 48L164 49L145 56ZM120 94L158 100L177 95L165 105Z"/>
+  <path fill="#e69b59" d="M94 133L128 135L155 132L133 142L91 143ZM143 74L179 64L201 79L175 73Z"/>
+  <path d="M104 108L115 74M151 9L174 24M202 73L213 88M205 118L219 114L221 134L208 138Z" fill="none" stroke="#f6bb6f" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <path d="M76 141Q130 156 165 145T233 137L248 164L182 182L62 170Z" fill="#4a232b" stroke="#371d29" stroke-width="4"/>
+  <path d="M76 148Q141 165 190 146" stroke="#cf844b" stroke-width="3" fill="none"/>
+  <g transform="translate(192 138) rotate(-8)">
+    <rect width="34" height="27" rx="4" fill="#f3bd55" stroke="#482531" stroke-width="3"/>
+    <path fill="#4a232b" d="M7 6H27V21H7Z"/><path d="M18 13H31" stroke="#ffe494" stroke-width="4"/>
+  </g>
+  <path d="M7 175C47 182 54 154 126 165C213 179 231 141 278 163Q297 171 314 162C299 192 265 196 221 190C139 181 85 213 39 198Q17 192 7 175Z" fill="#ad6139" stroke="#361f2b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M18 179C70 178 59 159 131 170S233 148 274 165Q294 173 306 168Q292 182 260 172C216 160 204 189 127 177S60 194 18 179Z" fill="#e69951"/>
+  <path d="M39 192Q74 200 104 189M227 183Q259 189 277 183" fill="none" stroke="#f6b461" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 7"/>
+</svg>

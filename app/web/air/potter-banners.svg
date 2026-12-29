@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 130">
+  <defs>
+    <g id="flag">
+      <path d="M0-14H56V87L28 107L0 87Z" stroke="#16142e" stroke-width="3"/>
+      <path d="M5-14V84L28 100L51 84V-14" stroke="#f3c477" stroke-width="2" fill="none"/>
+      <path d="M10-14H19V76L10 82ZM37-14H46V82L37 76Z" fill="#fff" opacity=".09"/>
+      <path d="M28 75L32 83L28 91L24 83Z" fill="#f8d584"/>
+    </g>
+  </defs>
+  <g transform="translate(4 0)">
+    <use href="#flag" fill="#a62643"/>
+    <path fill="#ffda87" d="M15 34L10 26L21 28L29 21L42 25L35 29L45 37L43 51L36 68L29 62L20 65L21 59L13 57L20 49L25 45L21 43L15 47L10 38ZM19 35L25 37L24 33ZM32 31L37 42L30 49L35 47L33 56L41 43Z" fill-rule="evenodd"/>
+  </g>
+  <g transform="translate(70 12)">
+    <use href="#flag" fill="#176154"/>
+    <path fill="#dce8dd" d="M36 21L45 29L38 34L28 33L33 30C14 26 15 38 29 40C52 43 48 62 30 63L35 70L19 64L26 56C43 60 41 48 27 48C3 47 7 22 29 25ZM37 27L39 29L36 29Z" fill-rule="evenodd"/>
+  </g>
+  <g transform="translate(136 12)">
+    <use href="#flag" fill="#25488c"/>
+    <path fill="#ffcf83" d="M27 67L23 53L15 49L19 48L12 42L18 43L10 27L25 39L27 30L23 26L32 26L37 31L33 31L32 39L46 27L40 42L45 41L38 48L42 49L33 53Z"/>
+  </g>
+  <g transform="translate(202 0)">
+    <use href="#flag" fill="#dc952c"/>
+    <path fill="#2c2539" d="M14 35Q8 23 19 27L24 31L33 31Q45 21 43 35L39 40L42 51L32 63H24L13 50L17 39Z"/>
+    <path fill="#fff0bc" d="M26 32H30L34 44L31 54H25L22 44ZM15 42L23 55L17 52ZM41 42L33 55L39 52Z"/>
+  </g>
+</svg>

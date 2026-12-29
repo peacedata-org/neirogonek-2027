@@ -20,6 +20,7 @@ import { TILES } from "../tiles.ts";
 import { reading } from "../web/pieces.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
+import { previousPotter } from "./potter.ts";
 import { previousFrames } from "./frames.ts";
 import { type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
@@ -77,6 +78,8 @@ export type Client = {
   legacyMenu?: boolean;
   /** Телевизор не знает широкой строки «Вопросы от своих». */
   noCollect?: boolean;
+  /** На странице телевизора или пульта ещё нет плитки «Гарри Поттер». */
+  noPotter?: boolean;
   /** Страница открыта до «Рекламной паузы»: ролик она поставит поверх ответа, ей хватит картинки */
   noAds?: boolean;
   zone?: number;
@@ -293,18 +296,28 @@ export class Rooms {
 
   private async load({ room: id, tv, ip, demo, previous }: Client) {
     const file = `${this.dir}/${id}.json`;
-    const saved = await readJson<{ facts?: Fact[]; parts?: Parts; used?: string[] }>(file);
+    const saved = await readJson<{
+      facts?: Fact[];
+      parts?: Parts;
+      used?: string[];
+      menuSize?: number;
+      sel?: number;
+      card?: number | null;
+    }>(file);
     if (!saved && !(tv && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
-    const { facts = [], parts, ...state } = saved ?? {};
+    // До «Гарри Поттера» было 10 плиток. Сохраняем выбранную кнопку под ними и открытый сбор вопросов.
+    const { facts = [], parts, menuSize = 10, ...state } = saved ?? {};
+    if (state.card === menuSize) state.card = TILES.length;
+    if (state.sel !== undefined && state.sel >= menuSize) state.sel += TILES.length - menuSize;
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
-    // У продолжающегося вечера своя история. В новый берём только номера кадров,
+    // У продолжающегося вечера своя история. В новый берём только номера кадров и вопросов про Гарри Поттера,
     // без счёта, личных вопросов и остальных данных предыдущей комнаты.
     if (!saved && previous && this.known.get(previous)?.demo === false) {
       const old =
         this.live.get(previous) ??
         (await readJson<{ used?: string[] }>(`${this.dir}/${previous}.json`).catch(() => null));
-      if (Array.isArray(old?.used)) alive.used = previousFrames(old.used);
+      if (Array.isArray(old?.used)) alive.used = [...previousFrames(old.used), ...previousPotter(old.used)];
     }
     const known = this.remember(id, ip, !!demo);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz, parts?.owners);
@@ -1480,6 +1493,7 @@ class Room {
     safely("Файл вечера", () =>
       writeJson(this.file, {
         ...this.show.s,
+        menuSize: TILES.length,
         code: known.code,
         pin: known.pin,
         who: known.who,
@@ -1569,16 +1583,16 @@ class Room {
     const state = { ...view, zone, code: this.known.code, pin: this.known.pin };
     // Общее для всех собираем один раз, своё у телефона только клипы, заказы и «parts»
     const screens: string[] = [];
-    let phone = "";
+    const phones: string[] = [];
     const smsWait = this.sms.wait(this.id);
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
       if (tv) {
-        const layout = ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2;
+        const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + (ws.data.noPotter ? 3 : 0);
         const plain = !!ws.data.noAds && state.game?.name === "frame";
         ws.send(
-          (screens[layout + (home ? 3 : 0) + (plain ? 6 : 0)] ??= JSON.stringify({
+          (screens[layout + (home ? 6 : 0) + (plain ? 12 : 0)] ??= JSON.stringify({
             ...state,
             ...(plain && { game: { ...state.game!, media: null } }),
             ...this.show.menuFor(ws.data),
@@ -1594,13 +1608,14 @@ class Room {
         );
         continue;
       }
-      phone ||= JSON.stringify({
+      const phone = (phones[ws.data.noPotter ? 1 : 0] ??= JSON.stringify({
         ...state,
+        ...this.show.menuFor(ws.data),
         facts: this.facts,
         own: this.show.s.own.map(({ id, text }) => ({ id, text })),
         tuning: this.show.tuning,
         ...(smsWait && { smsWait }),
-      } satisfies FromServer).slice(0, -1);
+      } satisfies FromServer).slice(0, -1));
       const parts = Object.fromEntries(Object.entries(this.parts).map(([k, p]) => [k, p.view(me)]));
       const own = { asked: this.clipsFor(me), orders: this.show.ordersOf(me), parts } satisfies Partial<View>;
       ws.send(`${phone},${JSON.stringify(own).slice(1)}`);
