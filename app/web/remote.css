@@ -2395,6 +2395,7 @@ form.code button {
 }
 /* Уроки: ролик, два слова и «Попробовать» */
 #share,
+#share-song,
 #teach,
 #toGuests {
   display: flex;
@@ -2407,6 +2408,7 @@ form.code button {
   text-align: left;
 }
 #share small,
+#share-song small,
 #teach small,
 #toGuests small {
   display: block;
