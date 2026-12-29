@@ -1685,14 +1685,14 @@ describe("меню", () => {
     s.do({ a: "back" });
     expect(s.s.sel).toBe(tileIndex("orders"));
   });
-  it("неполный ряд не мешает подняться к премии и вернуться к уроку", () => {
+  it("неполный ряд не мешает подняться к миссиям и вернуться к уроку", () => {
     const s = start({ mode: "menu", on: true, sel: TILES.length });
     s.do({ a: "up" });
     expect(s.s.sel).toBe(TILES.length + 3);
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(tileIndex("awards"));
+    expect(s.s.sel).toBe(tileIndex("missions"));
     expect(s.do({ a: "right" })).toBe(true);
-    expect(s.s.sel).toBe(tileIndex("potter"));
+    expect(s.s.sel).toBe(tileIndex("awards"));
     expect(s.do({ a: "right" })).toBe(false);
     s.do({ a: "left" });
     s.do({ a: "down" });
@@ -1729,7 +1729,7 @@ describe("меню", () => {
     expect(s.do({ a: "ok" })).toBe(false);
     s.do({ a: "back" });
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(tileIndex("potter"));
+    expect(s.s.sel).toBe(tileIndex("awards"));
     s.do({ a: "down" });
     s.do({ a: "down" });
     s.do({ a: "right" });
@@ -1739,8 +1739,10 @@ describe("меню", () => {
     expect(s.s.wide).toBe(1);
     s.do({ a: "left" });
     s.do({ a: "down" });
-    expect(s.s.sel).toBe(tileIndex("battle"));
+    expect(s.s.sel).toBe(tileIndex("potter"));
     s.do({ a: "right" });
+    expect(s.s.sel).toBe(tileIndex("battle"));
+    for (const a of ["down", "left", "left"]) s.do({ a });
     expect(s.s.sel).toBe(tileIndex("orders"));
     s.do({ a: "ok" });
     expect([s.s.mode, s.s.card]).toEqual(["studio", tileIndex("orders")]);

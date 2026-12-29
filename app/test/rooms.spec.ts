@@ -294,7 +294,7 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   await old.send({ do: { a: "ok" } });
   expect(old.view().game?.name).toBe("battle");
   await remote.send({ do: { a: "menu" } });
-  for (const a of ["down", "left", "left"]) await remote.send({ do: { a } });
+  await remote.send({ do: { a: "right" } }); // по раскладке первого телевизора, а он старый
   const orders = TILES.findIndex((t) => t.action === "orders");
   expect([old.view().sel, tv.view().sel]).toEqual([1, orders]);
   await old.send({ do: { a: "ok" } });
@@ -330,7 +330,7 @@ test.concurrent("страница до Гарри Поттера сохраня�
 });
 
 test.concurrent("страница, где Гарри Поттер ещё последний, открывает ту плитку, которую видно", async () => {
-  const { enter, rooms } = studio();
+  const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
   const old = await enter("same", "before", true, { potterLast: true });
   const tv = await enter("same", "now", true);
   await old.send({ do: { a: "ok" } });
