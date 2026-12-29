@@ -133,14 +133,14 @@ export class Admin {
       // Тяжёлый каталог нужен только при открытии списка. Не возим его в ежесекундных обновлениях.
       const id = url.searchParams.get("track");
       if (id === null) {
-        const catalog = this.world.songs.map(({ id, artist, title, adult, clip }): AdminTrack => ({
+        const catalog = this.world.songs.map(({ id, artist, title, adult, clip, dull }): AdminTrack => ({
           id,
           artist,
           title,
           adult: !!adult,
           cover: adult ? "" : clip,
           first: FIRST.includes(id),
-          delayed: LATER_ARTISTS.has(artist),
+          delayed: LATER_ARTISTS.has(artist) || !!dull,
         }));
         return Response.json(catalog, { headers: HEAD });
       }

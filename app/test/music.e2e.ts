@@ -706,22 +706,24 @@ async function duet(fake?: (v: View) => void) {
   return { a, b, did, touch, line, side, button, playing, orders, rest, anew, hold };
 }
 
+/** Нажать сразу. Обычный tap ждёт, пока строка встанет на место: под нагрузкой палец соседа лежал бы дольше полсекунды,
+ *  а это уже долгое нажатие, и click после него не приходит */
+const quick = (part: Locator) => part.evaluate((e: HTMLElement) => e.click());
 /** Палец на кнопке, а её смысл тем временем меняет сосед: делаем только то, на что нажали */
 async function fingers() {
   const { a, b, did, line, side, button, playing, orders, rest, hold } = await duet();
   // Плюс, крестик и сердечко, пока на них палец, меняет сосед
   const first = await rest(0);
-  // Палец ниже середины: над строкой встанет заголовок «Заказали», и она съедет, но не из-под пальца
-  await hold(side(first), () => side(first, b).tap(), 0.8);
+  await hold(side(first), () => quick(side(first, b)));
   check("палец на плюсе, а песню заказал сосед: заказ цел", !did.length && (await orders()).join() === first, did);
   check("и говорим, какая она", (await strip(a)).endsWith("следующая"), await strip(a));
-  await hold(side(first), () => side(first, b).tap());
+  await hold(side(first), () => quick(side(first, b)));
   check("палец на крестике, а сосед убрал сам: другую не трогаем", !did.length && !(await orders()).length, did);
   const liked = await rest(0);
-  await hold(line(liked).locator(".heart"), () => line(liked, b).locator(".heart").tap());
+  await hold(line(liked).locator(".heart"), () => quick(line(liked, b).locator(".heart")));
   check("палец на сердечке, а его поставил сосед: не снимаем", !did.length, did);
   const [low, late] = [await rest(2), await rest(5)];
-  await hold(line(low).locator("button").first(), () => line(late, b).locator(".heart").tap(), 0.1);
+  await hold(line(low).locator("button").first(), () => quick(line(late, b).locator(".heart")), 0.1);
   check("под палец приехала другая песня: не заказываем", !did.length && !(await orders()).length, did);
 
   // В поиске строка стоит на месте, меняется только её смысл
@@ -730,7 +732,7 @@ async function fingers() {
   await nap(a);
   await side(low).tap();
   await nap(b);
-  await hold(side(low), () => side(low, b).tap());
+  await hold(side(low), () => quick(side(low, b)));
   check("палец на своей галочке, а сосед отменил: заново не заказываем", !did.length && !(await orders()).length, did);
   await hold(side(low), () => button(b).tap());
   check("палец на плюсе, а сосед вернул мой заказ: не отменяем", !did.length && (await orders()).join() === low, did);

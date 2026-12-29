@@ -93,6 +93,7 @@ export const AREAS: Row[] = [
   [/^server\/(keyframes|taste|first|ties)\.ts$|^artists\.json$/, ["e2e", "dup", "links", "mirrors", "ahead"]],
   [/^server\/taste\.ts$/, ["music"]], // настроения на пульте
   [/^server\/first\.ts$/, ["opener-start", "hello"]],
+  [/^server\/skips\.ts$/, ["music", "e2e"]],
   [/^server\/(links|tint|rate|spawn|errors)\.ts$|^sites\.ts$/, ["links", "dup"]],
   [/^server\/(links|errors)\.ts$|^sites\.ts$/, ["music"]],
   [/^server\/(spawn|tune)\.ts$/, ["game", "lock", "mobile", "opener-start"]],

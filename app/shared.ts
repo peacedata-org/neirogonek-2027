@@ -29,6 +29,8 @@ export type Song = Brief & {
   adult?: boolean;
   /** Сама не играет и в списках не видна: её находят в поиске, а дальше заказ или сердечко */
   hidden?: boolean;
+  /** Почти все её переключают: стоит ближе к концу очереди (server/skips.ts) */
+  dull?: boolean;
 };
 /** Карточка настройки. late: сколько ещё прибавят песни 18+. want: 1 хочу, -1 не надо, 0 всё равно */
 export type Pill = { key: string; name: string; count: number; late: number; want: number };

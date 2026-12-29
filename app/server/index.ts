@@ -30,6 +30,7 @@ import { SEO } from "./seo.ts";
 import { shelve } from "./shelf.ts";
 import { keep } from "./sentry.ts";
 import { moderator } from "./moderator.ts";
+import { sift } from "./skips.ts";
 import { SmsChat } from "./sms.ts";
 import { wrap } from "./gift.ts";
 import { dress, songUrl } from "./song-link.ts";
@@ -75,6 +76,8 @@ const rooms = new Rooms(
   sms,
 );
 const { crashed } = keep(DATA, rooms);
+sift(songs, pulse);
+setInterval(() => sift(songs, pulse), DAY).unref();
 watchPlaces(DATA);
 mirrors.watch(`${DATA}/mirrors.json`, songs, rooms.taken, rooms.remind);
 patrol(env);
