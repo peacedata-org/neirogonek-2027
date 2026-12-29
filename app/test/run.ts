@@ -366,6 +366,10 @@ function remember(name: string, took: number) {
 /** last: больше не повторяем, как бы ни кончилось. long: своего предела ей уже не хватило, даём общий */
 type Task = Job & { tries: number; last?: boolean; long?: boolean };
 let quiet = false;
+/** Замок прежнего кода: держим его, когда можем */
+let gate: Lock | null = null;
+/** Замок у прежнего кода: идём рядом с ним на одном гостевом месте */
+let guest = false;
 
 /** Все проверки: браузеров не больше SEATS на весь компьютер */
 async function all(names: string[], rest: Promise<unknown>) {
@@ -428,7 +432,8 @@ async function all(names: string[], rest: Promise<unknown>) {
     await Promise.all(held.map((x) => x.free()));
   }
 
-  const desk = new Desk(SEATS, about);
+  const seats = new Desk(SEATS, about);
+  let desk = guest ? new Desk(1, about, "гость: ") : seats;
   // Большой прогон спрашивает места реже: освободилось одно, и маленький успевает взять его первым
   const beat = names.length > SMALL ? 300 : 100;
   /** Запускает всё из очереди и ждёт конца. Повтор возвращается в неё же */
@@ -445,6 +450,10 @@ async function all(names: string[], rest: Promise<unknown>) {
     let idle = since;
     let said = 0;
     for (; line.size || busy; await Bun.sleep(beat)) {
+      // Пока хоть один новый прогон держит этот замок, прежний код в соседних копиях ждёт и не откроет свои пять
+      // браузеров поверх наших. Взяли его из гостей: прежний прогон кончился, дальше места общие
+      gate ??= take("браузеры", about);
+      if (gate && guest) [guest, desk] = [false, seats];
       while (line.sides) {
         const side = any("сбоку", SIDE);
         if (!side) break;
@@ -453,9 +462,10 @@ async function all(names: string[], rest: Promise<unknown>) {
       if (line.size) {
         let job: Task | undefined;
         const held = await desk.take((room) => {
-          const next = line.next(room, Date.now(), quiet);
+          // У гостя место одно, и проверке на несколько браузеров больше взять негде: идёт на нём
+          const next = line.next(guest && room ? SEATS : room, Date.now(), quiet);
           job = next.go;
-          return next.save ? null : (job?.seats ?? 0);
+          return next.save ? null : Math.min(job?.seats ?? 0, room);
         });
         if (job) go(job, held);
       }
@@ -489,9 +499,11 @@ async function browsers(rest: Promise<unknown>) {
   if (!existsSync(`${data}/clips`)) stop(`Нет клипов в ${data}. Где они, скажите через HOME_DATA`, 1);
   // Свой снимок сборки: пока идут проверки, в папке можно собирать дальше
   cpSync(`${app}/dist`, `${scratch}/dist`, { recursive: true });
-  // Прежний код в соседних копиях мест не знает и на любом прогоне держит этот замок: его ждут и маленькие
-  if (names.length > SMALL) await lock("браузеры");
-  else await wait("браузеры", async () => ((await ask("браузеры"))?.old ? null : true));
+  // Прежний код в соседних копиях мест не знает и на любом прогоне держит этот замок, а таких прогонов очередь:
+  // маленький ждал их по сорок минут. Поэтому он идёт рядом гостем, по одной проверке, а большой ждёт, как раньше
+  if (names.length > SMALL) gate = await lock("браузеры");
+  else guest = !!(await ask("браузеры"))?.old;
+  if (guest) console.log("Рядом идёт прогон с прежним кодом: проверки пойдут по одной, не дожидаясь его");
   return all(names, rest);
 }
 
