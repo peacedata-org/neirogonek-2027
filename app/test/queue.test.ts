@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { CHECKS, expand, GROUPS, NAMES } from "./checks.ts";
-import { blend, guess, type Job, LIMIT, limit, Line, PATIENCE, same } from "./queue.ts";
+import { blend, guess, type Job, LIMIT, limit, Line, noon, PATIENCE, same } from "./queue.ts";
 
 const job = (name: string, seats: number, seconds: number, more: Partial<Job> = {}): Job => ({
   name,
@@ -126,4 +126,22 @@ test("таблица проверок: общее имя зовёт все ча�
   // Адрес сервера run.ts ставит ещё раньше, половину lag ждёт третьей
   expect(CHECKS["lag-pair"]!.args!("/снимки")).toEqual(["/снимки", "pair"]);
   expect(CHECKS["party-awards"]).toMatchObject({ file: "party.e2e.ts", env: { PARTY_PART: "awards" } });
+});
+
+test("около полуночи у проверки пояс, где сейчас полдень, днём пояс свой", () => {
+  // Часы теста идут по UTC: местный час и есть час UTC
+  const at = (time: string) => new Date(`2026-12-30T${time}:00Z`);
+  expect(new Date().getTimezoneOffset()).toBe(0);
+  for (const time of ["00:30", "12:00", "23:19"]) expect(noon(at(time))).toEqual({});
+  expect([noon(at("23:20")), noon(at("23:59")), noon(at("00:29"))]).toEqual([
+    { TZ: "Etc/GMT+11" },
+    { TZ: "Etc/GMT+11" },
+    { TZ: "Etc/GMT-12" },
+  ]);
+  expect(noon(at("23:45"), "Europe/Moscow")).toEqual({});
+  // В этом поясе и правда полдень
+  for (const time of ["23:40", "00:10"]) {
+    const hour = new Intl.DateTimeFormat("en-GB", { timeZone: noon(at(time)).TZ, hour: "2-digit", hourCycle: "h23" });
+    expect(hour.format(at(time))).toBe("12");
+  }
 });

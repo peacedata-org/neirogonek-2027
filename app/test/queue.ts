@@ -31,6 +31,17 @@ export const limit = (seconds?: number) =>
 
 /** Те же ли это неудачи. Сценарии внутри проверки идут рядом, поэтому порядок строк не важен. Числа тоже: замеры и порты
  *  у каждой попытки свои */
+/** С 23:30 до 00:30 страница в эфире новую версию не берёт (night в web/ripe.ts): проверки смены страницы падали бы
+ *  каждую ночь. Запущенной в этот час даём пояс, где сейчас полдень, и серверу, и браузеру. Пояс задали сами: не трогаем.
+ *  Нужен он тем, кто выкладывает новую версию через test/release.ts */
+export function noon(now: Date, own?: string): { TZ?: string } {
+  const minute = now.getHours() * 60 + now.getMinutes();
+  // Запас в 10 минут: проверка идёт не дольше LIMIT
+  if (own || (minute >= 30 && minute < 23 * 60 + 20)) return {};
+  const shift = 12 - now.getUTCHours();
+  // В именах Etc знак наоборот: Etc/GMT-3 это UTC+3
+  return { TZ: `Etc/GMT${shift > 0 ? "-" : "+"}${Math.abs(shift)}` };
+}
 export const same = (a: string[], b: string[]) => {
   const [x, y] = [a, b].map((all) => all.map((line) => line.replace(/\d+([.,]\d+)?/g, "#")).sort());
   return x!.join("\n") === y!.join("\n");

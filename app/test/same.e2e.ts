@@ -92,6 +92,8 @@ async function walk(at: Pult, page: Page, snap: string) {
       await at.locator("#evening").evaluate((e: HTMLDetailsElement) => (e.open = true));
       // Длинное название заняло бы две строки и сдвинуло всё, что ниже
       await at.locator("#share-song small").evaluate((e: HTMLElement) => (e.style.display = "none"));
+      // Новый вечер на пробном пульте лендинга не предлагают: стирать там нечего
+      await at.locator("#renew").evaluate((e: HTMLElement) => (e.style.display = "none"));
     }
     await page.waitForTimeout(250);
     // Нажатая кнопка ещё сжата: меряем, когда отпустит
