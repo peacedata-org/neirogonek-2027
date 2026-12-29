@@ -382,8 +382,12 @@ class Yes:
     def close(self): pass
 for x in ("SITED", "NET", "LAUNCH", "ROADS", "BELL", "END", "MAIL"): setattr(watch, x, getattr(watch, x, 0) / 20)
 def ask(url, *a):
-    time.sleep(0.27 if url in watch.OTHERS else 0.5)
-    if url in watch.OTHERS: return Yes()
+    # Один сосед отвечает вовремя, другой завис. Иначе при нагрузке оба промахиваются
+    # мимо NET (0,3 с) и вместо зависшей почты проверяем отсутствие интернета.
+    if url in watch.OTHERS:
+        time.sleep(0.15 if url == watch.OTHERS[0] else 30)
+        return Yes()
+    time.sleep(0.5)
     raise TimeoutError("timed out")
 class Mail:
     def __init__(self, *a, **k): time.sleep(${mail})
