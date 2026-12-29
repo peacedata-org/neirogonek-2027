@@ -13,3 +13,5 @@ export function sync(server: number) {
 export const now = () => (ahead === null ? Date.now() : performance.now() + ahead);
 /** Сервер на связи: он подаёт голос раз в четыре секунды. Wi-Fi пропадает молча, и сокет узнаёт об этом позже */
 export const linked = () => performance.now() - heard < 6000;
+/** Телевизор спал. Счётчик во сне мог стоять, и связь, пропавшая час назад, казалась бы живой: ждём, пока сервер отзовётся */
+export const unheard = () => void (heard = -1e9);

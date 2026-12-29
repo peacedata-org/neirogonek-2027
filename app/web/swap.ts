@@ -8,8 +8,9 @@ import { hear, heir, home, type Kit, tell } from "./home.ts";
 import { type Air, between, resting } from "./ripe.ts";
 import { makeShell } from "./shell.ts";
 
-/** Игра или передача надолго: вторая страница всё это время держала бы память. Уберём, а вернутся к песням, поставим снова */
-const AWAY = 60;
+/** Игра или передача надолго: вторая страница всё это время держала бы память. Уберём, а вернутся к песням, поставим снова.
+ *  Больше минуты: на паузе она как раз столько и ждёт (CALM в ripe.ts) */
+const AWAY = 70;
 
 type Hooks = {
   room: () => string;

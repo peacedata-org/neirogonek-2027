@@ -92,6 +92,15 @@ describe("вечер идёт, песня сменилась", () => {
   test("проснулся на паузе: минуту не ждём, но и рядом с нажатием не моргаем", () => {
     expect([4999, 5000].map((still) => resting({ ...rest, woke: true, still }))).toEqual([false, true]);
   });
+  test("проснулся: связь, что была до сна, не в счёт, пока сервер не отзовётся", async () => {
+    const { linked, sync, unheard } = await import("../web/time.ts");
+    sync(Date.now());
+    expect(linked()).toBe(true);
+    unheard();
+    expect(linked()).toBe(false);
+    sync(Date.now());
+    expect(linked()).toBe(true);
+  });
   test("спал, если молчал пять минут: скрытую вкладку браузер будит раз в минуту", () => {
     const now = Date.UTC(2026, 11, 31, 18);
     expect([now - MINUTE, now - 5 * MINUTE, now + MINUTE, 0].map((was) => slept(was, now))).toEqual([

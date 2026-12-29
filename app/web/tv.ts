@@ -38,7 +38,7 @@ import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie } from "./players.ts";
 import { quiet } from "./ripe.ts";
 import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
-import { linked } from "./time.ts";
+import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
@@ -675,6 +675,8 @@ async function refused(why: string) {
   // Запас раньше первой причины: длинную строку журнал режет с конца
   tell(`${why}, server ${answer || "silent"}, ${shelf}, first ${first}`, clip, sec);
   if (cue !== was || !player.error) return;
+  // На паузе не листаем: с новой песней сервер снял бы с неё весь вечер. Снимут сами, а клип так и не открылся: тогда дальше
+  if (S && S.on && S.paused) return halt("Клип не открылся");
   const next = S && S.next[0];
   // Без связи листаем, только если следующий клип уже в запасе
   if (S && S.on && able(video) && (!lost || (next && ready(next.clip))) && refusals.size < 3) return finish();
@@ -697,7 +699,7 @@ function halt(why: string) {
   if (!S || !S.on) return; // вечер не начали: попробуем, когда включат
   if (loaded > 0) post({ tv: { n: loaded, broken: true, ...(stands() ? { stuck: true } : {}) } });
   // На телефоне то же самое говорит кнопка поверх кадра
-  if (!inPhone && !eve.scene && !moment.on && !minor())
+  if (!inPhone && !eve.scene && !moment.on && !minor() && !S.paused)
     warn(halted, telly ? "ОК: включить снова" : `Включить снова${pc ? " (Enter)" : ""}`);
   waiting = setTimeout(again, WAITS[Math.min(tries++, WAITS.length - 1)]! * 1000);
 }
@@ -1838,17 +1840,16 @@ const restful = () =>
   });
 /** Новая страница уже сказала, что эфир у неё идёт */
 let settled = false;
-/** Песня пошла со звуком, или ей и не положено идти: пока подключались, нажали паузу, включили игру, выключили вечер */
-const fine = () =>
-  !!S &&
-  !blocked &&
-  !halted &&
-  (!S.on ||
-    S.paused ||
-    S.mode !== "clip" ||
-    moment.on ||
-    !!eve.scene ||
-    (loaded === S.n && !player.paused && !player.muted && !player.error && moving()));
+/** Песня пошла со звуком, или ей и не положено идти: пока подключались, включили игру, выключили вечер.
+ *  На паузе ждём её кадра: не откроется, и вечер вернётся к прежней странице, пока она ещё здесь */
+const fine = () => {
+  if (!S || blocked || halted) return false;
+  if (!S.on || moment.on || eve.scene) return true;
+  const parked = S.paused && (S.mode === "clip" || S.mode === "menu");
+  if (!parked && (S.paused || S.mode !== "clip")) return true;
+  if (loaded !== S.n || player.error) return false;
+  return parked ? player.readyState > 1 : !player.paused && !player.muted && moving();
+};
 function settle() {
   // Оборвалась связь: прежнюю не отпускаем, пока она у нас не живая. linked() верит в неё ещё несколько секунд
   if (settled || !here || !post.open() || !fine()) return;
@@ -1923,7 +1924,11 @@ const asks = () => blocked || !!halted || $("warn").classList.contains("on") || 
 /** Что на экране и с какого времени: меню на паузе листают и с телефона */
 let posed = { is: "", at: 0 };
 function second() {
-  pulse();
+  if (pulse()) {
+    // Связь и тишина, что были до сна, уже не в счёт
+    unheard();
+    posed.at = performance.now();
+  }
   const is = S ? [S.on, S.paused, S.mode, S.n, S.seek, S.sel, S.card, S.vol, S.mute].join() : "";
   if (posed.is !== is) posed = { is, at: performance.now() };
   const fresh = demo || inPhone ? "" : stale("tv");
