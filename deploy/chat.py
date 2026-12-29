@@ -88,6 +88,8 @@ def load():
     for path in (BOOK, SPARE):
         try:
             book = json.loads(path.read_text())
+            if not book["me"]["id"]:  # его пишем первым делом: нет, значит, это не наша книга, а обломок
+                raise ValueError
             # В старой книге ответа агента ждали и участники
             book["open"] = [x for x in book.get("open", []) if x["boss"]]
             return book
@@ -231,9 +233,8 @@ def ring(env, now):
     try:
         duty.ring(env["TG_HOOK"])
         fails = 0
-    except TimeoutError:
-        fails = 0  # соединились и отправили, ответа не дождались: скорее всего, дошло
     except Exception as e:
+        # Не дождались ответа: может, и дошло, но хозяину так не скажешь. Лишний раз разбудить дешевле, чем не разбудить
         # Только имя ошибки: в её тексте бывает адрес звонка, а это ключ
         print(f"Не дозвонился, попробую ещё: {type(e).__name__}")
         fails = book.get("fails", 0) + 1
@@ -394,20 +395,19 @@ def pair(env):
     print(f"https://t.me/{book['me']['name']}?start={book['pair']['private']}")
 
 
-def claim(key):
-    """Отвечает один: двух агентов могли разбудить об одном и том же"""
+def claim(key, more):
+    """Отвечает один: двух агентов могли разбудить об одном и том же. Смотрим под замком: пока решали, мог ответить другой"""
     with locked():
         book = load()
-        for x in book["open"]:
-            if x["key"] == key:
-                if 0 <= time.time() - x.get("sending", 0) < 60:
-                    sys.exit("На это сообщение прямо сейчас уже отвечают")
-                x["sending"] = time.time()
+        line = find(book, key, more)
+        if 0 <= time.time() - line.get("sending", 0) < 60:
+            sys.exit("На это сообщение прямо сейчас уже отвечают")
+        line["sending"] = time.time()
         save(book)
 
 
-def send(env, text, line=None, end=None, take=False):
-    """В чат команды или ответом на line. take: ответили «взялся», обращение остаётся открытым"""
+def send(env, text, line=None, end=None, take=False, more=False):
+    """В чат команды или ответом на line. take: ответили «взялся», обращение остаётся открытым. more: дописываем к закрытому"""
     text = text.strip()
     book = load()
     chat = line["chat"] if line else book.get("chat")
@@ -420,15 +420,15 @@ def send(env, text, line=None, end=None, take=False):
     # Агента могут уговорить показать ключ. Чат не место ключам, кто бы ни просил
     if keys := secrets_in(env, text):
         sys.exit(f"Не отправил: в тексте {keys[0]} из data/.env")
-    more = {"reply_parameters": {"message_id": line["id"], "allow_sending_without_reply": True}} if line else {}
+    where = {"reply_parameters": {"message_id": line["id"], "allow_sending_without_reply": True}} if line else {}
     if line and line.get("topic"):
-        more["message_thread_id"] = line["topic"]
+        where["message_thread_id"] = line["topic"]
 
     def post():
-        return call(env["TG_TOKEN"], "sendMessage", chat_id=chat, text=text, link_preview_options={"is_disabled": True}, **more)
+        return call(env["TG_TOKEN"], "sendMessage", chat_id=chat, text=text, link_preview_options={"is_disabled": True}, **where)
 
-    if line:
-        claim(line["key"])
+    if line and line["boss"]:
+        claim(line["key"], more)
     try:
         done = watch.within(max(0, end - time.monotonic()), post) if end else post()
     except Refused as e:
@@ -436,7 +436,7 @@ def send(env, text, line=None, end=None, take=False):
         if line and not isinstance(e, Unsure):
             with locked():
                 book = load()
-                for x in book["open"]:
+                for x in [*book["open"], *book["log"]]:
                     if x["key"] == line["key"]:
                         x.pop("sending", None)
                 save(book)
@@ -444,10 +444,11 @@ def send(env, text, line=None, end=None, take=False):
     with locked():
         book = load()
         note(book, {"key": f"bot-{chat}-{done['message_id']}", "chat": chat, "id": done["message_id"], "name": "Бот", "boss": False, "text": text, "to": "", "of": line["key"] if line else "", "at": time.time()})
-        for x in book["open"] if line and take else []:
+        for x in [*book["open"], *book["log"]] if line else []:
             if x["key"] == line["key"]:
-                x.update(taken=time.time())
                 x.pop("sending", None)
+                if take:
+                    x["taken"] = time.time()
         if line and not take:
             book["open"] = [x for x in book["open"] if x["key"] != line["key"]]
         save(book)
@@ -530,7 +531,7 @@ def main():
         text = sys.stdin.read() if a.text == "-" else a.text
         if a.do == "say":
             return send(env, text)
-        send(env, text, find(load(), a.key, a.more), take=a.do == "take")
+        send(env, text, find(load(), a.key, a.more), take=a.do == "take", more=a.more)
     except Unsure as e:
         sys.exit(f"Неизвестно, дошло ли: {watch.why(e)}. Прежде чем повторять, спросите в чате или посмотрите сами")
     except (OSError, ValueError, Refused) as e:
