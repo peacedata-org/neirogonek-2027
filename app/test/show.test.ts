@@ -7,6 +7,7 @@ import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
 import { address, Limit } from "../server/limits.ts";
 import { FIRST } from "../server/first.ts";
+import { potter } from "../server/potter.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
 import type { GameName, Song } from "../shared.ts";
@@ -1932,5 +1933,109 @@ describe("настройка плейлиста", () => {
     expect(s.tuning.fit).toBe(0);
     s.do({ a: "next" });
     expect(s.view().next.length).toBeGreaterThan(0);
+  });
+});
+
+describe("новый вечер", () => {
+  /** Вечер, в котором всё уже не как вначале */
+  const lived = () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.report({ n: 1, pos: 50, dur: 200 });
+    s.do({ a: "seek", x: 60 });
+    s.do({ a: "next" });
+    s.report({ n: 2, pos: 50, dur: 200 });
+    s.do({ a: "want", x: `+${ADULT}` });
+    s.do({ a: "add", x: s.view().up[20]! }, "телефон");
+    s.do({ a: "love", x: s.view().up[25]! });
+    s.do({ a: "later", x: s.view().up[5]! });
+    s.do({ a: "place", x: s.view().up[10]!, after: s.view().up[3]! });
+    s.addSong({ ...SONGS[0]!, id: "link:x", title: "Наша", clip: "x" }, "телефон");
+    s.s.own = questions();
+    s.do({ a: "own" });
+    s.do({ a: "guide" });
+    for (const c of [
+      { a: "talks", x: 0 },
+      { a: "vol", x: 35 },
+      { a: "mute", x: 1 },
+      { a: "kar", x: 0 },
+      { a: "sms", x: 0 },
+      { a: "shift", x: 0.2 },
+      { a: "wide" },
+      { a: "eve", x: "bells" },
+      { a: "zone", x: 300 },
+    ])
+      expect(s.do(c), c.a).toBe(true);
+    s.say("Привет");
+    Object.assign(s.s, { eveOff: 123, used: ["frame:199", "own:1", potter[0]!.id] });
+    return s;
+  };
+
+  it("всё про компанию стёрто, всё про дом осталось", () => {
+    const s = lived();
+    for (const x of [s.s.hist, s.s.loved, s.s.later, s.s.held, s.s.own, s.s.mine]) expect(x.length).toBeGreaterThan(0);
+    expect([s.s.on, s.s.talks, !!s.s.game, !!s.s.story, s.s.q > 0]).toEqual([true, false, true, true, true]);
+    expect(Object.keys(s.owners).length).toBeGreaterThan(0);
+    const was = JSON.stringify(s.s);
+    const next = s.afresh();
+    const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = s.s;
+    expect([seek, sayn > 0]).toEqual([1, true]);
+    expect(next.s).toEqual({
+      ...start({ zoneFix: 300 }).s,
+      ...{ vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, seek, sayn },
+      n: n + 100,
+      used: ["frame:199", potter[0]!.id],
+      order: expect.any(Array) as string[],
+    });
+    expect([next.zone, next.owners, next.songs.has("link:x"), complete(next)]).toEqual([300, {}, false, true]);
+    expect(next.s.shift).not.toBe(s.s.shift);
+    expect(JSON.stringify(s.s)).toBe(was);
+  });
+
+  it("разрешение на 18+ в новый вечер не переходит", () => {
+    const bold = SONGS.map((x, i) => ({ ...x, adult: i % 2 === 0 }));
+    const s = new Show(bold, TILES, {}, seeded(1));
+    s.do({ a: "want", x: `+${ADULT}` });
+    const next = s.afresh();
+    expect([next.tuning.adult.on, next.cur.adult]).toEqual([false, false]);
+    expect(next.view().up.filter((id) => next.songs.get(id)!.adult)).toEqual([]);
+  });
+
+  it("прошлый вечер возвращается с того же места, громкость нынешняя", () => {
+    const s = lived();
+    s.do({ a: "go", x: "clip" });
+    s.report({ n: s.s.n, pos: 50, dur: 200 });
+    const kept = () => {
+      const { q, hist, loved, own, pos } = s.s;
+      return structuredClone({ q, hist, loved, own, pos, song: s.cur.id, up: s.view().up, owners: s.owners });
+    };
+    const before = kept();
+    const old = s.s.n;
+    const next = s.afresh();
+    next.do({ a: "ok" });
+    next.do({ a: "next" });
+    next.do({ a: "vol", x: 80 });
+    s.revive(next);
+    expect(kept()).toEqual(before);
+    expect(s.s.vol).toBe(80);
+    expect(s.s.n).toBeGreaterThan(Math.max(old, next.s.n));
+    // Экран ещё открывает клип
+    s.report({ n: s.s.n, pos: 0, dur: 200 });
+    expect(s.s.pos).toBe(50);
+    s.report({ n: s.s.n, pos: 50.2, dur: 200 });
+    expect(s.s.pos).toBe(50.2);
+  });
+
+  it("нажатие о прежнем вечере не проходит ни в новом, ни в возвращённом", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    const old = s.s.n;
+    const next = s.afresh();
+    next.do({ a: "ok" });
+    expect(next.do({ a: "next", n: old })).toBe(false);
+    const fresh = next.s.n;
+    s.revive(next);
+    expect([s.do({ a: "next", n: old }), s.do({ a: "next", n: fresh })]).toEqual([false, false]);
+    expect(s.do({ a: "next", n: s.s.n })).toBe(true);
   });
 });

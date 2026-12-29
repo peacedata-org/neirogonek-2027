@@ -28,6 +28,9 @@ function mount(id: string, card: () => Card) {
       if ((e as Error).name === "AbortError") return; // передумали и закрыли окно
     }
     const ok = await copy(url);
+    clearTimeout(back);
+    back = undefined;
+    note.textContent = ok ? "Ссылка скопирована" : about;
     address.hidden = ok;
     if (!ok) {
       const link = address.querySelector("b")!;
@@ -35,8 +38,6 @@ function mount(id: string, card: () => Card) {
       getSelection()?.selectAllChildren(link);
       return;
     }
-    note.textContent = "Ссылка скопирована";
-    clearTimeout(back);
     back = setTimeout(() => {
       back = undefined;
       note.textContent = about;
@@ -63,7 +64,11 @@ export function mountShare() {
   const label = mount("share-song", () => ({ title: name(), text: name(), url: songLink(song!) }));
   return (p: View) => {
     song = p.song;
-    $("share-song").hidden = !p.on || !linkable(song);
+    const off = !p.on || !linkable(song);
+    $("share-song").hidden = off;
+    // Кнопки уже нет, а адрес прежней песни ещё висит под соседней
+    const address = $("share-url");
+    if (off && address.querySelector("b")!.textContent !== SITE_CARD.url) address.hidden = true;
     label(name());
   };
 }

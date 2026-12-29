@@ -1599,3 +1599,200 @@ test.concurrent("новая страница на том же экране: дл
   expect(anna.view().tvs).toBe(2);
   rooms.finish();
 });
+
+/** Вечер, который уже идёт: играет tv, гости заказали две песни */
+async function party() {
+  const all = studio();
+  const { room, tv, anna, boris } = await all.evening();
+  await anna.send({ do: { a: "ok" } });
+  const [a, b] = anna.view().up.slice(20) as [string, string];
+  await anna.send({ do: { a: "add", x: a } });
+  await anna.send({ do: { a: "add", x: b } });
+  const saved = () =>
+    JSON.parse(readFileSync(`${all.dir}/rooms/${room}.json`, "utf8")) as { on: boolean; q: number; facts: unknown[] };
+  return { ...all, room, tv, anna, boris, orders: [a, b], saved };
+}
+const anew = { evening: "new" };
+const back = { evening: "back" };
+
+test.concurrent("новый вечер: сброс на месте, никого никуда не переносит и лишнего не рассылает", async () => {
+  const { rooms, tv, anna, boris } = await party();
+  await anna.send({ do: { a: "vol", x: 35 } });
+  await anna.send({ whisper: "Кот Барсик" });
+  expect([anna.view().evening, anna.view().facts!.length]).toEqual(["new", 1]);
+  const { n } = anna.view();
+  await anna.send(anew);
+  for (const x of [tv, anna, boris])
+    expect(x.view()).toMatchObject({ on: false, q: 0, vol: 35, evening: "back", n: n + 100 });
+  expect([anna.view().orders, boris.view().orders, anna.view().facts]).toEqual([[], [], []]);
+  for (const x of [tv, anna, boris]) expect(x.news().map((m) => m.type)).not.toContain("move");
+  expect([...tv.all, ...anna.all, ...boris.all].join()).not.toMatch(/"past"|phone-of|owners/);
+  expect(tv.all.join()).not.toContain('"facts"');
+  rooms.finish();
+});
+
+test.concurrent("новый вечер нажали вдвоём: сброс один, и прошлый возвращается целым", async () => {
+  const { rooms, tv, anna, boris, orders } = await party();
+  const { n, song } = anna.view();
+  await tv.send({ tv: { n, pos: 50, dur: 200 } });
+  await Promise.all([anna.post(anew), boris.post(anew)]);
+  await wait();
+  expect(anna.view()).toMatchObject({ n: n + 100, on: false, evening: "back" });
+  await anna.send(back);
+  expect(anna.view()).toMatchObject({ n: n + 200, on: true, evening: "new", orders, song: { id: song.id } });
+  expect(anna.view().pos).toBeGreaterThanOrEqual(50);
+  expect(anna.view().pos).toBeLessThan(55);
+  for (const m of [back, { evening: "x" }, { evening: null }]) await boris.send(m);
+  expect(boris.view()).toMatchObject({ n: n + 200, on: true, evening: "new" });
+  rooms.finish();
+});
+
+test.concurrent("новый вечер: опоздавшие нажатия и отчёты экрана его не двигают и не включают", async () => {
+  const { rooms, tv, anna, boris } = await party();
+  const { n } = anna.view();
+  await Promise.all([
+    anna.post(anew),
+    tv.post({ tv: { n, pos: 60, dur: 200 } }),
+    tv.post({ tv: { n, ended: true } }),
+    boris.post({ do: { a: "next", n } }),
+    boris.post({ do: { a: "next" } }),
+    boris.post({ do: { a: "ok" } }),
+    boris.post({ do: { a: "vp" } }),
+  ]);
+  await wait();
+  expect(anna.view()).toMatchObject({ n: n + 100, on: false, pos: 0, vol: 65 });
+  await wait(600);
+  await boris.send({ do: { a: "ok" } });
+  expect(anna.view().on).toBe(true);
+  rooms.finish();
+});
+
+test.concurrent("новый вечер: сказанное о другом вечере его не трогает", async () => {
+  const { rooms, room, dir, anna, boris } = await party();
+  const file = () => readFileSync(`${dir}/rooms/${room}.json`, "utf8");
+  const draft = { to: "Маша", from: "Петя", words: "", ask: "", song: null };
+  const first = anna.view().era;
+  expect(first).toBe(0);
+  await boris.send(anew);
+  const { era } = anna.view();
+  expect(era).toBeGreaterThan(0);
+  // Черновик и заказ ушли с телефона, пока он ещё видел прошлый вечер
+  await anna.send({ part: "moment", data: { do: "save", draft }, era: first });
+  await anna.send({ whisper: "Кот Барсик", era: first });
+  expect(anna.view()).toMatchObject({ facts: [], parts: { moment: { draft: null, kept: false } } });
+  expect(file()).not.toMatch(/Маша|Барсик/);
+  // Вопрос «Вернуть?» висит у Анны, а Борис тем временем вернул вечер и начал ещё один
+  await boris.send({ ...back, era });
+  expect(anna.view()).toMatchObject({ era: first, on: true });
+  await boris.send({ ...anew, era: first });
+  const last = anna.view().era;
+  expect(last).toBeGreaterThan(era!);
+  await anna.send({ ...back, era });
+  expect(anna.view()).toMatchObject({ era: last, on: false, evening: "back" });
+  await wait(600);
+  await anna.send({ do: { a: "ok" }, id: 7, era });
+  expect(anna.view().on).toBe(false);
+  expect(anna.news()).toContainEqual({ type: "did", id: 7 }); // кнопка не ждёт зря
+  await anna.send({ do: { a: "ok" }, era: last });
+  expect(anna.view().on).toBe(true);
+  await anna.send({ part: "moment", data: { do: "save", draft }, era: last });
+  await until(() => file().includes("Маша"));
+  rooms.finish();
+  // Номер вечера переживает перезапуск
+  const later = studio(dir);
+  expect((await later.evening(room)).anna.view().era).toBe(last);
+  later.rooms.finish();
+});
+
+test.concurrent("новый вечер: на вопрос прошлой компании Аркадий уже не отвечает", async () => {
+  const { rooms, tv, anna, boris, saved } = await party();
+  await anna.post({ ask: "Как дела?" });
+  await anna.send(anew);
+  await wait(LINGER * 6 + 200);
+  expect([tv, anna, boris].flatMap((x) => x.all).join()).not.toMatch(/Угу|Барсик/);
+  expect(anna.view()).toMatchObject({ say: null, thinking: false, facts: [] });
+  expect(saved().facts).toEqual([]);
+  rooms.finish();
+});
+
+test.concurrent("новый вечер: клип прошлого больше не качается и в очередь не встаёт", async () => {
+  const { rooms, fake, anna, boris } = await party();
+  await anna.send({ link: tube("j") });
+  await anna.send(anew);
+  expect([fake.runs[0]!.signal.aborted, anna.asked(), boris.asked()]).toEqual([true, [], []]);
+  fake.runs[0]!.done();
+  await wait();
+  expect([anna.view().q, anna.asked()]).toEqual([0, []]);
+  await anna.send(back);
+  expect(anna.asked()).toMatchObject([{ state: "fail", mine: true }]);
+  expect([boris.asked(), anna.view().q]).toEqual([[], 2]);
+  rooms.finish();
+});
+
+test.concurrent("новый вечер: сервер выключили сразу после сброса, в файле уже новый", async () => {
+  const { dir, room, anna, saved } = await party();
+  await anna.send({ whisper: "Кот Барсик" });
+  await anna.post(anew);
+  expect(saved()).toMatchObject({ on: false, q: 0, facts: [] });
+  expect(readFileSync(`${dir}/rooms/${room}.json`, "utf8")).not.toContain("phone-of");
+  const later = studio(dir);
+  const again = await later.evening(room);
+  expect(again.anna.view()).toMatchObject({ on: false, q: 0, facts: [], orders: [], evening: "new" });
+  later.rooms.finish();
+});
+
+test.concurrent("проба: нового вечера нет", async () => {
+  const { rooms, enter } = studio();
+  const room = crypto.randomUUID();
+  await enter(room, "tv", true, { demo: true });
+  const anna = await enter(room, ANNA);
+  await anna.send({ do: { a: "ok" } });
+  const { n } = anna.view();
+  expect(anna.view()).not.toHaveProperty("evening");
+  await anna.send(anew);
+  await anna.send(back);
+  expect(anna.view()).toMatchObject({ n, on: true });
+  rooms.finish();
+});
+
+test.concurrent("новый вечер перед полуночью: начать уже нельзя, а вернуть случайно сброшенный можно", async () => {
+  const { rooms, room, anna } = await party();
+  // Двигаем полночь, а не часы: часы общие с комнатами соседних проверок
+  type Inside = { rooms: Map<string, Promise<{ eve(): object }>> };
+  const inside = (await (rooms as unknown as Inside).rooms.get(room))!;
+  const eve = inside.eve.bind(inside);
+  const midnight = (minutes: number) => {
+    const at = Date.now() + minutes * 60_000;
+    inside.eve = () => ({ ...eve(), at });
+  };
+  midnight(11);
+  await anna.send(anew);
+  expect(anna.view()).toMatchObject({ on: false, evening: "back" });
+  midnight(8);
+  await anna.send(back);
+  expect(anna.view().on).toBe(true);
+  expect(anna.view()).not.toHaveProperty("evening");
+  await anna.send(anew);
+  expect(anna.view().on).toBe(true);
+  rooms.finish();
+});
+
+// Не concurrent: срок общий на все проверки
+test("новый вечер: вышел срок, прошлый уже не вернуть", async () => {
+  const { regret } = STUDIO;
+  STUDIO.regret = 100;
+  try {
+    const { rooms, anna } = await party();
+    await anna.send(anew);
+    await wait(60);
+    await anna.send(back); // срок вышел только что, часы комнаты этого ещё не заметили
+    expect(anna.view().on).toBe(false);
+    await until(() => anna.view().evening === "new");
+    const { n } = anna.view();
+    await anna.send(back);
+    expect(anna.view()).toMatchObject({ n, on: false, q: 0 });
+    rooms.finish();
+  } finally {
+    STUDIO.regret = regret;
+  }
+});

@@ -475,9 +475,9 @@ const eve = makeEve(tv, {
 function finish() {
   if (opening) return closeOpener();
   if (loaded <= 0) return;
-  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
-  if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
   const n = loaded;
+  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
+  if (aside && !(S && S.intro)) return void setTimeout(() => loaded === n && finish(), 500);
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
@@ -935,7 +935,6 @@ async function load(p: View) {
     video.currentTime = m.at;
     return;
   }
-  const first = loaded <= 0;
   loaded = p.n;
   fresh = true;
   open(p.song.clip, true);
@@ -944,7 +943,7 @@ async function load(p: View) {
   const kept = ready(p.song.clip);
   // Песня уже звучит с середины кино: клип продолжит её, а не начнёт заново
   if (prelude.at(p.song.clip) !== null) prelude.open(player, !!kept, telly);
-  else if (first && pos > 3) player.currentTime = pos;
+  else if (pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
   const lines = (kept && kept.lines) || (await lyrics(p.song));
@@ -1448,6 +1447,12 @@ function show(p: View) {
     "bg",
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
+  // Начали новый вечер: прошлая песня могла идти одной дорожкой или ждать, пока откроется её клип
+  if (old && old.on && !p.on) {
+    unlisten();
+    if (halted) warn();
+    resume();
+  }
   if (!p.on && p.opener) armOpener();
   if (!old && p.on && p.opener && p.mode === "clip" && !p.paused && !demo) rejoin();
   // Телефон, уходя со страницы, ставит вечер на паузу: кино ждёт, пока его снимут
@@ -1457,11 +1462,13 @@ function show(p: View) {
     if (p.opener && p.mode === "clip") rejoin();
   }
   if (old && !old.on && p.on) {
-    if (opening && p.mode === "clip") playOpener();
+    // Вернули прошлый вечер: он идёт с того же места, без кино и заставки
+    const back = old.evening === "back" && p.evening !== "back";
+    if (opening && p.mode === "clip" && !back) playOpener();
     else {
       if (opening) dropOpener();
       // Начали по ссылке на песню: Аркадий молчит, и заставка тоже ни к чему
-      if (p.say || p.mode !== "clip") playIdent();
+      if (!back && (p.say || p.mode !== "clip")) playIdent();
     }
   } else if (opening === "on" && (p.mode !== "clip" || (!p.say && !joined) || (old && old.n !== p.n))) {
     // С пульта нажали что-то другое: кино уступает
