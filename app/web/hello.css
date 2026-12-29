@@ -1705,9 +1705,8 @@ article.open h3 button {
   position: absolute;
   top: -14px;
   right: -12px;
-  padding: 3px 10px 6px;
-  border: 3px solid var(--ink);
-  background: var(--lime);
+  padding: 5px 12px 9px;
+  background: #a81a2a;
   color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   font:
