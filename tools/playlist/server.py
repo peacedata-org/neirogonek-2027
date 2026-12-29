@@ -1,13 +1,35 @@
-"""Локальная страница отбора песен: http://localhost:2027. Отметки пишутся в playlist.json.
-Сразу при запуске клипы (не выше 480p) качаются в data/clips по три, от текущей песни и далее, со всеми версиями. Нужны uvx и ffmpeg."""
-import json, os, pathlib, re, shutil, subprocess, threading, time
+"""Локальный отбор песен: http://localhost:2027. У предложений свои отметки, отдельно от эфира."""
+import json, os, pathlib, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 D = pathlib.Path(__file__).resolve().parent
 OUT, BACKUPS, PORT = D / "playlist.json", D.parents[1] / "data/playlist-backups", 2027
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 CLIPS = D.parents[1] / "data/clips"
+PICKS = CLIPS.parent / "playlist-picks.json"
+WEB = D.parents[1] / "app/web"
+ASSETS = {
+    "/picker.css": (D / "picker.css", "text/css"),
+    "/picker.js": (D / "picker.js", "text/javascript"),
+    "/logo.svg": (WEB / "brand/logo-still.svg", "image/svg+xml"),
+    "/icon.svg": (WEB / "brand/icon.svg", "image/svg+xml"),
+    "/studio.webp": (WEB / "hello/studio.webp", "image/webp"),
+    "/garland.svg": (WEB / "hello/mini-garland.svg", "image/svg+xml"),
+    "/golos.woff2": (WEB / "fonts/golos.woff2", "font/woff2"),
+    "/sofia.woff2": (WEB / "fonts/sofia.woff2", "font/woff2"),
+}
+PREFETCH = "--prefetch" in sys.argv
 save_lock, cond = threading.Lock(), threading.Condition()
 queue, active, failed = [], set(), {}
+
+def choices():
+    rows = []
+    for line in (D / "picks.txt").read_text().splitlines():
+        if not line: continue
+        year, artist, title, section, ref, note, *variant = line.split("|")
+        rows.append(dict(id=f"{artist} — {title}", year=int(year), artist=artist,
+                         title=title, section=section, ref=ref, note=note,
+                         variant=variant[0] if variant else ""))
+    return rows
 
 def want(ids, now=False):
     """Новая очередь вместо прежней. now: первый клип выбран на странице, качаем его сразу, не дожидаясь места."""
@@ -87,9 +109,15 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/" and host.startswith("127."):
             return self.reply(302, Location=f"http://localhost:{PORT}/")
         if self.path == "/": return self.reply(200, (D / "index.html").read_bytes(), "text/html")
+        if self.path in ASSETS:
+            path, kind = ASSETS[self.path]
+            return self.reply(200, path.read_bytes(), kind)
+        if self.path == "/picks":
+            votes = json.loads(PICKS.read_text()) if PICKS.exists() else {}
+            return self.reply(200, json.dumps(dict(songs=choices(), votes=votes), ensure_ascii=False).encode())
         if self.path == "/state": return self.reply(200, OUT.read_bytes() if OUT.exists() else b"{}")
         if self.path == "/clips":
-            with cond: q = {"ready": [f.stem for f in CLIPS.glob("*.mp4")], "failed": failed, "left": len(queue) + len(active)}
+            with cond: q = {"ready": [f.stem for f in CLIPS.glob("*.mp4")], "failed": failed, "left": len(queue) + len(active), "prefetch": PREFETCH}
             return self.reply(200, json.dumps(q).encode())
         if m := re.fullmatch(r"/karaoke/([\w-]{11})", self.path):
             f = D.parents[1] / "data/karaoke" / f"{m[1]}.json"
@@ -100,10 +128,27 @@ class H(BaseHTTPRequestHandler):
     def do_PUT(self):
         origin = (self.headers.get("Origin") or "").removeprefix("http://")
         if self.headers.get("Host") not in HOSTS or origin not in HOSTS: return self.reply(403)
-        if self.path not in ("/state", "/want"): return self.reply(404)
+        if self.path not in ("/state", "/want", "/picks"): return self.reply(404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > 5_000_000: return self.reply(413)
+        if self.path == "/picks":
+            try: change = json.loads(self.rfile.read(n))
+            except ValueError: return self.reply(400)
+            if (not isinstance(change, dict) or not isinstance(change.get("id"), str)
+                    or change["id"] not in {s["id"] for s in choices()}
+                    or "vote" not in change or change["vote"] not in ("must", "yes", "no", None)):
+                return self.reply(400)
+            with save_lock:
+                votes = json.loads(PICKS.read_text()) if PICKS.exists() else {}
+                if change.get("vote"): votes[change["id"]] = change["vote"]
+                else: votes.pop(change["id"], None)
+                PICKS.parent.mkdir(parents=True, exist_ok=True)
+                tmp = PICKS.with_suffix(".tmp")
+                tmp.write_text(json.dumps(votes, ensure_ascii=False, indent=2))
+                os.replace(tmp, PICKS)
+            return self.reply(204)
         if self.path == "/want":
+            if not PREFETCH: return self.reply(403)
             try: ids = json.loads(self.rfile.read(n)); assert ids and all(re.fullmatch(r"[\w-]{11}", i) for i in ids)
             except Exception: return self.reply(400)
             want(ids, now=True); return self.reply(204)
@@ -121,9 +166,10 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    shutil.rmtree(CLIPS / "tmp", ignore_errors=True); CLIPS.mkdir(parents=True, exist_ok=True)
-    want(start_order())
-    for _ in range(3): threading.Thread(target=worker, daemon=True).start()
+    if PREFETCH:
+        shutil.rmtree(CLIPS / "tmp", ignore_errors=True); CLIPS.mkdir(parents=True, exist_ok=True)
+        want(start_order())
+        for _ in range(3): threading.Thread(target=worker, daemon=True).start()
     print(f"Открывайте http://localhost:{PORT}", flush=True)
     try: srv.serve_forever()
     except KeyboardInterrupt: print("\nОстановлено")
