@@ -201,26 +201,44 @@ async function edges(page: Page, chart: string, title: string, names?: string[])
   );
   return list;
 }
-/** Пальцем по странице вверх, начиная с середины графика */
+/** Палец коснулся и сразу повёл через эти точки. Первый шаг уходит вместе с касанием, не дожидаясь ответа, и должен быть
+ *  длиннее 15 px: короче Chrome считает дрожью. Простоял палец 240 мс, и для графика это уже долгое нажатие: он водит
+ *  указатель, а страница и срок стоят на месте */
+async function finger(page: Page, [from, first, ...rest]: { x: number; y: number }[]) {
+  const wire = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+    wire.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  await Promise.all([touch("touchStart", from), touch("touchMove", first)]);
+  for (const at of rest) {
+    await page.waitForTimeout(16);
+    await touch("touchMove", at);
+  }
+  await page.waitForTimeout(16);
+  await touch("touchEnd");
+  await wire.detach();
+}
+/** Пальцем по странице вверх, начиная с середины графика. Насколько он уехал по экрану: scrollY не годится, его браузер
+ *  правит сам, когда вверху страницы появилась или пропала плашка вроде «Сервер опаздывает» */
 async function swipe(page: Page, plot: Locator) {
   await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
   const { x, y, width, height } = (await plot.boundingBox())!;
-  const was = await page.evaluate(() => scrollY);
-  const wire = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", up = 0) =>
-    wire.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x: x + width / 3, y: y + height / 2 - up }],
-    });
-  await touch("touchStart");
-  for (let up = 15; up <= 180; up += 15) {
-    await touch("touchMove", up);
-    await page.waitForTimeout(16);
-  }
-  await touch("touchEnd");
-  await page.waitForTimeout(400);
-  await wire.detach();
-  return (await page.evaluate(() => scrollY)) - was;
+  const ups = [0, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180];
+  await finger(
+    page,
+    ups.map((up) => ({ x: x + width / 3, y: y + height / 2 - up })),
+  );
+  // Двадцать кадров подряд на одном месте: докатилась
+  const top = await plot.evaluate(async (e) => {
+    let at = NaN;
+    for (let still = 0; still < 20;) {
+      await new Promise(requestAnimationFrame);
+      const now = e.getBoundingClientRect().top;
+      still = now === at ? still + 1 : 0;
+      at = now;
+    }
+    return at;
+  });
+  return y - top;
 }
 /** of: сколько чеков должно быть */
 const adds = (list: { total: number; parts: number[] }[], of = 3) =>
@@ -2033,9 +2051,12 @@ async function days() {
     );
     return d;
   };
-  // График спрашивает сервер через 250 мс после жеста. На занятой странице таймер может сработать позже.
+  // График спрашивает сервер через 250 мс после жеста. На занятой странице таймер может сработать позже. Прежний вопрос не в
+  // счёт: карточка со своим периодом сама повторяет его раз в десять секунд
   const requested = async (asked: string[], n: number) => {
-    for (const end = Date.now() + 3000; asked.length === n && Date.now() < end;) await wait(25);
+    const fresh = () => asked.slice(n).some((x) => x !== asked[n - 1]);
+    for (const end = Date.now() + 10_000; !fresh() && Date.now() < end;) await wait(25);
+    return fresh();
   };
   /** Протянуть график карточки на столько столбиков, когда их видно of. axis: взялись за шкалу. В ответе, спросила ли карточка
    *  сервер ровно один раз и только когда отпустили */
@@ -2061,8 +2082,20 @@ async function days() {
     await page.mouse.up();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(rest);
-    if (rest === 500) await requested(asked, n);
-    return !early && asked.length === n + 1;
+    const fresh = rest !== 500 || (await requested(asked, n));
+    return !early && fresh && asked.length === n + 1;
+  };
+  /** Обновить вкладку, которая помнит у этих карточек такой период. Пишем, когда страница уже уходит: раньше нельзя, с каждой
+   *  посылкой живой связи карточка без своего периода стирает его из памяти */
+  const comeback = async (page: Page, names: string[], from: number, to: number) => {
+    await page.evaluate(
+      ({ names, period }) =>
+        addEventListener("pagehide", () => {
+          for (const x of names) sessionStorage.setItem(x, JSON.stringify({ span: "day", period, step: null }));
+        }),
+      { names, period: { from, to } },
+    );
+    await page.reload();
   };
   // «Зрители» и «Студия»: поведение то же, что у «Гостей», поэтому здесь только то, что у каждой своё
   const NAMES = ["guests", "ways", "studio"] as const;
@@ -2288,14 +2321,7 @@ async function days() {
     check("и сегодня числа прежние", [await main(page, "ways"), await main(page, "studio")].join() === usual);
 
     // Пустые часы: сервер в те сутки лежал. Карточки раскрыты и дают вернуться
-    await page.evaluate(
-      ([from, to]) => {
-        for (const x of ["ways", "studio"])
-          sessionStorage.setItem(x, JSON.stringify({ span: "day", period: { from, to }, step: null }));
-      },
-      [day(DOWN), day(DOWN - 1)],
-    );
-    await page.reload();
+    await comeback(page, ["ways", "studio"], day(DOWN), day(DOWN - 1));
     await page.locator("#desk").waitFor();
     const zero = [];
     for (const x of ["ways", "studio"] as const) {
@@ -2537,22 +2563,28 @@ async function days() {
       const { rows, same } = await posts(page, "#guests-plot");
       check(`${name}: на холсте он один`, rows === 1 && same);
     };
-    // Отпустили график и тут же выбрали другое: жест больше ничего не значит
-    const hasty = async (name: string, go: () => Promise<unknown>, want: string) => {
+    // Отпустили график и тут же выбрали другое: жест больше ничего не значит. Спешит сама страница, через 60 мс: пока нажатие
+    // шло бы отсюда, проходило больше 250 мс, и график успевал честно досчитать жест
+    const hasty = async (name: string, button: Locator, want: string) => {
       await tap(page, "24ч");
-      await page.waitForTimeout(300);
+      await page.waitForFunction(() => !document.querySelector("#guests.old"));
       const n = asked.length;
+      await button.evaluate((e: HTMLElement) =>
+        addEventListener("pointerup", () => setTimeout(() => e.click(), 60), { once: true }),
+      );
       await drag(5, 24, false, 60);
-      await go();
-      await page.waitForTimeout(700);
+      // Лишний запрос ушёл бы за это время. Считает его тоже страница: её таймеры идут по порядку, как бы она ни отстала
+      await page.evaluate(() => new Promise((ok) => setTimeout(ok, 700)));
+      if (want) await requested(asked, n);
       const got = asked.slice(n).join(" ");
       check(`потянули и сразу «${name}»: спросили «${got}», столбиков ${await lines()}`, got === want);
     };
-    await hasty("12ч", () => tap(page, "12ч"), "last=12");
+    const own = (name: string) => page.locator("#guests").getByRole("button", { name, exact: true });
+    await hasty("12ч", own("12ч"), "last=12");
     await shows(page, "и видно 12 часов", "last=12");
-    await hasty("Сбросить", () => tap(page, "Сбросить"), "");
+    await hasty("Сбросить", own("Сбросить"), "");
     check("и видно сегодня", (await about(page)) === "" && (await lines()) === 24);
-    await hasty("Вчера", () => press(page, "Вчера"), "");
+    await hasty("Вчера", page.getByRole("button", { name: "Вчера", exact: true }), "");
     await on(page, day(1));
     check("и видно вчера", (await first(page)) === came(1) && (await lines()) === 24);
     await press(page, "Сегодня");
@@ -2567,8 +2599,8 @@ async function days() {
     await page.mouse.move(grip[0] + (await field(plot)) / 6, grip[1], { steps: 20 });
     await page.evaluate(() => dispatchEvent(new Event("blur")));
     await page.waitForTimeout(500);
-    await requested(asked, held);
-    check("отпустили не над страницей: жест закончился сам", asked.length === held + 1);
+    const over = await requested(asked, held);
+    check("отпустили не над страницей: жест закончился сам", over && asked.length === held + 1);
     await page.mouse.up();
     await page.mouse.move(0, 0);
 
@@ -2578,12 +2610,7 @@ async function days() {
       const { starts, guests: come } = await card(`span=${dateOf(day(ago))}`);
       busy = starts[come.findIndex((n, i) => i > 0 && !!n && !!come[i - 1])] ?? 0;
     }
-    await page.evaluate(
-      ([from, to]) =>
-        sessionStorage.setItem("guests", JSON.stringify({ span: "day", period: { from, to }, step: null })),
-      [busy, busy + HOUR],
-    );
-    await page.reload();
+    await comeback(page, ["guests"], busy, busy + HOUR);
     await page.locator("#desk").waitFor();
     const single = await shows(page, "один час", `from=${busy}&to=${busy + HOUR}`);
     await edgesOne("один столбик");
@@ -2647,18 +2674,17 @@ async function days() {
         check(`${width} ${scheme}: и по графику «${x}»: ${Math.round(far)}`, far > free * 0.8);
       }
       // Вбок тянет график, а по шкале растягивает
-      const wire = await phone.context().newCDPSession(phone);
       const side = async (by: number, axis: boolean) => {
         await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
         const { x, y, height } = (await plot.boundingBox())!;
-        const at = (k: number) => [{ x: x + 150 + by * k, y: y + (axis ? height - 10 : 80) }];
-        await wire.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
-        for (let i = 1; i <= 8; i++) {
-          await wire.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i / 8) });
-          await phone.waitForTimeout(16);
-        }
-        await wire.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-        await phone.waitForTimeout(1200); // после пальца график ещё катится
+        const spots = [0];
+        for (let far = 20; far <= Math.abs(by); far += 10) spots.push(far * Math.sign(by));
+        const n = asked.length;
+        await finger(
+          phone,
+          spots.map((far) => ({ x: x + 150 + far, y: y + (axis ? height - 10 : 80) })),
+        );
+        await requested(asked, n); // после пальца график ещё катится
       };
       await side(90, false);
       const pan = await shows(phone, `${width} ${scheme}: пальцем вбок`, asked.at(-1)!);
