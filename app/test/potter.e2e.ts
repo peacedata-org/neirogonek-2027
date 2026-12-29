@@ -33,11 +33,13 @@ try {
     const card = potter.find((q) => q.text === text);
     assert.ok(card && !seen.has(card.id), "Нет такого вопроса или повтор: " + text);
     seen.add(card.id);
-    assert.equal(await tv.innerText("#game header b"), card.kind);
-    assert.equal(await tv.innerText("#topic"), card.topic);
+    assert.ok(card.kind.startsWith(`Раунд ${round} ·`), "Не тот раунд: " + card.kind);
+    // Оформление может показывать заголовки прописными, сверяем исходный текст карточки.
+    assert.equal(await tv.textContent("#game header b"), card.kind);
+    assert.equal(await tv.textContent("#topic"), card.topic);
     assert.equal(await tv.textContent("#ans"), "");
     await phone
-      .locator("#ptext", { hasText: `Раунд ${round} ·` })
+      .locator("#ptext", { hasText: `${card.kind} · ${card.topic}` })
       .filter({ hasText: `Вопрос ${i + 1} из 20` })
       .waitFor();
     assert.equal(await tv.locator("#ask span").count(), round === 1 ? 3 : round === 4 ? 1 : 0);
@@ -55,7 +57,7 @@ try {
       await phone.locator("#home .continueGame", { hasText: "6/20" }).click();
       await tv.locator("#tv[data-m=game] #game.ask").waitFor();
       assert.equal(await tv.textContent("#ask"), text);
-      assert.equal(await tv.innerText("#game header span"), "Оливье 2 : 1 Шуба");
+      assert.equal(await tv.textContent("#game header span"), "Оливье 2 : 1 Шуба");
       assert.equal(
         new URL(await tv.locator("#pic").evaluate((pic: HTMLImageElement) => pic.src)).pathname,
         "/art/" + card.picture,
@@ -72,12 +74,12 @@ try {
     if (i === 0) await phone.click('#who [data-x="2"]', { delay: 650 });
     else await tv.keyboard.press(i === 1 ? "ArrowLeft" : "Enter");
     await tv.locator("#game.react").waitFor();
-    if (i === 0) await phone.locator("#open", { hasText: "Дальше" }).click();
+    if (i === 0) await phone.locator("#open", { hasText: "Дальше" }).click({ delay: 650 });
     else await enter();
   }
   await tv.locator("#game.end").waitFor();
   await phone.locator("#ptext", { hasText: "Итог: Оливье 2, Шуба 1" }).waitFor();
-  assert.equal(await tv.innerText("#ask"), "Победа: Оливье");
+  assert.equal(await tv.textContent("#ask"), "Победа: Оливье");
   await phone.click("#stop");
   await tv.locator("#tv[data-m=clip]:not(.wizard)").waitFor();
   assert.deepEqual(errors, []);
