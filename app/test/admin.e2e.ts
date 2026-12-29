@@ -2030,6 +2030,10 @@ async function days() {
     );
     return d;
   };
+  // График спрашивает сервер через 250 мс после жеста. На занятой странице таймер может сработать позже.
+  const requested = async (asked: string[], n: number) => {
+    for (const end = Date.now() + 3000; asked.length === n && Date.now() < end;) await wait(25);
+  };
   /** Протянуть график карточки на столько столбиков, когда их видно of. axis: взялись за шкалу. В ответе, спросила ли карточка
    *  сервер ровно один раз и только когда отпустили */
   const pull = async (
@@ -2054,6 +2058,7 @@ async function days() {
     await page.mouse.up();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(rest);
+    if (rest === 500) await requested(asked, n);
     return !early && asked.length === n + 1;
   };
   // «Зрители» и «Студия»: поведение то же, что у «Гостей», поэтому здесь только то, что у каждой своё
@@ -2559,6 +2564,7 @@ async function days() {
     await page.mouse.move(grip[0] + (await field(plot)) / 6, grip[1], { steps: 20 });
     await page.evaluate(() => dispatchEvent(new Event("blur")));
     await page.waitForTimeout(500);
+    await requested(asked, held);
     check("отпустили не над страницей: жест закончился сам", asked.length === held + 1);
     await page.mouse.up();
     await page.mouse.move(0, 0);
@@ -3212,21 +3218,23 @@ async function look() {
       (await wide.locator(".talk.gone li", { hasText: first }).innerText()).includes("убрали вы"),
     );
     cleared();
-    /** Журнал отобран. Не дождались: дальше упадёт сама проверка */
-    const sifted = (right: (all: Element[]) => boolean) =>
-      wide
-        .waitForFunction(`(${String(right)})([...document.querySelectorAll(".log li")])`, null, { timeout: 8000 })
-        .catch(() => {});
+    const sifted = (right: () => boolean) => wide.waitForFunction(right, null, { timeout: 8000 });
     await wide.locator("#q").fill("replaceall");
-    await sifted((all) => all.length === 1);
+    await sifted(() => document.querySelectorAll(".log li").length === 1);
     check("поиск по журналу", (await wide.locator(".log li").count()) === 1);
     await wide.locator("#q").fill("хор мальчиков песня");
-    await sifted((all) => all.length === 1 && all[0]!.textContent!.includes("AbCdEfGh-01"));
+    await sifted(() => {
+      const all = document.querySelectorAll(".log li");
+      return all.length === 1 && all[0]!.textContent!.includes("AbCdEfGh-01");
+    });
     const found = await wide.locator(".log li").allInnerTexts();
     check("упавший клип находится по названию песни", found.length === 1 && found[0]!.includes("AbCdEfGh-01"));
     await wide.locator("#q").fill("");
     await wide.locator("#level").selectOption("error");
-    await sifted((all) => all.length > 0 && all.every((e) => e.className === "error"));
+    await sifted(() => {
+      const all = [...document.querySelectorAll(".log li")];
+      return all.length > 0 && all.every((e) => e.className === "error");
+    });
     check(
       "фильтр по важности",
       (await wide.locator(".log li").evaluateAll((all) => all.every((e) => e.className === "error"))) &&
