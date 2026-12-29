@@ -1,7 +1,7 @@
 /** Потерянный пульт и передача: телевизор, клавиатура и телефон в настоящем браузере. */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromium } from "playwright-core";
+import { chromium, type Locator } from "playwright-core";
 import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 
@@ -21,61 +21,88 @@ function check(what: string, ok: boolean) {
   if (!ok) failed++;
   console.log(ok ? "  ok" : "FAIL", what);
 }
+/** Появился или спрятался. Не дождались: false, и проверка падает своей строкой */
+const turned = (what: Locator, state: "visible" | "hidden" | "attached", timeout = 10_000) =>
+  what.waitFor({ state, timeout }).then(
+    () => true,
+    () => false,
+  );
+const seen = (what: Locator) => turned(what, "visible");
+const gone = (what: Locator) => turned(what, "hidden");
+/** Шаг на пути к проверке: своей строки у него нет, пока он не сорвался */
+const step = async (what: string, done: Promise<boolean>) => {
+  if (!(await done)) check(`не дождались: ${what}`, false);
+};
+/** Файл вечера пишется не сразу, а во время записи может и не прочитаться */
+async function until(ok: () => boolean | Promise<boolean>, ms = 8000) {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50))
+    if (
+      await Promise.resolve()
+        .then(ok)
+        .catch(() => false)
+    )
+      return true;
+  return false;
+}
 const errors: string[] = [];
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 try {
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   tv.on("pageerror", (e) => errors.push(e.message));
   await tv.goto(`${base}/tv?new`);
-  await tv.waitForTimeout(600);
-  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
+  await step("код на стартовом экране", seen(tv.locator("#hello .codes:not(:empty)")));
+  const files = () =>
+    (existsSync(`${data}/rooms`) ? readdirSync(`${data}/rooms`) : []).filter((f) => f.endsWith(".json"));
+  await step(
+    "файл вечера",
+    until(() => files().length > 0),
+  );
+  const room = files()[0]!.replace(".json", "");
   const phone = async () => {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     await page.addInitScript(() => localStorage.setItem("taught", "1"));
     page.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
     await page.goto(`${base}/remote#${room}`);
-    await page.waitForTimeout(500);
     return page;
   };
   const code = tv.locator("#hello .qr");
   const lost = await phone();
-  check("пульт на связи, код спрятан", !(await code.isVisible()));
+  check("пульт на связи, код спрятан", await gone(code));
   await tv.keyboard.press("ArrowRight");
   await tv.screenshot({ path: `${shots}/pair-hello.png` });
   await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(300);
-  check("стрелка и ОК на старте показывают код, эфир не начался", await code.isVisible());
+  check("стрелка и ОК на старте показывают код, эфир не начался", await seen(code));
   await phone();
-  check("новый телефон подключился, код спрятался", !(await code.isVisible()));
+  check("новый телефон подключился, код спрятался", await gone(code));
   await tv.keyboard.press("r");
-  await tv.waitForTimeout(300);
-  check("клавиша R показывает код", await code.isVisible());
+  check("клавиша R показывает код", await seen(code));
   await tv.keyboard.press("r");
-  await tv.waitForTimeout(300);
+  await step("клавиша R прячет код", gone(code)); // иначе щелчок по кнопке его закроет, а не откроет
   await tv.locator("#again").click();
-  await tv.waitForTimeout(300);
-  check("кнопка работает и мышью", await code.isVisible());
+  check("кнопка работает и мышью", await seen(code));
   await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(4600);
+  // Заставка включается, только когда ответит сервер. Аркадий здоровается сразу после неё
+  await step("заставка", turned(tv.locator("#ident.on"), "attached"));
+  await step("конец заставки", gone(tv.locator("#ident.on")));
+  await step("приветствие", turned(tv.locator("#tv.talk"), "attached"));
   await tv.keyboard.press("Escape");
+  await step("меню", seen(tv.locator("#menu")));
   await tv.keyboard.press("ArrowUp");
   await tv.keyboard.press("ArrowRight");
-  await tv.waitForTimeout(300);
+  await step("выбор на кнопке под плитками", seen(tv.locator("#pair.on")));
   await tv.screenshot({ path: `${shots}/pair-menu.png` });
   await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(300);
-  check("кнопка под плитками и ОК показывают код", await tv.locator("#code").isVisible());
+  check("кнопка под плитками и ОК показывают код", await seen(tv.locator("#code")));
   await tv.screenshot({ path: `${shots}/pair-code.png` });
   const r = await phone();
-  check("подключился новый пульт, код убран", !(await tv.locator("#code").isVisible()));
+  check("подключился новый пульт, код убран", await gone(tv.locator("#code")));
   // Между подключением и плитками передач есть строка «Вопросы от своих».
   await tv.keyboard.press("ArrowUp");
   await tv.locator("#collect.on").waitFor();
   await tv.keyboard.press("ArrowUp");
   await selectTile(tv, "missions");
   await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(2500);
-  check("передача открылась", await tv.locator("#story h1").isVisible());
+  check("передача открылась", await seen(tv.locator("#story h1")));
   await tv.screenshot({ path: `${shots}/story.png` });
   await r.screenshot({ path: `${shots}/story-remote.png` });
   await r.locator('[data-t="more"]').click();
@@ -87,34 +114,32 @@ try {
   await r.locator("#moods button", { hasText: "Поём хором" }).click();
   await r.locator("#lang button", { hasText: "Русские" }).click();
   await r.locator("[data-no='настр:рок']").click();
-  await r.waitForTimeout(400);
-  await r.screenshot({ path: `${shots}/tune.png` });
   const taste = async () =>
     ((await Bun.file(`${data}/rooms/${room}.json`).json()) as { taste: Record<string, number> }).taste;
-  const now = await taste();
   check(
     "настроения, язык и запрет выбираются",
-    now["настр:танцы"] === 1 && now["настр:хором"] === 1 && now["язык:ru"] === 1 && now["настр:рок"] === -1,
+    await until(async () => {
+      const now = await taste();
+      return now["настр:танцы"] === 1 && now["настр:хором"] === 1 && now["язык:ru"] === 1 && now["настр:рок"] === -1;
+    }),
   );
+  await r.screenshot({ path: `${shots}/tune.png` });
   await r.locator("#tuned").click();
   await r.screenshot({ path: `${shots}/tuned.png` });
   await r.locator("#tune").click();
   await r.locator("#wipe").click();
-  await r.waitForTimeout(300);
-  check("настройка сбрасывается", !Object.keys(await taste()).length);
+  check("настройка сбрасывается", await until(async () => !Object.keys(await taste()).length));
   await r.locator("#tuned").click();
   await r.locator('[data-t="screen"]').click();
   await r.locator("#stop").click();
-  await tv.waitForTimeout(300);
-  check("передачу можно закончить с телефона", await tv.locator("#menu").isVisible());
+  check("передачу можно закончить с телефона", await seen(tv.locator("#menu")));
   await tv.keyboard.press("Escape");
-  await tv.waitForTimeout(1200);
+  await step("клип после меню", turned(tv.locator('#tv[data-m="clip"]'), "attached"));
   await tv.mouse.move(600, 300);
   await tv.mouse.move(640, 320);
   await tv.locator("#again2").click();
-  await tv.waitForTimeout(300);
+  check("во время клипа код открывается мышью", await seen(tv.locator("#code")));
   await tv.screenshot({ path: `${shots}/pair-mouse.png` });
-  check("во время клипа код открывается мышью", await tv.locator("#code").isVisible());
   await r.locator('[data-t="home"]').click();
   await r.locator('.ava[data-open="host"]').click();
   const said = async () =>
