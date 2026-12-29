@@ -998,15 +998,16 @@ body:not(.on) .remote {
   background: var(--wine);
   overflow-x: clip; /* подарок открывается с пружинкой: край экрана от неё не раздвигается */
 }
-/* Занавес и столики тают в цвет программы, а не обрываются по линейке */
+/* Косой край, как у плашек: синий режет жёлтый блок над собой */
 .program::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: calc(100% - 1px);
-  height: clamp(130px, 15vw, 260px);
-  background: linear-gradient(rgba(11, 82, 189, 0), rgba(11, 82, 189, 0.72) 55%, var(--wine));
+  height: 3.4vw;
+  background: var(--wine);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
 /* Справа при прокрутке остаётся маленький телевизор. */
@@ -1571,9 +1572,28 @@ article.open h3 button {
   gap: clamp(20px, 2.6vw, 44px);
   padding-top: clamp(44px, 5vw, 84px);
   padding-bottom: clamp(52px, 6vw, 100px);
+  position: relative; /* иначе зал из шапки ложится сверху */
   background: var(--lime);
   color: var(--ink);
   font-family: "Golos", sans-serif;
+}
+/* Жёлтый с чёрной кромкой косо отрезает зал первого экрана */
+.quiz::before,
+.quiz::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  height: 4.4vw;
+  background: var(--ink);
+  clip-path: polygon(0 60%, 100% 0, 100% 40%, 0 90%); /* низ спрятан под жёлтым, иначе на стыке видна нитка */
+  pointer-events: none;
+}
+.quiz::after {
+  height: 3.4vw;
+  background: var(--lime);
+  clip-path: polygon(0 80%, 100% 0, 100% 100%, 0 100%);
 }
 .quiz h2 {
   rotate: -2deg; /* transform занят: заголовки въезжают */
@@ -1710,14 +1730,14 @@ article.open h3 button {
 .quizzes article:last-child h3 {
   margin-top: 0;
 }
+/* Под карточками, а не справа: там маленький телевизор, он ложился бы поверх плашки */
 .dare {
-  position: sticky;
-  top: calc(clamp(200px, 25vw, 390px) * 0.72 + 40px);
-  align-self: start;
-  display: grid;
-  justify-items: center;
-  gap: 22px;
-  margin-top: clamp(150px, 17vw, 250px);
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px 40px;
   text-align: center;
 }
 .dare p {
@@ -1726,7 +1746,7 @@ article.open h3 button {
   color: #fff;
   box-shadow: 6px 6px 0 var(--pink);
   font:
-    400 clamp(20px, 1.7vw, 28px) / 1.14 "Dela",
+    400 clamp(20px, 2vw, 34px) / 1.14 "Dela",
     sans-serif;
   transform: rotate(-3deg);
   text-wrap: balance;
@@ -1735,10 +1755,6 @@ article.open h3 button {
   .quiz {
     scroll-margin-top: clamp(156px, 40vw, 224px);
     grid-template-columns: minmax(0, 1fr);
-  }
-  .dare {
-    position: static;
-    margin-top: 6px;
   }
 }
 /* Вся программа: газетный разворот на скатерти, пометки ручкой. Справа вверху живёт маленький телевизор */
@@ -3024,7 +3040,7 @@ footer {
     position: relative;
     min-height: calc(100vh - 127px);
     padding-top: 0;
-    padding-bottom: 60px;
+    padding-bottom: calc(56px + 3vw);
   }
   /* Лишняя высота уходит под логотип: он стоит у шапки и не ложится на телевизор */
   body:not(.on) .logo {
@@ -3033,7 +3049,7 @@ footer {
   body:not(.on) .down {
     position: absolute;
     left: 50%;
-    bottom: 6px;
+    bottom: calc(3.1vw + 4px); /* над косым краем квизов */
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3099,9 +3115,6 @@ footer {
   /* Рассказ не поместился в окно: под холмами тот же синий, что у следующего раздела */
   body {
     background: linear-gradient(var(--wine), var(--wine)) 0 100vh / 100% 400px no-repeat var(--night);
-  }
-  .program::before {
-    display: none;
   }
 }
 /* Снег с кнопки сметают курсором: вместо нарисованной шапки холст (web/snowfall.ts) */
