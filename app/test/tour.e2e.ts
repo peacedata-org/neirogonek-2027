@@ -121,6 +121,8 @@ async function whole() {
   const near = await open(true);
   await near.locator(".dock [data-t=music]").click();
   for (let i = 0; i < 6; i++) {
+    // После перестановки строк пульт не принимает повторное касание 450 мс.
+    if (i) await wait(500);
     const was = orders.get(phone) ?? 0;
     await near.locator("#list .row:not(.on):not(.q) .side").nth(i).click();
     if (!(await until(() => (orders.get(phone) ?? 0) > was))) throw new Error(`${i + 1}-й заказ соседа не дошёл`);
