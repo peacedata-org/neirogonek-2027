@@ -1016,6 +1016,7 @@ function show(p: View) {
   // Кнопки сменились на том же месте
   if (changed) freshen();
   if (g) {
+    const kind = g.topic ? `${g.kind} · ${g.topic}` : (g.source ?? g.kind);
     // У длинного названия своя высота, а меняется только последняя строка.
     const hint =
       g.phase === "answer"
@@ -1032,7 +1033,7 @@ function show(p: View) {
           ? `${solo ? "Новая рубрика" : `Рубрика «${g.kind}»`}. Вопрос откроется сам`
           : g.phase === "end"
             ? `Итог: ${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`
-            : `${solo ? "" : `${g.source ?? g.kind}. `}Вопрос ${g.step + 1} из ${g.total}.${solo ? " " : "\n"}${hint}`;
+            : `${solo ? "" : `${kind}. `}Вопрос ${g.step + 1} из ${g.total}.${solo ? " " : "\n"}${hint}`;
     const rules = g.phase === "rules";
     const react = g.phase === "react" || g.phase === "title";
     $("open").hidden = g.phase !== "ask" && !rules && !react;
@@ -1487,7 +1488,7 @@ async function start() {
   tune("control");
   post = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}&potter${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново

@@ -54,7 +54,7 @@ const USED = 1500;
 /** Песни по обе стороны перебивки */
 export type Between = { prev: Song; next: Song };
 type Random = () => number;
-type Menu = { legacyMenu?: boolean; noCollect?: boolean };
+type Menu = { legacyMenu?: boolean; noCollect?: boolean; noPotter?: boolean };
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
 /** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
@@ -810,15 +810,27 @@ export class Show {
   /** Кто и когда прервал Аркадия кнопкой «Дальше» */
   private cut = { n: 0, at: 0, who: "" };
 
-  /** Старое меню: без первой плитки и/или без строки вопросов. ОК должен сработать на видимом пункте. */
-  menuFor({ legacyMenu, noCollect }: Menu) {
+  /** У старой страницы может не быть первой или последней плитки. Служебные кнопки
+   * и сбор вопросов идут сразу за видимыми плитками, но в комнате нумерация общая. */
+  private menuLayout({ legacyMenu, noCollect, noPotter }: Menu) {
     const offset = legacyMenu ? 1 : 0;
+    const count = this.tiles.length;
+    const last = count - offset - (noPotter ? 1 : 0);
+    const collect = !legacyMenu && !noCollect;
+    const visible = (i: number) => {
+      if (i < count) return Math.max(0, Math.min(last - 1, i - offset));
+      return last + (i - count) - (!collect && i >= count + 3 ? 3 : 0);
+    };
+    const current = (i: number) => (i < last ? i + offset : count + (i - last));
+    return { last, collect, visible, current };
+  }
+
+  menuFor(screen: Menu) {
+    const { visible, collect } = this.menuLayout(screen);
     const { sel, card } = this.s;
-    const last = this.tiles.length;
-    const old = legacyMenu || noCollect;
     return {
-      sel: Math.max(0, sel - offset - (old && sel >= last + 3 ? 3 : 0)),
-      card: card === null || (old && card === last) ? null : card - offset,
+      sel: visible(sel),
+      card: card === null || (!collect && card === this.tiles.length) ? null : visible(card),
     };
   }
 
@@ -837,9 +849,8 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.on && (s.mode === "clip" || s.mode === "rest")) return this.player(a);
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        const offset = screen.legacyMenu ? 1 : 0;
-        const { sel } = this.menuFor(screen);
-        const last = this.tiles.length - offset;
+        const { last, collect, visible, current } = this.menuLayout(screen);
+        const sel = visible(s.sel);
         const flat = a === "left" || a === "right";
         // Служебные кнопки сохраняют номера last…last+2. Над ними — широкая строка вопросов
         // с номерами last+3…last+5: помним, из какой колонки на неё попали.
@@ -847,7 +858,6 @@ export class Show {
         if (sel >= last || edge) {
           const col = sel < last ? sel % 3 : (sel - last) % 3;
           const actions = last + col;
-          const collect = !screen.legacyMenu && !screen.noCollect;
           const bottom = last - 1 - ((last - 1 - col) % 3);
           let next;
           if (flat) {
@@ -856,14 +866,14 @@ export class Show {
           } else if (sel < last) next = a === "down" && collect ? actions + 3 : actions;
           else if (sel >= last + 3) next = a === "up" ? bottom : actions;
           else next = a === "down" ? col : collect ? actions + 3 : bottom;
-          Object.assign(s, { sel: offset + next, say: null });
+          Object.assign(s, { sel: current(next), say: null });
           return true;
         }
         const d = { up: -3, down: 3, left: -1, right: 1 }[a];
         const k = sel + d;
         const sameRow = Math.floor(k / 3) === Math.floor(sel / 3);
         if (k < 0 || k >= last || (Math.abs(d) === 1 && !sameRow)) return false;
-        Object.assign(s, { sel: k + offset, say: null });
+        Object.assign(s, { sel: current(k), say: null });
         return true;
       }
       case "menu":
@@ -881,9 +891,10 @@ export class Show {
         if (s.mode === "story") return this.inStory(a);
         if (s.panel !== null) return this.inPanel(a);
         if (s.mode === "clip" || s.mode === "rest") return this.do({ a: "play", x });
-        if (s.mode === "studio" && this.menuFor(screen).card === this.tiles.length) return this.do({ a: "own" });
+        const { visible, current, collect } = this.menuLayout(screen);
+        if (s.mode === "studio" && collect && s.card === this.tiles.length) return this.do({ a: "own" });
         if (s.mode !== "menu") return this.do({ a: "menu" });
-        s.sel = this.menuFor(screen).sel + (screen.legacyMenu ? 1 : 0);
+        s.sel = current(visible(s.sel));
         const tile = this.tiles[s.sel];
         if (s.sel >= this.tiles.length + 3) return this.do({ a: "collect" });
         if (!tile) return this.do({ a: ["guide", "qr", "wide"][s.sel - this.tiles.length]! });
