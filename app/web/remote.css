@@ -2419,6 +2419,29 @@ form.code button {
   display: block;
   font-weight: 400;
 }
+/* Позвать друзей: главная кнопка вкладки */
+#share {
+  gap: 16px;
+  min-height: 92px;
+  margin-bottom: 14px;
+  padding: 14px 22px;
+  border-radius: 28px;
+  background: var(--gold);
+  color: #21201f;
+}
+#share .ic {
+  width: 38px;
+  height: 38px;
+}
+#share b {
+  font-size: 24px;
+  line-height: 1.15;
+}
+#share small {
+  margin-top: 3px;
+  color: inherit;
+  font-size: 15px;
+}
 #share-url {
   margin: 0 18px 12px;
   overflow-wrap: anywhere;
