@@ -990,15 +990,55 @@ body:not(.on) .remote {
 .live .phone > div {
   background: #111318;
 }
-/* Программа: слева строки, как в газете, справа одна открытая передача */
+/* Программа: настроечная таблица из семи полос, по одной на каждое место. Открытая полоса раздвигается и красит собой весь раздел */
 .program {
+  --ink: #100f15;
+  --lime: #f8fa00;
+  --pink: #f237f0;
   position: relative; /* иначе зал из шапки ложится сверху */
   padding-top: clamp(28px, 3vw, 52px);
   padding-bottom: 0;
-  background: var(--wine);
-  overflow-x: clip; /* подарок открывается с пружинкой: край экрана от неё не раздвигается */
+  background: var(--stage);
+  color: var(--say);
+  font-family: "Golos", sans-serif;
+  overflow-x: clip;
 }
-/* Косой край, как у плашек: синий режет чёрный блок над собой */
+.program[data-open="music"],
+.program [data-say="music"] {
+  --stage: #c0aefd;
+  --say: #100f15;
+}
+.program[data-open="battle"],
+.program [data-say="battle"] {
+  --stage: #e1e8f3;
+  --say: #100f15;
+}
+.program[data-open="guess"],
+.program [data-say="guess"] {
+  --stage: #343240;
+  --say: #fff;
+}
+.program[data-open="rest"],
+.program [data-say="rest"] {
+  --stage: #fff;
+  --say: #100f15;
+}
+.program[data-open="ask"],
+.program [data-say="ask"] {
+  --stage: #ff9a3d;
+  --say: #100f15;
+}
+.program[data-open="quiet"],
+.program [data-say="quiet"] {
+  --stage: #1450c0;
+  --say: #fff;
+}
+.program[data-open="moment"],
+.program [data-say="moment"] {
+  --stage: #ff0;
+  --say: #100f15;
+}
+/* Косой край, как у плашек: полоса режет чёрный блок над собой */
 .program::before {
   content: "";
   position: absolute;
@@ -1006,7 +1046,7 @@ body:not(.on) .remote {
   right: 0;
   bottom: calc(100% - 1px);
   height: 3.4vw;
-  background: var(--wine);
+  background: inherit;
   clip-path: polygon(0 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
@@ -1019,160 +1059,183 @@ body:not(.on) .remote {
     sans-serif;
   text-wrap: pretty;
 }
-.what strong {
-  color: #ffd86b;
-}
-.list h2 {
-  grid-column: 1;
-  margin-bottom: clamp(10px, 2vh, 24px);
-  color: #fff;
-  text-transform: uppercase;
-  white-space: nowrap;
-  font:
-    900 clamp(35px, min(var(--wide) * 0.0528, 8.6vh), 97px) / 0.86 "Sofia",
-    sans-serif;
-}
-/* Красные буквы на синем не читаются, поэтому слово белое на красной плашке, как открытая строка чарта */
-.list h2 span {
-  display: inline-block;
-  margin: -0.1em 0 -0.07em;
-  padding: 0.1em 0.26em 0.07em 0.14em;
-  background: var(--red);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.2em) 100%, 0 100%);
-}
-/* Чарт как на музыкальном канале нулевых: слева места с седьмого по первое, справа ролик с титром */
 .track {
   --room: calc(100vh - var(--bar, 0px));
   --wide: calc(100vw - var(--side));
+  /* Маленький телевизор справа сверху: сколько он занимает вниз и вбок */
   --tv: clamp(216px, 15vw + 54px, 302px);
-  --red: #f5210f;
-  --black: #0b0d1a;
-  /* Над чартом заголовок, под ним Аркадий с репликой. */
-  --h: clamp(44px, min((var(--room) - max(256px, var(--room) * 0.36)) / 7, var(--wide) * 0.115), 116px);
+  --screen: calc(clamp(280px, 26vw, 400px) + 40px);
+  --strip: clamp(46px, var(--wide) * 0.058, 108px);
+  --panel: calc(var(--wide) - 6 * var(--strip));
+  --head: clamp(104px, var(--room) * 0.155, 160px);
+  /* На узком экране рассказ начинается под маленьким телевизором */
+  --drop: 0px;
+  --free: calc(var(--panel) - var(--screen));
+  --name: clamp(30px, min(var(--panel) * 0.075, var(--free) / 9.1), 92px);
+  --fine: clamp(16px, min(var(--panel) * 0.0245, var(--room) * 0.026), 27px);
+  --part: 0.64;
   height: 440vh;
 }
 .list {
   position: sticky;
   top: 0;
-  display: grid;
-  grid-template-columns: minmax(290px, 5fr) minmax(0, 7fr);
-  grid-template-rows: auto repeat(7, var(--h)) minmax(0, 1fr);
-  column-gap: clamp(24px, 3.5vw, 68px);
+  display: flex;
   height: var(--room);
-  padding: clamp(14px, 2.4vh, 30px) 0;
+  margin: 0 calc(var(--pad) * -1);
+  padding-top: var(--head);
 }
-/* Сугроб под коробкой с Аркадием */
-.list::before {
-  content: "";
+.list h2 {
   position: absolute;
-  z-index: -1;
-  left: calc(var(--pad) * -1);
-  right: calc((var(--pad) + var(--side)) * -1);
-  bottom: 0;
-  height: clamp(60px, 11vh, 130px);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 130' preserveAspectRatio='none'%3E%3Cpath d='M0 46C180-6 420-4 640 40s520 60 960 18v72H0z' fill='%23bcd9fb'/%3E%3Cpath d='M0 62C200 10 420 12 660 58s560 52 940 22v50H0z' fill='%23fff'/%3E%3C/svg%3E")
-    0 0 / 100% 100% no-repeat;
-}
-article {
-  display: contents;
-}
-article h3 {
-  grid-column: 1;
+  left: var(--pad);
+  top: calc(var(--head) / 2 - 0.92em);
+  z-index: 1;
+  color: var(--ink);
+  white-space: nowrap;
+  rotate: -2deg; /* transform занят: заголовки въезжают */
   font:
-    900 clamp(19px, min(var(--wide) * 0.026, var(--h) * 0.63), 54px) / 1 "Sofia",
+    400 clamp(28px, var(--wide) * 0.036, 66px) / 1.06 "Dela",
     sans-serif;
 }
-article h3 button {
+.list h2 span {
+  display: inline-block;
+  padding: 0.1em 0.3em 0.18em;
+  background: var(--ink);
+  color: #fff;
+}
+.list h2 span + span {
   position: relative;
-  display: block;
-  width: 96%;
-  height: calc(100% - 7px);
+  top: 0.3em;
+  margin-left: -0.42em;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0.1em 0.1em 0 var(--pink);
+}
+.program[data-open="moment"] h2 span + span {
+  background: #fff;
+}
+.list article {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 var(--strip);
+  min-width: 0;
+  border-top: 8px solid var(--ink);
+  background: var(--stage);
+  background-clip: padding-box; /* иначе над чёрной чертой видна цветная нитка */
+  color: var(--say);
+  overflow: hidden;
+}
+.list article.open {
+  flex-grow: 1;
+}
+.list h3 {
+  font:
+    400 1em/1 "Dela",
+    sans-serif;
+}
+.list h3 button {
   padding: 0;
   border: 0;
-  background: #fff;
-  color: var(--black);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--h) * 0.36) 100%, 0 100%);
+  background: none;
+  color: inherit;
   font: inherit;
-  text-transform: uppercase;
-  white-space: nowrap;
   cursor: pointer;
 }
-article h3 i {
+.list h3 img {
+  width: calc(100% - 8px);
+  height: calc(var(--strip) * 0.9);
+  flex: none;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.list article:not(.open) h3 button {
   position: absolute;
-  left: 3.5%;
   top: 0;
+  right: 0;
   bottom: 0;
-  font-size: min((var(--h) - 7px) * 1.4, var(--wide) * 0.074);
-  font-style: normal;
-  line-height: calc((var(--h) - 7px) * 1.16);
-  letter-spacing: -0.02em;
-}
-article h3 span {
-  position: absolute;
-  left: min(var(--h) * 1.5, var(--wide) * 0.079);
-  top: 0;
-  bottom: 0;
-  height: 1em;
-  margin: auto;
-  letter-spacing: 0.012em;
-}
-[data-say="moment"] h3 span {
-  font-size: 0.88em;
-}
-article h3 button:hover {
-  transform: translateX(1.5%);
-}
-article h3 button:focus-visible {
-  outline: none;
-}
-article h3 button:focus-visible span {
-  text-decoration: underline;
-  text-decoration-thickness: 0.12em;
-  text-underline-offset: 0.14em;
-}
-article.open h3 button {
+  left: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
   width: 100%;
-  background: var(--red);
-  color: #fff;
-  transform: translateX(4%);
+  padding: 0 0 18px;
+  gap: 14px;
+}
+/* Название читается снизу вверх, как на корешке кассеты */
+.list article:not(.open) h3 span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  font-size: clamp(15px, min(var(--strip) * 0.33, (var(--room) - var(--tv) - 130px) / 19), 32px);
+}
+.list .open h3 {
+  width: var(--free);
+  margin: calc(var(--drop) + clamp(18px, 3.4vh, 38px)) 0 0 var(--pad);
+  font-size: var(--name);
+}
+.list .open h3 button {
+  display: block;
+  text-align: left;
+  line-height: 1.04;
+}
+.list .open h3 img {
+  display: none;
+}
+.list :focus-visible {
+  outline: 5px solid var(--pink);
+  outline-offset: -8px;
 }
 .show {
   display: none;
 }
-.open .show {
-  display: block;
-  grid-column: 2;
-  grid-row: 1 / -1;
-}
-/* Номер места и пара слов о передаче, слева от маленького телевизора */
-.about {
+.list .open {
   display: flex;
-  align-items: flex-start;
-  gap: clamp(12px, 1.3vw, 24px);
-  min-height: var(--tv);
-  padding-right: calc(clamp(280px, 26vw, 400px) + 14px);
-  color: #fff;
+  flex-direction: column;
 }
-.about b {
-  flex: none;
-  font:
-    900 calc(var(--tv) * 0.8) / 0.76 "Sofia",
-    sans-serif;
-  letter-spacing: -0.03em;
+/* Ширина не зависит от полосы: пока та едет, внутри ничего не перевёрстывается */
+.open .show {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: var(--panel);
+  min-height: 0;
+  padding: 0 var(--pad) clamp(16px, 2.6vh, 28px);
+}
+.about {
+  display: contents;
 }
 .about p {
-  margin: 0;
+  max-width: 27em;
+  margin: 0.75em 0 1em;
   font:
-    600 clamp(16px, var(--wide) * 0.0132, 24px)/1.36 "Golos",
+    500 var(--fine) / 1.36 "Golos",
     sans-serif;
   text-wrap: pretty;
 }
+.about img {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  bottom: clamp(16px, 2.6vh, 28px);
+  width: calc(var(--panel) * 0.46);
+  max-width: none;
+  pointer-events: none;
+}
 .show [data-toon] {
+  width: max(
+    300px,
+    min(
+      var(--panel) * var(--part),
+      (var(--room) - var(--head) - var(--drop) - 2.1 * var(--name) - 4.4 * var(--fine) - 150px) * 1.77
+    )
+  );
+  max-width: 100%;
+  margin-top: auto;
+}
+.show .toon {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  max-width: max(300px, calc((var(--room) - var(--tv) - 118px) * 1.77));
-  /* Правый край вровень с маленьким телевизором: тот стоит в 20 пикселях от края */
-  margin-right: calc(20px - var(--pad));
 }
 .show .toon .frame,
 .show .toon p {
@@ -1180,43 +1243,32 @@ article.open h3 button {
 }
 .show .toon .frame {
   box-sizing: border-box;
-  border: 7px solid var(--black);
+  border: 7px solid var(--ink);
   border-radius: 0;
 }
-/* Титр клипа: передача, под ней что в кадре, снизу цветная полоска */
+/* Титр сценки */
 .show .toon p {
   z-index: 1;
   display: block;
   align-self: end;
+  justify-self: start;
   box-sizing: border-box;
-  width: 78%;
+  max-width: 74%;
   min-height: 0;
-  margin: 0 0 -8px -14px;
-  padding: 12px 56px 24px 24px;
-  background:
-    linear-gradient(90deg, #fff 52%, #0a46d8 52% 64%, #ffd800 64% 76%, #0b0d1a 76% 88%, #21d4ee 88%) 0 100% / 100% 13px
-      no-repeat,
-    var(--red);
+  margin: 0 0 14px -12px;
+  padding: 9px 30px 11px 20px;
+  background: var(--ink);
   color: #fff;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
   font:
-    600 clamp(15px, var(--wide) * 0.0122, 21px)/1.3 "Golos",
+    600 clamp(15px, var(--panel) * 0.0175, 21px)/1.3 "Golos",
     sans-serif;
-}
-.show .toon p::before {
-  content: var(--title);
-  display: block;
-  margin-bottom: 4px;
-  font:
-    900 clamp(27px, var(--wide) * 0.0255, 46px) / 1 "Sofia",
-    sans-serif;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 /* Плеер из тех же косых плашек */
 .show .deck {
   gap: 14px;
-  margin-top: 20px;
+  max-width: 74%;
+  margin-top: 14px;
 }
 .show .deck .run {
   width: 66px;
@@ -1224,8 +1276,8 @@ article.open h3 button {
   margin: 0;
   padding-right: 10px;
   border-radius: 0;
-  background: #fff;
-  color: var(--black);
+  background: var(--say);
+  color: var(--stage);
   clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
 }
 .show .steps {
@@ -1235,6 +1287,7 @@ article.open h3 button {
 .show .steps i {
   height: 12px;
   border-radius: 0;
+  background: rgba(130, 126, 150, 0.45);
   transform: skewX(-19deg);
 }
 .show .steps button {
@@ -1242,58 +1295,66 @@ article.open h3 button {
 }
 .show .steps u {
   border-radius: 0;
-  background: #ffd86b;
+  background: var(--say);
 }
-/* Аркадий под чартом. Реплика подписана титром, как у гостя в студии */
+/* Аркадий стоит на полосах, как на полке */
 .side {
-  grid-column: 1;
-  align-self: end;
+  position: absolute;
+  top: 0;
+  left: calc(var(--pad) + clamp(28px, var(--wide) * 0.036, 66px) * 12.6);
+  right: var(--screen);
+  height: var(--head);
   display: flex;
   align-items: flex-end;
-  min-width: 0;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
 }
 .side .host {
-  width: min(36%, var(--room) * 0.17, 194px);
   flex: none;
+  width: auto;
+  height: 94%;
 }
 .says {
   align-self: center;
-  flex: 1;
-  margin-right: 4%;
   min-width: 0;
 }
 .says b {
-  display: inline-block;
-  padding: 5px 20px 4px 12px;
-  background: var(--red);
-  color: #fff;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
-  font:
-    900 clamp(15px, var(--wide) * 0.0135, 22px) / 1 "Sofia",
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.012em;
-  white-space: nowrap;
+  display: none;
 }
 .says p {
-  margin: 0;
-  padding: 10px 30px 11px 12px;
-  background: var(--black);
+  max-width: 17em;
+  padding: 9px 22px 10px 14px;
+  background: var(--ink);
   color: #fff;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
   font:
-    600 clamp(14px, var(--wide) * 0.0122, 20px)/1.32 "Golos",
+    600 clamp(13px, var(--wide) * 0.0108, 18px)/1.3 "Golos",
     sans-serif;
-  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 @media (prefers-reduced-motion: no-preference) {
-  article h3 button {
-    transition: transform 0.22s ease-out;
+  .program {
+    transition: background-color 0.45s;
+  }
+  .list article {
+    transition: flex-grow 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .list h3 img {
+    transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+  @media (hover: hover) and (min-width: 761px) {
+    .list h3 button:hover img {
+      transform: translateY(-9px) rotate(-6deg);
+    }
   }
   .open .show [data-toon] {
-    animation: cut 0.3s ease-out;
+    animation: cut 0.35s ease-out;
+  }
+  /* Цифра выпрыгивает и дальше чуть покачивается */
+  .open .about img {
+    transform-origin: 50% 100%;
+    animation:
+      hop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both,
+      nod 3.6s ease-in-out 0.6s infinite alternate;
   }
   @keyframes cut {
     from {
@@ -1301,22 +1362,90 @@ article.open h3 button {
       transform: translateX(-36px);
     }
   }
+  @keyframes hop {
+    from {
+      opacity: 0;
+      transform: translateY(46%) rotate(14deg);
+    }
+    to {
+      opacity: 1;
+      transform: rotate(-1.6deg);
+    }
+  }
+  @keyframes nod {
+    from {
+      transform: rotate(-1.6deg);
+    }
+    to {
+      transform: rotate(1.6deg);
+    }
+  }
+}
+/* Планшет: рассказ начинается под маленьким телевизором */
+@media (min-width: 761px) and (max-width: 899px),
+  (min-width: 761px) and (max-width: 1100px) and (max-aspect-ratio: 3/2) {
+  .track {
+    --drop: max(0px, var(--tv) - var(--head));
+    --free: calc(var(--panel) - 2 * var(--pad));
+    --name: clamp(27px, var(--panel) * 0.068, 60px);
+  }
+  .side {
+    display: none;
+  }
+}
+/* То же, когда справа открыт пульт */
+@media (min-width: 761px) and (max-width: 1560px) {
+  .on .track {
+    --drop: max(0px, var(--tv) - var(--head));
+    --free: calc(var(--panel) - 2 * var(--pad));
+    --name: clamp(27px, var(--panel) * 0.068, 60px);
+  }
+  .on .side {
+    display: none;
+  }
+}
+/* Стоячий планшет: цифра стоит на сценке */
+@media (min-width: 761px) and (max-aspect-ratio: 9/10) {
+  .track {
+    --part: 1;
+  }
+  .about img {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-self: flex-end;
+    width: min(var(--panel) * 0.62, (var(--room) - var(--tv) - var(--panel) * 0.5625 - 270px) * 1.2);
+    margin: auto 0 -26px;
+  }
+  .show [data-toon] {
+    margin-top: 0;
+  }
 }
 /* Низкий экран и телевизор: ничего не держим, места открывают нажатием */
 .telly .track {
   height: auto;
 }
 .telly .list {
-  position: static;
+  position: relative;
   height: auto;
+}
+.telly .show [data-toon] {
+  width: calc(var(--panel) * var(--part));
+}
+.telly .list .here {
+  outline-color: var(--pink);
+  outline-offset: -8px;
 }
 @media (min-width: 761px) and (max-height: 699px) {
   .track {
     height: auto;
   }
   .list {
-    position: static;
+    position: relative;
     height: auto;
+  }
+  .show [data-toon] {
+    width: calc(var(--panel) * var(--part));
   }
 }
 @media (min-width: 761px) and (max-height: 749px) {
@@ -1325,72 +1454,17 @@ article.open h3 button {
     height: auto;
   }
   .on .list {
-    position: static;
+    position: relative;
   }
 }
-/* На планшете и рядом с пультом весь блок начинается под мини-телевизором. */
-@media (min-width: 761px) and (max-width: 1100px) {
-  .open .show {
-    padding-top: var(--tv);
-  }
-  .about {
-    min-height: 0;
-    padding: 0 0 18px;
-  }
-  .about b {
-    font-size: calc(var(--wide) * 0.115);
-  }
-  .about p {
-    min-height: 5.44em;
-    font-size: clamp(16px, var(--wide) * 0.0175, 28px);
-  }
-  .show [data-toon] {
-    max-width: max(280px, calc((var(--room) - var(--tv) - 260px) * 1.77));
-  }
-}
-@media (min-width: 1101px) {
-  .on .open .show {
-    padding-top: var(--tv);
-  }
-  .on .about {
-    min-height: 0;
-    padding: 0 0 16px;
-  }
-  .on .about b {
-    font-size: calc(var(--wide) * 0.1);
-  }
-  .on .about p {
-    min-height: 4.08em;
-  }
-  .on .show [data-toon] {
-    max-width: max(280px, calc((var(--room) - var(--tv) - 236px) * 1.77));
-  }
-}
-/* На высоком планшете под двумя колонками есть место для ведущего в полный размер. */
-@media (min-width: 761px) and (max-aspect-ratio: 4/5) {
-  .show [data-toon] {
-    max-width: calc((var(--room) * 0.8 - var(--tv) - 320px) * 1.77);
-  }
-  .side {
-    grid-column: 1 / -1;
-    grid-row: -2 / -1;
-    justify-self: center;
-  }
-  .side .host {
-    width: min(var(--room) * 0.17, 194px);
-  }
-  .says p {
-    max-width: 22em;
-    font-size: clamp(16px, 2.1vw, 22px);
-  }
-}
-/* Телефон: ролик сверху, чарт под ним */
+/* Телефон: сверху открытая передача, под ней стопка из семи полос */
 @media (max-width: 760px) {
   .track {
     /* Отменяем scroll-padding страницы: над роликом начинается заголовок предыдущего экрана. */
     scroll-margin-top: -24px;
-    --tv: max(168px, min(28.125vw, 169px) + 70px);
+    --tv: max(150px, min(28.125vw, 169px) + 56px);
     --h: clamp(40px, 5.3vh, 52px);
+    --text: 66px;
   }
   .program {
     padding-top: 28px;
@@ -1398,87 +1472,115 @@ article.open h3 button {
     scroll-margin-top: clamp(156px, 40vw, 224px);
   }
   .what {
-    margin: 0 0 94px;
-  }
-  article h3 {
-    font-size: clamp(18px, 8vw - 6px, 26px);
-  }
-  .list h2 {
-    position: absolute;
-    margin: 0;
-    left: 0;
-    bottom: calc(100% + 4px);
-    font-size: min(12.7vw, 78px);
-  }
-  /* Плашка на высоком телефоне выше --h, поэтому номер ставим по её середине. */
-  article h3 i {
-    left: 12px;
-    height: 1em;
-    margin: auto 0;
-    font-size: min(var(--h) * 1.28, var(--h) * 2.36 - 48px);
-    line-height: 1;
-  }
-  article h3 span {
-    left: calc(var(--h) * 1.5);
-  }
-  article.open h3 button {
-    width: 97.5%;
-    transform: translateX(2.5%);
-  }
-  .list::before {
-    display: none;
+    margin: 0 0 150px;
   }
   .list {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     /* На высоком телефоне делим остаток под роликом между семью местами. */
     grid-template-rows: auto repeat(7, minmax(var(--h), 1fr));
-    padding: 14px 0 16px;
+    padding: 14px 0 0;
+  }
+  .list h2 {
+    left: var(--pad);
+    top: auto;
+    bottom: calc(100% + 14px);
+    font-size: min(11.4vw, 74px);
+  }
+  .list h2 span + span {
+    display: table;
+    top: 0;
+    margin: -0.12em 0 0 0.9em;
+  }
+  .list article,
+  .list .open {
+    display: contents;
+  }
+  .list h3,
+  .list .open h3 {
+    width: auto;
+    margin: 0;
+    font-size: clamp(14px, 4.35vw, 25px);
+  }
+  .list article:not(.open) h3 button,
+  .list .open h3 button {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    padding: 0 var(--pad);
+    background: var(--stage);
+    color: var(--say);
+    line-height: 1;
+  }
+  .list .open h3 button {
+    background: var(--ink);
+    color: #fff;
+  }
+  .list article:not(.open) h3 span,
+  .list .open h3 span {
+    writing-mode: horizontal-tb;
+    transform: none;
+    white-space: nowrap;
+    font-size: inherit;
+  }
+  .list h3 img,
+  .list .open h3 img {
+    display: block;
+    width: calc(var(--h) * 1.15);
+    height: calc(var(--h) - 6px);
+    object-position: 50% 50%;
+  }
+  /* Чёрная единица на чёрной строке пропадает, поэтому цифра остаётся на своём цвете */
+  .list .open h3 img {
+    height: 100%;
+    box-sizing: content-box;
+    margin: 0 -4px 0 calc(var(--pad) * -1);
+    padding: 0 4px 0 var(--pad);
+    background: var(--stage);
   }
   .open .show {
-    grid-column: 1;
     grid-row: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(max(188px, min(50vw, 300px)) + 20px);
+    grid-template-rows: var(--tv) auto auto;
+    width: auto;
+    padding: 0 var(--pad) 16px;
   }
-  .show {
-    margin-bottom: 25px;
-  }
-  .about {
-    display: block;
-    padding: 0 calc(max(188px, min(50vw, 300px)) + 12px) 0 0;
-  }
-  /* Номер стоит на чёрной плашке, она выезжает из-за края экрана до маленького телевизора. */
-  .about b {
-    display: block;
-    height: 0.69em;
-    font-size: min(21vw, 130px);
-    line-height: 0.76;
+  .about img {
+    position: static;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    height: calc(var(--tv) - 14px);
+    margin: 0;
+    object-fit: contain;
   }
   .about p {
-    margin: 0 0 8px calc(var(--pad) * -1);
-    padding: 7px 9px 8px var(--pad);
-    background: var(--black);
-    clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
-    font-size: clamp(12px, 3.35vw, 15px);
-    line-height: 1.25;
-    text-wrap: wrap;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+    min-height: var(--text);
+    margin: 0;
+    font-size: clamp(14px, 3.8vw, 19px);
+    line-height: 1.32;
   }
   .show [data-toon] {
+    grid-row: 3;
+    grid-column: 1 / -1;
     /* В закреплённом блоке оставляем место для всех семи кнопок. */
-    max-width: calc((var(--room) - var(--tv) - 7 * var(--h) - 56px) * 1.77);
-    margin: auto;
+    width: min(100%, (var(--room) - var(--tv) - var(--text) - 7 * var(--h) - 44px) * 1.77);
+    margin: 0 auto;
   }
   .show .toon p {
-    width: 94%;
-    margin: 0 0 -9px -7px;
-    padding: 8px 30px 16px 13px;
-    background-size:
-      100% 9px,
-      auto;
-    clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
-    font-size: clamp(11px, 3.3vw, 18px);
-  }
-  .show .toon p::before {
-    margin-bottom: 2px;
-    font-size: clamp(19px, 5.6vw, 34px);
+    max-width: 92%;
+    margin: 0 0 8px -8px;
+    padding: 6px 22px 7px 12px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    font-size: clamp(12px, 3.4vw, 18px);
   }
   .show .toon .frame {
     border-width: 5px;
@@ -1488,21 +1590,18 @@ article.open h3 button {
     display: none;
   }
 }
-/* Рядом с мини-телевизором остаётся место только для названия. */
-@media (max-width: 359px) {
+/* Невысокий телефон: рассказ встаёт рядом с маленьким телевизором, на место цифры */
+@media (min-width: 360px) and (max-width: 760px) and (max-height: 719px) {
   .track {
-    --tv: 236px;
+    --text: 0px;
   }
-  .about {
-    padding-right: 0;
-  }
-  .about b {
-    height: 168px;
+  .about img {
+    display: none;
   }
   .about p {
-    min-height: 3.75em;
-    padding-right: 24px;
-    font-size: 13px;
+    grid-area: 1 / 1;
+    align-self: center;
+    font-size: clamp(12px, 3.35vw, 16px);
   }
 }
 @media (max-width: 760px) and (max-height: 639px),
@@ -1517,7 +1616,7 @@ article.open h3 button {
     position: relative;
   }
   .show [data-toon] {
-    max-width: none;
+    width: 100%;
   }
 }
 /* Роликом управляет нажатие на картинку и полоски, остальные кнопки здесь лишние */
@@ -2945,6 +3044,7 @@ footer img {
     --room: calc(100vh / 0.75);
     --tv: 300px;
     --wide: calc(100vw / 0.75 - var(--side));
+    --screen: 414px; /* маленький телевизор вместе со страницей не уменьшается */
   }
   /* Иначе белый стол ложится под ссылки */
   body:not(.on)::before {

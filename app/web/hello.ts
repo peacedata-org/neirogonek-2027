@@ -481,6 +481,8 @@ function unwrap(a: HTMLElement) {
     x.classList.toggle("open", x === a);
     x.querySelector("button")!.ariaExpanded = String(x === a);
   }
+  // Полоса красит собой весь раздел
+  program.dataset.open = a.dataset.say;
   opened = here = a;
   about(a);
   clearTimeout(later);
