@@ -528,6 +528,9 @@ const vp = `${modules}/.bin/vp`;
 // Долгие модульные тесты записаны в таблице проверок и идут вместе с браузерами
 const slow = new Set(Object.values(CHECKS).map((x) => x.file));
 const tests = readdirSync(import.meta.dir).filter((f) => /\.(test|spec)\.ts$/.test(f) && !slow.has(f));
+// Ветки, начатые до переезда, приносят тесты с прежним импортом: в bun test они падают непонятно
+const stale = tests.filter((f) => text(f).includes('"vite-plus/test"'));
+if (stale.length) console.log(`Тесты идут в bun test, импорт нужен из "bun:test": ${stale.join(", ")}`);
 const slot = await wait("быстрая 0", () => any("быстрая", QUICK));
 const build = quick("сборка", ["bun", "run", "build"]);
 const rest = Promise.all([
