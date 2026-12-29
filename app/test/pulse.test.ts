@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { PLACE } from "../day.ts";
 import { same, ticket, valid } from "../server/admin.ts";
 import { hear, visit } from "../server/beat.ts";
@@ -682,7 +682,7 @@ describe("вести со страниц", () => {
         ["192.0.2.1.js:123", "Chrome 138, телевизор"],
         ["tv-1.2.3.js:12:5", "tv-1.2.3.js:12:5, Chrome 138, телевизор"],
       ])
-        expect(news(() => hear({ fail: `беда ${at}`, page: "screen", at }, TV, "9", songs))[0]!.place).toBe(want);
+        expect(news(() => hear({ fail: `беда ${at}`, page: "screen", at }, TV, "9", songs))[0]!.place).toBe(want!);
     });
     it("из-за VPN: видно в записи, а страна и провайдер нет", () => {
       const ask = (org: string) => {

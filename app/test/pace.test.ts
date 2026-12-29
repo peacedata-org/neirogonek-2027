@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { type News, Pace } from "../web/pace.ts";
 
 /** Часы, которые двигаем сами, и песня, которая идёт */

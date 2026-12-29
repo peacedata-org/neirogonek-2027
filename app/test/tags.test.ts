@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { Pulse } from "../server/pulse.ts";
 import { Tags } from "../server/tags.ts";
 import { keyOf, make, parse, REST, tidy, urlOf } from "../tags.ts";

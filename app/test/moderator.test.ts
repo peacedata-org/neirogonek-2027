@@ -1,5 +1,5 @@
-import { expect, test } from "vite-plus/test";
-import { quick, tidy, verdictOf } from "../server/moderator.ts";
+import { expect, test, vi } from "bun:test";
+import { moderator, quick, tidy, verdictOf } from "../server/moderator.ts";
 
 const why = (text: string, name = "Гость") => quick(name, text);
 
@@ -200,4 +200,34 @@ test("пропускаем только точное ok", () => {
     "Сообщение хорошее",
   ])
     expect(verdictOf(x)).toBe("hack");
+});
+
+test("«не понял» переспрашиваем один раз и вдумчивее, остальные отказы сразу", async () => {
+  const cases: [answers: string[], verdict: string, efforts: string[]][] = [
+    [["ok"], "ok", ["low"]],
+    [["hack", "ok"], "ok", ["low", "medium"]],
+    [["hack", "rude"], "rude", ["low", "medium"]],
+    [["hack", "hack", "ok"], "hack", ["low", "medium"]],
+    [["мимо", "ok"], "ok", ["low", "medium"]],
+    [["rude", "ok"], "rude", ["low"]],
+    [["politics", "ok"], "politics", ["low"]],
+  ];
+  try {
+    for (const [answers, verdict, efforts] of cases) {
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+        asked.push((JSON.parse(String(init.body)) as { reasoning_effort: string }).reasoning_effort);
+        const content = JSON.stringify({ verdict: answers[asked.length - 1] });
+        return Promise.resolve(Response.json({ choices: [{ message: { content } }] }));
+      });
+      const judge = moderator({ LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODERATOR: "judge" });
+      expect<unknown[]>([answers, await judge("Влад ис лав", "Всем любви!"), asked]).toEqual([
+        answers,
+        verdict,
+        efforts,
+      ]);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

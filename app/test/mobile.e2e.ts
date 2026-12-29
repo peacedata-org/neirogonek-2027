@@ -1,5 +1,6 @@
 /** Весь вечер на одном телефоне: звук по нажатию, чтение под кадром, блокировка, второй телефон, телевизор, iPhone.
- *  Запуск: bun run test mobile */
+ *  Запуск: bun run test mobile, или одна часть: bun run test mobile-seam. Без части идут обе подряд.
+ *  phone: всё, кроме стыка. seam: переход песни с дорожки обратно на клип, там считаем миллисекунды. */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page, type Route } from "playwright-core";
@@ -9,7 +10,11 @@ import { agree } from "./sure.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
-const shots = process.argv[2] ?? "/tmp/shots";
+const [first = "", second] = process.argv.slice(2);
+// Первой может стоять сразу папка для снимков: тогда идут обе части
+const part = first.includes("/") ? "" : first;
+if (part && part !== "phone" && part !== "seam") throw new Error(`Нет такой части: ${part}. Есть phone и seam`);
+const shots = (part ? second : first) || "/tmp/shots";
 mkdirSync(shots, { recursive: true });
 const data = mkdtempSync(`${tmpdir()}/mobile-`);
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
@@ -25,6 +30,14 @@ function check(what: string, ok: boolean, more = "") {
   console.log(ok ? "  ok" : "FAIL", what, ok ? "" : more);
 }
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** Ждёт, пока good не согласится, и отдаёт увиденное. Не дождались: ошибка с последним, что видели */
+async function until<T>(what: string, get: () => Promise<T>, good: (x: T) => boolean, ms = 8000) {
+  for (const end = Date.now() + ms; ; await wait(100)) {
+    const x = await get();
+    if (good(x)) return x;
+    if (Date.now() > end) throw new Error(`не дождались: ${what}. ${JSON.stringify(x)}`);
+  }
+}
 // Как на настоящем телефоне: до нажатия звука нет
 const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=document-user-activation-required"];
 const browser = await chromium.launch({ channel: "chrome", args });
@@ -100,8 +113,40 @@ const evening = async (page: Page) =>
   (await Bun.file(`${data}/rooms/${await room(page)}.json`).json()) as {
     paused: boolean;
     mode: string;
+    pos: number;
+    dur: number;
     game: { phase: string; score: number[] } | null;
   };
+/** Команда эфиру с ещё одного пульта */
+async function tell(page: Page, a: string, x?: number) {
+  const ws = new WebSocket(`${base.replace("http", "ws")}/live?room=${await room(page)}`);
+  await new Promise<void>((ok, no) => {
+    ws.onopen = () => ok();
+    ws.onerror = () => no(new Error(`пульт не подключился, команда ${a}`));
+  });
+  ws.send(JSON.stringify({ do: { a, x } }));
+  ws.close();
+}
+/** Аркадий начал здороваться, и сразу песня: без голоса он долго читает про себя. Весь путь до песни проходит iphone() */
+async function sing(page: Page) {
+  await air(page).locator("#cap.on").waitFor({ timeout: 25_000 });
+  await tell(page, "hush");
+  const plays = (x: Awaited<ReturnType<typeof look>>) => x.mode === "clip" && !x.paused && x.t > 0.5;
+  await until("клип пошёл после приветствия", () => look(page), plays, 25_000);
+}
+/** Перематывает песню и ждёт, пока клип пойдёт оттуда */
+async function wind(page: Page, to: number) {
+  // Длину песни сервер узнаёт от экрана, а без неё не перематывает
+  const file = () => evening(page).catch(() => null);
+  await until("сервер знает длину песни", file, (x) => !!x?.dur);
+  await tell(page, "seek", to);
+  await until(
+    `клип идёт с ${to} с`,
+    () => look(page),
+    (x) => !x.paused && x.t > to,
+    10_000,
+  );
+}
 /** Телевизор входит в вечер по коду и паролю с телефона */
 async function callTv(page: Page, readOnly = false) {
   const [code, pin] = await page.evaluate(() => ["code", "pin"].map((x) => document.getElementById(x)!.textContent!));
@@ -119,7 +164,7 @@ async function callTv(page: Page, readOnly = false) {
   return tv;
 }
 
-/** Начало вечера, блокировка экрана, перезагрузка */
+/** Начало вечера, блокировка экрана */
 async function evening1() {
   const page = await phone(360, 640);
   const clips = new Set<string>();
@@ -136,7 +181,10 @@ async function evening1() {
   check(`телефон: подпись читается (${cap.size.toFixed(1)} точек)`, cap.size >= 14.5 && cap.top > 0);
   check("телефон: после заставки приветствие не закрыто кнопкой «Продолжить»", await page.locator("#veil").isHidden());
   await page.screenshot({ path: `${shots}/mobile-hello.png` });
-  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await sing(page);
+  // Подальше от начала, но до половины: песня с нуля заметна, а запасу качаться ещё рано. Решает он раз в секунду
+  await wind(page, 20);
+  await wait(1500);
   const a = await look(page);
   check("телефон: клип идёт со звуком", !a.paused && !a.muted && a.t > 0);
   check("телефон: экран не гаснет", (await locks(page)) === 1);
@@ -151,17 +199,33 @@ async function evening1() {
   check("блокировка: эфир не на паузе, экран может гаснуть", !(await evening(page)).paused && !(await locks(page)));
   const before = clips.size;
   await radio(page, -1.5); // песня кончается под погасшим экраном
-  await wait(6000);
-  const next = await radio(page);
+  // Не с первой секунды: и запасу было когда ошибиться, и клип, начавшийся с нуля, будет видно
+  const later = (x: Awaited<ReturnType<typeof radio>>) => x.src !== r.src && !x.paused && x.t > 3;
+  const next = await until("следующая песня под погасшим экраном", () => radio(page), later, 15_000);
   check("блокировка: следующая песня включилась сама", next.src !== r.src && !next.paused && next.t > 0);
   check("блокировка: клипы не качаем", clips.size === before);
   await away(page, false);
-  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await tell(page, "hush"); // перебивку после песни до конца не слушаем
+  // Клип трогается раньше, чем звук переходит на него с дорожки: ждём и то и другое
+  await until(
+    "звук перешёл с дорожки на клип",
+    async () => ({ clip: await look(page), tune: await radio(page) }),
+    ({ clip, tune }) => clip.mode === "clip" && !clip.paused && tune.paused,
+    25_000,
+  );
   await wait(1500);
   const c = await look(page);
   const hush = await radio(page);
   check("вернулись: клип с того же места", !c.paused && hush.paused && c.t >= next.t && (await locks(page)) === 1);
   check("вернулись: клип той же песни", clips.size === before + 1);
+}
+
+/** Звук не дали, окошко, своя пауза, вкладку закрыли и открыли заново */
+async function evening2() {
+  const page = await phone(360, 640);
+  await begin(page);
+  await sing(page);
+  await wind(page, 40); // от начала песни далеко: в конце видно, что продолжили, а не начали заново
   await deny(page, true);
   await away(page, true);
   await wait(900);
@@ -193,8 +257,14 @@ async function evening1() {
   await wait(700);
   check("свою паузу блокировка не снимает", (await look(page)).paused);
   await page.locator("#screen .acts [data-a=play]").tap();
-  await wait(5500);
-  const was = (await look(page)).t;
+  // Место в файле уже от экрана, а не от перемотки, и недалеко от клипа
+  const { clip } = await until(
+    "место песни в файле вечера",
+    async () => ({ clip: await look(page), file: await evening(page) }),
+    ({ clip, file }) => !clip.paused && !file.paused && file.pos > 41 && Math.abs(file.pos - clip.t) < 3,
+    12_000,
+  );
+  const was = clip.t;
   // Вкладку закрыли и открыли заново: звук снова ждёт нажатия
   const again = await page.context().newPage();
   await page.close();
@@ -403,7 +473,7 @@ async function guests() {
 async function dark() {
   const page = await phone(390, 780);
   await begin(page);
-  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await sing(page);
   await wait(1500);
   const second = await phone(390, 780);
   await second.addInitScript(() => localStorage.setItem("taught", "1"));
@@ -424,7 +494,13 @@ async function dark() {
   await wait(1200);
   check("в следующий раз звук есть", !(await radio(page)).paused);
   await second.locator("#screen [data-go=tv]").tap();
-  await wait(4000);
+  await until(
+    "«Тишина» остановила звук",
+    () => radio(page),
+    (x) => x.paused,
+  );
+  // Не сразу: погасший экран раз в полсекунды пробует включить песню снова
+  await wait(1200);
   check("«Тишина» с погасшим экраном: звук стоит", (await radio(page)).paused);
   await second.locator("#screen [data-go=clip]").tap();
   await wait(1500);
@@ -436,7 +512,12 @@ async function dark() {
   await wait(1200);
   check("полночь: песня замолчала, эфир не на паузе", (await radio(page)).paused && !(await evening(page)).paused);
   await second.locator("#eve-remote [data-k=off]").tap();
-  await wait(4000);
+  await until(
+    "песня после полуночи",
+    () => radio(page),
+    (x) => !x.paused,
+  );
+  await wait(500);
   check("после полуночи снова песня", !(await radio(page)).paused && (await look(page)).paused);
 }
 
@@ -455,7 +536,7 @@ async function seam(pinned = false) {
     Object.assign(window, { silent: (e: HTMLMediaElement) => real.get!.call(e) as boolean });
   });
   await begin(page);
-  await air(page).locator("#tv[data-m=clip]").waitFor({ timeout: 25_000 });
+  await sing(page);
   await wait(1500);
   const ws = new WebSocket(`${base.replace("http", "ws")}/live?room=${await room(page)}`);
   await new Promise((ok) => (ws.onopen = ok));
@@ -520,12 +601,29 @@ async function seam(pinned = false) {
     for (const end = Date.now() + ms; Date.now() < end && !(await whole()).ok;) await wait(100);
     return whole();
   };
+  /** Дорожка. silent: настоящий выключатель, на iPhone громкости верить нельзя */
+  const tune = () =>
+    air(page).evaluate(() => {
+      const w = window as unknown as { sounds: Set<HTMLMediaElement>; silent: (e: HTMLMediaElement) => boolean };
+      const a = [...w.sounds].find((x) => x.src.includes("/tune/"));
+      return {
+        src: a?.src ?? "",
+        t: a?.currentTime ?? 0,
+        paused: a?.paused ?? true,
+        vol: a?.volume ?? 0,
+        silent: !a || w.silent(a),
+      };
+    });
+  type Tune = Awaited<ReturnType<typeof tune>>;
+  const sings = (x: Tune) => !x.paused && !x.silent && x.vol > 0.05;
   /** Экран гаснет, и под ним сменяется песня: на обратном пути клип надо открывать заново */
   const sleep = async () => {
     await away(page, true);
-    await wait(1200);
+    const was = await until(`${name}: экран погас, песня на дорожке`, tune, (x) => sings(x) && x.t > 0);
     act("next");
-    await wait(2500);
+    // С запасом: возвращаемся к песне, которая уже идёт
+    const next = (x: Tune) => sings(x) && x.src !== was.src && x.t > 0.8;
+    await until(`${name}: следующая песня на дорожке`, tune, next);
   };
 
   await sleep();
@@ -595,7 +693,7 @@ async function seam(pinned = false) {
   const mute = await air(page).evaluate(() => document.querySelector("video")!.volume);
   check("стык: «Без звука» остаётся без звука", !mute && !(await look(page)).paused && (await count()).both === 0);
   act("mute", 0);
-  await wait(1500);
+  await until("стык: звук включили, клип снова слышно", whole, (x) => x.ok);
 
   // Громкость ноль: клип не звучит даже еле слышно
   await sleep();
@@ -613,7 +711,7 @@ async function seam(pinned = false) {
   });
   check("стык: громкость ноль, клип молчит совсем", loud === 0 && !(await look(page)).paused, String(loud));
   act("vol", 60);
-  await wait(1500);
+  await until("стык: громкость вернули, клип снова слышно", whole, (x) => x.ok);
 
   // «Вперёд» в фоне и сразу обратно: песня ещё затихает, прошлый клип открывать незачем
   await sleep();
@@ -988,8 +1086,9 @@ const together = (parts: Parts) =>
       run().catch((e: Error) => check(`${name}: ${e.message.split("\n").slice(0, 3).join(" ")}`, false)),
     ),
   );
-await together({
+const phones: Parts = {
   evening1,
+  evening2,
   games,
   guests,
   dark,
@@ -1004,9 +1103,10 @@ await together({
   torn,
   mute: () => lame("ответа нет", () => {}),
   sick: () => lame("сервер перезапускается", (x) => x.fulfill({ status: 502, body: "Bad Gateway" })),
-});
+};
+if (part !== "seam") await together(phones);
 // Здесь считаем миллисекунды: рядом с дюжиной страниц замер врал бы
-await together({ seam, pinned: () => seam(true) });
+if (part !== "phone") await together({ seam, pinned: () => seam(true) });
 await browser.close();
 server.kill();
 await server.exited;

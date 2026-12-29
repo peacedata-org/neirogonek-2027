@@ -65,7 +65,6 @@ export default defineConfig({
       },
     },
   },
-  test: { root: ".", include: ["test/*.test.ts"] },
   fmt: { printWidth: 120, ignorePatterns: ["web/*.html"] },
   lint: { options: { typeAware: true, typeCheck: true }, rules: { "typescript/no-explicit-any": "error" } },
 });

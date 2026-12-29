@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { Soon } from "../server/soon.ts";
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));

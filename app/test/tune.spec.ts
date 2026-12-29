@@ -22,7 +22,7 @@ beforeAll(() => {
   dir = mkdtempSync(`${tmpdir()}/tune-test-`);
   // Чуть больше часа немого чёрного кадра со звуком: такие концерты гости приносят по ссылке
   const what =
-    "-f lavfi -i color=black:s=32x32:r=1 -f lavfi -i anullsrc=r=8000:cl=mono -t 3700 -c:v libx264 -preset ultrafast -c:a aac -b:a 8k";
+    "-f lavfi -i color=black:s=32x32:r=1 -f lavfi -i anullsrc=r=8000:cl=mono -t 3700 -c:v libx264 -threads:v 1 -preset ultrafast -c:a aac -b:a 8k";
   Bun.spawnSync(["ffmpeg", "-v", "error", ...what.split(" "), clip()]);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

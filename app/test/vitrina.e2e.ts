@@ -70,7 +70,8 @@ const check = (what: string, bad: string[] | boolean) => {
 const longest = <T>(items: readonly T[], size: (x: T) => number) => [...items].sort((a, b) => size(b) - size(a))[0]!;
 
 // ---------- Номера
-const HOLD = 3;
+/** Прежний слой к замеру уже ушёл, и после замера кадр ещё стоит. Не успели: ждём следующего круга */
+const HOLD = 2;
 const base = { voice: "1.wav", hold: HOLD };
 const THINKING = "Думаем вместе. Аркадий не подсказывает.";
 const quiz = (id: string, rubric: string, ask: Partial<Frame>, answer: string, note: string): Scene => ({
@@ -330,19 +331,33 @@ async function windows() {
   const show = stage([all[0]!, all[9]!].map((s) => ({ ...s, id: `small-${s.id}` })));
   const small = await browser.newPage({ viewport: { width: 540, height: 960 } });
   await small.goto(`${show.root}/vitrina.html?site=1`);
-  await until(small, "small-art:3");
-  await small.waitForTimeout(700);
-  check("в окне 540×960 всё так же", await small.evaluate(wrong));
-  await until(small, "small-promo:0");
-  await small.setViewportSize({ width: 1600, height: 900 });
-  await small.waitForTimeout(700);
-  if (shots) await small.screenshot({ path: `${shots}/wide-site.png` });
-  check("в широком окне кадр по центру", await small.evaluate(wrong));
-  const middle = await small.evaluate(() => {
-    const r = document.getElementById("v")!.getBoundingClientRect();
-    return Math.abs(r.left + r.right - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2;
+  /** Замер годится, только если кадр за это время не сменился */
+  const measured = async <T>(frame: string, look: () => Promise<T>) => {
+    for (let i = 0; i < 6; i++) {
+      await until(small, frame);
+      const seen = await look();
+      if (await small.evaluate((x) => document.getElementById("v")!.dataset.frame === x, frame)) return seen;
+    }
+    throw new Error(`Ошибка: кадр ${frame} шесть раз ушёл раньше, чем его измерили`);
+  };
+  const narrow = await measured("small-art:3", async () => {
+    await small.waitForTimeout(700);
+    return small.evaluate(wrong);
   });
-  check("поля по бокам поровну", !middle);
+  check("в окне 540×960 всё так же", narrow);
+  const wide = await measured("small-promo:0", async () => {
+    await small.setViewportSize({ width: 1600, height: 900 });
+    await small.waitForTimeout(700);
+    if (shots) await small.screenshot({ path: `${shots}/wide-site.png` });
+    const faults = await small.evaluate(wrong);
+    const middle = await small.evaluate(() => {
+      const r = document.getElementById("v")!.getBoundingClientRect();
+      return Math.abs(r.left + r.right - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2;
+    });
+    return { faults, middle };
+  });
+  check("в широком окне кадр по центру", wide.faults);
+  check("поля по бокам поровну", !wide.middle);
   await small.close();
   await show.stop();
 }
@@ -362,7 +377,11 @@ async function silent() {
 }
 
 try {
-  const parts = [0, 1, 2, 3].map((n) => all.filter((_, i) => i % 4 === n));
+  // Кадров на страницах поровну: проверка идёт столько, сколько самая длинная из них
+  const parts: Scene[][] = [[], [], [], []];
+  const size = (part: Scene[]) => part.reduce((sum, s) => sum + s.frames.length, 0);
+  for (const s of all.toSorted((a, b) => b.frames.length - a.frames.length))
+    parts.toSorted((a, b) => size(a) - size(b))[0]!.push(s);
   await Promise.all([...parts.map(looks), outage(), voices(), windows(), silent()]);
   check("всё помещается и стоит в безопасной зоне", bad);
   check("ответ виден только на кадре answer", leaks);

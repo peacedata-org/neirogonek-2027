@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { about, ahead, type Hours, range } from "../server/forecast.ts";
 
 /** Сутки, где каждый час одинаков, и часы, которые отличаются */

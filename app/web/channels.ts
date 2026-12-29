@@ -28,6 +28,17 @@ export const CHANNELS: { art: string }[] = [
      <path fill="#fc3942" d="M100 79q-28-18-21 12l21-7 21 7q7-30-21-12"/><circle cx="100" cy="81" r="6" fill="#bc1938"/>`,
   },
   {
+    // Круглые очки и золотая молния над переносицей.
+    art: `<path fill="#302066" d="M0 0h200v140H0z"/><path fill="#6443b9" d="M0 98 200 4v136H0z"/>
+     <path fill="#ffda75" d="M36 9q1 11 10 12-9 1-10 12-1-11-10-12 9-1 10-12M173 73q1 13 11 14-10 1-11 14-1-13-11-14 10-1 11-14"/>
+     <path fill="#fff3cd" d="m22 30 3 6-3 6-3-6zM148 8l3 6-3 6-3-6zM22 86l3 6-3 6-3-6z"/>
+     <g transform="rotate(-5 100 62)">
+       <path fill="none" stroke="#15122e" stroke-width="8" stroke-linecap="round" d="M22 55h10m57 6q11-12 22 0m57-6h10"/>
+       <g transform="translate(61 62)">${wizardLens}</g><g transform="translate(139 62)">${wizardLens}</g>
+     </g>
+     <path fill="#ffbc31" d="M99 5h19l-15 17h13L94 46l4-17H84Z"/><path fill="#ffe478" d="M99 5h19L84 29Z"/>`,
+  },
+  {
     // Муз-ТВ: треугольники сошлись в поединке
     art: `<defs><linearGradient id="k1" x2="1" y2="1"><stop stop-color="#ff9a8a"/><stop offset=".45" stop-color="#ff0a8c"/><stop offset="1" stop-color="#a400e0"/></linearGradient></defs><path fill="#1a0a26" d="M0 0h200v140H0z"/><g fill="url(#k1)" stroke="url(#k1)" stroke-width="8" stroke-linejoin="round"><path d="M34 16l46 30-46 30z"/><path d="M150 16l-46 30 46 30z"/></g><path d="M92 6l-9 26h13l-8 26 25-33h-14l10-19z" fill="#ffe600"/><circle cx="46" cy="46" r="4" fill="#1a0a26"/><circle cx="138" cy="46" r="4" fill="#1a0a26"/>`,
   },
@@ -62,16 +73,5 @@ export const CHANNELS: { art: string }[] = [
   {
     // Домашний: дом, где наградят каждого
     art: `<path fill="#ff7a3c" d="M0 0h200v140H0z"/><path fill="#ff935c" d="M0 140L100 0l100 140z"/><path d="M52 46L100 8l48 38v50H52z" fill="#fff6ea"/><path d="M42 50L100 5l58 45" fill="none" stroke="#c23a1c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 40h32v16q0 17-16 20-16-3-16-20z" fill="#ffb81c"/><path d="M84 45H73q0 16 14 18M116 45h11q0 16-14 18" fill="none" stroke="#ffb81c" stroke-width="5"/><path d="M96 74h8v8h12v7H84v-7h12z" fill="#e0962a"/><path d="M100 64s-9-6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12z" fill="#e2323c"/>`,
-  },
-  {
-    // Круглые очки и золотая молния над переносицей.
-    art: `<path fill="#302066" d="M0 0h200v140H0z"/><path fill="#6443b9" d="M0 98 200 4v136H0z"/>
-     <path fill="#ffda75" d="M36 9q1 11 10 12-9 1-10 12-1-11-10-12 9-1 10-12M173 73q1 13 11 14-10 1-11 14-1-13-11-14 10-1 11-14"/>
-     <path fill="#fff3cd" d="m22 30 3 6-3 6-3-6zM148 8l3 6-3 6-3-6zM22 86l3 6-3 6-3-6z"/>
-     <g transform="rotate(-5 100 62)">
-       <path fill="none" stroke="#15122e" stroke-width="8" stroke-linecap="round" d="M22 55h10m57 6q11-12 22 0m57-6h10"/>
-       <g transform="translate(61 62)">${wizardLens}</g><g transform="translate(139 62)">${wizardLens}</g>
-     </g>
-     <path fill="#ffbc31" d="M99 5h19l-15 17h13L94 46l4-17H84Z"/><path fill="#ffe478" d="M99 5h19L84 29Z"/>`,
   },
 ];

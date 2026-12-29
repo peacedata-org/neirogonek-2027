@@ -1,8 +1,9 @@
-/** Ролик-заглушка вместо обращения: `bun tools/midnight/stub.ts ФАЙЛ.mp4 [--short]`. Счётчик, перезвон и двенадцать ударов, полночь видна и слышна. */
-const [out, short] = process.argv.slice(2);
+/** Ролик-заглушка вместо обращения: `bun tools/midnight/stub.ts ФАЙЛ.mp4 [--short] [--sound]`. Счётчик, перезвон и двенадцать ударов, полночь видна и слышна. */
+const [out, ...flags] = process.argv.slice(2);
+const sound = flags.includes("--sound");
 if (!out) throw new Error("Куда положить файл?");
 /** Сколько секунд до перезвона */
-const speech = short ? 20 : 200;
+const speech = flags.includes("--short") ? 20 : 200;
 /** Как на настоящих часах: четыре фразы, первый удар через 20,92 с, между ударами 3,5 с */
 const PEAL = [0, 4.6, 9.2, 13.8].flatMap((x) => [x, x + 0.9, x + 1.8, x + 2.7]);
 const FIRST = 20.92;
@@ -26,9 +27,10 @@ const video = [
   label("ПОЛНОЧЬ НАСТУПИЛА", 350, 36, `gte(t,${speech})`),
   `drawbox=color=white:t=fill:enable='between(t,${speech},${speech + 0.2})'`,
 ].join(",");
-const args = ["-f", "lavfi", "-i", `color=0x123a6b:s=1280x720:r=25:d=${total},${video}`];
-args.push("-f", "lavfi", "-i", `aevalsrc='${[talk, ...strikes].join("+")}':s=44100:d=${total}`);
-args.push("-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-shortest", out);
+const args = sound ? [] : ["-f", "lavfi", "-i", `color=0x123a6b:s=1280x720:r=25:d=${total},${video}`];
+args.push("-f", "lavfi", "-i", `aevalsrc='${[talk, ...strikes].join("+")}':s=${sound ? 8000 : 44100}:d=${total}`);
+if (!sound) args.push("-c:v", "libx264", "-preset", "veryfast", "-shortest");
+args.push("-c:a", "aac", out);
 const code = await Bun.spawn(["ffmpeg", "-v", "error", "-y", ...args], { stderr: "inherit" }).exited;
 if (code) process.exit(code);
 console.log(`Готово: ${out}, полночь на ${speech}-й секунде, первый удар через ${FIRST} с, последний через ${FIRST + 11 * STEP} с`);

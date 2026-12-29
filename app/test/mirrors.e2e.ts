@@ -1,4 +1,5 @@
-/** Зеркало клипов: отдаёт песни вместо главного сервера, а любая его беда гостю не слышна. Запуск: bun run test mirrors */
+/** Зеркало клипов: отдаёт песни вместо главного сервера, а любая его беда гостю не слышна.
+ *  Запуск: bun run test mirrors. Частями: guests (разные беды разом), frozen (замерла закачка), life (умерло, вернулось, выключили) */
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -11,6 +12,11 @@ const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const KEY = "proverka-zerkal-0123456789";
 const base = `http://127.0.0.1:${PORT}`;
 const far = `http://127.0.0.1:${PORT + 1}`;
+const PARTS = ["guests", "frozen", "life"];
+/** Без части или с одной папкой для снимков проверяем всё подряд */
+const [part = ""] = process.argv.slice(2).filter((x) => !x.startsWith("/"));
+if (part && !PARTS.includes(part)) throw new Error(`Нет части ${part}. Есть: ${PARTS.join(", ")}`);
+const has = (name: string) => !part || part === name;
 let failed = 0;
 function check(what: string, ok: boolean, more: unknown = "") {
   if (!ok) failed++;
@@ -34,13 +40,17 @@ const OPEN = {
   "Access-Control-Allow-Headers": "Range",
   "Cache-Control": "no-store",
 };
-const slow = (file: Blob) =>
-  new ReadableStream({
+/** Зеркало скоро умрёт: льём клип ровно за две с половиной минуты, чтобы плеер не набрал впрок и не доигрывал это полминуты */
+let sparing = false;
+/** whole: сколько весит весь клип, а не кусок, который попросили */
+const slow = (file: Blob, whole: number) => {
+  const [step, free, rest] = sparing ? [125_000, 500_000, (125_000 / (whole / 150)) * 1000] : [250_000, 1_500_000, 500];
+  return new ReadableStream({
     async start(out) {
       try {
-        for (let at = 0; at < file.size; at += 250_000) {
-          out.enqueue(await file.slice(at, at + 250_000).bytes());
-          if (at > 1_000_000) await Bun.sleep(500);
+        for (let at = 0; at < file.size; at += step) {
+          out.enqueue(await file.slice(at, at + step).bytes());
+          if (at + step >= free) await Bun.sleep(rest);
         }
         out.close();
       } catch {
@@ -48,11 +58,14 @@ const slow = (file: Blob) =>
       }
     },
   });
-/** Как провайдер, который замораживает связь: четверть мегабайта из обещанного мегабайта, и тишина */
-const ice = createServer((_, res) => {
-  res.writeHead(200, { ...OPEN, "Content-Type": "video/mp4", "Content-Length": "1000000" });
-  res.write(new Uint8Array(250_000));
-}).listen(PORT + 2, "127.0.0.1");
+};
+/** Как провайдер, который замораживает связь: треть обещанного, и тишина. Обещаем мало: от этого зависит срок закачки */
+const ice = has("frozen")
+  ? createServer((_, res) => {
+      res.writeHead(200, { ...OPEN, "Content-Type": "video/mp4", "Content-Length": "300000" });
+      res.write(new Uint8Array(100_000));
+    }).listen(PORT + 2, "127.0.0.1")
+  : null;
 const serve = () =>
   Bun.serve({
     port: PORT + 1,
@@ -77,7 +90,7 @@ const serve = () =>
         "Content-Range": `bytes ${a}-${end}/${file.size}`,
       };
       const whole = !req.headers.has("range");
-      return new Response(b ? part : slow(part), { status: whole ? 200 : 206, headers });
+      return new Response(b ? part : slow(part, file.size), { status: whole ? 200 : 206, headers });
     },
   });
 let mirror = serve();
@@ -98,7 +111,11 @@ const env = {
   ADMIN_KEY: KEY,
   VOICE_URL: "http://127.0.0.1:9",
 };
-const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+const server = Bun.spawn(["bun", "--preload", "./test/mirrors-clock.ts", "server/index.ts"], {
+  cwd: `${import.meta.dir}/..`,
+  env,
+  stdout: "ignore",
+});
 await soon(async () => (await fetch(`${base}/robots.txt`)).ok, 15_000);
 const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
 const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
@@ -193,43 +210,46 @@ async function frozen() {
     r.request().headers().range ? undefined : r.continue({ url: `http://127.0.0.1:${PORT + 2}/` }),
   );
   check("закачка замерла: песня тем временем играет с зеркала", await soon(() => x.from(far)), await x.video());
-  // Обещали мегабайт: срок 18 секунд
+  // Срок закачки: десять секунд и ещё немного по обещанному размеру
   check("закачка замерла: запас взяли с главного сервера", await soon(() => x.it.near >= 2, 30_000), x.it);
   check("закачка замерла: у хозяина одна запись", x.it.fails.length === 1, x.it.fails);
   check("закачка замерла: песня не прервалась", x.show().n === 1 && (await x.video()).on, x.show().n);
   await x.c.close();
 }
-
-try {
-  check("приложение видит зеркало", await soon(async () => (await seen()).state === "on", 25_000), await seen());
-  const { clips, songs, rate } = await seen();
-  check("и все песни на нём", clips === songs && songs > 100 && rate >= 0, await seen());
-  await Promise.all([
-    works(),
-    blocked("закрыто у провайдера", (r) => r.abort()),
-    blocked("связь замирает", hang),
-    broken("отдаёт 404", (r) => r.fulfill({ status: 404, headers: OPEN }), 15_000),
-    broken("замолчало посреди вечера", hang, 25_000),
-    frozen(),
-  ]);
-
-  // Зеркала не стало совсем, потом оно вернулось
+/** Зеркала не стало совсем, потом оно вернулось, а потом его выключили */
+async function life() {
+  sparing = true;
   const x = await visit();
   await soon(() => x.from(far));
   await Bun.sleep(2500);
+  const fed = () => x.page.evaluate(() => document.querySelector("video")!.readyState >= 3);
+  check(
+    "перед смертью зеркала песня идёт с него и данных ей хватает",
+    await soon(async () => (await x.from(far)) && (await fed()), 5000),
+    await x.video(),
+  );
   const { at } = await x.video();
   await mirror.stop(true);
-  const moved = await soon(() => x.from(base), 40_000);
-  const now = await x.video();
-  check("зеркало умерло посреди песни: она идёт дальше с того же места", moved && now.at >= at && x.show().n === 1, [
-    at,
-    now,
+  await Promise.all([
+    (async () => {
+      const moved = await soon(() => x.from(base), 40_000);
+      const now = await x.video();
+      check(
+        "зеркало умерло посреди песни: она идёт дальше с того же места",
+        moved && now.at >= at && x.show().n === 1,
+        [at, now],
+      );
+    })(),
+    // Пока старый экран доигрывает, что успел скачать, открываем новый
+    (async () => {
+      check("приложение это заметило", await soon(async () => (await seen()).state === "bad", 15_000), await seen());
+      const y = await visit();
+      check("новый вечер о зеркале уже не знает", (await soon(() => y.from(base))) && y.it.far === 0, y.it);
+    })(),
   ]);
-  check("приложение это заметило", await soon(async () => (await seen()).state === "bad", 15_000), await seen());
-  const y = await visit();
-  check("новый вечер о зеркале уже не знает", (await soon(() => y.from(base))) && y.it.far === 0, y.it);
 
   const was = x.it.far;
+  sparing = false;
   mirror = serve();
   check(
     "вернулось: сервер снова его даёт",
@@ -248,12 +268,31 @@ try {
     await soon(async () => (await seen()).state === "off", 8000),
     await seen(),
   );
+}
+
+try {
+  check("приложение видит зеркало", await soon(async () => (await seen()).state === "on", 25_000), await seen());
+  const { clips, songs, rate } = await seen();
+  check("и все песни на нём", clips === songs && songs > 100 && rate >= 0, await seen());
+  await Promise.all([
+    ...(has("guests")
+      ? [
+          works(),
+          // Когда запрос сразу обрывают, проверяет taste.test.ts: здесь случай понеприятнее
+          blocked("связь замирает", hang),
+          broken("отдаёт 404", (r) => r.fulfill({ status: 404, headers: OPEN }), 15_000),
+          broken("замолчало посреди вечера", hang, 25_000),
+        ]
+      : []),
+    ...(has("frozen") ? [frozen()] : []),
+  ]);
+  if (has("life")) await life();
 } finally {
   await browser.close();
   server.kill();
   void mirror.stop(true);
-  ice.closeAllConnections();
-  ice.close();
+  ice?.closeAllConnections();
+  ice?.close();
   rmSync(data, { recursive: true });
 }
 process.exit(failed ? 1 : 0);

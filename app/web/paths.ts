@@ -31,6 +31,11 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       { at: "#evening summary", name: "Код вечера", text: "Откройте эту строку" },
       { at: "#evening[open] .pass", name: "Цифры", text: "Вот код и пароль этого вечера" },
     ),
+    renew: early("Как начать новый вечер", more, {
+      at: "#renew",
+      name: "Новый вечер",
+      text: "Начинает новый вечер, а потом 10 минут возвращает прошлый",
+    }),
     volume: {
       how: "Где громкость",
       steps: [

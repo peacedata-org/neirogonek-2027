@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "bun:test";
 
 afterEach(() => vi.restoreAllMocks());
 

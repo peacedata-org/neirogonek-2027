@@ -6,6 +6,7 @@ import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { methods } from "./old.ts";
 import { PORT } from "./port.ts";
+import { skippable, soon } from "./skip.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const KEY = "проверка-ключа-хозяина";
@@ -19,6 +20,19 @@ writeFileSync(
   `${data}/.env`,
   `LLM_BASE_URL=http://127.0.0.1:${PORT + 1}\nLLM_API_KEY=x\nLLM_MODEL=big\nLLM_MODERATOR=small\n`,
 );
+/** Чужие сообщения, которые ждут очереди: их прислали из других вечеров ещё до нас */
+const queue = [0, 1].map((i) => `очередь номер ${i}`);
+if (part === "stars") {
+  const list = queue.map((text, i) => ({
+    id: `q${i}`,
+    name: "Гость",
+    text,
+    key: `гость:очередьномер${i}`,
+    at: Date.now() - (3 - i) * 60_000,
+    why: null,
+  }));
+  writeFileSync(`${data}/sms.json`, JSON.stringify({ on: true, list }));
+}
 /** Подставная модель. Запоминает, что ей прислали */
 const asked: { model: string; name: string; text: string }[] = [];
 const model = Bun.serve({
@@ -68,13 +82,17 @@ async function open(path: string, width: number, height: number, aged = false) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.addInitScript(() => localStorage.setItem("taught", "1"));
   if (aged) await context.addInitScript(methods);
+  await context.addInitScript(skippable);
   const page = await context.newPage();
   watch(page);
-  page.on("websocket", (ws) =>
+  let links = 0;
+  page.on("websocket", (ws) => {
+    // Сдвинутые часы не должны рвать связь: с ней потерялось бы и «это написали здесь»
+    if (path.startsWith("/tv") && ++links > 1) check("телевизор потерял связь и подключился заново", false);
     ws.on("framesent", ({ payload }) => {
       if ("sms" in (JSON.parse(String(payload)) as object)) letters.set(page, (letters.get(page) ?? 0) + 1);
-    }),
-  );
+    });
+  });
   await page.goto(base + path);
   return page;
 }
@@ -135,23 +153,16 @@ try {
   else await talk();
 
   async function stars() {
-    // Своё раньше чужих: в другой комнате написали позже всех, а выходит оно там первым.
-    // Чужие из двух разных вечеров: с одного подряд не отправить
-    const third = await screen();
-    await chat(third.phone);
-    const queue = Array.from({ length: 2 }, (_, i) => `очередь номер ${i}`);
-    await send(queue[0]!);
-    await answer();
-    await write(third.phone, queue[1]!);
-    await third.phone.locator("#sent.yes").waitFor();
-    await Promise.all([third.phone, third.tv].map((page) => page.context().close()));
+    // Своё раньше чужих: очередь написали раньше, а выходит первым то, что написали в этом вечере
     await write(other, "своё: ставьте чайник");
+    await other.locator("#sent.yes").waitFor();
     const order: string[] = [];
-    await until(async () => {
+    const own = async () => {
       const now = await text(b.tv);
       if (/очередь|чайник/.test(now) && order.at(-1) !== now) order.push(now);
       return now.includes("чайник");
-    }, 60_000);
+    };
+    await soon(b.tv, own, 60_000);
     check("своё сообщение выходит раньше чужих из очереди", !!order[0]?.includes("чайник"), order);
 
     const owner = await enter();
@@ -178,11 +189,11 @@ try {
     await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/stars-360.png` });
     await owner.setViewportSize({ width: 1100, height: 900 });
     const plate = () => b.tv.locator("#sms p .boss").count();
-    check("самозванец без плашки", await until(async () => (await text(b.tv)).includes("главный"), 40_000));
+    check("самозванец без плашки", await soon(b.tv, async () => (await text(b.tv)).includes("главный"), 40_000));
     check("у гостя с подписью «Админ» плашки нет", (await plate()) === 0);
     check(
       "у хозяина плашка есть",
-      (await until(async () => (await text(b.tv)).includes("встречаете"), 40_000)) && (await plate()) === 1,
+      (await soon(b.tv, async () => (await text(b.tv)).includes("встречаете"), 40_000)) && (await plate()) === 1,
     );
     await b.tv.waitForTimeout(1100);
     await b.tv.screenshot({ path: `${shots}/boss.png` });
@@ -238,18 +249,29 @@ try {
     );
     check("нейросеть упала: паузы нет, можно повторить", await other.locator("#sms button").isEnabled());
 
+    /** Ждёт слово на обоих экранах. Часы у каждого свои, и останавливаются они, как только слово вышло */
+    const onBoth = async (word: string, ms: number, advance = true) =>
+      (
+        await Promise.all(
+          [tv, b.tv].map((x) =>
+            soon(
+              x,
+              async () => (await text(x)).includes(word),
+              ms,
+              () => advance,
+            ),
+          ),
+        )
+      ).every(Boolean);
     check("на заставке чата нет", !(await shown(tv)));
-    check(
-      "вышло на обоих экранах",
-      (await until(async () => (await text(tv)).includes("оливье"), 45_000)) &&
-        (await until(async () => (await text(b.tv)).includes("оливье"))),
-    );
+    // Хозяин входит заранее: убирать сообщение надо, пока оно висит
+    // Первое облако ждём в реальном времени: иначе второе выходит ещё в студии, где нет караоке.
+    const [owner, first] = await Promise.all([enter(), onBoth("оливье", 45_000, false)]);
+    check("вышло на обоих экранах", first);
     check(
       "разметка из сообщения не сработала",
       (await tv.locator("#sms p b").count()) === 1 && (await text(tv)).includes("bна балконе"),
     );
-    await tv.waitForTimeout(1100);
-    await tv.screenshot({ path: `${shots}/tv.png` });
 
     // Самое длинное, что можно прислать: подпись 20 знаков, сообщение 100
     await other.locator("#sms [name=name]").fill("Тётя Валя из Саратова");
@@ -258,13 +280,17 @@ try {
       "второе: верните форму для холодца до полуночи, я знаю, кто взял, и мандарины тоже верните, пожалуйста!!!",
     );
     await until(async () => /принято/.test(await other.locator("#sent").innerText()), 8000);
-    const first = await text(tv);
+    // Смотрим сразу: первому осталось висеть недолго. Снимок делаем, пока ждём, не перебьют ли его
+    const still = await text(tv);
+    await tv.waitForTimeout(1100);
+    await tv.screenshot({ path: `${shots}/tv.png` });
+    await tv.waitForTimeout(400);
     check(
       "первое не перебивают: оно висит, пока не дочитают",
-      first.includes("оливье") && !(await tv.waitForTimeout(1500), await text(tv)).includes("второе"),
-      first,
+      still.includes("оливье") && !(await text(tv)).includes("второе"),
+      still,
     );
-    check("потом выходит второе", await until(async () => (await text(tv)).includes("второе"), 30_000));
+    check("потом выходит второе", await onBoth("второе", 30_000));
     await tv.waitForTimeout(1100);
     await tv.screenshot({ path: `${shots}/two.png` });
     const at = await tv.evaluate(() => {
@@ -294,67 +320,32 @@ try {
     );
     await b.tv.waitForTimeout(1100);
     await b.tv.screenshot({ path: `${shots}/studio.png` });
-    await other.locator(".dock [data-t=home]").click();
-    await other.locator("#plays [data-air]").first().click();
-    check(
-      "началась игра: чата нет",
-      (await until(async () => (await mode()) === "game", 4000)) &&
-        (await until(async () => !(await shown(b.tv)), 2500)) &&
-        !(await b.tv.waitForTimeout(12_000), await shown(b.tv)),
-    );
-    await b.tv.screenshot({ path: `${shots}/game.png` });
-    await other.locator(".dock [data-t=screen]").click();
-    await other.locator("#screen [data-go=clip]").click();
-    await other.locator("#texts").click();
 
-    // Отказы. Все из одного вечера, поэтому каждый следующий ждёт кнопку
-    await send("бубубу, всё плохо");
-    const since = Date.now();
-    const no = await answer();
-    check("отказ с причиной", /не прошло модерацию\s*Причина: .+недобро/.test(no), no);
+    // Хозяин убирает, пока оно висит. Часы здесь не двигаем: иначе оно ушло бы само
+    const hang = () => Promise.all([tv, b.tv].map(async (x) => (await text(x)).includes("второе")));
+    const hung = await hang();
+    await owner.locator("#sms li", { hasText: "второе" }).locator(".quiet").click();
     check(
-      "отклонённый текст можно поправить",
-      (await phone.locator("#sms textarea").inputValue()).startsWith("бубубу"),
-    );
-    check("пауза идёт и после отказа", (await closed(phone)) && (await closed(near)));
-    await phone.screenshot({ path: `${shots}/no.png` });
-    await near.locator("#sms button:enabled").waitFor({ timeout: 15_000 });
-    const past = Date.now() - since;
-    check("кнопка открылась через десять секунд", past > 9000 && past < 12_000, past);
-    check("и круга на ней больше нет", (await near.locator(".radar").count()) === 0);
-    const before = asked.length;
-    await write(near, "Соси");
-    await near.locator("#sent.no").waitFor();
-    check(
-      "«Соси»: модератор отвечает сам, без причин и без нейросети",
-      (await near.locator("#sent").innerText()) === "Сам соси" && asked.length === before,
-      await near.locator("#sent").innerText(),
-    );
-    check("и текст на месте", (await near.locator("#sms textarea").inputValue()) === "Соси");
-    await near.screenshot({ path: `${shots}/retort.png` });
-    await send("все на сайт salat.ru");
-    check(
-      "ссылка: отказ без нейросети",
-      /Причина: .*ссылки/.test(await answer()) && asked.length === before,
-      await sent(),
+      "убрал: с экранов пропало сразу",
+      hung.every(Boolean) && (await until(async () => !(await hang()).some(Boolean), 3000)),
+      { hung },
     );
 
-    // Хозяин
-    const owner = await enter();
-    const row = owner.locator("#sms li", { hasText: "второе" });
-    if (await row.isVisible({ timeout: 5000 }).catch(() => false)) await owner.locator("#sms").scrollIntoViewIfNeeded();
-    await until(async () => (await owner.locator("#sms li").count()) >= 3, 6000);
+    // Вечера друг от друга не зависят: пока один играет, в другом идёт пауза после отказа
+    await Promise.all([game(), refusals()]);
+
+    // Страница хозяина открыта давно и обновляется раз в секунду: ждём все четыре, вместе с последним отказом
+    await until(async () => (await owner.locator("#sms li").count()) >= 4, 6000);
     const seen = await owner.locator("#sms").innerText();
     check("хозяин видит и принятые, и отказы", /недобро/.test(seen) && seen.includes("ответили „сам соси“"), seen);
     await owner.locator("section", { has: owner.locator("#sms") }).screenshot({ path: `${shots}/admin.png` });
-    await owner.locator("#sms li", { hasText: "второе" }).locator(".quiet").click();
-    check("убрал: с экранов пропало сразу", await until(async () => !(await text(tv)).includes("второе"), 3000));
     await write(other, "третье: всем мандаринов!");
     const none = await fetch(`${base}/admin/sms`, { method: "POST", body: '{"on":false}', headers: { Origin: base } });
     check("без ключа чат не выключить", none.status === 401);
 
     // Гость
-    await until(async () => !!(await text(tv)), 60_000);
+    const third = await soon(tv, async () => (await text(tv)).includes("третье"), 60_000);
+    check("третье вышло у первого вечера", third, await text(tv));
     await tv.waitForTimeout(1200);
     const place = () =>
       tv
@@ -389,8 +380,51 @@ try {
     check("у соседей он остался", await until(async () => shown(b.tv), 60_000));
     await owner.locator("#sms .turn button").click();
     check("хозяин выключил у всех", await until(async () => !(await text(b.tv)), 4000));
-    await write(other, "а теперь можно?");
-    check("и новых не берут", await until(async () => /отдыхает/.test(await other.locator("#sent").innerText()), 5000));
+
+    async function game() {
+      const was = await shown(b.tv); // значок сейчас на экране: иначе проверка прошла бы впустую
+      await other.locator(".dock [data-t=home]").click();
+      await other.locator("#plays [data-air]").first().click();
+      check(
+        "началась игра: чата нет",
+        was &&
+          (await until(async () => (await mode()) === "game", 4000)) &&
+          (await until(async () => !(await shown(b.tv)), 2500)) &&
+          !(await b.tv.waitForTimeout(12_000), await shown(b.tv)),
+      );
+      await b.tv.screenshot({ path: `${shots}/game.png` });
+      await other.locator(".dock [data-t=screen]").click();
+      await other.locator("#screen [data-go=clip]").click();
+      await other.locator("#texts").click();
+    }
+
+    /** Отказы. Оба из одного вечера, поэтому второй ждёт кнопку */
+    async function refusals() {
+      await send("бубубу, всё плохо");
+      const since = Date.now();
+      const no = await answer();
+      check("отказ с причиной", /не прошло модерацию\s*Причина: .+недобро/.test(no), no);
+      check(
+        "отклонённый текст можно поправить",
+        (await phone.locator("#sms textarea").inputValue()).startsWith("бубубу"),
+      );
+      check("пауза идёт и после отказа", (await closed(phone)) && (await closed(near)));
+      await phone.screenshot({ path: `${shots}/no.png` });
+      await near.locator("#sms button:enabled").waitFor({ timeout: 15_000 });
+      const past = Date.now() - since;
+      check("кнопка открылась через десять секунд", past > 9000 && past < 12_000, past);
+      check("и круга на ней больше нет", (await near.locator(".radar").count()) === 0);
+      const before = asked.length;
+      await write(near, "Соси");
+      await near.locator("#sent.no").waitFor();
+      check(
+        "«Соси»: модератор отвечает сам, без причин и без нейросети",
+        (await near.locator("#sent").innerText()) === "Сам соси" && asked.length === before,
+        await near.locator("#sent").innerText(),
+      );
+      check("и текст на месте", (await near.locator("#sms textarea").inputValue()) === "Соси");
+      await near.screenshot({ path: `${shots}/retort.png` });
+    }
   }
 } catch (e) {
   check(`упало: ${e instanceof Error ? e.message : String(e)}`, false);

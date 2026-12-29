@@ -24,9 +24,30 @@ try {
   });
   const tv = await context.newPage();
   await tv.goto(`${base}/tv?new`);
-  await tv.waitForTimeout(3500);
   const face = tv.locator("#cl svg");
-  const shown = await face.getAttribute("aria-label");
+  await face.locator(".drift").waitFor({ state: "attached", timeout: 15_000 });
+  const since = Date.now();
+  // Минута могла смениться, пока читали экран
+  const here = () =>
+    [0, 60_000].map((ago) =>
+      new Date(Date.now() - ago).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }),
+    );
+  // Часы сервера приходят чуть позже первого рисунка
+  let shown = await face.getAttribute("aria-label");
+  while (!here().includes(shown!) && Date.now() - since < 7000) {
+    await tv.waitForTimeout(100);
+    shown = await face.getAttribute("aria-label");
+  }
+  const height = () => face.locator(".drift").evaluate((g) => g.getBoundingClientRect().top);
+  const start = await height();
+  let end = start;
+  // На границе минуты снег опускается. Дальше он снова должен подняться.
+  for (let i = 0; i < 6 && end === start; i++) {
+    await tv.waitForTimeout(1000);
+    end = await height();
+  }
+  // Пиксели могли бы прочитать и на следующем тике, уже по состоянию с сервера: даём ему пройти
+  await tv.waitForTimeout(Math.max(0, 2000 - (Date.now() - since)));
   // Проверка читает снимок браузера, не пиксели на странице. В верхней левой части лежит шапка снега.
   const snapshot = await face.screenshot();
   const { asked, white } = await tv.evaluate(async (png) => {
@@ -46,21 +67,9 @@ try {
     }
     return { asked: !!w.asked, white };
   }, snapshot.toString("base64"));
-  // Минута могла смениться, пока читали экран
-  const here = [0, 60_000].map((ago) =>
-    new Date(Date.now() - ago).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }),
-  );
-  check(`время местное, а не по Гринвичу: ${shown}`, here.includes(shown!));
+  check(`время местное, а не по Гринвичу: ${shown}`, here().includes(shown!));
   check("часы не читают пиксели", !asked);
   check(`снег есть и лежит на цифрах: ${white} белых пикселей`, white > 30);
-  const height = () => face.locator(".drift").evaluate((g) => g.getBoundingClientRect().top);
-  const start = await height();
-  let end = start;
-  // На границе минуты снег опускается. Дальше он снова должен подняться.
-  for (let i = 0; i < 6 && end === start; i++) {
-    await tv.waitForTimeout(1000);
-    end = await height();
-  }
   check("снег в цифрах поднимается или сбрасывается на новой минуте", end < start || end - start > 20);
   await tv.locator("#clock").screenshot({ path: `${shots}/privacy.png` });
 } finally {

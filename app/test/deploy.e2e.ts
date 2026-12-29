@@ -54,11 +54,28 @@ const sees = (page: Page, what: string, timeout = 12_000) =>
 const CODE = "#hello .codes:not(:empty)";
 const quiet = (x: Awaited<ReturnType<typeof guest>>) => x.loads === 1 && !x.fails.length;
 
-/** Файлы, которые не доходят: первые n раз */
+/** Файлы, которые не доходят: первые n раз. asked: сколько раз их просили, lost: сколько раз уже отказали */
 async function lose(page: Page, what: RegExp, n: number) {
-  const left = { n };
-  await page.route(what, (r) => (left.n-- > 0 ? r.abort() : r.continue()));
+  const left = { n, asked: 0, lost: 0 };
+  await page.route(what, async (r) => {
+    left.asked++;
+    if (left.n-- <= 0) return r.continue();
+    await r.abort();
+    left.lost++;
+  });
   return left;
+}
+/** Ждёт и подгоняет часы страницы: паузы между попытками (lazy.ts) проходят быстро, а файлы едут по-настоящему.
+ *  Только пока вечер на странице не начат: живой связи такие часы ни к чему. Шагов немного: за десять минут по часам
+ *  страница вправе обновиться ещё раз. В Safari часы не трогаем */
+async function hurry(page: Page, what: string, done: () => boolean) {
+  const end = Date.now() + 40_000;
+  for (let i = 0; !done(); i++) {
+    if (Date.now() > end) throw new Error(`не дождались: ${what}`);
+    // Страница как раз обновляется: подгоним в следующий раз
+    if (!safari && i < 100) await page.clock.fastForward(500).catch(() => {});
+    await Bun.sleep(50);
+  }
 }
 
 /** Выкладка застала одних с пустой страницей, где файлы ещё едут, а других с давно открытой */
@@ -109,10 +126,13 @@ async function between() {
 async function flaky() {
   const it = await guest(phone);
   await lose(it.page, /assets\/phone-.*\.css/, 1);
-  await lose(it.page, /assets\/phone-.*\.js/, 2);
+  const phoned = await lose(it.page, /assets\/phone-.*\.js/, 2);
   await lose(it.page, /assets\/solo-.*\.css/, 1);
   await lose(it.page, /assets\/solo-.*\.js/, 1);
+  if (!safari) await it.page.clock.install();
   await it.page.goto(`${calm}/m`);
+  // Дальше открывается эфир, и он ждёт по-настоящему
+  if (!safari) await hurry(it.page, "третья попытка взять файл", () => phoned.asked > 2);
   const ok = await sees(it.page, "#begin:enabled", 20_000);
   const air = ok && (await it.page.locator("#air").evaluate((e) => getComputedStyle(e).position !== "static"));
   check("файлы дошли не с первого раза: эфир открылся сам, со стилями, журнал молчит", air && quiet(it), [
@@ -125,12 +145,22 @@ async function flaky() {
 async function never() {
   const it = await guest(phone);
   const left = await lose(it.page, /assets\/phone-.*\.js/, 1e9);
+  if (!safari) await it.page.clock.install();
   await it.page.goto(`${calm}/m`);
-  for (let i = 0; i < 250 && !it.fails.length; i++) await Bun.sleep(100);
-  await Bun.sleep(9000); // за это время страница просит ещё раз, но больше не обновляется
+  await hurry(it.page, "запись хозяину", () => it.fails.length > 0);
+  // Страница просит ещё раз, но больше не обновляется
+  if (safari) await Bun.sleep(9000);
+  else {
+    const { asked } = left;
+    await hurry(it.page, "ещё одна попытка после записи", () => left.asked > asked);
+    for (let i = 0; i < 100 && left.lost < left.asked; i++) await Bun.sleep(50);
+    await Bun.sleep(1000); // отказ дошёл: будь здесь лишнее обновление, оно бы уже началось
+  }
   check("файл не доходит: страница обновилась один раз", it.loads === 2, it.loads);
   check("файл не доходит: у хозяина одна запись", it.fails.length === 1, it.fails);
   left.n = 0;
+  const { asked } = left;
+  if (!safari) await hurry(it.page, "попытка после того, как связь появилась", () => left.asked > asked);
   check(
     "файл не доходит: появилась связь, и эфир открылся сам",
     (await sees(it.page, "#begin:enabled")) && it.loads === 2,

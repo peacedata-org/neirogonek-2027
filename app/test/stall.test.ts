@@ -1,5 +1,5 @@
 /** Что страница пишет в журнал, когда декодер споткнулся, и как понимает, что клип ждёт сеть */
-import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
+import { afterAll, beforeAll, expect, test, vi } from "bun:test";
 
 let brief: (message: string) => string;
 let empty: (video: HTMLMediaElement) => boolean;

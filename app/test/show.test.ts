@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { ADULT, listed, MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { parseAnswer } from "../server/brain.ts";
 import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
 import { address, Limit } from "../server/limits.ts";
 import { FIRST } from "../server/first.ts";
+import { potter } from "../server/potter.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
 import type { GameName, Song } from "../shared.ts";
@@ -124,14 +125,14 @@ describe("первая песня нового вечера", () => {
   it("под лампу выбираем песню со звуком, тихое начало оставляем на потом", () => {
     const list = songs.map((x) => ({ ...x, quietStart: FIRST.includes(x.id) && x.id !== FIRST[0] }));
     const s = evening(7, list);
-    expect(s.cur.id).toBe(FIRST[0]);
-    expect(s.s.order).toContain(FIRST[1]);
+    expect(s.cur.id).toBe(FIRST[0]!);
+    expect(s.s.order).toContain(FIRST[1]!);
   });
   it("начатый вечер не меняется", () => {
     const order = [...SONGS.map((x) => x.id), ...FIRST, ...more.map((x) => x.id)];
     for (let seed = 0; seed < 10; seed++) {
       const s = evening(seed, songs, { order, i: 2, on: true, mode: "clip", phase: evening(0).s.phase });
-      expect([s.cur.id, s.s.i, s.s.order]).toEqual([order[2], 2, order]);
+      expect([s.cur.id, s.s.i, s.s.order]).toEqual([order[2]!, 2, order]);
     }
   });
   it("заказ и сердечко встают сразу за первой", () => {
@@ -148,7 +149,7 @@ describe("первая песня нового вечера", () => {
     const { state } = (await read("playlist.json")) as { state: { votes: Record<string, string> } };
     const tags = (await read("tags.json")) as Tags;
     for (const id of FIRST) {
-      expect(["must", "yes"], id).toContain(state.votes[id]);
+      expect(["must", "yes"], id).toContain(state.votes[id]!);
       expect(tags[id]?.adult, id).toBeFalsy();
     }
   });
@@ -486,7 +487,7 @@ describe("музыка", () => {
       place(x, z);
       expect(s.view().up).toEqual([...up.slice(0, 25), x, ...up.slice(25)]);
       place(z, y);
-      expect(s.view().up.slice(14, 17)).toEqual([y, z, up[15]]);
+      expect(s.view().up.slice(14, 17)).toEqual([y, z, up[15]!]);
       expect(complete(s)).toBe(true);
     });
 
@@ -707,7 +708,7 @@ describe("музыка", () => {
           const orders = was.line.slice(1, was.q + 1);
           if (a === "restart") {
             s = reopen(s, [], s.owners, songs);
-            expect([s.cur.id, s.view().up, s.s.q, s.owners]).toEqual([was.line[0], was.up, was.q, was.owners]);
+            expect([s.cur.id, s.view().up, s.s.q, s.owners]).toEqual([was.line[0]!, was.up, was.q, was.owners]);
             continue;
           }
           const near = [...orders, ...was.up.slice(0, was.q + 4)];
@@ -817,7 +818,7 @@ describe("музыка", () => {
       for (let i = 0; i < 3; i++) s.do({ a: "next" });
       const was = [...s.s.order];
       s.do({ a: "prev" });
-      expect([s.cur.id, s.s.q, s.s.order, s.owners]).toEqual([was[2], 0, was, {}]);
+      expect([s.cur.id, s.s.q, s.s.order, s.owners]).toEqual([was[2]!, 0, was, {}]);
     });
     it("несколько раз подряд, и через начало списка тоже", () => {
       const { s, first, second, now, a, b, c } = evening();
@@ -841,7 +842,7 @@ describe("музыка", () => {
       s.do({ a: "prev" });
       expect([s.cur.id, queue(s), s.s.pos, s.s.n]).toEqual([now, line, 0, n + 1]);
       s.do({ a: "next" });
-      expect([s.cur.id, queue(s)]).toEqual([line[0], line.slice(1)]);
+      expect([s.cur.id, queue(s)]).toEqual([line[0]!, line.slice(1)]);
       expect(s.s.order.filter((x) => [a, b, c].includes(x)).length).toBe(3);
     });
     it("прерванный заказ остаётся за своим хозяином, а доигравший нет", () => {
@@ -1685,14 +1686,14 @@ describe("меню", () => {
     s.do({ a: "back" });
     expect(s.s.sel).toBe(tileIndex("orders"));
   });
-  it("неполный ряд не мешает подняться к премии и вернуться к уроку", () => {
+  it("неполный ряд не мешает подняться к миссиям и вернуться к уроку", () => {
     const s = start({ mode: "menu", on: true, sel: TILES.length });
     s.do({ a: "up" });
     expect(s.s.sel).toBe(TILES.length + 3);
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(tileIndex("awards"));
+    expect(s.s.sel).toBe(tileIndex("missions"));
     expect(s.do({ a: "right" })).toBe(true);
-    expect(s.s.sel).toBe(tileIndex("potter"));
+    expect(s.s.sel).toBe(tileIndex("awards"));
     expect(s.do({ a: "right" })).toBe(false);
     s.do({ a: "left" });
     s.do({ a: "down" });
@@ -1729,7 +1730,7 @@ describe("меню", () => {
     expect(s.do({ a: "ok" })).toBe(false);
     s.do({ a: "back" });
     s.do({ a: "up" });
-    expect(s.s.sel).toBe(tileIndex("potter"));
+    expect(s.s.sel).toBe(tileIndex("awards"));
     s.do({ a: "down" });
     s.do({ a: "down" });
     s.do({ a: "right" });
@@ -1739,8 +1740,10 @@ describe("меню", () => {
     expect(s.s.wide).toBe(1);
     s.do({ a: "left" });
     s.do({ a: "down" });
-    expect(s.s.sel).toBe(tileIndex("battle"));
+    expect(s.s.sel).toBe(tileIndex("potter"));
     s.do({ a: "right" });
+    expect(s.s.sel).toBe(tileIndex("battle"));
+    for (const a of ["down", "left", "left"]) s.do({ a });
     expect(s.s.sel).toBe(tileIndex("orders"));
     s.do({ a: "ok" });
     expect([s.s.mode, s.s.card]).toEqual(["studio", tileIndex("orders")]);
@@ -1898,7 +1901,7 @@ describe("настройка плейлиста", () => {
         const { up } = s.view();
         expect(up.length).toBeGreaterThan(20);
         s.do({ a: "next" });
-        expect(s.cur.id).toBe(up[0]);
+        expect(s.cur.id).toBe(up[0]!);
         expect(s.view().up.slice(0, 10)).toEqual(up.slice(1, 11));
       }
     }
@@ -1930,5 +1933,109 @@ describe("настройка плейлиста", () => {
     expect(s.tuning.fit).toBe(0);
     s.do({ a: "next" });
     expect(s.view().next.length).toBeGreaterThan(0);
+  });
+});
+
+describe("новый вечер", () => {
+  /** Вечер, в котором всё уже не как вначале */
+  const lived = () => {
+    const s = start();
+    s.do({ a: "ok" });
+    s.report({ n: 1, pos: 50, dur: 200 });
+    s.do({ a: "seek", x: 60 });
+    s.do({ a: "next" });
+    s.report({ n: 2, pos: 50, dur: 200 });
+    s.do({ a: "want", x: `+${ADULT}` });
+    s.do({ a: "add", x: s.view().up[20]! }, "телефон");
+    s.do({ a: "love", x: s.view().up[25]! });
+    s.do({ a: "later", x: s.view().up[5]! });
+    s.do({ a: "place", x: s.view().up[10]!, after: s.view().up[3]! });
+    s.addSong({ ...SONGS[0]!, id: "link:x", title: "Наша", clip: "x" }, "телефон");
+    s.s.own = questions();
+    s.do({ a: "own" });
+    s.do({ a: "guide" });
+    for (const c of [
+      { a: "talks", x: 0 },
+      { a: "vol", x: 35 },
+      { a: "mute", x: 1 },
+      { a: "kar", x: 0 },
+      { a: "sms", x: 0 },
+      { a: "shift", x: 0.2 },
+      { a: "wide" },
+      { a: "eve", x: "bells" },
+      { a: "zone", x: 300 },
+    ])
+      expect(s.do(c), c.a).toBe(true);
+    s.say("Привет");
+    Object.assign(s.s, { eveOff: 123, used: ["frame:199", "own:1", potter[0]!.id] });
+    return s;
+  };
+
+  it("всё про компанию стёрто, всё про дом осталось", () => {
+    const s = lived();
+    for (const x of [s.s.hist, s.s.loved, s.s.later, s.s.held, s.s.own, s.s.mine]) expect(x.length).toBeGreaterThan(0);
+    expect([s.s.on, s.s.talks, !!s.s.game, !!s.s.story, s.s.q > 0]).toEqual([true, false, true, true, true]);
+    expect(Object.keys(s.owners).length).toBeGreaterThan(0);
+    const was = JSON.stringify(s.s);
+    const next = s.afresh();
+    const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = s.s;
+    expect([seek, sayn > 0]).toEqual([1, true]);
+    expect(next.s).toEqual({
+      ...start({ zoneFix: 300 }).s,
+      ...{ vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, seek, sayn },
+      n: n + 100,
+      used: ["frame:199", potter[0]!.id],
+      order: expect.any(Array) as string[],
+    });
+    expect([next.zone, next.owners, next.songs.has("link:x"), complete(next)]).toEqual([300, {}, false, true]);
+    expect(next.s.shift).not.toBe(s.s.shift);
+    expect(JSON.stringify(s.s)).toBe(was);
+  });
+
+  it("разрешение на 18+ в новый вечер не переходит", () => {
+    const bold = SONGS.map((x, i) => ({ ...x, adult: i % 2 === 0 }));
+    const s = new Show(bold, TILES, {}, seeded(1));
+    s.do({ a: "want", x: `+${ADULT}` });
+    const next = s.afresh();
+    expect([next.tuning.adult.on, next.cur.adult]).toEqual([false, false]);
+    expect(next.view().up.filter((id) => next.songs.get(id)!.adult)).toEqual([]);
+  });
+
+  it("прошлый вечер возвращается с того же места, громкость нынешняя", () => {
+    const s = lived();
+    s.do({ a: "go", x: "clip" });
+    s.report({ n: s.s.n, pos: 50, dur: 200 });
+    const kept = () => {
+      const { q, hist, loved, own, pos } = s.s;
+      return structuredClone({ q, hist, loved, own, pos, song: s.cur.id, up: s.view().up, owners: s.owners });
+    };
+    const before = kept();
+    const old = s.s.n;
+    const next = s.afresh();
+    next.do({ a: "ok" });
+    next.do({ a: "next" });
+    next.do({ a: "vol", x: 80 });
+    s.revive(next);
+    expect(kept()).toEqual(before);
+    expect(s.s.vol).toBe(80);
+    expect(s.s.n).toBeGreaterThan(Math.max(old, next.s.n));
+    // Экран ещё открывает клип
+    s.report({ n: s.s.n, pos: 0, dur: 200 });
+    expect(s.s.pos).toBe(50);
+    s.report({ n: s.s.n, pos: 50.2, dur: 200 });
+    expect(s.s.pos).toBe(50.2);
+  });
+
+  it("нажатие о прежнем вечере не проходит ни в новом, ни в возвращённом", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    const old = s.s.n;
+    const next = s.afresh();
+    next.do({ a: "ok" });
+    expect(next.do({ a: "next", n: old })).toBe(false);
+    const fresh = next.s.n;
+    s.revive(next);
+    expect([s.do({ a: "next", n: old }), s.do({ a: "next", n: fresh })]).toEqual([false, false]);
+    expect(s.do({ a: "next", n: s.s.n })).toBe(true);
   });
 });

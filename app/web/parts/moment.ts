@@ -48,7 +48,11 @@ const NEXT: Record<MomentKind, string> = {
 };
 type Tools = { songs: () => Map<string, Brief>; act: (a: string) => void };
 
-export function mount(root: HTMLElement, post: (data: unknown) => void, tools: Tools): (view: unknown) => void {
+export function mount(
+  root: HTMLElement,
+  post: (data: unknown) => void,
+  tools: Tools,
+): (view: unknown, anew: boolean) => void {
   const send = (x: MomentAct) => post(x);
   root.innerHTML = FORM;
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -295,7 +299,16 @@ export function mount(root: HTMLElement, post: (data: unknown) => void, tools: T
   };
 
   paint();
-  return (data) => {
+  return (data, anew) => {
+    if (anew) {
+      // Вечер сменили с другого телефона: недописанное не должно сохраниться в этот, а «Начать», которое ещё держат,
+      // запустило бы чужие слова
+      release();
+      clearTimeout(timer);
+      timer = undefined;
+      trial = null;
+      write(EMPTY);
+    }
     if (!data) return;
     const was = S;
     S = data as MomentView;

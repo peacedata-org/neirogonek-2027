@@ -1,5 +1,5 @@
 /** Подсказка о слабой связи: когда экран правда ждёт сеть и когда об этом пора сказать */
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { type Eve, eveNear, type Rec, plan } from "../server/parts/midnight-plan.ts";
 import { HOUR, MINUTE, pulse, SPAN } from "../server/pulse.ts";
 import { Stalls } from "../server/stalls.ts";
@@ -171,6 +171,29 @@ describe("когда говорить", () => {
     expect(hint(6)).toBe(false);
     now += WEAK.window;
     expect(hint(6)).toBe(true);
+  });
+  it("большая публика: три слабых дома из ста друг друга не глушат, а каждый седьмой это уже наша беда", () => {
+    const rooms = Array.from({ length: 100 }, () => new Stalls("", () => now));
+    for (const s of rooms) {
+      s.tick(true);
+      s.join(TV);
+    }
+    /** Столько первых вечеров стоят полминуты разом. Скольким из них скажем про интернет */
+    const told = (count: number) => {
+      const slow = rooms.slice(0, count);
+      for (let t = 0; t <= 30; t += 5) {
+        for (const s of slow) {
+          s.tick(true);
+          s.hear(TV, t < 30 ? { n: 1, stuck: true, empty: true } : { n: 1, pos: 10 }, 1);
+        }
+        if (t < 30) now += 5000;
+      }
+      const common = compare(rooms, false);
+      return slow.filter((s) => !common.has(s) && s.thirsty(TV, WEAK.window, WEAK.enough)).length;
+    };
+    expect(told(3)).toBe(3);
+    now += WEAK.window;
+    expect(told(14)).toBe(0);
   });
   it("после одного отчёта экран молчал 32 секунды: верим только первым восьми", () => {
     const s = new Stalls("", () => now);

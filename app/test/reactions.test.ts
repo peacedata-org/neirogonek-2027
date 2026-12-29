@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { ART } from "../server/art.ts";
 import { BROKEN, MOVIES, OFFICIAL, REBUS, REVIEWS } from "../server/questions.ts";
 import { REACTIONS } from "../server/reactions.ts";

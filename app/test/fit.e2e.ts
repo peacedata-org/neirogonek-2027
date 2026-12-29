@@ -1,6 +1,7 @@
 /** Вопрос, клип, ответ и шутка не наезжают друг на друга и не режутся ни в одной загадке и ни в одной реплике об исходе.
  *  Есть data/ с песнями: проверяем и вопросы, которые собираются из них.
- *  Запуск: bun run test fit. Среди снимков листы со всеми кадрами */
+ *  Запуск: bun run test fit. Не поместилось: среди снимков первые плохие кадры.
+ *  Листы со всеми кадрами, посмотреть глазами: SHEETS=1 bun run test fit */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
@@ -12,7 +13,7 @@ import { potterQuestion } from "../web/air/potter.ts";
 import { intro } from "../web/intro.ts";
 import { PORT } from "./port.ts";
 
-/** Сколько страниц снимают разом */
+/** Сколько страниц снимают листы разом */
 const PAGES = 4;
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -182,7 +183,19 @@ try {
   const bad = all.flatMap((x, i) => (x.length ? [`${cards[i]!.name}: ${x.join(", ")}`] : []));
   failed = bad.length;
   console.log(failed ? `FAIL не помещается ${failed}:\n${bad.slice(0, 40).join("\n")}` : `  ok ${cards.length} кадров`);
-  if (shots) {
+  if (shots && failed) {
+    // Поломка уже в журнале. Не вышло её снять, журнал всё равно цел
+    const broken = cards.filter((_, i) => all[i]!.length).slice(0, 40);
+    try {
+      for (const [i, c] of broken.entries()) {
+        await tv.evaluate(`(${put.toString()})(${JSON.stringify(c)})`);
+        await tv.screenshot({ path: `${shots}/bad-${`${i + 1}`.padStart(2, "0")}.jpg`, type: "jpeg", quality: 82 });
+      }
+    } catch (e) {
+      console.log("  Плохие кадры не снялись:", e instanceof Error ? e.message : e);
+    }
+  }
+  if (shots && process.env.SHEETS) {
     // По девять кадров на лист. Вопросов из песен сотни, а вид у них один: снимаем часть
     const show = cards.filter((c, i) => !/Немой клип|Продолжи/.test(c.name) || i % 40 < 4);
     const draw = async (from: number) => {

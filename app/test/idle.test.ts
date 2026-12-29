@@ -1,5 +1,5 @@
 /** Простой: сколько секунд клип стоял, что тревога, а что нет, с какого времени и на какой версии страницы */
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { probe, signs, type Vitals } from "../server/health.ts";
 import { CALMLY, idle, stood, watched } from "../server/idle.ts";
 import { MINUTE, Pulse, pulse, SPAN, type Row } from "../server/pulse.ts";

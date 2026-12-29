@@ -214,7 +214,7 @@ export function mountPresses({ post, heard, changed, missed }: Tools) {
     if (!ok) missed();
   }
   function send(p: Press) {
-    p.sent = !cut && post({ do: p.m, id: p.id }) ? Date.now() : 0;
+    p.sent = !cut && post({ do: p.m, id: p.id, era: p.was.era }) ? Date.now() : 0;
   }
   function look(p: Press) {
     const now = Date.now();
@@ -268,6 +268,10 @@ export function mountPresses({ post, heard, changed, missed }: Tools) {
       if (!cut) return;
       cut = false;
       for (const x of list) {
+        if (p.era !== x.was.era) {
+          settle(x, false); // просили в другом вечере
+          continue;
+        }
         const { a, n } = x.m;
         const moved = scene(p) !== scene(x.was);
         // Песня уже другая, и такую команду сервер не выполнит. «Дальше» и не нужно

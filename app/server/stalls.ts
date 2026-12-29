@@ -75,7 +75,6 @@ export class Stalls {
   constructor(
     private room = "",
     private clock: () => number = Date.now,
-    private compare?: () => void,
   ) {}
 
   /** Часы вечера. on: сейчас смотрят клип, mark: на какой странице. Зовут перед каждой переменой, после неё и раз в секунду */
@@ -106,6 +105,7 @@ export class Stalls {
   }
   waitedRecently(window: number, enough: number) {
     const since = this.clock() - window;
+    this.recent = this.recent.filter(([, to]) => to > since); // старое уже не понадобится, а зовут нас раз в секунду
     return this.recent.reduce((s, [a, b]) => s + Math.max(0, b - Math.max(a, since)), 0) >= enough * 1000;
   }
   forget() {
@@ -208,7 +208,6 @@ export class Stalls {
     // Прежняя связь этого экрана могла досказать своё позже новой: дважды одно время не сложим
     const start = Math.max(from, this.reset, list.at(-1)?.[1] ?? 0);
     if (to > start) this.dry.set(screen, [...list, [start, to] satisfies Span].slice(-KEEP));
-    this.compare?.();
   }
   private spend(who: Screen, from: number, to: number) {
     if (to <= from || who.demo || who.robot) return;

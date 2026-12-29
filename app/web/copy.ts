@@ -12,8 +12,13 @@ export async function copy(text: string) {
     area.style.cssText = "position:fixed;opacity:0;-webkit-user-select:text;user-select:text";
     document.body.append(area);
     area.select();
-    // oxlint-disable-next-line typescript/no-deprecated
-    const ok = document.execCommand("copy");
+    let ok = false;
+    try {
+      // oxlint-disable-next-line typescript/no-deprecated
+      ok = document.execCommand("copy");
+    } catch {
+      // браузер не знает и этого
+    }
     area.blur(); // phone.ts прячет вкладки, пока стоят в поле, а об удалённом поле не узнает
     area.remove();
     return ok;

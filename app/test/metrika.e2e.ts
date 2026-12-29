@@ -26,7 +26,8 @@ const check = (what: string, ok: boolean, saw: unknown = "") => {
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
 const tag = await fetch(`https://mc.yandex.ru/metrika/tag.js?id=${COUNTER}`).then((r) => r.text());
 
-/** Открывает лендинг и собирает всё, что ушло бы в Яндекс */
+/** Открывает лендинг и собирает всё, что ушло бы в Яндекс.
+ *  soon: дальше нажимают кнопки, хватит первого запроса. Остальные ищут лишнее, им нужна вся пауза */
 async function visit(
   path: string,
   referer?: string,
@@ -35,6 +36,7 @@ async function visit(
   dnt = false,
   from = "",
   clock = false,
+  soon = false,
 ) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...more });
   // Автопроверки эфир не считает, а здесь смотрим как раз на счёт
@@ -88,7 +90,6 @@ async function visit(
   if (clock) await context.clock.install();
   const page = await context.newPage();
   await page.goto(site + path, { waitUntil: "domcontentloaded", ...(referer ? { referer } : {}) });
-  await page.waitForTimeout(3000);
   /** Запросы посещений и целей: что в адресе страницы и в источнике */
   const hits = () =>
     sent
@@ -101,6 +102,11 @@ async function visit(
           quiet: all.has("nohit"),
         };
       });
+  if (soon) {
+    for (let i = 0; i < 100 && !hits().length; i++) await page.waitForTimeout(100);
+    if (!hits().length) check(`${path}: посещение ушло за 10 секунд`, false, sent);
+    await page.waitForTimeout(300); // вслед идёт запрос с пометкой nohit
+  } else await page.waitForTimeout(3000);
   const raw = () => sent.map((x) => decodeURIComponent(x.url.replace(/%(?![\da-f]{2})/gi, "%25")) + x.body).join("\n");
   return { page, context, hits, raw, tags: () => tags };
 }
@@ -134,7 +140,7 @@ async function direct() {
   check("посещение засчитано один раз", views.length === 1 && views[0]!.page === `${SITE}/`, v.hits());
 }
 async function clicks() {
-  const v = await visit("/");
+  const v = await visit("/", undefined, {}, SITE, false, "", false, true);
   await v.page.evaluate(() => document.getElementById("start")!.click());
   await v.page.waitForTimeout(500);
   check("цель start один раз", goals(v, "start") === 1, v.hits());
@@ -147,7 +153,8 @@ async function clicks() {
   await v.context.close();
 }
 async function phone() {
-  const v = await visit("/", undefined, { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  const mobile = { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true };
+  const v = await visit("/", undefined, mobile, SITE, false, "", false, true);
   await v.page
     .locator('a[href="/m#play"]')
     .first()
@@ -220,19 +227,31 @@ async function silent(what: string, site: string, dnt: boolean) {
 }
 try {
   for (let i = 0; i < 100 && !(await fetch(`${local}/robots.txt`).catch(() => null)); i++) await Bun.sleep(100);
-  await Promise.all([sources(), own(), android(), direct()]);
-  await Promise.all([clicks(), phone(), stays()]);
-  await Promise.all([
-    onAir("/pc?new", "pc", {}), // new: иначе эфир продолжит вечер из прошлой проверки и обновит страницу, источник пропадёт
-    onAir("/m", "phone", { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }),
-    onAir(
-      "/tv?new",
-      "tv",
-      {},
-      "Mozilla/5.0 (Linux; Android 9; MiTV-AXSO0) AppleWebKit/537.36 Chrome/79.0 Safari/537.36",
-    ),
-  ]);
-  await Promise.all([silent("не отслеживать", SITE, true), silent("чужой адрес", "https://example.test", false)]);
+  /** Лендинг: всё, что смотрим за несколько секунд */
+  const landing = () =>
+    Promise.all([
+      sources(),
+      own(),
+      android(),
+      direct(),
+      clicks(),
+      phone(),
+      silent("не отслеживать", SITE, true),
+      silent("чужой адрес", "https://example.test", false),
+    ]);
+  const airs = () =>
+    Promise.all([
+      onAir("/pc?new", "pc", {}), // new: иначе эфир продолжит вечер из прошлой проверки и обновит страницу, источник пропадёт
+      onAir("/m", "phone", { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }),
+      onAir(
+        "/tv?new",
+        "tv",
+        {},
+        "Mozilla/5.0 (Linux; Android 9; MiTV-AXSO0) AppleWebKit/537.36 Chrome/79.0 Safari/537.36",
+      ),
+    ]);
+  // «Не отказ» ждёт настоящие секунды. Страница у него своя, остальные идут рядом
+  await Promise.all([stays(), landing().then(airs)]);
 } finally {
   await browser.close();
   server.kill();

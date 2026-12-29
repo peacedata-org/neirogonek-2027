@@ -3,23 +3,64 @@
 
 const at = (name: string) => `\0neirogonek-test:${Bun.hash(name).toString(36)}`;
 
-/** Берёт замок. false: он у другого. about: что ответить тому, кто ждёт */
-export function hold(name: string, about = () => ""): boolean {
+export type Lock = { free: () => Promise<void> };
+/** Кто делит места, говорит это в ответе. Без метки отвечает прежний код: он считает, что все браузеры его */
+const MARK = "seats";
+
+/** Берёт замок, пока его не отпустят. null: он у другого. about: что ответить тому, кто ждёт */
+export function take(name: string, about = () => ""): Lock | null {
   try {
-    Bun.serve({ unix: at(name), fetch: () => new Response(about()) }).unref();
-    return true;
+    const server = Bun.serve({ unix: at(name), fetch: () => new Response(about(), { headers: { [MARK]: "1" } }) });
+    server.unref();
+    return { free: () => server.stop(true) };
   } catch (e) {
-    if ((e as { code?: string }).code === "EADDRINUSE") return false;
+    if ((e as { code?: string }).code === "EADDRINUSE") return null;
     throw e;
   }
 }
 
-/** Что говорит о себе тот, у кого замок */
-export const holder = (name: string) =>
-  fetch("http://localhost/", { unix: at(name), signal: AbortSignal.timeout(2000) }).then(
-    (r) => r.text(),
-    () => "",
+/** Берёт замок до конца процесса. false: он у другого */
+export const hold = (name: string, about = () => "") => !!take(name, about);
+
+/** Спрашивает того, у кого замок. null: он свободен. old: держит прежний код или не успел ответить */
+export const ask = (name: string): Promise<{ about: string; old: boolean } | null> =>
+  fetch("http://localhost/", { unix: at(name), keepalive: false, signal: AbortSignal.timeout(2000) }).then(
+    async (r) => ({ about: await r.text(), old: !r.headers.has(MARK) }),
+    (e: Error) => (e.name === "TimeoutError" ? { about: "", old: true } : null),
   );
+
+/** Места для браузеров, одни на все прогоны. Набирает их только тот, у кого касса: двое, взявшие по половине,
+ *  ждали бы друг друга вечно */
+export class Desk {
+  #till: Lock | null = null;
+  #mine: Lock[] = [];
+  constructor(
+    private size: number,
+    private about = () => "",
+    private prefix = "",
+  ) {}
+  /** Всё, у чего можно спросить, кто занял места */
+  get names() {
+    return [`${this.prefix}касса`, ...Array.from({ length: this.size }, (_, i) => `${this.prefix}место ${i}`)];
+  }
+  /** choose получает число свободных мест и говорит, сколько взять. null: копим, касса и места остаются у нас */
+  async take(choose: (room: number) => number | null): Promise<Lock[]> {
+    const [till, ...seats] = this.names;
+    this.#till ??= take(till!, this.about);
+    if (!this.#till) return [];
+    for (const name of seats) {
+      const seat = take(name, this.about); // своё накопленное тоже занято
+      if (seat) this.#mine.push(seat);
+    }
+    const count = choose(this.#mine.length);
+    if (count === null) return [];
+    const got = this.#mine.splice(0, count);
+    await Promise.all(this.#mine.splice(0).map((x) => x.free()));
+    await this.#till.free();
+    this.#till = null;
+    return got;
+  }
+}
 
 /** Свободен ли порт на всех адресах сразу */
 function free(port: number) {

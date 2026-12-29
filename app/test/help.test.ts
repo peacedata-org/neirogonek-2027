@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { HELP, TOPICS } from "../help.ts";
 import { parseAnswer } from "../server/brain.ts";
@@ -109,6 +109,11 @@ const ASKED: [string, string][] = [
   ["перемотай на припев, как это", "peremotka"],
   ["включи русские песни", "zakaz"],
   ["как переставить на другой телевизор", "pereezd"],
+  ["как начать новый вечер", "novyy-vecher"],
+  ["как сбросить вечер", "novyy-vecher"],
+  ["как вернуть прошлый вечер", "novyy-vecher"],
+  ["ребенок всё стёр что делать", "novyy-vecher"],
+  ["как начать всё сначала", "novyy-vecher"],
 ];
 /** Обычный разговор. Половина нарочно задевает слова из справки */
 export const CHAT = [

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { makeQuiz, sceneId, speech } from "../server/game.ts";
 import { BROKEN, MOVIES, OFFICIAL, REBUS, REVIEWS } from "../server/questions.ts";
 import { Show } from "../server/show.ts";

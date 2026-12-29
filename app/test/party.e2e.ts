@@ -5,6 +5,7 @@ import { chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { mute, old } from "./old.ts";
 import { MISSIONS } from "../server/parts/missions.ts";
+import type { View } from "../shared.ts";
 import { selectTile } from "./menu.ts";
 import { PORT } from "./port.ts";
 import { storyFits } from "./story-fit.ts";
@@ -50,6 +51,14 @@ try {
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   tv.on("pageerror", (e) => errors.push(e.message));
   const tvGot = listen(tv);
+  let view: View | null = null;
+  tv.on("websocket", (ws) =>
+    ws.on("framereceived", (f) => {
+      const m = JSON.parse(String(f.payload)) as View;
+      if (m.type === "state") view = m;
+    }),
+  );
+  const now = () => view!;
   await tv.goto(`${base}/tv?new`);
   await tv.waitForTimeout(600);
   const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
@@ -66,8 +75,44 @@ try {
     await page.waitForTimeout(400);
     return { page, got };
   };
+  /** Кадр на экране вместе со своей репликой. Она повторяет его слова, поэтому субтитры спрятаны и доску не закроют.
+   *  was: что было до нажатия, тогда ждём следующий кадр */
+  const drawn = async (was?: View) => {
+    for (let i = 0; i < 200; i++) {
+      const { story, say, sayn } = now();
+      const next = !was || (story?.step !== was.story?.step && sayn !== was.sayn);
+      if (story?.slide && say && next) {
+        const ready = await tv.evaluate(
+          (count) =>
+            document.querySelector("#story header")!.children[1]!.textContent === count &&
+            getComputedStyle(document.getElementById("sub")!).display === "none",
+          `${story.step + 1} из ${story.total}`,
+        );
+        if (ready) return true;
+      }
+      await tv.waitForTimeout(50);
+    }
+    return false;
+  };
+  /** Доехало всё, что не крутится без конца. Не дождались: кадр уже стоит, мерим как есть */
+  const calm = () =>
+    tv
+      .waitForFunction(
+        () =>
+          document
+            .getAnimations()
+            .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity),
+        null,
+        { timeout: 2000, polling: 50 },
+      )
+      .catch(() => {});
   const shot = async (name: string) => {
-    await tv.waitForTimeout(900);
+    // Первый кадр после меню и Соня: меняется вся сцена
+    if (/-(empty|live)$/.test(name)) await tv.waitForTimeout(900);
+    else {
+      if (!(await drawn())) check(`${name}: кадр на экране, субтитры под ним спрятаны`, false);
+      await calm();
+    }
     for (const [width, height] of [
       [1920, 1080],
       [1280, 720],
@@ -96,12 +141,21 @@ try {
     await tv.keyboard.press(key);
     await tv.waitForTimeout(250);
   };
+  /** Следующий кадр той же передачи */
+  const turn = async () => {
+    const was = now();
+    await tv.keyboard.press("Enter");
+    if (!(await drawn(was)))
+      check(`после кадра ${was.story!.step + 1} встал следующий, субтитры под ним спрятаны`, false);
+  };
 
-  const a = await phone();
-  const b = await phone();
-  await a.page.screenshot({ path: `${shots}/phone-empty.png`, fullPage: true });
+  // Заставка канала идёт, пока подключаются телефоны. Сначала видим её саму: до неё «заставки нет» тоже правда
   await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(4600);
+  await tv.locator("#ident.on").waitFor({ timeout: 10_000 });
+  const [a, b] = await Promise.all([phone(), phone()]);
+  await a.page.screenshot({ path: `${shots}/phone-empty.png`, fullPage: true });
+  await tv.locator("#ident.on").waitFor({ state: "detached", timeout: 15_000 });
+  await tv.waitForTimeout(300);
   await step("Escape");
   await selectTile(tv, PART === "awards" ? "awards" : "missions");
 
@@ -173,16 +227,16 @@ try {
     await shot("missions-start");
     let done = 0;
     for (let k = 1; k <= 3; k++) {
-      await step();
+      await turn();
       check(`агент ${k}: задание на экране`, await onScreen());
       if (k === 1) await shot("missions-task");
-      await step();
+      await turn();
       check(`агент ${k}: имя влезает`, NAMES.includes((await title())!) && (await fits()));
       if (/✓/.test((await tv.locator("#story .note").textContent())!)) done++;
       await shot(`missions-agent${k}`);
     }
     check("отметка «Выполнено» дошла", done === 1);
-    await step();
+    await turn();
     check("итог", (await title()) === "Выполнено 1 из 3");
     check("итог миссий не закрывает реплику", await fits());
     await shot("missions-total");
@@ -275,14 +329,14 @@ try {
     const winners: string[] = [];
     const shown: string[] = [];
     for (let k = 0; k < 5; k++) {
-      await step();
+      await turn();
       check(`номинация ${k + 1} влезает`, (await title())!.startsWith("«") && (await fits()));
       shown.push((await title())!);
       if (!k) await shot("awards-prize");
       if (shown[k] === `«${OWN}»`) await shot("awards-own");
       if (!k) await add(a.page, "Лира"); // опоздавший гость
       if (!k) check("номинация сама сменилась именем", await until(NAMES[0]!));
-      else await step();
+      else await turn();
       winners.push((await title())!);
       check(`победитель ${k + 1} влезает`, await fits());
       await shot(`awards-winner${k + 1}`);
@@ -292,7 +346,7 @@ try {
       [...NAMES, "Лира"].every((n) => winners.includes(n)),
     );
     check("своя номинация прозвучала", shown.includes(`«${OWN}»`));
-    await step();
+    await turn();
     await shot("awards-sonya");
     await step();
     check("в финале кошка Соня", /Соня/.test((await tv.locator("#live").textContent())!));

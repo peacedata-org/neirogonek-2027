@@ -1,6 +1,17 @@
-/** Настоящая полночь за три минуты: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах.
- *  Запуск: bun run test midnight. Запись-заглушку делает сам. */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+/** Настоящая полночь: сервер верит, что сейчас 31 декабря, телевизоры в разных бедах. Скучное ожидание проматываем, а
+ *  сама полночь от студии до опоздавших идёт в настоящем времени.
+ *  Запуск: bun run test midnight. Запись-заглушку делает сам, программу ready.ts проверяет ready.spec.ts */
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
@@ -14,8 +25,12 @@ const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.
 const shots = process.argv[2] ?? "/tmp/shots-midnight";
 mkdirSync(shots, { recursive: true });
 const T = Date.UTC(2026, 11, 31, 21);
-/** За сколько до полуночи запускается сервер. Меньше нельзя: про запас телевизор качает, только если до записи больше
- *  минуты, а начинается она за 20 секунд до полуночи. Остальное уходит на подготовку экранов */
+/** Запись короткая: полночь на 15-й секунде, конец через полминуты после неё. Ближе к началу полночь не ставим: странице
+ *  нужно время догнать часы. Раньше не кончаем: во время записи заходят опоздавшие */
+const MARK = 15;
+const END = MARK + 30;
+/** За сколько до полуночи запускается сервер. Про запас телевизор качает, только если до записи больше минуты.
+ *  Остальное уходит на подготовку экранов, а лишнее проматываем */
 const BEFORE = 100_000;
 
 let failed = 0;
@@ -23,13 +38,31 @@ function check(what: string, ok: boolean, more: unknown = "") {
   if (!ok) failed++;
   console.log(ok ? "  ok" : "FAIL", what, ok ? "" : JSON.stringify(more));
 }
-const tools = `${import.meta.dir}/../../tools/midnight`;
-const run = async (cmd: string[], env = {}) => {
-  const p = Bun.spawn(cmd, { env: { ...process.env, ...env }, stdout: "ignore", stderr: "inherit" });
+const run = async (cmd: string[]) => {
+  const p = Bun.spawn(cmd, { stdout: "ignore", stderr: "inherit" });
   if (await p.exited) throw new Error(cmd.join(" "));
 };
 const made = mkdtempSync(`${tmpdir()}/eve-stub-`);
-await run(["bun", `${tools}/stub.ts`, `${made}/stub.mp4`, "--short"]);
+/** Такой же файл, как после ready.ts: кодеки, ключевые кадры, и кончается ровно там, где кончаем показ */
+const film = (async () => {
+  const from = "-f lavfi -i testsrc=s=640x360:r=25 -f lavfi -i sine=f=440:r=44100";
+  const picture = "-c:v libx264 -preset veryfast -profile:v main -level 3.1 -pix_fmt yuv420p -g 50 -sc_threshold 0";
+  const sound = "-c:a aac -b:a 128k -ar 44100 -ac 2 -movflags +faststart";
+  await run(["ffmpeg", ...`-v error -y ${from} -t ${END} ${picture} ${sound}`.split(" "), `${made}/stub.mp4`]);
+})();
+/** Кладёт запись на ходу так же, как ready.ts: сначала файл, потом описание, и оба разом */
+function lay(data: string, test: boolean) {
+  const id = "mn-eve-stub";
+  const { size } = Bun.file(`${made}/stub.mp4`);
+  const rec: Rec = { id, year: 2027, size, mark: MARK, end: END, gain: 1, source: "Запись обращения", test };
+  const put = (name: string, write: (file: string) => void) => {
+    write(`${data}/${name}.tmp`);
+    renameSync(`${data}/${name}.tmp`, `${data}/${name}`);
+  };
+  mkdirSync(`${data}/midnight`, { recursive: true });
+  put(`clips/${id}.mp4`, (f) => copyFileSync(`${made}/stub.mp4`, f));
+  put(`midnight/${test ? "test" : "current"}.json`, (f) => writeFileSync(f, JSON.stringify(rec)));
+}
 
 async function studio(port: number, shifted: boolean) {
   const data = mkdtempSync(`${tmpdir()}/eve-`);
@@ -49,29 +82,39 @@ async function studio(port: number, shifted: boolean) {
   env.NOW_IS = String(shifted ? T - BEFORE : Date.now());
   const cmd = ["bun", "--preload", "./test/midnight-clock.ts", "server/index.ts"];
   const born = Date.now();
-  const server = Bun.spawn(cmd, { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+  let moved = () => {};
+  const server = Bun.spawn(cmd, { cwd: `${import.meta.dir}/..`, env, stdout: "ignore", ipc: () => moved() });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 80 && !(await fetch(base).catch(() => null)); i++) await Bun.sleep(100);
   // Точное время берём у самого сервера, как телевизор
   const probe = new WebSocket(`ws://127.0.0.1:${port}/live?room=0123456789abcdef`);
-  const ahead = await new Promise<number>((ok) => {
+  let ahead = await new Promise<number>((ok) => {
     probe.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as { type: string; now?: number };
       if (m.type === "ping") ok(m.now! - Date.now());
     };
   });
   probe.close();
-  return { data, base, server, born, now: () => Date.now() + ahead };
+  /** Переводит часы сервера вперёд. Свои двигаем, только когда он ответил: иначе разойдёмся */
+  const jump = async (ms: number) => {
+    const done = new Promise<boolean>((ok) => (moved = () => ok(true)));
+    server.send({ jump: ms });
+    if (!(await Promise.race([done, Bun.sleep(10_000).then(() => false)]))) throw new Error("сервер не перевёл часы");
+    ahead += ms;
+  };
+  return { data, base, server, born, jump, now: () => Date.now() + ahead };
 }
 type Studio = Awaited<ReturnType<typeof studio>>;
 const errors: string[] = [];
 
-async function screen(s: Studio, ctx: BrowserContext, id = "", init?: () => void) {
+async function screen(s: Studio, ctx: BrowserContext, id = "", ...init: (() => void)[]) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  if (init) await page.addInitScript(init);
+  for (const f of init) await page.addInitScript(f);
   if (id) await page.addInitScript((x) => localStorage.setItem("room", x), id);
   const views: View[] = [];
+  /** Время сервера, которое страница услышала */
+  const pings: number[] = [];
   let cut = false;
   const drop: (() => void)[] = [];
   await page.routeWebSocket(/\/live/, (ws) => {
@@ -79,8 +122,9 @@ async function screen(s: Studio, ctx: BrowserContext, id = "", init?: () => void
     const up = ws.connectToServer();
     drop.push(() => void ws.close().catch(() => {}));
     up.onMessage((m) => {
-      const v = JSON.parse(String(m)) as View;
+      const v = JSON.parse(String(m)) as View | { type: "ping"; now?: number };
       if (v.type === "state") views.push(v);
+      else if (v.type === "ping" && v.now) pings.push(v.now);
       ws.send(m);
     });
   });
@@ -95,6 +139,7 @@ async function screen(s: Studio, ctx: BrowserContext, id = "", init?: () => void
     page,
     room,
     views,
+    pings,
     act: (a: string, x?: string | number) => phone.send(JSON.stringify({ do: { a, x } })),
     async net(on: boolean) {
       cut = !on;
@@ -104,6 +149,7 @@ async function screen(s: Studio, ctx: BrowserContext, id = "", init?: () => void
     last: () => views[views.length - 1]!,
   };
 }
+type Screen = Awaited<ReturnType<typeof screen>>;
 const look = (page: Page) =>
   page.evaluate(() => {
     const v = document.querySelector("video")!;
@@ -162,20 +208,41 @@ const holds = () => {
   };
 };
 const size = { viewport: { width: 1280, height: 720 }, timezoneId: "Europe/Moscow" };
+await film; // часы живого сервера идут с его запуска
 const [live, calm] = await Promise.all([studio(PORT, true), studio(PORT + 1, false)]);
 
 async function midnight() {
   const s = live;
   const till = (sec: number) => Bun.sleep(Math.max(0, T + sec * 1000 - s.now()));
-  const open = async (browser = free, id = "", init?: () => void) =>
-    screen(s, await browser.newContext(size), id, init);
+  const open = async (browser = free, id = "", ...init: (() => void)[]) =>
+    screen(s, await browser.newContext(size), id, ...init);
   // Часы этого телевизора спешат на три минуты, а на страницу ещё и обрушится обрыв связи
-  const main = await open(free, "", () => {
+  const fast = () => {
     const real = Date.now;
     Date.now = () => real() + 180_000;
-  });
-  const [game, tv, pause, broken] = [await open(), await open(free, "", holds), await open(), await open()];
-  for (const x of [main, game, tv, pause, broken]) x.act("go", "clip");
+  };
+  const [main, game, tv, pause, broken] = await Promise.all([
+    open(free, "", fast, holds),
+    open(),
+    open(free, "", holds),
+    open(),
+    open(),
+  ]);
+  const screens = [main, game, tv, pause, broken];
+  /** Время сервера сразу после последнего перевода часов */
+  let landed = 0;
+  const heard = (x: Screen) => x.pings.filter((at) => at > landed - 500).length;
+  /** Проматывает ожидание до этой секунды и ждёт, пока новое время услышат все экраны. Осталось мало: не
+   *  мотаем, сервер говорит время раз в четыре секунды, и выигрыша нет. Без связи и вокруг полуночи не зовём: запись прыгнет */
+  const skip = async (sec: number) => {
+    const to = T + sec * 1000;
+    if (to - s.now() < 5000) return;
+    await s.jump(to - s.now());
+    landed = to;
+    if (!(await until(() => screens.every((x) => heard(x) > 0), 15_000)))
+      check("экраны услышали новое время", false, screens.map(heard));
+  };
+  for (const x of screens) x.act("go", "clip");
   main.act("eve", "show");
   pause.act("play");
   tv.act("eve", "show");
@@ -189,39 +256,50 @@ async function midnight() {
   await Bun.sleep(300);
   const asked = game.last().game!;
   check("запись появилась на ходу, пока её нет в комнате", main.last().midnight!.rec === null);
-  await run(["bun", `${tools}/ready.ts`, `${made}/stub.mp4`, "--local", "--yes"], { SHOW_DATA: s.data });
+  lay(s.data, false);
   check("сервер подхватил запись без перезапуска", await until(() => !!main.last().midnight!.rec));
-  const spare = Math.round((T - s.now()) / 1000) - 80;
+  const spare = Math.round((T - s.now()) / 1000) - MARK - 60;
   check(`подготовка успела, в запасе ${spare} с`, spare > 0);
   const rec = main.last().midnight!.rec as Rec;
-  check("метка полуночи на своём месте", Math.abs(rec.mark - 20) < 0.06, rec);
   // Выбрали обращение, запись приехала, а потом передумали. Остальные экраны этого не ждут
+  const kept = (x: Screen) =>
+    x.page.evaluate((size) => [...(window as unknown as Held).held.values()].includes(size), rec.size);
   const leaves = (async () => {
-    const kept = () => tv.page.evaluate((x) => [...(window as unknown as Held).held.values()].includes(x), rec.size);
-    const came = await until(kept, 25_000);
+    const came = await until(() => kept(tv), 25_000);
     check("запись приехала заранее", came);
     tv.act("eve", "tv");
     check("эфир сам замолчал, если выбрали обычный канал", await until(async () => (await look(tv.page)).m === "tv"));
-    check("и запись место отдала", came && (await until(async () => !(await kept()), 3000)));
+    check("и запись место отдала", came && (await until(async () => !(await kept(tv)), 3000)));
   })().catch((x) => check(String(x), false));
+  // Меньше чем за минуту до записи телевизор её уже не качает, а главному она нужна без связи: сначала ждём, потом мотаем
+  const stocked = await until(() => kept(main), 25_000);
+  check("у экрана, который останется без связи, запись в запасе", stocked);
+  await leaves;
+  if (stocked) await skip(-61);
 
   await till(-58);
+  const dial = async (x: Screen) => (await look(x.page)).eve === "clock";
+  await until(async () => (await dial(game)) && (await dial(pause)));
   let g = await look(game.page);
   check("игру сменили наши часы", g.eve === "clock", g);
   check("часы считают до полуночи", /До Нового года\d:\d\d|До Нового года\d+/.test(g.say), g.say);
   await game.page.screenshot({ path: `${shots}/clock.png` });
   const p = await look(pause.page);
   check("пауза полночь не держит", p.eve === "clock", p);
-  await till(-28);
+  // Студия начнётся секунд через десять: до обрыва главный должен услышать время несколько раз, одна весть могла задержаться
+  await skip(-39);
+  await till(-22);
   let m = await look(main.page);
   check("Аркадий говорит в студии", m.eve === "host" && m.m === "studio", m);
   check("на часах точное время, хотя телевизор спешит", m.clock === "23:59", m.clock);
   await main.page.screenshot({ path: `${shots}/host.png` });
+  if (!(await until(() => heard(main) >= 4, 5000))) check("точное время до обрыва набрано", false, heard(main));
   await main.net(false);
-  await till(-15);
+  await till(-10);
   m = await look(main.page);
   check("связи нет, а запись идёт из запаса", m.eve === "film" && m.src.startsWith("blob:") && !m.paused, m);
   check("источник подписан", !!m.credit, m);
+  const tape = m.src;
   await main.page.screenshot({ path: `${shots}/film.png` });
   const b = await look(broken.page);
   check("запись не открылась: вместо неё часы", b.eve === "clock", b);
@@ -242,9 +320,14 @@ async function midnight() {
   check("Новый год на экране", g.say === "С Новым2027 годом!", g.say);
   await game.page.screenshot({ path: `${shots}/year.png` });
   check("экран со временем показывает 00:00", g.clock === "00:00", g.clock);
+  // Главному связь больше не мешает: переподключается он не сразу, а к концу записи должен быть на месте
+  const seen = main.views.length;
+  await main.net(true);
+  const back = until(() => main.views.length > seen, 24_000);
 
   // Опоздавший открывает телевизор уже во время курантов, а другой перезагружает страницу
   const late1 = await open();
+  screens.push(late1);
   late1.act("eve", "show");
   await Bun.sleep(300);
   await late1.page.keyboard.press("Enter");
@@ -266,6 +349,7 @@ async function midnight() {
   );
   // Второй телевизор в том же вечере, на нём ещё ничего не нажимали
   const twin = await open(free, late1.room, strict);
+  screens.push(twin);
   await Bun.sleep(4000);
   const [x, y] = await Promise.all([look(late1.page), look(twin.page)]);
   const gap = x.at - y.at - (x.now - y.now) / 1000;
@@ -286,33 +370,50 @@ async function midnight() {
     await until(async () => !(await look(late1.page)).eve && !(await look(twin.page)).eve),
   );
 
-  await till(52);
-  g = await look(game.page);
-  check("игра вернулась на тот же вопрос", g.eve === "" && g.m === "game" && game.last().game!.text === asked.text, [
-    g,
-    asked,
-  ]);
-  const q = await look(pause.page);
-  check("после полуночи музыка идёт, паузы нет", !q.paused && q.m === "clip", q);
-  await main.net(true);
-  await till(64);
-  check("после записи поздравление", await until(async () => (await look(main.page)).eve === "party", 8000));
+  check("связь вернулась, пока идёт запись", await back);
+  m = await look(main.page);
+  const goes = m.eve === "film" && m.src.startsWith("blob:") && !m.paused;
+  check("связь вернулась, а запись идёт дальше", goes, [m, s.now() - T]);
+  // Конец записи, поздравление и песня снова в настоящем времени
+  if (await back) await skip(25);
+  await till(29);
+  // Долго не ждём: у наших часов поздравление через 36 секунд после полуночи, и сорванная запись сошла бы за доигранную
+  check("после записи поздравление", await until(async () => (await look(main.page)).eve === "party", 5000));
+  const { n: old } = main.last();
   await Bun.sleep(1500);
   await main.page.screenshot({ path: `${shots}/party.png` });
-  await till(84);
-  m = await look(main.page);
+  await till(37);
+  /** Полночь на экране кончилась, и сервер уже сменил песню: прежняя могла мелькнуть, пока он не ответил */
+  const sings = async () => {
+    m = await look(main.page);
+    const { n, song } = main.last();
+    const own = m.src !== tape && (m.src.startsWith("blob:") || m.src.includes(song.clip));
+    return m.eve === "" && m.m === "clip" && !m.paused && !m.src.includes(rec.id) && m.ready > 2 && n !== old && own;
+  };
   check(
     "праздник продолжается песней",
-    m.eve === "" && m.m === "clip" && !m.paused && !m.src.includes(rec.id) && m.ready > 2,
+    await until(async () => {
+      if (!(await sings())) return false;
+      const { src, at } = m;
+      await Bun.sleep(1500);
+      return (await sings()) && m.src === src && m.at > at;
+    }, 30_000),
     m,
   );
-  await leaves;
+  await till(42);
+  const same = () => g.eve === "" && g.m === "game" && game.last().game?.text === asked.text;
+  await until(async () => ((g = await look(game.page)), same()));
+  check("игра вернулась на тот же вопрос", same(), [g, asked]);
+  let q = await look(pause.page);
+  const plays = () => q.eve === "" && !q.paused && q.m === "clip";
+  await until(async () => ((q = await look(pause.page)), plays()));
+  check("после полуночи музыка идёт, паузы нет", plays(), q);
   check("телевизор на обычном канале так и молчит", (await look(tv.page)).m === "tv");
 }
 
 async function rehearsal() {
   const s = calm;
-  await run(["bun", `${tools}/ready.ts`, `${made}/stub.mp4`, "--local", "--yes", "--test"], { SHOW_DATA: s.data });
+  lay(s.data, true);
   const ctx = await free.newContext(size);
   const a = await screen(s, ctx);
   a.act("go", "clip");
@@ -340,6 +441,9 @@ async function rehearsal() {
   await remote.getByText("Только куранты").click();
   check("короткая репетиция: наши часы", await until(async () => (await look(a.page)).eve === "clock"));
   check("предупреждают, что это репетиция", await until(async () => (await look(a.page)).notice === "Репетиция", 3000));
+  // Отсчёт проматываем, но не до конца: «С Новым годом» должно смениться на глазах
+  const wait = a.last().midnight!.at - s.now() - 10_000;
+  if (wait > 5000) await s.jump(wait);
   const next = new Date(Date.now() + 180 * 24 * 3600_000).getUTCFullYear();
   check(
     "и поздравляют со следующим годом, а не с этим",
