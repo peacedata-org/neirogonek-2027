@@ -7,6 +7,7 @@ import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
 import { address, Limit } from "../server/limits.ts";
 import { FIRST } from "../server/first.ts";
+import { potter } from "../server/potter.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
 import type { GameName, Song } from "../shared.ts";
@@ -1964,7 +1965,7 @@ describe("новый вечер", () => {
     ])
       expect(s.do(c), c.a).toBe(true);
     s.say("Привет");
-    Object.assign(s.s, { eveOff: 123, used: ["frame:199", "own:1"] });
+    Object.assign(s.s, { eveOff: 123, used: ["frame:199", "own:1", potter[0]!.id] });
     return s;
   };
 
@@ -1981,7 +1982,7 @@ describe("новый вечер", () => {
       ...start({ zoneFix: 300 }).s,
       ...{ vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, seek, sayn },
       n: n + 100,
-      used: ["frame:199"],
+      used: ["frame:199", potter[0]!.id],
       order: expect.any(Array) as string[],
     });
     expect([next.zone, next.owners, next.songs.has("link:x"), complete(next)]).toEqual([300, {}, false, true]);

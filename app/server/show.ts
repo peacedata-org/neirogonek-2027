@@ -1,6 +1,7 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { previousFrames } from "./frames.ts";
+import { previousPotter } from "./potter.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
@@ -234,12 +235,13 @@ export class Show {
     const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = this.s;
     return { vol, mute, kar, sms, shift: { ...shift }, wide, eve, eveOff, zoneFix, n: n + AHEAD, seek, sayn };
   }
-  /** Новый вечер в том же доме. Из прошлого берём ещё номера показанных кадров, чтобы вопросы не повторялись.
-   *  Настроение уходит, а с ним и разрешение на песни 18+ */
+  /** Новый вечер в том же доме. Из прошлого берём ещё номера показанных кадров и вопросов про Гарри Поттера,
+   *  чтобы они не повторялись. Настроение уходит, а с ним и разрешение на песни 18+ */
   afresh() {
     const guests = new Set(this.s.mine.map((x) => x.id));
     const songs = [...this.songs.values()].filter((x) => !guests.has(x.id));
-    const saved = { ...this.house, used: previousFrames(this.s.used) };
+    const { used } = this.s;
+    const saved = { ...this.house, used: [...previousFrames(used), ...previousPotter(used)] };
     const next = new Show(songs, this.tiles, saved, this.random, this.quiz);
     next.zone = this.zone;
     return next;
