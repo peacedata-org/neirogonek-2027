@@ -1,6 +1,6 @@
 /** Все проверки одной командой: `bun run test`, `bun run test stall opener`, `bun run test:light`, `bun run test:full`, список: `bun run test list`.
  *  Каждой проверке своя временная папка, свои порты и свой сервер, поэтому соседние копии друг другу не мешают. */
-import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -263,18 +263,39 @@ async function wait(name: string) {
   }
 }
 
-type Result = { name: string; ok: boolean; sum: string; why: string[]; log: string; again?: boolean };
+type Result = { name: string; ok: boolean; sum: string; why: string[]; log: string; again?: boolean; took?: number };
+
+/** Рядом с журналом лежит он же с секундами от запуска в начале каждой строки: видно, на чём проверка стоит */
+const clock = (log: string) => log.replace(/\.log$/, ".clock.log");
 
 /** Выполняет команду, вывод пишет в журнал. Код null: не уложилась */
 async function run(cmd: string[], log: string, env: object, limit = LIMIT) {
-  const out = openSync(log, "a");
-  try {
-    const p = Bun.spawn(cmd, { cwd: app, env: { ...process.env, ...env }, stdin: "ignore", stdout: out, stderr: out });
-    const late = Bun.sleep(limit).then(() => null);
-    return await Promise.race([p.exited, late]);
-  } finally {
-    closeSync(out);
-  }
+  const since = Date.now();
+  appendFileSync(log, ""); // журнал есть, даже когда команда промолчала
+  const p = Bun.spawn(cmd, {
+    cwd: app,
+    env: { ...process.env, ...env },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const keep = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder();
+    let rest = "";
+    for await (const chunk of stream) {
+      appendFileSync(log, chunk);
+      const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
+      rest = lines.pop()!;
+      const at = ((Date.now() - since) / 1000).toFixed(1).padStart(6);
+      if (lines.length) appendFileSync(clock(log), lines.map((x) => `${at} ${x}\n`).join(""));
+    }
+  };
+  const kept = Promise.all([keep(p.stdout), keep(p.stderr)]).catch(() => {}); // папку журналов могли убрать
+  const late = Bun.sleep(limit).then(() => null);
+  const code = await Promise.race([p.exited, late]);
+  // Дочитываем, что уже в трубе. Внуки могут держать её и дальше, их не ждём
+  if (code !== null) await Promise.race([kept, Bun.sleep(500)]);
+  return code;
 }
 
 /** Журнал строками, без цвета и пустых */
@@ -306,13 +327,13 @@ function trouble(log: string) {
 async function quick(name: string, cmd: string[], count?: RegExp): Promise<Result> {
   const since = Date.now();
   const log = `${logs}/${name.replaceAll(" ", "-")}.log`;
-  rmSync(log, { force: true });
+  for (const f of [log, clock(log)]) rmSync(f, { force: true });
   const dir = mkdtempSync(`${scratch}/quick-`);
   const code = await run(cmd, log, { TMPDIR: dir, NO_COLOR: "1" });
   sweep(dir);
   const passed = count?.exec(read(log).join("\n"))?.[1];
   const sum = `${passed ? `тестов ${passed}, ` : ""}${seconds(since)}`;
-  return say({ name, ok: code === 0, sum, why: code === 0 ? [] : trouble(log), log });
+  return say({ name, ok: code === 0, sum, why: code === 0 ? [] : trouble(log), log, took: Date.now() - since });
 }
 
 /** Звук компьютера проверкам не нужен. Каждый браузер занимал в звуковой системе два места из 64, даже с --mute-audio, и
@@ -326,7 +347,7 @@ async function browser(name: string): Promise<Result> {
   const log = `${logs}/${name}.log`;
   const shots = `${logs}/${name}`;
   rmSync(shots, { recursive: true, force: true });
-  rmSync(log, { force: true });
+  for (const f of [log, clock(log), clock(log.replace(".log", ".server.log"))]) rmSync(f, { force: true });
   mkdirSync(shots, { recursive: true });
   const dir = `${scratch}/${name}`;
   mkdirSync(dir);
@@ -355,7 +376,8 @@ async function browser(name: string): Promise<Result> {
   if (code === null) why.unshift(`не закончилась за ${LIMIT / 60_000} мин`);
   else if (code === 0 && !good && !bad) why.unshift("ничего не проверила");
   if (check.aside) console.log(readFileSync(log, "utf8").trimEnd());
-  return { name, ok, sum: `проверок ${bad ? `${good} из ${good + bad}` : good}, ${seconds(since)}`, why, log };
+  const sum = `проверок ${bad ? `${good} из ${good + bad}` : good}, ${seconds(since)}`;
+  return { name, ok, sum, why, log, took: Date.now() - since };
 }
 
 /** Сервер с пустой временной папкой и клипами проекта */
@@ -454,6 +476,7 @@ async function all(names: string[]) {
   for (const first of fallen) {
     const log = first.log.replace(".log", ".1.log");
     renameSync(first.log, log);
+    if (existsSync(clock(first.log))) renameSync(clock(first.log), clock(log));
     const r = await browser(first.name);
     done++;
     total.push(say(r.ok ? { ...r, again: true, sum: `${r.sum}, прошла со второго раза`, why: first.why, log } : r));
@@ -466,6 +489,11 @@ async function all(names: string[]) {
   return total;
 }
 
+// Сколько шла каждая: по этому видно, что ускорять
+writeFileSync(
+  `${logs}/times.json`,
+  JSON.stringify(Object.fromEntries(results.map((r) => [r.name, Math.round((r.took ?? 0) / 100) / 10])), null, 1),
+);
 for (const r of results.filter((r) => !r.ok || r.again))
   console.log(
     `\n${r.ok ? "Прошла со второго раза" : "Не прошла"}: ${r.name}\n  ${r.why.join("\n  ")}\n  Журнал: ${r.log}`,
