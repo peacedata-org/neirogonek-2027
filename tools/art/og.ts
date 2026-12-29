@@ -1,7 +1,6 @@
 /** Картинка для ссылки в мессенджерах, 1200×630. Собрана из рисунков лендинга и эфира.
  *  Аркадий выглядывает из телевизора, к нему летят просьбы с телефонов гостей.
- *  bun tools/art/og.ts [куда] [c1|c2|c3], по умолчанию c3 в app/web/hello/og.jpg
- *  Открытка для «Поделиться», Аркадий в подарочной коробке: bun tools/art/og.ts app/web/hello/gift.jpg gift */
+ *  bun tools/art/og.ts [куда] [c1|c2|c3], по умолчанию c3 в app/web/hello/og.jpg */
 import { chromium } from "../../app/node_modules/playwright-core";
 
 const web = `${import.meta.dir}/../../app/web`;
@@ -41,13 +40,6 @@ const song = (x: number, y: number) =>
 const trail = (d: string) =>
   `<path d="${d}" fill="none" stroke="#ffdd00" stroke-width="13" stroke-linecap="round" stroke-dasharray="1 27"/>`;
 
-/** Подарок открыт: внутри Аркадий, а крышка у него вместо шапки. Коробка 520×234, крышка 330×66 и бант над ней */
-const box = `<path d="M8 0h504l-22 220a16 16 0 0 1-16 14H46a16 16 0 0 1-16-14z" fill="#e5262f"/><path d="M8 0h504l-3 28H11z" fill="#a90f1a"/><path d="M214 0h92v234h-92z" fill="#ffdd00"/><path d="M214 0h92v28h-92z" fill="#d99a00"/><rect x="-12" y="-26" width="544" height="38" rx="15" fill="#ff4b4b"/><path d="M212-26h96v38h-96z" fill="#ffe84d"/>`;
-const lid = `<rect width="330" height="66" rx="20" fill="#ff4b4b"/><path d="M0 40h330v6a20 20 0 0 1-20 20H20A20 20 0 0 1 0 46z" fill="#c4141f"/><path d="M134 0h64v66h-64z" fill="#ffdd00"/><path d="M134 40h64v26h-64z" fill="#d99a00"/><path d="M160 4C92 8 28-8 24-54 20-96 78-108 116-76c30 24 42 50 44 80zM172 4c68 4 132-12 136-58 4-42-54-54-92-22-30 24-42 50-44 80z" fill="#ffdd00"/><path d="M140-12c-38 0-74-10-78-36-2-22 26-24 44-10 20 14 28 30 34 46zM192-12c38 0 74-10 78-36 2-22-26-24-44-10-20 14-28 30-34 46z" fill="#d99a00"/><rect x="132" y="-34" width="68" height="50" rx="20" fill="#ffe84d"/>`;
-const mandarin = `<circle r="17" fill="#ff8a1f"/><path d="M-12-6c2-5 6-8 11-8-3 3-6 6-7 10-1 3-5 1-4-2z" fill="#ffc27a"/><g fill="#e06c0a"><circle cx="7" cy="6" r="1.3"/><circle cx="1" cy="10" r="1.3"/><circle cx="10" cy="-2" r="1.3"/></g><path d="M0-14c2-8 10-11 19-8-2 8-10 12-19 8z" fill="#0a9a3c"/>`;
-const star = (x: number, y: number, s: number) =>
-  at(x, y, s, 0, `<path d="M0-20l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#ffdd00"/>`);
-
 const TOAST = ["Анекдот", "Песня"];
 const SONG = ["Тост", "Игры"];
 const layouts = {
@@ -68,14 +60,6 @@ ${ask(510, 398, -6, 190, "Тост!")}${song(556, 502)}`,
 ${trail("M250 420Q340 380 420 394")}
 ${at(80, 412, 0.64, -8, phone("Песня", ["Тост", "Анекдот"], "#c3222f", "#f2bb96", -120))}${at(300, 428, 0.64, 7, phone("Тост", ["Анекдот", "Игры"], "#1d8a5b", "#f6c9a8", -120))}
 ${ask(510, 408, -6, 190, "Тост!")}${song(556, 508)}`,
-  },
-  gift: {
-    css: `.logo{left:46px;top:62px;width:500px}
-.with{left:46px;top:206px;font-size:92px}
-.more{left:44px;top:440px;margin:0;padding:8px 30px 14px;border-radius:44px;background:#ffdd00;box-shadow:0 6px 0 #b9821a;color:#21201f;font:700 42px/1.15 "PT Sans",sans-serif}`,
-    text: `<p class="with">Вам<br>подарок!</p><p class="more">Караоке, игры и тосты</p>`,
-    art: `<clipPath id="in"><path d="M400-200H1300V424H400z"/></clipPath><g clip-path="url(#in)">${at(676, 48, 1, 0, bust)}</g>${at(757, 97, 0.56, -5, lid)}${at(594, 416, 1, 0, box)}
-${at(1130, 566, 2.2, 10, mandarin)}${at(574, 572, 1.8, -14, mandarin)}${star(640, 128, 1.5)}${star(690, 226, 0.9)}${star(1086, 150, 1.3)}${star(604, 300, 0.9)}`,
   },
   c2: {
     css: `.logo{left:366px;top:46px;width:540px}

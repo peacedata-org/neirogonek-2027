@@ -209,9 +209,11 @@ async function plainVisits(clip: string) {
   );
   check("мессенджеру: общего заголовка нет", (card.match(/og:title/g) ?? []).length === 1);
   const gift = await (await get("/podarok")).text();
+  const pictures = [...gift.matchAll(/og:image" content="([^"]+)"/g)].map((m) => new URL(m[1]!).pathname);
   check(
     "«Поделиться»: лендинг с открыткой",
-    gift.includes("/gift.jpg") && !gift.includes("/og.jpg") && gift.includes('id="start"'),
+    pictures.join() === "/gift.jpg" && gift.includes('id="start"'),
+    pictures.join(),
   );
   const picture = await get("/gift.jpg");
   check("открытка на месте", picture.status === 200 && picture.headers.get("content-type") === "image/jpeg");

@@ -1,5 +1,5 @@
 /** Ссылка из «Поделиться». Открывает обычный лендинг, но мессенджер по ней показывает открытку: Аркадий в подарочной
- *  коробке. Рисует её tools/art/og.ts. Адрес свой, а не главная: мессенджеры помнят картинку по адресу */
+ *  коробке. Рисует её tools/art/gift.ts. Адрес свой, а не главная: мессенджеры помнят картинку по адресу */
 import { GIFT, SITE } from "../tags.ts";
 import { meta, retag } from "./song-link.ts";
 
@@ -14,6 +14,10 @@ export const wrap = (html: string) =>
     meta("property", "og:image", `${SITE}/gift.jpg`),
     meta("property", "og:image:width", "1200"),
     meta("property", "og:image:height", "630"),
-    meta("property", "og:image:alt", "Аркадий Мандаринов выглядывает из подарочной коробки"),
+    meta(
+      "property",
+      "og:image:alt",
+      "Вам подарок! Внутри Аркадий: усатый ведущий в крышке с бантом выглядывает из коробки",
+    ),
     meta("name", "twitter:card", "summary_large_image"),
   ]);
