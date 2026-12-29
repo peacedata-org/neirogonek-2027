@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
 import { SEO } from "../server/seo.ts";
 import { COUNTER } from "../web/consent.ts";
+import { TOPICS } from "../help.ts";
+import { ART } from "../server/art.ts";
+import { frame } from "../server/frames.ts";
+import { potter } from "../server/potter.ts";
+import { MOVIES, REVIEWS } from "../server/questions.ts";
+import { OWN_MAX, OWN_MIN } from "../shared.ts";
 
 const html = readFileSync(new URL("../web/hello.html", import.meta.url), "utf8");
 
@@ -35,4 +41,24 @@ test("политика говорит о Метрике правду: появи
   expect(policy.includes("Яндекс Метрик")).toBe(COUNTER > 0);
   expect(policy.includes("Чужих счётчиков")).toBe(!COUNTER);
   expect(html).toContain('href="/privacy"');
+});
+
+test("квизы на лендинге: обещанные вопросы есть, ссылки ведут на свои ответы в справке", () => {
+  const cards = html.split('id="quiz"')[1]!.split("</section>")[0]!.split("<article>").slice(1);
+  const stock: Record<string, number> = {
+    kadr: frame.length,
+    potter: potter.length,
+    kino: MOVIES.length,
+    otzyvy: REVIEWS.length,
+    neyroset: ART.length,
+  };
+  const ids = cards.map((c) => /\/help#([\w-]+)"/.exec(c)![1]!);
+  expect(ids).toEqual(["kadr", "potter", "bitva", "kino", "otzyvy", "neyroset", "svoi-voprosy"]);
+  const known = TOPICS.map((t) => t.id);
+  for (const [i, id] of ids.entries()) {
+    expect(known).toContain(id);
+    const more = /больше (\d+)/.exec(cards[i]!);
+    if (stock[id]) expect(stock[id]).toBeGreaterThan(Number(more![1]));
+  }
+  expect(cards[6]).toContain(`От ${OWN_MIN} до ${OWN_MAX} вопросов`);
 });
