@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { HELLOS } from "../server/hello.ts";
 import { EVE_LINES } from "../server/parts/midnight-plan.ts";
 import { pieceAt, pieces } from "../web/pieces.ts";

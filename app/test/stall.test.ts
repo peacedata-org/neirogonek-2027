@@ -1,5 +1,5 @@
 /** Что страница пишет в журнал, когда декодер споткнулся */
-import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
+import { afterAll, beforeAll, expect, test, vi } from "bun:test";
 
 let brief: (message: string) => string;
 beforeAll(async () => {

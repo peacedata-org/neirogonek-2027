@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterAll, describe, expect, test } from "vite-plus/test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { version } from "../server/files.ts";
 import { places, STUDIO } from "../server/limits.ts";
 import { Mirrors, queue, readList, readPlan } from "../server/mirrors.ts";

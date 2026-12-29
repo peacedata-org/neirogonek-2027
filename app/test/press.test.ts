@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { Command, ToServer, View } from "../shared.ts";
 
 vi.stubGlobal("window", { addEventListener() {} });

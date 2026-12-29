@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 
 test("под клипом студия, снег и гирлянды выключены: телевизор их не рисует", async () => {
   const css = await readFile(`${import.meta.dirname}/../web/tv.css`, "utf8");

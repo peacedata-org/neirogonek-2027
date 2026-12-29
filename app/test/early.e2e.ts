@@ -103,7 +103,8 @@ async function running() {
   await soon(() => !!first.view());
   await first.page.keyboard.press("Enter");
   await soon(() => !!first.view()?.on);
-  for (const slow of ["code", "answer"] as const) {
+  // Обе ничего не меняют, поэтому открываем их разом
+  const again = async (slow: Slow) => {
     const x = await visit(slow, room);
     await x.page.keyboard.press("Enter");
     x.free();
@@ -111,7 +112,8 @@ async function running() {
     await x.page.waitForTimeout(1500);
     check(`вечер уже шёл (${slow}): не на паузе`, x.view()!.on && !x.view()!.paused && !x.oks.length, x.oks);
     await x.c.close();
-  }
+  };
+  await Promise.all([again("code"), again("answer")]);
   await first.c.close();
 }
 const enter = (page: Page) => page.keyboard.press("Enter");
@@ -134,16 +136,8 @@ const twice = async (page: Page) => {
   await page.mouse.click(300, 300);
   await enter(page);
 };
-try {
-  await Promise.all([
-    rests("ничего не нажали", "code", async () => {}),
-    rests("стрелка", "answer", (p) => p.keyboard.press("ArrowRight")),
-    // Звук к этому времени TV Bro уже не пустит
-    rests("нажали слишком давно", "code", async (p) => (await enter(p), p.waitForTimeout(4200))),
-    rests("набор кода", "answer", pad),
-    running(),
-  ]);
-  await Promise.all([
+const all = () =>
+  Promise.all([
     starts("ОК до кода", "code", enter),
     starts("ОК до ответа", "answer", enter),
     starts("ОК задолго до ответа", "answer", async (p) => (await enter(p), p.waitForTimeout(1500))),
@@ -152,6 +146,19 @@ try {
     starts("три нажатия подряд", "answer", twice),
     starts("держат ОК, ждём ответа", "answer", hold, letGo),
     starts("держат ОК, ждём кода", "code", hold, letGo),
+  ]);
+try {
+  // Все вкладки разом компьютеру тяжелы: вечера начинаем после коротких частей, а долгие идут рядом с ними
+  const short = Promise.all([
+    rests("ничего не нажали", "code", async () => {}),
+    rests("стрелка", "answer", (p) => p.keyboard.press("ArrowRight")),
+    rests("набор кода", "answer", pad),
+  ]);
+  await Promise.all([
+    // Звук к этому времени TV Bro уже не пустит
+    rests("нажали слишком давно", "code", async (p) => (await enter(p), p.waitForTimeout(4200))),
+    running(),
+    short.then(all),
   ]);
 } finally {
   await chrome.close();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { online } from "../server/online.ts";
 import { lives } from "../day.ts";
 import { DAY, dayOf, HOUR, KEEP, MINUTE, Pulse, SPAN } from "../server/pulse.ts";

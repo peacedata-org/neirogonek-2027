@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ADULT, listed, MOODS, type Tags } from "../server/taste.ts";
 import { existsSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { parseAnswer } from "../server/brain.ts";
 import { makeQuiz } from "../server/game.ts";
 import { cleanLink, parseVtt } from "../server/links.ts";
@@ -125,14 +125,14 @@ describe("первая песня нового вечера", () => {
   it("под лампу выбираем песню со звуком, тихое начало оставляем на потом", () => {
     const list = songs.map((x) => ({ ...x, quietStart: FIRST.includes(x.id) && x.id !== FIRST[0] }));
     const s = evening(7, list);
-    expect(s.cur.id).toBe(FIRST[0]);
-    expect(s.s.order).toContain(FIRST[1]);
+    expect(s.cur.id).toBe(FIRST[0]!);
+    expect(s.s.order).toContain(FIRST[1]!);
   });
   it("начатый вечер не меняется", () => {
     const order = [...SONGS.map((x) => x.id), ...FIRST, ...more.map((x) => x.id)];
     for (let seed = 0; seed < 10; seed++) {
       const s = evening(seed, songs, { order, i: 2, on: true, mode: "clip", phase: evening(0).s.phase });
-      expect([s.cur.id, s.s.i, s.s.order]).toEqual([order[2], 2, order]);
+      expect([s.cur.id, s.s.i, s.s.order]).toEqual([order[2]!, 2, order]);
     }
   });
   it("заказ и сердечко встают сразу за первой", () => {
@@ -149,7 +149,7 @@ describe("первая песня нового вечера", () => {
     const { state } = (await read("playlist.json")) as { state: { votes: Record<string, string> } };
     const tags = (await read("tags.json")) as Tags;
     for (const id of FIRST) {
-      expect(["must", "yes"], id).toContain(state.votes[id]);
+      expect(["must", "yes"], id).toContain(state.votes[id]!);
       expect(tags[id]?.adult, id).toBeFalsy();
     }
   });
@@ -487,7 +487,7 @@ describe("музыка", () => {
       place(x, z);
       expect(s.view().up).toEqual([...up.slice(0, 25), x, ...up.slice(25)]);
       place(z, y);
-      expect(s.view().up.slice(14, 17)).toEqual([y, z, up[15]]);
+      expect(s.view().up.slice(14, 17)).toEqual([y, z, up[15]!]);
       expect(complete(s)).toBe(true);
     });
 
@@ -708,7 +708,7 @@ describe("музыка", () => {
           const orders = was.line.slice(1, was.q + 1);
           if (a === "restart") {
             s = reopen(s, [], s.owners, songs);
-            expect([s.cur.id, s.view().up, s.s.q, s.owners]).toEqual([was.line[0], was.up, was.q, was.owners]);
+            expect([s.cur.id, s.view().up, s.s.q, s.owners]).toEqual([was.line[0]!, was.up, was.q, was.owners]);
             continue;
           }
           const near = [...orders, ...was.up.slice(0, was.q + 4)];
@@ -818,7 +818,7 @@ describe("музыка", () => {
       for (let i = 0; i < 3; i++) s.do({ a: "next" });
       const was = [...s.s.order];
       s.do({ a: "prev" });
-      expect([s.cur.id, s.s.q, s.s.order, s.owners]).toEqual([was[2], 0, was, {}]);
+      expect([s.cur.id, s.s.q, s.s.order, s.owners]).toEqual([was[2]!, 0, was, {}]);
     });
     it("несколько раз подряд, и через начало списка тоже", () => {
       const { s, first, second, now, a, b, c } = evening();
@@ -842,7 +842,7 @@ describe("музыка", () => {
       s.do({ a: "prev" });
       expect([s.cur.id, queue(s), s.s.pos, s.s.n]).toEqual([now, line, 0, n + 1]);
       s.do({ a: "next" });
-      expect([s.cur.id, queue(s)]).toEqual([line[0], line.slice(1)]);
+      expect([s.cur.id, queue(s)]).toEqual([line[0]!, line.slice(1)]);
       expect(s.s.order.filter((x) => [a, b, c].includes(x)).length).toBe(3);
     });
     it("прерванный заказ остаётся за своим хозяином, а доигравший нет", () => {
@@ -1901,7 +1901,7 @@ describe("настройка плейлиста", () => {
         const { up } = s.view();
         expect(up.length).toBeGreaterThan(20);
         s.do({ a: "next" });
-        expect(s.cur.id).toBe(up[0]);
+        expect(s.cur.id).toBe(up[0]!);
         expect(s.view().up.slice(0, 10)).toEqual(up.slice(1, 11));
       }
     }

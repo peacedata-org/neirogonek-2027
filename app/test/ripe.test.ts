@@ -1,5 +1,5 @@
 /** Можно ли сейчас сменить страницу: каждое условие по отдельности */
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "bun:test";
 import { type Air, between, may, night, pocket, quiet, resting, slept, tries } from "../web/ripe.ts";
 
 const MINUTE = 60_000;

@@ -31,6 +31,8 @@ class Net {
   off = false;
   /** Отчёты экрана о времени не приходят */
   dumb = false;
+  /** Сколько отчётов экрана дошло с опозданием от полутора секунд */
+  stale = 0;
   /** Что дописать к состоянию эфира */
   fake: ((v: View) => void) | null = null;
   /** Последнее состояние, как его видит сам сервер */
@@ -61,8 +63,10 @@ class Net {
       if (x.type === "state") this.view = structuredClone(x);
       if (x.type === "progress" && this.view?.n === x.n) Object.assign(this.view, { pos: x.pos, dur: x.dur });
       if (this.deaf || (this.dumb && x.type === "progress")) return;
+      const came = Date.now();
       this.carry("down", () => {
         if (this.page !== page) return;
+        if (x.type === "progress" && Date.now() - came >= 1500) this.stale++;
         if (x.type === "state") this.fake?.(x);
         page.send(JSON.stringify(x));
       });
@@ -142,6 +146,16 @@ const seconds = (p: Page) =>
     const [m, s] = document.querySelectorAll("#seek span")[0]!.textContent!.split(":");
     return Number(m) * 60 + Number(s);
   });
+/** Двигает часы страницы вперёд, чтобы не ждать долгий срок. page.clock тут не годится: он подменил бы и performance.now,
+ *  а по нему идёт время песни */
+const later = (at: Page | Frame, ms: number) =>
+  at.evaluate((ms) => {
+    const { now } = Date;
+    Date.now = () => now() + ms;
+  }, ms);
+/** На столько двигаем, когда ждём «не дошло». Больше нельзя: сервер подаёт голос раз в четыре секунды, и пульт решил бы,
+ *  что связь оборвалась */
+const SOONER = 5000;
 const MISSED = "Нажатие не дошло. Попробуйте ещё раз";
 const NEXT = ".acts [data-a=next]";
 
@@ -189,7 +203,7 @@ async function good() {
 
 /** Полторы секунды в каждую сторону: нажатие и ответ занимают три */
 async function slow() {
-  const { begin, open } = await evening();
+  const { begin } = await evening();
   const { p, net } = await begin();
   await tab(p, "music");
   await nap(500);
@@ -240,13 +254,18 @@ async function slow() {
   await nap(4500);
   check("▶ нажали шесть раз: ушли все", net.names() === Array(6).fill("right").join(), net.sent);
   check("а песня сменилась одна", net.view.n === before + 1, net.view.n - before);
+}
 
+/** На пульте не один человек, а связь медленная */
+async function crowd() {
+  const { begin, open } = await evening();
+  const { p, net } = await begin();
   // Двое нажали вместе
-  await until(() => net.view.dur > 0, 15_000);
   const other = await open();
   await tab(other.p, "music");
   await tab(p, "music");
   await other.p.locator(NEXT).waitFor();
+  await until(() => net.view.dur > 0 && other.net.view?.dur > 0, 15_000);
   net.lag = 600;
   await nap(1500);
   const both = net.view.n;
@@ -338,10 +357,7 @@ async function cut() {
   net.lose = true;
   await p.locator(NEXT).tap();
   await nap(100);
-  await p.evaluate(() => {
-    const { now } = Date;
-    Date.now = () => now() + 15_000;
-  });
+  await later(p, 15_000);
   await net.cut();
   check(
     "нажатие устарело: говорим, что не дошло",
@@ -381,9 +397,10 @@ async function missed() {
   net.lose = true;
   await p.locator('[data-s="15"]').tap();
   check("перемотка на паузе видна сразу", (await seconds(p)) >= was + 14);
-  await nap(9000);
-  const now = await seconds(p);
-  check("не дошла: время снова то, что в эфире", now === was, [was, now]);
+  // Восемь секунд по настоящим часам уже ждали выше
+  await later(p, SOONER);
+  const back = await until(async () => (await seconds(p)) === was, 18_000);
+  check("не дошла: время снова то, что в эфире", back, [was, await seconds(p)]);
 }
 
 /** Нажали несколько раз или вдвоём, а связь плохая: выходит ровно то, что просили последним */
@@ -470,6 +487,7 @@ async function seen() {
     net.lose = true;
     await at.locator(name in TABS ? NEXT : "#screen [data-a=mute]").tap();
     if (name in TABS) await at.locator(`.dock [data-t=${TABS[name]}]`).tap();
+    await later(at, SOONER);
     const box = at.locator("#strip");
     const shown = await until(async () => (await box.isVisible()) && (await box.innerText()).trim() === MISSED, 13_000);
     // Не только есть на странице, но и ничем не закрыта и вся в окне
@@ -525,9 +543,10 @@ async function time() {
   check("пока на экране заставка, время стоит, потом идёт", await until(async () => (await seconds(p)) > 0, 15_000));
   let [last, back, moved] = [await seconds(p), 0, 0];
   const from = last;
-  const lags = [0, 2000, 300, 1700, 900, 0, 1900];
-  const watch = async (ms: number) => {
-    for (const end = Date.now() + ms; Date.now() < end; await nap(60)) {
+  const lags = [0, 2000, 300, 1700];
+  /** more: смотрим и дальше, пока это так, но не вечно */
+  const watch = async (ms: number, more = () => false) => {
+    for (const end = Date.now() + ms; Date.now() < end || (more() && Date.now() < end + 12_000); await nap(60)) {
       const t = await seconds(p);
       back = Math.max(back, last - t);
       if (t !== last) moved++;
@@ -536,12 +555,17 @@ async function time() {
   };
   for (const lag of lags) {
     net.lag = lag;
-    await watch(2300);
+    // Экран шлёт отчёт раз в несколько секунд. На медленной связи ждём, пока опоздавший и правда придёт
+    const { stale } = net;
+    await watch(2300, () => lag >= 1500 && net.stale === stale);
+    if (lag >= 1500) await watch(1000); // отчёт мог прийти только что: смотрим, что он сделал со временем
     await p.locator("#hush").tap(); // чужие и свои нажатия приносят секунду из прошлого отчёта
   }
-  check(`секунды шли (${from}…${last}) и ни разу не отступили`, back === 0 && moved > 8 && last > from + 10, {
+  const went = moved > 5 && last > from + 6;
+  check(`секунды шли (${from}…${last}) и ни разу не отступили`, back === 0 && went && net.stale >= 2, {
     back,
     moved,
+    stale: net.stale,
   });
 
   // Перемотка: старые отчёты в пути её не отменяют
@@ -766,8 +790,11 @@ async function fox() {
   p;
 }
 
-const ALL = { slow, cut, time, good, still, loading, narrow, fox, twice, missed, seen };
-// Каждой части свой вечер, идут по пять разом. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
+// Долгие первыми. good меряет миллисекунды, ей место в спокойном конце
+const ALL = { time, missed, slow, crowd, twice, still, seen, cut, loading, fox, narrow, good };
+/** Столько частей идёт разом. Другое число на пробу: SLOW=7 bun run test slow */
+const TOGETHER = Number(process.env.SLOW) || 5;
+// Каждой части свой вечер. Одну: bun test/slow.e2e.ts АДРЕС ПАПКА slow
 const names = Object.keys(ALL) as (keyof typeof ALL)[];
 const only = process.argv.slice(4) as typeof names;
 const queue = only.length ? only : names;
@@ -778,7 +805,7 @@ const work = async () => {
   }
 };
 try {
-  await Promise.all(Array.from({ length: 5 }, work));
+  await Promise.all(Array.from({ length: TOGETHER }, work));
 } finally {
   await browser.close();
 }

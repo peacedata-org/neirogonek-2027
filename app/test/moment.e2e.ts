@@ -1,4 +1,6 @@
-/** «Особый момент»: телевизор, телефон автора и чужой телефон в настоящем браузере. Запуск: bun run test moment */
+/** «Особый момент»: телевизор, телефон автора и чужой телефон в настоящем браузере. Запуск: bun run test moment.
+ *  Три вечера друг от друга не зависят. yes: «Да» с голосом. back: без голоса, «к музыке» с перезагрузками. again: короткое «Да».
+ *  Один вечер: bun test/moment.e2e.ts back ПАПКА_ДЛЯ_СНИМКОВ. Без имени вечера идут все три разом */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
@@ -6,13 +8,13 @@ import { agree } from "./sure.ts";
 import { ASK, HOST, JOY } from "../server/parts/moment-slides.ts";
 import { PORT } from "./port.ts";
 
-// Три вечера друг от друга не зависят, идут одновременно: «Да» с голосом; без голоса: «к музыке» с перезагрузками и короткое «Да»
-const PART = process.env.MOMENT_PART;
+const PARTS = ["yes", "back", "again"] as const;
+const PART = PARTS.find((x) => x === process.argv[2]);
 if (!PART) {
   const codes = await Promise.all(
-    ["yes", "back", "again"].map((part, k) => {
-      const env = { ...process.env, MOMENT_PART: part, TEST_PORT: String(PORT + 2 * k) };
-      const cmd = ["bun", import.meta.path, ...process.argv.slice(2)];
+    PARTS.map((part, k) => {
+      const env = { ...process.env, TEST_PORT: String(PORT + 2 * k) };
+      const cmd = ["bun", import.meta.path, part, ...process.argv.slice(2)];
       return Bun.spawn(cmd, { env, stdout: "inherit", stderr: "inherit" }).exited;
     }),
   );
@@ -21,7 +23,7 @@ if (!PART) {
 const near = `${import.meta.dir}/../../data`;
 const REAL = process.env.HOME_DATA ?? (existsSync(near) ? near : `${process.env.HOME}/code/new-2027/data`);
 const data = mkdtempSync(`${tmpdir()}/moment-`);
-const shots = process.argv[2] ?? "/tmp/shots-moment";
+const shots = process.argv[3] ?? "/tmp/shots-moment";
 mkdirSync(shots, { recursive: true });
 for (const f of ["clips", "karaoke"]) symlinkSync(`${REAL}/${f}`, `${data}/${f}`);
 for (const f of ["loudness", "still", "keyframes"]) await Bun.write(`${data}/${f}.json`, Bun.file(`${REAL}/${f}.json`));
@@ -112,11 +114,9 @@ try {
     await page.waitForTimeout(300);
     return { page, got };
   };
-  const shot = async (name: string) => {
-    for (const [width, height] of [
-      [1280, 720],
-      [1920, 1080],
-    ] as const) {
+  /** small: ещё и на экране 720. Нужен там, где текст длинный */
+  const shot = async (name: string, small = false) => {
+    for (const [width, height] of [...(small ? ([[1280, 720]] as const) : []), [1920, 1080]] as const) {
       await tv.setViewportSize({ width, height });
       await tv.waitForTimeout(120);
       await tv.screenshot({ path: `${shots}/${name}-${height}.png` });
@@ -130,6 +130,46 @@ try {
       await tv.waitForTimeout(200);
     }
     return false;
+  };
+  /** Ждёт само состояние, а не паузу с запасом. Не дождались: строка FAIL, дальше идём, чтобы увидеть остальное */
+  const met = async (what: string, test: () => Promise<boolean>, limit = 10_000) => {
+    const end = Date.now() + limit;
+    while (!(await test())) {
+      if (Date.now() > end) return check(`дождались: ${what}`, false, `прошло ${limit / 1000} с`);
+      await Bun.sleep(100);
+    }
+  };
+  /** Доводит переходы кадра до конца: вёрстка та же, что после ожидания. Шрифт ждём, с запасным размеры другие.
+   *  Только переходы: звёзды мерцают без конца, у них finish() бросает ошибку */
+  const settle = (page: Page, box: string) =>
+    page.evaluate(async (box) => {
+      const vow = document.querySelector(box)!;
+      vow.getBoundingClientRect(); // после раскладки шрифт уже запрошен
+      const late = new Promise((_, no) => setTimeout(no, 10_000, new Error("шрифт кадра не загрузился за 10 с")));
+      await Promise.race([document.fonts.ready, late]);
+      for (const a of vow.getAnimations({ subtree: true })) if (a instanceof CSSTransition) a.finish();
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    }, box);
+  /** Кадр проявился сам, в своё время */
+  const still = () =>
+    tv.evaluate(() => {
+      const say = document.querySelector("#moment-tv.on.in .say");
+      return !!say && document.fonts.status === "loaded" && !say.getAnimations().length;
+    });
+  /** Слой момента с телевизора убран совсем */
+  const gone = async () => !(await tv.locator("#moment-tv").count());
+  /** Включает эфир и ждёт, пока после заставки пойдёт клип: во время неё он стоит */
+  const begin = async () => {
+    await tv.keyboard.press("Enter");
+    await met(
+      "после заставки пошёл клип",
+      () =>
+        tv.evaluate(() => {
+          const v = document.querySelector("video")!;
+          return !v.paused && v.currentTime > 0.5 && v.readyState > 2;
+        }),
+      20_000,
+    );
   };
   /** Текст целиком внутри кадра и строки не шире экрана */
   const fits = () =>
@@ -222,11 +262,20 @@ try {
     );
 
     await a.page.locator("#moment .try").click();
-    for (const [k, name] of ["dark", "host", "name", "words", "ask", "yes"].entries()) {
-      await a.page.waitForTimeout(k ? 2500 : 1700);
+    const trial = ["dark", "host", "name", "words", "ask", "yes"];
+    const seen: string[] = [];
+    // Пока кадр меняется, data-k ещё прежний, а класса in нет
+    const step = () =>
+      a.page.evaluate(() => document.querySelector<HTMLElement>("#moment-live .vow.in")?.dataset.k ?? "");
+    for (const [k, name] of trial.entries()) {
+      await met(`кадр репетиции ${name}`, async () => (await step()) === name);
+      seen.push(await step());
+      if (name === "yes") await a.page.waitForTimeout(1200); // салют разгорается
+      else await settle(a.page, "#moment-live .vow");
       if (k > 1) await a.page.screenshot({ path: `${shots}/phone-trial-${name}.png` });
       await press(a.page, "next");
     }
+    check("репетиция показала все кадры по порядку", seen.join() === trial.join(), seen);
     check("репетиция прошла и закрылась", await a.page.locator("#moment-live").isHidden());
     check("репетиция на телевизор не попала", (await kind()) === "нет момента" && !secret(tvGot, [LONG.to, LONG.from]));
 
@@ -238,12 +287,10 @@ try {
       /Поехали/.test((await a.page.locator("#moment .note").textContent())!),
     );
     await tv.keyboard.press("Enter");
-    await tv.waitForTimeout(5000);
-    // Сначала здоровается, музыка под ним приглушена
-    await tv.waitForFunction(() => !document.querySelector("#tv")!.classList.contains("talk"), null, {
-      timeout: 20_000,
-    });
-    await tv.waitForTimeout(3000);
+    // Сначала здоровается, музыка под ним приглушена. Договорил: класс aside снят, громкость возвращается
+    const has = (name: string) => tv.evaluate((name) => document.querySelector("#tv")!.classList.contains(name), name);
+    await met("Аркадий здоровается", () => has("talk"), 20_000);
+    await met("Аркадий договорил, снова клип", async () => !(await has("aside")), 20_000);
     await b.page.evaluate(() => scrollTo(0, 0));
     await holdFor(a.page, 700);
     await a.page.screenshot({ path: `${shots}/phone-hold.png` });
@@ -270,14 +317,20 @@ try {
     ]);
     await shot("tv-1-dark");
     check("Аркадий говорит сам", await until("host"));
-    await tv.waitForTimeout(3600);
-    const speech = await sounds();
-    const theme = speech.find((x) => x.name === "theme");
-    check(
-      "голос слышен, музыка под ним тише",
-      speech.some((x) => x.name === "voice" && x.volume > theme!.volume * 3),
-      speech,
-    );
+    let speech = await sounds();
+    // Тема должна уже звучать: с тихой нулевой темой голос громче всегда
+    const over = () => {
+      const theme = speech.find((x) => x.name === "theme");
+      return (
+        !!theme && theme.volume > 0 && speech.some((x) => x.name === "voice" && x.at > 0 && x.volume > theme.volume * 3)
+      );
+    };
+    await met("голос звучит поверх темы", async () => {
+      speech = await sounds();
+      return over();
+    });
+    check("голос слышен, музыка под ним тише", over(), speech);
+    await met("кадр ведущего проявился", still);
     await shot("tv-2-host");
     check("реплика целиком в кадре", await fits());
     await a.page.screenshot({ path: `${shots}/phone-live-host.png` });
@@ -299,20 +352,21 @@ try {
 
     await press(a.page, "next");
     check("имя", await until("name"));
-    await tv.waitForTimeout(2600);
-    await shot("tv-3-name-long");
+    await settle(tv, "#moment-tv");
+    await shot("tv-3-name-long", true);
     check("длинное имя помещается", await fits());
     await a.page.screenshot({ path: `${shots}/phone-live-name.png` });
     await press(a.page, "next");
     check("слова", await until("words"));
-    await tv.waitForTimeout(2600);
-    await shot("tv-4-words-long");
+    await settle(tv, "#moment-tv");
+    await shot("tv-4-words-long", true);
     check("300 знаков помещаются", await fits());
     await a.page.screenshot({ path: `${shots}/phone-live-words.png` });
     await a.page.locator("#moment-live .next").dblclick();
     check("вопрос", await until("ask"));
     check("оформление сменилось вместе с вопросом", (await tv.locator("html").getAttribute("data-shot")) === "Z5");
-    await tv.waitForTimeout(2600);
+    await tv.waitForTimeout(1000); // второе нажатие, если бы сработало, успело бы дойти
+    await settle(tv, "#moment-tv");
     await shot("tv-5-ask");
     check("двойное нажатие не ответило «да»", (await kind()) === "ask");
     await a.page.screenshot({ path: `${shots}/phone-live-ask.png` });
@@ -320,7 +374,7 @@ try {
     check("«Да»", await until("yes"));
     check("в кадре оформление финала", (await tv.locator("html").getAttribute("data-shot")) === "Z6");
     await tv.waitForTimeout(2300);
-    await shot("tv-6-yes-long");
+    await shot("tv-6-yes-long", true);
     check("оба длинных имени помещаются", await fits());
     check(
       "звучит финал, тема ушла",
@@ -332,20 +386,23 @@ try {
     );
     await a.page.screenshot({ path: `${shots}/phone-live-yes.png` });
     await press(a.page, "next");
-    await tv.waitForTimeout(3200);
+    const plate = async () => (await tv.locator("#now b").textContent()) ?? "";
+    // Плашка меняется позже клипа, а пустая строка есть в любом названии
+    await met("слой снят, наша песня в плашке и играет", async () => {
+      const title = await plate();
+      return (await gone()) && !!title && song.includes(title) && !(await clip()).paused;
+    });
     await tv.screenshot({ path: `${shots}/tv-7-song.png` });
     const ours = await clip();
-    const title = (await tv.locator("#now b").textContent())!;
-    check("включилась наша песня", song.includes(title) && !ours.paused, [song, title, ours]);
-    check("слой момента и его звук убраны", !(await tv.locator("#moment-tv").count()) && !(await sounds()).length);
+    const title = await plate();
+    check("включилась наша песня", !!title && song.includes(title) && !ours.paused, [song, title, ours]);
+    check("слой момента и его звук убраны", (await gone()) && !(await sounds()).length);
     check("телефон снова нетронут", (await a.page.locator("#moment .prep").isHidden()) && !(await values()));
   };
 
   const back = async () => {
     const DRAFT = { to: "Вега", from: "Орион", words: "Ты мой дом.\nОстанемся вместе?" };
-    await tv.keyboard.press("Enter");
-    await tv.waitForTimeout(7500);
-    await fill(DRAFT);
+    await Promise.all([begin(), fill(DRAFT)]);
     await b.page.locator('[data-t="screen"]').click();
     await b.page.locator("[data-go=tv]").first().click();
     await holdFor(a.page, 1700);
@@ -369,7 +426,7 @@ try {
     check("без голоса кадры идут сами", await until("host"));
     check("реплика написана на экране", (await tv.locator("#moment-tv p").first().textContent()) === HOST);
     check("имя пришло само", await until("name"));
-    await tv.waitForTimeout(2500);
+    await settle(tv, "#moment-tv");
     await shot("tv-3-name");
 
     // Телевизор перезагрузили посреди момента
@@ -394,7 +451,7 @@ try {
     await a.page.locator("#moment-live [data-c=play]").click();
     await press(a.page, "next");
     check("слова", await until("words"));
-    await tv.waitForTimeout(2500);
+    await settle(tv, "#moment-tv");
     await shot("tv-4-words");
 
     // Телефон автора пропал: ведёт пульт телевизора
@@ -404,13 +461,29 @@ try {
     await tv.keyboard.press("Enter");
     check("без телефона автора ОК на телевизоре ведёт дальше", await until("ask"));
     check("вопрос по умолчанию", (await tv.locator("#moment-tv h1").first().textContent()) === ASK);
-    await tv.waitForTimeout(8800);
+    // Телефон мог просто моргнуть, поэтому подсказка включена, но проявится не сразу
+    const keys = () =>
+      tv.evaluate(() => {
+        const e = document.querySelector("#moment-tv .keys")!;
+        const { opacity, transitionDelay } = getComputedStyle(e);
+        return { on: e.classList.contains("on"), opacity: Number(opacity), delay: transitionDelay };
+      });
+    await met("подсказка для пульта телевизора включена", async () => (await keys()).on);
+    const early = await keys();
+    check("подсказка для пульта телевизора ждёт", early.opacity < 0.1 && early.delay === "8s", early);
+    await settle(tv, "#moment-tv");
+    const late = await keys();
+    check("и потом проявляется", late.on && late.opacity === 1, late);
     await shot("tv-5-ask-help");
     await a.page.goto(url);
     await a.page.waitForTimeout(700);
     const said = tvGot.length;
     await press(a.page, "stop");
-    await tv.waitForTimeout(3500);
+    await tv.waitForTimeout(2000); // лишняя реплика вслед успела бы прийти
+    await met("слой снят, прежняя песня играет", async () => {
+      const { src, paused } = await clip();
+      return (await gone()) && src === song0.src && !paused;
+    });
     const now = await clip();
     check(
       "та же песня с того же места",
@@ -434,10 +507,8 @@ try {
   };
 
   const again = async () => {
-    await tv.keyboard.press("Enter");
-    await tv.waitForTimeout(6000);
+    await Promise.all([begin(), fill({ to: "Вега", from: "Орион" })]);
     const song0 = await clip();
-    await fill({ to: "Вега", from: "Орион" });
     await holdFor(a.page, 1700);
     await a.page.mouse.up();
     for (const k of ["host", "name", "ask", "yes"]) {
@@ -455,7 +526,7 @@ try {
       (await kind()) === "нет момента" && !(await clip()).paused && (await clip()).src === song0.src,
     );
   };
-  await { yes, back, again }[PART]!();
+  await { yes, back, again }[PART]();
   check("ошибок на страницах нет", !errors.length, errors);
 } catch (e) {
   failed++;

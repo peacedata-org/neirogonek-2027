@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { HELP, TOPICS } from "../help.ts";
 import { parseAnswer } from "../server/brain.ts";

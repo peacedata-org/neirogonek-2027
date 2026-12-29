@@ -54,7 +54,7 @@ async function py(code: string, more: Record<string, string> = {}) {
 /** Сторож и дежурство целиком, без сети и ожиданий. turn: минута сторожа, he: пятиминутка дежурства. Что им видно, говорим по порядку.
  *  З: звонок, П: письмо о поломке, Н: «Наладилось» */
 let plays = 0;
-function play(code: string) {
+async function scene(code: string) {
   const data = `${dir}/play${plays++}`;
   mkdirSync(`${data}/duty`, { recursive: true });
   writeFileSync(`${data}/.env`, settings);
@@ -86,10 +86,12 @@ def turn(*views): note(lambda: call(watch, [], views))
 def he(*views): note(lambda: call(duty, [], views))
 def book(text='{"seen": {}, "open": {}}'): duty.BOOK.write_text(text)
 `;
-  return py(world + code, { WATCH_DATA: data });
+  return { data, result: await py(world + code, { WATCH_DATA: data }) };
 }
 
-test("журнал: новое зовёт один раз, знакомое только через 20 повторов, тихое никогда", async () => {
+const play = async (code: string) => (await scene(code)).result;
+
+test.concurrent("журнал: новое зовёт один раз, знакомое только через 20 повторов, тихое никогда", async () => {
   const code = `
 book = {"seen": {}}
 def came(key, n=1, text="беда", level="error"):
@@ -100,7 +102,7 @@ came("a"); came("a", 5); came("a", 21); came("b", text="беда"); came("c", te
   expect(await py(code)).toEqual([1, 0, 1, 0, 1, 0]);
 });
 
-test("поломка: одна запись, пока не прошла. Сайт лежит: о прежних поломках ничего не известно", async () => {
+test.concurrent("поломка: одна запись, пока не прошла. Сайт лежит: о прежних поломках ничего не известно", async () => {
   const code = `
 book, ok = {}, (5, 200)
 def look(broken, rooms):
@@ -116,7 +118,7 @@ look({}, ok); look(memory, ok)`;
   expect(await py(code)).toEqual([["Память N%"], [], ["Сайт не открывается"], [], [], [], [], [], ["Память N%"]]);
 });
 
-test("150 комнат: одна запись, следующая только после того, как стало меньше ста", async () => {
+test.concurrent("150 комнат: одна запись, следующая только после того, как стало меньше ста", async () => {
   const code = `
 book = {}
 for taken in (149, 150, 170, 120, 160, None, 99, 150):
@@ -129,7 +131,7 @@ out.append(len(book["open"]))`;
   expect(await py(code)).toEqual([0, 1, 0, 0, 0, 0, 0, 1, 0]);
 });
 
-test("предел: чужие ошибки не съедают звонки о поломках", async () => {
+test.concurrent("предел: чужие ошибки не съедают звонки о поломках", async () => {
   const code = `
 now = 1_800_000_000
 spam, harm = {"new": True}, {"new": True, "alarm": True}
@@ -145,7 +147,7 @@ due([{"alarm": True}, spam], calls=24, called=now - 3600); due([{}], called=0)`;
   expect(await py(code)).toEqual(calls);
 });
 
-test("другая дорога открылась: так и сказано, а поломка та же самая", async () => {
+test.concurrent("другая дорога открылась: так и сказано, а поломка та же самая", async () => {
   const code = `
 import subprocess
 def ways(**codes):
@@ -162,7 +164,7 @@ ways(server=1, proxy=1); ways(server=1, proxy=0); ways(server=0, proxy=1); ways(
   ]);
 });
 
-test("в причине нет адресов", async () => {
+test.concurrent("в причине нет адресов", async () => {
   const code = `
 from urllib.error import HTTPError, URLError
 for e in (URLError(ConnectionRefusedError(111, "Connection refused")), HTTPError("https://a.example/key", 502, "Bad", {}, None),
@@ -177,7 +179,7 @@ for e in (URLError(ConnectionRefusedError(111, "Connection refused")), HTTPError
   ]);
 });
 
-test("упал, поднялся, снова упал между пятиминутками: звонок о каждой поломке", async () => {
+test.concurrent("упал, поднялся, снова упал между пятиминутками: звонок о каждой поломке", async () => {
   // Второй раз письма ещё не было, а поломка уже прошла. В третий вызов сторожа не дошёл, поломку находит сама пятиминутка
   expect(await play("book()\nfor x in (down, down, ok, ok, down): turn(x)")).toEqual(["З", "П", "", "Н", "З"]);
   expect(await play("book()\nfor x in (down, ok, down): turn(x)")).toEqual(["З", "", "З"]);
@@ -189,16 +191,16 @@ test("упал, поднялся, снова упал между пятимин�
   ]);
 });
 
-test("дежурство увидело первым: сторож о том же второй раз не зовёт", async () => {
+test.concurrent("дежурство увидело первым: сторож о том же второй раз не зовёт", async () => {
   expect(await play("book()\nturn(ok); he(down); turn(down); turn(down); he(down)")).toEqual(["", "З", "", "П", ""]);
 });
 
-test("комнаты 150, 99 и снова 150: звонок каждый раз. Почта лежит: звонок всё равно один", async () => {
+test.concurrent("комнаты 150, 99 и снова 150: звонок каждый раз. Почта лежит: звонок всё равно один", async () => {
   expect(await play("book()\nfor n in (150, 160, 99, 150): turn(busy(n))")).toEqual(["ЗП", "", "", "ЗП"]);
   expect(await play("book(); mail[0] = False\nfor n in (150, 150, 150): turn(busy(n))")).toEqual(["З", "", ""]);
 });
 
-test("книги ещё нет: забываем старый журнал, но не поломку и не наплыв", async () => {
+test.concurrent("книги ещё нет: забываем старый журнал, но не поломку и не наплыв", async () => {
   const later = "entries.append('старое'); he(ok); entries.append('новое'); he(ok)";
   expect(await play(`turn(down); ${later}`)).toEqual(["З", "", "З"]);
   expect(await play(`lost.append(1); turn(down); lost.clear(); turn(down, ok); ${later}`)).toEqual(["", "ЗП", "", "З"]);
@@ -208,7 +210,7 @@ test("книги ещё нет: забываем старый журнал, но
   ).toEqual(["З", ["Память N%"]]);
 });
 
-test("«Наладилось» не ушло, а сайт снова упал: это новая поломка, и звонок, и письмо", async () => {
+test.concurrent("«Наладилось» не ушло, а сайт снова упал: это новая поломка, и звонок, и письмо", async () => {
   const fixed = "book()\nturn(bad); turn(bad); mail[0] = False; turn(ok); turn(ok); mail[0] = True";
   const again = ["З", "П", "", "", "З", "П"];
   expect(await play(`bad = down; ${fixed}; mail[0] = False; turn(bad); mail[0] = True; turn(bad)`)).toEqual(again);
@@ -217,16 +219,18 @@ test("«Наладилось» не ушло, а сайт снова упал: �
   expect(await play(`bad = red(); ${fixed}; ${yellow}`)).toEqual([...again.slice(0, 4), "", "З", "П"]);
 });
 
-test("книга не читается: откладываем её, о поломке звоним, о старом журнале нет", async () => {
+test.concurrent("книга не читается: откладываем её, о поломке звоним, о старом журнале нет", async () => {
   const later = "entries.append('старое'); he(ok); entries.append('новое'); he(ok)";
-  expect(await play(`book('{"open": {'); turn(down); ${later}`)).toEqual(["З", "", "З"]);
-  expect(readFileSync(`${dir}/play${plays - 1}/duty/book.json.bad`, "utf8")).toBe('{"open": {');
+  const broken = await scene(`book('{"open": {'); turn(down); ${later}`);
+  expect(broken.result).toEqual(["З", "", "З"]);
+  expect(readFileSync(`${broken.data}/duty/book.json.bad`, "utf8")).toBe('{"open": {');
   expect(await play(`book('[]'); ${later}`)).toEqual(["", "З"]);
-  expect(await play("book(); he(ok)")).toEqual([""]);
-  expect(existsSync(`${dir}/play${plays - 1}/duty/book.json.bad`)).toBe(false);
+  const good = await scene("book(); he(ok)");
+  expect(good.result).toEqual([""]);
+  expect(existsSync(`${good.data}/duty/book.json.bad`)).toBe(false);
 });
 
-test("здоровье мигнуло красным один раз: пятиминутка не звонит", async () => {
+test.concurrent("здоровье мигнуло красным один раз: пятиминутка не звонит", async () => {
   expect(await play("book()\nhe(red(), ok); he(red(), red('Диск 98%')); he(red(), red('Память 98%'))")).toEqual([
     "",
     "",
@@ -244,7 +248,7 @@ def dead(*more):
     return {watch.CLIPS: "Причина: HTTP 502", **broken}, near, rooms
 `;
 
-test("клипы подолгу стоят: один звонок, одно письмо и одно «Наладилось», сколько бы ни дрожало у порога", async () => {
+test.concurrent("клипы подолгу стоят: один звонок, одно письмо и одно «Наладилось», сколько бы ни дрожало у порога", async () => {
   const code = `${IDLE}book()
 for x in (idle(3), idle(4), idle(5), idle(4, False), idle(3), idle(2, False), idle(2, False), ok, idle(2, False), ok, ok, ok): turn(x)`;
   expect(await play(code)).toEqual(["З", "П", ...Array.from({ length: 8 }, () => ""), "Н", ""]);
@@ -254,7 +258,7 @@ for x in (idle(3), idle(4), idle(5), idle(4, False), idle(3), idle(2, False), id
   );
 });
 
-test("в письме время, с которого это видно серверу, а не сторожу", async () => {
+test.concurrent("в письме время, с которого это видно серверу, а не сторожу", async () => {
   const code = `
 texts = []
 now = 1_800_000_000
@@ -276,7 +280,7 @@ out.append(later[watch.name(what)]["since"] - now)`;
   ]);
 });
 
-test("клипы не отдаются: письмо об этом, а о том, что они ещё и стоят, второго нет", async () => {
+test.concurrent("клипы не отдаются: письмо об этом, а о том, что они ещё и стоят, второго нет", async () => {
   // Сначала видно простой, потом причину: о причине пишем, она точнее
   const both = `${IDLE}book()\nfor x in (idle(3), idle(3), dead(idle(5)), dead(idle(5)), idle(5), idle(5), ok, ok): turn(x)`;
   expect(await play(both)).toEqual(["З", "П", "З", "П", "", "Н", "", "Н"]);
@@ -288,7 +292,7 @@ test("клипы не отдаются: письмо об этом, а о том
   ]);
 });
 
-test("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {
+test.concurrent("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {
   const code = `${IDLE}book()\nfor x in (dead(), down, down, dead(), ok, ok, ok): turn(x)`;
   expect(await play(code)).toEqual(["З", "З", "П", "", "Н", "", ""]);
   // Сайт поднялся, а клипов так и нет: теперь две неудачи подряд настоящие
@@ -296,7 +300,7 @@ test("сайт лёг, пока о клипах ещё не решили: пис
   expect(await play(still)).toEqual(["З", "З", "П", "", "ПН", "", "Н"]);
 });
 
-test("/admin не ответил, а страница открывается: о поломке ничего не известно, «Наладилось» не пишем", async () => {
+test.concurrent("/admin не ответил, а страница открывается: о поломке ничего не известно, «Наладилось» не пишем", async () => {
   const blind = "blind = ({}, {}, None)";
   for (const bad of ["idle(3)", "dead()", "red()"]) {
     const code = `${IDLE}${blind}\nbook()\nfor x in (${bad}, ${bad}, blind, blind, blind, ${bad}, blind, ok, ok): turn(x)`;
@@ -310,7 +314,7 @@ test("/admin не ответил, а страница открывается: о
   ]);
 });
 
-test("клипы отдались, но всё равно стоят: через несколько минут пишем и об этом", async () => {
+test.concurrent("клипы отдались, но всё равно стоят: через несколько минут пишем и об этом", async () => {
   const code = `${IDLE}book()\nfor x in (dead(idle(5)), dead(idle(5)), *[idle(5)] * 12): turn(x)`;
   const said = await play(code);
   expect(said.slice(0, 4)).toEqual(["З", "П", "", "Н"]);
@@ -318,6 +322,7 @@ test("клипы отдались, но всё равно стоят: через
   expect(said.lastIndexOf("З")).toBeGreaterThan(6);
 });
 
+// По одному: срок ответа здесь сжат до полусекунды, рядом с двумя десятками python3 обычный ответ опоздает
 test("проба клипа: ошибка, не клип, домашний интернет, прежний сервер", async () => {
   let clip: () => Response | Promise<Response> = () => new Response("");
   let data: object = {};
@@ -377,8 +382,12 @@ class Yes:
     def close(self): pass
 for x in ("SITED", "NET", "LAUNCH", "ROADS", "BELL", "END", "MAIL"): setattr(watch, x, getattr(watch, x, 0) / 20)
 def ask(url, *a):
-    time.sleep(0.27 if url in watch.OTHERS else 0.5)
-    if url in watch.OTHERS: return Yes()
+    # Один сосед отвечает вовремя, другой завис. Иначе при нагрузке оба промахиваются
+    # мимо NET (0,3 с) и вместо зависшей почты проверяем отсутствие интернета.
+    if url in watch.OTHERS:
+        time.sleep(0.15 if url == watch.OTHERS[0] else 30)
+        return Yes()
+    time.sleep(0.5)
     raise TimeoutError("timed out")
 class Mail:
     def __init__(self, *a, **k): time.sleep(${mail})
@@ -434,7 +443,7 @@ out[:] = [len(out), len(open(os.environ["WATCH_DATA"] + "/calls").readlines())]`
   expect(stuck).toEqual([2, false, true]);
 });
 
-test("timer.sh гасит и быстрые звонки, а чужие службы не трогает", async () => {
+test.concurrent("timer.sh гасит и быстрые звонки, а чужие службы не трогает", async () => {
   const home = `${dir}/timer`;
   for (const d of ["bin", "deploy", "data"]) mkdirSync(`${home}/${d}`, { recursive: true });
   copyFileSync(`${deploy}/timer.sh`, `${home}/deploy/timer.sh`);

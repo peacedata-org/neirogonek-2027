@@ -34,6 +34,8 @@ try {
   const page: Page = await context.newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", (e) => check(`ошибка на пульте: ${e.message}`, false));
+  // Сроки пульт считает по своим часам, их и двигаем. Обрыв, сервер и сокет настоящие
+  await page.clock.install();
   await page.goto(`${base}/remote#${room}`);
   await page.locator("#start").click();
   await page.waitForTimeout(500);
@@ -51,6 +53,7 @@ try {
   await page.locator("#vol").fill(String(before + 5));
   check("нажали: заслонки по-прежнему нет", !(await curtain()));
   server = await start();
+  await page.clock.fastForward(2500); // один раз: пора пробовать снова, но до заслонки ещё далеко
   await page.waitForFunction(() => !document.body.classList.contains("blink"), undefined, { timeout: 9000 });
   await page.waitForTimeout(500);
   check(`нажатие дошло: громкость была ${before}, стала ${await vol()}`, Number(await vol()) === before + 5);
@@ -58,11 +61,22 @@ try {
 
   server.kill();
   await server.exited;
+  await page.waitForFunction(() => document.body.classList.contains("blink"), undefined, { timeout: 9000 });
+  await page.clock.fastForward(6000);
+  check("заслонка не торопится", !(await curtain()));
+  await page.clock.fastForward(1300);
   await page.locator("#off").waitFor({ state: "visible", timeout: 9000 });
   check("связи нет долго: говорим прямо", (await page.locator("#off").innerText()).includes("Нет связи"));
   server = await start();
-  await page.locator("#off").waitFor({ state: "hidden", timeout: 14_000 });
-  check("связь вернулась: заслонка ушла сама", true);
+  // После сдвига даём подключиться: два подряд пульт примет за молчащую связь и бросит её сам
+  for (const end = Date.now() + 14_000; (await curtain()) && Date.now() < end;) {
+    await page.clock.fastForward(8000);
+    await page
+      .locator("#off")
+      .waitFor({ state: "hidden", timeout: 2000 })
+      .catch(() => {});
+  }
+  check("связь вернулась: заслонка ушла сама", !(await curtain()));
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);
 } finally {

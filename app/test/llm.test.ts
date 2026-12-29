@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import { ask, crew, lies, probe } from "../server/llm.ts";
 
 /** Что делает каждая модель: число это код ошибки, null: молчит, пока не прервут */

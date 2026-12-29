@@ -68,12 +68,15 @@ async function studio(port: number, broken: boolean, width: number, height: numb
   await tv.waitForTimeout(600);
   const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
   const r = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  // Заставка канала идёт, пока подключается телефон. Сначала видим её саму: до неё «заставки нет» тоже правда
+  await tv.keyboard.press("Enter");
+  await tv.locator("#ident.on").waitFor({ timeout: 10_000 });
   await r.addInitScript(() => localStorage.setItem("taught", "1"));
   r.on("pageerror", (e) => errors.push(`пульт: ${e.message}`));
   await r.goto(`${base}/remote#${room}`);
   await r.waitForTimeout(500);
-  await tv.keyboard.press("Enter");
-  await tv.waitForTimeout(4600);
+  await tv.locator("#ident.on").waitFor({ state: "detached", timeout: 15_000 });
+  await tv.waitForTimeout(300);
 
   const send = async (text: string) => {
     await r.locator("#news input").fill(text);
@@ -89,9 +92,32 @@ async function studio(port: number, broken: boolean, width: number, height: numb
     for (let i = 0; i < 40 && !now().story?.slide; i++) await tv.waitForTimeout(100);
     await tv.waitForTimeout(500);
   };
+  /** Новый кадр на экране вместе со своей репликой. Она повторяет его слова, поэтому субтитры спрятаны и доску не закроют */
+  const drawn = async (was: View) => {
+    for (let i = 0; i < 200; i++) {
+      const { mode, story, say, sayn } = now();
+      if (mode === "menu") return true;
+      if (story?.slide && story.step !== was.story?.step && say && sayn !== was.sayn) {
+        const want = { count: `${story.step + 1} из ${story.total}`, live: story.slide.kind === "live" };
+        const ready = await tv.evaluate(
+          ({ count, live }) =>
+            document.querySelector("#story header")!.children[1]!.textContent === count &&
+            (live || getComputedStyle(document.getElementById("sub")!).display === "none"),
+          want,
+        );
+        if (ready) return true;
+      }
+      await tv.waitForTimeout(50);
+    }
+    return false;
+  };
   const right = async () => {
+    const was = now();
     await tv.keyboard.press("ArrowRight");
-    await tv.waitForTimeout(500);
+    if (!(await drawn(was)))
+      check(`после кадра ${was.story!.step + 1} встал следующий, субтитры под ним спрятаны`, false);
+    // Соня приходит и уходит вместе со всей сценой
+    if ([was, now()].some((x) => x.story?.slide?.kind === "live")) await tv.waitForTimeout(500);
   };
 
   return { tv, r, now, send, rows, fits, open, right, asked };
@@ -182,6 +208,7 @@ async function spare() {
   await r.locator("#toGuests").click();
   await send("Мария Петровна испекла пирог с вишней");
   await open();
+  await right(); // новость помечают, как только она прозвучала. Как кадр листается сам, смотрит evening
   await r.locator("#news .told:not([hidden])").waitFor();
   await r.locator("#news .told summary").click();
   await tv.keyboard.press("Escape");

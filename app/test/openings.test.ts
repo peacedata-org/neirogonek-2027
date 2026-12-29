@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { OPENINGS } from "../server/openings.ts";
 
 test("подводка к первой песне короткая и кончается названием", () => {

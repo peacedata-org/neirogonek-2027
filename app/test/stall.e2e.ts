@@ -179,6 +179,21 @@ async function soon(what: () => Promise<boolean> | boolean, ms = 12_000) {
     if (await Promise.resolve(what()).catch(() => false)) return true;
   return false;
 }
+/** Начинает вечер без приветствия. Голоса здесь нет, экран «читает» случайные слова и до их конца битую песню не меняет */
+async function begin({ room }: { room: string }) {
+  const pult = new WebSocket(`${base.replace("http", "ws")}/live?room=${room}`);
+  /** Что сервер сказал о вечере: null, пока молчит */
+  let on: boolean | null = null;
+  pult.onmessage = (e) => {
+    const m = JSON.parse(String(e.data)) as FromServer;
+    if (m.type === "state") on = m.on;
+  };
+  const known = await soon(() => on !== null);
+  if (known) pult.send(JSON.stringify({ do: { a: "go", x: "clip" } }));
+  const went = known && (await soon(() => on === true));
+  pult.close();
+  if (!went) throw new Error("Вечер с пульта не начался");
+}
 const shoot = (page: Page, name: string) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 
 const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
@@ -236,7 +251,7 @@ async function telly() {
 let broken: string[] = [];
 async function keys() {
   const x = await visit(chrome, "/tv", TV, "junk");
-  await x.page.keyboard.press("Enter");
+  await begin(x);
   check(
     "не идёт ни один: сказали",
     await soon(async () => (await x.warn()).startsWith("Браузер не открывает"), 30_000),
@@ -255,12 +270,9 @@ async function keys() {
 
 async function single() {
   const x = await visit(chrome, "/tv", TV, "first");
-  await x.page.keyboard.press("Enter");
-  // Без озвучки экран ждёт, пока прочтут случайное приветствие: с заставкой это до 16,4 с.
-  // Время на замену битого клипа считаем отдельно, когда Аркадий договорил.
-  await x.page.locator("#tv.talk").waitFor({ timeout: 8000 });
-  await x.page.locator("#tv.talk").waitFor({ state: "hidden", timeout: 15_000 });
-  check("битый только один: берём следующий", (await soon(x.plays, 5000)) && x.show().n === 2, x.show().n);
+  await begin(x);
+  // Сюда входят заставка и обе попытки открыть битый клип
+  check("битый только один: берём следующий", (await soon(x.plays, 15_000)) && x.show().n === 2, x.show().n);
   check("и ни о чём не просим", (await x.warn()) === "");
   await soon(() => x.it.asked.length > 2, 8000);
   await Bun.sleep(1000); // третий клип скачался в запас
@@ -361,29 +373,32 @@ async function switched() {
 async function crammed() {
   const x = await visit(chrome, "/tv", TV, "good", false, true);
   const whole: string[] = [];
-  const pieces: string[] = [];
+  const pieces: { what: string; at: number }[] = [];
   x.page.on("request", (r) => {
     const id = /clip\/([\w-]{11})/.exec(r.url())?.[1];
     const { range } = r.headers();
     if (!id || r.resourceType() !== "fetch" || range === "bytes=0-1") return;
-    if (range) pieces.push(`${id} ${range}`);
+    if (range) pieces.push({ what: `${id} ${range}`, at: Date.now() });
     else whole.push(id);
   });
-  await x.page.keyboard.press("Enter");
+  await begin(x);
   check("запас срывается, а эфир идёт", await soon(x.plays, 25_000));
   check("клип в запас пробуем", await soon(() => whole.length > 0, 15_000));
-  await Bun.sleep(23_000);
+  // Весь ритм пауз проверяют ahead.test.ts и ahead-pieces.test.ts. Здесь ждём второй кусок: видно, что настоящий воркер
+  // после первого счёт не обнулил
+  await soon(() => pieces.length > 1, 46_000);
+  await Bun.sleep(1000);
   check("второй раз целиком его не качаем", whole.length === 1, whole);
-  const same = pieces.every((p) => p === `${whole[0]} bytes=0-999999`);
-  // Без растущей паузы вышло бы четыре
-  check("и один и тот же кусок по кругу тоже", pieces.length === 3 && same, pieces);
+  const same = pieces.every((p) => p.what === `${whole[0]} bytes=0-999999`);
+  const apart = pieces.length === 2 && pieces[1]!.at - pieces[0]!.at >= 4500;
+  check("и один и тот же кусок по кругу тоже", apart && same, pieces);
   x.it.net = "junk";
   await cut(x.page);
   await soon(() => x.it.fails.length > 0);
   const said = x.it.fails[0]?.fail ?? "";
   check(
     "в причине видно, что с запасом",
-    /, server 206, stock 0 clips, 0 MB, slipped 4, disk \d+ of [1-9]\d* MB, first /.test(said),
+    /, server 206, stock 0 clips, 0 MB, slipped [2-4], disk \d+ of [1-9]\d* MB, first /.test(said),
     said,
   );
   await x.c.close();
@@ -392,10 +407,11 @@ async function crammed() {
 /** Связь рвётся посреди каждой закачки. Раньше запас каждый раз начинали с нуля, и к обрыву он оставался пустым */
 async function shaky() {
   const x = await visit(chrome, "/tv", TV, "torn");
-  await x.page.keyboard.press("Enter");
+  await begin(x);
   check("связь рвётся: эфир пошёл", await soon(x.plays, 25_000));
   check("следующую песню берём в запас", await soon(() => x.it.asked.length > 1, 15_000), x.it.asked);
-  await Bun.sleep(14_000); // прежние паузы: второй раз взяли бы целиком и снова потеряли
+  // Запас берут по одному: третью просят, только когда вторая уже легла целиком, хотя связь рвалась
+  check("вторая легла в запас, берём третью", await soon(() => x.it.asked.length > 2, 28_000), x.it.asked);
   x.it.net = "lost";
   const src = () => x.page.evaluate(() => document.querySelector("video")!.src);
   const [n, was] = [x.show().n, await src()];

@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { potter } from "../server/potter.ts";
 import { frame } from "../server/frames.ts";
 import { ART } from "../server/art.ts";
@@ -54,12 +54,12 @@ describe("странные картины", () => {
       const q = g.list[g.i]!;
       g.phase = "ask";
       const v = viewGame(g);
-      expect([v.answer, v.note, v.picture, v.soon]).toEqual([null, null, q.picture, g.list[g.i + 1]?.picture ?? null]);
+      expect([v.answer, v.note, v.picture, v.soon]).toEqual([null, null, q.picture!, g.list[g.i + 1]?.picture ?? null]);
       expect(JSON.stringify(v)).not.toContain(q.answer);
       expect(speech(g)).toBe(q.text);
       g.phase = "answer";
       expect(viewGame(g).answer).toBe(q.answer);
-      expect(speech(g)).toContain(q.note);
+      expect(speech(g)).toContain(q.note!);
     }
     g.i = 7;
     g.phase = "end";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { makeQuiz, speech, viewGame, type Saved } from "../server/game.ts";
 import { potter } from "../server/potter.ts";
 

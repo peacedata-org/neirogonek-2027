@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { type Door, seats, STUDIO } from "../server/limits.ts";
 
 const now = 10 * STUDIO.idle;

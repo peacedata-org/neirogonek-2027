@@ -1,5 +1,5 @@
 /** Пауза между клипами: что в неё входит, что в ней ожидание клипа и чего не считаем вовсе */
-import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
 import type { Place, Talk } from "../web/gap.ts";
 
 type Module = typeof import("../web/gap.ts");

@@ -1,7 +1,7 @@
 /** Пауза между клипами: клип задержали на известное время, и экран называет то же число. Реплика Аркадия в ожидание не
  *  входит, пауза с пульта не считается, а страница хозяина показывает то же самое. Запуск: bun run test gap */
 import { Database } from "bun:sqlite";
-import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import type { AdminData, Gap, ToServer, View } from "../shared.ts";
@@ -36,13 +36,19 @@ const browser = await chromium.launch({
   channel: "chrome",
   args: ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
 });
-try {
+const errors: string[] = [];
+const until = async (ok: () => Promise<unknown> | unknown, ms = 15_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(30)) if (await ok()) return true;
+  return false;
+};
+/** Свой вечер на общем сервере: страница, пульт и паузы, о которых рассказал экран.
+ *  me: номер телефона, stock: можно ли сложить клип в запас */
+async function visit(me: string, stock = false) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
   });
   const page = await context.newPage();
-  const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Проверка притворяется гостем, иначе её не считают. И меряет паузу сама, часто и не по нашему коду
   await page.addInitScript(() => {
@@ -69,21 +75,27 @@ try {
       }
     }, 8);
   });
-  /** Какой клип задержать и на сколько */
-  let held = { clip: "", ms: 0 };
-  /** Можно ли сложить клип в запас */
-  let stock = false;
+  /** Какой клип задержать и на сколько. given: сервер его отдал */
+  let held = { clip: "", ms: 0, given: () => {} };
   await context.route(/\/clip\/[\w-]{11}/, async (r) => {
     if (r.request().resourceType() === "fetch") return stock ? r.continue() : r.abort();
-    const { clip, ms } = held;
-    if (clip && r.request().url().includes(clip)) {
-      held = { clip: "", ms: 0 }; // дальше тот же клип идёт кусками как обычно
+    const { clip, ms, given } = held;
+    const late = clip && r.request().url().includes(clip);
+    if (late) {
+      held = { clip: "", ms: 0, given: () => {} }; // дальше тот же клип идёт кусками как обычно
       await Bun.sleep(ms);
     }
     await r.continue().catch(() => {}); // песню могли уже сменить
+    if (late) given();
   });
   const gaps: Gap[] = [];
   const addresses: string[] = [];
+  /** Клипы, которые доехали в запас */
+  const stocked = new Set<string>();
+  page.on("requestfinished", (r) => {
+    const id = /\/clip\/([\w-]{11})/.exec(r.url())?.[1];
+    if (id && r.resourceType() === "fetch") stocked.add(id);
+  });
   page.on("websocket", (ws) => {
     addresses.push(ws.url());
     ws.on("framesent", ({ payload }) => {
@@ -91,12 +103,28 @@ try {
       if ("tv" in m && m.tv.gap) gaps.push(m.tv.gap);
     });
   });
-  const until = async (ok: () => Promise<unknown> | unknown, ms = 15_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(30)) if (await ok()) return true;
-    return false;
-  };
-  const at = () => page.evaluate(() => document.querySelector("video")!.currentTime);
-  const goes = (from = 0.5) => until(async () => (await at()) > from);
+  const spot = () =>
+    page.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return { at: v.currentTime, src: v.src };
+    });
+  const goes = (from = 0.5) => until(async () => (await spot()).at > from);
+  /** Пошёл другой клип, не was */
+  function other(was: string) {
+    let from = Infinity;
+    return until(async () => {
+      const { at, src } = await spot();
+      if (src === was) return false;
+      from = Math.min(from, at);
+      return at > from + 0.3;
+    });
+  }
+  /** Экран рассказывает о паузе раз в несколько секунд или сразу после перемотки. Клип уже идёт, и пауза сосчитана:
+   *  чуть сдвигаем его, чтобы не ждать */
+  async function nudge() {
+    await Bun.sleep(300);
+    await page.evaluate(() => void (document.querySelector("video")!.currentTime += 0.05));
+  }
   /** Клип сейчас кончится */
   const end = (left = 1) =>
     page.evaluate((left) => {
@@ -115,18 +143,24 @@ try {
   }
 
   await page.goto(`${base}/tv?new`);
-  await until(() => readdirSync(`${data}/rooms`).length > 0);
-  const room = readdirSync(`${data}/rooms`)[0]!.replace(".json", "");
-  const phone = new WebSocket(`ws://127.0.0.1:${PORT}/live?room=${room}&me=0123456789abcdef`);
+  // Код рисует только ответ сервера: значит, экран уже в вечере
+  await page.locator("#hello .qr svg").waitFor({ state: "attached" });
+  const room = await page.evaluate(() => localStorage.getItem("room")!);
+  if (!(await until(() => existsSync(`${data}/rooms/${room}.json`)))) throw new Error("Вечер не завёлся");
+  const phone = new WebSocket(`ws://127.0.0.1:${PORT}/live?room=${room}&me=${me}`);
   let view: View | null = null;
   phone.onmessage = (e) => {
     const m = JSON.parse(String(e.data)) as View;
     if (m.type === "state") view = m;
   };
-  await until(() => view);
+  if (!(await until(() => view))) throw new Error("Пульт не подключился");
   const now = () => view as unknown as View;
-  /** Следующий клип сервер отдаст только через столько мс */
-  const hold = (ms: number) => (held = { clip: now().next[0]!.clip, ms });
+  /** Следующий клип сервер отдаст только через столько мс. Говорит, отдал ли уже */
+  function hold(ms: number) {
+    let done = false;
+    held = { clip: now().next[0]!.clip, ms, given: () => (done = true) };
+    return () => done;
+  }
   const send = (m: ToServer) => phone.send(JSON.stringify(m));
   const act = (a: string, x?: string | number) => send({ do: { a, x } });
   act("talks", 0);
@@ -137,7 +171,12 @@ try {
   check("первый клип отдельно", !!first && !!first.first && first.wait < 1, first);
   check("страница назвала свою версию", /&mark=[0-9a-f]{12}(&|$)/.test(addresses[0] ?? ""), addresses);
   await goes();
+  return { context, page, phone, gaps, stocked, spot, goes, other, nudge, end, own, next, now, hold, send, act };
+}
+type Evening = Awaited<ReturnType<typeof visit>>;
 
+/** Клип опоздал: песня доиграла, нажали «дальше», сменили с телефона */
+async function late({ page, spot, goes, other, nudge, end, own, next, now, hold, act }: Evening) {
   // Песня доиграла, а следующий клип сервер отдаёт через три секунды
   hold(3000);
   await end();
@@ -168,40 +207,45 @@ try {
   await until(() => now().panel !== null);
   await page.keyboard.press("ArrowRight");
   await Bun.sleep(1800);
+  const { src } = await spot();
   const loud = next();
   act("next");
+  if (await other(src)) await nudge();
   const far = await loud;
   check(`громче стрелкой, потом «дальше» с телефона: пауза ${far?.all}`, !!far && !far.lost && far.all < 1.5, far);
-  await page.keyboard.press("Escape");
-  await until(() => now().panel === null, 8000);
+}
 
-  // Пауза с пульта посреди песни: не смена. А потом пауза, пока следующий клип ещё грузится
-  await goes();
+/** Пауза с пульта посреди песни: не смена. А потом пауза, пока следующий клип ещё грузится */
+async function paused({ gaps, end, now, hold, act }: Evening) {
   const quiet = gaps.length;
   act("play", 0);
   await until(() => now().paused);
-  await Bun.sleep(3000);
+  await Bun.sleep(1000);
   act("play", 1);
   await until(() => !now().paused);
   await Bun.sleep(1000);
-  hold(6000);
+  const given = hold(4000);
   const { n } = now();
   await end();
   await until(() => now().n > n);
   await Bun.sleep(2500);
   act("play", 0);
   await until(() => now().paused);
-  await Bun.sleep(4500); // клип за это время доехал
+  const early = !given();
+  const came = await until(given);
+  await Bun.sleep(300);
   act("play", 1);
   await until(() => gaps.length > quiet);
   const [stop, ...others] = gaps.slice(quiet);
   check(
     `пауза с пульта не считается: клип ждали 2,5 с до неё, насчитано ${stop?.all}`,
-    !!stop && !stop.lost && stop.all > 2.3 && stop.all < 3.4 && !others.length,
-    [stop, others],
+    early && came && !!stop && !stop.lost && stop.all > 2.3 && stop.all < 3.4 && !others.length,
+    [early, came, stop, others],
   );
+}
 
-  // Аркадий договаривает после песни: это часть паузы, но клип ни при чём
+/** Аркадий договаривает после песни: это часть паузы, но клип ни при чём. Отчёт здесь ждём обычный, без перемотки */
+async function talks({ page, end, own, next, send }: Evening) {
   await end(4);
   const talk = next(40_000);
   send({ ask: "Как дела?" });
@@ -213,22 +257,20 @@ try {
     spoken && !!said && Math.abs(said.all - (await own())) < NEAR && said.all > 3 && said.wait < 1.2,
     said,
   );
+}
 
-  // Клип из запаса
-  stock = true;
-  await goes();
-  const kept = page.waitForEvent("requestfinished", {
-    predicate: (r) => r.resourceType() === "fetch" && r.url().includes(now().next[0]!.clip),
-    timeout: 60_000,
-  });
-  await kept;
+/** Клип из запаса, а потом клип, который так и не пришёл */
+async function shelf({ context, gaps, stocked, spot, goes, other, nudge, end, next, now, act }: Evening) {
+  const came = await until(() => stocked.has(now().next[0]!.clip), 60_000);
   await Bun.sleep(700);
+  const { src } = await spot();
+  const swift = next();
   await end();
-  const ready = await next();
-  check(`клип из запаса: ${ready?.all}`, !!ready && ready.kept && ready.all < 1, ready);
+  if (await other(src)) await nudge();
+  const ready = await swift;
+  check(`клип из запаса: ${ready?.all}`, came && !!ready && ready.kept && ready.all < 1, [came, ready]);
 
   // Клип так и не пришёл, песню пропустили
-  stock = false;
   await context.unroute(/\/clip\/[\w-]{11}/);
   let dead = "никакой";
   await context.route(/\/clip\/[\w-]{11}/, async (r) => {
@@ -236,11 +278,9 @@ try {
     await r.continue().catch(() => {});
   });
   // Запас уже держит два клипа: до пустого места листаем
-  while (await page.evaluate(() => document.querySelector("video")!.src.startsWith("blob:"))) {
-    const { n } = now();
+  for (let was = await spot(); was.src.startsWith("blob:"); was = await spot()) {
     act("next");
-    await until(() => now().n > n);
-    await Bun.sleep(1500);
+    if (!(await other(was.src))) throw new Error("Листали запас, а следующий клип не пошёл");
   }
   await goes();
   dead = now().next[0]!.clip;
@@ -248,27 +288,54 @@ try {
   const lost = gaps.length;
   await end();
   await until(() => now().song.clip === dead);
-  await Bun.sleep(4000);
+  // Дольше двух секунд: экран успевает сказать, что стоит, и сервер не должен сложить это время дважды
+  await Bun.sleep(3000);
+  const stuck = await spot();
   act("next");
+  if (await other(stuck.src)) await nudge();
   // Отчёт о прошлой смене мог прийти только сейчас
   const from = () => gaps.findIndex((x, i) => i >= lost && x.lost);
   await until(() => from() >= 0 && gaps.length > from() + 1);
   const [never, after] = from() < 0 ? [] : gaps.slice(from());
   check(
     `клип не пошёл, песню пропустили: ${never?.all}`,
-    !!never && never.lost === true && never.all > 3.5 && never.all < 6 && !!after && !after.lost,
+    !!never && never.lost === true && never.all > 2.5 && never.all < 5 && !!after && !after.lost,
     [never, after],
   );
+}
+
+try {
+  // Каждой части свой вечер, идут разом. Упала одна: остальные досматриваем. Страницы до сверки с сервером не закрываем
+  const evenings: Evening[] = [];
+  const part = async (name: string, me: string, run: (x: Evening) => Promise<void>, stock = false) => {
+    try {
+      const x = await visit(me, stock);
+      evenings.push(x);
+      await run(x);
+    } catch (e) {
+      check(`${name}: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`, false);
+    }
+  };
+  await Promise.all([
+    part("клип опоздал", "0123456789abcde1", late),
+    part("пауза с пульта", "0123456789abcde2", paused),
+    part("Аркадий говорил", "0123456789abcde3", talks),
+    part("запас", "0123456789abcde4", shelf, true),
+  ]);
 
   // Сервер насчитал то же самое
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const Cookie = enter.headers.get("set-cookie")!.split(";")[0]!;
   const d = (await (await fetch(`${base}/admin/data`, { headers: { Cookie } })).json()) as AdminData;
+  const gaps = evenings.flatMap((x) => x.gaps);
   const all = gaps.filter((x) => !x.first);
   const longest = Math.max(...all.map((x) => x.all));
   check(
     `у хозяина столько же: ${d.gaps.n} из ${all.length}, самая долгая ${d.gaps.longest}`,
-    d.gaps.n === all.length && Math.abs(d.gaps.longest - longest) < 0.01 && d.gaps.first === gaps.length - all.length,
+    d.gaps.n === all.length &&
+      Math.abs(d.gaps.longest - longest) < 0.01 &&
+      d.gaps.first === evenings.length &&
+      gaps.length - all.length === 4,
     d.gaps,
   );
   check(
@@ -285,10 +352,10 @@ try {
   }[];
   db.close();
   const waited = gaps.reduce((s, x) => s + (x.wait >= 1 ? x.wait : 0), 0);
-  check(`простой ${halt?.s.toFixed(1)} с, ждали клип ${waited.toFixed(1)} с`, Math.abs(halt!.s - waited) < 2, halt);
+  check(`простой ${halt?.s.toFixed(1)} с, ждали клип ${waited.toFixed(1)} с`, Math.abs(halt!.s - waited) < 1, halt);
   check("лишнего в запас и в паузы не попало", d.gaps.lost === all.filter((x) => x.lost).length, d.gaps);
   check("ошибок на странице нет", !errors.length, errors);
-  phone.close();
+  for (const x of evenings) x.phone.close();
 } finally {
   await browser.close();
   server.kill();

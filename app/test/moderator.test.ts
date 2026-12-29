@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "bun:test";
 import { moderator, quick, tidy, verdictOf } from "../server/moderator.ts";
 
 const why = (text: string, name = "Гость") => quick(name, text);
@@ -221,7 +221,11 @@ test("«не понял» переспрашиваем один раз и вду
         return Promise.resolve(Response.json({ choices: [{ message: { content } }] }));
       });
       const judge = moderator({ LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODERATOR: "judge" });
-      expect([answers, await judge("Влад ис лав", "Всем любви!"), asked]).toEqual([answers, verdict, efforts]);
+      expect<unknown[]>([answers, await judge("Влад ис лав", "Всем любви!"), asked]).toEqual([
+        answers,
+        verdict,
+        efforts,
+      ]);
     }
   } finally {
     vi.unstubAllGlobals();

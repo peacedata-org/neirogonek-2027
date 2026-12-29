@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import artists from "../artists.json";
 import { ties } from "../server/ties.ts";
 

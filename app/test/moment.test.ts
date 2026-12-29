@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { type Air, Moment, type MomentView } from "../server/parts/moment.ts";
 import { ASK, clean, HOST, JOY, SIZE, slidesOf } from "../server/parts/moment-slides.ts";
 import { Show } from "../server/show.ts";

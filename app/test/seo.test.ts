@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { SEO } from "../server/seo.ts";
 import { COUNTER } from "../web/consent.ts";
 import { TOPICS } from "../help.ts";

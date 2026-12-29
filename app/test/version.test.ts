@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { expect, it } from "vite-plus/test";
+import { expect, it } from "bun:test";
 import { version } from "../server/files.ts";
 import { makeQuiz } from "../server/game.ts";
 import { Show } from "../server/show.ts";

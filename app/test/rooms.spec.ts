@@ -1,141 +1,20 @@
 /** Что видит каждый телефон: свои заказы, клипы по ссылке, их названия, отказы и отмена.
  *  И что бывает при плохой связи: ответы на нажатия и экраны, которые ждут клип. Запуск: bun test test/rooms.spec.ts */
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { Fail, SAY } from "../server/errors.ts";
-import { linkId, Links, type Report } from "../server/links.ts";
-import { STUDIO } from "../server/limits.ts";
 import { TILES } from "../tiles.ts";
 import { idle } from "../server/idle.ts";
-import { Midnight } from "../server/midnight.ts";
-import type { Brain } from "../server/brain.ts";
 import { ownComment } from "../server/own-comment.ts";
-import type { Voice } from "../server/voice.ts";
 import { pulse, SPAN } from "../server/pulse.ts";
-import { type Client, Rooms } from "../server/rooms.ts";
-import { Trivia } from "../server/trivia.ts";
 import { writeJson } from "../server/files.ts";
-import { SmsChat } from "../server/sms.ts";
-import {
-  gameTurn,
-  type FromServer,
-  type Progress,
-  type Report as Said,
-  SMS_PAUSE,
-  type Song,
-  type View,
-} from "../shared.ts";
+import { STUDIO } from "../server/limits.ts";
+import { gameTurn, type Progress, type Report as Said, SMS_PAUSE } from "../shared.ts";
+import { clock, studio, wait, until, LINGER, songs, ANNA, tube, idOf, pair, told, exact, time } from "./studio.ts";
 
-const songs = Array.from({ length: 60 }, (_, i) => ({
-  id: `Артист ${i} — Песня ${i}`,
-  artist: `Артист ${i}`,
-  title: `Песня ${i}`,
-  year: null,
-  group: null,
-  must: false,
-  clip: `clip${String(i).padStart(7, "0")}`,
-  tags: [],
-  gain: 0,
-  shift: 0,
-  words: false,
-})) satisfies Song[];
-const [ANNA, BORIS] = ["phone-of-anna-01", "phone-of-boris-1"];
-const tube = (id: string) => `https://www.youtube.com/watch?v=${id.repeat(11).slice(0, 11)}`;
-const idOf = (link: string) => `link:${linkId(link)}`;
+clock();
 
-/** Загрузчик, которым управляет проверка: шаги и конец говорим сами */
-class Fake {
-  runs: { link: string; signal: AbortSignal; report: Report; done: (e?: Fail) => void }[] = [];
-  readonly links: Links;
-  constructor(dir: string) {
-    const make = (link: string, folder: string, signal: AbortSignal, report: Report) =>
-      new Promise<Song>((ok, no) => {
-        const song = { ...songs[0]!, id: idOf(link), artist: "Кошка Соня", title: "Мурчание", clip: linkId(link) };
-        const done = (e?: Fail) => {
-          if (e) return no(e);
-          if (signal.aborted) return ok(song); // папку уже убрали
-          writeFileSync(`${folder}/ready.mp4`, "x");
-          writeJson(`${folder}/song.json`, song);
-          ok(song);
-        };
-        this.runs.push({ link, signal, report, done });
-      });
-    this.links = new Links(dir, () => Promise.reject(new Fail("bot")), 0, { grace: 30, robot: 0 }, make);
-  }
-}
-
-const wait = (ms = 90) => Bun.sleep(ms);
-/** Ждёт события, а не угаданное время: под нагрузкой рассылка опаздывает */
-async function until(what: () => unknown) {
-  for (const end = Date.now() + 4000; !what(); await wait(10))
-    if (Date.now() > end) throw new Error(`Нет: ${what.toString()}`);
-}
-const LINGER = 40;
-STUDIO.linger = LINGER;
-function studio(
-  dir = mkdtempSync(`${tmpdir()}/rooms-`),
-  quiz: unknown[] = [],
-  host: { write?: Brain["write"]; voice?: Pick<Voice, "ready" | "seconds" | "say"> } = {},
-) {
-  const fake = new Fake(`${dir}/links`);
-  const rooms = new Rooms(
-    songs,
-    (() => quiz) as never,
-    `${dir}/rooms`,
-    {
-      write: host.write ?? (async () => null),
-      between: async () => null,
-      answer: () => wait(LINGER * 6).then(() => ({ say: "Угу", remember: ["Кот Барсик"] })),
-    } as never,
-    (host.voice ?? { ready: () => null, seconds: () => null, say: async () => null }) as never,
-    fake.links,
-    new Trivia(`${dir}/show.db`),
-    new Midnight(dir),
-    // Модератор думает заметно дольше, чем ждёт рассылка: пауза успевает дойти до его ответа
-    new SmsChat(`${dir}/sms.json`, (_, text) => wait(300).then(() => (text.includes("молчи") ? null : "ok"))),
-  );
-  async function enter(room: string, me: string, tv = false, more: Partial<Client> = {}) {
-    const all: string[] = [];
-    let view: View | undefined;
-    const send = (x: string) => {
-      all.push(x);
-      const m = JSON.parse(x) as View;
-      if (m.type === "state") view = m;
-    };
-    const data: Partial<Client> = { room, tv, me, ip: room, kind: "phone", ...more };
-    const ws = { data, send, close() {}, readyState: 1 } as never;
-    await rooms.open(ws);
-    return {
-      all,
-      /** Экран молчит уже столько миллисекунд */
-      silent: (ms: number) => {
-        const last = data.last! as Record<"at" | "moved", number>;
-        last.at -= ms;
-        last.moved -= ms;
-      },
-      news: () => all.map((x) => JSON.parse(x) as FromServer),
-      /** Только отправить: ответа не ждём */
-      post: (m: unknown) => rooms.message(ws, JSON.stringify(m)),
-      view: () => view!,
-      asked: () => view!.asked!,
-      send: async (m: unknown) => {
-        await rooms.message(ws, JSON.stringify(m));
-        await wait();
-      },
-      leave: () => rooms.close(ws),
-    };
-  }
-  async function evening(room: string = crypto.randomUUID()) {
-    const tv = await enter(room, "tv", true);
-    const [anna, boris] = [await enter(room, ANNA), await enter(room, BORIS)];
-    await wait();
-    return { room, tv, anna, boris };
-  }
-  return { dir, rooms, fake, enter, evening };
-}
-
-test.concurrent("сбор вопросов: экран считает, удаление и перезапуск не обходят порог старта", async () => {
+test("сбор вопросов: экран считает, удаление и перезапуск не обходят порог старта", async () => {
   const first = studio();
   const { room, tv, anna, boris } = await first.evening();
   await anna.send({ do: { a: "collect" } });
@@ -151,7 +30,7 @@ test.concurrent("сбор вопросов: экран считает, удал�
   await anna.send({ drop: anna.view().own![0]!.id });
   expect(tv.view().ownCount).toBe(2);
   first.rooms.finish();
-  const later = studio(first.dir);
+  const later = studio({ dir: first.dir });
   const again = await later.evening(room);
   await again.tv.send({ do: { a: "ok" } });
   expect(again.tv.view()).toMatchObject({ ownCount: 2, mode: "studio", game: null });
@@ -161,12 +40,12 @@ test.concurrent("сбор вопросов: экран считает, удал�
   later.rooms.finish();
 });
 
-test.concurrent("сбор с двух пультов: счёт сразу, реплики по очереди, даже после третьего вопроса", async () => {
+test("сбор с двух пультов: счёт сразу, реплики по очереди, даже после третьего вопроса", async () => {
   const ready = new Set<string>();
   const tasks: string[] = [];
   let release!: () => void;
   const held = new Promise<void>((ok) => (release = ok));
-  const { evening, rooms } = studio(undefined, [], {
+  const { evening, rooms } = studio({
     write: async (task, facts) => {
       tasks.push(JSON.stringify({ task, facts }));
       await held;
@@ -204,11 +83,11 @@ test.concurrent("сбор с двух пультов: счёт сразу, ре�
   rooms.finish();
 });
 
-test.concurrent("голос недоступен: готовая запись или субтитры, без повторных вызовов", async () => {
+test("голос недоступен: готовая запись или субтитры, без повторных вызовов", async () => {
   const text = "Кто пёк пирог?";
   const { fallback } = await ownComment(text, 1, () => null);
   let calls = 0;
-  const { evening, rooms } = studio(undefined, [], {
+  const { evening, rooms } = studio({
     write: async () => "Я уже под столом!",
     voice: {
       ready: (line) => (line === fallback ? "saved" : null),
@@ -232,8 +111,8 @@ test.concurrent("голос недоступен: готовая запись и
   rooms.finish();
 });
 
-test.concurrent("модель не отвечает: гость не ждёт, а Аркадий успевает сказать заготовку", async () => {
-  const { evening, rooms } = studio(undefined, [], { write: () => new Promise(() => {}) });
+test("модель не отвечает: гость не ждёт, а Аркадий успевает сказать заготовку", async () => {
+  const { evening, rooms } = studio({ write: () => new Promise(() => {}) });
   const { tv, anna } = await evening();
   const text = "Зачем коту коробка?";
   const { fallback } = await ownComment(text, 1, () => null);
@@ -245,9 +124,9 @@ test.concurrent("модель не отвечает: гость не ждёт, �
   rooms.finish();
 });
 
-test.concurrent("задержанный голос не оживает после удаления, смены сбора или начала правил", async () => {
+test("задержанный голос не оживает после удаления, смены сбора или начала правил", async () => {
   const release: (() => void)[] = [];
-  const { evening, rooms } = studio(undefined, [], {
+  const { evening, rooms } = studio({
     voice: {
       ready: () => null,
       seconds: () => null,
@@ -284,8 +163,8 @@ test.concurrent("задержанный голос не оживает посл�
   rooms.finish();
 });
 
-test.concurrent("старое меню: цифры пульта, стрелки и ОК открывают ту плитку, которую видно", async () => {
-  const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
+test("старое меню: цифры пульта, стрелки и ОК открывают ту плитку, которую видно", async () => {
+  const { enter, rooms } = studio({ quiz: [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }] });
   const old = await enter("same", "before", true, { legacyMenu: true, noPotter: true });
   const tv = await enter("same", "now", true);
   const remote = await enter("same", ANNA);
@@ -306,7 +185,7 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   rooms.finish();
 });
 
-test.concurrent("страница до Гарри Поттера сохраняет номера кнопок, ОК и сбор вопросов", async () => {
+test("страница до Гарри Поттера сохраняет номера кнопок, ОК и сбор вопросов", async () => {
   const { enter, rooms } = studio();
   const old = await enter("same", "before", true, { noPotter: true });
   const tv = await enter("same", "now", true);
@@ -329,8 +208,8 @@ test.concurrent("страница до Гарри Поттера сохраня�
   rooms.finish();
 });
 
-test.concurrent("страница, где Гарри Поттер ещё последний, открывает ту плитку, которую видно", async () => {
-  const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
+test("страница, где Гарри Поттер ещё последний, открывает ту плитку, которую видно", async () => {
+  const { enter, rooms } = studio({ quiz: [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }] });
   const old = await enter("same", "before", true, { potterLast: true });
   const tv = await enter("same", "now", true);
   await old.send({ do: { a: "ok" } });
@@ -346,7 +225,7 @@ test.concurrent("страница, где Гарри Поттер ещё пос�
   rooms.finish();
 });
 
-test.concurrent("в файле вечера со старым порядком плиток выбранная остаётся той же", async () => {
+test("в файле вечера со старым порядком плиток выбранная остаётся той же", async () => {
   const { dir, rooms, evening } = studio();
   const { room } = await evening();
   rooms.finish();
@@ -355,14 +234,14 @@ test.concurrent("в файле вечера со старым порядком �
   delete old.menu;
   writeJson(file, { ...old, on: true, mode: "menu", card: null, sel: 1 });
   for (let i = 0; i < 2; i++) {
-    const next = studio(dir);
+    const next = studio({ dir });
     const tv = await next.enter(room, "tv", true);
     expect(TILES[tv.view().sel]?.game).toBe("battle");
     next.rooms.finish();
   }
 });
 
-test.concurrent("в старом файле вечера сбор вопросов не превращается в стол заказов", async () => {
+test("в старом файле вечера сбор вопросов не превращается в стол заказов", async () => {
   const { dir, rooms, evening } = studio();
   const { room } = await evening();
   rooms.finish();
@@ -372,17 +251,17 @@ test.concurrent("в старом файле вечера сбор вопросо
   delete old.menu;
   writeJson(file, { ...old, on: true, mode: "studio", card: 10, sel: 14 });
   for (let i = 0; i < 2; i++) {
-    const next = studio(dir);
+    const next = studio({ dir });
     const tv = await next.enter(room, "tv", true);
     expect(tv.view()).toMatchObject({ card: TILES.length, sel: TILES.length + 4 });
     next.rooms.finish();
   }
 });
 
-test.concurrent("ролик рекламы получает только страница, которая умеет поставить его на место кадра", async () => {
+test("ролик рекламы получает только страница, которая умеет поставить его на место кадра", async () => {
   const open = { clip: "ad", at: 0, gain: 1, mute: false, v: "1" };
   const card = { id: "frame:1", kind: "Что за кадром?", source: "Реклама", text: "Что?", answer: "1. Да", note: "Ха!" };
-  const { enter, rooms } = studio(undefined, [{ ...card, picture: "frame1.webp", reveal: "scene1.webp", open }]);
+  const { enter, rooms } = studio({ quiz: [{ ...card, picture: "frame1.webp", reveal: "scene1.webp", open }] });
   const old = await enter("same", "before", true, { noAds: true });
   const tv = await enter("same", "now", true);
   const remote = await enter("same", ANNA);
@@ -397,9 +276,10 @@ test.concurrent("ролик рекламы получает только стр�
   rooms.finish();
 });
 
-test.concurrent("после очка ждём, пока Аркадий договорит на всех оставшихся экранах", async () => {
+test("после очка ждём, пока Аркадий договорит на всех оставшихся экранах", async () => {
   const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
-  const { enter, rooms, evening } = studio(undefined, quiz, {
+  const { enter, rooms, evening } = studio({
+    quiz,
     voice: { ready: () => "voice", seconds: () => 0.1, say: async () => null },
   });
   const { room, tv, anna } = await evening();
@@ -428,9 +308,9 @@ test.concurrent("после очка ждём, пока Аркадий дого�
   rooms.finish();
 });
 
-test.concurrent("два пульта и телевизор: одно очко и один переход, даже если нажатия пришли вразнобой", async () => {
+test("два пульта и телевизор: одно очко и один переход, даже если нажатия пришли вразнобой", async () => {
   const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
-  const { rooms, evening } = studio(undefined, quiz);
+  const { rooms, evening } = studio({ quiz });
   const { tv, anna, boris } = await evening();
   await tv.send({ do: { a: "ok" } });
   await anna.send({ do: { a: "tile", x: "battle" } });
@@ -451,7 +331,7 @@ test.concurrent("два пульта и телевизор: одно очко и
   rooms.finish();
 });
 
-test.concurrent("СМС-чат: паузу видят все пульты вечера, телевизор и соседи о ней не знают", async () => {
+test("СМС-чат: паузу видят все пульты вечера, телевизор и соседи о ней не знают", async () => {
   const { rooms, enter, evening } = studio();
   const { room, tv, anna, boris } = await evening();
   const far = await enter("другой вечер", "tv", true);
@@ -483,7 +363,7 @@ test.concurrent("СМС-чат: паузу видят все пульты веч
   rooms.finish();
 });
 
-test.concurrent("СМС-чат: ответ приходит вслед за паузой, модератор промолчал: паузу сняли", async () => {
+test("СМС-чат: ответ приходит вслед за паузой, модератор промолчал: паузу сняли", async () => {
   const { rooms, evening } = studio();
   const { anna, boris } = await evening();
   await anna.post({ do: { a: "vp" } }); // рассылка только что была, следующая чуть подождёт
@@ -504,7 +384,7 @@ test.concurrent("СМС-чат: ответ приходит вслед за па
   rooms.finish();
 });
 
-test.concurrent("новый вечер наследует только номера активных кадров и вопросов про Гарри Поттера", async () => {
+test("новый вечер наследует только номера активных кадров и вопросов про Гарри Поттера", async () => {
   const { dir, rooms, evening } = studio();
   const { room } = await evening();
   rooms.finish();
@@ -516,7 +396,7 @@ test.concurrent("новый вечер наследует только номе�
     facts: [{ text: "Барсик" }],
   });
 
-  const next = studio(dir);
+  const next = studio({ dir });
   const tv = await next.enter("fresh", "tv", true, { previous: room });
   next.rooms.finish();
   const state = read("fresh");
@@ -526,7 +406,7 @@ test.concurrent("новый вечер наследует только номе�
   expect(tv.view()).not.toHaveProperty("used");
 });
 
-test.concurrent("заказы видит только тот телефон, что заказал, коды телефонов не видит никто", async () => {
+test("заказы видит только тот телефон, что заказал, коды телефонов не видит никто", async () => {
   const { dir, rooms, evening } = studio();
   const { room, tv, anna, boris } = await evening();
   const [a, b, c] = anna.view().up.slice(20) as [string, string, string];
@@ -548,12 +428,12 @@ test.concurrent("заказы видит только тот телефон, ч�
   expect(JSON.stringify(parts)).toContain(ANNA);
   // Всё, кроме parts, прежняя версия сервера разослала бы всем: откатимся, и коды увидят гости
   expect(JSON.stringify(rest)).not.toContain("phone-of");
-  const again = await studio(dir).evening(room);
+  const again = await studio({ dir }).evening(room);
   expect([again.anna.view().orders, again.boris.view().orders]).toEqual([[a, c], [b]]);
   expect(Object.keys(again.boris.view())).not.toContain("who"); // отпечаток адреса тоже не для гостей
 });
 
-test.concurrent("постороннее поле в файле вечера: не видит ни телевизор, ни телефон, и в файле оно не остаётся", async () => {
+test("постороннее поле в файле вечера: не видит ни телевизор, ни телефон, и в файле оно не остаётся", async () => {
   const { dir, rooms, evening } = studio();
   const { room, anna } = await evening();
   const x = anna.view().up[20]!;
@@ -564,7 +444,7 @@ test.concurrent("постороннее поле в файле вечера: н�
   const file = `${dir}/rooms/${room}.json`;
   const saved = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
   writeJson(file, { ...saved, owners: { [x]: ANNA }, secret: { of: ANNA } });
-  const later = studio(dir);
+  const later = studio({ dir });
   const again = await later.evening(room);
   await again.anna.send({ do: { a: "vp" } });
   const heard = [again.tv, again.anna, again.boris].flatMap((one) => one.all).join();
@@ -574,15 +454,16 @@ test.concurrent("постороннее поле в файле вечера: н�
   expect(readFileSync(file, "utf8")).not.toContain("secret");
 });
 
-test.concurrent("заказов больше сорока: телефону вся очередь, телевизору столько же, сколько раньше", async () => {
+test("заказов больше сорока: телефону вся очередь, телевизору столько же, сколько раньше", async () => {
   const { evening } = studio();
   const { tv, anna } = await evening();
   const ids = songs.map((s) => s.id).filter((x) => x !== anna.view().song.id);
-  await Promise.all(ids.slice(0, 50).map((x) => anna.send({ do: { a: "add", x } })));
+  await Promise.all(ids.slice(0, 50).map((x) => anna.post({ do: { a: "add", x } })));
+  await wait();
   expect([anna.view().q, anna.view().up.slice(0, 50), tv.view().up.length]).toEqual([50, ids.slice(0, 50), 40]);
 });
 
-test.concurrent("все ушли, пока клип качался: вечер жив, новые заказы целы, клип на месте", async () => {
+test("все ушли, пока клип качался: вечер жив, новые заказы целы, клип на месте", async () => {
   const { dir, fake, evening } = studio();
   const { room, tv, anna, boris } = await evening();
   await anna.send({ link: tube("e") });
@@ -607,7 +488,7 @@ test.concurrent("все ушли, пока клип качался: вечер �
   expect(readFileSync(`${dir}/rooms/${room}.json`, "utf8").match(/"q": \d+/)![0]).toBe('"q": 2');
 });
 
-test.concurrent("вечер ушёл из памяти: старый поверх нового ничего не пишет", async () => {
+test("вечер ушёл из памяти: старый поверх нового ничего не пишет", async () => {
   const { dir, evening } = studio();
   const { room, tv, anna, boris } = await evening();
   await anna.send({ ask: "Как дела?" }); // ответ придёт, когда никого уже нет
@@ -620,7 +501,7 @@ test.concurrent("вечер ушёл из памяти: старый повер�
   expect([saved.q, saved.facts]).toEqual([1, []]);
 });
 
-test.concurrent("порядок меняет любой телефон: заказ остаётся за хозяином, своя песня встаёт в заказы", async () => {
+test("порядок меняет любой телефон: заказ остаётся за хозяином, своя песня встаёт в заказы", async () => {
   const { anna, boris } = await studio().evening();
   const [a, b, c] = anna.view().up.slice(20) as [string, string, string];
   await anna.send({ do: { a: "add", x: a } });
@@ -634,7 +515,7 @@ test.concurrent("порядок меняет любой телефон: зака
   ]);
 });
 
-test.concurrent("шаги загрузки телевизору не шлём", async () => {
+test("шаги загрузки телевизору не шлём", async () => {
   const { fake, evening } = studio();
   const { tv, anna, boris } = await evening();
   const before = tv.all.length;
@@ -650,7 +531,7 @@ test.concurrent("шаги загрузки телевизору не шлём", 
   expect([anna.asked()[0]!.state, boris.asked(), tv.all.length]).toEqual(["fail", [], before]);
 });
 
-test.concurrent("клип по ссылке: сначала площадка, потом название, хозяин только у автора", async () => {
+test("клип по ссылке: сначала площадка, потом название, хозяин только у автора", async () => {
   const { fake, evening } = studio();
   const { tv, anna, boris } = await evening();
   const link = tube("a");
@@ -674,7 +555,7 @@ test.concurrent("клип по ссылке: сначала площадка, п
   expect([anna.view().orders, boris.view().orders, tv.view().up[0]]).toEqual([[row.id], [], row.id]);
 });
 
-test.concurrent("подпись до названия у каждой площадки своя, голого адреса нет", async () => {
+test("подпись до названия у каждой площадки своя, голого адреса нет", async () => {
   const { evening } = studio();
   const { anna } = await evening();
   for (const link of [
@@ -686,7 +567,7 @@ test.concurrent("подпись до названия у каждой площа
   expect(anna.asked().map((x) => x.title)).toEqual(["Клип с Rutube", "Клип из VK Видео", "Клип из OK"]);
 });
 
-test.concurrent("отказ получает только автор, и убрать его может он же", async () => {
+test("отказ получает только автор, и убрать его может он же", async () => {
   const { fake, evening } = studio();
   const { tv, anna, boris } = await evening();
   const before = [tv.all.length, boris.all.length];
@@ -707,7 +588,7 @@ test.concurrent("отказ получает только автор, и убр�
   expect(anna.asked()).toEqual([]);
 });
 
-test.concurrent("автор передумал: строка пропала у всех, загрузка остановлена, в очередь ничего не встало", async () => {
+test("автор передумал: строка пропала у всех, загрузка остановлена, в очередь ничего не встало", async () => {
   const { fake, evening } = studio();
   const { anna, boris } = await evening();
   await anna.send({ link: tube("c") });
@@ -725,7 +606,7 @@ test.concurrent("автор передумал: строка пропала у �
   expect(anna.view().orders).toEqual([idOf(tube("c"))]);
 });
 
-test.concurrent("ролик ждут двое: один передумал, второй своё получит", async () => {
+test("ролик ждут двое: один передумал, второй своё получит", async () => {
   const { fake, evening } = studio();
   const [one, two] = [await evening(), await evening()];
   const link = tube("d");
@@ -744,7 +625,7 @@ test.concurrent("ролик ждут двое: один передумал, вт
   expect([one.anna.view().q, two.anna.view().orders]).toEqual([0, [idOf(link)]]);
 });
 
-test.concurrent("ролик уже есть в эфире: сразу в очереди и чей-то", async () => {
+test("ролик уже есть в эфире: сразу в очереди и чей-то", async () => {
   const { fake, evening } = studio();
   const { anna, boris } = await evening();
   const song = songs.find((s) => s.id === anna.view().up[30])!;
@@ -753,32 +634,9 @@ test.concurrent("ролик уже есть в эфире: сразу в оче�
   expect([boris.view().orders, anna.view().orders, fake.runs.length]).toEqual([[song.id], [], 0]);
 });
 
-/** Вечер идёт, экранов два. say: экран рассказывает о песне, lag: что о зависании знают пульты и телевизоры */
-async function pair(quiz?: unknown[]) {
-  const all = studio(undefined, quiz);
-  const { room, tv: first, anna, boris } = await all.evening();
-  const second = await all.enter(room, "tv-2", true);
-  await anna.send({ do: { a: "ok" } });
-  const say = (tv: typeof first, pos: number, more: Partial<Said> = {}) =>
-    tv.send({ tv: { n: anna.view().n, pos, dur: 200, ...more } });
-  const lag = () => {
-    const seen = [first, second, anna, boris].map((x) => [x.view().still, x.view().late]);
-    for (const x of seen) expect(x).toEqual(seen[0]!);
-    return seen[0]![0] ? "стоит" : (seen[0]![1] ?? "идёт");
-  };
-  const next = () => anna.send({ do: { a: "next" } });
-  await wait(); // чтобы начало вечера не ждало рассылки
-  return { ...all, room, first, second, anna, boris, say, lag, next };
-}
 const stuck = { stuck: true };
-/** Куда экран просили перейти: по этим сообщениям он догоняет и отматывает. Песня идёт, поэтому сравниваем целые секунды */
-const told = (tv: { news: () => FromServer[] }) =>
-  tv.news().flatMap((m) => (m.type === "progress" ? [Math.floor(m.pos)] : []));
-const exact = (phone: { news: () => FromServer[] }) =>
-  phone.news().findLast((m): m is Progress | View => m.type === "progress" || m.type === "state")!.pos;
-const time = (phone: { news: () => FromServer[] }) => Math.floor(exact(phone));
 
-test.concurrent("ответ на нажатие приходит только нажавшему и после нового состояния", async () => {
+test("ответ на нажатие приходит только нажавшему и после нового состояния", async () => {
   const { anna, boris, first } = await pair();
   const dids = (x: typeof anna) => x.news().flatMap((m) => (m.type === "did" ? [m.id] : []));
   // Три нажатия подряд, рассылка отложена. К каждому ответу громкость на пульте уже новая
@@ -802,7 +660,7 @@ test.concurrent("ответ на нажатие приходит только н
   expect([anna.view().vol, dids(anna).length, dids(boris), dids(first)]).toEqual([30, 6, [], []]);
 });
 
-test.concurrent("двое нажали «Дальше»: опоздавший получает ответ, когда уже видит новую песню", async () => {
+test("двое нажали «Дальше»: опоздавший получает ответ, когда уже видит новую песню", async () => {
   const { anna, boris } = await pair();
   const { n } = anna.view();
   await anna.post({ do: { a: "vp" } });
@@ -818,7 +676,7 @@ test.concurrent("двое нажали «Дальше»: опоздавший п
   ).toEqual(["state", "did"]);
 });
 
-test.concurrent("рассылка ждёт, но не для него: телевизору отвечаем сразу", async () => {
+test("рассылка ждёт, но не для него: телевизору отвечаем сразу", async () => {
   const { anna, first } = await pair();
   // Отказ видит только автор ссылки
   for (const link of ["https://evil.com/1", "https://evil.com/2"]) await anna.post({ link });
@@ -830,7 +688,7 @@ test.concurrent("рассылка ждёт, но не для него: теле�
   expect(anna.news().at(-1)).toEqual({ type: "did", id: 6 });
 });
 
-test.concurrent("полночь забрала команду: ответ сразу, а «Без звука» делает, что просили", async () => {
+test("полночь забрала команду: ответ сразу, а «Без звука» делает, что просили", async () => {
   const { anna, first, say } = await pair();
   await anna.send({ do: { a: "drill", x: "short" }, id: 1 });
   await wait(1100);
@@ -855,7 +713,7 @@ test.concurrent("полночь забрала команду: ответ сра
   expect(anna.view().pos).toBe(50);
 });
 
-test.concurrent("первый завис и очнулся, второй в это время вёл: назад не отматываем", async () => {
+test("первый завис и очнулся, второй в это время вёл: назад не отматываем", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -874,7 +732,7 @@ test.concurrent("первый завис и очнулся, второй в эт
   expect([time(anna), told(first), told(second)]).toEqual([60, [55, 60], [50]]);
 });
 
-test.concurrent("оба зависли и очнулись по очереди: время стоит, потом идёт с того же места", async () => {
+test("оба зависли и очнулись по очереди: время стоит, потом идёт с того же места", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -903,7 +761,7 @@ test.concurrent("оба зависли и очнулись по очереди: 
   expect([lag(), time(anna)]).toEqual(["идёт", 84]);
 });
 
-test.concurrent("завис ведущий, а второй экран открыт до обновления и о зависании не говорит", async () => {
+test("завис ведущий, а второй экран открыт до обновления и о зависании не говорит", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -928,7 +786,7 @@ test.concurrent("завис ведущий, а второй экран откр�
   expect([lag(), time(anna)]).toEqual(["идёт", 57]);
 });
 
-test.concurrent("новость о зависании приходит всем один раз, один экран это «стоит»", async () => {
+test("новость о зависании приходит всем один раз, один экран это «стоит»", async () => {
   const { evening } = studio();
   const { tv, anna } = await evening();
   await anna.send({ do: { a: "ok" } });
@@ -955,7 +813,7 @@ test.concurrent("новость о зависании приходит всем 
   expect(anna.view().still).toBe(true);
 });
 
-test.concurrent("ведущий закрылся: часы достаются играющему, а не тому, кто только очнулся", async () => {
+test("ведущий закрылся: часы достаются играющему, а не тому, кто только очнулся", async () => {
   const { room, enter, first, second, anna, say } = await pair();
   const third = await enter(room, "tv-3", true);
   for (const x of [first, second, third]) await say(x, 80);
@@ -984,7 +842,7 @@ const about = (x: number, want: number) => {
   expect(x).toBeGreaterThanOrEqual(want - 0.15);
   expect(x).toBeLessThan(want + 1);
 };
-test.concurrent("нажал любой гость: время у всех настоящее, а не с последнего отчёта экрана", async () => {
+test("нажал любой гость: время у всех настоящее, а не с последнего отчёта экрана", async () => {
   const { room, enter, first, anna, boris, say } = await pair();
   await say(first, 50);
   await wait(900);
@@ -1010,7 +868,7 @@ test.concurrent("нажал любой гость: время у всех нас
   about(anna.view().pos, pos + 0.7);
 });
 
-test.concurrent("клип ждут все или экран закрыли: время в сообщениях стоит", async () => {
+test("клип ждут все или экран закрыли: время в сообщениях стоит", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -1032,7 +890,7 @@ test.concurrent("клип ждут все или экран закрыли: вр
   expect(anna.view().pos).toBe(pos);
 });
 
-test.concurrent("ведущий споткнулся и о зависании сказать не успел: второго назад не тянет", async () => {
+test("ведущий споткнулся и о зависании сказать не успел: второго назад не тянет", async () => {
   const { first, second, anna, say } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -1044,7 +902,7 @@ test.concurrent("ведущий споткнулся и о зависании с
   expect([time(anna), told(first).at(-1)]).toEqual([60, 60]);
 });
 
-test.concurrent("песня сменилась, пока экран стоял: считаем заново", async () => {
+test("песня сменилась, пока экран стоял: считаем заново", async () => {
   const { first, second, anna, say, lag, next } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -1064,7 +922,7 @@ test.concurrent("песня сменилась, пока экран стоял: 
   expect([lag(), time(anna)]).toEqual([1, 1]);
 });
 
-test.concurrent("зависший экран закрыли или он пропал молча: его больше не ждём", async () => {
+test("зависший экран закрыли или он пропал молча: его больше не ждём", async () => {
   const { room, enter, first, second, anna, boris, say } = await pair();
   const lag = () => [anna, boris].map((x) => [x.view().still, x.view().late, x.view().tvs]);
   await say(second, 50);
@@ -1093,7 +951,7 @@ test.concurrent("зависший экран закрыли или он проп
   expect(lag()[0]).toEqual([undefined, undefined, 1]);
 });
 
-test.concurrent("клип не открылся у одного: у второго песня не прерывается", async () => {
+test("клип не открылся у одного: у второго песня не прерывается", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -1105,7 +963,7 @@ test.concurrent("клип не открылся у одного: у второг
   expect(anna.view().n).toBe(n + 1);
 });
 
-test.concurrent("старая страница ведёт и зависла у конца песни: последние секунды второй не повторяет", async () => {
+test("старая страница ведёт и зависла у конца песни: последние секунды второй не повторяет", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 193);
   await say(second, 193);
@@ -1123,7 +981,7 @@ test.concurrent("старая страница ведёт и зависла у �
   expect(told(first).at(-1)).toBe(199);
 });
 
-test.concurrent("ошибка одного экрана песню не меняет, даже если другой немного отстал", async () => {
+test("ошибка одного экрана песню не меняет, даже если другой немного отстал", async () => {
   const { first, second, anna, say, lag } = await pair();
   await say(first, 85);
   await say(second, 82);
@@ -1141,7 +999,7 @@ test.concurrent("ошибка одного экрана песню не меня
   expect(anna.view().n).toBe(n + 1);
 });
 
-test.concurrent("экран ушёл вперёд один: пока другой играет ту же песню, она не меняется", async () => {
+test("экран ушёл вперёд один: пока другой играет ту же песню, она не меняется", async () => {
   const { first, second, anna, say } = await pair();
   await say(first, 85);
   await say(second, 85);
@@ -1159,7 +1017,7 @@ test.concurrent("экран ушёл вперёд один: пока друго�
   expect(anna.view().n).toBe(n + 2);
 });
 
-test.concurrent("новый клип у одного сломан, а второй ещё молчит: ждём второго", async () => {
+test("новый клип у одного сломан, а второй ещё молчит: ждём второго", async () => {
   const { first, second, anna, say, next } = await pair();
   await say(first, 50);
   await next();
@@ -1181,7 +1039,7 @@ test.concurrent("новый клип у одного сломан, а второ
   expect(anna.view().n).toBe(n + 2);
 });
 
-test.concurrent("клип сломан на всех экранах: песня меняется сразу и один раз, а играет хоть один, не меняется", async () => {
+test("клип сломан на всех экранах: песня меняется сразу и один раз, а играет хоть один, не меняется", async () => {
   const { room, enter, first, second, anna, say, next } = await pair();
   const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
   await say(first, 50);
@@ -1219,7 +1077,7 @@ test.concurrent("клип сломан на всех экранах: песня 
   expect(now()).toBe(3);
 }, 15_000);
 
-test.concurrent("битые клипы подряд: после третьей песни стоим, пока кто-то не заиграет или гость не нажмёт", async () => {
+test("битые клипы подряд: после третьей песни стоим, пока кто-то не заиграет или гость не нажмёт", async () => {
   const { first, second, anna, say, next } = await pair();
   const lost = { pos: undefined, dur: undefined, broken: true };
   await say(first, 50);
@@ -1251,7 +1109,7 @@ test.concurrent("битые клипы подряд: после третьей �
   expect(now()).toBe(7);
 });
 
-test.concurrent("два «ОК» телевизора подряд это одна пауза", async () => {
+test("два «ОК» телевизора подряд это одна пауза", async () => {
   const { first, anna, say } = await pair();
   await say(first, 50);
   for (let i = 0; i < 2; i++) await first.post({ do: { a: "ok", x: 0 } });
@@ -1262,7 +1120,7 @@ test.concurrent("два «ОК» телевизора подряд это одн
   expect(anna.view().paused).toBe(false);
 });
 
-test.concurrent("у одного клип сломан, у второго ждёт сеть: немного подождём и сменим", async () => {
+test("у одного клип сломан, у второго ждёт сеть: немного подождём и сменим", async () => {
   const { first, second, anna, say } = await pair();
   const broken = { pos: undefined, dur: undefined, broken: true, ended: true };
   const { n } = anna.view();
@@ -1278,7 +1136,7 @@ test.concurrent("у одного клип сломан, у второго ждё
   expect(anna.view().n).toBe(n + 1);
 }, 15_000);
 
-test.concurrent("короткая перемотка: запоздалый отчёт её не отменяет, экраны получают новое место", async () => {
+test("короткая перемотка: запоздалый отчёт её не отменяет, экраны получают новое место", async () => {
   for (const [from, to] of [
     [50, 46],
     [50, 53],
@@ -1306,7 +1164,7 @@ test.concurrent("короткая перемотка: запоздалый от�
   }
 });
 
-test.concurrent("зависли оба, второй раньше: время комнаты назад не идёт", async () => {
+test("зависли оба, второй раньше: время комнаты назад не идёт", async () => {
   const { first, second, anna, say, lag } = await pair();
   for (const x of [first, second]) await say(x, 80);
   for (const x of [first, second]) x.silent(4900);
@@ -1325,7 +1183,7 @@ test.concurrent("зависли оба, второй раньше: время к
   expect([lag(), time(anna)]).toEqual([1, 20]);
 });
 
-test.concurrent("после перемотки экран говорит ровно с нового места: это не зависание, и время идёт", async () => {
+test("после перемотки экран говорит ровно с нового места: это не зависание, и время идёт", async () => {
   const { first, second, anna, say, lag } = await pair();
   for (const x of [first, second]) await say(x, 50);
   await anna.send({ do: { a: "seek", x: 150 } });
@@ -1356,7 +1214,7 @@ test.concurrent("после перемотки экран говорит ров�
   expect(lag()).toBe(1);
 });
 
-test.concurrent("новая песня: часы ведёт тот, кто сказал о ней первым, а не ведущий прошлой", async () => {
+test("новая песня: часы ведёт тот, кто сказал о ней первым, а не ведущий прошлой", async () => {
   const { first, second, anna, say, next } = await pair();
   await say(first, 50);
   await say(second, 50);
@@ -1369,7 +1227,7 @@ test.concurrent("новая песня: часы ведёт тот, кто ск�
   expect([time(anna), told(first).at(-1)]).toEqual([1, 1]);
 });
 
-test.concurrent("в загадке с отрывком и в уроке песня и не должна идти: это не зависание", async () => {
+test("в загадке с отрывком и в уроке песня и не должна идти: это не зависание", async () => {
   const media = { clip: "c", at: 5, gain: 1, mute: false };
   const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
   const { first, second, anna, say, lag } = await pair(quiz);
@@ -1402,7 +1260,7 @@ function halts(mark: string) {
 }
 const LIE = { all: 600, wait: 600, kept: false };
 
-test.concurrent("простой: экран не насчитает больше, чем его смотрели, и о чужой песне не расскажет", async () => {
+test("простой: экран не насчитает больше, чем его смотрели, и о чужой песне не расскажет", async () => {
   const { rooms, enter } = studio();
   const mark = "0a0a0a0a0a0a";
   const { stood, watched } = halts(mark);
@@ -1433,7 +1291,7 @@ test.concurrent("простой: экран не насчитает больше
   expect(watched() * 60).toBeLessThan(real());
 });
 
-test.concurrent("простой: песня с чужим номером не в счёт", async () => {
+test("простой: песня с чужим номером не в счёт", async () => {
   const { enter } = studio();
   const mark = "0b0b0b0b0b0b";
   const { stood } = halts(mark);
@@ -1445,7 +1303,7 @@ test.concurrent("простой: песня с чужим номером не в
   expect(stood()).toBe(0);
 });
 
-test.concurrent("простой: сервер перезапустили, пока ждали клип, и дважды это время не сложено", async () => {
+test("простой: сервер перезапустили, пока ждали клип, и дважды это время не сложено", async () => {
   const first = studio();
   const mark = "0c0c0c0c0c0c";
   const { stood } = halts(mark);
@@ -1456,7 +1314,7 @@ test.concurrent("простой: сервер перезапустили, пок
   await wait(200);
   const born = Date.now();
   // Та же страница вернулась к новому серверу и рассказывает обо всём ожидании, а прежний его уже сложил
-  const back = await studio(first.dir).enter(room, "", true, { mark });
+  const back = await studio({ dir: first.dir }).enter(room, "", true, { mark });
   await wait();
   expect(back.view()).toMatchObject({ on: true, mode: "clip" });
   const was = stood();
@@ -1464,7 +1322,7 @@ test.concurrent("простой: сервер перезапустили, пок
   expect(stood() - was).toBeLessThan((Date.now() - born) / 1000);
 });
 
-test.concurrent("простой: страницу сменили посреди минуты, и у каждой версии свои секунды и свои минуты", async () => {
+test("простой: страницу сменили посреди минуты, и у каждой версии свои секунды и свои минуты", async () => {
   const { rooms, enter } = studio();
   const [old, fresh] = ["0e0e0e0e0e0e", "0f0f0f0f0f0f"];
   const [was, now] = [halts(old), halts(fresh)];
@@ -1491,10 +1349,10 @@ test.concurrent("простой: страницу сменили посреди 
   expect(now.stood()).toBe(0);
 });
 
-test.concurrent("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {
+test("простой: в меню и игре песня только фон, ни остановок, ни минут просмотра", async () => {
   const media = { clip: "c", at: 5, gain: 1, mute: false };
   const quiz = [{ id: "q", kind: "Вопрос от своих", text: "Что это?", answer: "Песня", ask: media, open: media }];
-  const { rooms, enter } = studio(undefined, quiz);
+  const { rooms, enter } = studio({ quiz });
   const mark = "0d0d0d0d0d0d";
   const { stood, watched, stops } = halts(mark);
   const tv = await enter(crypto.randomUUID(), "", true, { mark });
@@ -1527,7 +1385,7 @@ test.concurrent("простой: в меню и игре песня только
   }
 });
 
-test.concurrent("откуда смотрят: зритель и минуты на ведущий экран, остановка на свой, проба и робот никуда", async () => {
+test("откуда смотрят: зритель и минуты на ведущий экран, остановка на свой, проба и робот никуда", async () => {
   const { rooms, enter } = studio();
   const room = crypto.randomUUID();
   const at = (area: string) => ({ place: { area, net: "Сеть", host: false } });
@@ -1567,7 +1425,7 @@ test.concurrent("откуда смотрят: зритель и минуты н�
 });
 
 /** Страница на экране меняется на новую: пока прежняя не ушла, связей с ним две, а экран один (web/swap.ts) */
-test.concurrent("новая страница на том же экране: для всех он один, и песня идёт дальше", async () => {
+test("новая страница на том же экране: для всех он один, и песня идёт дальше", async () => {
   const { enter, rooms } = studio();
   const screen = "abcdefghabcdefgh";
   const old = await enter("swap", "tv-old", true, { screen });
@@ -1615,7 +1473,7 @@ async function party() {
 const anew = { evening: "new" };
 const back = { evening: "back" };
 
-test.concurrent("новый вечер: сброс на месте, никого никуда не переносит и лишнего не рассылает", async () => {
+test("новый вечер: сброс на месте, никого никуда не переносит и лишнего не рассылает", async () => {
   const { rooms, tv, anna, boris } = await party();
   await anna.send({ do: { a: "vol", x: 35 } });
   await anna.send({ whisper: "Кот Барсик" });
@@ -1631,7 +1489,7 @@ test.concurrent("новый вечер: сброс на месте, никого
   rooms.finish();
 });
 
-test.concurrent("новый вечер нажали вдвоём: сброс один, и прошлый возвращается целым", async () => {
+test("новый вечер нажали вдвоём: сброс один, и прошлый возвращается целым", async () => {
   const { rooms, tv, anna, boris, orders } = await party();
   const { n, song } = anna.view();
   await tv.send({ tv: { n, pos: 50, dur: 200 } });
@@ -1647,7 +1505,7 @@ test.concurrent("новый вечер нажали вдвоём: сброс о�
   rooms.finish();
 });
 
-test.concurrent("новый вечер: опоздавшие нажатия и отчёты экрана его не двигают и не включают", async () => {
+test("новый вечер: опоздавшие нажатия и отчёты экрана его не двигают и не включают", async () => {
   const { rooms, tv, anna, boris } = await party();
   const { n } = anna.view();
   await Promise.all([
@@ -1667,7 +1525,7 @@ test.concurrent("новый вечер: опоздавшие нажатия и �
   rooms.finish();
 });
 
-test.concurrent("новый вечер: сказанное о другом вечере его не трогает", async () => {
+test("новый вечер: сказанное о другом вечере его не трогает", async () => {
   const { rooms, room, dir, anna, boris } = await party();
   const file = () => readFileSync(`${dir}/rooms/${room}.json`, "utf8");
   const draft = { to: "Маша", from: "Петя", words: "", ask: "", song: null };
@@ -1699,12 +1557,12 @@ test.concurrent("новый вечер: сказанное о другом ве�
   await until(() => file().includes("Маша"));
   rooms.finish();
   // Номер вечера переживает перезапуск
-  const later = studio(dir);
+  const later = studio({ dir });
   expect((await later.evening(room)).anna.view().era).toBe(last);
   later.rooms.finish();
 });
 
-test.concurrent("новый вечер: на вопрос прошлой компании Аркадий уже не отвечает", async () => {
+test("новый вечер: на вопрос прошлой компании Аркадий уже не отвечает", async () => {
   const { rooms, tv, anna, boris, saved } = await party();
   await anna.post({ ask: "Как дела?" });
   await anna.send(anew);
@@ -1715,7 +1573,7 @@ test.concurrent("новый вечер: на вопрос прошлой ком�
   rooms.finish();
 });
 
-test.concurrent("новый вечер: клип прошлого больше не качается и в очередь не встаёт", async () => {
+test("новый вечер: клип прошлого больше не качается и в очередь не встаёт", async () => {
   const { rooms, fake, anna, boris } = await party();
   await anna.send({ link: tube("j") });
   await anna.send(anew);
@@ -1729,19 +1587,19 @@ test.concurrent("новый вечер: клип прошлого больше �
   rooms.finish();
 });
 
-test.concurrent("новый вечер: сервер выключили сразу после сброса, в файле уже новый", async () => {
+test("новый вечер: сервер выключили сразу после сброса, в файле уже новый", async () => {
   const { dir, room, anna, saved } = await party();
   await anna.send({ whisper: "Кот Барсик" });
   await anna.post(anew);
   expect(saved()).toMatchObject({ on: false, q: 0, facts: [] });
   expect(readFileSync(`${dir}/rooms/${room}.json`, "utf8")).not.toContain("phone-of");
-  const later = studio(dir);
+  const later = studio({ dir });
   const again = await later.evening(room);
   expect(again.anna.view()).toMatchObject({ on: false, q: 0, facts: [], orders: [], evening: "new" });
   later.rooms.finish();
 });
 
-test.concurrent("проба: нового вечера нет", async () => {
+test("проба: нового вечера нет", async () => {
   const { rooms, enter } = studio();
   const room = crypto.randomUUID();
   await enter(room, "tv", true, { demo: true });
@@ -1755,7 +1613,7 @@ test.concurrent("проба: нового вечера нет", async () => {
   rooms.finish();
 });
 
-test.concurrent("новый вечер перед полуночью: начать уже нельзя, а вернуть случайно сброшенный можно", async () => {
+test("новый вечер перед полуночью: начать уже нельзя, а вернуть случайно сброшенный можно", async () => {
   const { rooms, room, anna } = await party();
   // Двигаем полночь, а не часы: часы общие с комнатами соседних проверок
   type Inside = { rooms: Map<string, Promise<{ eve(): object }>> };

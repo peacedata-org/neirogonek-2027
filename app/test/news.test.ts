@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { CLOSINGS, COMMENTS, OPENINGS, SONYA, STORIES } from "../server/parts/news-texts.ts";
 import { News, parseScripts } from "../server/parts/news.ts";
 import { readable } from "../server/voice.ts";
@@ -80,7 +80,7 @@ describe("семейные новости", () => {
     // Выпуск бросили после третьего сюжета: рассказано только то, что прозвучало
     air(news, list.slice(0, 3));
     expect(news.view().list.filter((x) => x.aired).length).toBe(2);
-    expect(news.view().said.map((x) => x.text)).toEqual([texts[1], texts[0]]);
+    expect(news.view().said.map((x) => x.text)).toEqual([texts[1]!, texts[0]!]);
     const rest = await news.slides();
     expect(own(rest).length).toBe(10);
     air(news, rest);
