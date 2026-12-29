@@ -704,9 +704,13 @@ class Room {
     }
     if (typeof m !== "object" || m === null) return;
     this.roll();
+    // Связь пропадала или вопрос долго висел на экране, а вечер тем временем сменили с другого телефона
+    const late = m.era !== undefined && m.era !== this.era;
     if ("do" in m && m.do) {
-      this.press(ws, m.do);
+      if (!late) this.press(ws, m.do);
       return this.did(ws, m.id);
+    } else if (late && !("sms" in m)) {
+      return;
     } else if ("full" in m && typeof m.full === "boolean") {
       if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
       ws.data.full = m.full;
@@ -805,11 +809,15 @@ class Room {
   /** Когда вечер сменился */
   private turned = 0;
   private offered: View["evening"];
+  /** Какой это вечер в комнате. Живёт в файле вместе с tale: переживает и перезапуск */
+  private get era() {
+    return Number(this.tale.slice(this.id.length + 1));
+  }
   /** Что можно с вечером сейчас. Новый стоит и ждёт «Поехали», поэтому перед самой полуночью не начинаем: дом остался бы
-   *  без курантов. Посреди полуночи и «Особого момента» не трогаем ничего */
+   *  без курантов. Вернуть прошлый можно и тогда: он уже идёт. Посреди полуночи и «Особого момента» не трогаем ничего */
   private get offer(): View["evening"] {
     if (this.known.demo || this.eveOn || this.show.moment) return;
-    if (this.past) return "back";
+    if (this.past && Date.now() < this.past.till) return "back";
     const eve = this.eve();
     const now = Date.now();
     return now > eve.at - NEAR && now < (plan(eve)?.to ?? eve.at) ? undefined : "new";
@@ -992,7 +1000,7 @@ class Room {
     this.roll();
     this.relag();
     const now = Date.now();
-    if (this.past && now > this.past.till) this.past = null;
+    if (this.past && now >= this.past.till) this.past = null;
     if (this.offer !== this.offered) this.publish();
     const { show } = this;
     const { on, mode } = show.s;
@@ -1554,6 +1562,7 @@ class Room {
       thinking: this.thinking,
       midnight,
       evening: offer,
+      era: this.era,
       opener: opener.ready,
     };
     if (view.story && this.show.moment) view.story.help = !this.led;

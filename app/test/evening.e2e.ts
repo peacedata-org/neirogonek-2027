@@ -125,10 +125,17 @@ try {
   await son.locator("#renew").click();
   await son.screenshot({ path: `${shots}/evening-sure.png` });
   const before = await now();
+  // Мама дописывает «Особый момент», а вечер сбрасывают раньше, чем её слова сохранились
+  const words = () => mum.locator("#moment [name=to]").inputValue();
   const song = await mum.locator("#where").textContent();
+  await mum.locator("#moment [name=to]").evaluate((e: HTMLInputElement) => {
+    e.value = "Маша";
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await son.locator(".sure[open] .yes").click();
   await tv.locator("#tv.idle").waitFor({ timeout: 4000 });
   await wait(1200);
+  check("недописанный «Особый момент» в новый вечер не попал", (await words()) === "");
   const clean = await now();
   check("песня остановилась, страница телевизора та же", clean.still && clean.same);
   check("комната та же", (await room(tv)) === id);

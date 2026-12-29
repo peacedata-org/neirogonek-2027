@@ -193,6 +193,8 @@ export type View = State & {
   midnight?: Eve;
   /** Что сделает кнопка в «Ещё»: new начнёт новый вечер, back вернёт прошлый. Поля нет: сейчас нельзя */
   evening?: "new" | "back";
+  /** Какой это вечер в комнате: 0 первый, у остальных время, когда их начали */
+  era?: number;
 };
 export type Progress = { type: "progress"; n: number; pos: number; dur: number };
 /** Ответ на код вечера. Не пустили: что сказал Аркадий, сколько попыток осталось и сколько минут ждать */
@@ -280,29 +282,32 @@ export type Gap = {
   lost?: boolean;
   talk?: number;
 };
-export type ToServer =
+/** era: какой вечер был на пульте, когда нажали. В комнате уже другой: сказанное не о нём, и сервер его отбросит */
+export type ToServer = { era?: number } &
   /** id: номер нажатия, сервер ответит «did» с ним же */
-  | { do: Command; id?: number }
-  /** solo: эфир идёт на этом же телефоне, кнопки там стоят иначе */
-  | { ask: string; solo?: boolean }
-  /** Сообщение в СМС-чат */
-  | { sms: { name: string; text: string } }
-  /** Рассказать Аркадию на ухо: запомнит, но промолчит */
-  | { whisper: string }
-  | { forget: string }
-  | { link: string }
-  | { own: { text: string; answer: string } }
-  | { drop: string }
-  /** Позвать телевизор в прошлый вечер: код комнаты телефон помнит сам */
-  | { move: string }
-  /** Начать новый вечер в этой же комнате или вернуть прошлый: то, что предлагал View.evening */
-  | { evening: "new" | "back" }
-  | { part: PartName; data: unknown }
-  /** Экран развернули или свернули */
-  | { full: boolean }
-  /** Телевизор начал или закончил реплику после очка. reaction — номер реплики (sayn). */
-  | { reaction: number; speaking: boolean }
-  | { tv: Report };
+  (
+    | { do: Command; id?: number }
+    /** solo: эфир идёт на этом же телефоне, кнопки там стоят иначе */
+    | { ask: string; solo?: boolean }
+    /** Сообщение в СМС-чат */
+    | { sms: { name: string; text: string } }
+    /** Рассказать Аркадию на ухо: запомнит, но промолчит */
+    | { whisper: string }
+    | { forget: string }
+    | { link: string }
+    | { own: { text: string; answer: string } }
+    | { drop: string }
+    /** Позвать телевизор в прошлый вечер: код комнаты телефон помнит сам */
+    | { move: string }
+    /** Начать новый вечер в этой же комнате или вернуть прошлый: то, что предлагал View.evening */
+    | { evening: "new" | "back" }
+    | { part: PartName; data: unknown }
+    /** Экран развернули или свернули */
+    | { full: boolean }
+    /** Телевизор начал или закончил реплику после очка. reaction — номер реплики (sayn). */
+    | { reaction: number; speaking: boolean }
+    | { tv: Report }
+  );
 
 export type Tile = {
   name: string;
