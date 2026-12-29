@@ -1635,6 +1635,10 @@ article.open h3 button {
   line-height: 1.3;
   text-wrap: balance;
 }
+/* Где картинки нет, вопрос крупнее: рядом с картиной шапка не пустует */
+.quizzes article:nth-child(n + 3) .q {
+  font-size: 22px;
+}
 .quizzes .q img {
   width: calc(100% + 40px);
   max-width: none;
