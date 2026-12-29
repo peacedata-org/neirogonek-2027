@@ -32,6 +32,7 @@ import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
 import { makeFlakes } from "./snow.ts";
 import type { Solo } from "./solo.ts";
+import { callPhone, door, follow as followSong, wanted as songAsked } from "./song-link.ts";
 import { closeSound, effect, openSources, sound, source } from "./sound.ts";
 import carrier from "./stock.ts?worker&url";
 import { makeSwap } from "./swap.ts";
@@ -96,6 +97,8 @@ const anew = location.search === "?new";
 const previous = anew && !demo && !inPhone ? stored("room") : null;
 if (anew) history.replaceState(null, "", location.pathname);
 else spoiled = !!heir || !!stored("opener"); // кино показываем один раз на браузер, дальше сразу песня
+/** Пришли по ссылке на песню: ждём нажатия и начинаем прямо с неё, без кино и заставки */
+let invited = heir || demo || inPhone ? null : songAsked();
 let room = heir ?? demo ?? inPhone ?? (anew ? "" : (takeRoom("room") ?? stored("room") ?? ""));
 /** Здесь уже был эфир, но дома ли это, мы не знаем: просим код */
 let seen = false;
@@ -216,6 +219,7 @@ $("enter").onclick = (e) => {
 function full() {
   if (inPhone) return parent.postMessage("full", location.origin);
   if (demo) parent.postMessage("full", location.origin);
+  closeDoor();
   tv.classList.add("idle");
   $("board").classList.add("on");
   $("hello").classList.add("on", "ready", "full");
@@ -226,6 +230,14 @@ function full() {
     : "Гостей сегодня больше, чем стульев. Не уходите: место освободится, и эфир начнётся сам";
 }
 
+/** Код в углу: зовёт телефон, когда эфир начался по ссылке */
+let call: HTMLElement | null = null;
+function hideCall() {
+  if (call) call.remove();
+  call = null;
+}
+let holdDoor: (m: View) => void = () => {};
+
 /** Место кнопки «На весь экран» в меню, она третья под плитками */
 const WIDE = TILES.length + 2;
 /** Служебные кнопки сохранили номера. Для широкой строки запоминаем, из какого столбца пришли. */
@@ -235,7 +247,7 @@ const bubble = makeBubble();
 let reconnected = false;
 const post = live(
   () =>
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads&potter${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?as=tv&room=${room}&zone=${zone}&clock=${Date.now()}&sms&frames&collect&ads&potter=2${demo ? "&demo&told" : ""}${inPhone ? "&via=m" : ""}&screen=${players.screen}&mark=${edition}${sized() ? `&full=${filled() ? 1 : 0}` : ""}${previous && /^[\w-]{16}$/.test(previous) ? "&previous=" + previous : ""}`,
   (m) => {
     if (m.type === "move") {
       if (!inPhone && !demo) moveTo(m.room); // на телефоне страницу перезагрузит сам пульт
@@ -248,6 +260,7 @@ const post = live(
   () => {
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
+    begged = false;
     reconnected = true;
     others = null; // снова без связи: возвращаться пока не к кому
     if (heir) giveUp("lost the link"); // у прежней страницы связь своя, и пульт её видит
@@ -272,8 +285,51 @@ const miss = (view: View) => void (missed = { view, at: Date.now() });
 function keepUp({ n, pos, dur }: Progress) {
   if (missed && missed.view.n === n) miss({ ...missed.view, pos, dur });
 }
+/** Песню из ссылки уже попросили у сервера */
+let begged = false;
+let closeDoor = () => {};
+/** Последнее, что сказал сервер, пока экран закрыт кнопкой «Играть» */
+let behindDoor: View | null = null;
+if (invited) {
+  let sent = 0;
+  const beg = () => {
+    if (!invited || begged) return;
+    begged = post({ do: { a: "song", x: invited.clip } });
+    sent = Date.now();
+  };
+  let pressed = false;
+  const shut = door(invited, () => {
+    pressed = true;
+    openSources(true);
+    save("opener", "1"); // обновит страницу посреди песни, и кино его тоже не ждёт
+    spoiled = true;
+    if (behindDoor) beg();
+    // Просьба дошла, а сервер включил не то, например в эфире полночь: показываем что есть.
+    // Пропала связь: ждём её и просим снова, это делает holdDoor
+    const late = setInterval(() => {
+      if (!invited) return clearInterval(late);
+      if (begged && Date.now() - sent > 6000 && post.heard() > sent + 1000) enterDoor(behindDoor!);
+    }, 1000);
+  });
+  closeDoor = () => {
+    invited = null;
+    shut();
+  };
+  const enterDoor = (m: View) => {
+    closeDoor();
+    if (pc && m.on && !m.remotes) call = callPhone();
+    if (call) setTimeout(hideCall, 25_000);
+    take(m);
+  };
+  holdDoor = (m) => {
+    behindDoor = m;
+    if (pressed && m.on && m.mode === "clip" && !m.paused && m.song.clip === invited!.clip) return enterDoor(m);
+    if (pressed) beg();
+  };
+}
 function take(m: View) {
   if (swap.passing) return miss(m);
+  if (invited) return holdDoor(m);
   moved = false;
   // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
   if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
@@ -419,9 +475,9 @@ const eve = makeEve(tv, {
 function finish() {
   if (opening) return closeOpener();
   if (loaded <= 0) return;
-  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
-  if (aside && !(S && S.intro)) return void setTimeout(finish, 500);
   const n = loaded;
+  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
+  if (aside && !(S && S.intro)) return void setTimeout(() => loaded === n && finish(), 500);
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
@@ -879,7 +935,6 @@ async function load(p: View) {
     video.currentTime = m.at;
     return;
   }
-  const first = loaded <= 0;
   loaded = p.n;
   fresh = true;
   open(p.song.clip, true);
@@ -888,7 +943,7 @@ async function load(p: View) {
   const kept = ready(p.song.clip);
   // Песня уже звучит с середины кино: клип продолжит её, а не начнёт заново
   if (prelude.at(p.song.clip) !== null) prelude.open(player, !!kept, telly);
-  else if (first && pos > 3) player.currentTime = pos;
+  else if (pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
   const lines = (kept && kept.lines) || (await lyrics(p.song));
@@ -1392,6 +1447,12 @@ function show(p: View) {
     "bg",
     p.on && (p.mode === "menu" || !!g || (p.mode === "story" && !cat()) || (studio && p.card !== null)),
   );
+  // Начали новый вечер: прошлая песня могла идти одной дорожкой или ждать, пока откроется её клип
+  if (old && old.on && !p.on) {
+    unlisten();
+    if (halted) warn();
+    resume();
+  }
   if (!p.on && p.opener) armOpener();
   if (!old && p.on && p.opener && p.mode === "clip" && !p.paused && !demo) rejoin();
   // Телефон, уходя со страницы, ставит вечер на паузу: кино ждёт, пока его снимут
@@ -1401,10 +1462,13 @@ function show(p: View) {
     if (p.opener && p.mode === "clip") rejoin();
   }
   if (old && !old.on && p.on) {
-    if (opening && p.mode === "clip") playOpener();
+    // Вернули прошлый вечер: он идёт с того же места, без кино и заставки
+    const back = old.evening === "back" && p.evening !== "back";
+    if (opening && p.mode === "clip" && !back) playOpener();
     else {
       if (opening) dropOpener();
-      playIdent();
+      // Начали по ссылке на песню: Аркадий молчит, и заставка тоже ни к чему
+      if (!back && (p.say || p.mode !== "clip")) playIdent();
     }
   } else if (opening === "on" && (p.mode !== "clip" || (!p.say && !joined) || (old && old.n !== p.n))) {
     // С пульта нажали что-то другое: кино уступает
@@ -1437,6 +1501,8 @@ function show(p: View) {
     else prelude.pause(); // ещё последний кадр: место песни понадобится при открытии клипа
   }
   run();
+  if (p.remotes) hideCall();
+  if (pc && !demo && !inPhone && p.on) followSong(p.song);
   drawLink(`${location.protocol}//${p.home ?? location.host}/remote#${demo ? "demo-" : ""}${room}`);
 
   // Между песнями за Аркадием доигрывает клип. Название следующей уже показали в углу.

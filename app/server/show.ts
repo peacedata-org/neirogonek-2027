@@ -1,5 +1,7 @@
 import { opening, type Quiz, reaction, type Saved as SavedGame, speech, viewGame } from "./game.ts";
 import { FIRST, LATER_ARTISTS } from "./first.ts";
+import { previousFrames } from "./frames.ts";
+import { previousPotter } from "./potter.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
 import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
@@ -54,7 +56,7 @@ const USED = 1500;
 /** Песни по обе стороны перебивки */
 export type Between = { prev: Song; next: Song };
 type Random = () => number;
-type Menu = { legacyMenu?: boolean; noCollect?: boolean; noPotter?: boolean };
+type Menu = { legacyMenu?: boolean; noCollect?: boolean; noPotter?: boolean; potterLast?: boolean };
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
 /** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
@@ -71,6 +73,8 @@ const LOVED = 200;
 export const SHOWN = 40;
 /** Столько помним отменённое, если ту же песню следом ещё и смахнули */
 const UNDO = 60_000;
+/** Вечер сменился: на столько дальше уходит номер песни. Экран без связи листает их сам и мог уйти вперёд */
+const AHEAD = 100;
 
 const MODES: readonly string[] = ["studio", "clip", "rest", "tv", "menu", "game", "story"] satisfies Mode[];
 const round = (x: number, digits = 1) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -223,6 +227,32 @@ export class Show {
     this.settle();
     // Клип исчез, а следом без заказа стояла запрещённая 18+
     if (gone && !orders && !this.allowed(this.cur.id)) this.jump();
+  }
+
+  /** Относится к дому, а не к компании за столом: переходит и в новый вечер, и обратно. Выбор на полночь и выход из неё
+   *  тоже, иначе куранты пропали бы или пробили второй раз. Счётчики только растут: по ним узнаём опоздавшее */
+  private get house() {
+    const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = this.s;
+    return { vol, mute, kar, sms, shift: { ...shift }, wide, eve, eveOff, zoneFix, n: n + AHEAD, seek, sayn };
+  }
+  /** Новый вечер в том же доме. Из прошлого берём ещё номера показанных кадров и вопросов про Гарри Поттера,
+   *  чтобы они не повторялись. Настроение уходит, а с ним и разрешение на песни 18+ */
+  afresh() {
+    const guests = new Set(this.s.mine.map((x) => x.id));
+    const songs = [...this.songs.values()].filter((x) => !guests.has(x.id));
+    const { used } = this.s;
+    const saved = { ...this.house, used: [...previousFrames(used), ...previousPotter(used)] };
+    const next = new Show(songs, this.tiles, saved, this.random, this.quiz);
+    next.zone = this.zone;
+    return next;
+  }
+  /** Этот вечер вернули вместо другого: идёт с того же места. Экран ещё открывает клип, и его первым отчётам
+   *  верим как после перемотки */
+  revive(other: Show) {
+    Object.assign(this.s, other.house);
+    this.zone = other.zone;
+    this.giveWay();
+    this.sought = { n: this.s.n, at: Date.now(), ran: 0 };
   }
 
   /** Первая песня нового вечера: случайная из FIRST. Ни одна не подходит: песня этого часа, а не 18+ */
@@ -810,18 +840,25 @@ export class Show {
   /** Кто и когда прервал Аркадия кнопкой «Дальше» */
   private cut = { n: 0, at: 0, who: "" };
 
-  /** У старой страницы может не быть первой или последней плитки. Служебные кнопки
-   * и сбор вопросов идут сразу за видимыми плитками, но в комнате нумерация общая. */
-  private menuLayout({ legacyMenu, noCollect, noPotter }: Menu) {
-    const offset = legacyMenu ? 1 : 0;
+  /** У старой страницы может не быть «Что за кадром?» или «Гарри Поттера», а до 29 декабря он стоял последним.
+   * Служебные кнопки и сбор вопросов идут сразу за видимыми плитками, но в комнате нумерация общая. */
+  private menuLayout({ legacyMenu, noCollect, noPotter, potterLast }: Menu) {
     const count = this.tiles.length;
-    const last = count - offset - (noPotter ? 1 : 0);
+    let shown = this.tiles.map((_, i) => i);
+    if (noPotter || potterLast) {
+      const potter = this.tiles.findIndex((t) => t.game === "potter");
+      shown = shown.filter((i) => i !== potter);
+      if (!noPotter && potter >= 0) shown.push(potter);
+    }
+    if (legacyMenu) shown.shift();
+    const last = shown.length;
     const collect = !legacyMenu && !noCollect;
     const visible = (i: number) => {
-      if (i < count) return Math.max(0, Math.min(last - 1, i - offset));
+      const k = shown.indexOf(i);
+      if (i < count) return k >= 0 ? k : i ? last - 1 : 0;
       return last + (i - count) - (!collect && i >= count + 3 ? 3 : 0);
     };
-    const current = (i: number) => (i < last ? i + offset : count + (i - last));
+    const current = (i: number) => (i < last ? shown[i]! : count + (i - last));
     return { last, collect, visible, current };
   }
 
@@ -1022,6 +1059,15 @@ export class Show {
         this.move(other, 1);
         this.jump();
         return true;
+      case "song": {
+        // По ссылке на песню: вечер начинается сразу с неё, без приветствия. Идёт свой: она вступает в нём, заказы остаются
+        const song = typeof x === "string" && [...this.songs.values()].find(({ clip }) => clip === x);
+        if (!song) return !s.on && this.do({ a: "ok" });
+        if (song.id !== this.cur.id) this.do({ a: "playNow", x: song.id }, who);
+        if (!s.on || s.mode !== "clip") this.go("clip");
+        s.paused = false;
+        return true;
+      }
       case "love":
         return typeof x === "string" && this.songs.has(x) && this.love(x);
       case "later": {

@@ -75,6 +75,7 @@ export const AREAS: Row[] = [
   [/^web\/pieces\.ts$/, ["subs", "mobile", "vitrina"]],
   [/^web\/(time|clock|zone)\.ts$/, ["midnight", "privacy", "two", "lag"]],
   [/^web\/early\.ts$/, ["early"]],
+  [/^(server|web)\/song-link\.ts$/, ["song-link"]],
 
   // Клипы, запас, звук
   [/^web\/(ahead|stock|haul)\.ts$/, ["ahead", "stock", "stall", "mirrors", "lag", "opener-start"]],

@@ -39,6 +39,11 @@ export class Watch {
   private get off() {
     return this.demo || this.robot;
   }
+  /** Начали новый вечер или вернули прошлый: с тем, что было, не сравниваем, иначе вышел бы пропуск песни или вторая игра */
+  anew() {
+    this.was = null;
+    this.broken = false;
+  }
   /** Зовут после каждой перемены. Ничего не меняет и не бросает ошибок */
   see(show: Show, cause?: "ended" | "lesson") {
     if (this.off) return;

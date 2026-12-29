@@ -16,7 +16,7 @@ import {
   type View,
 } from "../shared.ts";
 import { clipFrom, linkIn } from "../sites.ts";
-import { TILES } from "../tiles.ts";
+import { TILES, tileKey } from "../tiles.ts";
 import { reading } from "../web/pieces.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
@@ -80,6 +80,8 @@ export type Client = {
   noCollect?: boolean;
   /** На странице телевизора или пульта ещё нет плитки «Гарри Поттер». */
   noPotter?: boolean;
+  /** Или «Гарри Поттер» там ещё последний, а не второй. */
+  potterLast?: boolean;
   /** Страница открыта до «Рекламной паузы»: ролик она поставит поверх ответа, ей хватит картинки */
   noAds?: boolean;
   zone?: number;
@@ -129,8 +131,16 @@ const BLINK = 300; // а столько оно может стоять и у з�
 const APART = 1.5; // на столько секунд экраны расходятся и без беды. Больше: экран отстал
 const REFUSED = 3; // столько песен подряд не открылось: дальше сами не листаем
 const FAR = 10; // за столько секунд до конца экран без связи мог уже и доиграть песню
+const NEAR = 10 * 60_000; // за столько до полуночи новый вечер уже не начинаем
+const LATE = 500; // команда, которая пришла так скоро после смены вечера, ещё о прежнем
+const VOLUME = ["vp", "vm", "vol", "mute"];
 const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
 /** Что видит гость, пока клип готовится */
+/** Порядок плиток до 29 декабря: «Гарри Поттер» последний. Им пронумерованы старые файлы вечеров */
+const OLD_MENU = [...TILES.filter((t) => t.game !== "potter").map(tileKey), "potter"];
+/** Где «Гарри Поттер» на странице: на своём месте, ещё нет или пока последний */
+const potterAt = (x: Client) => (x.noPotter ? 1 : x.potterLast ? 2 : 0);
+
 const STAGES: Record<Stage, string> = {
   queue: "В очереди: сначала докачаю предыдущий клип",
   look: "Смотрю, что за ролик",
@@ -164,7 +174,20 @@ function shortly(work: Promise<string | null>, ms: number) {
 }
 
 /** Память передач и чьи заказы. Незнакомое здесь прежняя версия сервера никому не показывает: откат не раскроет коды */
-type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string> };
+type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string>; tale?: string };
+
+/** Всё, что относится к компании за столом. Новый вечер в той же комнате меняет это целиком, а прежнее ждёт: вдруг вернут */
+type Evening = {
+  show: Show;
+  facts: Fact[];
+  parts: ReturnType<typeof makeParts>;
+  /** Под этим именем помним, какие истории о песнях Аркадий уже рассказал (trivia.ts) */
+  tale: string;
+  asked: Guest[];
+  talk: Turn[];
+  lines: string[];
+  breaks: number;
+};
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
 type Known = {
@@ -285,14 +308,24 @@ export class Rooms {
       parts?: Parts;
       used?: string[];
       menuSize?: number;
+      menu?: (string | undefined)[];
       sel?: number;
       card?: number | null;
     }>(file);
     if (!saved && !(tv && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
-    // До «Гарри Поттера» было 10 плиток. Сохраняем выбранную кнопку под ними и открытый сбор вопросов.
-    const { facts = [], parts, menuSize = 10, ...state } = saved ?? {};
-    if (state.card === menuSize) state.card = TILES.length;
-    if (state.sel !== undefined && state.sel >= menuSize) state.sel += TILES.length - menuSize;
+    // Плитки с тех пор могли переставить. Сохраняем выбранную, кнопку под ними и открытый сбор вопросов.
+    // Без списка: до «Гарри Поттера» было 10 плиток, потом он стоял последним.
+    const { facts = [], parts, menuSize = 10, menu = OLD_MENU.slice(0, menuSize), ...state } = saved ?? {};
+    if (state.card === menu.length) state.card = TILES.length;
+    const { sel } = state;
+    if (sel !== undefined)
+      state.sel =
+        sel < menu.length
+          ? Math.max(
+              0,
+              TILES.findIndex((t) => tileKey(t) === menu[sel]),
+            )
+          : sel + TILES.length - menu.length;
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
     // У продолжающегося вечера своя история. В новый берём только номера кадров и вопросов про Гарри Поттера,
@@ -448,7 +481,9 @@ class Room {
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
   private asked: Guest[] = [];
-  private parts;
+  private parts: Evening["parts"];
+  private noParts: () => Evening["parts"];
+  private tale: string;
   private preparing = false;
   private turn: {
     key: string;
@@ -486,7 +521,10 @@ class Room {
       act: (c) => this.show.do(c),
       warm: (lines) => lines.forEach((x) => void this.voice.say(x)),
     };
-    this.parts = makeParts({ random: Math.random, write }, air, saved);
+    const ctx = { random: Math.random, write };
+    this.parts = makeParts(ctx, air, saved);
+    this.noParts = () => makeParts(ctx, air);
+    this.tale = saved?.tale ?? id;
     // Ведущего ещё нет или его открыла программа: берём любой экран с местом
     this.watch.place = () => [this.lead, ...this.clients].find((x) => x?.data.place)?.data.place;
   }
@@ -696,9 +734,13 @@ class Room {
     }
     if (typeof m !== "object" || m === null) return;
     this.roll();
+    // Связь пропадала или вопрос долго висел на экране, а вечер тем временем сменили с другого телефона
+    const late = m.era !== undefined && m.era !== this.era;
     if ("do" in m && m.do) {
-      this.press(ws, m.do);
+      if (!late) this.press(ws, m.do);
       return this.did(ws, m.id);
+    } else if (late && !("sms" in m)) {
+      return;
     } else if ("full" in m && typeof m.full === "boolean") {
       if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
       ws.data.full = m.full;
@@ -742,6 +784,10 @@ class Room {
       for (const c of this.clients)
         if (c.data.tv || c === ws) c.send(JSON.stringify({ type: "move", room: m.move } satisfies FromServer));
       return;
+    } else if ("evening" in m) {
+      // Двое нажали вместе: второму предлагали уже не то, и его нажатие ничего не меняет
+      if (m.evening && m.evening === this.offer) this.turnOver(m.evening);
+      return;
     } else if ("drop" in m && typeof m.drop === "string") {
       const count = this.show.s.own.length;
       this.show.s.own = this.show.s.own.filter((q) => q.id !== m.drop);
@@ -767,7 +813,7 @@ class Room {
 
   /** Нажали кнопку на пульте */
   private press(ws: Socket, c: Command) {
-    if (this.show.missed(c)) return;
+    if (this.show.missed(c) || (Date.now() - this.turned < LATE && !VOLUME.includes(c.a))) return;
     if ((this.eveOn || c.a === "drill" || c.x === "off") && this.eveDo(c)) return;
     const before = this.show.script;
     const { me, tv } = ws.data;
@@ -785,6 +831,69 @@ class Room {
     if (!wasOn) void this.introduce();
     if (this.show.script !== before) void this.read();
     this.save();
+  }
+  // Новый вечер в той же комнате
+
+  /** Прошлый вечер, пока его ещё можно вернуть */
+  private past: (Evening & { till: number }) | null = null;
+  /** Когда вечер сменился */
+  private turned = 0;
+  private offered: View["evening"];
+  /** Какой это вечер в комнате. Живёт в файле вместе с tale: переживает и перезапуск */
+  private get era() {
+    return Number(this.tale.slice(this.id.length + 1));
+  }
+  /** Что можно с вечером сейчас. Новый стоит и ждёт «Поехали», поэтому перед самой полуночью не начинаем: дом остался бы
+   *  без курантов. Вернуть прошлый можно и тогда: он уже идёт. Посреди полуночи и «Особого момента» не трогаем ничего */
+  private get offer(): View["evening"] {
+    if (this.known.demo || this.eveOn || this.show.moment) return;
+    if (this.past && Date.now() < this.past.till) return "back";
+    const eve = this.eve();
+    const now = Date.now();
+    return now > eve.at - NEAR && now < (plan(eve)?.to ?? eve.at) ? undefined : "new";
+  }
+  /** Комната, код, пульты и экраны прежние, меняется только вечер. Страницу телевизора не перезагружаем: после этого
+   *  браузер не даёт звук, пока не нажмут на пульте самого телевизора */
+  private turnOver(to: "new" | "back") {
+    const { show, facts, parts, tale, asked, talk, lines, breaks, past } = this;
+    const now = Date.now();
+    this.discardComments();
+    // Клип доехал бы уже в другой вечер
+    for (const x of asked) {
+      if (x.state !== "wait") continue;
+      x.stop.abort();
+      Object.assign(x, { state: "fail", note: "Не успел скачаться. Пришлите ссылку ещё раз" });
+    }
+    let next: Evening;
+    if (to === "back") {
+      next = past!;
+      next.show.revive(show);
+      this.past = null;
+    } else {
+      this.past = { show, facts, parts, tale, asked, talk, lines, breaks, till: now + STUDIO.regret };
+      const blank = { facts: [], asked: [], talk: [], lines: [], breaks: 0 };
+      next = { ...blank, show: show.afresh(), parts: this.noParts(), tale: `${this.id}:${now}` };
+    }
+    ({
+      show: this.show,
+      facts: this.facts,
+      parts: this.parts,
+      tale: this.tale,
+      asked: this.asked,
+      talk: this.talk,
+      lines: this.lines,
+      breaks: this.breaks,
+    } = next);
+    this.line = { pair: "", text: "", facts: {} };
+    this.thinking = false;
+    this.drill = 0;
+    this.turned = now;
+    this.watch.anew();
+    this.publish();
+    this.save();
+    this.disk.finish(); // сервер могут выключить сейчас же, а в файле ещё прежний вечер
+    void this.compose();
+    void this.read();
   }
   /** Перемотали, поставили или сняли паузу: экраны теперь на месте комнаты. Кто ждал клип до паузы, расскажет заново */
   private moved(rested: boolean) {
@@ -857,7 +966,7 @@ class Room {
       if (this.show.s.intro && !before) {
         this.breaks++;
         if (news) this.parts.news.aired(news, hhmm(this.show.zone));
-        for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.id, song, fact);
+        for (const [song, fact] of Object.entries(facts)) if (fact) this.trivia.told(this.tale, song, fact);
       }
       this.publish(undefined, r.ended ? "ended" : undefined);
     } else {
@@ -921,6 +1030,8 @@ class Room {
     this.roll();
     this.relag();
     const now = Date.now();
+    if (this.past && now >= this.past.till) this.past = null;
+    if (this.offer !== this.offered) this.publish();
     const { show } = this;
     const { on, mode } = show.s;
     const eve = this.eve();
@@ -980,7 +1091,7 @@ class Room {
       this.tick();
       return true;
     }
-    return !["vp", "vm", "vol", "mute"].includes(a);
+    return !VOLUME.includes(a);
   }
 
   /** Сообщение в СМС-чат. Ответ модератора видит только тот, кто писал, паузу после сообщения все пульты вечера */
@@ -1270,11 +1381,11 @@ class Room {
     if (Date.now() - this.prepared < 30_000) return;
     this.prepared = Date.now();
     const facts: Trivium = {};
-    for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.id, s.id);
+    for (const s of [between.prev, between.next]) facts[s.id] = this.trivia.pick(this.tale, s.id);
     this.line = { pair, text: "", facts };
     const news = await this.parts.news.between(this.breaks);
     // Письмо на бис не читаем. Модель молчит: тоже выручает почта
-    const mail = this.trivia.fresh(this.id, between.next.id, letter(between.next.id));
+    const mail = this.trivia.fresh(this.tale, between.next.id, letter(between.next.id));
     const own =
       news || (mail && postman(this.breaks)) || !this.allowed()
         ? null
@@ -1329,8 +1440,9 @@ class Room {
   /** Молчать в ответ невежливо: гость решит, что всё сломалось */
   private async tired() {
     const line = TIRED[this.asks % TIRED.length]!;
+    const { show } = this;
     await this.voice.say(line);
-    if (this.show.moment || this.eveOn) return;
+    if (this.show !== show || this.show.moment || this.eveOn) return;
     this.show.say(line);
     this.publish();
   }
@@ -1342,6 +1454,7 @@ class Room {
     this.thinking = true;
     this.publish();
     const aid = this.aid(text, me, solo);
+    const { show } = this;
     const {
       say: said,
       remember,
@@ -1354,9 +1467,11 @@ class Room {
       hhmm(this.show.zone),
       aid,
     );
+    if (this.show !== show) return; // спрашивала прошлая компания
     // Подсказка приходит сразу, пока голос ещё готовится
     if (aid) this.guide(aid, help, me);
     await this.voice.say(said);
+    if (this.show !== show) return;
     this.talk = [...this.talk, { role: "user", content: text }, { role: "assistant", content: said } as Turn].slice(
       -12,
     ) as Turn[];
@@ -1396,12 +1511,13 @@ class Room {
       writeJson(this.file, {
         ...this.show.s,
         menuSize: TILES.length,
+        menu: TILES.map(tileKey),
         code: known.code,
         pin: known.pin,
         who: known.who,
         demo: known.demo,
         facts: this.facts,
-        parts: { ...this.saved(), owners: this.show.owners } satisfies Parts,
+        parts: { ...this.saved(), owners: this.show.owners, tale: this.tale } satisfies Parts,
       }),
     );
   }
@@ -1463,7 +1579,11 @@ class Room {
     const midnight = this.eve();
     this.eveSeen = JSON.stringify(midnight);
     const { lag } = this;
-    if (to === "all") this.lagSeen = JSON.stringify(lag);
+    const { offer } = this;
+    if (to === "all") {
+      this.lagSeen = JSON.stringify(lag);
+      this.offered = offer;
+    }
     const view = {
       ...this.show.view(),
       ...lag,
@@ -1473,6 +1593,8 @@ class Room {
       voice,
       thinking: this.thinking,
       midnight,
+      evening: offer,
+      era: this.era,
       opener: opener.ready,
     };
     if (view.story && this.show.moment) view.story.help = !this.led;
@@ -1485,10 +1607,10 @@ class Room {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
       if (tv) {
-        const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + (ws.data.noPotter ? 3 : 0);
+        const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + potterAt(ws.data) * 3;
         const plain = !!ws.data.noAds && state.game?.name === "frame";
         ws.send(
-          (screens[layout + (home ? 6 : 0) + (plain ? 12 : 0)] ??= JSON.stringify({
+          (screens[layout + (home ? 9 : 0) + (plain ? 18 : 0)] ??= JSON.stringify({
             ...state,
             ...(plain && { game: { ...state.game!, media: null } }),
             ...this.show.menuFor(ws.data),
@@ -1504,7 +1626,7 @@ class Room {
         );
         continue;
       }
-      const phone = (phones[ws.data.noPotter ? 1 : 0] ??= JSON.stringify({
+      const phone = (phones[potterAt(ws.data)] ??= JSON.stringify({
         ...state,
         ...this.show.menuFor(ws.data),
         facts: this.facts,

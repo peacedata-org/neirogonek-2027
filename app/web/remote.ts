@@ -1,10 +1,10 @@
 import "./old.ts";
 import "./air/chrome-overlay.css";
 import { reloadRoom, save, saveRoom, stored, takeRoom } from "./storage.ts";
-import { sure } from "./sure.ts";
+import { sure, unasked } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import { gameTurn, OWN_MAX, OWN_MIN } from "../shared.ts";
-import type { Brief, Entry, Fact, Help, Listed, Own, PartName, Tuning, View } from "../shared.ts";
+import type { Brief, Entry, Fact, Help, Listed, Own, PartName, ToServer, Tuning, View } from "../shared.ts";
 import { mountAid } from "./aid.ts";
 import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
@@ -29,6 +29,7 @@ import { mount as mountMoment } from "./parts/moment.ts";
 import { mount as mountNews } from "./parts/news.ts";
 import { mount as mountParty } from "./parts/party.ts";
 import { mountShare } from "./share.ts";
+import { wanted } from "./song-link.ts";
 import { mountTexting } from "./texting.ts";
 import type { Phone } from "./phone.ts";
 import { aimAt, count, NOTES, QUICK, type Stop, TOUR } from "./tour.ts";
@@ -50,6 +51,8 @@ const given = location.hash.slice(trial ? 6 : 1);
 const solo = location.pathname === "/m";
 /** Пришли с большой кнопки лендинга: эфир начинается сам. Обновили страницу: уже нет */
 const hurry = solo && given === "play";
+/** Пришли по ссылке на песню. Пока её не включили, она остаётся в адресе */
+const invited = solo ? wanted() : null;
 if (solo) keepPath();
 let phone: Phone | undefined;
 /** Просим сразу, рядом со списком песен: в дороге каждый лишний заход к серверу это заметное ожидание */
@@ -67,7 +70,7 @@ const own = () =>
     .replaceAll("/", "_");
 const room = solo ? own() : given || (takeRoom("remote") ?? stored("remote") ?? "");
 
-if (demo || (!trial && (location.hash || location.search))) clean();
+if (demo || (!trial && !invited && (location.hash || location.search))) clean();
 if (given && !trial && !solo) saveRoom("remote", given);
 
 const name = (s: Brief) => (s.artist ? `${s.artist} — ${s.title}` : s.title);
@@ -375,7 +378,7 @@ const OPEN: Record<string, () => void> = {
   },
 };
 for (const b of all("[data-open]")) b.onclick = () => (OPEN[b.dataset.open!] ?? (() => open(b.dataset.open!)))();
-mountShare();
+const share = mountShare();
 $("start").onclick = () => {
   if (!S?.on) act("ok");
   open("screen");
@@ -641,17 +644,21 @@ if (!me) {
   me = crypto.getRandomValues(new Uint8Array(8)).reduce((t, x) => t + x.toString(16).padStart(2, "0"), "");
   save("me", me);
 }
-const part = (name: PartName, mount: typeof mountNews) => {
+type Mount = (root: HTMLElement, send: (data: unknown) => void) => (view: unknown, anew: boolean) => void;
+const part = (name: PartName, mount: Mount) => {
   const draw = mount($(name), (data) => {
     navigator.vibrate?.(12);
     if (!post({ part: name, data })) lost();
   });
   let was = "";
+  let era: number | undefined;
   return (view: unknown) => {
     const now = JSON.stringify(view ?? null);
-    if (now === was) return;
+    const anew = era !== undefined && era !== S?.era;
+    era = S?.era;
+    if (now === was && !anew) return;
     was = now;
-    draw(view);
+    draw(view, anew);
   };
 };
 const parts: Record<Exclude<PartName, "guide">, (view: unknown) => void> = {
@@ -866,6 +873,36 @@ drawDeal();
 const midnight = document.createElement("section");
 $("teach").after(midnight);
 const drawMidnight = mountMidnight(midnight, act);
+/** «Начать новый вечер», а сразу после него «Вернуть прошлый»: пультов в гостях много, и нажать мог кто угодно */
+const renewal = document.createElement("button");
+renewal.id = "renew";
+renewal.innerHTML = `${icon("M4 12a8 8 0 1 0 3-6.200M7 2v4h4")}<span><b></b><small></small></span>`;
+$("evening").after(renewal);
+renewal.onclick = async () => {
+  const evening = S?.evening;
+  if (!evening) return;
+  const yes = await (evening === "new"
+    ? sure(
+        "Начать новый вечер?",
+        "Начать",
+        "Сотрутся очередь песен, счёт, игры, имена гостей и память Аркадия. Телевизор и телефоны останутся на связи. Передумаете: 10 минут прошлый вечер можно вернуть этой же кнопкой",
+      )
+    : sure("Вернуть прошлый вечер?", "Вернуть", "Всё встанет на свои места, а новый вечер сотрётся"));
+  if (!yes) return;
+  // Пока вопрос висел, вышел срок или подошла полночь
+  if (S?.evening !== evening) return music.say("Сейчас уже не получится");
+  if (!post({ evening })) return lost();
+  leaveTip();
+  open(evening === "new" ? "home" : "screen");
+};
+function drawEvening({ evening }: View) {
+  renewal.hidden = trial || !evening;
+  const back = evening === "back";
+  renewal.querySelector("b")!.textContent = back ? "Вернуть прошлый вечер" : "Начать новый вечер";
+  renewal.querySelector("small")!.textContent = back
+    ? "Начали новый случайно? Всё встанет на место"
+    : "Очередь, счёт и имена сотрутся";
+}
 const tile = document.createElement("button");
 $("start").after(tile);
 const drawTile = mountTile(tile, act);
@@ -904,11 +941,14 @@ let aired = false;
 function show(p: View) {
   const old = S;
   S = p;
+  // Вопрос на экране был о прежнем вечере. «Забыть всё» и «Стереть» сработали бы уже в этом
+  if (old && old.era !== p.era && unasked()) music.say("Вечер сменили с другого телефона");
   if (!solo && !trial) visit(PLACE.pult); // на /m пульт в том же телефоне, что и эфир, а пробы не считаем
   setZone(p.zone);
   $("code").textContent = p.code ? `${p.code.slice(0, 3)} ${p.code.slice(3)}` : "";
   $("pin").textContent = p.pin ?? "";
   if (p.on) $("resume").hidden = true;
+  share(p);
   if (old?.n !== p.n) turned = old?.on ? performance.now() : 0;
   if (!old?.on && p.on) opening = p.n;
   hear(p);
@@ -923,6 +963,7 @@ function show(p: View) {
   setVol(p);
   drawHome(p);
   drawMidnight(p);
+  drawEvening(p);
   drawTile(p);
   drawPad(p, old);
   // Эфир уже идёт: нужен пульт, а не список игр
@@ -1483,14 +1524,14 @@ async function start() {
   if (coming) {
     phone = await (
       await coming
-    ).mount({ room, act, open, off, hurry, state: () => S, send: (a, x) => post({ do: { a, x } }) });
+    ).mount({ room, act, open, off, hurry, song: invited, state: () => S, send: (a, x) => post({ do: { a, x } }) });
     tune("screen");
   }
   await catalog;
   tune("control");
-  post = live(
+  const wire = live(
     () =>
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}&potter${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?me=${me}&room=${encodeURIComponent(room)}&potter=2${trial ? `&demo&inside=${demo ? 1 : 0}` : ""}`,
     (m) => {
       found();
       // Свою комнату телефон заводит сам: пропала, значит заводим заново
@@ -1524,5 +1565,6 @@ async function start() {
     },
     BLINK,
   );
+  post = Object.assign((m: ToServer) => wire({ era: S?.era, ...m }), wire);
 }
 void start();
