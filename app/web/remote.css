@@ -2423,7 +2423,7 @@ form.code button {
 #share {
   min-height: 96px;
   margin-bottom: 14px;
-  padding: 14px 126px 14px 22px;
+  padding: 14px 126px 14px 18px;
   border-radius: 28px;
   background: var(--gold);
   color: #21201f;
@@ -2457,14 +2457,43 @@ form.code button {
     animation: none;
   }
 }
+#share span {
+  position: relative;
+}
 #share b {
   font-size: 24px;
   line-height: 1.15;
 }
+/* «Ссылка скопирована» на две секунды встаёт вместо названия: кнопка не растёт, соседи не прыгают */
 #share small {
-  margin-top: 3px;
+  position: absolute;
+  inset: 0;
   color: inherit;
-  font-size: 15px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+#share small:not(:empty) {
+  background: var(--gold);
+}
+#share .ic {
+  stroke-width: 2.4;
+}
+@media (max-width: 359px) {
+  #share {
+    padding-right: 108px;
+  }
+  #share .gift {
+    width: 100px;
+    height: 92px;
+    top: -4px;
+  }
+  #share b {
+    font-size: 20px;
+  }
+  #share small {
+    font-size: 18px;
+  }
 }
 #share-url {
   margin: 0 18px 12px;
