@@ -11,13 +11,23 @@ const check = (what: string, ok: boolean) => {
 const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
 const browser = await chromium.launch({ channel: "chrome", args });
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** Ждём, пока станет так. false: не дождались */
+async function until(test: () => boolean | Promise<boolean>, limit = 6000) {
+  for (const end = Date.now() + limit; Date.now() < end; await wait(30)) if (await test()) return true;
+  return test();
+}
+/** Сколько заказов видит этот телефон: последнее состояние от сервера, а не догадка страницы */
+const orders = new Map<Page, number>();
 
 /** Идёт за рукой. Возвращает тексты шагов. meet: что сделать, когда шаг показали */
 async function walk(page: Page, at: Page | Frame, snap: string, meet?: (step: string) => Promise<void>) {
   const path: string[] = [];
   const end = Date.now() + 60_000;
+  const read = async () => (await at.locator("#lesson b").innerText()).trim();
   while (Date.now() < end) {
-    const text = (await at.locator("#lesson b").innerText()).trim();
+    const text = await read();
+    /** Рука перешла к следующему шагу. Не перешла: нажмём ещё раз */
+    const next = () => until(async () => (await read()) !== text, 700);
     if (text.startsWith("Теперь вечер")) return path;
     if (path.at(-1) !== text) {
       path.push(text);
@@ -28,13 +38,13 @@ async function walk(page: Page, at: Page | Frame, snap: string, meet?: (step: st
     // Карточка под ответом: идём к кнопке, а после неё дальше, не обратно к Аркадию
     if (text.startsWith("Аркадий говорит")) {
       await at.locator("#aid button").click();
-      await wait(300);
+      await next();
       continue;
     }
     const got = at.locator("#got");
     if ((await got.isVisible()) && !text.includes("«Сказать»")) {
       await got.click();
-      await wait(300);
+      await next();
       continue;
     }
     const aim = at.locator(".aim");
@@ -51,6 +61,9 @@ async function walk(page: Page, at: Page | Frame, snap: string, meet?: (step: st
         for (const x of ["input", "change"]) e.dispatchEvent(new Event(x, { bubbles: true }));
       });
     } else if (text.startsWith("Подержите")) {
+      // Пока телевизор открывает клип, пульт не знает его длины: мотать нечего, и палец просто нажал бы ▶
+      const known = () => at.locator("#bar").evaluate((e) => Number((e as HTMLInputElement).max) > 1);
+      if (!(await until(known, 20_000))) throw new Error("не дождались песни, которую можно перемотать");
       const b = (await aim.boundingBox())!;
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();
@@ -60,7 +73,7 @@ async function walk(page: Page, at: Page | Frame, snap: string, meet?: (step: st
       await aim.click({ timeout: 4000 });
       if (text.startsWith("▶ два")) await aim.click({ timeout: 4000 });
     }
-    await wait(500);
+    await next();
   }
   console.log("застрял на:", path.at(-1));
   return path;
@@ -78,6 +91,13 @@ async function evening(steps?: string[]) {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
     if (taught) await context.addInitScript(() => localStorage.setItem("taught", "1"));
     const page = await context.newPage();
+    page.on("websocket", (ws) =>
+      ws.on("framereceived", ({ payload }) => {
+        if (!String(payload).startsWith("{")) return;
+        const m = JSON.parse(String(payload)) as { type?: string; q?: number };
+        if (m.type === "state") orders.set(page, m.q ?? 0);
+      }),
+    );
     if (steps)
       page.on("websocket", (ws) =>
         ws.on("framesent", ({ payload }) => {
@@ -101,8 +121,9 @@ async function whole() {
   const near = await open(true);
   await near.locator(".dock [data-t=music]").click();
   for (let i = 0; i < 6; i++) {
+    const was = orders.get(phone) ?? 0;
     await near.locator("#list .row:not(.on):not(.q) .side").nth(i).click();
-    await wait(700);
+    if (!(await until(() => (orders.get(phone) ?? 0) > was))) throw new Error(`${i + 1}-й заказ соседа не дошёл`);
   }
   await phone.locator(".dock [data-t=more]").waitFor();
   await wait(600);
@@ -117,8 +138,12 @@ async function whole() {
     met = true;
     const count = () => near.locator("#lists button").first().innerText();
     const was = await count();
+    const old = orders.get(phone);
     await near.locator("#music [data-a=prev]").click();
-    await wait(700);
+    if (!(await until(async () => orders.get(phone) !== old && (await count()) !== was)))
+      check("новый заказ увидели оба телефона", false);
+    // Ученику засчитали бы шаг сразу или на ближайшем обходе карточки: даём этому случиться
+    await wait(500);
     check(`чужое «Назад» добавило песню в «Заказали» (${was})`, (await count()) !== was);
     check("но шаг с заказом не засчитан", (await phone.locator("#lesson b").innerText()).trim() === step);
   });

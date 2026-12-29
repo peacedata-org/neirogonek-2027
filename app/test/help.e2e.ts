@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type BrowserContextOptions, chromium, type Page } from "playwright-core";
 import { TOPICS } from "../help.ts";
+import { paths } from "../web/paths.ts";
 import { PORT } from "./port.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
@@ -62,6 +63,11 @@ const inView = (page: Page, id: string) =>
     id,
     { timeout: 4000 },
   );
+/** Ждём, пока станет так. false: не дождались, и проверка рядом скажет, чего нет */
+async function until(test: () => boolean | Promise<boolean>, limit = 6000) {
+  for (const end = Date.now() + limit; Date.now() < end; await Bun.sleep(30)) if (await test()) return true;
+  return test();
+}
 const flat = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 /** Одна ширина экрана: ничего не вылезает, поиск и ссылки работают, показы доходят до конца */
@@ -176,30 +182,42 @@ async function arkady() {
     await p.goto(link);
     await p.locator("#home header [data-open=host]").click();
   }
-  const ask = async (text: string) => {
+  /** topic: какая карточка придёт под ответ. Без него карточки быть не должно */
+  const ask = async (text: string, topic = "") => {
     await phone.locator(".dock [data-t=home]").click();
     await phone.locator("#home header [data-open=host]").click();
     await phone.fill("#text", text);
     await phone.locator("#ask button").first().click();
+    // Карточка приходит, пока Аркадий ещё думает. Прошлая спряталась, как только спросили
+    const came = async () =>
+      (await card.isVisible()) && (await card.locator("a").getAttribute("href")) === `/help#${topic}`;
+    if (topic && !(await until(came))) check(`на «${text}» пришла карточка ${topic}`, false);
     await phone.waitForFunction(() => !document.querySelector("#reply")!.textContent!.startsWith("Аркадий думает"));
-    await phone.waitForTimeout(450);
+    if (!topic) await phone.waitForTimeout(450);
   };
   const card = phone.locator("#aid");
   const last = () => asked.at(-1)!.messages;
 
   reply = { say: "Кнопка «Поехали», а дальше сияю я. Я прислал подробности на телефон.", remember: [], help: "pauza" };
-  await ask("как поставить на паузу");
+  await ask("как поставить на паузу", "pauza");
   check("до начала эфира он отвечает на телефоне", (await phone.locator("#reply").innerText()).includes("сияю"));
   check("и знает, что эфир не начат", (await card.innerText()).includes("Эфир ещё не начат"));
   check("модель тоже знает", last()[0]!.content.includes("Эфир ещё не начат"));
 
   await phone.locator(".dock [data-t=screen]").click();
   await phone.locator(".pad .ok").click();
-  await tv.waitForTimeout(5200);
+  // Звука не ждём: на этом телевизоре ничего не нажимали, и клип идёт немым
+  const airs = () =>
+    tv.evaluate(() => {
+      const v = document.querySelector<HTMLVideoElement>("#v")!;
+      return document.getElementById("tv")!.dataset.m === "clip" && !v.paused && v.currentTime > 0;
+    });
+  if (!(await until(airs, 20_000))) check("на телевизоре пошёл клип", false);
   reply = { say: "Музыка, правая стрелка. Я прислал на телефон.", remember: [], help: "sleduyushchaya" };
-  await ask("где поменять песню");
+  await ask("где поменять песню", "sleduyushchaya");
   check("под ответом появилась карточка", (await card.locator("b").innerText()) === "Как переключить песню?");
   check("ссылка ведёт на нужный вопрос", (await card.locator("a").getAttribute("href")) === "/help#sleduyushchaya");
+  await other.waitForTimeout(450);
   check("другому телефону карточку не шлём", await other.locator("#aid").isHidden());
   const sys = last()[0]!.content;
   const pages = sys.match(/^\[[\w-]+\] /gm) ?? [];
@@ -207,16 +225,16 @@ async function arkady() {
   check("и что сейчас в эфире", sys.includes("Идёт клип"));
   await phone.screenshot({ path: `${shots}/phone-aid.png` });
   await card.locator("button").click();
-  await phone.waitForTimeout(400);
-  check("«Показать кнопку» зовёт на вкладку", await phone.locator(".dock [data-t=screen].aim").isVisible());
+  const calls = await until(() => phone.locator(".dock [data-t=screen].aim").isVisible());
+  check("«Показать кнопку» зовёт на вкладку", calls);
   await phone.locator(".dock [data-t=screen]").click();
-  await phone.waitForTimeout(500);
-  check("и обводит настоящую кнопку", await phone.locator(".pad [data-a=right].aim").isVisible());
+  const marks = await until(() => phone.locator(".pad [data-a=right].aim").isVisible());
+  check("и обводит настоящую кнопку", marks);
   await phone.screenshot({ path: `${shots}/phone-button.png` });
   await phone.locator("#lesson button:last-child").click();
 
   reply = { say: "Не знаю.", remember: [], help: "../../etc" };
-  await ask("нет звука");
+  await ask("нет звука", "zvuk");
   check("выдуманный номер темы заменён настоящим", (await card.locator("a").getAttribute("href")) === "/help#zvuk");
   reply = { say: "Я про другое.", remember: [], help: null };
   await ask("нет звука");
@@ -230,16 +248,16 @@ async function arkady() {
   reply = null;
   await phone.locator(".dock [data-t=screen]").click();
   await phone.locator(".pad .ok").click();
-  await ask("где поменять песню");
+  await ask("где поменять песню", "sleduyushchaya");
   const said = await phone.locator("#reply").innerText();
   check(`модель молчит, отвечает справка: ${said}`, said.includes("«Дальше»") && said.includes("прислал на телефон"));
   check("и видит паузу", said.startsWith("Сейчас пауза"));
   check("адрес вслух не читает", !/https?:|dorblu|#/.test(said));
   await card.locator("button").click();
   await phone.locator(".dock [data-t=screen]").click();
-  await phone.waitForTimeout(500);
-  check("подсветка сначала снимает паузу", (await phone.locator("#lesson b").innerText()).startsWith("Стоит пауза"));
-  await ask("не получилось");
+  const waits = async () => (await phone.locator("#lesson b").innerText()).startsWith("Стоит пауза");
+  check("подсветка сначала снимает паузу", await until(waits));
+  await ask("не получилось", "sleduyushchaya");
   check(
     "«не получилось» помнит прошлый вопрос",
     (await card.locator("a").getAttribute("href")) === "/help#sleduyushchaya",
@@ -292,13 +310,15 @@ async function share() {
   const says = (text: string) =>
     phone.waitForFunction((x) => document.querySelector("#share small")!.textContent === x, text, { timeout: 5000 });
   // Второе касание в течение секунды кнопка не слушает
+  let tapped = 0;
   const tap = async () => {
-    await phone.waitForTimeout(1100);
+    await phone.waitForTimeout(Math.max(0, 1100 - (Date.now() - tapped)));
     await button.click();
+    tapped = Date.now();
   };
 
   await stub("ok");
-  await button.click();
+  await tap();
   await shared();
   await phone.waitForTimeout(300);
   const got = await phone.evaluate(() => (window as unknown as Stub).got[0]!);
@@ -380,6 +400,24 @@ async function ways(solo: boolean) {
     return ok;
   };
   const show = [...new Set(TOPICS.flatMap((t) => t.show ?? []))];
+  const roads = paths(solo);
+  /** Что говорит карточка и куда показывает рука. Всё одним взглядом: пульт обновляет их вместе */
+  const look = async () => {
+    const all = await page.evaluateHandle(() => {
+      const box = document.getElementById("lesson")!;
+      const steps = [...box.querySelectorAll("small i")];
+      const on = steps.findIndex((x) => x.classList.contains("on"));
+      return {
+        aim: document.querySelector<HTMLElement>(".aim"),
+        how: box.hidden ? "" : box.querySelector("strong")!.textContent!,
+        hint: `${steps[on]?.textContent}: ${box.querySelector("b")!.textContent}`,
+        last: on >= 0 && on === steps.length - 1,
+        names: !!document.querySelector("#party .add.aim"),
+      };
+    });
+    const aim = (await all.getProperty("aim")).asElement();
+    return { ...(await all.evaluate(({ how, hint, last, names }) => ({ how, hint, last, names }))), aim };
+  };
   for (const key of show) {
     await page.locator(".dock [data-t=home]").click();
     // Те же дороги, что и у карточки: зовём их её кнопкой
@@ -396,30 +434,42 @@ async function ways(solo: boolean) {
       continue;
     }
     await go.click();
-    let done = false;
-    for (let k = 0; k < 4 && !done; k++) {
-      await page.waitForTimeout(400);
-      const steps = await page.locator("#lesson small i").allInnerTexts();
-      const at = await page.locator("#lesson small i.on").innerText();
-      const aim = page.locator(".aim");
-      if (!(await aim.count())) break;
-      done = steps.at(-1) === at;
-      if (!done) await aim.click();
-    }
     // Гостей ещё нет: до своего имени дойти нельзя, рука остаётся у поля
-    if (!done && key !== "missions") await page.screenshot({ path: `${shots}/way-${solo ? "m" : "p"}-${key}.png` });
-    if (!done && key !== "missions") bad.push(`${key}: ${await page.locator("#lesson b").innerText()}`);
+    const there = (x: { last: boolean; names: boolean }) => (key === "missions" ? x.names : x.last);
+    let done = false;
+    let was = "";
+    // Дорога короче, но пока на пульте меняются кнопки, рука успевает показать и на вкладку
+    for (let k = 0; k < 6 && !done; k++) {
+      let now = await look();
+      await until(async () => {
+        now = await look();
+        return now.how === roads[key]!.how && now.hint !== was && !!now.aim;
+      });
+      if (!now.aim) break;
+      if (there(now)) {
+        // Рука не должна тут же уйти обратно
+        await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+        now = await look();
+      }
+      done = there(now);
+      was = now.hint;
+      if (!done) await now.aim?.click();
+    }
+    if (!done) await page.screenshot({ path: `${shots}/way-${solo ? "m" : "p"}-${key}.png` });
+    if (!done) bad.push(`${key}: ${await page.locator("#lesson b").innerText()}`);
     await page.locator("#lesson button:last-child").click();
     if (key !== "battle") continue;
     // Игра уже идёт: на другую игру рука зовёт к кнопкам этой, а потом мы её заканчиваем
     await page.locator(".dock [data-t=home]").click();
     await card("otzyvy", "guess");
-    await page.waitForTimeout(400);
-    check(`${where}: в игре рука ведёт к её кнопкам`, await page.locator(".dock [data-t=screen].aim").isVisible());
+    const leads = await until(() => page.locator(".dock [data-t=screen].aim").isVisible());
+    check(`${where}: в игре рука ведёт к её кнопкам`, leads);
     await page.locator("#lesson button:last-child").click();
     await page.locator(".dock [data-t=screen]").click();
     await page.locator("#stop").click();
-    await page.waitForTimeout(700);
+    const over = async () =>
+      (await page.locator("#stop").isHidden()) && !(await page.locator("#screen.gaming").count());
+    if (!(await until(over))) check(`${where}: игра закончилась`, false);
   }
   check(`${where}: «Показать кнопку» доводит до места, дорог ${show.length} ${bad.join("; ")}`, !bad.length);
   await page.context().close();
