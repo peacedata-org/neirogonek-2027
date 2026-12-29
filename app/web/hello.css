@@ -1656,7 +1656,7 @@ article.open h3 button {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(245px, 26%)), 1fr));
   gap: 26px;
-  margin-top: clamp(24px, 2.8vw, 42px);
+  margin-top: clamp(38px, 3.6vw, 54px);
 }
 .quizzes article {
   position: relative;
@@ -1703,17 +1703,22 @@ article.open h3 button {
 }
 .quizzes em {
   position: absolute;
-  top: -14px;
-  right: -12px;
-  padding: 7px 13px 11px;
-  /* Рамка это красный фон, белое лежит поверх: у border на повороте рвётся край */
-  background: linear-gradient(#fff, #fff) 50% / calc(100% - 6px) calc(100% - 6px) no-repeat #a81a2a;
-  color: #a81a2a;
-  box-shadow: 4px 4px 0 var(--ink);
+  top: -44px;
+  right: -34px;
+  padding: 34px 30px 38px;
+  background: url("./hello/burst.svg") 0 0 / 100% 100% no-repeat;
+  color: var(--ink);
   font:
-    400 17px/1 "Dela",
+    400 18px/1 "Dela",
     sans-serif;
-  transform: rotate(5deg);
+  transform: rotate(8deg);
+}
+/* Ближе к краю звезда вылезла бы за экран */
+@media (max-width: 1100px) {
+  .quizzes em {
+    top: -38px;
+    right: -14px;
+  }
 }
 .quizzes p {
   padding: 10px 18px 0;
