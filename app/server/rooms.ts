@@ -16,7 +16,7 @@ import {
   type View,
 } from "../shared.ts";
 import { clipFrom, linkIn } from "../sites.ts";
-import { TILES } from "../tiles.ts";
+import { TILES, tileKey } from "../tiles.ts";
 import { reading } from "../web/pieces.ts";
 import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
@@ -80,6 +80,8 @@ export type Client = {
   noCollect?: boolean;
   /** На странице телевизора или пульта ещё нет плитки «Гарри Поттер». */
   noPotter?: boolean;
+  /** Или «Гарри Поттер» там ещё последний, а не второй. */
+  potterLast?: boolean;
   /** Страница открыта до «Рекламной паузы»: ролик она поставит поверх ответа, ей хватит картинки */
   noAds?: boolean;
   zone?: number;
@@ -134,6 +136,11 @@ const LATE = 500; // команда, которая пришла так скор
 const VOLUME = ["vp", "vm", "vol", "mute"];
 const ASKS = Number(process.env.SHOW_ASKS ?? 800); // вопросов Аркадию на комнату, пока она живёт в памяти
 /** Что видит гость, пока клип готовится */
+/** Порядок плиток до 29 декабря: «Гарри Поттер» последний. Им пронумерованы старые файлы вечеров */
+const OLD_MENU = [...TILES.filter((t) => t.game !== "potter").map(tileKey), "potter"];
+/** Где «Гарри Поттер» на странице: на своём месте, ещё нет или пока последний */
+const potterAt = (x: Client) => (x.noPotter ? 1 : x.potterLast ? 2 : 0);
+
 const STAGES: Record<Stage, string> = {
   queue: "В очереди: сначала докачаю предыдущий клип",
   look: "Смотрю, что за ролик",
@@ -301,14 +308,24 @@ export class Rooms {
       parts?: Parts;
       used?: string[];
       menuSize?: number;
+      menu?: (string | undefined)[];
       sel?: number;
       card?: number | null;
     }>(file);
     if (!saved && !(tv && (demo ? LIMITS.demos : LIMITS.rooms).ok(ip))) return null;
-    // До «Гарри Поттера» было 10 плиток. Сохраняем выбранную кнопку под ними и открытый сбор вопросов.
-    const { facts = [], parts, menuSize = 10, ...state } = saved ?? {};
-    if (state.card === menuSize) state.card = TILES.length;
-    if (state.sel !== undefined && state.sel >= menuSize) state.sel += TILES.length - menuSize;
+    // Плитки с тех пор могли переставить. Сохраняем выбранную, кнопку под ними и открытый сбор вопросов.
+    // Без списка: до «Гарри Поттера» было 10 плиток, потом он стоял последним.
+    const { facts = [], parts, menuSize = 10, menu = OLD_MENU.slice(0, menuSize), ...state } = saved ?? {};
+    if (state.card === menu.length) state.card = TILES.length;
+    const { sel } = state;
+    if (sel !== undefined)
+      state.sel =
+        sel < menu.length
+          ? Math.max(
+              0,
+              TILES.findIndex((t) => tileKey(t) === menu[sel]),
+            )
+          : sel + TILES.length - menu.length;
     const { mine = [] } = state as { mine?: Song[] };
     const alive = { ...state, mine: mine.filter((s) => this.links.file(s.clip, "ready.mp4")) };
     // У продолжающегося вечера своя история. В новый берём только номера кадров и вопросов про Гарри Поттера,
@@ -1494,6 +1511,7 @@ class Room {
       writeJson(this.file, {
         ...this.show.s,
         menuSize: TILES.length,
+        menu: TILES.map(tileKey),
         code: known.code,
         pin: known.pin,
         who: known.who,
@@ -1589,10 +1607,10 @@ class Room {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
       if (tv) {
-        const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + (ws.data.noPotter ? 3 : 0);
+        const layout = (ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2) + potterAt(ws.data) * 3;
         const plain = !!ws.data.noAds && state.game?.name === "frame";
         ws.send(
-          (screens[layout + (home ? 6 : 0) + (plain ? 12 : 0)] ??= JSON.stringify({
+          (screens[layout + (home ? 9 : 0) + (plain ? 18 : 0)] ??= JSON.stringify({
             ...state,
             ...(plain && { game: { ...state.game!, media: null } }),
             ...this.show.menuFor(ws.data),
@@ -1608,7 +1626,7 @@ class Room {
         );
         continue;
       }
-      const phone = (phones[ws.data.noPotter ? 1 : 0] ??= JSON.stringify({
+      const phone = (phones[potterAt(ws.data)] ??= JSON.stringify({
         ...state,
         ...this.show.menuFor(ws.data),
         facts: this.facts,

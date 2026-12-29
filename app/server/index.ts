@@ -253,6 +253,7 @@ function live(req: Request, url: URL, server: Bun.Server<Client>, ip: string) {
       noCollect: tv && !url.searchParams.has("collect"),
       noAds: tv && !url.searchParams.has("ads"),
       noPotter: !url.searchParams.has("potter"),
+      potterLast: url.searchParams.get("potter") === "",
       previous: tv && !demo && /^[\w-]{16}$/.test(previous) ? previous : undefined,
       zone,
       home,
