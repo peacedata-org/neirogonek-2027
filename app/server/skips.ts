@@ -5,7 +5,8 @@ import type { Song } from "../shared.ts";
 import { type Pulse, type Row, SPAN } from "./pulse.ts";
 import { festive } from "./taste.ts";
 
-const WEEK = 7 * DAY;
+/** Сегодня и шесть суток до него, как «7 дней» на странице хозяина */
+const WEEK = 7;
 /** Показов меньше: столько пропусков набегает случайно, гости и любимые песни переключают через одну */
 const ENOUGH = 10;
 const SHARE = 0.8;
@@ -27,6 +28,6 @@ export function dull(rows: Row[]): Set<string> {
 
 /** Помечает песни, порядок по пометке складывает makeOrder. Новогодние не трогаем: ради них и собрались */
 export function sift(songs: Song[], pulse: Pick<Pulse, "read">, now = Date.now()) {
-  const found = dull(pulse.read(SPAN.day, dayOf(now - WEEK), ["song:", "skip:", "lessonSkip:"]));
+  const found = dull(pulse.read(SPAN.day, dayOf(now) - (WEEK - 1) * DAY, ["song:", "skip:", "lessonSkip:"]));
   for (const s of songs) s.dull = found.has(s.id) && !festive(s);
 }

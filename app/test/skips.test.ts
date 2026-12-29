@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { DAY } from "../day.ts";
-import { dayOf, Pulse, type Row, SPAN } from "../server/pulse.ts";
+import { Pulse, type Row, SPAN } from "../server/pulse.ts";
 import { makeOrder, Show } from "../server/show.ts";
 import { dull, sift } from "../server/skips.ts";
 import type { Song } from "../shared.ts";
@@ -50,20 +50,21 @@ describe("песни, которые переключают", () => {
     const bad = (id: string, at: number) => {
       for (let i = 0; i < 12; i++) for (const what of ["song", "skip"]) pulse.tally(`${what}:${id}`, at);
     };
-    bad("давно", NOW - 9 * DAY);
+    bad("давно", NOW - 7 * DAY);
+    bad("неделю", NOW - 6 * DAY);
     bad("сейчас", NOW - DAY);
     bad("ёлка", NOW);
     bad("снег", NOW);
     const songs = [
       song("давно", { dull: true }),
+      song("неделю"),
       song("сейчас"),
       song("ёлка", { group: "ng" }),
       song("снег", { tags: ["настр:новогоднее"] }),
       song("новая"),
     ];
     sift(songs, pulse, NOW);
-    expect(songs.filter((s) => s.dull).map((s) => s.id)).toEqual(["сейчас"]);
-    expect(dayOf(NOW - 7 * DAY)).toBeGreaterThan(NOW - 9 * DAY);
+    expect(songs.filter((s) => s.dull).map((s) => s.id)).toEqual(["неделю", "сейчас"]);
   });
   it("стоят ближе к концу, а заказ и сердечко их поднимают", () => {
     const list = Array.from({ length: 60 }, (_, i) => song(`s${i}`, { must: i < 20, dull: i < 3 }));
@@ -71,8 +72,12 @@ describe("песни, которые переключают", () => {
       for (const hour of [undefined, 20, 1]) {
         const order = makeOrder(list, seeded(i), hour);
         expect(order).toHaveLength(60);
-        for (const id of ["s0", "s1", "s2"]) expect(order.indexOf(id), `${i} ${hour}`).toBeGreaterThan(45);
+        expect(order.slice(-3).toSorted(), `${i} ${hour}`).toEqual(["s0", "s1", "s2"]);
       }
+    // На полке она одна, но первой всё равно не выйдет
+    const few = [song("одна", { tags: ["настр:ретро"], dull: true }), ...list.slice(3, 13)];
+    for (let i = 1; i < 20; i++) expect(makeOrder(few, seeded(i), 20).at(-1)).toBe("одна");
+    expect(makeOrder([few[0]!], seeded(1), 20)).toEqual(["одна"]);
     const show = new Show(list, TILES, { on: true, mode: "clip" }, seeded(3));
     show.do({ a: "love", x: "s1" });
     show.do({ a: "add", x: "s0" });

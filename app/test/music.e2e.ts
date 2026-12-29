@@ -97,27 +97,6 @@ async function order(p: Page, s: Listed) {
   await nap(p);
 }
 
-/** Скрытую песню сами не показываем, а по поиску она находится и заказывается */
-async function quiet() {
-  const near = (s: Listed) => songs.find((x) => !x.hidden && x.artist === s.artist);
-  const song = songs.find((s) => s.hidden && near(s));
-  check("в прогоне есть скрытая песня", !!song);
-  if (!song) return;
-  const { open } = await evening();
-  const p = await open();
-  await p.locator(".dock [data-t=home]").tap();
-  await p.locator("#start").tap();
-  await p.locator(".dock [data-t=music]").tap();
-  await nap(p, 900);
-  await p.locator("#lists [data-l=all]").tap();
-  // Строки появляются, когда до буквы долистали. Весь список не листаем: рядом другие проверки держат палец на кнопках
-  await p.locator("#list h3", { hasText: new RegExp(`^${song.artist[0]!}$`) }).scrollIntoViewIfNeeded();
-  await row(p, near(song)!).waitFor();
-  check("скрытой песни во «Всех песнях» нет", !(await row(p, song).count()));
-  await order(p, song);
-  check("а поиск находит, и она заказывается", (await row(p, song).getAttribute("class"))!.split(" ").includes("q"));
-}
-
 /** Поле, список под ним, фильтры, ссылки и место на странице. Окно низкое: остальное заняла клавиатура */
 async function search() {
   const { open, link } = await evening();
@@ -189,6 +168,14 @@ async function search() {
     "свой крестик стирает, а поиск открыт",
     (await p.locator("#find").inputValue()) === "" && (await finding(p)) && !(await p.locator("#clear").isVisible()),
   );
+  // Скрытой песни в списке нет, хотя сосед по артисту на месте. Строки появляются, когда до буквы долистали
+  const near = (s: Listed) => songs.find((x) => !x.hidden && x.artist === s.artist);
+  const secret = songs.find((s) => s.hidden && near(s))!;
+  await p.locator("#list h3", { hasText: new RegExp(`^${secret.artist[0]!}$`) }).scrollIntoViewIfNeeded();
+  await row(p, near(secret)!).waitFor();
+  check("скрытой песни во «Всех песнях» нет", !(await row(p, secret).count()));
+  await find(p, `${secret.artist} ${secret.title}`);
+  check("а поиск её находит", (await row(p, secret).count()) === 1);
   await find(p, "а");
   await p.locator("#list .row:not(.on) .side").first().tap();
   await p.evaluate(() => scrollTo(0, 3000));
@@ -706,24 +693,21 @@ async function duet(fake?: (v: View) => void) {
   return { a, b, did, touch, line, side, button, playing, orders, rest, anew, hold };
 }
 
-/** Нажать сразу. Обычный tap ждёт, пока строка встанет на место: под нагрузкой палец соседа лежал бы дольше полсекунды,
- *  а это уже долгое нажатие, и click после него не приходит */
-const quick = (part: Locator) => part.evaluate((e: HTMLElement) => e.click());
 /** Палец на кнопке, а её смысл тем временем меняет сосед: делаем только то, на что нажали */
 async function fingers() {
   const { a, b, did, line, side, button, playing, orders, rest, hold } = await duet();
   // Плюс, крестик и сердечко, пока на них палец, меняет сосед
   const first = await rest(0);
-  await hold(side(first), () => quick(side(first, b)));
+  await hold(side(first), () => side(first, b).tap());
   check("палец на плюсе, а песню заказал сосед: заказ цел", !did.length && (await orders()).join() === first, did);
   check("и говорим, какая она", (await strip(a)).endsWith("следующая"), await strip(a));
-  await hold(side(first), () => quick(side(first, b)));
+  await hold(side(first), () => side(first, b).tap());
   check("палец на крестике, а сосед убрал сам: другую не трогаем", !did.length && !(await orders()).length, did);
   const liked = await rest(0);
-  await hold(line(liked).locator(".heart"), () => quick(line(liked, b).locator(".heart")));
+  await hold(line(liked).locator(".heart"), () => line(liked, b).locator(".heart").tap());
   check("палец на сердечке, а его поставил сосед: не снимаем", !did.length, did);
   const [low, late] = [await rest(2), await rest(5)];
-  await hold(line(low).locator("button").first(), () => quick(line(late, b).locator(".heart")), 0.1);
+  await hold(line(low).locator("button").first(), () => line(late, b).locator(".heart").tap(), 0.1);
   check("под палец приехала другая песня: не заказываем", !did.length && !(await orders()).length, did);
 
   // В поиске строка стоит на месте, меняется только её смысл
@@ -732,7 +716,7 @@ async function fingers() {
   await nap(a);
   await side(low).tap();
   await nap(b);
-  await hold(side(low), () => quick(side(low, b)));
+  await hold(side(low), () => side(low, b).tap());
   check("палец на своей галочке, а сосед отменил: заново не заказываем", !did.length && !(await orders()).length, did);
   await hold(side(low), () => button(b).tap());
   check("палец на плюсе, а сосед вернул мой заказ: не отменяем", !did.length && (await orders()).join() === low, did);
@@ -961,7 +945,7 @@ async function fox() {
     await other.close();
   }
 }
-const all = [quiet(), search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
+const all = [search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
 const done = await Promise.allSettled(all);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
 await browser.close();

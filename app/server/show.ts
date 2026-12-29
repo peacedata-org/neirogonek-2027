@@ -88,12 +88,18 @@ const SONG = 1 / 12;
 const SOON = 5;
 
 /** Порядок на вечер: обязательные песни раньше, новогодние размазаны, один исполнитель не идёт подряд.
- *  Те, что все переключают, ближе к концу.
+ *  Те, что все переключают, в самом конце, на каких бы полках ни стояли.
  *  С часом начала песни ещё и берутся с полок этого времени: за столом семейные, после полуночи танцы.
  *  `before`: что прозвучит перед ними, того же исполнителя сразу следом не ставим. */
 export function makeOrder(songs: Song[], random: Random = Math.random, hour?: number, before: Song[] = []): string[] {
-  const back = (song: Song) =>
-    song.dull || (hour !== undefined && (rough(song) || LATER_ARTISTS.has(song.artist))) ? 1 : 0;
+  const good = songs.filter((s) => !s.dull);
+  if (good.length && good.length < songs.length) {
+    const first = makeOrder(good, random, hour, before);
+    const ahead = [...before, ...first.slice(-4).map((id) => good.find((s) => s.id === id)!)];
+    const bad = songs.filter((s) => s.dull);
+    return [...first, ...makeOrder(bad, random, hour === undefined ? hour : hour + first.length * SONG, ahead)];
+  }
+  const back = (song: Song) => (hour !== undefined && (rough(song) || LATER_ARTISTS.has(song.artist)) ? 1 : 0);
   const slots = songs.map((song) => ({ song, at: random() * (song.must ? 0.6 : 1) + back(song) }));
   for (const group of new Set(songs.map((s) => s.group))) {
     const part = slots.filter((x) => x.song.group === group).sort((a, b) => a.at - b.at);
