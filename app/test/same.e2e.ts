@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { chromium, type Frame, type Page } from "playwright-core";
 import { loadSongs } from "../server/songs.ts";
 import { PORT } from "./port.ts";
+import { skippable, soon } from "./skip.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const shots = process.argv[2] ?? "/tmp/shots-same";
@@ -48,6 +49,7 @@ async function open(path: string, width: number, height: number) {
   // Туториал уже прошли, подсказки вкладок видели: сравниваем сам пульт
   const mine = { taught: "1", "tip-screen": "1", "tip-guests": "1", "tip-more": "1", remote: "мой", solo: "свой" };
   await context.addInitScript((x) => sessionStorage.length || Object.assign(localStorage, x), mine);
+  await context.addInitScript(skippable);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
@@ -153,11 +155,15 @@ try {
     "СМС ушло модератору и прошло",
     await until(async () => (await pult.locator("#sent").innerText()).includes("принято")),
   );
-  // Облако висит секунды и повторится нескоро: караулим сразу
-  const flash = until(
+  // Облако висит секунды и повторится нескоро: караулим сразу. Часы телевизора двигаем, только когда всё остальное
+  // проверили: раньше это оборвало бы то, что он показывает
+  let late = false;
+  const flash = soon(
+    tv,
     async () => (await tv.locator("#sms p.on").allInnerTexts()).join().includes("Привет с лендинга"),
     60_000,
-  ).catch(() => false);
+    () => late,
+  ).catch((e: Error) => (console.log(`караульный: ${e.message}`), false));
   check("модератор видел именно его", moderated.join() === "Привет с лендинга", moderated);
   const [code, pin] = await Promise.all(["#code", "#pin"].map((at) => pult.locator(at).textContent()));
   const body = JSON.stringify({ code: code!.replace(/\D/g, ""), pin, me: "" });
@@ -191,10 +197,9 @@ try {
   check("и песня по ссылке", await until(async () => (await queue()) === 2), clip);
 
   await pult.locator("#find").click();
-  await land.waitForTimeout(700);
   check(
     "поле встаёт к верху пульта",
-    (await pult.locator("#find").evaluate((e) => e.getBoundingClientRect().top)) < 16,
+    await until(async () => (await pult.locator("#find").evaluate((e) => e.getBoundingClientRect().top)) < 16),
   );
   await land.screenshot({ path: `${shots}/лендинг-поиск.png` });
   await pult.locator("#out").click();
@@ -221,6 +226,7 @@ try {
   await land.screenshot({ path: `${shots}/лендинг-код.png` });
   await pult.locator("#screen [data-a=qr]").click();
 
+  late = true;
   check("сообщение видно на экране лендинга", await flash);
   await land.screenshot({ path: `${shots}/лендинг-смс.png` });
   await land.waitForTimeout(5500); // браузер помнит прошлое нажатие 5 секунд, а запросы проверки считает нажатиями

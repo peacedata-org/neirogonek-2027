@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { expect, test } from "vite-plus/test";
-import { type Judge, LATER, type Why } from "../server/moderator.ts";
+import { type Judge, LATER, type Why, WHY } from "../server/moderator.ts";
 import { FRESH, ROUND, SmsChat, STARS } from "../server/sms.ts";
 import { SMS_PAUSE } from "../shared.ts";
 
@@ -92,7 +92,11 @@ test("модератор молчит: сообщение не выходит, �
 test("правила срабатывают до нейросети", async () => {
   let asked = 0;
   const { x } = chat(async () => (asked++, "ok"));
-  expect(await x.send("", "заходи на site.ru", guest("p1"))).toMatchObject({ ok: false, refused: true });
+  expect(await x.send("", "заходи на site.ru", guest("p1"))).toMatchObject({
+    ok: false,
+    refused: true,
+    say: WHY.link,
+  });
   expect(asked).toBe(0);
 });
 
@@ -252,7 +256,7 @@ test("хозяин убирает сообщение и выключает ст�
   expect(news.at(-1)).toEqual(["второе слово"]);
   x.turn(false);
   expect(x.air()).toMatchObject({ on: false, list: [] });
-  expect(await x.send("", "третье слово", guest("p3"))).toMatchObject({ ok: false });
+  expect(await x.send("", "третье слово", guest("p3"))).toEqual({ type: "sent", ok: false, say: LATER.off });
   expect((JSON.parse(readFileSync(file, "utf8")) as { on: boolean }).on).toBe(false);
 });
 
