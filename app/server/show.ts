@@ -1052,6 +1052,15 @@ export class Show {
         this.move(other, 1);
         this.jump();
         return true;
+      case "song": {
+        // По ссылке на песню: вечер начинается сразу с неё, без приветствия. Идёт свой: она вступает в нём, заказы остаются
+        const song = typeof x === "string" && [...this.songs.values()].find(({ clip }) => clip === x);
+        if (!song) return !s.on && this.do({ a: "ok" });
+        if (song.id !== this.cur.id) this.do({ a: "playNow", x: song.id }, who);
+        if (!s.on || s.mode !== "clip") this.go("clip");
+        s.paused = false;
+        return true;
+      }
       case "love":
         return typeof x === "string" && this.songs.has(x) && this.love(x);
       case "later": {
