@@ -15,12 +15,18 @@ export function songUrl(kind: Kind, clip: string, search = "") {
 
 const safe = (x: string) =>
   x.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const meta = (key: "name" | "property", name: string, text: string) =>
+export const meta = (key: "name" | "property", name: string, text: string) =>
   `<meta ${key}="${name}" content="${safe(text)}">`;
+
+/** Общие теги страницы убираем: мессенджер берёт первый попавшийся */
+export const retag = (html: string, own: string[]) =>
+  html
+    .replace(/<meta (?:property="og:|name="twitter:)[^>]*>/g, "")
+    .replace("</title>", () => `</title>\n${own.join("")}`);
 
 /** card: есть ли у песни широкая картинка. Нет: показываем квадратную обложку */
 export function dress(html: string, { clip, artist, title }: Pick<Song, "clip" | "artist" | "title">, card: boolean) {
-  const own = [
+  return retag(html, [
     meta("property", "og:title", artist ? `${artist} — ${title}` : title),
     meta("property", "og:description", "Нажмите, и песня заиграет. Дальше караоке, игры и Аркадий Мандаринов"),
     meta("property", "og:url", `${SITE}/s/${clip}`),
@@ -30,9 +36,5 @@ export function dress(html: string, { clip, artist, title }: Pick<Song, "clip" |
     meta("name", "song", clip),
     meta("name", "song-title", title),
     meta("name", "song-artist", artist),
-  ].join("");
-  // Общие теги страницы убираем: мессенджер берёт первый попавшийся
-  return html
-    .replace(/<meta (?:property="og:|name="twitter:)[^>]*>/g, "")
-    .replace("</title>", () => `</title>\n${own}`);
+  ]);
 }

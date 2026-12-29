@@ -2421,17 +2421,41 @@ form.code button {
 }
 /* Позвать друзей: главная кнопка вкладки */
 #share {
-  gap: 16px;
-  min-height: 92px;
+  min-height: 96px;
   margin-bottom: 14px;
-  padding: 14px 22px;
+  padding: 14px 126px 14px 22px;
   border-radius: 28px;
   background: var(--gold);
   color: #21201f;
 }
-#share .ic {
-  width: 38px;
-  height: 38px;
+/* Подарок чуть выше кнопки. Открыли вкладку: один раз встряхнётся */
+#share .gift {
+  position: absolute;
+  right: 6px;
+  top: -12px;
+  width: 116px;
+  height: 107px;
+  transform-origin: 50% 90%;
+  animation: gift 0.9s 0.5s;
+}
+@keyframes gift {
+  20% {
+    transform: rotate(-7deg) scale(1.05);
+  }
+  40% {
+    transform: rotate(6deg) scale(1.05);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #share .gift {
+    animation: none;
+  }
 }
 #share b {
   font-size: 24px;

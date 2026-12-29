@@ -23,7 +23,7 @@ COPY app/facts.json app/letters.json app/version* ./
 COPY app/web/art ./web/art
 COPY app/web/cover ./web/cover
 COPY app/web/guide ./web/guide
-COPY app/web/hello/og.jpg ./web/hello/og.jpg
+COPY app/web/hello/og.jpg app/web/hello/gift.jpg ./web/hello/
 COPY tools/playlist/playlist.json tools/playlist/index.html tools/playlist/tags.json /src/tools/playlist/
 COPY --from=build /src/app/dist ./dist
 RUN mkdir -p /cache /data && chown bun:bun /cache /data

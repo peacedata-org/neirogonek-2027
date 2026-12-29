@@ -208,6 +208,14 @@ async function plainVisits(clip: string) {
     card.includes(`/s/${clip}"`) && /og:image" content="[^"]+\/c(ard|over)\//.test(card),
   );
   check("мессенджеру: общего заголовка нет", (card.match(/og:title/g) ?? []).length === 1);
+  const gift = await (await get("/podarok")).text();
+  check(
+    "«Поделиться»: лендинг с открыткой",
+    gift.includes("/gift.jpg") && !gift.includes("/og.jpg") && gift.includes('id="start"'),
+  );
+  const picture = await get("/gift.jpg");
+  check("открытка на месте", picture.status === 200 && picture.headers.get("content-type") === "image/jpeg");
+  check("слеш на конце не мешает", (await get("/podarok/")).headers.get("location") === "/podarok");
   check("обычный адрес прежний", (await (await get("/pc")).text()).includes("персональный новогодний"));
   check("песни нет: на главную", (await get("/s/AAAAAAAAAAA")).headers.get("location") === "/");
   check("телефону сразу /m", (await get(`/s/${clip}`, ANDROID)).headers.get("location") === `/m?s=${clip}`);
