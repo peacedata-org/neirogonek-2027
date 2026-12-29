@@ -4,7 +4,9 @@ import { chromium } from "playwright-core";
 import { selectTile, tileIndex } from "./menu.ts";
 import { base, shots } from "./site.ts";
 
-const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server", "--mute-audio"] });
+// В первой комнате до первого звука никто не нажимает: без разрешения Chrome первая стрелка ушла бы на включение звука
+const args = ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"];
+const browser = await chromium.launch({ channel: "chrome", args });
 const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors: string[] = [];
@@ -122,26 +124,67 @@ async function resume() {
   console.log("ok после смены эфира вернулись к тому же вопросу с тем же счётом");
 }
 
-async function play(previous?: string) {
+/** Вечер, который уже идёт и стоит в меню: страница, открытая посреди него, заставку канала не играет.
+ *  Начинает его второй экран, а как подключилась страница, уходит */
+async function evening() {
+  const room = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+  const ws = new WebSocket(`${base.replace("http", "ws")}/live?as=tv&room=${room}&frames&collect&ads`);
+  let pressed = false;
+  await new Promise<void>((ok, no) => {
+    const late = setTimeout(() => no(new Error("Вечер не начался")), 10_000);
+    ws.onerror = () => no(new Error("Второй экран не подключился"));
+    ws.onmessage = (e) => {
+      const m = JSON.parse(String(e.data)) as { type: string; mode?: string };
+      if (m.type !== "state") return;
+      if (!pressed) for (const a of ["ok", "menu"]) ws.send(JSON.stringify({ do: { a } }));
+      pressed = true;
+      if (m.mode !== "menu") return;
+      clearTimeout(late);
+      ok();
+    };
+  });
+  // Номер кладём один раз: следующая комната этого телевизора запишет свой
+  await tv.addInitScript((id) => localStorage.getItem("room") || localStorage.setItem("room", id), room);
+  const joined = tv.waitForEvent("websocket", (x) => x.url().includes("/live?as=tv"));
+  await tv.goto(base + "/tv");
+  const line = await joined;
+  await tv.locator("#tv[data-m=menu] #tiles .tile.on").waitFor();
+  const alone = line.waitForEvent(
+    "framereceived",
+    (f) => (JSON.parse(String(f.payload)) as { tvs?: number }).tvs === 1,
+  );
+  ws.close();
+  await alone;
+  return room;
+}
+
+/** Новая комната на том же телевизоре, с самого начала */
+async function anew(previous: string) {
   await tv.goto(base + "/tv?new");
   await tv.locator("#hello.on .codes:not(:empty)").waitFor();
   const room = await tv.evaluate(() => localStorage.getItem("room"));
   assert.ok(room && room !== previous);
-  if (!previous) {
-    await phone.addInitScript(() => localStorage.setItem("taught", "1"));
-    await phone.goto(base + "/remote#" + room);
-    await phone.click("#start");
-    assert.equal(await phone.locator("#plays button").first().getAttribute("data-air"), "frame");
-  } else await enter();
+  await enter();
   await tv.locator("#tv:not(.idle):not(.opener)").waitFor({ timeout: 25000 });
   await tv.locator("#ident.on").waitFor({ state: "hidden" });
   await tv.keyboard.press("Escape");
+  return room;
+}
+
+async function play(previous?: string) {
+  const room = previous ? await anew(previous) : await evening();
+  if (!previous) {
+    await phone.addInitScript(() => localStorage.setItem("taught", "1"));
+    await phone.goto(base + "/remote#" + room);
+    assert.equal(await phone.locator("#plays button").first().getAttribute("data-air"), "frame");
+  }
   await tv.locator("#tiles .tile:first-child.on", { hasText: "Что за кадром?" }).waitFor();
   if (!previous) {
     const peek = await tv
       .locator("#tiles .tile")
       .nth(6)
-      .evaluate((tile) => {
+      .evaluate(async (tile) => {
+        await document.fonts.ready; // от шрифта зависит высота ряда
         const row = tile.getBoundingClientRect();
         return (document.querySelector("#tileWindow")!.getBoundingClientRect().bottom - row.top) / row.height;
       });
