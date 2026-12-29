@@ -388,6 +388,16 @@ await Promise.all(
         await page.locator("#program article h3 button").nth(k).click();
         await page.waitForTimeout(400);
       }
+      // Пока сценка идёт, у неё класс play: чужое правило .play однажды сжало её вдвое
+      const toon = page.locator("#program article.open .toon.play");
+      await toon.waitFor({ timeout: 3000 }).catch(() => {});
+      const sizes = await toon.evaluateAll((all) =>
+        all.map((e) => [e.querySelector(".frame")!.clientWidth, e.parentElement!.clientWidth] as const),
+      );
+      check(
+        `${name}: сценка идёт во всю ширину (${sizes.join("; ")})`,
+        sizes.length === 1 && sizes.every(([frame, column]) => frame > column * 0.9),
+      );
       const lesson = await remote.locator("#lesson").innerText();
       check(`${name}: пульт подсказывает по разделу`, lesson.includes("Как "));
       const line = (await page.locator("#program article.open").getAttribute("data-line"))!;
