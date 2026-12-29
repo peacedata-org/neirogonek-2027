@@ -39,6 +39,11 @@ describe("Гарри Поттер", () => {
       }
       if (q.kind.startsWith("Раунд 4")) expect(["Верю!", "Не верю!"]).toContain(q.answer);
       game.phase = "answer";
+      if (q.picture === "potter229.webp") {
+        expect(viewGame(game).note).toContain("Kolin Toney, CC BY-SA 2.0");
+        expect(speech(game)).toContain("«Узник Азкабана»");
+        expect(speech(game)).not.toContain("Kolin Toney");
+      }
       expect(viewGame(game)).toMatchObject({
         answer: q.answer,
         note: q.note,

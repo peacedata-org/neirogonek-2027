@@ -4,7 +4,7 @@ import type { Question } from "./game.ts";
 // https://www.harrypotter.com/series (эпизоды 1 и 2, актёры, декорации, костюмы и спецэффекты)
 // https://www.wbstudiotour.co.uk/explore-the-tour/ (декорации и реквизит фильмов)
 type Row = [question: string, answer: string, note: string];
-type Picture = [...Row, number];
+type Picture = [...Row, file: number, credit?: string];
 type Choice = [question: string, options: [string, string, string], correct: 1 | 2 | 3, note: string];
 type Fact = [statement: string, trueOrFalse: boolean, note: string];
 
@@ -29,7 +29,10 @@ function topic(subject: string, choices: Choice[], pictures: Picture[], open: Ro
     cards(
       "2 · Картинки",
       pictures.map(([text, answer, note]) => [text, answer, note]),
-    ).map((q, i) => ({ ...q, picture: `potter${pictures[i]![3]}.webp` })),
+    ).map((q, i) => {
+      const [, , , file, credit] = pictures[i]!;
+      return { ...q, picture: `potter${file}.webp`, ...(credit && { note: `${q.note} ${credit}`, sayNote: q.note }) };
+    }),
     cards("3 · Без вариантов", open),
     cards(
       "4 · Верю или нет",
@@ -1205,8 +1208,9 @@ const topics = [
       [
         "Кто снял фильм, где впервые появился этот трёхэтажный автобус?",
         "Альфонсо Куарон",
-        "«Узник Азкабана», 2004. Фото Kolin Toney, CC BY-SA 2.0.",
+        "«Узник Азкабана», 2004.",
         229,
+        "Фото Kolin Toney, CC BY-SA 2.0.",
       ],
       [
         "Как называется приём, когда зелёный фон за игроком заменяют трибунами?",

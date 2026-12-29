@@ -17,6 +17,8 @@ export type Question = {
   big?: boolean;
   answer: string;
   note?: string;
+  /** Для голоса опускаем подпись фотографа и лицензию, на экране они остаются. */
+  sayNote?: string;
   picture?: string;
   reveal?: string;
   source?: string;
@@ -318,7 +320,7 @@ export function speech(g: Saved, i = g.i, phase = g.phase): string | null {
   if (phase === "rules") return rulesSpeech(g.name, g.again ?? 0);
   if (phase === "answer") {
     const answer = g.name === "frame" || g.name === "potter" ? unnumber(q.answer) : q.answer;
-    return q.open && RUBRICS[q.kind] ? null : `${answer.replace(/[.!?]+$/, "")}. ${q.note ?? ""}`.trim();
+    return q.open && RUBRICS[q.kind] ? null : `${answer.replace(/[.!?]+$/, "")}. ${q.sayNote ?? q.note ?? ""}`.trim();
   }
   if ((g.name === "frame" || g.name === "potter") && phase === "ask") return questionSpeech(q);
   if (phase === "react") return g.react ?? null;
