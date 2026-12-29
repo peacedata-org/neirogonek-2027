@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { ADS, ECHOES, frame, MIX, previousFrames } from "../server/frames.ts";
 import { makeQuiz, opening, reaction, sceneId, speech, viewGame, type Saved } from "../server/game.ts";
 describe("Что за кадром?", () => {
@@ -124,7 +124,7 @@ describe("Что за кадром?", () => {
       expect(viewGame(g).media).toBeNull();
       g.phase = "answer";
       const { media, picture } = viewGame(g);
-      expect(picture).toBe(q.reveal);
+      expect(picture).toBe(q.reveal!);
       if (q.kind !== ADS) {
         expect(media).toBeNull();
         expect(reaction(g, 0)).toBe("Очко команде «Оливье»!");

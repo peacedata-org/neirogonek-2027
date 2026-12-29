@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { type Judge, LATER, type Why, WHY } from "../server/moderator.ts";
 import { FRESH, ROUND, SmsChat, STARS } from "../server/sms.ts";
 import { SMS_PAUSE } from "../shared.ts";

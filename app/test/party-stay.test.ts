@@ -1,5 +1,5 @@
 /** Какие кадры миссий и премии листаются сами, а какие ждут «Дальше». Сам таймер общий для всех передач, он в server/rooms.ts */
-import { expect, it } from "vite-plus/test";
+import { expect, it } from "bun:test";
 import { Party } from "../server/parts/party.ts";
 import type { Slide } from "../shared.ts";
 

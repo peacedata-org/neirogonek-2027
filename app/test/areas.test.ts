@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "bun:test";
 import { AREAS, CORE, EXTRA, pick, QUIET, THROUGH } from "./areas.ts";
 import { CHECKS, NAMES } from "./checks.ts";
 

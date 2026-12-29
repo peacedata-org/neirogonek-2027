@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it } from "bun:test";
 import { ownComment, OWN_COMMENTS } from "../server/own-comment.ts";
 
 it("в задание уходит одна и та же тема без текста гостя, имён и команд", async () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import { makeBubble } from "../web/bubble.ts";
 
 /** Страницы здесь нет: хватает того, что облако трогает само */

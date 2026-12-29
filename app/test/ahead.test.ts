@@ -1,5 +1,5 @@
 /** Как страница телевизора обходится с зеркалами: когда пробует, когда верит и когда больше не трогает */
-import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
 import type { View } from "../shared.ts";
 import { blank, haul, PULSE } from "../web/haul.ts";
 import type { Ask } from "../web/stock.ts";

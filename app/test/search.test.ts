@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import type { Listed } from "../shared.ts";
 import { linkOf, search } from "../web/search.ts";
 import { cleanLink } from "../server/links.ts";

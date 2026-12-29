@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { barsOf, DAY, dateOf, dayFrom, dayOf, HOUR, MINUTE } from "../day.ts";
 import { HOSTS } from "../server/geo.ts";
 import { answer, tape } from "../server/guests.ts";
@@ -326,7 +326,7 @@ describe("откуда смотрят", () => {
     w.at("2026-12-29T12:00");
     w.p.step("вечер 0", "open", "tv", msk2);
     w.p.placed("drop", msk1);
-    const line = (x: object, viewers: number, minutes = 0, drops = 0, stalls = 0) => {
+    const line = <T extends object>(x: T, viewers: number, minutes = 0, drops = 0, stalls = 0) => {
       return { ...x, viewers, minutes, drops, stalls };
     };
     const first = [line(tver, 2, 90), line(msk1, 1, 0, 3), line(rent, 1, 0, 0, 1)];

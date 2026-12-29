@@ -1,5 +1,5 @@
 /** Зеркало закрыто у провайдера: запрос оборвали или он молчит. Ответ 404 и остальное про зеркала в ahead.test.ts */
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { View } from "../shared.ts";
 
 const M1 = "https://m1.example.org";

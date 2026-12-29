@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { dress, songUrl } from "../server/song-link.ts";
 import { Show } from "../server/show.ts";
 import type { Song } from "../shared.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { beat } from "../server/beat.ts";
 import { Readers, readers } from "../server/readers.ts";
 import { census } from "../server/watch.ts";

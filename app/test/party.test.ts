@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { AWARDS, CHEERS } from "../server/parts/awards.ts";
 import { DONE, MISSED, MISSIONS } from "../server/parts/missions.ts";
 import { Party, type PartyView } from "../server/parts/party.ts";
@@ -186,7 +186,7 @@ describe("передача на ходу", () => {
     show.say(show.slide!.say!);
     p.receive({ do: "add", name: "Орион" }, A);
     show.renew(p.fresh("missions"));
-    expect(show.s.say).toBe(show.slide!.say);
+    expect(show.s.say).toBe(show.slide!.say!);
   });
   it("отметка «выполнено» успевает на экран, показанное не перетасовывается", () => {
     const p = fill("Вега");

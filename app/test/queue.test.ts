@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { CHECKS, expand, GROUPS, NAMES } from "./checks.ts";
 import { blend, guess, type Job, LIMIT, limit, Line, PATIENCE, same } from "./queue.ts";
 
@@ -113,7 +113,7 @@ test("те же неудачи узнаём, когда разошлись то�
 });
 
 test("таблица проверок: общее имя зовёт все части", () => {
-  expect(expand("swap")).toEqual(GROUPS.swap);
+  expect(expand("swap")).toEqual(GROUPS.swap!);
   expect(expand("swap").length).toBeGreaterThan(1);
   for (const [name, parts] of Object.entries(GROUPS)) {
     expect(NAMES).not.toContain(name);

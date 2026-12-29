@@ -1,6 +1,6 @@
 /** Клип в запас не ложится: целиком его просят один раз, дальше только один и тот же кусок. В браузере (stall.e2e.ts)
  *  видно лишь первые попытки, а здесь и те, до которых пауза уже долгая */
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { View } from "../shared.ts";
 import { blank, haul } from "../web/haul.ts";
 import type { Ask } from "../web/stock.ts";

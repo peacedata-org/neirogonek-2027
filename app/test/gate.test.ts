@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { CROWD, Gate, REST, SIEGE } from "../server/gate.ts";
 
 const make = () => {

@@ -1,5 +1,5 @@
 /** Темп запросов страницы хозяина: пока ждём, молчим, после удачи отдыхаем, после сбоя пробуем скорее */
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { asker } from "../web/ask.ts";
 
 const FRESH = 20_000;

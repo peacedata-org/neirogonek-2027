@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "bun:test";
 import { explain, type Kind, SAY } from "../server/errors.ts";
 import { check, cleanLink, readLink } from "../server/links.ts";
 import { sound } from "../server/rate.ts";

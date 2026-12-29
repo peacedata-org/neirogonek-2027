@@ -1,6 +1,6 @@
 /** Песня вступает ещё в кино, а клип её подхватывает: расчёт громкости и погони. Плееры поддельные, время двигаем сами.
  *  Настоящий Chrome и звук смотрит opener.e2e.ts */
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 
 vi.stubGlobal("location", { origin: "https://show.example.org", pathname: "/tv" });
 const { makePrelude } = await import("../web/prelude.ts");

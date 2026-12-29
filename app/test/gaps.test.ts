@@ -1,5 +1,5 @@
 /** Пауза между клипами на сервере: что принимаем от экрана, как считаем обычную и худшую, как делим по версиям */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "bun:test";
 import { QUARTER } from "../server/card.ts";
 import { answer, gaps, hear, reaches, sane } from "../server/gaps.ts";
 import { DAY, dayOf, HOUR, Pulse, type Row, SPAN } from "../server/pulse.ts";

@@ -527,14 +527,13 @@ if (fresh) console.log("Зависимости поставлены");
 const vp = `${modules}/.bin/vp`;
 // Долгие модульные тесты записаны в таблице проверок и идут вместе с браузерами
 const slow = new Set(Object.values(CHECKS).map((x) => x.file));
-const specs = readdirSync(import.meta.dir).filter((f) => f.endsWith(".spec.ts") && !slow.has(f));
+const tests = readdirSync(import.meta.dir).filter((f) => /\.(test|spec)\.ts$/.test(f) && !slow.has(f));
 const slot = await wait("быстрая 0", () => any("быстрая", QUICK));
 const build = quick("сборка", ["bun", "run", "build"]);
 const rest = Promise.all([
   quick("формат", [vp, "fmt", "--check"]),
   quick("check", [vp, "check", "--no-fmt", "--quiet"]),
-  quick("тесты", [vp, "test", "run"], /Tests\s.*?(\d+) passed/),
-  quick("тесты bun", ["bun", "test", "--parallel", ...specs.map((f) => `./test/${f}`)], /(\d+) pass/),
+  quick("тесты", ["bun", "test", "--parallel", ...tests.map((f) => `./test/${f}`)], /(\d+) pass/),
   build,
 ]).then(async (done) => {
   await slot.free();
