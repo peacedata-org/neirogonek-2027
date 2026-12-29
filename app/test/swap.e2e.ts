@@ -904,6 +904,8 @@ async function rest() {
             set.call(v, ${gone} ? to : "/clip/none");
           } });
         });`;
+        // Отказ приходит не сразу: поспеши новая сказать «играю», и возвращать эфир было бы уже некому
+        await x.page.route(/\/clip\/none/, (r) => Bun.sleep(2000).then(() => r.fulfill({ status: 404 })));
         await s.deploy(spoil("torn", code));
         await x.phone.ready();
         await idle(x, 61);
@@ -926,27 +928,29 @@ async function rest() {
       async (name, { x }) => {
         check(`${name}: стоим`, await pause(x, "clip"));
         const { n, at } = await place(x);
-        await x.run(`(() => {
-          const v = document.querySelector("video");
-          const { get, set } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
-          window.torn = true;
-          Object.defineProperty(v, "src", { configurable: true, get() { return get.call(v); }, set(to) { set.call(v, window.torn ? "/clip/none" : to); } });
-          v.src = "";
-        })()`);
-        await Bun.sleep(8000);
+        let torn = true;
+        // Сервер жив, не отдаётся один этот клип
+        await x.page.route(/\/clip\/.*torn/, (r) => (torn ? r.abort() : r.continue()));
+        await x.run(`(() => { const v = document.querySelector("video"), at = v.currentTime;
+          v.src = "/clip/${x.phone.last()!.song.clip}?torn"; v.currentTime = at; })()`);
+        await Bun.sleep(11_000); // две неудачи позади, до третьей попытки ещё несколько секунд
         const it = x.phone.last()!;
         const now = await x.look();
         check(`${name}: песню не листаем, вечер стоит`, it.paused && it.n === n && !now.warn, [
           it.paused,
           it.n,
           n,
-          now.warn,
+          now,
         ]);
-        await x.run("(window.torn = false)");
-        x.phone.act("play", 1);
-        const goes = await until(async () => (await x.look()).sounds, 15_000);
+        torn = false;
+        await x.page.mouse.click(640, 360); // так ОК приходит на телевизоре с курсором
+        const goes = await until(async () => (await x.look()).sounds, 8000);
         const after = await x.look();
-        check(`${name}: сняли, и играет она же`, goes && x.phone.last()!.n === n && !after.warn, [n, at, after]);
+        check(
+          `${name}: один щелчок, и играет она же с того же места`,
+          goes && x.phone.last()!.n === n && !after.warn && Math.abs(after.at - at) < 3,
+          [n, x.phone.last()!.n, at, after],
+        );
       },
     ],
   ];
