@@ -165,7 +165,7 @@ export const EXTRA: Row[] = [
   [/^web\/live\.ts$|^server\/(index|root)\.ts$/, ["lag", "fresh", ...WIDE]],
   // Игра, каталог и сохранённая комната: без них не живёт ни одна комната
   [/^server\/(game|library)\.ts$/, ["fit", "frame", "art", "buttons", ...WIDE]],
-  [/^server\/(songs|files)\.ts$/, ["dup", "links", "stock", "vitrina", ...WIDE]],
+  [/^server\/(songs|files)\.ts$/, ["dup", "links", "ready", "stock", "vitrina", ...WIDE]],
   [/^shared\.ts$/, WIDE],
   [/^tiles\.ts$/, ["art", "frame", "news", "help", "lag", ...WIDE]],
 ];

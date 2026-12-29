@@ -137,7 +137,7 @@ describe("примеры из истории main", () => {
       "app/test/midnight.test.ts",
     );
     expect(night.tier).toBe("часть");
-    expect(night.names).toEqual(wide("midnight", "sound", "subs"));
+    expect(night.names).toEqual(wide("midnight", "ready", "sound", "subs"));
     const questions = choose("app/server/questions.ts", "app/test/bank.test.ts");
     expect(questions.tier).toBe("часть");
     expect(questions.names).toEqual(expect.arrayContaining(wide("vitrina", "game", "fit")));
