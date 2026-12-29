@@ -54,7 +54,7 @@ const USED = 1500;
 /** Песни по обе стороны перебивки */
 export type Between = { prev: Song; next: Song };
 type Random = () => number;
-type Menu = { legacyMenu?: boolean; noCollect?: boolean; noPotter?: boolean };
+type Menu = { legacyMenu?: boolean; noCollect?: boolean; noPotter?: boolean; potterLast?: boolean };
 /** За сколько миллисекунд ждём второе нажатие стрелки */
 const TWICE = 2500;
 /** Двое гостей нажали «Дальше» вместе: второе нажатие приходит не позже */
@@ -810,18 +810,25 @@ export class Show {
   /** Кто и когда прервал Аркадия кнопкой «Дальше» */
   private cut = { n: 0, at: 0, who: "" };
 
-  /** У старой страницы может не быть первой или последней плитки. Служебные кнопки
-   * и сбор вопросов идут сразу за видимыми плитками, но в комнате нумерация общая. */
-  private menuLayout({ legacyMenu, noCollect, noPotter }: Menu) {
-    const offset = legacyMenu ? 1 : 0;
+  /** У старой страницы может не быть «Что за кадром?» или «Гарри Поттера», а до 29 декабря он стоял последним.
+   * Служебные кнопки и сбор вопросов идут сразу за видимыми плитками, но в комнате нумерация общая. */
+  private menuLayout({ legacyMenu, noCollect, noPotter, potterLast }: Menu) {
     const count = this.tiles.length;
-    const last = count - offset - (noPotter ? 1 : 0);
+    let shown = this.tiles.map((_, i) => i);
+    if (noPotter || potterLast) {
+      const potter = this.tiles.findIndex((t) => t.game === "potter");
+      shown = shown.filter((i) => i !== potter);
+      if (!noPotter && potter >= 0) shown.push(potter);
+    }
+    if (legacyMenu) shown.shift();
+    const last = shown.length;
     const collect = !legacyMenu && !noCollect;
     const visible = (i: number) => {
-      if (i < count) return Math.max(0, Math.min(last - 1, i - offset));
+      const k = shown.indexOf(i);
+      if (i < count) return k >= 0 ? k : i ? last - 1 : 0;
       return last + (i - count) - (!collect && i >= count + 3 ? 3 : 0);
     };
-    const current = (i: number) => (i < last ? i + offset : count + (i - last));
+    const current = (i: number) => (i < last ? shown[i]! : count + (i - last));
     return { last, collect, visible, current };
   }
 

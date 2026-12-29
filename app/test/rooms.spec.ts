@@ -286,7 +286,7 @@ test.concurrent("задержанный голос не оживает посл�
 
 test.concurrent("старое меню: цифры пульта, стрелки и ОК открывают ту плитку, которую видно", async () => {
   const { enter, rooms } = studio(undefined, [{ id: "q", kind: "Вопрос", text: "Что?", answer: "Да" }]);
-  const old = await enter("same", "before", true, { legacyMenu: true });
+  const old = await enter("same", "before", true, { legacyMenu: true, noPotter: true });
   const tv = await enter("same", "now", true);
   const remote = await enter("same", ANNA);
   await old.send({ do: { a: "ok" } });
@@ -294,10 +294,11 @@ test.concurrent("старое меню: цифры пульта, стрелки 
   await old.send({ do: { a: "ok" } });
   expect(old.view().game?.name).toBe("battle");
   await remote.send({ do: { a: "menu" } });
-  await remote.send({ do: { a: "right" } });
-  expect([old.view().sel, tv.view().sel]).toEqual([1, TILES.findIndex((t) => t.action === "orders")]);
+  for (const a of ["down", "left", "left"]) await remote.send({ do: { a } });
+  const orders = TILES.findIndex((t) => t.action === "orders");
+  expect([old.view().sel, tv.view().sel]).toEqual([1, orders]);
   await old.send({ do: { a: "ok" } });
-  expect([old.view().card, tv.view().card]).toEqual([1, 2]);
+  expect([old.view().card, tv.view().card]).toEqual([1, orders]);
   await remote.send({ do: { a: "tile", x: "frame" } });
   expect(tv.view().game?.name).toBe("frame");
   await remote.send({ do: { a: "tile", x: 0 } });
@@ -324,8 +325,41 @@ test.concurrent("страница до Гарри Поттера сохраня�
   expect([old.view().card, remote.view().card, tv.view().card]).toEqual([last, last, last + 1]);
   await old.send({ do: { a: "back" } });
   await old.send({ do: { a: "up" } });
-  expect(TILES[old.view().sel]?.game).toBe("movies");
+  expect(TILES.filter((t) => t.game !== "potter")[old.view().sel]?.game).toBe("movies");
   rooms.finish();
+});
+
+test.concurrent("страница, где Гарри Поттер ещё последний, открывает ту плитку, которую видно", async () => {
+  const { enter, rooms } = studio();
+  const old = await enter("same", "before", true, { potterLast: true });
+  const tv = await enter("same", "now", true);
+  await old.send({ do: { a: "ok" } });
+  await old.send({ do: { a: "menu" } });
+  await old.send({ do: { a: "right" } });
+  expect([old.view().sel, TILES[tv.view().sel]?.game]).toEqual([1, "battle"]);
+  await old.send({ do: { a: "ok" } });
+  expect(tv.view().game?.name).toBe("battle");
+  await old.send({ do: { a: "tile", x: "potter" } });
+  expect(tv.view().game?.name).toBe("potter");
+  await old.send({ do: { a: "stop" } });
+  expect([old.view().sel, tv.view().sel]).toEqual([TILES.length - 1, 1]);
+  rooms.finish();
+});
+
+test.concurrent("в файле вечера со старым порядком плиток выбранная остаётся той же", async () => {
+  const { dir, rooms, evening } = studio();
+  const { room } = await evening();
+  rooms.finish();
+  const file = `${dir}/rooms/${room}.json`;
+  const old = JSON.parse(readFileSync(file, "utf8"));
+  delete old.menu;
+  writeJson(file, { ...old, on: true, mode: "menu", card: null, sel: 1 });
+  for (let i = 0; i < 2; i++) {
+    const next = studio(dir);
+    const tv = await next.enter(room, "tv", true);
+    expect(TILES[tv.view().sel]?.game).toBe("battle");
+    next.rooms.finish();
+  }
 });
 
 test.concurrent("в старом файле вечера сбор вопросов не превращается в стол заказов", async () => {
@@ -335,6 +369,7 @@ test.concurrent("в старом файле вечера сбор вопросо
   const file = `${dir}/rooms/${room}.json`;
   const old = JSON.parse(readFileSync(file, "utf8"));
   delete old.menuSize;
+  delete old.menu;
   writeJson(file, { ...old, on: true, mode: "studio", card: 10, sel: 14 });
   for (let i = 0; i < 2; i++) {
     const next = studio(dir);
