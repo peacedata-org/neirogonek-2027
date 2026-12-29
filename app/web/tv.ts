@@ -37,7 +37,7 @@ import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie } from "./players.ts";
 import { quiet } from "./ripe.ts";
-import { able, cause, makeStill, tell, WAITS } from "./stall.ts";
+import { able, cause, empty, makeStill, tell, WAITS } from "./stall.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
@@ -46,6 +46,7 @@ fails();
 visit();
 const tv = $("tv");
 const video = role("video", () => $<HTMLVideoElement>("v"));
+const weak = $("weak");
 /** Чем сейчас звучит песня. Обычно это клип, а у телефона с погасшим экраном одна его звуковая дорожка: см. listen() */
 let player: HTMLMediaElement = video;
 let S: View | null = null;
@@ -248,6 +249,7 @@ const post = live(
     told = 0; // после обрыва сервер о нас ничего не помнит: расскажем сразу, как вернёмся
     owed = true;
     reconnected = true;
+    if (S) S.weak = undefined; // убрать подсказку сервер уже не сможет
     others = null; // снова без связи: возвращаться пока не к кому
     if (heir) giveUp("lost the link"); // у прежней страницы связь своя, и пульт её видит
   },
@@ -563,10 +565,19 @@ every(() => {
   // На телефоне об этом говорит пульт под кадром. В меню, играх и пока говорит Аркадий песня всего лишь фон
   const quiet = inPhone || halted || aside || !S || S.mode === "menu" || minor();
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
+  drawWeak();
 }, 500);
 every(() => {
   if (!player.paused || stands()) report();
 }, 5000);
+/** На экране уже о чём-то просят или предупреждают о полуночи */
+const asking = () => !!halted || !!all("#warn.on, #eve-notice.on").length;
+/** Подсказка о слабой связи. Когда и сколько её показывать, решает сервер (server/weak.ts), другим просьбам она уступает */
+function drawWeak() {
+  const text = (S && S.weak) || "";
+  if (text) write(weak, text);
+  weak.classList.toggle("on", !!text && !asking());
+}
 const LOADING = "Догружаем клип";
 /** Строчка живёт полторы секунды, и пока клип стоит, её продлевают. Подсказки стрелок не перебивает */
 function waitLine(on: boolean) {
@@ -581,7 +592,10 @@ function report() {
   if (!S || loaded <= 0 || (!duration && !stands() && told !== loaded)) return false;
   if (standing >= 1 && !stands()) return !(owed = true);
   const where = duration ? { pos, dur: duration } : {};
-  const sent = post({ tv: { n: loaded, ...where, ...(stands() ? { stuck: true } : {}), ...gap.news() } });
+  // Экран занят другой просьбой: подсказку о слабой связи здесь не увидят, пусть сервер её и не считает
+  const dry = stands() && !asking() && empty(player);
+  const stop = stands() ? { stuck: true, ...(dry ? { empty: true } : {}) } : {};
+  const sent = post({ tv: { n: loaded, ...where, ...stop, ...gap.news() } });
   if (sent) gap.sent();
   return sent;
 }
@@ -1340,6 +1354,7 @@ function drawEve(p: View, old: View | null) {
 function show(p: View) {
   const old = S;
   S = p;
+  drawWeak();
   if (old && old.n !== p.n) {
     peek = 0;
     beside = 0;
@@ -1828,6 +1843,7 @@ const smsFree = () =>
   !opening &&
   !ident &&
   !eve.scene &&
+  !S.weak && // на телефоне она закрыла бы облако
   Date.now() > tillUntil;
 /** Когда экран трогали в последний раз. Курсор отмечает onpointermove */
 let touched = 0;

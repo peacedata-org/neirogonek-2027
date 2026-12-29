@@ -2,7 +2,7 @@
  *  между песнями (web/gap.ts) или он встал посреди песни (stalls.ts). По доле простоя решаем, пора ли будить хозяина.
  *  Счётчики с меткой страницы: halt:sec секунды, halt:min минуты, когда на экране смотрели клип, halt:stop клип встал
  *  посреди песни, halt:first встал самый первый клип на странице. halt:eve:ОТПЕЧАТОК:МЕТКА секунды одного вечера, живут
- *  только в минутах */
+ *  только в минутах. halt:hint сколько раз сказали зрителю, что у него, похоже, слабая связь (weak.ts) */
 import { dateOf, dayOf, HOUR, MINUTE } from "../day.ts";
 import { MOSCOW } from "../shared.ts";
 import { type Pulse, pulse, type Row, shortRoom, SPAN } from "./pulse.ts";

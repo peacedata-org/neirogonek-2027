@@ -1,10 +1,11 @@
-/** Что страница пишет в журнал, когда декодер споткнулся */
+/** Что страница пишет в журнал, когда декодер споткнулся, и как понимает, что клип ждёт сеть */
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 let brief: (message: string) => string;
+let empty: (video: HTMLMediaElement) => boolean;
 beforeAll(async () => {
   vi.stubGlobal("document", { addEventListener() {} });
-  ({ brief } = await import("../web/stall.ts"));
+  ({ brief, empty } = await import("../web/stall.ts"));
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -21,4 +22,31 @@ test("чужие слова не трогаем", () => {
   const other = "PIPELINE_ERROR_READ: FFmpegDemuxer: data source error";
   expect(brief(other)).toBe(other);
   expect(brief("")).toBe("");
+});
+
+/** Клип в 200 секунд стоит на секунде at, скачаны такие отрезки */
+const film = (at: number, parts: [number, number][], more: object = {}) =>
+  empty({
+    currentTime: at,
+    duration: 200,
+    seeking: false,
+    error: null,
+    buffered: { length: parts.length, start: (i: number) => parts[i]![0], end: (i: number) => parts[i]![1] },
+    ...more,
+  } as unknown as HTMLMediaElement);
+test("впереди пусто: клип ждёт сеть", () => {
+  expect(film(60, [[0, 60.3]])).toBe(true);
+  expect(film(0, [], { duration: NaN })).toBe(true);
+  // Хвост песни скачан, а до него дыра
+  expect(film(60, [[0, 60.2], [150, 200]])).toBe(true); // prettier-ignore
+});
+test("данные есть, а не играет: сеть ни при чём", () => {
+  expect(film(60, [[0, 62]])).toBe(false);
+  expect(film(60, [[0, 20], [59, 90]])).toBe(false); // prettier-ignore
+  expect(film(0, [[0.02, 12]])).toBe(false);
+  expect(film(199.4, [[100, 199.9]])).toBe(false);
+});
+test("после перемотки и с ошибкой пусто бывает и на хорошей связи", () => {
+  expect(film(60, [[0, 20]], { seeking: true })).toBe(false);
+  expect(film(0, [], { error: { code: 4 } })).toBe(false);
 });

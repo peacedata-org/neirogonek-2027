@@ -129,6 +129,7 @@ const AREAS: [files: RegExp, checks: string[]][] = [
   [/^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina\./, ["vitrina"]],
   [/^web\/early\.ts$/, ["early"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
+  [/^server\/weak\.ts$/, ["stall"]],
   [/^server\/art\.ts$/, ["art"]],
   [/^server\/mirrors\.ts$/, ["mirrors", "admin"]],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],

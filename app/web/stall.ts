@@ -28,6 +28,18 @@ export function makeStill() {
   };
 }
 
+/** Меньше стольких секунд впереди: играть нечего */
+const AHEAD = 1;
+/** Клип стоит, потому что впереди пусто, то есть ждёт сеть. Данные есть, а он не играет: задумался сам телевизор. После
+ *  перемотки пусто и на хорошей связи, а клип с ошибкой уже ничего не ждёт: их не считаем */
+export function empty({ buffered, currentTime: at, duration, seeking, error }: HTMLMediaElement) {
+  if (seeking || error) return false;
+  for (let i = 0; i < buffered.length; i++)
+    // Первый кадр бывает не в самом нуле, а у конца песни секунды впереди уже нет
+    if (buffered.start(i) <= at + 0.5 && buffered.end(i) >= Math.min(at + AHEAD, duration - 0.2)) return false;
+  return true;
+}
+
 /** Chrome называет пакет, на котором споткнулся декодер, но длинно: до размера журнал не дочитывал, а секунду прятал. По ним
  *  видно, что виновато. Первый пакет после перемотки, и со свежей закачкой он же: сам декодер. Каждый раз другой: байты */
 export const brief = (message: string) =>

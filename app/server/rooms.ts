@@ -43,6 +43,7 @@ import {
   type Choice,
   DEFAULT,
   type Eve,
+  eveNear,
   HORIZON,
   HUSH,
   newYear,
@@ -63,6 +64,7 @@ import type { Trivia } from "./trivia.ts";
 import { readable, type Voice } from "./voice.ts";
 import { readers } from "./readers.ts";
 import { census, type Glance, Watch } from "./watch.ts";
+import { WEAK, Weak } from "./weak.ts";
 
 /** me: постоянный код телефона, чтобы тайная миссия осталась за своим хозяином */
 export type Client = {
@@ -160,8 +162,9 @@ function shortly(work: Promise<string | null>, ms: number) {
     .finally(() => clearTimeout(timer));
 }
 
-/** Память передач и чьи заказы. Незнакомое здесь прежняя версия сервера никому не показывает: откат не раскроет коды */
-type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string> };
+/** Память передач, чьи заказы и когда подсказывали о слабой связи. Незнакомое здесь прежняя версия сервера никому не
+ *  показывает: откат не раскроет коды */
+type Parts = Partial<Record<PartName, unknown>> & { owners?: Record<string, string>; weak?: number[] };
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
 type Known = {
@@ -431,6 +434,7 @@ class Room {
   /** Докуда ведущие довели эту песню. at: когда о ней сказали первое слово */
   private peak = { n: 0, pos: 0, at: 0 };
   private stalls;
+  private weak;
   private lines: string[] = [];
   private prepared = 0;
   /** Ссылки, которые качаются, не вышли или только что встали в очередь */
@@ -460,6 +464,7 @@ class Room {
     private sms: SmsChat,
   ) {
     this.stalls = new Stalls(id);
+    this.weak = new Weak(saved?.weak);
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
@@ -581,13 +586,23 @@ class Room {
     this.count();
   }
 
+  /** На экране смотрят клип: не меню, не игра, не передача, не «Мы едим», не «На ТВ», не пауза, не полночь и не «Особый момент» */
+  private get clip() {
+    const { on, paused, mode } = this.show.s;
+    return on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
+  }
   /** Часы, по которым считаем простой и просмотр: идут, пока на экране смотрят клип */
   private watched() {
-    const { on, paused, mode } = this.show.s;
-    const clip = on && !paused && mode === "clip" && !this.show.moment && !this.eveOn;
     const { tvs } = this;
     if (tvs.length) this.page = (this.lead ?? tvs[0])!.data.mark;
-    this.stalls.tick(clip && tvs.length > 0, this.page);
+    this.stalls.tick(this.clip && tvs.length > 0, this.page);
+  }
+  /** Экран долго ждёт сеть: пора ли сказать об этом зрителю */
+  private hint({ data }: Socket) {
+    if (!this.stalls.thirsty(data, WEAK.window, WEAK.enough)) return;
+    if (!this.clip || eveNear(this.eve(), Date.now()) || !this.weak.offer(data)) return;
+    this.publish();
+    this.save();
   }
   /** Место песни сейчас. В полночь она стоит */
   private roll() {
@@ -809,6 +824,7 @@ class Room {
     const { pair, text, facts, news } = this.line;
     const before = this.show.s.intro;
     this.stalls.hear(ws.data, r, this.show.s.n, before);
+    this.hint(ws);
     if (r.ended && !r.broken) {
       // Второй экран сам ничего не решает, только сообщает, что песня кончилась.
       // Решил, что связи нет, и ушёл вперёд один, а другой ещё в середине: ничего не кончилось
@@ -907,6 +923,7 @@ class Room {
     if (this.empty) return;
     this.roll();
     this.relag();
+    if (this.weak.over()) this.publish();
     const now = Date.now();
     const { show } = this;
     const { on, mode } = show.s;
@@ -1387,7 +1404,7 @@ class Room {
         who: known.who,
         demo: known.demo,
         facts: this.facts,
-        parts: { ...this.saved(), owners: this.show.owners } satisfies Parts,
+        parts: { ...this.saved(), owners: this.show.owners, weak: this.weak.told } satisfies Parts,
       }),
     );
   }
@@ -1473,21 +1490,21 @@ class Room {
       if (tv) {
         const layout = ws.data.legacyMenu ? 0 : ws.data.noCollect ? 1 : 2;
         const plain = !!ws.data.noAds && state.game?.name === "frame";
-        ws.send(
-          (screens[layout + (home ? 3 : 0) + (plain ? 6 : 0)] ??= JSON.stringify({
-            ...state,
-            ...(plain && { game: { ...state.game!, media: null } }),
-            ...this.show.menuFor(ws.data),
-            up: state.up.slice(0, SHOWN),
-            home,
-            mirrors: ws.data.legacyMenu
-              ? undefined
-              : mirrors.give(
-                  this.id,
-                  [state.song, ...state.next].map((x) => x.clip),
-                ),
-          } satisfies FromServer)),
-        );
+        const text = (screens[layout + (home ? 3 : 0) + (plain ? 6 : 0)] ??= JSON.stringify({
+          ...state,
+          ...(plain && { game: { ...state.game!, media: null } }),
+          ...this.show.menuFor(ws.data),
+          up: state.up.slice(0, SHOWN),
+          home,
+          mirrors: ws.data.legacyMenu
+            ? undefined
+            : mirrors.give(
+                this.id,
+                [state.song, ...state.next].map((x) => x.clip),
+              ),
+        } satisfies FromServer));
+        const weak = this.clip && this.weak.words(ws.data);
+        ws.send(weak ? `${text.slice(0, -1)},${JSON.stringify({ weak } satisfies Partial<View>).slice(1)}` : text);
         continue;
       }
       phone ||= JSON.stringify({

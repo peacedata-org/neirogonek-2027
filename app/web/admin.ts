@@ -721,7 +721,9 @@ function draw(d: AdminData) {
   const idle = stat(
     "Простой на 100 минут",
     hundred(m.idle),
-    m.stops || m.firsts ? `клип вставал ${num(m.stops)}, первый ${num(m.firsts)}` : "",
+    m.stops || m.firsts
+      ? `клип вставал ${num(m.stops)}, первый ${num(m.firsts)}${m.hints ? `, подсказок ${num(m.hints)}` : ""}`
+      : "",
   );
   /** Не видим сеть всей машины, только приложения: клипы раздаёт Caddy */
   const [rate, sent] = m.whole ? ["Отдаём", "Отдали"] : ["Отдаём без клипов", "Отдали без клипов"];

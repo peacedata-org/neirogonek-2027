@@ -1,0 +1,66 @@
+/** Подсказка о слабой связи. Клип раз за разом ждёт данных, у остальных в это время всё идёт гладко, а экран молчит, и
+ *  зритель думает, что сломались мы. Когда пора, решает сервер, на вечер. Экран только рисует готовые слова */
+import { HOUR, MINUTE } from "../day.ts";
+import type { Kind } from "./device.ts";
+import { makeIdle } from "./idle.ts";
+import { pulse } from "./pulse.ts";
+
+/** Все пороги здесь.
+ *  window и enough: за три последние минуты просмотра экран прождал сеть полминуты. Из 19 вечеров с остановками за шесть
+ *  часов 29 декабря 2026 столько набрал один, и связь там правда была плохая: 181 секунда ожидания за пять минут.
+ *  shown: столько мс плашка на экране, хватит оторваться от стола и прочитать две строки.
+ *  rest и most: совет либо помог, либо помочь нечем, и дальше это уже ворчание. evening: комната живёт трое суток,
+ *  а вечер это полсуток, завтра можно подсказать снова */
+export const WEAK = {
+  window: 3 * MINUTE,
+  enough: 30,
+  shown: 15_000,
+  rest: 30 * MINUTE,
+  most: 2,
+  evening: 12 * HOUR,
+};
+
+/** Две строки плашки. Наверняка мы не знаем, поэтому «похоже» */
+export const WORDS: Record<Kind, string> = {
+  tv: "Друзья, похоже, спотыкается интернет, а не я! Роутер бы поближе к телевизору, а закачки на паузу",
+  pc: "Похоже, спотыкается интернет, а не я! Сядьте поближе к роутеру или остановите закачки",
+  phone: "Похоже, спотыкается интернет, а не я! Включите Wi-Fi вместо мобильного или подойдите к роутеру",
+};
+
+const look = makeIdle(pulse);
+/** Клипы стоят сразу у нескольких вечеров: дело, похоже, в нас, и валить на интернет зрителя нечестно */
+const ours = () => look(0, "").level !== null;
+
+type Who = { screen?: string; kind: Kind; demo?: boolean; robot?: boolean };
+
+/** Один вечер */
+export class Weak {
+  private live = { screen: "", till: 0 };
+  constructor(
+    /** Когда уже подсказывали. Лежит в файле вечера: выкладка посреди вечера счёт не обнуляет */
+    public told: number[] = [],
+    private clock: () => number = Date.now,
+    private busy = ours,
+  ) {}
+
+  /** Этот экран долго ждал сеть. true: подсказываем */
+  offer({ screen = "", demo, robot }: Who) {
+    const now = this.clock();
+    const told = this.told.filter((at) => at > now - WEAK.evening);
+    if (demo || robot || told.length >= WEAK.most || told.some((at) => at > now - WEAK.rest) || this.busy())
+      return false;
+    this.told = [...told, now];
+    this.live = { screen, till: now + WEAK.shown };
+    pulse.count("halt:hint");
+    return true;
+  }
+  /** Что сказать этому экрану сейчас */
+  words = ({ screen = "", kind }: Who) =>
+    this.clock() < this.live.till && this.live.screen === screen ? WORDS[kind] : undefined;
+  /** Время вышло, пора убрать. Говорит об этом один раз */
+  over() {
+    if (!this.live.till || this.clock() < this.live.till) return false;
+    this.live.till = 0;
+    return true;
+  }
+}

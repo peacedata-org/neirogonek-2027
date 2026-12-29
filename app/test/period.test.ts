@@ -128,9 +128,10 @@ describe("простой", () => {
     watch(20, 60, "none");
     w.p.count("halt:stop:none", 3);
     w.p.count("halt:first:aaaaaaaaaaaa");
+    w.p.count("halt:hint");
     w.at("2026-12-24T21:40");
     const { machine, starts } = w.look("day");
-    expect([machine.idle, machine.stops, machine.firsts]).toEqual([5 / 160, 3, 1]);
+    expect([machine.idle, machine.stops, machine.firsts, machine.hints]).toEqual([5 / 160, 3, 1, 1]);
     const at = (hour: string) => machine.idleLine[starts.indexOf(msk(`2026-12-24T${hour}:00`))];
     expect([at("19"), at("20"), at("21")]).toEqual([0, 0.05, null]); // в девять никто не смотрел
     expect(w.look("week").machine.idleLine.at(-1)).toBe(5 / 160);

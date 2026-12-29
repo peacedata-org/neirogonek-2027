@@ -24,7 +24,8 @@ const KEEP = 200;
 type Screen = { place?: Place | null; demo?: boolean; robot?: boolean; mark?: string; screen?: string };
 /** since: с какого времени клип стоит, а решать рано. over: с этой песней на этом экране всё ясно. broken: клип не открылся.
  *  till: докуда по часам вечера эту остановку уже сложили в секунды, null: клип идёт. last: сколько на них было, когда
- *  экран говорил о песне в последний раз. pos: на какой секунде песни стоит */
+ *  экран говорил о песне в последний раз. pos: на какой секунде песни стоит. empty: пока он стоит, экран
+ *  каждый раз говорит, что впереди пусто */
 type Span = [from: number, to: number];
 type Seen = {
   since: number;
@@ -34,6 +35,7 @@ type Seen = {
   till: number | null;
   last: number;
   pos: number;
+  empty: boolean;
 };
 
 /** Одна комната */
@@ -65,6 +67,8 @@ export class Stalls {
   private spoiled = new WeakMap<Screen, number>();
   /** Сколько секунд этот экран уже простоял, пока ждал клип этой песни. Отчёт о паузе между клипами назовёт их ещё раз */
   private waited = new WeakMap<Screen, { n: number; s: number }>();
+  /** Когда по часам вечера какой экран ждал сеть. По номеру экрана: на плохой связи он то и дело возвращается как новый */
+  private dry = new Map<string, Span[]>();
   constructor(
     private room = "",
     private clock: () => number = Date.now,
@@ -96,6 +100,13 @@ export class Stalls {
   join(who: Screen) {
     this.from.set(who, this.air);
   }
+  /** За последние window мс этих часов экран прождал сеть enough секунд и больше. Сказали об этом, и счёт с нуля. Иначе
+   *  беда у всех прошла бы, а секунды от неё остались, и подсказка о слабой связи (weak.ts) пришла бы зрителю зря */
+  thirsty({ screen = "" }: Screen, window: number, enough: number) {
+    const since = this.air - window;
+    const ms = (this.dry.get(screen) ?? []).reduce((s, [a, b]) => s + Math.max(0, b - Math.max(a, since)), 0);
+    return ms >= enough * 1000 && this.dry.delete(screen);
+  }
 
   /** Экран рассказал о песне. n: какая песня в комнате. talk: Аркадий её как раз объявляет, и паузы зритель не замечает */
   hear(who: Screen, r: Report, n: number, talk = false) {
@@ -124,7 +135,7 @@ export class Stalls {
   }
   /** Что с клипом этой песни на этом экране */
   private look(who: Screen, r: Report, talk: boolean, now: number) {
-    const fresh: Seen = { since: 0, heard: now, over: false, broken: false, till: null, last: 0, pos: 0 };
+    const fresh: Seen = { since: 0, heard: now, over: false, broken: false, till: null, last: 0, pos: 0, empty: true };
     const its = this.seen.get(who) ?? fresh;
     this.seen.set(who, its);
     Object.assign(its, { heard: now, last: this.air });
@@ -139,6 +150,7 @@ export class Stalls {
       if (this.on) its.till ??= Math.max(this.air - TOLD, this.back, this.from.get(who) ?? this.air);
       if (!its.over) its.since ||= now;
     }
+    if (r.stuck && !r.empty) its.empty = false;
     if (talk && its.till !== null) its.till = this.air;
     // Пока не ясно, что дело в сети, ничего не считаем
     const sure = its.over || !r.stuck || now - its.since >= SURE;
@@ -146,6 +158,7 @@ export class Stalls {
     if (sure) {
       this.stand(who, its, this.air);
       if (its.till !== null) its.till = r.stuck ? this.air : null;
+      its.empty = !r.stuck || !!r.empty;
     }
     if (r.stuck || !r.pos) return;
     if (this.went.size > 50) this.went.clear(); // столько экранов в одном вечере не бывает
@@ -164,12 +177,20 @@ export class Stalls {
     this.stand(who, its, Math.min(this.air, its.last + ALIVE));
     its.till = null;
   }
-  private stand(who: Screen, { till, pos }: Seen, to: number) {
+  private stand(who: Screen, { till, pos, empty }: Seen, to: number) {
     if (till === null) return;
     this.spend(who, till, to);
+    if (empty) this.parch(who, till, to);
     if (pos > MIDDLE) return;
     const was = this.waited.get(who);
     this.waited.set(who, { n: this.n, s: (was?.n === this.n ? was.s : 0) + Math.max(0, to - till) / 1000 });
+  }
+  private parch({ screen = "" }: Screen, from: number, to: number) {
+    if (this.dry.size > 50) this.dry.clear(); // столько экранов в одном вечере не бывает
+    const list = this.dry.get(screen) ?? [];
+    // Прежняя связь этого экрана могла досказать своё позже новой: дважды одно время не сложим
+    const start = Math.max(from, list.at(-1)?.[1] ?? 0);
+    if (to > start) this.dry.set(screen, [...list, [start, to] satisfies Span].slice(-KEEP));
   }
   private spend(who: Screen, from: number, to: number) {
     if (to <= from || who.demo || who.robot) return;

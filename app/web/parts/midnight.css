@@ -130,8 +130,10 @@
     transform: scale(1.1);
   }
 }
+/* #weak это подсказка о слабой связи (server/weak.ts): то же место и тот же вид, вместе с плашкой полуночи её не бывает */
 #eve-notice,
-#eve-credit {
+#eve-credit,
+#weak {
   z-index: 10;
   background: #fff3d9;
   color: #241703;
@@ -142,7 +144,8 @@
   font-weight: 700;
   visibility: hidden;
 }
-#eve-notice {
+#eve-notice,
+#weak {
   left: 12rem;
   top: 2rem;
   max-width: 64rem;
@@ -155,8 +158,19 @@
   color: #fff3d9;
 }
 #eve-notice.on,
-#eve-credit.on {
+#eve-credit.on,
+#weak.on {
   visibility: visible;
+}
+/* Телефон стоя: 1rem там меньше четырёх точек. Полоса на весь верх, под ней логотип, часы и название песни */
+@media (max-width: 559px) {
+  #weak {
+    left: 2%;
+    right: 2%;
+    top: 1.6rem;
+    max-width: none;
+    font-size: 3.6rem;
+  }
 }
 /* В записи свои часы, а наши ложатся на логотип канала */
 [data-eve="film"] #clock {
