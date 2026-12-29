@@ -19,6 +19,8 @@ const SHELF = 500;
 
 type Kept = Sms["list"][number] & { at: number; why: string | null; key: string };
 const DROPPED = "убрано хозяином";
+/** Не прошло у модератора. Убранное хозяином сначала прошло */
+const refused = (x: Kept) => x.why !== null && x.why !== DROPPED;
 export type Answer = Extract<FromServer, { type: "sent" }>;
 /** Кто пишет: телефон, адрес и вечер */
 type Author = { me: string; ip: string; room: string };
@@ -182,7 +184,6 @@ export class SmsChat {
    *  У ушедшего без пометки просто кончилось время. Одинаковые отказы стоят одной строкой, n считает их все */
   report(): AdminData["sms"] {
     const air = new Set(this.round());
-    const passed = (x: Kept) => x.why === null || x.why === DROPPED;
     const show = (list: (Kept & { times?: number })[], note: (x: Kept) => string) => ({
       n: list.length,
       list: list
@@ -193,7 +194,7 @@ export class SmsChat {
           return { ...line, note: note({ ...x, ...line }), can: x.why === null };
         }),
     });
-    const refused = this.list.filter((x) => !passed(x));
+    const bad = this.list.filter(refused);
     return {
       on: this.on,
       till: FRESH,
@@ -202,13 +203,13 @@ export class SmsChat {
       most: STARS,
       air: show([...air], () => ""),
       gone: show(
-        this.list.filter((x) => passed(x) && !air.has(x)),
+        this.list.filter((x) => !refused(x) && !air.has(x)),
         (x) => (x.why ? "убрали вы" : this.fresh(x) ? "вытеснили новые" : ""),
       ),
       refused: {
         // Гостю ещё и советуем, как быть, хозяину хватит причины
-        ...show(folded(refused), (x) => BRIEF[x.why as Why] ?? (WHY[x.why as Why] ?? x.why!).split(".")[0]!),
-        n: refused.length,
+        ...show(folded(bad), (x) => BRIEF[x.why as Why] ?? (WHY[x.why as Why] ?? x.why!).split(".")[0]!),
+        n: bad.length,
       },
     };
   }
@@ -219,6 +220,18 @@ export class SmsChat {
     x.why = DROPPED;
     delete x.star;
     this.changed();
+  }
+  /** Модератор ошибся: в эфир как новое, на полный срок. Такие же отказы уходят вместе с ним.
+   *  false: среди отказов его уже нет */
+  pass(id: string) {
+    const x = this.list.find((x) => x.id === id && refused(x));
+    if (!x) return false;
+    const there = this.list.some((o) => o.key === x.key && this.fresh(o)); // гость успел написать ещё раз, и прошло
+    this.list = this.list.filter((o) => o.key !== x.key || !refused(o));
+    if (!there) this.list.push({ ...x, at: this.now(), why: null });
+    this.trim();
+    this.changed();
+    return true;
   }
   /** Звёздочка: сообщение не устаревает, а ушедшее возвращается. false: отмечать больше некуда или нечего */
   star(id: string, on: boolean) {

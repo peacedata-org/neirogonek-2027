@@ -467,7 +467,10 @@ function invent() {
   );
   // Один и тот же отказ трижды, вперемешку с чужими, и сорок пять разных позавчера: в окно все не влезут
   for (const i of [50, 51, 52])
-    list.push({ ...line(i, (53 - i) * 70 * MINUTE, "private"), name: "Рита Киров", text: "Привет коту" });
+    list.push({
+      ...line(i, (53 - i) * 70 * MINUTE, "private"),
+      ...{ name: "Рита Киров", text: "Привет коту", key: "ритакиров:приветкоту" },
+    });
   for (let i = 100; i < 145; i++) list.push(line(i, (48 * 60 - i) * MINUTE, "link"));
   list.sort((a, b) => a.at - b.at);
   writeFileSync(`${data}/sms.json`, JSON.stringify({ on: true, list }));
@@ -2990,6 +2993,16 @@ async function look() {
     "убрали: переехало в «Уже ушли»",
     (await wide.locator(".talk.gone li", { hasText: first }).innerText()).includes("убрали вы"),
   );
+  await twice.getByRole("button", { name: "В эфир" }).click();
+  await wide.waitForFunction(() => document.querySelectorAll(".talk.air li").length === 6, null, { timeout: 4000 });
+  check(
+    "«В эфир»: сообщение первое в эфире, а все три отказа ушли",
+    (await box("air").first().innerText()).includes("Привет коту") &&
+      (await twice.count()) === 0 &&
+      (await wide.locator(".talk.refused h3 i").innerText()) === String(total - 3),
+  );
+  await box("air").first().getByRole("button", { name: "Убрать" }).click();
+  await wide.waitForFunction(() => document.querySelectorAll(".talk.air li").length === 5, null, { timeout: 4000 });
   await wide.locator("#q").fill("replaceall");
   await wide.waitForTimeout(700);
   check("поиск по журналу", (await wide.locator(".log li").count()) === 1);
