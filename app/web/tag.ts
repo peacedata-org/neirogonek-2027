@@ -30,8 +30,10 @@ try {
   }
   // Телевизор и закладка запоминают адрес: без метки в нём каждое открытие не станет новым переходом.
   // На лендинге адрес нужен Метрике
-  if (page && page !== "hello" && from.get("utm_source"))
-    history.replaceState(null, "", location.pathname + location.hash);
+  if (page && page !== "hello" && from.get("utm_source")) {
+    const song = from.get("s"); // пришли по ссылке на песню
+    history.replaceState(null, "", location.pathname + (song ? `?s=${encodeURIComponent(song)}` : "") + location.hash);
+  }
 } catch {
   // память браузера закрыта: обойдёмся без метки
 }

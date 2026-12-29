@@ -1,6 +1,7 @@
 /** Весь вечер на одном телефоне: сверху эфир, под ним тот же пульт.
  *  Эфир это обычная страница телевизора в рамке, поэтому логика у них одна. Здесь только то, чего нет у пульта от телевизора. */
-import { saveRoom } from "./storage.ts";
+import { type Asked, follow } from "./song-link.ts";
+import { save, saveRoom } from "./storage.ts";
 import "./phone.css";
 import qrcode from "qrcode-generator";
 import type { View } from "../shared.ts";
@@ -15,12 +16,14 @@ type Remote = {
   room: string;
   /** Эфир уже попросили на лендинге: второго нажатия не ждём */
   hurry: boolean;
+  /** Пришли по ссылке на песню: эфир начнётся с неё */
+  song: Asked | null;
   act: (a: string, x?: string | number) => boolean;
   open: (page: string) => void;
   off: (title?: string, text?: string) => void;
   state: () => View | null;
   /** Команда без вибрации. false: связи нет */
-  send: (a: string, x: number) => boolean;
+  send: (a: string, x: string | number) => boolean;
 };
 export type Phone = Awaited<ReturnType<typeof mount>>;
 
@@ -36,7 +39,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "")
   return e;
 }
 
-export async function mount({ room, hurry, act, open, off, state, send }: Remote) {
+export async function mount({ room, hurry, song: asks, act, open, off, state, send }: Remote) {
   document.title = "Нейрогонёк: эфир на телефоне";
   document.body.classList.add("solo");
   document.documentElement.classList.add("pinned");
@@ -44,6 +47,10 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   for (const m of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) m.content = "#000000";
   const viewport = document.querySelector<HTMLMetaElement>("meta[name=viewport]")!;
   viewport.content += ",interactive-widget=resizes-content";
+
+  /** Песня из ссылки, пока её не включили */
+  let song = asks;
+  if (song) save("opener", "1"); // рамка кино уже не покажет
 
   // Кадр
   const air = make("section", "air");
@@ -57,7 +64,13 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   const over = make("div", "over");
   over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="small" aria-label="Клип в окошко" hidden>${icon(SMALL)}</button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
   const veil = make("div", "veil");
-  veil.innerHTML = `<button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  veil.innerHTML = `<div id="from" hidden><img alt=""><p><b></b><span></span></p></div><button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  const from = veil.firstElementChild as HTMLElement;
+  if (song) {
+    from.querySelector("img")!.src = `/cover/${song.clip}`;
+    from.querySelector("b")!.textContent = song.title;
+    from.querySelector("span")!.textContent = song.artist;
+  }
   air.append(frame, tap, over, veil);
   document.querySelector("main")!.before(air);
   const screen = () => (frame.contentWindow as (Window & { screenApi?: Screen }) | null)?.screenApi;
@@ -159,7 +172,11 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function begin() {
     const s = state();
     wish = !s;
-    if (s && !s.on) {
+    if (song) {
+      if (!s || !send("song", song.clip)) return void (wish = true);
+      song = null;
+      open("screen");
+    } else if (s && !s.on) {
       act("ok");
       open("screen");
     } else if (s?.paused) act("play");
@@ -174,19 +191,22 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
   function drawVeil() {
     const s = state();
     const x = screen();
-    const need = !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
+    const need = !!song || !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
+    from.hidden = !song;
     const trouble = x?.trouble() ?? "";
     const busy = wish || asked === "try";
     $("begin").lastElementChild!.textContent = busy
       ? "Включаю…"
       : asked && !trouble
         ? "Включить звук"
-        : !s?.on
-          ? "Включить эфир"
-          : trouble && !s.paused
-            ? "Включить снова"
-            : "Продолжить";
+        : song
+          ? "Играть"
+          : !s?.on
+            ? "Включить эфир"
+            : trouble && !s.paused
+              ? "Включить снова"
+              : "Продолжить";
     ($("begin") as HTMLButtonElement).disabled = !x || busy;
     veil.lastElementChild!.textContent =
       trouble ||
@@ -430,6 +450,8 @@ export async function mount({ room, hurry, act, open, off, state, send }: Remote
     show(p: View, old: View | null) {
       if (p.on) saveRoom("solo", room);
       if (p.on && asked === "try") asked = "";
+      if (old && !old.on && p.on) song = null; // включили большой кнопкой пульта: вечер уже идёт
+      if (p.on && !song) follow(p.song);
       has.hidden = p.on;
       joined.hidden = kept || p.tvs < 2;
       if (p.tvs < 2) kept = false;
