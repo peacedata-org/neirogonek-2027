@@ -129,6 +129,65 @@ async function phone(clip: string) {
   await context.close();
 }
 
+/** Нажали «Играть», и связь пропала вместе с нажатием */
+async function torn(clip: string, options: BrowserContextOptions) {
+  const phone = options === PHONE;
+  const who = phone ? "телефон" : "компьютер";
+  const context = await chrome.newContext(options);
+  const page = await context.newPage();
+  let [lost, on] = [0, ""];
+  await page.routeWebSocket(/\/live/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      const now = JSON.parse(String(m)) as FromServer;
+      if (now.type === "state") on = now.on ? now.song.clip : "";
+      ws.send(m);
+    });
+    ws.onMessage((m) => {
+      if (lost || !String(m).includes('"a":"song"')) return server.send(m);
+      lost = Date.now();
+      void server.close();
+      void ws.close();
+    });
+  });
+  await page.goto(`${base}/s/${clip}`);
+  const play = page.locator(phone ? "#begin:enabled" : "#door button");
+  await play.click();
+  check(`${who}: нажатие пропало`, await soon(() => !!lost));
+  if (phone) {
+    await page.waitForTimeout(1500);
+    check("телефон: песню не забыли", await page.locator("#from").isVisible());
+    await play.click({ timeout: 12_000 }); // кнопка вернулась
+  }
+  check(`${who}: связь вернулась, играет та самая песня`, await soon(() => on === clip, 15_000), on);
+  const gone = page.locator(phone ? "#veil" : "#door");
+  check(`${who}: кнопка ушла`, await soon(async () => !(await gone.isVisible())));
+  await context.close();
+}
+
+/** Браузер ничего не запоминает: адрес за песней не идёт, зато обновление страницы вечер не сбивает */
+async function forgetful(clip: string) {
+  const context = await chrome.newContext(PHONE);
+  await context.addInitScript(() => {
+    for (const key of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException("Нет доступа", "SecurityError");
+        },
+      });
+  });
+  const page = await context.newPage();
+  await page.goto(`${base}/s/${clip}`);
+  await page.locator("#begin:enabled").tap();
+  check("без хранилища: песня убрана из адреса", await soon(async () => (await at(page)) === "/m"), await at(page));
+  const code = page.locator("#code:not(:empty)");
+  const before = await code.textContent();
+  await page.reload();
+  check("без хранилища: после обновления тот же вечер", (await code.textContent()) === before);
+  check("без хранилища: песню заново не просит", !(await page.locator("#from").isVisible()));
+  await context.close();
+}
+
 async function telly(clip: string) {
   const { context, page, seen } = await visit(`/s/${clip}`, { ...PC, userAgent: TELLY });
   await page.locator("#door button").waitFor();
@@ -164,6 +223,7 @@ async function plainVisits(clip: string) {
 try {
   const [one, two, three] = await pick();
   await Promise.all([pc(one!, two!), phone(two!), telly(three!), plainVisits(one!)]);
+  await Promise.all([torn(one!, PC), torn(two!, PHONE), forgetful(three!)]);
 } finally {
   await chrome.close();
 }

@@ -5,7 +5,8 @@
 """Картинки к ссылкам на песни для мессенджеров: data/cards/КЛИП.jpg, 1200×630. Кадр клипа, кнопка и логотип.
 
 Кадр берём из середины клипа, лучше всего с лицами, чёрные полосы срезаем.
-Запуск из корня: nice uv run tools/covers/cards.py ПАПКА_DATA [клип…]. Готовые не трогает, названные делает заново.
+Запуск из корня: nice uv run tools/covers/cards.py ПАПКА_DATA [клип…]. Сначала обложки (get.ts).
+Готовые не трогает, названные делает заново.
 Кадр не понравился: --at 75 клип возьмёт кадр на 75-й секунде.
 """
 
@@ -105,6 +106,14 @@ def worth(frame: np.ndarray, faces: list) -> float:
 
 
 def make(job: tuple[str, str, str, float | None]) -> str:
+    """Один битый клип остальных не останавливает."""
+    try:
+        return build(job)
+    except (subprocess.CalledProcessError, cv2.error, ValueError, KeyError) as e:
+        return f"{job[0]}\tНЕ ВЫШЛО: {str(e)[-120:]}"
+
+
+def build(job: tuple[str, str, str, float | None]) -> str:
     clip, source, target, at = job
     cv2.setNumThreads(1)
     frames = shots(source, at)
@@ -141,8 +150,11 @@ def main() -> None:
     data, only = Path(args[0]), args[1:]
     folder = data / "cards"
     folder.mkdir(exist_ok=True)
-    songs = json.loads((ROOT / "tools/playlist/playlist.json").read_text())["songs"]
-    clips = only or [s["video"] for s in songs if not (folder / f"{s['video']}.jpg").exists()]
+    # Обложки get.ts собрал ровно для песен эфира, номера берём оттуда
+    names = sorted(x.stem for x in (data / "covers").glob("*.jpg"))
+    clips = only or [c for c in names if not (folder / f"{c}.jpg").exists()]
+    # Клип убрали, а обложка осталась
+    clips = [c for c in clips if (data / f"clips/{c}.mp4").exists()]
     jobs = [(c, str(data / f"clips/{c}.mp4"), str(folder / f"{c}.jpg"), at) for c in clips]
     with ProcessPoolExecutor(8) as pool:
         for line in pool.map(make, jobs):

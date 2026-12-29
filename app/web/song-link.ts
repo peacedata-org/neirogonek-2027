@@ -32,15 +32,19 @@ export function wanted(): Asked | null {
 export const linkable = (song: View["song"]) => song.id.indexOf("link:") !== 0;
 export const songLink = (song: View["song"]) => `${SITE}/s/${song.clip}`;
 
-let last = "";
-/** Песня сменилась: меняем адрес. Историю не трогаем, «Назад» работает как раньше */
+let last: string | undefined;
+let tail = "";
+/** Песня сменилась: меняем адрес. Историю не трогаем, «Назад» работает как раньше.
+ *  Запомнить песню негде: в адрес её не пишем, иначе обновление страницы не отличить от прихода по ссылке.
+ *  Сверяемся с самим адресом: «Назад» на телефоне возвращает ступеньку, где он ещё прежний */
 export function follow(song: View["song"]) {
   const clip = linkable(song) ? song.clip : "";
-  if (clip === last) return;
-  last = clip;
-  save(KEY, clip || null, "sessionStorage");
+  if (clip !== last) {
+    last = clip;
+    tail = save(KEY, clip || null, "sessionStorage") && clip ? `?s=${clip}` : "";
+  }
   const { history, location } = home;
-  history.replaceState(history.state, "", location.pathname + (clip && `?s=${clip}`));
+  if (location.search !== tail) history.replaceState(history.state, "", location.pathname + tail);
 }
 
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>`;

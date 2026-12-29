@@ -48,8 +48,10 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
   const viewport = document.querySelector<HTMLMetaElement>("meta[name=viewport]")!;
   viewport.content += ",interactive-widget=resizes-content";
 
-  /** Песня из ссылки, пока её не включили */
+  /** Песня из ссылки, пока она не пошла */
   let song = asks;
+  /** Когда её попросили у сервера. Нажатие могло пропасть вместе со связью: не дождались, возвращаем кнопку */
+  let called = 0;
   if (song) save("opener", "1"); // рамка кино уже не покажет
 
   // Кадр
@@ -174,7 +176,7 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
     wish = !s;
     if (song) {
       if (!s || !send("song", song.clip)) return void (wish = true);
-      song = null;
+      called = Date.now();
       open("screen");
     } else if (s && !s.on) {
       act("ok");
@@ -191,11 +193,15 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
   function drawVeil() {
     const s = state();
     const x = screen();
+    if (called && Date.now() - called > 8000) {
+      called = 0;
+      if (s?.on && s.mode !== "clip") song = null; // в эфире полночь или игра, песня туда не вступает
+    }
     const need = !!song || !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
     from.hidden = !song;
     const trouble = x?.trouble() ?? "";
-    const busy = wish || asked === "try";
+    const busy = wish || !!called || asked === "try";
     $("begin").lastElementChild!.textContent = busy
       ? "Включаю…"
       : asked && !trouble
@@ -450,7 +456,11 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
     show(p: View, old: View | null) {
       if (p.on) saveRoom("solo", room);
       if (p.on && asked === "try") asked = "";
-      if (old && !old.on && p.on) song = null; // включили большой кнопкой пульта: вечер уже идёт
+      // Пошла она. Или вечер включили большой кнопкой пульта
+      if (p.on && ((old && !old.on) || (called && p.mode === "clip" && p.song.clip === song?.clip))) {
+        song = null;
+        called = 0;
+      }
       if (p.on && !song) follow(p.song);
       has.hidden = p.on;
       joined.hidden = kept || p.tvs < 2;

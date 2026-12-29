@@ -291,8 +291,11 @@ let closeDoor = () => {};
 /** Последнее, что сказал сервер, пока экран закрыт кнопкой «Играть» */
 let behindDoor: View | null = null;
 if (invited) {
+  let sent = 0;
   const beg = () => {
-    if (invited && !begged) begged = post({ do: { a: "song", x: invited.clip } });
+    if (!invited || begged) return;
+    begged = post({ do: { a: "song", x: invited.clip } });
+    sent = Date.now();
   };
   let pressed = false;
   const shut = door(invited, () => {
@@ -301,8 +304,12 @@ if (invited) {
     save("opener", "1"); // обновит страницу посреди песни, и кино его тоже не ждёт
     spoiled = true;
     if (behindDoor) beg();
-    // Сервер ответил не тем, например в эфире полночь: показываем что есть
-    setTimeout(() => invited && behindDoor && enterDoor(behindDoor), 6000);
+    // Просьба дошла, а сервер включил не то, например в эфире полночь: показываем что есть.
+    // Пропала связь: ждём её и просим снова, это делает holdDoor
+    const late = setInterval(() => {
+      if (!invited) return clearInterval(late);
+      if (begged && Date.now() - sent > 6000 && post.heard() > sent + 1000) enterDoor(behindDoor!);
+    }, 1000);
   });
   closeDoor = () => {
     invited = null;
