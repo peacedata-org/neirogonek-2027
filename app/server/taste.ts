@@ -63,7 +63,7 @@ const HARD = ["рок", "рэп"];
 const onRequest = (s: Song) => !s.must && has(s, ...HARD) && !has(s, "хором", "ретро", "новогоднее");
 /** Рок, который играет, но после остальных */
 export const rough = (s: Song) => has(s, "рок") && !has(s, "хором", "танцы");
-const festive = (s: Song) => s.group === "ng" || has(s, "новогоднее");
+export const festive = (s: Song) => s.group === "ng" || has(s, "новогоднее");
 /** Семейная песня: её знают все поколения */
 const family = (s: Song) => festive(s) || (!has(s, ...HARD) && has(s, "ретро", "хором"));
 const dance = (s: Song) => has(s, "танцы", "дискотека 90-х") && !rough(s);
