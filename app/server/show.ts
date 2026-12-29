@@ -216,6 +216,8 @@ export class Show {
     const orders = left(i + 1, i + 1 + q);
     Object.assign(this.s, { i: Math.min(left(0, i), this.s.order.length - 1), q: orders });
     const gone = old.length > 0 && !known.has(old[i] ?? "");
+    // Кого ставили рукой, спрашиваем сразу: settle забудет про ту, что стала текущей
+    const held = new Set(this.s.held);
     if (gone) Object.assign(this.s, { q: Math.max(0, orders - 1), n: n + 1, pos: 0, dur: 0 });
     this.zone = this.s.zoneFix ?? this.zone;
     this.s.hist = this.s.hist.filter(([id]) => this.songs.has(id));
@@ -225,8 +227,8 @@ export class Show {
     this.tune(kept.length < this.s.order.length);
     this.turn = this.ordered;
     this.settle();
-    // Клип исчез, а следом без заказа стояла запрещённая 18+
-    if (gone && !orders && !this.allowed(this.cur.id)) this.jump();
+    // Клип исчез, а следом без заказа стояла запрещённая 18+ или скрытая
+    if (gone && !orders && !(held.has(this.cur.id) ? this.allowed : this.free)(this.cur.id)) this.jump();
   }
 
   /** Относится к дому, а не к компании за столом: переходит и в новый вечер, и обратно. Выбор на полночь и выход из неё
@@ -274,6 +276,8 @@ export class Show {
   }
   private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
   private allowed = (id: string) => allowed(this.songs.get(id)!, this.s.taste);
+  /** Может встать сама, когда подходящих нет: не запрещённая и не скрытая */
+  private free = (id: string) => this.allowed(id) && !this.songs.get(id)!.hidden;
   /** Песня может стоять впереди: подходит по настроению или её поставили рукой. Запрет 18+ и рука не отменяет */
   private stays = (id: string) => this.allowed(id) && (this.s.held.includes(id) || this.fits(id));
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
@@ -293,8 +297,8 @@ export class Show {
     const now = s.order.slice(s.i, k);
     let head = s.order.slice(0, s.i);
     const tail = s.order.slice(k);
-    // Под такое настроение песен нет совсем: играет что угодно, кроме запрещённого
-    const ok = [...tail, ...head].some(this.stays) ? this.stays : this.allowed;
+    // Под такое настроение песен нет совсем: играет что угодно, кроме запрещённого и скрытого
+    const ok = [...tail, ...head].some(this.stays) ? this.stays : this.free;
     let good = tail.filter(ok);
     if (!good.length) {
       anew = true;
@@ -482,9 +486,9 @@ export class Show {
   private stepBack() {
     const s = this.s;
     const { id } = this.cur;
-    // Перед первой песней стоит последняя. Запрещённые 18+ пропускаем
+    // Перед первой песней стоит последняя. Запрещённые 18+ пропускаем, скрытые тоже, если сегодня не звучали
     const before = Array.from({ length: s.order.length - 1 - s.q }, (_, k) => this.at(s.i - 1 - k).id);
-    const last = before.find(this.allowed);
+    const last = before.find((x) => this.free(x) || (this.allowed(x) && s.hist.some(([h]) => h === x)));
     // Заказана вся музыка, прошлой песни не осталось: эту просто начинаем сначала
     if (!last) return;
     // Прерванная 18+ при запрете была заказом, им и остаётся

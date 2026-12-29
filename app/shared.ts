@@ -27,6 +27,8 @@ export type Song = Brief & {
   tags?: string[];
   /** Не для детских ушей */
   adult?: boolean;
+  /** Сама не играет и в списках не видна: только по заказу из поиска */
+  hidden?: boolean;
 };
 /** Карточка настройки. late: сколько ещё прибавят песни 18+. want: 1 хочу, -1 не надо, 0 всё равно */
 export type Pill = { key: string; name: string; count: number; late: number; want: number };
@@ -136,7 +138,7 @@ export type State = {
 export type Fact = { id: string; text: string };
 
 /** Песня в списке пульта, ответ /songs. moods: ключи вида «настр:танцы», как в Tuning.pills */
-export type Listed = Brief & { moods: string[]; adult?: true };
+export type Listed = Brief & { moods: string[]; adult?: true; hidden?: true };
 /** Клип, который гость попросил по ссылке. mine: добавлен с этого телефона. fail приходит только ему */
 export type Asked = Brief & { state: "wait" | "ready" | "fail"; note?: string; mine?: true };
 export const OWN_MIN = 3;

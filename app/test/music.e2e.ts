@@ -97,6 +97,29 @@ async function order(p: Page, s: Listed) {
   await nap(p);
 }
 
+/** Скрытую песню сами не показываем, а по поиску она находится и заказывается */
+async function quiet() {
+  const song = songs.find((s) => s.title === "Прогулка" && s.hidden);
+  if (!song) return;
+  const { open } = await evening();
+  const p = await open();
+  await p.locator(".dock [data-t=home]").tap();
+  await p.locator("#start").tap();
+  await p.locator(".dock [data-t=music]").tap();
+  await nap(p, 900);
+  await p.locator("#lists [data-l=all]").tap();
+  // Длинный список досоздаёт строки по мере прокрутки, поэтому сначала доходим до конца
+  await p.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
+      scrollTo(0, y);
+      await new Promise((ok) => setTimeout(ok, 30));
+    }
+  });
+  check("скрытой песни во «Всех песнях» нет", !(await row(p, song).count()));
+  await order(p, song);
+  check("а поиск находит, и она заказывается", (await row(p, song).getAttribute("class"))!.split(" ").includes("q"));
+}
+
 /** Поле, список под ним, фильтры, ссылки и место на странице. Окно низкое: остальное заняла клавиатура */
 async function search() {
   const { open, link } = await evening();
@@ -937,7 +960,7 @@ async function fox() {
     await other.close();
   }
 }
-const all = [search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
+const all = [quiet(), search(), orders(), clips(), hands(), edges(), fingers(), taps(), changes(), fox()];
 const done = await Promise.allSettled(all);
 for (const x of done) if (x.status === "rejected") check(String(x.reason).split("\n").slice(0, 4).join(" "), false);
 await browser.close();

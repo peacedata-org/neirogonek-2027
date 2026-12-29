@@ -179,6 +179,7 @@ export function mountMusic({ act, post, lost }: Tools) {
     say(() => {
       // Ответ пришёл, а рядом песни нет: под нынешнее настроение сама она не заиграет
       const far = S !== was && !now.up.includes(id);
+      if (songs.get(id)?.hidden) return `${called(id)} сама не заиграет. Заказать можно`;
       return far ? `Под это настроение ${called(id)} не подходит. Заказать можно` : `${called(id)} сыграет пораньше`;
     });
   }
@@ -599,7 +600,8 @@ export function mountMusic({ act, post, lost }: Tools) {
     } else {
       const key = [at, at === "all" ? mood : text, songs.size].join();
       if (drawn !== at || key !== spread) {
-        const found = at === "found" ? search(sorted, text) : sorted.filter((s) => !mood || s.moods.includes(mood));
+        const found =
+          at === "found" ? search(sorted, text) : sorted.filter((s) => !s.hidden && (!mood || s.moods.includes(mood)));
         parts = [];
         place(at === "found" ? byTens(found) : byLetter(found));
         if (!found.length) none = at === "found" ? NOWHERE : "Таких песен пока нет";
@@ -642,7 +644,7 @@ export function mountMusic({ act, post, lost }: Tools) {
 
   const chips = $("sift");
   function drawChips() {
-    const has = new Set(sorted.flatMap((s) => s.moods));
+    const has = new Set(sorted.flatMap((s) => (s.hidden ? [] : s.moods)));
     const list = Object.entries(MOODS).filter(([key]) => has.has(key));
     chips.replaceChildren(
       ...list.map(([key, [title]]) => {

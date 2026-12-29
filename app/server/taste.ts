@@ -2,7 +2,10 @@
 import type { Line, Listed, Song, Tuning } from "../shared.ts";
 
 export type Taste = Record<string, number>;
-export type Tags = Record<string, { decade?: number; genres?: string[]; moods?: string[]; adult?: boolean }>;
+export type Tags = Record<
+  string,
+  { decade?: number; genres?: string[]; moods?: string[]; adult?: boolean; hidden?: boolean }
+>;
 /** Ключ в Taste: 1 значит, что песням 18+ можно звучать */
 export const ADULT = "возраст:18";
 
@@ -45,12 +48,13 @@ export function tagsOf(song: Song, tags: Tags, lines?: Line[]): string[] | undef
 }
 
 /** Песня для списка на пульте */
-export const listed = ({ id, artist, title, tags = [], adult }: Song): Listed => ({
+export const listed = ({ id, artist, title, tags = [], adult, hidden }: Song): Listed => ({
   id,
   artist,
   title,
   moods: tags.filter((t) => t.startsWith(mood(""))),
   ...(adult && { adult }),
+  ...(hidden && { hidden }),
 });
 
 const has = ({ tags }: Song, ...names: string[]) => names.some((x) => tags?.includes(mood(x)));
@@ -97,10 +101,10 @@ const kind = (key: string) => key.slice(0, key.indexOf(":"));
 /** 18+ без разрешения звучат только по заказу */
 export const allowed = (song: Song, taste: Taste) => !song.adult || taste[ADULT] === 1;
 /** «Не надо» решает сразу. Выбрали что-то: у песни должно быть хоть одно из выбранных настроений и тот язык.
- *  Песни без меток принесли гости по ссылке, они подходят всегда. */
+ *  Песни без меток принесли гости по ссылке, они подходят всегда. Скрытые сами не подходят никогда. */
 export function fits(song: Song, taste: Taste): boolean {
   const { tags } = song;
-  if (!allowed(song, taste)) return false;
+  if (song.hidden || !allowed(song, taste)) return false;
   if (!tags) return true;
   if (tags.some((t) => taste[t] === -1)) return false;
   if (onRequest(song) && !HARD.some((x) => has(song, x) && taste[mood(x)] === 1)) return false;
@@ -111,7 +115,7 @@ export function fits(song: Song, taste: Taste): boolean {
 }
 
 export function tuning(songs: Iterable<Song>, taste: Taste): Tuning {
-  const all = [...songs];
+  const all = [...songs].filter((s) => !s.hidden);
   // На карточке столько песен, сколько она добавит при нынешнем языке и запретах
   const open = Object.fromEntries(Object.entries(taste).filter(([k, x]) => kind(k) !== "настр" || x === -1));
   const count = (key: string, late: number) => {
