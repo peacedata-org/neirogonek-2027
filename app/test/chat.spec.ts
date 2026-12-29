@@ -250,6 +250,15 @@ test("странное сообщение не останавливает слу
   expect(book().open[0].chat).toBe(-500);
   expect(book().log[0].chat).toBe(-500);
   expect([book().chat, rings]).toEqual([-500, 1]);
+  // Номера в новой группе свои: старым ответили бы на чужое сообщение
+  sent = [];
+  const [before, after] = book().open;
+  await chat("answer", before.key, "да");
+  await chat("answer", after.key, "тут");
+  expect(sent.map((x) => [x.chat_id, x.reply_parameters?.message_id])).toEqual([
+    [-500, undefined],
+    [-500, after.id],
+  ]);
 });
 
 test("участнику отвечает модель, без звонка, ключей и лички", async () => {
@@ -367,6 +376,8 @@ test("взялся: обращение остаётся, второго аген
   const { key } = book().open[0];
   sent = [];
   expect((await chat("take", key, "Взялся")).code).toBe(0);
+  expect((await chat("take", key, "И я взялся")).code).toBe(1);
+  expect(sent).toHaveLength(1);
   change({ called: ago(3600), open: [{ ...book().open[0], taken: ago(3600) }] });
   await turns();
   expect(rings).toBe(1);

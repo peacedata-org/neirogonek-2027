@@ -147,7 +147,8 @@ def hear(book, m, update, now):
         for field in ("log", "open", "questions"):
             for line in book.get(field, []):
                 if line["chat"] == chat["id"]:
-                    line["chat"] = book["chat"]
+                    # Счёт сообщений там начинается заново: по старому номеру ответили бы кому-то другому
+                    line.update(chat=book["chat"], id=0, topic=None)
         return []
     # От имени канала или всей группы пишет неизвестно кто: хозяином его не считаем
     person = None if who.get("is_bot") or m.get("sender_chat") else who.get("id")
@@ -395,13 +396,15 @@ def pair(env):
     print(f"https://t.me/{book['me']['name']}?start={book['pair']['private']}")
 
 
-def claim(key, more):
+def claim(key, take, more):
     """Отвечает один: двух агентов могли разбудить об одном и том же. Смотрим под замком: пока решали, мог ответить другой"""
     with locked():
         book = load()
         line = find(book, key, more)
         if 0 <= time.time() - line.get("sending", 0) < 60:
             sys.exit("На это сообщение прямо сейчас уже отвечают")
+        if take and 0 <= time.time() - line.get("taken", 0) < TAKEN:
+            sys.exit(f"Уже взято в {clock(line['taken'], '%H:%M')}: это делает другой агент")
         line["sending"] = time.time()
         save(book)
 
@@ -420,7 +423,7 @@ def send(env, text, line=None, end=None, take=False, more=False):
     # Агента могут уговорить показать ключ. Чат не место ключам, кто бы ни просил
     if keys := secrets_in(env, text):
         sys.exit(f"Не отправил: в тексте {keys[0]} из data/.env")
-    where = {"reply_parameters": {"message_id": line["id"], "allow_sending_without_reply": True}} if line else {}
+    where = {"reply_parameters": {"message_id": line["id"], "allow_sending_without_reply": True}} if line and line["id"] else {}
     if line and line.get("topic"):
         where["message_thread_id"] = line["topic"]
 
@@ -428,7 +431,7 @@ def send(env, text, line=None, end=None, take=False, more=False):
         return call(env["TG_TOKEN"], "sendMessage", chat_id=chat, text=text, link_preview_options={"is_disabled": True}, **where)
 
     if line and line["boss"]:
-        claim(line["key"], more)
+        claim(line["key"], take, more)
     try:
         done = watch.within(max(0, end - time.monotonic()), post) if end else post()
     except Refused as e:
