@@ -64,7 +64,11 @@ export function mountShare() {
   const label = mount("share-song", () => ({ title: name(), text: name(), url: songLink(song!) }));
   return (p: View) => {
     song = p.song;
-    $("share-song").hidden = !p.on || !linkable(song);
+    const off = !p.on || !linkable(song);
+    $("share-song").hidden = off;
+    // Кнопки уже нет, а адрес прежней песни ещё висит под соседней
+    const address = $("share-url");
+    if (off && address.querySelector("b")!.textContent !== SITE_CARD.url) address.hidden = true;
     label(name());
   };
 }
