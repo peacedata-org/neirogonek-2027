@@ -31,7 +31,9 @@ import { shelve } from "./shelf.ts";
 import { keep } from "./sentry.ts";
 import { moderator } from "./moderator.ts";
 import { SmsChat } from "./sms.ts";
+import { wrap } from "./gift.ts";
 import { dress, songUrl } from "./song-link.ts";
+import { GIFT } from "../tags.ts";
 import { listed } from "./taste.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
@@ -114,6 +116,7 @@ const page = (name: string, body: BodyInit = Bun.file(`${DIST}/${name}.html`)) =
     },
   });
 const cardOf = (clip: string) => `${DATA}/cards/${clip}.jpg`;
+const giftPage = async () => page("hello", wrap(await Bun.file(`${DIST}/hello.html`).text()));
 /** Эфир по ссылке на песню */
 const songPage = async (name: string, song: Song) =>
   page(name, dress(await Bun.file(`${DIST}/${name}.html`).text(), song, existsSync(cardOf(song.clip))));
@@ -302,6 +305,7 @@ const server = Bun.serve<Client>({
     const name = PAGES[path];
     const asked = /^(index|p)$/.test(name ?? "") && byClip.get(url.searchParams.get("s") ?? "");
     if (name) return asked ? songPage(name, asked) : page(name);
+    if (path === GIFT) return giftPage();
     const link = /^\/s\/([\w-]{11})\/?$/.exec(path);
     if (link) {
       // Песню убрали из эфира: открываем сайт как обычно
@@ -314,10 +318,11 @@ const server = Bun.serve<Client>({
     // Привыкли к адресам с .html или со слешем на конце. Якорь браузер донесёт сам
     if (path === "/help.html" || path === "/help/")
       return new Response(null, { status: 301, headers: { Location: `/help${url.search}` } });
+    if (path === `${GIFT}/`) return new Response(null, { status: 301, headers: { Location: GIFT + url.search } });
     if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
     const seo = SEO[path];
     if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });
-    if (path === "/og.jpg") return new Response(Bun.file(`${ROOT}/web/hello/og.jpg`));
+    if (path === "/og.jpg" || path === "/gift.jpg") return new Response(Bun.file(`${ROOT}/web/hello${path}`));
     // Продолжить вечер без кода: дома сразу, на сайте только подсказка, что эфир уже был
     if (path === "/evening") {
       const id = url.searchParams.get("room");

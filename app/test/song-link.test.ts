@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { wrap } from "../server/gift.ts";
 import { dress, songUrl } from "../server/song-link.ts";
 import { Show } from "../server/show.ts";
 import type { Song } from "../shared.ts";
@@ -61,6 +62,22 @@ test("в страницу вписана песня, чужая разметка
   expect(out).toContain('content="https://neirogonek.dorblustudio.ru/card/abcdefghijk"');
   expect(out).toContain('<meta name="mark" content="m">');
   expect(out).not.toContain("старое");
+});
+
+test("«Поделиться»: лендинг прежний, а в мессенджере открытка", async () => {
+  const html = await Bun.file(`${import.meta.dir}/../web/hello.html`).text();
+  const out = wrap(html);
+  const tags = (x: string, name: string) =>
+    [...x.matchAll(new RegExp(`"${name}" content="([^"]*)"`, "g"))].map((m) => m[1]);
+  expect(tags(out, "og:image")).toEqual(["https://neirogonek.dorblustudio.ru/gift.jpg"]);
+  expect(tags(out, "og:url")).toEqual(["https://neirogonek.dorblustudio.ru/podarok"]);
+  expect(tags(out, "og:title")).toEqual(["Вам подарок: новогодний вечер"]);
+  expect(tags(out, "description")).toEqual(tags(html, "description"));
+  // Для поиска это всё та же главная
+  expect(out).toContain('<link rel="canonical" href="https://neirogonek.dorblustudio.ru/">');
+  expect(out.slice(out.indexOf("<body"))).toBe(html.slice(html.indexOf("<body")));
+  const card = Bun.file(`${import.meta.dir}/../web/hello/gift.jpg`);
+  expect(card.size).toBeLessThan(300_000); // тяжёлую картинку мессенджер может и не показать
 });
 
 test("ссылка ведёт на эфир для этого устройства, метки рекламы остаются", () => {

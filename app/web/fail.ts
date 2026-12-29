@@ -8,7 +8,7 @@ export function send(what: Record<string, unknown>) {
 }
 const page = () => {
   const path = location.pathname;
-  return path === "/"
+  return path === "/" || path === "/podarok"
     ? "hello"
     : path === "/m"
       ? "phone"

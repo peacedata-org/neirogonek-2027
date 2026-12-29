@@ -5,6 +5,7 @@ import { send } from "./fail.ts";
 const WEEK = 7 * 24 * 3600_000;
 const PAGES: Record<string, string | undefined> = {
   "/": "hello",
+  "/podarok": "hello",
   "/tv": "tv",
   "/pc": "pc",
   "/m": "m",
