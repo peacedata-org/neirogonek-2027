@@ -1795,26 +1795,66 @@ body:not(.on) .remote {
 .quizzes .ice {
   --tile: #e1e8f3;
 }
-.quizzes article > img,
-.dare img {
+/* Картинка и поверх неё та же фигурка без фона (quiz-*-cut.webp): между ними идёт снег */
+.pic {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.pic > img {
   width: 100%;
   height: auto;
   object-fit: cover;
 }
-.quizzes .own > img,
-.dare img {
+.quizzes .own > .pic,
+.dare > .pic,
+.quizzes .own > .pic > img,
+.dare > .pic > img {
   flex: 1 0 auto;
 }
 /* Старые браузеры не знают aspect-ratio, там картинки просто обычной высоты */
-.quizzes .potter > img {
+.quizzes .potter .pic > img {
   aspect-ratio: 1 / 0.8;
 }
-.quizzes .neyroset > img {
+.quizzes .neyroset .pic > img {
   aspect-ratio: 1 / 0.56;
 }
-.quizzes .battle > img {
+.quizzes .battle .pic > img {
   aspect-ratio: 1 / 0.58;
   object-position: 50% 10%;
+}
+.pic > img.cut {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+}
+/* Снег за фигурками, а телевизор и пульт выше них. Без :has маленький телевизор не поднять,
+   поэтому в старых браузерах всё по-прежнему: снег поверх картинок */
+@supports selector(:has(*)) {
+  html.js:not(.telly) .pic > img.cut {
+    display: block;
+    z-index: 4;
+  }
+  #snowfall {
+    z-index: 3;
+  }
+  .hero:has(.pinned) {
+    z-index: 6;
+  }
+  .remote {
+    z-index: 7;
+  }
+  /* Край картинки и плашка названия ложатся на фигурку, как и раньше */
+  .quizzes article > div::before,
+  .quizzes h3 {
+    z-index: 4;
+  }
+  .quizzes article > em {
+    z-index: 5;
+  }
 }
 .quizzes article > div {
   position: relative;
