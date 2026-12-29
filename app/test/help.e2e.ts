@@ -252,6 +252,102 @@ async function arkady() {
   for (const p of [tv, phone, other]) await p.context().close();
 }
 
+/** «Поделиться» на пульте. В Chrome на Linux своего окна нет, поэтому navigator.share подменяем */
+async function share() {
+  const url = "https://neirogonek.dorblustudio.ru/";
+  const tv = await open(960, 540);
+  await tv.goto(`${base}/tv?new`);
+  await tv.locator("#hello .codes").filter({ hasText: "Код" }).waitFor({ state: "attached" });
+  const room = (await tv.evaluate(() => localStorage.getItem("room")))!;
+  const phone = await open(390, 844);
+  await phone.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const fails: string[] = [];
+  phone.on("request", (r) => {
+    if (r.url().endsWith("/beat") && r.postData()?.includes(`"fail"`)) fails.push(r.postData()!);
+  });
+  await phone.goto(`${base}/remote#${room}`);
+  await phone.locator(".dock [data-t=more]").click();
+  const button = phone.locator("#share");
+  const first = await phone.evaluate(() => document.querySelector("#more button, #more a, #more summary")?.id);
+  check("«Поделиться» первая в «Ещё»", first === "share" && (await button.isVisible()));
+  const note = button.locator("small");
+  const about = (await note.textContent())!;
+  const address = phone.locator("#share-url");
+
+  type Stub = Window & { got: ShareData[] };
+  /** ok: окно отработало; none: метода нет; иначе имя ошибки, с которой он отказывает */
+  const stub = (how: string) =>
+    phone.evaluate((how) => {
+      const w = window as unknown as Stub;
+      w.got = [];
+      const value = async (data: ShareData) => {
+        w.got.push(data);
+        if (how !== "ok") throw new DOMException("", how);
+      };
+      Object.defineProperty(navigator, "share", { configurable: true, value: how === "none" ? undefined : value });
+    }, how);
+  const shared = () => phone.waitForFunction(() => (window as unknown as Stub).got.length > 0);
+  const clipboard = () => phone.evaluate(() => navigator.clipboard.readText());
+  const fill = () => phone.evaluate(() => navigator.clipboard.writeText("было"));
+  const says = (text: string) =>
+    phone.waitForFunction((x) => document.querySelector("#share small")!.textContent === x, text, { timeout: 5000 });
+  // Второе касание в течение секунды кнопка не слушает
+  const tap = async () => {
+    await phone.waitForTimeout(1100);
+    await button.click();
+  };
+
+  await stub("ok");
+  await button.click();
+  await shared();
+  await phone.waitForTimeout(300);
+  const got = await phone.evaluate(() => (window as unknown as Stub).got[0]!);
+  check(`зовёт на сайт: ${got.url}`, got.url === url);
+  check("кода комнаты в приглашении нет", !!room && !`${got.text} ${got.url}`.includes(room));
+  check("после окна подпись прежняя", (await note.textContent()) === about);
+
+  await stub("AbortError");
+  await fill();
+  await tap();
+  await shared();
+  // Ждём того, чего быть не должно: копирования и письма в журнал
+  await phone.waitForTimeout(300);
+  check("передумал: подпись прежняя", (await note.textContent()) === about);
+  check("передумал: буфер не тронут", (await clipboard()) === "было");
+  check("передумал: адрес не показан", await address.isHidden());
+  check(`передумал: в журнал тихо ${fails.join()}`, !fails.length);
+
+  for (const [how, name] of [
+    ["NotAllowedError", "окно не открылось"],
+    ["none", "окна нет"],
+  ] as const) {
+    await stub(how);
+    await fill();
+    await tap();
+    await says("Ссылка скопирована");
+    check(`${name}: ссылка в буфере`, (await clipboard()) === url);
+    check(`${name}: адрес не показан`, await address.isHidden());
+    await says(about);
+    check(`${name}: подпись вернулась`, true);
+  }
+
+  await stub("none");
+  await phone.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: () => Promise.reject(new Error("нельзя")),
+    });
+    Object.defineProperty(document, "execCommand", { configurable: true, value: () => false });
+  });
+  await tap();
+  await address.waitFor();
+  check("копировать нельзя: адрес на виду", (await address.locator("b").textContent()) === url);
+  check("и уже выделен", (await phone.evaluate(() => getSelection()!.toString())) === url);
+  check("подпись прежняя", (await note.textContent()) === about);
+  await phone.screenshot({ path: `${shots}/phone-share.png` });
+  for (const p of [tv, phone]) await p.context().close();
+}
+
 /** Дорога к кнопке есть у каждой темы, и нажатия по ней доводят до места. Пульт обычный и на самом телефоне */
 async function ways(solo: boolean) {
   const where = solo ? "/m" : "пульт";
@@ -342,6 +438,7 @@ const jobs = [
   telly(),
   noScript(),
   arkady(),
+  share(),
   ways(false),
   ways(true),
 ];

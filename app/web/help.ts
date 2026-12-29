@@ -2,6 +2,7 @@
 import "./old.ts";
 import { near, score, tokens } from "../find.ts";
 import { arrows, telly } from "./arrows.ts";
+import { copy } from "./copy.ts";
 import { $, all } from "./dom.ts";
 import { lazy } from "./lazy.ts";
 import { visit } from "./visit.ts";
@@ -95,23 +96,6 @@ addEventListener("keydown", (e: KeyboardEvent) => {
 
 // Ссылка на вопрос
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Дома эфир открыт без HTTPS, там буфер обмена работает по-старому
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.style.cssText = "position:fixed;opacity:0";
-    document.body.append(area);
-    area.select();
-    // oxlint-disable-next-line typescript/no-deprecated
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  }
-}
 for (const b of all(".copy")) {
   const note = b.querySelector("span")!;
   let back: ReturnType<typeof setTimeout> | undefined;
