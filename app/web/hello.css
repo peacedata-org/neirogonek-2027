@@ -1003,48 +1003,41 @@ body:not(.on) .remote {
   font-family: "Golos", sans-serif;
   overflow-x: clip;
 }
-/* Полоса: фон, текст и плашка на нём. Цифра и сценка на своём цвете не должны теряться, соседние полосы спорят */
+/* Полоса: фон и текст на нём. Жёлтой полосы нет: жёлтые тут наклейки, а рядом с синей она смотрится флагом */
 .program[data-open="music"],
 .program [data-say="music"] {
   --stage: #c0aefd;
   --say: #100f15;
-  --tag: #f8fa00;
 }
 .program[data-open="battle"],
 .program [data-say="battle"] {
-  --stage: #fff;
+  --stage: #8fe3c2;
   --say: #100f15;
-  --tag: #f8fa00;
 }
 .program[data-open="guess"],
 .program [data-say="guess"] {
   --stage: #1450c0;
   --say: #fff;
-  --tag: #f8fa00;
 }
 .program[data-open="rest"],
 .program [data-say="rest"] {
-  --stage: #ff0;
+  --stage: #fff;
   --say: #100f15;
-  --tag: #fff;
 }
 .program[data-open="ask"],
 .program [data-say="ask"] {
-  --stage: #343240;
-  --say: #fff;
-  --tag: #f8fa00;
+  --stage: #ff9a3d;
+  --say: #100f15;
 }
 .program[data-open="quiet"],
 .program [data-say="quiet"] {
-  --stage: #ff9a3d;
-  --say: #100f15;
-  --tag: #f8fa00;
+  --stage: #343240;
+  --say: #fff;
 }
 .program[data-open="moment"],
 .program [data-say="moment"] {
   --stage: #e1e8f3;
   --say: #100f15;
-  --tag: #f8fa00;
 }
 /* Косой край, как у плашек: полоса режет чёрный блок над собой */
 .program::before {
@@ -1121,7 +1114,7 @@ body:not(.on) .remote {
   position: relative;
   top: 0.3em;
   margin-left: -0.42em;
-  background: var(--tag);
+  background: var(--lime);
   color: var(--ink);
   box-shadow: 0.1em 0.1em 0 var(--pink);
 }
@@ -1261,7 +1254,7 @@ body:not(.on) .remote {
   min-height: 0;
   margin: 0 0 -14px -10px;
   padding: 7px 16px 9px;
-  background: var(--tag);
+  background: var(--lime);
   color: var(--ink);
   box-shadow: 5px 5px 0 var(--pink);
   rotate: -1.2deg;
