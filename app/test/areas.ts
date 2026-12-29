@@ -98,6 +98,10 @@ export const AREAS: Row[] = [
   [/^server\/(brain|trivia|reactions)\.ts$|^facts\.json$/, ["game", "fit"]],
   [/^server\/reactions\.ts$/, ["art"]], // реплики к картинам art ставит на экран все
   [/^server\/art\.ts$|^web\/art\/p\d+\.webp$/, ["art", "vitrina"]],
+  [
+    /^server\/potter\.ts$|^web\/art\/potter\d+\.webp$|^web\/air\/potter(?:-[a-z]+\.svg|\.(?:css|ts))$/,
+    ["potter", "fit"],
+  ],
   [/^server\/frames\.ts$|^web\/art\/(frame|scene)\d+\.webp$|^web\/brand\/frame-club\.webp$/, ["frame", "fit"]],
   [/^server\/parts\/(news|news-texts)\.ts$|^server\/letters\.ts$|^web\/parts\/news\./, ["news"]],
   [/^server\/parts\/(awards|missions|party)\.ts$|^web\/parts\/(party|prizes)\./, ["party"]],

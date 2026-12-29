@@ -24,6 +24,7 @@ const CARDS: Record<string, Card> = {
   news: { x: 94, y: 50, wide: 184, ground: `${fill("#0a1d4d")}<path fill="#12337a" d="M-60-90h320v63L-60 117z"/>` },
   missions: { x: 84, y: 46, wide: 146, ground: fill("#0c0c0f") },
   awards: { x: 100, y: 52, wide: 150, ground: `${fill("#ff7a3c")}<path fill="#ff935c" d="M-60 160L100 0l160 160z"/>` },
+  potter: { x: 100, y: 54, wide: 198, ground: `${fill("#302066")}<path fill="#6443b9" d="M-50 121.5L250-19.5V180H-50z"/>` },
   // Плиток у этих двух нет
   own: {
     x: 100,

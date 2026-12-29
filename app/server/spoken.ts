@@ -8,6 +8,7 @@ const HINTS: [string, string][] = [
   ["CENTR", "Центр"],
   ["GUF", "Гуф"],
   ["GSPD", "Джи-эс-пи-ди"],
+  ["HBO", "Эйч-би-оу"],
   ["ANNA ASTI", "Анна Асти"],
   ["DEAD BLONDE", "Dead Blonde"],
   ["SEREBRO", "Серебро"],

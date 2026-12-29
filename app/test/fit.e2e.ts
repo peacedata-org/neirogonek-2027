@@ -9,6 +9,7 @@ import { makeQuiz, type Question, reaction, type Saved, viewGame } from "../serv
 import { library } from "../server/library.ts";
 import { BROKEN, OFFICIAL, REBUS } from "../server/questions.ts";
 import type { GameName, Song } from "../shared.ts";
+import { potterQuestion } from "../web/air/potter.ts";
 import { intro } from "../web/intro.ts";
 import { PORT } from "./port.ts";
 
@@ -48,7 +49,7 @@ const frame = (name: GameName, q: Question, phase: Saved["phase"], react?: strin
   const g: Saved = { name, list: [q], i: 0, phase, score: [1, 1], react };
   cards.push({ game: viewGame(g), name: `${phase}: ${q.kind}, ${q.answer}` });
 };
-for (const name of ["battle", "reviews", "movies"] as const) {
+for (const name of ["battle", "reviews", "movies", "potter"] as const) {
   const seen = new Map<string, Question>();
   for (let idle = 0; idle < 3;) {
     const before = seen.size;
@@ -75,7 +76,7 @@ frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "ask");
 frame("own", { ...own, answer: "Дядя Валера ".repeat(8) }, "answer");
 
 // Правила всех игр, в первый раз и на бис: ворчит Аркадий по-разному
-for (const name of ["battle", "reviews", "movies", "art", "frame", "own"] as const)
+for (const name of ["battle", "reviews", "movies", "art", "frame", "potter", "own"] as const)
   for (const again of [0, 1, 2, 3]) {
     const list = [{ id: "", kind: "", text: "", answer: "" }];
     const game = viewGame({ name, list, i: 0, phase: "rules", score: [0, 0], again });
@@ -89,7 +90,7 @@ for (let i = 0; i < 100 && !(await fetch(base).catch(() => null)); i++) await Bu
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 
 /** Ставит кадр игры на страницу так же, как drawGame в web/tv.ts, и возвращает, что в нём не так */
-async function put({ game: g, intro }: Card) {
+async function put({ game: g, intro }: Card, drawPotter: typeof potterQuestion) {
   const $ = (id: string) => document.getElementById(id)!;
   const tv = $("tv");
   tv.classList.remove("idle", "art", "empty");
@@ -104,11 +105,17 @@ async function put({ game: g, intro }: Card) {
   const box = $("game");
   box.className = `${g.phase}${g.big ? " big" : ""}${icons ? " icons" : ""}${long ? " long" : ""}${wordy ? " wordy" : ""}${dense ? " dense" : ""}${g.again ? " again" : ""}`;
   box.classList.toggle("club", g.name === "frame" && g.phase === "rules");
+  tv.classList.toggle("wizard", g.name === "potter");
+  box.classList.toggle("potter", !!g.topic);
+  tv.classList.toggle("art", !!g.picture);
+  if (g.picture) ($("pic") as HTMLImageElement).src = "/art/" + g.picture;
+  $("topic").textContent = g.topic ?? "";
   box.querySelector("header b")!.textContent = g.kind;
   box.querySelector("header span")!.textContent = "Оливье 1 : 1 Шуба";
   $("intro").innerHTML = intro ?? "";
   const [text, point] = intro ? g.text.split("\n") : [g.text];
-  $("ask").textContent = text!;
+  if (g.topic) drawPotter($("ask"), text!);
+  else $("ask").textContent = text!;
   $("ans").textContent = point ?? g.answer ?? "";
   $("note").textContent = g.note ?? "";
   const foot = box.querySelector("footer")!;
@@ -123,13 +130,18 @@ async function put({ game: g, intro }: Card) {
   await Promise.resolve();
   const seen = [
     box.querySelector("header")!,
+    $("topic"),
+    g.picture ? $("pic") : null,
     $("ask"),
     $("intro"),
     g.media ? video : null,
     $("ans"),
     $("note"),
     foot,
-  ].filter((e): e is HTMLElement => !!e && (e as HTMLElement).offsetHeight > 0 && (e === video || !!e.textContent));
+  ].filter(
+    (e): e is HTMLElement =>
+      !!e && (e as HTMLElement).offsetHeight > 0 && (e === video || e.id === "pic" || !!e.textContent),
+  );
   const boxes = seen.map((e) => e.getBoundingClientRect());
   const room = box.getBoundingClientRect();
   const bad: string[] = [];
@@ -137,6 +149,16 @@ async function put({ game: g, intro }: Card) {
     if (i && b.top < boxes[i - 1]!.bottom - 1) bad.push(`#${seen[i]!.id || "низ"} на #${seen[i - 1]!.id || "шапке"}`);
     if (b.left < room.left || b.right > room.right || b.bottom > room.bottom) bad.push(`#${seen[i]!.id} за краем`);
   });
+  if (g.topic && !g.picture) {
+    const ask = $("ask").getBoundingClientRect();
+    if (g.text.includes("\n1. ")) {
+      const rows = [...$("ask").querySelectorAll("span")].map((e) => e.getBoundingClientRect());
+      if (rows.length !== 3 || rows.some((row, i) => i > 0 && row.top < rows[i - 1]!.bottom))
+        bad.push("варианты должны стоять друг под другом");
+    } else if (Math.abs(ask.top + ask.bottom - room.top - room.bottom) > 2) {
+      bad.push("вопрос без вариантов сместился из центра");
+    }
+  }
   if (intro) {
     const dishes = $("intro").querySelectorAll("p svg");
     if (dishes.length !== 2 || [...dishes].some((e) => !e.getBoundingClientRect().height))
@@ -153,8 +175,9 @@ try {
   await tv.waitForTimeout(800);
   const all = (await tv.evaluate(`(async () => {
     const put = ${put.toString()};
+    const drawPotter = ${potterQuestion.toString()};
     const result = [];
-    for (const card of ${JSON.stringify(cards)}) result.push(await put(card));
+    for (const card of ${JSON.stringify(cards)}) result.push(await put(card, drawPotter));
     return result;
   })()`)) as string[][];
   const bad = all.flatMap((x, i) => (x.length ? [`${cards[i]!.name}: ${x.join(", ")}`] : []));
@@ -184,7 +207,7 @@ try {
     const one = async (page: Page, sheet: Page, at: number) => {
       const tiles: string[] = [];
       for (const c of show.slice(at, at + 9)) {
-        await page.evaluate(`(${put.toString()})(${JSON.stringify(c)})`);
+        await page.evaluate(`(${put.toString()})(${JSON.stringify(c)}, ${potterQuestion.toString()})`);
         const jpg = await page.screenshot({ type: "jpeg", quality: 80 });
         tiles.push(`<img src="data:image/jpeg;base64,${jpg.toString("base64")}">`);
       }

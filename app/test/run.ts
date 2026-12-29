@@ -518,7 +518,7 @@ if (lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(
 const fresh = !existsSync(modules);
 const setup = `${logs}/установка.log`;
 rmSync(setup, { force: true });
-if (await run(["bun", "install", "--frozen-lockfile"], setup, {})) {
+if ((await run(["bun", "install", "--frozen-lockfile"], setup, {})) !== 0) {
   console.error(`Зависимости не поставились:\n${readFileSync(setup, "utf8")}`);
   process.exit(1);
 }

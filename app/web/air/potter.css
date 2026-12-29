@@ -1,0 +1,153 @@
+/* Шляпа наклоняется вместе с ведущим. Вымпелы занимают простенок слева от часов. */
+#tv.wizard[data-m="game"] .host::after,
+#tv.wizard[data-m="game"] #set::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+#tv.wizard[data-m="game"] .host::after {
+  left: 3%;
+  top: -13.5%;
+  width: 94%;
+  height: 50.7%;
+  background: url("./potter-hat.svg") center / contain no-repeat;
+}
+#tv.wizard[data-m="game"] #set::before {
+  left: 0.3rem;
+  top: -11.65rem;
+  width: 18.6rem;
+  height: 9.16rem;
+  background: url("./potter-banners.svg") top / contain no-repeat;
+}
+/* Подсказка о звуке помещается на маленьком мониторе, не закрывая счёт. */
+body:not(.solo) #tv.wizard[data-m="game"] #warn {
+  left: 66.3rem;
+  top: 12.4rem;
+  width: 27.9rem;
+  transform: none;
+  padding: 0.42rem 0.45rem;
+  text-align: center;
+  font-size: 1.34rem;
+  line-height: 1.16;
+}
+#topic {
+  display: none;
+}
+html[data-skin] #tv[data-m="game"] #game.potter {
+  background: #21213e url("./potter-night.svg") center / 100% 100% no-repeat;
+}
+#tv #game.potter #topic:not(:empty) {
+  display: block;
+  width: fit-content;
+  margin-top: 0.75rem;
+  padding: 0.26rem 1rem;
+  background: #ffda8b;
+  color: var(--ink);
+  font: 800 1.8rem/1.16 var(--type);
+}
+#tv[data-m="game"]:not(.art) #game.potter {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 5rem;
+}
+#tv #game.potter #ask {
+  font: 750 2.45rem/1.22 var(--type);
+  letter-spacing: -0.015em;
+  white-space: normal;
+}
+#tv #game.potter #ask b {
+  display: block;
+  font-weight: inherit;
+}
+/* Свободный ответ и «Верю или нет» остаются посередине и после раскрытия. */
+#tv:not(.art) #game.potter #ask {
+  position: absolute;
+  left: 3.2rem;
+  right: 3.2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+}
+#tv:not(.art) #game.potter #ask:not(.choices) span {
+  display: block;
+  margin-top: 0.85rem;
+}
+#tv:not(.art) #game.potter #ask.choices {
+  top: 10.1rem;
+  transform: none;
+}
+#tv #game.potter #ask.choices b {
+  min-height: 2.44em;
+  margin-bottom: 1.6rem;
+}
+#tv #game.potter #ask.choices span {
+  display: grid;
+  grid-template-columns: 3.9rem 1fr;
+  align-items: center;
+  margin: 0.67rem auto 0;
+  width: 37rem;
+  min-height: 4.05rem;
+  padding-right: 0.6rem;
+  column-gap: 1.1rem;
+  text-align: left;
+  background: #39395e;
+  font: 700 2.22rem/1.16 var(--type);
+}
+#tv #game.potter #ask.choices i {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  background: #ffda8b;
+  color: var(--ink);
+  font: 850 2.15rem/1 var(--type);
+}
+#tv #game.potter #ans {
+  font-size: 2.55rem;
+}
+#tv #game.potter #note {
+  font-size: 2.05rem;
+  line-height: 1.2;
+}
+#tv:not(.art) #game.potter #note {
+  margin-left: 4.5rem;
+  margin-right: 4.5rem;
+}
+/* Под фотографией вся ширина нужна подписи, декорации остаются по бокам снимка. */
+#tv.art #game.potter::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 29rem;
+  bottom: 0;
+  background: linear-gradient(transparent, #21213e 5.5rem);
+}
+#tv #game.potter #pic {
+  object-fit: contain;
+  outline: none;
+}
+#tv.art #game.potter #pic {
+  left: 2.2rem;
+  width: 58.1rem;
+  top: 8.9rem;
+  height: 25.8rem;
+}
+#tv.art #game.potter #ask {
+  top: 35.6rem;
+}
+#tv.art #game.potter #ans {
+  top: 35.2rem;
+  font-size: 2.45rem;
+}
+#tv.art #game.potter #note {
+  font-size: 1.95rem;
+  bottom: 4.7rem;
+}
+@media (max-width: 559px) {
+  .solo #tv.art #game.potter #pic {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+}

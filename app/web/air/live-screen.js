@@ -124,6 +124,7 @@ function gameShot() {
   if (c.contains("rules")) return "G1";
   if (c.contains("title")) return "G2";
   if (c.contains("end")) return "G9";
+  if (c.contains("potter")) return "G-potter";
   if (tv.classList.contains("cinema")) return "G-frame";
   if (tv.classList.contains("art")) return c.contains("answer") ? "G6+" : "G6";
   if (tv.classList.contains("film")) {
