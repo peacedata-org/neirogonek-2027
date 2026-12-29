@@ -80,9 +80,9 @@ export class Weak {
   /** Что сказать этому экрану сейчас */
   words = ({ screen = "", kind }: Who) =>
     this.clock() < this.live.till && this.live.screen === screen ? WORDS[kind] : undefined;
-  /** Время вышло, пора убрать. Говорит об этом один раз */
-  over() {
-    if (!this.live.till || this.clock() < this.live.till) return false;
+  /** Время вышло или подсказали зря (now), пора убрать. Говорит об этом один раз */
+  over(now = false) {
+    if (!this.live.till || (!now && this.clock() < this.live.till)) return false;
     this.live.till = 0;
     return true;
   }

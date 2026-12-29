@@ -1406,6 +1406,29 @@ test("слабая связь: подсказка только на экране
   const back = await studio({ dir }).enter(room, "", true, { screen: "screen-of-the-hall", kind: "tv" });
   await stop(back, { empty: true });
   expect([back.view().mode, back.view().weak]).toEqual(["clip", undefined]);
+  // Новой компании в той же комнате подсказываем заново, а вернули прошлую: её счёт прежний
+  await hall.send({ tv: { n: hall.view().n, pos: 5, dur: 200, ...stuck, empty: true } });
+  await wait(330);
+  await anna.send(anew);
+  await until(() => file().parts.weak?.length === 0);
+  await anna.send({ evening: "back" });
+  await until(() => file().parts.weak?.length === 1);
+  await anna.send(anew);
+  await until(() => file().parts.weak?.length === 0);
+  await wait(600); // нажатия сразу после смены вечера ещё о прежнем
+  await anna.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "hush" } });
+  await stop(hall, {});
+  expect([hall.view().mode, hall.view().weak]).toEqual(["clip", undefined]); // прежнее ожидание сюда не перешло
+  await stop(hall, { empty: true });
+  expect(seen()).toEqual([WORDS.tv, undefined, undefined]);
+  // Встали и соседи: дело в нас, совет про роутер убираем, не дожидаясь срока
+  const third = await enter(crypto.randomUUID(), "", true, { screen: "screen-upstairs", kind: "tv" });
+  await third.send({ do: { a: "ok" } });
+  await third.send({ do: { a: "hush" } });
+  await stop(third, { empty: true });
+  await until(() => !hall.view().weak);
+  await third.leave();
   // Проба на лендинге
   const demo = await enter(crypto.randomUUID(), "", true, { demo: true, screen: "screen-of-a-guest", kind: "pc" });
   await demo.send({ do: { a: "ok" } });

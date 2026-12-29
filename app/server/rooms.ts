@@ -190,6 +190,8 @@ type Evening = {
   talk: Turn[];
   lines: string[];
   breaks: number;
+  /** Когда этой компании подсказывали о слабой связи: у новой свой счёт */
+  weak: Weak;
 };
 
 /** Что помним о вечере, пока жив его файл. who: отпечаток адреса, сам адрес не храним */
@@ -365,7 +367,9 @@ export class Rooms {
   private compare = () => {
     const watching: Stalls[] = [];
     for (const { watching: s } of this.live.values()) if (s) watching.push(s);
-    return compare(watching);
+    const common = compare(watching);
+    if (common.size) for (const room of this.live.values()) room.ours(common);
+    return common;
   };
 
   private seating = () => [...this.doors].map(([id, d]): Door => ({ ...d, on: !!this.live.get(id)?.lit }));
@@ -670,6 +674,10 @@ class Room {
     this.publish();
     this.save();
   }
+  /** Встало сразу у многих: дело в нас, и совет, который ещё на экране, убираем */
+  ours(common: Set<Stalls>) {
+    if (common.has(this.stalls) && this.weak.over(true)) this.publish();
+  }
   /** Место песни сейчас. В полночь она стоит */
   private roll() {
     this.watched();
@@ -885,7 +893,7 @@ class Room {
   /** Комната, код, пульты и экраны прежние, меняется только вечер. Страницу телевизора не перезагружаем: после этого
    *  браузер не даёт звук, пока не нажмут на пульте самого телевизора */
   private turnOver(to: "new" | "back") {
-    const { show, facts, parts, tale, asked, talk, lines, breaks, past } = this;
+    const { show, facts, parts, tale, asked, talk, lines, breaks, weak, past } = this;
     const now = Date.now();
     this.discardComments();
     // Клип доехал бы уже в другой вечер
@@ -900,8 +908,8 @@ class Room {
       next.show.revive(show);
       this.past = null;
     } else {
-      this.past = { show, facts, parts, tale, asked, talk, lines, breaks, till: now + STUDIO.regret };
-      const blank = { facts: [], asked: [], talk: [], lines: [], breaks: 0 };
+      this.past = { show, facts, parts, tale, asked, talk, lines, breaks, weak, till: now + STUDIO.regret };
+      const blank = { facts: [], asked: [], talk: [], lines: [], breaks: 0, weak: new Weak() };
       next = { ...blank, show: show.afresh(), parts: this.noParts(), tale: `${this.id}:${now}` };
     }
     ({
@@ -913,7 +921,9 @@ class Room {
       talk: this.talk,
       lines: this.lines,
       breaks: this.breaks,
+      weak: this.weak,
     } = next);
+    this.stalls.forget(); // секунды, что прождала прежняя компания, новой не в счёт
     this.line = { pair: "", text: "", facts: {} };
     this.thinking = false;
     this.drill = 0;

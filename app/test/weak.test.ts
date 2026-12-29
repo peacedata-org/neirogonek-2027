@@ -234,6 +234,12 @@ describe("когда говорить", () => {
     now += 1;
     expect([weak.words(TV), weak.over(), weak.over()]).toEqual([undefined, true, false]);
   });
+  it("показали, а дело оказалось в нас: убираем сразу и один раз", () => {
+    const { weak } = evening();
+    expect(weak.over(true)).toBe(false);
+    weak.offer(TV);
+    expect([weak.over(true), weak.words(TV), weak.over(true)]).toEqual([true, undefined, false]);
+  });
   it("роутер к телевизору зовём только у телевизора, мобильный интернет только на телефоне, и нигде не уверяем", () => {
     const has = (x: RegExp) => Object.entries(WORDS).flatMap(([kind, text]) => (x.test(text) ? [kind] : []));
     expect(has(/телевизор/)).toEqual(["tv"]);
