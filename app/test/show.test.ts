@@ -2091,12 +2091,25 @@ describe("скрытые песни", () => {
     expect(s.view().up[0]).toBe(IDS[0]!);
     s.do({ a: "next" });
     expect(s.cur.id).toBe(IDS[0]!);
-    s.do({ a: "love", x: IDS[0]! });
     for (let i = 0; i < 130; i++) {
       s.do({ a: "next" });
       expect(s.cur.hidden).toBeFalsy();
       expect(s.view().up.filter(hidden(s))).toEqual([]);
     }
+  });
+  it("с сердечком встаёт сразу за заказами, без него уходит", () => {
+    const s = make();
+    s.do({ a: "add", x: "s5" });
+    s.do({ a: "love", x: IDS[0]! });
+    expect(s.view().up.slice(0, 2)).toEqual(["s5", IDS[0]!]);
+    s.do({ a: "shuffle" });
+    expect(s.view().up.slice(0, 2)).toEqual(["s5", IDS[0]!]);
+    s.do({ a: "love", x: IDS[0]! });
+    expect(s.view().up.filter(hidden(s))).toEqual([]);
+    s.do({ a: "love", x: IDS[1]! });
+    s.do({ a: "next" });
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(IDS[1]!);
   });
   it("заказ прервали «Назад»: остаётся заказом, новая очередь его не уберёт", () => {
     const s = make();

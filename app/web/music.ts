@@ -179,7 +179,6 @@ export function mountMusic({ act, post, lost }: Tools) {
     say(() => {
       // Ответ пришёл, а рядом песни нет: под нынешнее настроение сама она не заиграет
       const far = S !== was && !now.up.includes(id);
-      if (songs.get(id)?.hidden) return `${called(id)} сама не заиграет. Заказать можно`;
       return far ? `Под это настроение ${called(id)} не подходит. Заказать можно` : `${called(id)} сыграет пораньше`;
     });
   }

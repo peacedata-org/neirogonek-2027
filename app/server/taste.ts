@@ -101,7 +101,7 @@ const kind = (key: string) => key.slice(0, key.indexOf(":"));
 /** 18+ без разрешения звучат только по заказу */
 export const allowed = (song: Song, taste: Taste) => !song.adult || taste[ADULT] === 1;
 /** «Не надо» решает сразу. Выбрали что-то: у песни должно быть хоть одно из выбранных настроений и тот язык.
- *  Песни без меток принесли гости по ссылке, они подходят всегда. Скрытые сами не подходят никогда. */
+ *  Песни без меток принесли гости по ссылке, они подходят всегда. Скрытые сами не подходят никогда, сердечко учитывает show.ts. */
 export function fits(song: Song, taste: Taste): boolean {
   const { tags } = song;
   if (song.hidden || !allowed(song, taste)) return false;

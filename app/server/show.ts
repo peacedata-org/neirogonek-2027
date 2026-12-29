@@ -274,10 +274,12 @@ export class Show {
     const rank = (id: string) => (later.includes(id) ? 2 : loved.includes(id) ? 0 : 1);
     return [0, 1, 2].flatMap((r) => all.filter((id) => rank(id) === r));
   }
-  private fits = (id: string) => fits(this.songs.get(id)!, this.s.taste);
+  /** Скрытая песня, на которой нет сердечка: стоит в самом хвосте и сама не звучит */
+  private shy = (id: string) => !!this.songs.get(id)!.hidden && !this.s.loved.includes(id);
+  private fits = (id: string) => !this.shy(id) && fits({ ...this.songs.get(id)!, hidden: false }, this.s.taste);
   private allowed = (id: string) => allowed(this.songs.get(id)!, this.s.taste);
   /** Может встать сама, когда подходящих нет: не запрещённая и не скрытая */
-  private free = (id: string) => this.allowed(id) && !this.songs.get(id)!.hidden;
+  private free = (id: string) => this.allowed(id) && !this.shy(id);
   /** Песня может стоять впереди: подходит по настроению или её поставили рукой. Запрет 18+ и рука не отменяет */
   private stays = (id: string) => this.allowed(id) && (this.s.held.includes(id) || this.fits(id));
   /** Впереди должны стоять подходящие песни. Лишние уходят в конец, остальные своих мест не меняют: гость видит эту очередь.
@@ -543,8 +545,11 @@ export class Show {
   /** Сердечко: песня встаёт сразу за заказами и прежними любимыми. Место уже сыгранной не меняем */
   private love(id: string) {
     const s = this.s;
-    if (s.loved.includes(id)) s.loved = s.loved.filter((k) => k !== id);
-    else {
+    if (s.loved.includes(id)) {
+      s.loved = s.loved.filter((k) => k !== id);
+      // Скрытую держало впереди одно сердечко
+      if (this.shy(id)) this.tune();
+    } else {
       this.wake(id);
       let to = s.q + 1;
       while (s.loved.includes(s.order[s.i + to]!)) to++;
