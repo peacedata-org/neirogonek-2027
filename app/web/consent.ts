@@ -6,7 +6,7 @@ import type { Kind } from "../server/device.ts";
 /** Номер счётчика Яндекс Метрики, он публичный. 0: не подключена, тогда и абзац в privacy.html другой */
 export const COUNTER: number = 115407143;
 /** Дата политики и номер редакции за этот день. Сменились: спрашиваем заново */
-const POLICY = "2026-12-28 3";
+const POLICY = "2026-12-30 1";
 const KEY = "policy";
 const HOME = "neirogonek.dorblustudio.ru";
 
@@ -39,7 +39,7 @@ function whence(url: string) {
 
 let counting = false;
 /** Цель в Метрике. Счётчик не запущен: ничего не делает */
-export function goal(name: "start" | "air" | `live_${Kind}` | "watch5" | "watch30") {
+export function goal(name: "start" | "air" | `live_${Kind}` | `watch_s${30 | 60 | 180}` | "watch5" | "watch30") {
   if (counting) (window as unknown as { ym?: Ym }).ym?.(COUNTER, "reachGoal", name);
 }
 

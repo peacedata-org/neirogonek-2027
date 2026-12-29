@@ -113,10 +113,17 @@ export function watching(on: boolean) {
 
 let counter: Promise<typeof import("./air.ts") | null> | undefined;
 let quiet = 3;
+let airTime = 0;
+let airLast = 0;
 /** То же для Яндекс Метрики. Первые секунды страница занята собой, поэтому файл берём чуть позже. Не доехал: обойдёмся без счёта.
  *  Эфир в рамке молчит: на /m говорит сама страница, а проба на лендинге не эфир */
 export function metrika(on: boolean) {
-  if (robot || top !== self || quiet-- > 0) return;
+  if (robot || top !== self) return;
+  // Отсчёт с запуска, даже если тег ещё не загружен. На /m watching идёт в другом окне.
+  const now = Date.now();
+  if (on && airLast) airTime += Math.max(0, Math.min(now - airLast, 70_000));
+  airLast = on ? now : 0;
+  if (quiet-- > 0) return;
   counter ??= import("./air.ts").catch(() => null);
-  void counter.then((x) => x?.air(on));
+  void counter.then((x) => x?.air(on, airTime));
 }
