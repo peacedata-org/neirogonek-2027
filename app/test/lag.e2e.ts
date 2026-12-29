@@ -1,6 +1,7 @@
 /** Плохой интернет у одного экрана: второй играет дальше, отставший догоняет, а зависли оба, и время стоит.
  *  Сначала один телевизор и поддельный сервер: что экран шлёт и как отвечает. Потом два экрана и пульт на настоящем.
- *  Запуск: bun run test lag */
+ *  Половины: fake (один экран, сервер поддельный) и pair (два экрана на настоящем).
+ *  Запуск: bun run test lag. Одна часть: LAG=rot bun run test lag-pair */
 import { type BrowserContext, chromium, type Page, type WebSocketRoute } from "playwright-core";
 import type { Command, FromServer, Report, ToServer, View } from "../shared.ts";
 import { TILES } from "../tiles.ts";
@@ -23,8 +24,8 @@ async function soon(what: () => Promise<boolean> | boolean, ms = 12_000) {
 
 /** until: сколько секунд клипа уже отдаём, остальное ждёт. Не доля файла: 5% у одного клипа это секунда, у другого минута.
  *  stock: можно ли качать следующие клипы в запас. lost: клипы не открываются совсем. junk: сервер отвечает, но это не видео,
- *  slow: и клип приходит через столько мс */
-type Net = { until: number; stock: boolean; lost: boolean; junk: boolean; slow: number };
+ *  slow: и клип приходит через столько мс. asked: сколько раз плеер просил клип, пока шло не видео */
+type Net = { until: number; stock: boolean; lost: boolean; junk: boolean; slow: number; asked: number };
 const nets: Net[] = [];
 /** Где в файле лежит каждый кадр: [секунда, байт] по порядку в файле */
 const maps = new Map<string, Promise<[number, number][]>>();
@@ -79,12 +80,15 @@ const tap = Bun.serve({
   },
 });
 async function plug(c: BrowserContext, start: Partial<Net>) {
-  const net = { until: Infinity, stock: false, lost: false, junk: false, slow: 0, ...start };
+  const net = { until: Infinity, stock: false, lost: false, junk: false, slow: 0, asked: 0, ...start };
   const k = nets.push(net) - 1;
   await c.route(/\/clip\/[\w-]{11}/, async (r) => {
     if (net.lost) return r.abort();
     if (net.junk) {
-      if (r.request().resourceType() === "media") await Bun.sleep(net.slow);
+      if (r.request().resourceType() === "media") {
+        net.asked++;
+        await Bun.sleep(net.slow);
+      }
       const headers = { "Content-Range": "bytes 0-8/9" };
       return r.fulfill({ status: 206, contentType: "video/mp4", headers, body: "not video" }).catch(() => {}); // уже закрыли
     }
@@ -699,30 +703,46 @@ async function torn() {
   await stop();
 }
 
-/** Вместо клипов приходит не видео. У одного экрана: песня остаётся. У обоих: меняется по одному разу и не дальше третьей */
-async function rot() {
-  const { A, B, act, next, time, now, gap, stop } = await pair();
-  const said = (x: typeof A) => x.page.locator("#warn").innerText();
+/** Новая песня у одного экрана с самого начала не видео, а у второго играет: песня остаётся */
+async function spoilt() {
+  const { A, B, act, next, now, stop } = await pair();
+  const said = () => B.page.locator("#warn").innerText();
   B.net.junk = true;
-  let n = now().n;
+  const n = now().n;
   act("next");
   await soon(() => now().n > n);
-  check("у второго битый клип: он говорит об этом", await soon(async () => (await said(B)).startsWith("Клип не открылся")), await said(B)); // prettier-ignore
+  check("у второго битый клип: он говорит об этом", await soon(async () => (await said()).startsWith("Клип не открылся")), await said()); // prettier-ignore
   await Bun.sleep(12_000);
   check("песня осталась", now().n === n + 1, [n, now().n]);
   check("первый её играет", (await A.at()) > 10, await A.at());
   check("пульт знает: один экран отстал", now().late === 1 && !now().still, [now().late, now().still]);
   B.net.junk = false;
-  n = await next(Infinity, Infinity);
+  await next(Infinity, Infinity); // стоял с битой, а следующую играет вместе со всеми
+  await stop();
+}
+
+/** Обоим экранам вместо клипов приходит не видео: песня меняется по одному разу и не дальше третьей */
+async function rot() {
+  const { A, B, act, next, time, now, gap, stop } = await pair();
+  const said = (x: typeof A) => x.page.locator("#warn").innerText();
+  const n = await next(Infinity, Infinity);
 
   A.net.junk = B.net.junk = true;
   B.net.slow = 6000; // второй узнаёт о беде позже, и до трёх они считают по-разному
+  B.net.asked = 0;
   const from = time.length; // не по часам: сервер отвечает в ту же миллисекунду
   act("next");
+  // Первую песню сменит первый экран, пока второй ждёт ответа на вторую попытку: счёт уже разошёлся. Дальше медлить незачем
+  await Promise.all([Bun.sleep(8500), soon(() => B.net.asked > 1)]);
+  B.net.slow = 1000;
   const waits = async () =>
     now().n === n + 3 && (await Promise.all([said(A), said(B)])).every((x) => /^(Браузер|Клип) не откры/.test(x));
   check("оба битые: после третьего клипа оба стоят и ждут", await soon(waits, 45_000), [await said(A), await said(B)]);
-  await Bun.sleep(15_000);
+  // Счёт сошёлся, и листание остановили сами экраны: проверка пройдёт, но предел сервера она не увидела
+  const words = [await said(A), await said(B)];
+  if (!words[1]!.startsWith("Клип не открылся"))
+    console.log("  ?? счёт у экранов сошёлся, предел сервера не проверен", words);
+  await Bun.sleep(10_000); // за это время второй экран сам пробует ещё раз и снова просит следующую
   const went = time.filter((t, i) => i >= from && t.n !== time[i - 1]?.n);
   const lives = went.slice(1).map((t, i) => t.at - went[i]!.at);
   check("дошли до третьей и дальше не листаем", went.map((t) => t.n - n).join() === "1,2,3", went);
@@ -775,10 +795,17 @@ async function apart() {
   await stop();
 }
 
+const halves: Record<string, Record<string, () => Promise<void>>> = {
+  fake: { stops, shut, chases, agile, rotten, innocent, speaks, keys, retries },
+  pair: { one, both, torn, spoilt, rot, apart },
+};
+// Половина приходит третьим аргументом, без неё идут обе. LAG важнее: названные части идут, какую бы половину ни позвали
+const [half] = process.argv.slice(4);
 const only = process.env.LAG?.split(",");
-const parts = { stops, shut, chases, agile, rotten, innocent, speaks, keys, retries, one, both, torn, rot, apart };
 try {
-  const some = Object.entries(parts).filter(([name]) => !only || only.includes(name));
+  const all = { ...halves.fake, ...halves.pair };
+  const some = Object.entries(only || !half ? all : (halves[half] ?? {})).filter(([x]) => !only || only.includes(x));
+  if (!some.length) throw new Error(`Нет такой части: ${only?.join() ?? half}`);
   await Promise.all(some.map(([name, work]) => work().catch((e: Error) => check(`${name}: ${e.message}`, false))));
 } finally {
   await browser.close();
