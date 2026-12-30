@@ -36,7 +36,8 @@ const env = {
 const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
 
 /** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
- *  поэтому страница узнаёт об этом только в конце. /thin: отдаёт первые секунды и замолкает, а связь держит */
+ *  поэтому страница узнаёт об этом только в конце. /thin: отдаёт первые секунды и замолкает, а связь держит.
+ *  /drip: дальше шлёт по 16 КБ в секунду, для клипа это мало, но это не тишина */
 const TORN = 3_000_000;
 const caddy = createServer(async (req, res) => {
   const [, id, torn] = req.url!.split("/");
@@ -45,11 +46,16 @@ const caddy = createServer(async (req, res) => {
   const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
   const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
   res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
-  if (torn === "thin") {
+  if (torn === "thin" || torn === "drip") {
     res.flushHeaders();
     const end = Math.min(to + 1, (await mdat(file)) + 600_000);
     const part = Buffer.from(await file.slice(from, Math.max(from, end)).arrayBuffer());
     if (part.length) res.write(part);
+    if (torn === "thin") return;
+    for (let at = Math.max(from, end); at <= to && !res.destroyed; at += 4096) {
+      res.write(Buffer.from(await file.slice(at, Math.min(at + 4096, to + 1)).arrayBuffer()));
+      await Bun.sleep(250);
+    }
     return;
   }
   const body = Buffer.from(await file.slice(from, torn ? Math.min(to + 1, from + TORN) : to + 1).arrayBuffer());
@@ -61,8 +67,9 @@ type Saved = State & { i: number; n: number; on: boolean; order: string[] };
 /** good: клипы идут. lost: связи нет. junk: сервер отвечает, но это не видео. first: битый только первый клип вечера.
  *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ.
  *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места.
- *  thin: первый клип доезжает только до первых секунд */
-type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted" | "thin";
+ *  thin: первый клип доезжает только до первых секунд. hush: то же, но новый запрос с нового адреса уже отвечает.
+ *  drip: после первых секунд клип едет по капле */
+type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted" | "thin" | "hush" | "drip";
 /** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
  *  Кусок без конца отдаём по мегабайту, целый клип через проверку ехал бы долго */
 async function shift(url: string, range: string) {
@@ -122,6 +129,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     reached: false,
     /** Запросы первого клипа при rotten. true: с нового адреса */
     tries: [] as boolean[],
+    /** Сколько раз клип просили заново с нового адреса */
+    anew: 0,
     /** Запросы по особому адресу: сколько, и сколько из них с середины клипа */
     skew: { all: 0, inside: 0 },
   };
@@ -146,6 +155,10 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     // На этом клипе Chrome встаёт на 4,16 с при buffered.end 7,819 с и readyState 2.
     if (it.net === "thin" && it.asked[0] === id)
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
+    if ((it.net === "hush" || it.net === "drip") && it.asked[0] === id && r.request().resourceType() === "media") {
+      if (r.request().url().includes("again=")) it.anew++;
+      else return r.continue({ url: `${file}/${it.net === "hush" ? "thin" : "drip"}` });
+    }
     if (r.request().resourceType() !== "fetch") return r.continue();
     if (it.net === "torn") return r.continue({ url: `${file}/torn` });
     // Воркер с подменённым blob() на чужой порт Chrome не пускает: ответ приносим сами. Вкладку могли уже закрыть
@@ -281,6 +294,46 @@ async function thin() {
   const game = await soon(async () => (await x.page.locator('#tv[data-m="game"]').count()) > 0, 5000);
   check("в игре её нет", game && !(await weak()), game);
   pult.close();
+  await x.c.close();
+}
+/** Клип встал: на какой секунде. Меньше нуля: не встал */
+async function stood(page: Page, ms = 40_000) {
+  const now = () => page.evaluate(() => document.querySelector("video")!.currentTime);
+  let [at, since] = [-1, Date.now()];
+  const still = await soon(async () => {
+    const x = await now();
+    if (x !== at) [at, since] = [x, Date.now()];
+    return at > 0.3 && Date.now() - since > 3000;
+  }, ms);
+  return still ? at : -1;
+}
+/** 30 декабря 2026 вечер простоял на одной песне 27 минут, пока не обновили страницу: ответ с клипом замолчал, а связь
+ *  не закрылась. Браузер ждёт такой ответ без конца */
+async function hush() {
+  const x = await visit(chrome, "/tv", TV, "hush");
+  await begin(x);
+  check("ответ замолчит: начало клипа идёт", await soon(x.plays, 20_000));
+  const n = x.show().n;
+  const fell = await stood(x.page);
+  check("ответ замолчал: клип встал", fell > 0, fell);
+  const now = () => x.page.evaluate(() => document.querySelector("video")!.currentTime);
+  check("клип просят заново, и он идёт дальше сам", await soon(async () => (await now()) > fell + 2, 45_000), {
+    fell,
+    now: await now(),
+    anew: x.it.anew,
+  });
+  check("та же песня и с того же места", x.show().n === n && (await now()) < fell + 15, [n, x.show().n, fell]);
+  check("о слабой связи не говорим", !(await x.page.locator("#weak.on").count()));
+  await x.c.close();
+}
+/** Клип едет медленно, но едет: начинать его заново значит потерять то, что приехало */
+async function drip() {
+  const x = await visit(chrome, "/tv", TV, "drip");
+  await begin(x);
+  check("клип едет по капле: начало идёт", await soon(x.plays, 20_000));
+  check("клип встал", (await stood(x.page)) > 0);
+  await Bun.sleep(22_000); // дольше первого срока в HUSH, web/stall.ts
+  check("его не трогаем", x.it.anew === 0, x.it.anew);
   await x.c.close();
 }
 /** Обрыв посреди песни */
@@ -494,7 +547,8 @@ try {
     shaky(),
     rotten(),
     shifted(),
-    thin(),
+    // Разом им нельзя: несколько стоящих вечеров для сервера уже общий сбой, и подсказки в thin не было бы
+    thin().then(() => Promise.all([hush(), drip()])),
   ]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };
