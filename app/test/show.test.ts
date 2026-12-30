@@ -2278,6 +2278,30 @@ describe("реклама", () => {
     expect(other.cur.id).toBe(pick);
     expect(complete(other)).toBe(true);
   });
+  it("в игре и передаче её нет: не выходит, а начатая сразу уступает песне", () => {
+    const game = { name: "own", list: questions().map((q) => ({ ...q, kind: "" })), i: 0, phase: "ask", score: [0, 0] };
+    for (const mode of ["game", "story"] as const) {
+      const start = (s: Show) => {
+        if (mode === "story") return s.do({ a: "guide" });
+        s.s.game = game as never;
+        return s.do({ a: "go", x: "game" });
+      };
+      const s = due();
+      expect(start(s)).toBe(true);
+      expect(s.view().next[0]!.id).not.toBe(AD.id);
+      end(s);
+      expect(isAd(s.cur)).toBe(false);
+
+      const late = due();
+      const next = late.view().up[0]!;
+      end(late);
+      expect(isAd(late.cur)).toBe(true);
+      expect(start(late)).toBe(true);
+      expect(late.cur.id).toBe(next);
+      expect(late.s.mode).toBe(mode);
+      expect(late.s.ad).toMatchObject({ shown: 1, now: null });
+    }
+  });
   it("подводки нет: готовая реплика не звучит ни перед рекламой, ни на стыках", () => {
     const s = due({ talks: true });
     const line = "А сейчас будет реклама!";
