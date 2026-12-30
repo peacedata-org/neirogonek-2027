@@ -292,6 +292,14 @@ test.concurrent("клипы не отдаются: письмо об этом, �
   ]);
 });
 
+test.concurrent("клипы не отдаются только домой: о простое у зрителей всё равно пишем", async () => {
+  const code = `${IDLE}
+def home(view): return {watch.HOME: "Причина", **view[0]}, *view[1:]
+book()
+for x in (home(ok), home(ok), home(idle(3)), home(idle(3)), ok, ok): turn(x)`;
+  expect(await play(code)).toEqual(["З", "П", "З", "П", "", "НН"]);
+});
+
 test.concurrent("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {
   const code = `${IDLE}book()\nfor x in (dead(), down, down, dead(), ok, ok, ok): turn(x)`;
   expect(await play(code)).toEqual(["З", "З", "П", "", "Н", "", ""]);
@@ -327,6 +335,7 @@ test("проба клипа: ошибка, не клип, домашний ин�
   let clip: () => Response | Promise<Response> = () => new Response("");
   let data: object = {};
   const asked: (string | null)[] = [];
+  let other: string[] = [];
   const site = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -346,9 +355,18 @@ test("проба клипа: ошибка, не клип, домашний ин�
       census: { taken: 5 },
       limit: 200,
     };
-    const look = async (online = true) => {
-      const code = `watch.online = lambda: ${online ? "True" : "False"}\nwatch.CLIP = 0.5\nout.append(watch.look("x"))`;
-      const [seen] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
+    /** ways: что ответили другие дороги, команда оболочки на каждую. Настоящие прокси и сервер не трогаем */
+    const look = async (online = true, ways: Record<string, string> = {}) => {
+      const code = `
+import subprocess
+asked = []
+def roads(path):
+    asked.append(path)
+    return {road: subprocess.Popen(["sh", "-c", way]) for road, way in ${JSON.stringify(ways)}.items()}
+watch.online, watch.roads, watch.CLIP, watch.NET = lambda: ${online ? "True" : "False"}, roads, 0.5, 1
+out.extend([watch.look("x"), asked])`;
+      const [seen, paths] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
+      other = paths;
       if (!seen) return "неизвестно";
       const [broken, near, rooms] = seen;
       expect([near, rooms]).toEqual([{ [sign.what]: 9, "Память 97%": null }, [5, 200]]);
@@ -366,8 +384,15 @@ test("проба клипа: ошибка, не клип, домашний ин�
     expect(await look(false)).toEqual(bad("HTTP 502")); // ответил сам сервер, интернет ни при чём
     clip = () => new Response("<!doctype html>");
     expect(await look()).toEqual(bad("ValueError: вместо клипа пришло другое, байт: 15"));
+    expect(other).toEqual([]); // сервер ответил, другие дороги не нужны
     clip = () => Bun.sleep(3000).then(() => new Response(""));
-    expect(await look()).toEqual(bad("TimeoutError: не ответил за 0 с"));
+    const late = "TimeoutError: не ответил за 0 с";
+    expect(await look()).toEqual(bad(late));
+    expect(other).toEqual(["/clip/abcdefghijk?v=1"]); // тем же клипом
+    expect(await look(true, { proxy: "exit 28", server: "exec sleep 30" })).toEqual(bad(late));
+    const home = [`Из дома клипы не отдаются, а сервер отвечает: Причина: ${late}`, memory];
+    expect(await look(true, { proxy: "exit 0", server: "exec sleep 30" })).toEqual(home);
+    expect(await look(true, { proxy: "exit 28", server: "exit 0" })).toEqual(home);
     expect(await look(false)).toBe("неизвестно"); // дома как раз пропал интернет
   } finally {
     site.stop(true);

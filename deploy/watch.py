@@ -34,12 +34,14 @@ OTHERS = ("https://ya.ru", "https://www.google.com/generate_204")
 SURE = 2
 DOWN = "Сайт не открывается"
 CLIPS = "Клипы не отдаются"
+# Отдельная поломка, и не на «Клипы »: дело в дороге от дома, а жалобу самих зрителей она глушить не должна
+HOME = "Из дома клипы не отдаются, а сервер отвечает"
 FINE = "Наладилось"
 # Беда с клипами бывает видна по-разному: не отдаются, не открываются, подолгу стоят. Письмо о ней одно, первое. Остальные
 # молчат, пока она не прошла, и ещё столько проверок после: у экранов в счёте лежат последние минуты
 SAME, TAIL = "Клипы ", 5
 # Сроки в секундах, каждый на всё дело целиком. Сайт лежит: сайт 10, интернет 6, другие дороги 5, звонок 4, письмам 25.
-# Открывается, но всё тянет: сайт 10, здоровье 10, клип 6, интернет 6, звонок 4, письмам 14.
+# Открывается, но всё тянет: сайт 10, здоровье 10, клип 6, интернет и другие дороги 6, звонок 4, письмам 14.
 # Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
 SITED, NET, LAUNCH, ROADS, BELL, CLIP, END = 10, 6, 3, 5, 4, 6, 50
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
@@ -109,9 +111,9 @@ def why(e):
     return re.sub(r"\S*(\w\.\w|:\d|//)\S*", "…", text)
 
 
-def roads():
-    """Спрашивает сайт другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт explain"""
-    page = ["curl", "-fsS", "-m", "4", "-o", "/dev/null", f"{SITE}/tv"]
+def roads(path="/tv"):
+    """Просит начало страницы или клипа другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт opened"""
+    page = ["curl", "-fsS", "-m", "4", "-r", "0-1023", "-o", "/dev/null", f"{SITE}{path}"]
     asks = {"server": ["ssh", "-oBatchMode=yes", "-oConnectTimeout=3", "neirogonek", shlex.join([*page, "--connect-to", "::127.0.0.1:"])]}
     ways = urllib.request.getproxies()
     if ways.get(SITE.split(":")[0]) or ways.get("all"):
@@ -125,11 +127,10 @@ def roads():
     return going
 
 
-def explain(broken, going):
-    """Сайт не открылся. Открылся другой дорогой: значит, сервер жив, так и скажем"""
-    end = time.monotonic() + ROADS
+def opened(going, end):
+    """Какими дорогами открылось. Ждёт не дольше end, опоздавших гасит"""
     # Прокси важнее: по нему видно, что сайт открывается снаружи
-    while DOWN in broken and time.monotonic() < end and any(p.poll() is None for p in going.values()):
+    while time.monotonic() < end and any(p.poll() is None for p in going.values()):
         if "proxy" in going and going["proxy"].poll() == 0:
             break
         time.sleep(0.1)
@@ -138,6 +139,12 @@ def explain(broken, going):
         if p.poll() is None:
             p.kill()
             p.wait()
+    return good
+
+
+def explain(broken, going):
+    """Сайт не открылся. Открылся другой дорогой: значит, сервер жив, так и скажем"""
+    good = opened(going, time.monotonic() + (ROADS if DOWN in broken else 0))
     if DOWN not in broken:
         return broken
     if not good:
@@ -168,14 +175,26 @@ def clip(path):
 
 def probe(path):
     """Отдаются ли клипы: {} или поломка. None: сказать нельзя, дома нет интернета"""
+    fix = "Страницы при этом открываются, а песни у зрителей не начнутся. Проверьте на сервере Caddy, диск и папку с клипами"
     try:
         within(CLIP, lambda: clip(path))
     except (OSError, ValueError, http.client.HTTPException) as e:
         print(f"Клип не отдался: {why(e)}")
+        # Ответил сам сервер: дорога ни при чём
+        if isinstance(e, (urllib.error.HTTPError, ValueError)):
+            return {CLIPS: f"Причина: {why(e)}. {fix}"}
+        # Другие дороги спрашиваем, пока ждём соседей: срок NET на всё вместе
+        end, going = time.monotonic() + NET, roads(path)
         # Страница только что открылась. Но интернет дома мог пропасть и в эту секунду
-        if not isinstance(e, (urllib.error.HTTPError, ValueError)) and not online():
+        here = online()
+        good = opened(going, end if here else 0)
+        if not here:
             return None
-        return {CLIPS: f"Причина: {why(e)}. Страницы при этом открываются, а песни у зрителей не начнутся. Проверьте на сервере Caddy, диск и папку с клипами"}
+        if "proxy" in good:
+            return {HOME: f"Причина: {why(e)}. Через прокси тот же клип отдаётся: барахлит дорога от дома до сервера, сам он ни при чём"}
+        if good:
+            return {HOME: f"Причина: {why(e)}. Сам себе сервер этот клип отдаёт: беда в дороге до него. Проверьте с телефона без Wi-Fi, идут ли песни"}
+        return {CLIPS: f"Причина: {why(e)}. Другой дорогой клип тоже не пришёл. {fix}"}
     return {}
 
 
