@@ -102,16 +102,18 @@ try {
   check("после песни в эфире реклама", await soon(() => seen.view!.song.clip === AD.clip, 30_000), seen.view!.song);
   check("ролик идёт на экране", await soon(() => plays(tv)));
   // Смотрим изнутри страницы раз в 200 мс: после пятой секунды ролик ничем не закрыт
-  await tv.evaluate((clip) => {
+  await tv.evaluate(() => {
+    // У заранее загруженной рекламы адрес blob: без имени клипа.
+    const v = [...document.querySelectorAll("video")].find((x) => !x.paused)!;
+    const src = v.currentSrc;
     const w = window as unknown as { over: string[]; till: number };
     Object.assign(w, { over: [], till: 0 });
     setInterval(() => {
-      const v = [...document.querySelectorAll("video")].find((x) => x.currentSrc.includes(clip) && !x.paused);
-      if (!v || v.currentTime < 5) return;
+      if (v.currentSrc !== src || v.paused || v.currentTime < 5) return;
       w.till = v.currentTime;
       for (const x of ["#now.show", "#sms.on"]) if (document.querySelector(x)) w.over.push(`${x} ${v.currentTime}`);
     }, 200);
-  }, AD.clip);
+  });
   check(
     "на экране подписано «Реклама»",
     await soon(async () => {
