@@ -267,6 +267,23 @@ async function arkady() {
   await phone.locator(".dock [data-t=more]").click();
   check("в «Ещё» есть справка", (await phone.locator("#handbook").getAttribute("href")) === "/help");
   await phone.screenshot({ path: `${shots}/phone-more.png` });
+  // Настоящую страницу донатов не открываем: в data может лежать живая ссылка. Куда ведёт /tips, проверяет served.spec
+  await phone.context().route("**/tips", (r) => r.fulfill({ contentType: "text/html", body: "донаты" }));
+  const tips = phone.locator("#tips");
+  await tips.scrollIntoViewIfNeeded();
+  await phone.screenshot({ path: `${shots}/phone-tips.png` });
+  const row = (e: HTMLElement) => ({
+    width: e.offsetWidth,
+    tall: e.offsetHeight >= 48,
+    fits: e.scrollWidth <= e.offsetWidth,
+  });
+  const [mine, like] = [await tips.evaluate(row), await phone.locator("#handbook").evaluate(row)];
+  check("строка доната как соседние", mine.tall && mine.fits && mine.width === like.width, { mine, like });
+  const [paying] = await Promise.all([phone.waitForEvent("popup"), tips.click()]);
+  await paying.waitForLoadState();
+  check("донат открывается отдельно", new URL(paying.url()).pathname === "/tips");
+  check("пульт при этом остаётся", (await tips.isVisible()) && phone.url().includes("/remote"), phone.url());
+  await paying.close();
   for (const p of [tv, phone, other]) await p.context().close();
 }
 

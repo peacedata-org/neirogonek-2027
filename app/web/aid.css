@@ -34,12 +34,14 @@
   color: #21201f;
 }
 #aid a:focus-visible,
-#handbook:focus-visible {
+#handbook:focus-visible,
+#tips:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
-/* Справка во вкладке «Ещё»: такая же строка, как «Как это работает» */
-#handbook {
+/* Справка и донат во вкладке «Ещё»: такие же строки, как «Как это работает» */
+#handbook,
+#tips {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -51,6 +53,11 @@
   color: var(--ink);
   text-decoration: none;
 }
-#handbook small {
+/* Строка над ней без отступа снизу */
+#tips {
+  margin: 10px 0 0;
+}
+#handbook small,
+#tips small {
   font-size: 14px;
 }
