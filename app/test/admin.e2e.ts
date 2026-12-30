@@ -452,13 +452,13 @@ function invent() {
     gauge(at, "answer", 0.6 + 3 * c, 9 * c + 1);
   }
   // Пустой раздел не раскрывается: для проверки запоминания нужны показы за сегодня.
-  add(now, "ad:first", 1248);
-  add(now, "ad:second", 386);
-  add(now, "ad:skip", 94);
-  add(now, "ad:strip", 2025);
-  add(now, "ad:card", 364);
-  add(now, "ad:window", 233);
-  add(now, "ad:link", 107);
+  add(now, "way:ad-first:tv", 1248);
+  add(now, "way:ad-second:tv", 386);
+  add(now, "way:ad-skip:tv", 94);
+  add(now, "way:ad-strip:tv", 2025);
+  add(now, "way:ad-card:tv", 364);
+  add(now, "way:ad-window:tv", 233);
+  add(now, "way:ad-link:tv", 107);
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
   // Откуда смотрят: у каждого места своя доля зрителей, вместе не больше, чем включили. Имена бывают и очень длинные

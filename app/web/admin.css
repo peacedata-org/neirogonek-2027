@@ -1748,6 +1748,9 @@ em {
     border-radius: 12px;
   }
 }
+#ad .stats + h3 {
+  margin-top: 18px;
+}
 @media (max-width: 360px) {
   #ad .stats.three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
