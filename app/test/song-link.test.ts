@@ -64,6 +64,14 @@ test("в страницу вписана песня, чужая разметка
   expect(out).not.toContain("старое");
 });
 
+test("у главной, эфира, пульта и справки в мессенджере та же открытка", async () => {
+  for (const name of ["hello", "index", "p", "help"]) {
+    const html = await Bun.file(`${import.meta.dir}/../web/${name}.html`).text();
+    expect(html).toContain('"og:image" content="https://neirogonek.dorblustudio.ru/gift.jpg"');
+    expect(html).not.toContain("og.jpg");
+  }
+});
+
 test("«Поделиться»: лендинг прежний, а в мессенджере открытка", async () => {
   const html = await Bun.file(`${import.meta.dir}/../web/hello.html`).text();
   const out = wrap(html);

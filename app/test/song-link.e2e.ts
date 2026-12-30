@@ -217,6 +217,8 @@ async function plainVisits(clip: string) {
   );
   const picture = await get("/gift.jpg");
   check("открытка на месте", picture.status === 200 && picture.headers.get("content-type") === "image/jpeg");
+  const old = await (await get("/og.jpg")).arrayBuffer();
+  check("по прежнему адресу она же", old.byteLength === (await picture.arrayBuffer()).byteLength);
   check("слеш на конце не мешает", (await get("/podarok/")).headers.get("location") === "/podarok");
   check("обычный адрес прежний", (await (await get("/pc")).text()).includes("персональный новогодний"));
   check("песни нет: на главную", (await get("/s/AAAAAAAAAAA")).headers.get("location") === "/");

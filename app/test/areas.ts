@@ -165,7 +165,7 @@ export const AREAS: Row[] = [
 
 /** Эти файлы проверяет быстрая, или страницы и сервер эфира их не подключают */
 export const QUIET =
-  /\.md$|\.(test|spec)\.ts$|^test\/(run|checks|areas|queue|studio|served|sms-live|help-live|helpshots|phones|toons|flood|load|mirror-caddy)\.ts$|^server\/(phrases|record|main|block)\.ts$|^web\/(digits|ledges)\.ts$|^web\/hello\/og\.jpg$|^start\.sh$/;
+  /\.md$|\.(test|spec)\.ts$|^test\/(run|checks|areas|queue|studio|served|sms-live|help-live|helpshots|phones|toons|flood|load|mirror-caddy)\.ts$|^server\/(phrases|record|main|block)\.ts$|^web\/(digits|ledges)\.ts$|^web\/hello\/gift\.jpg$|^start\.sh$/;
 
 /** На этом стоит каждая страница и каждая проверка: выбирать нечего, нужны все */
 export const THROUGH =

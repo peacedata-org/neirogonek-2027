@@ -325,7 +325,8 @@ const server = Bun.serve<Client>({
     if (path === "/hello") return new Response(null, { status: 301, headers: { Location: `/${url.search}` } });
     const seo = SEO[path];
     if (seo) return new Response(seo.body, { headers: { "Content-Type": seo.type, "Cache-Control": "no-cache" } });
-    if (path === "/og.jpg" || path === "/gift.jpg") return new Response(Bun.file(`${ROOT}/web/hello${path}`));
+    // /og.jpg: прежний адрес картинки, его помнят мессенджеры и поиск
+    if (path === "/gift.jpg" || path === "/og.jpg") return new Response(Bun.file(`${ROOT}/web/hello/gift.jpg`));
     // Продолжить вечер без кода: дома сразу, на сайте только подсказка, что эфир уже был
     if (path === "/evening") {
       const id = url.searchParams.get("room");
