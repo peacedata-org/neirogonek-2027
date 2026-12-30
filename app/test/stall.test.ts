@@ -26,10 +26,10 @@ test("чужие слова не трогаем", () => {
 });
 
 /** Через сколько секунд просим клип заново. fed: на каких взглядах что-то приехало, goes: на каких клип сдвинулся */
-function asks(seconds: number, fed = (_: number) => false, goes = (_: number) => false) {
+function asks(seconds: number, fed = (_: number) => false, goes = (_: number) => false, blind = false) {
   const look = makeNudge();
   const at: number[] = [];
-  for (let i = 1; i <= seconds * 2; i++) if (look(!goes(i), fed(i), goes(i))) at.push(i / 2);
+  for (let i = 1; i <= seconds * 2; i++) if (look(!goes(i), fed(i), goes(i), blind)) at.push(i / 2);
   return at;
 }
 test("ответ замолчал: просим заново, и каждый раз реже", () => {
@@ -41,6 +41,9 @@ test("клип едет хоть по капле: не трогаем", () => {
 });
 test("клип пошёл и замолчал снова: счёт с начала", () => {
   expect(asks(100, undefined, (i) => i === 140)).toEqual([20, 60, 90]);
+});
+test("заголовка ещё нет: терпим дольше, и медленный однажды успевает", () => {
+  expect(asks(500, undefined, undefined, true)).toEqual([60, 180, 420]);
 });
 test("клип не ждёт сеть: просить нечего", () => {
   const look = makeNudge();

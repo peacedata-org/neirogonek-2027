@@ -602,11 +602,13 @@ let owed = false;
 const look = makeStill();
 /** Сколько секунд клипу с зеркала нечего играть. Больше шести: берём его с главного сервера */
 let dry = 0;
-const nudge = makeNudge();
+let nudge = makeNudge();
 /** С прошлого взгляда приехал кусок клипа */
 let fed = false;
-/** Какую песню просили заново, потому что ответ с ней замолчал */
-let nudged = "";
+/** Клип просили заново, и он ещё не пошёл */
+let nudged = false;
+/** Журнал берёт с одной страницы пять записей: об этом хватит одной */
+let noted = false;
 const plays = able(video);
 /** Клип эфира сейчас должен идти сам, без кино, полуночи и отрывков. Браузер не дал звук или остановил клип: это не сеть.
  *  Но клип, который не открылся, Chrome останавливает тоже. Клип в запасе сети не ждёт */
@@ -632,10 +634,10 @@ every(() => {
     fell();
   } else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
   const waits = stands() && !document.hidden && !player.error && (player.seeking || empty(player));
-  if (nudge(waits, fed, goes)) {
-    // Журнал берёт с одной страницы пять записей: этой хватит одной
-    if (!nudged) tell(`Clip went silent: net ${player.networkState}, ready ${player.readyState}`);
-    nudged = cue;
+  if (goes || !must) nudged = false;
+  if (nudge(waits, fed, goes, !player.readyState)) {
+    if (!noted) tell(`Clip went silent: net ${player.networkState}, ready ${player.readyState}`);
+    nudged = noted = true;
     reopen(player === video, true);
   }
   fed = false;
@@ -673,7 +675,7 @@ function report() {
   const where = duration ? { pos, dur: duration } : {};
   // Экран занят другой просьбой: подсказку о слабой связи здесь не увидят, пусть сервер её и не считает
   // Новый запрос сначала ищет прежнее место: если молчит и он, это всё то же ожидание сети
-  const dry = stands() && !asking() && (empty(player) || (player.seeking && !player.error && nudged === cue));
+  const dry = stands() && !asking() && (empty(player) || (nudged && player.seeking && !player.error));
   const stop = stands() ? { stuck: true, ...(dry ? { empty: true } : {}) } : {};
   const sent = post({ tv: { n: loaded, ...where, ...stop, ...gap.news() } });
   if (sent) gap.sent();
@@ -682,7 +684,12 @@ function report() {
 /** Второй плеер в это время молчит, и его события к эфиру не относятся */
 function wire(e: HTMLMediaElement) {
   e.onended = () => e === player && finish();
-  e.onseeked = e.onloadedmetadata = () => e === player && report();
+  e.onseeked = () => e === player && report();
+  e.onloadedmetadata = () => {
+    if (e !== player) return;
+    fed = true;
+    report();
+  };
   e.onplaying = () => e === player && playingNow();
   e.onprogress = () => void (e === player && (fed = true));
   e.onerror = () => e === player && broke();
@@ -1000,6 +1007,7 @@ async function load(p: View) {
     return;
   }
   loaded = p.n;
+  nudge = makeNudge(); // у новой песни сроки с начала
   fresh = true;
   open(p.song.clip, true);
   // Пока шёл отрывок, песня на мониторе ушла вперёд

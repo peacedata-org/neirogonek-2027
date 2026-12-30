@@ -42,16 +42,20 @@ export function empty({ buffered, currentTime: at, duration, seeking, error, rea
 
 /** Сколько секунд тишины терпим, прежде чем просить клип заново. Не помогло: в следующий раз ждём дольше */
 export const NUDGE = [20, 40, 60];
+/** Заголовка клипа ещё нет: терпим во столько раз дольше. Safari о том, что он едет, молчит, и тишина тут не доказана */
+const BLIND = 3;
 /** Ответ с клипом замолчал, а связь не закрылась: браузер ждёт его без конца, и ошибки нет. Так 30 декабря 2026 вечер простоял
- *  27 минут, пока страницу не обновили. true: пора просить клип заново. Зовём раз в полсекунды. waits: клип стоит, а впереди
- *  пусто, fed: с прошлого взгляда что-то приехало, goes: клип сдвинулся. Едет хоть по капле: не трогаем, начатое пропало бы */
+ *  27 минут. true: пора просить клип заново. Зовём раз в полсекунды. waits: клип стоит, а впереди пусто, fed: с прошлого
+ *  взгляда что-то приехало, goes: клип сдвинулся, blind: заголовка ещё нет. Едет хоть по капле: не трогаем, начатое
+ *  пропало бы. Вслепую сроки растут без предела: сколько бы заголовок ни ехал, однажды он успеет */
 export function makeNudge() {
   let quiet = 0;
   let tries = 0;
-  return (waits: boolean, fed: boolean, goes: boolean) => {
+  return (waits: boolean, fed: boolean, goes: boolean, blind = false) => {
     if (goes) tries = 0;
     quiet = waits && !fed ? quiet + 0.5 : 0;
-    if (quiet < NUDGE[Math.min(tries, NUDGE.length - 1)]!) return false;
+    const patience = blind ? NUDGE[0]! * BLIND * 2 ** tries : NUDGE[Math.min(tries, NUDGE.length - 1)]!;
+    if (quiet < patience) return false;
     quiet = 0;
     tries++;
     return true;
