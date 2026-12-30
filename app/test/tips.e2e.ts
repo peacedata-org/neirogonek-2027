@@ -205,6 +205,11 @@ try {
   const wide = await visit({ viewport: { width: 1280, height: 800 } });
   await wide.page.evaluate(() => document.fonts.ready);
   await wide.page.screenshot({ path: `${shots}/wide.png` });
+  const ark = async () => (await wide.page.locator(".hero").boundingBox())!.y;
+  const before = await ark();
+  await wide.page.locator("#coins > summary").click();
+  await wide.page.locator("#coins .qr svg").first().waitFor();
+  check("открыли крипту: Аркадий на месте", Math.abs((await ark()) - before) < 1, [before, await ark()]);
   await wide.context.close();
 
   // Без скрипта: сломался или не дошёл

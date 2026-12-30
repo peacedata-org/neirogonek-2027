@@ -520,6 +520,11 @@ summary:focus-visible {
   margin-left: -7px;
   border: 2px solid var(--card);
 }
+@media (max-width: 359px) {
+  .rest .coin:last-child {
+    display: none;
+  }
+}
 .qr {
   display: block;
   width: 180px;
@@ -559,7 +564,11 @@ summary:focus-visible {
     align-items: center;
     max-width: 1040px;
   }
+  /* Аркадий всегда посередине окна: открыли крипту, страница выросла, а он на месте */
   .hero {
+    position: sticky;
+    top: max(20px, calc(50vh - 294px));
+    align-self: start;
     width: 100%;
   }
   h1 {
