@@ -1532,6 +1532,16 @@ function show(p: View) {
     cue = nextCue;
     change(turned);
     if (swap.passing) return; // остальное нарисует уже новая страница
+    // До и после рекламы по экрану проезжает то же полотно, что между сценами. Прежний клип ещё гаснет: выезжаем позже
+    if (turned && isAd(old.song) !== isAd(p.song))
+      setTimeout(
+        () => {
+          if (stage() !== "clip" || cue !== nextCue) return;
+          const detail = { direction: isAd(p.song) ? 1 : -1, ready: () => !fresh && !leaving };
+          tv.dispatchEvent(new CustomEvent("cross", { detail })); // рисует air/live-cut.js
+        },
+        leaving ? 450 : 0,
+      );
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
     prelude.drop();
     player.currentTime = p.pos;

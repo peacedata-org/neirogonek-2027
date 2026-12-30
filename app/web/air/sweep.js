@@ -16,7 +16,9 @@ export function prepareSheet(sheet) {
   sheet.setAttribute("aria-hidden", "true");
 }
 
-export function sweep(box, sheet, name, sign, swap, signal, onStart) {
+/** ready: полотно закрыло экран и стоит, пока не true, но не дольше HOLD */
+const HOLD = 1500;
+export function sweep(box, sheet, name, sign, swap, signal, onStart, ready) {
   box.appendChild(sheet);
   const pose = (x, easing = "linear") => ({
     transform: "translate3d(" + x * sign + "%,0,0) skewX(" + tilt[name] + "deg)",
@@ -25,7 +27,9 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
   const quick = name === "spark";
   return new Promise((resolve) => {
     let motion;
+    let wait;
     function done() {
+      clearInterval(wait);
       motion.onfinish = null;
       motion.cancel();
       document.removeEventListener("visibilitychange", finish);
@@ -46,8 +50,18 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
     });
     motion.onfinish = () => {
       if (!sheet.isConnected) return;
-      swap();
+      if (swap) swap();
       swap = null;
+      const till = Date.now() + HOLD;
+      const open = () => {
+        if (ready && !ready() && Date.now() < till) return;
+        clearInterval(wait);
+        leave();
+      };
+      if (ready) wait = setInterval(open, 50);
+      open();
+    };
+    function leave() {
       motion.onfinish = null;
       motion.cancel();
       motion = sheet.animate([pose(-2), { ...pose(2, "cubic-bezier(.76,0,.61,1)"), offset: 0.38 }, pose(103)], {
@@ -55,6 +69,6 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
         fill: "both",
       });
       motion.onfinish = done;
-    };
+    }
   });
 }

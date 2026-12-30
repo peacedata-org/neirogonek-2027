@@ -90,8 +90,18 @@ try {
   const song = seen.view!.song.id;
   const strip = phone.locator("#ad-strip");
   check("до рекламы плашки нет", !(await strip.isVisible()));
+  check("до рекламы «Ещё» не светится", !(await phone.locator('.dock [data-t="more"].airing').count()));
   check("пульт обещает песню, а не рекламу", !(await phone.locator("#now").textContent())!.includes(AD.title));
 
+  // Считаем, сколько раз по экрану проехало полотно
+  await tv.evaluate(() => {
+    const w = window as unknown as { cuts: number };
+    w.cuts = 0;
+    new MutationObserver((all) => {
+      for (const m of all) for (const x of m.addedNodes) if (x instanceof Element && x.matches(".orbit-cut")) w.cuts++;
+    }).observe(document.getElementById("tv")!, { childList: true });
+  });
+  const cuts = () => tv.evaluate(() => (window as unknown as { cuts: number }).cuts);
   // Ставим песню почти в конец: дальше она доигрывает сама
   await phone.locator('[data-t="screen"]').click();
   await phone.locator("#bar").evaluate((x: HTMLInputElement) => {
@@ -101,6 +111,7 @@ try {
   });
   check("после песни в эфире реклама", await soon(() => seen.view!.song.clip === AD.clip, 30_000), seen.view!.song);
   check("ролик идёт на экране", await soon(() => plays(tv)));
+  check("перед рекламой проехало полотно", (await cuts()) === 1, await cuts());
   // Смотрим изнутри страницы раз в 200 мс: после пятой секунды ролик ничем не закрыт
   await tv.evaluate(() => {
     // У заранее загруженной рекламы адрес blob: без имени клипа.
@@ -123,6 +134,8 @@ try {
   );
   await tv.screenshot({ path: `${shots}/ad-tv.png` });
   check("на пульте плашка", await soon(() => strip.isVisible()));
+  const lit = phone.locator('.dock [data-t="more"].airing');
+  check("«Ещё» светится", (await lit.count()) === 1);
   await phone.screenshot({ path: `${shots}/ad-strip.png`, animations: "disabled" });
   await phone.setViewportSize({ width: 320, height: 568 });
   await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -166,9 +179,11 @@ try {
     "после рекламы другая песня",
     await soon(() => seen.view!.n > n - 1 && seen.view!.song.clip !== AD.clip, 30_000),
   );
+  check("после рекламы тоже", await soon(async () => (await cuts()) === 2), await cuts());
   check("прежняя песня не повторилась", seen.view!.song.id !== song);
   check("в истории рекламы нет", !seen.view!.hist.some(([id]) => id === AD.id));
   check("закрытая плашка не вернулась", !(await strip.isVisible()));
+  check("«Ещё» светится и после ролика", (await lit.count()) === 1);
 
   await phone.locator('[data-t="more"]').click();
   const card = phone.locator("#ad");

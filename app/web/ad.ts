@@ -5,7 +5,7 @@ import type { View } from "../shared.ts";
 import { copy } from "./copy.ts";
 import { $ } from "./dom.ts";
 
-/** Ролик кончился: столько плашка ещё ждёт тех, кто не успел взять телефон */
+/** Ролик кончился: столько плашка и огонёк ещё ждут тех, кто не успел взять телефон */
 const STAYS = 60_000;
 
 /** solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
@@ -58,10 +58,13 @@ export function mountAd(solo: boolean) {
   strip.querySelector("img")!.src = picture;
   strip.querySelector("b")!.textContent = `Промокод «${AD.code}»`;
   document.body.append(strip);
+  /** «Ещё» светится, как «Пульт» во время игры: голос в ролике зовёт за ссылкой туда. Крестик на плашке огонёк не гасит */
+  const tab = document.querySelector('.dock [data-t="more"]')!;
+  const light = (on: boolean) => {
+    for (const x of [tab, card]) x.classList.toggle("airing", on);
+  };
   let hiding: ReturnType<typeof setTimeout> | undefined;
   const hide = () => {
-    clearTimeout(hiding);
-    hiding = undefined;
     strip.hidden = true;
     document.body.classList.remove("with-ad");
   };
@@ -79,8 +82,14 @@ export function mountAd(solo: boolean) {
       shown = p.n;
       clearTimeout(hiding);
       hiding = undefined;
+      light(true);
       strip.hidden = false;
       document.body.classList.add("with-ad");
-    } else if (!strip.hidden) hiding ??= setTimeout(hide, STAYS);
+    } else if (tab.classList.contains("airing"))
+      hiding ??= setTimeout(() => {
+        hiding = undefined;
+        light(false);
+        hide();
+      }, STAYS);
   };
 }
