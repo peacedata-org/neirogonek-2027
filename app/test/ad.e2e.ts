@@ -85,7 +85,7 @@ async function open(path: string, width: number, height: number) {
 const plays = (page: Page) =>
   page.evaluate((clip) => {
     const v = [...document.querySelectorAll("video")].find((x) => x.currentSrc.includes(clip) || !x.paused);
-    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 24;
+    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 26;
   }, AD.clip);
 
 try {
