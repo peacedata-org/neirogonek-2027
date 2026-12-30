@@ -242,6 +242,12 @@ legend {
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/* Знака рубля в Dela нет, а обычный рядом с ней тонкий */
+#total b {
+  font:
+    800 22px/1 Golos,
+    sans-serif;
+}
 .to {
   flex: none;
   width: 26px;
@@ -266,6 +272,7 @@ legend {
 /* Кошелёк есть не у всех: та же строка, но тише */
 .purse,
 .purse:active {
+  width: 100%;
   min-height: 56px;
   margin-top: 18px;
   background: var(--card);
