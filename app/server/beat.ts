@@ -21,8 +21,6 @@ setInterval(() => {
   errors.sweep();
 }, 60_000).unref();
 
-/** Реклама на пульте: показали плашку, увидели карточку в «Ещё», открыли окно, ушли по ссылке */
-const SEEN = ["strip", "card", "window", "link"];
 const PAGES: Record<string, string> = {
   hello: "Лендинг",
   screen: "Экран",
@@ -78,7 +76,7 @@ function which(clip: unknown, sec: unknown, songs: Songs) {
 /** false: такое не принимаем. Строка: это ответ странице */
 export function hear(x: unknown, agent: string, ip: string, songs: Songs = new Map()): boolean | string {
   if (typeof x !== "object" || x === null || isBot(agent)) return false;
-  const { here, was, touch, tour, of, fail, at, page, tag, clip, sec, ad } = x as Record<string, unknown>;
+  const { here, was, touch, tour, of, fail, at, page, tag, clip, sec } = x as Record<string, unknown>;
   const kind = kindOf(agent, "", touch === true);
   if (here !== undefined) {
     if (!Object.values(PLACE).some((x) => x === here) || typeof was !== "string") return false;
@@ -90,9 +88,6 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
     const name = tags.admit(tag);
     if (!name) return false;
     pulse.tally(`tag:come:${name}`);
-  } else if (ad !== undefined) {
-    if (!SEEN.some((x) => x === ad)) return false;
-    pulse.count(`ad:${ad as string}`);
   } else if (typeof tour === "string") {
     // Начали, прошли до конца или бросили. of: сколько всего кнопок, у другой версии туториала счёт свой
     const small = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 64;

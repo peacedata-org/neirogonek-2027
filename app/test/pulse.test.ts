@@ -392,9 +392,10 @@ describe("наблюдатель за эфиром", () => {
     show.zone = 720 - (new Date().getUTCHours() * 60 + new Date().getUTCMinutes());
     show.ad = { ...SONGS[0]!, ...AD };
     const w = new Watch("вечер-с-рекламой", false);
-    const seen = () => ["first", "second", "skip"].map((x) => got(`ad:${x}`));
+    const seen = () => ["first", "second", "skip"].map((x) => all(`way:ad-${x}:`));
     const end = () => (show.report({ n: show.s.n, ended: true }), w.see(show, "ended"));
     const links = all("song:link");
+    w.opened("tv");
     w.see(show);
     end();
     show.do({ a: "guide" });
@@ -412,12 +413,14 @@ describe("наблюдатель за эфиром", () => {
     expect(all("song:link")).toBe(links);
   });
 
-  it("реклама на пульте: считаем только известное", () => {
-    const agent = "Mozilla/5.0 (Linux; Android 15) Chrome/143.0 Mobile";
-    const was = got("ad:link");
-    expect(hear({ ad: "link" }, agent, "1.2.3.4")).toBe(true);
-    expect(got("ad:link")).toBe(was + 1);
-    for (const ad of ["first", "чужое", 1]) expect(hear({ ad }, agent, "1.2.3.4")).toBe(false);
+  it("реклама на пульте: комната идёт в счёт один раз, чужое и пробы не идут", () => {
+    const rooms = (x: string) => all(`way:ad-${x}:`);
+    const [one, two, demo] = [new Watch("реклама-1", false), new Watch("реклама-2", false), new Watch("проба", true)];
+    for (const w of [one, two, demo]) w.opened("tv");
+    for (const w of [one, one, two, demo]) w.ad("link");
+    two.ad("window", true);
+    for (const x of ["first", "чужое", 1]) one.ad(x);
+    expect([rooms("link"), rooms("window")]).toEqual([2, 0]);
   });
 
   it("конец клипа без последнего отчёта о позиции не пропуск, свайп и отмена считаются отдельно", () => {

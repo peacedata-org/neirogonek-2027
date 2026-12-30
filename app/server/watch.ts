@@ -1,6 +1,6 @@
 /** Смотрит на эфир со стороны: сравнивает, как было и как стало, и отмечает песни, игры и пропуски.
  *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
-import { AD } from "../ad.ts";
+import { AD, SEEN } from "../ad.ts";
 import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import type { Place } from "./geo.ts";
@@ -79,8 +79,8 @@ export class Watch {
     if (on && !was.on) pulse.step(this.room, "on", undefined, this.place());
     // Ролик ушёл с экрана. Прервали игрой: показа не было, и счётчик вечера не вырос
     if (was.song === AD.id && now.ads > was.ads && !this.broken) {
-      pulse.count(now.ads === 1 ? "ad:first" : "ad:second");
-      if (cause !== "ended") pulse.count("ad:skip");
+      pulse.step(this.room, now.ads === 1 ? "ad-first" : "ad-second");
+      if (cause !== "ended") pulse.step(this.room, "ad-skip");
     }
     if (on && (n !== was.n || !was.on)) {
       const at = Date.now();
@@ -129,6 +129,10 @@ export class Watch {
     this.human ||= !robot;
     this.robot = !this.human;
     if (!this.off) pulse.step(this.room, "open", kind, place);
+  }
+  /** Реклама на пульте. Считаем комнаты: каждую раз за сутки, сколько бы гостей в ней ни нажали */
+  ad(what: unknown, robot = false) {
+    if (!this.off && !robot && SEEN.some((x) => x === what)) pulse.step(this.room, `ad-${what as string}`);
   }
   paired(robot = false) {
     if (!this.off && !robot) pulse.step(this.room, "pair");

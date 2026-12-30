@@ -1,21 +1,15 @@
 /** Реклама на пульте: карточка в «Ещё», плашка внизу, пока ролик на экране, и окно с роликом и промокодом */
 import "./ad.css";
-import { AD, isAd } from "../ad.ts";
+import { AD, isAd, type Seen } from "../ad.ts";
 import type { View } from "../shared.ts";
 import { copy } from "./copy.ts";
 import { $ } from "./dom.ts";
-import { send } from "./fail.ts";
-import { robot } from "./tag.ts";
 
 /** Ролик кончился: столько плашка и огонёк ещё ждут тех, кто не успел взять телефон */
 const STAYS = 60_000;
 
-/** Для счёта на странице хозяина: только сколько раз, без номеров и имён */
-const tell = (ad: "strip" | "card" | "window" | "link") => !robot && send({ ad });
-
-/** trial: проба на лендинге, её не считаем. solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
-export function mountAd(solo: boolean, trial: boolean) {
-  const count = (what: Parameters<typeof tell>[0]) => void (!trial && tell(what));
+/** count: сказать серверу, для счёта на странице хозяина. solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
+export function mountAd(solo: boolean, count: (what: Seen) => void) {
   const card = $("ad");
   const picture = card.querySelector("img")!.src;
 

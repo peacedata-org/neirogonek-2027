@@ -9,4 +9,7 @@ export const AD = {
   code: "ОТ САНИ",
   url: "https://vk.com/kirill_vatutin",
 };
+/** Что было с рекламой на пульте: плашка, карточка в «Ещё», окно, переход по ссылке */
+export const SEEN = ["strip", "card", "window", "link"] as const;
+export type Seen = (typeof SEEN)[number];
 export const isAd = (song: { id: string } | null | undefined) => !!song && song.id === AD.id;

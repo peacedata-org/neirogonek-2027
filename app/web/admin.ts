@@ -610,16 +610,21 @@ function draw(d: AdminData) {
   const { ad } = d;
   const shows = ad.first + ad.second;
   const onPult = ad.strip + ad.card;
-  key("ad", `показали ${num(shows)}`, "", !shows && !onPult && !ad.window && !ad.link);
+  key(
+    "ad",
+    `увидели ${many(ad.first, "комната", "комнаты", "комнат")}`,
+    "",
+    !shows && !onPult && !ad.window && !ad.link,
+  );
   put(
     "ad",
-    make("h3", "", "В эфире"),
+    make("h3", "", "В эфире, комнат"),
     stats(
       stat("Первый показ", num(ad.first)),
       stat("Второй показ", num(ad.second)),
       stat("Из них пропустили", num(ad.skip)),
     ),
-    make("h3", "", "На пульте"),
+    make("h3", "", "На пульте, комнат"),
     stats(
       stat("Плашка", num(ad.strip)),
       stat("Карточка в «Ещё»", num(ad.card)),

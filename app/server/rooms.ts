@@ -787,6 +787,8 @@ class Room {
       if (!ws.data.tv || ws.data.full === undefined || ws.data.full === m.full) return;
       ws.data.full = m.full;
       return this.publish();
+    } else if ("ad" in m && !ws.data.tv) {
+      return this.watch.ad(m.ad, ws.data.robot);
     } else if ("reaction" in m && ws.data.tv) {
       const r = this.turn.reaction;
       if (!r || r.id !== m.reaction) return;

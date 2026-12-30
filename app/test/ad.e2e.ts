@@ -53,12 +53,13 @@ const browser = await chromium.launch({
   channel: "chrome",
   args: ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
 });
+/** Что пульты сказали о рекламе серверу, для счёта */
+const told: string[] = [];
 async function open(path: string, width: number, height: number) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.addInitScript((id) => {
     localStorage.setItem("taught", "1");
-    Object.defineProperty(navigator, "webdriver", { get: () => false }); // роботов в счёт не берём, а проверяем и его
     localStorage.setItem("tip-screen", "1");
     localStorage.setItem("tip-more", "1");
     localStorage.setItem("room", id);
@@ -67,13 +68,17 @@ async function open(path: string, width: number, height: number) {
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   const seen = { view: null as View | null };
-  page.on("websocket", (ws) =>
+  page.on("websocket", (ws) => {
+    ws.on("framesent", ({ payload }) => {
+      const { ad } = JSON.parse(String(payload)) as { ad?: string };
+      if (ad) told.push(ad);
+    });
     ws.on("framereceived", ({ payload }) => {
       const m = JSON.parse(String(payload)) as FromServer;
       if (m.type === "state") seen.view = m;
       if (m.type === "progress" && seen.view) Object.assign(seen.view, { pos: m.pos, dur: m.dur });
-    }),
-  );
+    });
+  });
   await page.goto(base + path);
   return { page, seen };
 }
@@ -167,13 +172,15 @@ try {
     "промокод в буфере",
     await soon(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === AD.code),
   );
-  const beats: string[] = [];
-  phone.on("request", (r) => r.url().endsWith("/beat") && beats.push(r.postData() ?? ""));
   await box.locator("a").evaluate((a: HTMLAnchorElement) => {
     a.addEventListener("click", (e) => e.preventDefault()); // в сеть не ходим
     a.click();
   });
-  check("переход по ссылке посчитан", await soon(() => beats.includes(`{"ad":"link"}`), 3000), beats);
+  check(
+    "переход по ссылке ушёл в счёт",
+    await soon(() => ["strip", "window", "link"].every((x) => told.includes(x)), 3000),
+    told,
+  );
   check("ссылка на заказ", (await box.locator("a").getAttribute("href")) === AD.url);
   await phone.screenshot({ path: `${shots}/ad-window.png`, animations: "disabled" });
   await phone.keyboard.press("Escape");
