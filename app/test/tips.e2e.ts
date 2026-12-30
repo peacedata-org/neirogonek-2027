@@ -173,12 +173,13 @@ try {
     const want = how === "плюс" ? [202, 202] : [1300, 1600];
     check(`подсказка, ${how}: сумма от гостя`, sum >= want[0]! && sum <= want[1]!, sum);
     check(`подсказка, ${how}: стрелочек нет`, (await page.locator(".hint").count()) === 0);
-    const still = await range.evaluate(async (e: HTMLInputElement) => {
-      const was = e.value;
+    // Отпущенный ползунок встаёт на чётные рубли: это меньше единицы из тысячи. Подсказка возит его на 160
+    const moved = await range.evaluate(async (e: HTMLInputElement) => {
+      const was = Number(e.value);
       for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
-      return e.value === was;
+      return Math.abs(Number(e.value) - was);
     });
-    check(`подсказка, ${how}: ползунок больше не едет сам`, still);
+    check(`подсказка, ${how}: ползунок больше не едет сам`, moved < 3, moved);
     await context.close();
   }
 
