@@ -18,7 +18,7 @@ const NAMES: [number, string][] = [
   [140, "Почти кило"],
   [180, "Кило"],
   [350, "Авоська"],
-  [620, "Полящика"],
+  [620, "Ведро"],
   [1000, "Ящик"],
   [1400, "Ящик с горкой"],
   [2500, "Багажник"],
@@ -124,7 +124,7 @@ else {
   addEventListener("pageshow", (e) => {
     const early = touched;
     set(Number(own.value) || 200);
-    if (!early && !e.persisted) hint();
+    if (!early && !(e as PageTransitionEvent).persisted) hint();
   });
   set(Number(own.value) || 200);
   touched = false;
