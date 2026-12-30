@@ -451,6 +451,14 @@ function invent() {
     gauge(at, "sent:rate", 11.5e6 * c, 15e6 * c);
     gauge(at, "answer", 0.6 + 3 * c, 9 * c + 1);
   }
+  // Пустой раздел не раскрывается: для проверки запоминания нужны показы за сегодня.
+  add(now, "ad:first", 1248);
+  add(now, "ad:second", 386);
+  add(now, "ad:skip", 94);
+  add(now, "ad:strip", 2025);
+  add(now, "ad:card", 364);
+  add(now, "ad:window", 233);
+  add(now, "ad:link", 107);
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
   // Откуда смотрят: у каждого места своя доля зрителей, вместе не больше, чем включили. Имена бывают и очень длинные
@@ -1195,7 +1203,7 @@ async function bare() {
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
-      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Песни,Игры и передачи,Туториал");
+      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Песни,Игры и передачи,Реклама,Туториал");
       // На телефоне этой линии нет
       if (guests && width > 500) {
         const days = page.locator("#links .days").first();
@@ -1679,7 +1687,7 @@ async function days() {
     check("сегодня с нулём разделов нет", (await unfolded(page, "сегодня")) === "");
     await go(dateOf(day(THIN)), long(day(THIN)));
     const nil = await unfolded(page, "песни по разу-другому");
-    check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи");
+    check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи,Реклама");
     check(
       "откуда смотрели, в тот день не считали",
       (await page.locator("#geo").innerText()).startsWith("Считаем с 28 декабря, в эти сутки никого"),
@@ -1796,7 +1804,7 @@ async function days() {
     await shot(page, "day-thin-light");
     await go(dateOf(day(QUIET)), long(day(QUIET)));
     const quiet = await unfolded(page, "тихий день");
-    check(`в тихий день не раскрываются: ${quiet}`, quiet.endsWith("Песни,Игры и передачи,Туториал"));
+    check(`в тихий день не раскрываются: ${quiet}`, quiet.endsWith("Песни,Игры и передачи,Реклама,Туториал"));
     await go("week", "С ");
     check("из тихого дня в неделю: всё снова раскрыто", (await unfolded(page, "7 дней")) === "");
     await go("month", long(dayOf(now) - 29 * DAY));
@@ -3362,7 +3370,7 @@ async function look() {
     await clean; // в эфире должно остаться пять сообщений
     const narrow = await open(360, "dark");
     const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
-    check(`360: страница ${long} точек, было 13 000`, long < 4500);
+    check(`360: страница ${long} точек, было 13 000`, long < 4570); // ещё одна свёрнутая карточка «Реклама»
     const seen = narrow.locator(".talk:visible");
     check(
       "360: из окон чата видно одно, «В эфире»",

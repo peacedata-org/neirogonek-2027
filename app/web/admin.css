@@ -1748,6 +1748,11 @@ em {
     border-radius: 12px;
   }
 }
+@media (max-width: 360px) {
+  #ad .stats.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 340px) {
   .tabs button {
     padding: 0 2px;
