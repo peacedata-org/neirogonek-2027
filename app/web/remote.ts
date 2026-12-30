@@ -5,6 +5,8 @@ import { sure, unasked } from "./sure.ts";
 import { PLACE } from "../day.ts";
 import { gameTurn, OWN_MAX, OWN_MIN } from "../shared.ts";
 import type { Brief, Entry, Fact, Help, Listed, Own, PartName, ToServer, Tuning, View } from "../shared.ts";
+import { isAd } from "../ad.ts";
+import { mountAd } from "./ad.ts";
 import { mountAid } from "./aid.ts";
 import { holdBack, keepPath } from "./back.ts";
 import { tourAt, tourEnd } from "./beat.ts";
@@ -862,11 +864,7 @@ function drawDeal() {
   const start = [0, 20, 22, 24];
   steps.forEach((li, k) => li.classList.toggle("on", !k || (!days && now.getHours() >= start[k]!)));
 }
-for (const b of all(".like")) b.onclick = () => (b.ariaPressed = String(b.ariaPressed !== "true"));
-for (const b of all(".ad"))
-  b.onclick = () => {
-    b.querySelector("small")!.textContent = b.dataset.after!;
-  };
+const drawAd = mountAd(solo);
 setInterval(drawDeal, 1000);
 if (solo) setInterval(() => metrika(!!S && S.on && !S.paused), 1000); // эфир в рамке, а Метрику зовёт сама страница
 drawDeal();
@@ -959,7 +957,10 @@ function show(p: View) {
   const quiet = p.mode === "tv" || (p.mode === "story" && p.story?.name === "guide");
   $("now").classList.toggle("waits", p.on && (p.paused || quiet || !$("away").hidden));
   put("now", 0, name(p.song));
-  put("now", 1, `Дальше: ${name(p.next[0]!)}`);
+  // «Дальше» пропускает и рекламу: обещаем песню после неё
+  const next = p.next.find((x) => !isAd(x));
+  put("now", 1, next ? `Дальше: ${name(next)}` : "");
+  if (!trial) drawAd(p);
   setVol(p);
   drawHome(p);
   drawMidnight(p);

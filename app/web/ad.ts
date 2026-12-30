@@ -1,0 +1,84 @@
+/** Реклама на пульте: карточка в «Ещё», плашка внизу, пока ролик на экране, и окно с роликом и промокодом */
+import "./ad.css";
+import { AD, isAd } from "../ad.ts";
+import type { View } from "../shared.ts";
+import { copy } from "./copy.ts";
+import { $ } from "./dom.ts";
+
+/** Ролик кончился: столько плашка ещё ждёт тех, кто не успел взять телефон */
+const STAYS = 60_000;
+
+/** solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
+export function mountAd(solo: boolean) {
+  const card = $("ad");
+  const picture = card.querySelector("img")!.src;
+
+  function open() {
+    if (document.querySelector("dialog.advert")) return;
+    const box = document.createElement("dialog");
+    box.className = "sure advert";
+    box.innerHTML = `<div class="film"></div><h2></h2><p>Скажите промокод, и к каждому чизкейку будет бесплатное клубничное конфи.</p><button type="button" class="promo"><b></b><span aria-live="polite">Скопировать</span></button><div class="g g2"><button type="button" class="no">Закрыть</button><a class="yes" target="_blank" rel="noopener">Заказать</a></div>`;
+    const film = document.createElement(solo ? "img" : "video");
+    if (film instanceof HTMLVideoElement) {
+      film.poster = picture;
+      film.preload = "none";
+      film.controls = true;
+      film.setAttribute("playsinline", "");
+      film.src = `/clip/${AD.clip}`;
+    } else {
+      film.src = picture;
+      film.alt = "";
+    }
+    box.querySelector(".film")!.append(film);
+    box.querySelector("h2")!.textContent = AD.title;
+    box.querySelector(".promo b")!.textContent = AD.code;
+    box.querySelector("a")!.href = AD.url;
+    const close = () => {
+      if (film instanceof HTMLVideoElement) film.pause();
+      box.remove();
+    };
+    box.querySelector<HTMLElement>(".promo")!.onclick = async () => {
+      const ok = await copy(AD.code);
+      box.querySelector(".promo span")!.textContent = ok ? "Скопирован" : "Просто назовите его";
+    };
+    box.onclick = (e) => {
+      if (e.target === box || (e.target as Element).matches(".no")) close();
+    };
+    box.oncancel = close; // «Назад» на Android и Escape
+    document.body.append(box);
+    if (box.showModal) box.showModal();
+    else box.setAttribute("open", ""); // старый iPhone
+  }
+  card.onclick = open;
+
+  const strip = document.createElement("div");
+  strip.id = "ad-strip";
+  strip.hidden = true;
+  strip.innerHTML = `<button type="button" class="more"><img alt=""><span><small>Реклама</small><b></b></span></button><button type="button" class="shut" aria-label="Закрыть рекламу">×</button>`;
+  strip.querySelector("img")!.src = picture;
+  strip.querySelector("b")!.textContent = `Промокод «${AD.code}»`;
+  document.body.append(strip);
+  let hiding: ReturnType<typeof setTimeout> | undefined;
+  const hide = () => {
+    clearTimeout(hiding);
+    hiding = undefined;
+    strip.hidden = true;
+  };
+  strip.querySelector<HTMLElement>(".shut")!.onclick = hide;
+  strip.querySelector<HTMLElement>(".more")!.onclick = () => {
+    hide();
+    open();
+  };
+
+  /** Номер показа, для которого плашка уже была: закрыли её, и до следующего показа она не вернётся */
+  let shown = -1;
+  return (p: View) => {
+    if (p.on && isAd(p.song)) {
+      if (shown === p.n) return;
+      shown = p.n;
+      clearTimeout(hiding);
+      hiding = undefined;
+      strip.hidden = false;
+    } else if (!strip.hidden) hiding ??= setTimeout(hide, STAYS);
+  };
+}

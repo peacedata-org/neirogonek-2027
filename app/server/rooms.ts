@@ -279,6 +279,9 @@ export class Rooms {
       }
   }
 
+  /** Рекламный ролик для всех вечеров, кроме проб на лендинге */
+  ad: Song | null = null;
+
   /** Вечер по коду и паролю */
   find = (code: string, pin: string) => {
     for (const [id, k] of this.known) if (k.code === code && k.pin === pin) return id;
@@ -344,6 +347,7 @@ export class Rooms {
     }
     const known = this.remember(id, ip, !!demo);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz, parts?.owners);
+    if (!known.demo) show.ad = this.ad;
     const watch = new Watch(id, known.demo);
     return new Room(
       id,

@@ -1,0 +1,173 @@
+/* Карточка в «Ещё» */
+#ad {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #0b3fae;
+  color: #fff;
+  text-align: left;
+}
+#ad img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#ad span {
+  display: block;
+  padding: 12px 16px 14px;
+}
+#ad b {
+  display: block;
+  font-size: 19px;
+}
+#ad small {
+  color: #fff;
+  font-size: 15px;
+}
+#ad i {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: #fff;
+  color: #21201f;
+  font-size: 12px;
+  font-style: normal;
+}
+/* Блик: пробегает раз в несколько секунд, двигается целый слой */
+#ad::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+/* Плашка внизу, пока ролик на экране */
+#ad-strip {
+  position: fixed;
+  z-index: 4;
+  left: 14px;
+  right: 14px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  max-width: 412px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b3fae;
+  color: #fff;
+}
+#ad-strip[hidden],
+.typing #ad-strip,
+.finding #ad-strip {
+  display: none;
+}
+#ad-strip button {
+  background: none;
+  color: #fff;
+}
+#ad-strip .more {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 8px 8px;
+  text-align: left;
+}
+#ad-strip img {
+  flex: none;
+  width: 92px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+#ad-strip small {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+}
+#ad-strip b {
+  font-size: 17px;
+}
+#ad-strip .shut {
+  flex: none;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  font-size: 28px;
+  font-weight: 400;
+}
+/* Окно с роликом */
+.advert .film {
+  overflow: hidden;
+  border-radius: 30px 30px 0 0;
+  background: #0b3fae;
+}
+.advert .film > * {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.advert h2 {
+  padding-top: 18px;
+  border-radius: 0;
+}
+.advert .promo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px 0;
+  border-radius: 0;
+  text-align: left;
+}
+.advert .promo b {
+  padding: 8px 14px;
+  border: 2px dashed var(--gold-hit);
+  border-radius: 14px;
+  font-size: 22px;
+}
+.advert .promo span {
+  color: var(--dim);
+  font-size: 15px;
+}
+.advert .g a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #ad::after {
+    animation: ad-glint 5s ease-in-out infinite;
+  }
+  @keyframes ad-glint {
+    0%,
+    65% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(460%);
+    }
+  }
+  #ad-strip {
+    animation: ad-rise 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @keyframes ad-rise {
+    from {
+      transform: translateY(160%);
+    }
+  }
+}

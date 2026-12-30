@@ -8,9 +8,10 @@ import { cleanLink, parseVtt } from "../server/links.ts";
 import { address, Limit } from "../server/limits.ts";
 import { FIRST } from "../server/first.ts";
 import { potter } from "../server/potter.ts";
-import { makeOrder, Show } from "../server/show.ts";
+import { AD_AGAIN, AD_FIRST, AD_TIMES, makeOrder, Show } from "../server/show.ts";
 import { readable } from "../server/voice.ts";
 import type { GameName, Song } from "../shared.ts";
+import { AD, isAd } from "../ad.ts";
 import { LESSONS } from "../lessons.ts";
 import { TILES } from "../tiles.ts";
 import { tileIndex } from "./menu.ts";
@@ -2158,5 +2159,116 @@ describe("скрытые песни", () => {
         .toSorted(),
     ).toEqual(IDS.toSorted());
     for (const id of IDS) expect(["must", "yes"], id).toContain(state.votes[id]!);
+  });
+});
+
+describe("реклама", () => {
+  const DAY = Date.UTC(2026, 11, 20, 12);
+  afterEach(() => void vi.useRealTimers());
+  const on = (saved = {}, now = DAY) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const s = new Show(SONGS, TILES, { on: true, mode: "clip", ...saved }, seeded(1));
+    s.ad = { ...SONGS[0]!, ...AD, words: false };
+    return s;
+  };
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  const end = (s: Show) => {
+    s.report({ n: s.s.n, pos: 199, dur: 200 });
+    s.report({ n: s.s.n, ended: true });
+  };
+  /** Прошло полчаса, и вступила песня, за которой выйдет реклама */
+  const due = (saved = {}) => {
+    const s = on(saved);
+    end(s);
+    later(AD_FIRST);
+    end(s);
+    return s;
+  };
+
+  it("за вечер выходит дважды: через полчаса и ещё через час", () => {
+    const s = on();
+    const at: number[] = [];
+    for (let min = 0; min < 8 * 60; min += 4) {
+      later(4 * 60_000);
+      end(s);
+      if (isAd(s.cur)) {
+        at.push(Date.now());
+        end(s);
+        expect(isAd(s.cur)).toBe(false);
+      }
+    }
+    expect(at.length).toBe(AD_TIMES);
+    expect(at[0]! - DAY).toBeGreaterThanOrEqual(AD_FIRST);
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(AD_AGAIN);
+    expect(complete(s)).toBe(true);
+    expect(s.s.hist.some(([id]) => id === AD.id)).toBe(false);
+  });
+  it("экран узнаёт о ней заранее, а очередь и заказы остаются как были", () => {
+    const s = due();
+    const [a, b] = s.view().up;
+    s.do({ a: "add", x: s.view().up[5]! });
+    const ordered = s.view().up[0]!;
+    expect(s.view().next.map((x) => x.id)).toEqual([AD.id, ordered, a!, b!]);
+    expect(s.view().up).not.toContain(AD.id);
+    end(s);
+    expect(s.view().song.id).toBe(AD.id);
+    expect(s.view().q).toBe(1);
+    expect(s.view().next[0]!.id).toBe(ordered);
+    end(s);
+    expect(s.cur.id).toBe(ordered);
+    expect(s.s.q).toBe(0);
+  });
+  it("«Дальше» с песни её не включает, а с неё самой ведёт к следующей", () => {
+    const s = due();
+    const [a, b] = s.view().up;
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(a!);
+    end(s);
+    expect(isAd(s.cur)).toBe(true);
+    s.do({ a: "next" });
+    expect(s.cur.id).toBe(b!);
+    expect(s.s.ad).toMatchObject({ shown: 1, now: null });
+  });
+  it("«Назад» с неё начинает прежнюю песню, заказ вступает сразу", () => {
+    const s = due();
+    const was = s.cur.id;
+    end(s);
+    s.do({ a: "prev" });
+    expect(s.cur.id).toBe(was);
+    const other = due();
+    end(other);
+    const pick = other.view().up[7]!;
+    other.do({ a: "playNow", x: pick });
+    expect(other.cur.id).toBe(pick);
+    expect(complete(other)).toBe(true);
+  });
+  it("в меню, у полуночи и без файла её нет, Аркадий рядом с ней молчит", () => {
+    const s = due();
+    expect(s.between).toBeNull();
+    s.do({ a: "menu" });
+    expect(s.view().next[0]!.id).not.toBe(AD.id);
+    end(s);
+    expect(isAd(s.cur)).toBe(false);
+
+    const night = on({ ad: { from: 0, shown: 0, now: "soon" } }, Date.UTC(2026, 11, 31, 20, 50));
+    end(night);
+    expect(isAd(night.cur)).toBe(false);
+
+    const none = due();
+    none.ad = null;
+    end(none);
+    expect(isAd(none.cur)).toBe(false);
+    expect(none.between).not.toBeNull();
+  });
+  it("после перезапуска идёт дальше, в новом вечере счёт свой", () => {
+    const s = due();
+    end(s);
+    const back = reopen(s);
+    back.ad = s.ad;
+    expect(isAd(back.cur)).toBe(true);
+    const anew = s.afresh();
+    expect(anew.ad).toBe(s.ad);
+    expect(anew.s.ad).toEqual({ from: null, shown: 0, now: null });
   });
 });

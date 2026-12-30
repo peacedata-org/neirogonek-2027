@@ -1,4 +1,5 @@
 /** Сайт эфира. Телевизор открывает «/», телефон по коду с экрана попадает на «/p». */
+import { loadAd } from "./ad.ts";
 import { ROOT } from "./root.ts";
 import { song, tune } from "./tune.ts";
 import { existsSync } from "node:fs";
@@ -75,6 +76,7 @@ const rooms = new Rooms(
   new Midnight(DATA),
   sms,
 );
+rooms.ad = loadAd(DATA);
 const { crashed } = keep(DATA, rooms);
 sift(songs, pulse);
 setInterval(() => sift(songs, pulse), DAY).unref();

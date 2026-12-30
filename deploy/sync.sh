@@ -47,6 +47,9 @@ STAGE=$stage bun -e '
   const files = (await loadSongs(data)).flatMap((s) => [`clips/${s.clip}.mp4`, `karaoke/${s.clip}.json`, `covers/${s.clip}.jpg`, `cards/${s.clip}.jpg`]);
   // Ролик на телевизоре лендинга, собирает tools/teaser/make.py
   files.push("clips/teaser-2027.mp4");
+  // Реклама между песнями
+  const { AD } = await import(`${process.env.STAGE}/app/ad.ts`);
+  files.push(`clips/${AD.clip}.mp4`);
   // Отрывки к «Кино наоборот», режет tools/kino/cut.py
   const { MOVIES } = await import(`${process.env.STAGE}/app/server/questions.ts`);
   const { sceneId } = await import(`${process.env.STAGE}/app/server/game.ts`);
