@@ -420,9 +420,14 @@ async function aside() {
       const [board, title, text, big] = ["#board", "#hello div b", "#hello small", "#big"].map(box);
       const inside = title!.top >= board!.top && text!.left >= board!.left && text!.right <= board!.right;
       const apart = title!.bottom <= text!.top + 8 && text!.bottom <= big!.top;
-      return { inside, apart, words: document.querySelector("#hello small")!.textContent! };
+      const words = document.querySelector("#hello small")!.textContent!;
+      const last = document.createRange();
+      const node = document.querySelector("#hello small")!.firstChild!;
+      last.setStart(node, words.indexOf("\n") + 1);
+      last.setEnd(node, words.length);
+      return { inside, apart, words, lines: [...last.getClientRects()].filter((r) => r.width > 1).length };
     });
-    check(`${what}: есть «стрелка, потом ОК»`, x.words.includes("стрелка, потом ОК"), x);
+    check(`${what}: «стрелка, потом ОК» одной строкой`, x.words.endsWith("стрелка, потом\u00a0ОК") && x.lines === 1, x);
     check(`${what}: текст на доске и ничего не закрывает`, x.inside && x.apart, x);
   };
   await hint("телефон на связи");

@@ -1574,11 +1574,7 @@ function show(p: View) {
   if (old && p.on && old.mode !== p.mode) openPad(false);
   if (old && !old.on && p.on) openPad(false);
   // Одного ОК мало и здесь (ASK_SOUND): первое нажатие лишь зовёт курсор
-  const remote = pc
-    ? ""
-    : ready
-      ? "\nС пульта телевизора: стрелка, потом ОК"
-      : "\nБез телефона: на пульте стрелка, потом ОК";
+  const remote = pc ? "" : `\n${ready ? "На пульте ТВ" : "Без телефона"}: стрелка, потом\u00a0ОК`;
   text!.textContent = demo
     ? "" // на лендинге поверх доски лежит большая кнопка
     : ready
