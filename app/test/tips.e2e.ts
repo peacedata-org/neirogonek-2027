@@ -209,6 +209,11 @@ try {
   const before = await ark();
   await wide.page.locator("#coins > summary").click();
   await wide.page.locator("#coins .qr svg").first().waitFor();
+  // Страница сама подъехала: выбранная сеть видна целиком вместе с QR-кодом
+  await wide.page.waitForFunction(() => {
+    const box = document.querySelector("#coins .qr svg")!.getBoundingClientRect();
+    return box.top > 0 && box.bottom < innerHeight;
+  });
   check("открыли крипту: Аркадий на месте", Math.abs((await ark()) - before) < 1, [before, await ark()]);
   await wide.context.close();
 

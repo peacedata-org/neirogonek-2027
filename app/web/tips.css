@@ -408,6 +408,9 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 /* Крипта */
+#coins {
+  scroll-margin: 16px;
+}
 #coins summary {
   list-style: none;
 }

@@ -169,6 +169,10 @@ if (coins) {
   for (const tile of tiles) tile.onchange = show;
   addEventListener("pageshow", show); // после «Назад» браузер помнит выбранную сеть
   show();
+  // Плитки открываются ниже края окна: подъезжаем к ним
+  coins.addEventListener("toggle", () => {
+    if (coins.open) coins.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
   coins.ontoggle = async () => {
     coins.ontoggle = null;
     const { default: qrcode } = await import("qrcode-generator");
