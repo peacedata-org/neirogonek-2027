@@ -6,7 +6,22 @@ import { tmpdir } from "node:os";
 const deploy = `${import.meta.dir}/../../deploy`;
 
 const TOKEN = "123:secret-token";
-type Sent = { method: string; text?: string; chat_id?: number; reply_parameters?: { message_id: number } };
+type Sent = {
+  method: string;
+  text?: string;
+  caption?: string;
+  photo?: number[];
+  chat_id?: number;
+  reply_parameters?: { message_id: number };
+};
+/** Картинка приходит формой: числа и вложенное в ней записаны как JSON */
+async function read(req: Request) {
+  if (!req.headers.get("content-type")?.startsWith("multipart/")) return (await req.json()) as { offset?: number };
+  const form = await req.formData();
+  const { photo, caption, ...rest } = Object.fromEntries(form) as Record<string, string | File>;
+  const plain = Object.entries(rest).map(([k, v]) => [k, JSON.parse(v as string)]);
+  return { ...Object.fromEntries(plain), caption, photo: [...(await (photo as File).bytes())] } as { offset?: number };
+}
 type RequestBody = { model: string; reasoning_effort: string; messages: { role: string; content: string }[] };
 let paired: { offset: number };
 
@@ -51,7 +66,7 @@ function world() {
         return Response.json({ choices: [{ message: { content: body.model === "last" ? state.reply : "" } }] });
       }
       const method = path.replace(`/bot${TOKEN}/`, "");
-      const body = (await req.json()) as { offset?: number };
+      const body = await read(req);
       if (state.refuse) state.refused++;
       if (state.refuse)
         return Response.json({ ok: false, description: `Forbidden: ${TOKEN} was kicked` }, { status: 403 });
@@ -269,6 +284,39 @@ test.concurrent("ответ уходит на своё сообщение и з�
   expect(state.sent[0]).toMatchObject({ chat_id: -100, text: "Жив", reply_parameters: { message_id: message } });
   expect([book().open.length, book().log.at(-1).name]).toEqual([0, "Бот"]);
   expect((await chat("answer", "chat-999", "Жив")).code).toBe(1);
+});
+
+test.concurrent("картинка уходит с подписью в ответ на своё сообщение, из data/ и не картинка не уходят", async () => {
+  using w = world();
+  const { state, dir, chat, turns, book, write } = w;
+  write("покажи тут", SASHA, DM);
+  await turns();
+  const { key, id: message } = book().open[0];
+  state.sent = [];
+  // Перевод строки и граница формы внутри картинки не должны её обрезать
+  const bytes = [0xff, 0xd8, 0xff, 13, 10, 45, 45, 0, 13, 10];
+  const out = mkdtempSync(`${tmpdir()}/chat-photo-`);
+  try {
+    for (const path of [`${dir}/home.jpg`, `${out}/card.jpg`]) writeFileSync(path, new Uint8Array(bytes));
+    writeFileSync(`${out}/notes.jpg`, "заметки");
+    for (const path of [`${dir}/home.jpg`, `${out}/notes.jpg`, `${out}/none.jpg`])
+      expect((await chat("answer", key, "вот", "--photo", path)).code).toBe(1);
+    expect((await chat("answer", key, "я".repeat(1025), "--photo", `${out}/card.jpg`)).code).toBe(1);
+    expect([state.sent.length, book().open.length]).toEqual([0, 1]);
+    expect((await chat("answer", key, "Вот «она»\nНравится?", "--photo", `${out}/card.jpg`)).code).toBe(0);
+  } finally {
+    rmSync(out, { recursive: true });
+  }
+  expect(state.sent).toEqual([
+    {
+      method: "sendPhoto",
+      chat_id: 1,
+      caption: "Вот «она»\nНравится?",
+      photo: bytes,
+      reply_parameters: { message_id: message, allow_sending_without_reply: true } as Sent["reply_parameters"],
+    },
+  ]);
+  expect([book().open.length, book().log.at(-1).text]).toEqual([0, "[фото] Вот «она»\nНравится?"]);
 });
 
 test.concurrent("ключ, пустое и длинное в чат не уходят. Отказ Telegram не показывает ключ бота", async () => {

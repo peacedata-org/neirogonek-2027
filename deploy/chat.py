@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import duty
 import watch
@@ -39,6 +40,9 @@ ANSWERS = 60
 PAIR = 86400
 # В чат пишем коротко. У самого Telegram предел 4096
 LONG = 3500
+# Подпись к картинке: тут предел самого Telegram
+CAPTION = 1024
+PICTURES = (b"\xff\xd8\xff", b"\x89PNG\r\n")
 
 
 class Refused(Exception):
@@ -58,8 +62,18 @@ def call(token, method, wait=0, **params):
         raise kind((str(e) or type(e).__name__).replace(token, "…")) from None
 
 
+def form(params):
+    """Картинку в JSON не положить, её шлют как файл из формы"""
+    edge, body = secrets.token_hex(16), b""
+    for name, value in params.items():
+        more, raw = ('; filename="photo"', value) if isinstance(value, bytes) else ("", (value if isinstance(value, str) else json.dumps(value)).encode())
+        body += f'--{edge}\r\nContent-Disposition: form-data; name="{name}"{more}\r\n\r\n'.encode() + raw + b"\r\n"
+    return body + f"--{edge}--\r\n".encode(), f"multipart/form-data; boundary={edge}"
+
+
 def telegram(token, method, wait, params):
-    request = urllib.request.Request(f"{API}/bot{token}/{method}", json.dumps(params).encode(), {"Content-Type": "application/json"})
+    body, kind = form(params) if "photo" in params else (json.dumps(params).encode(), "application/json")
+    request = urllib.request.Request(f"{API}/bot{token}/{method}", body, {"Content-Type": kind})
     # Как duty.ring: через прокси, не соединились, значит, напрямую. Обрыв после отправки не повторяем: вышло бы два сообщения
     for ways in ([], [urllib.request.ProxyHandler({})]):
         try:
@@ -409,7 +423,18 @@ def claim(key, take, more):
         save(book)
 
 
-def send(env, text, line=None, end=None, take=False, more=False):
+def picture(path):
+    path = Path(path).resolve()
+    # В data/ лежит семейное, а агента могут уговорить
+    if path.is_relative_to(watch.DATA.resolve()):
+        sys.exit("Из data/ картинки не отправляю")
+    raw = path.read_bytes()
+    if not raw.startswith(PICTURES):
+        sys.exit("Нужна картинка JPEG или PNG")
+    return raw
+
+
+def send(env, text, line=None, end=None, take=False, more=False, photo=None):
     """В чат команды или ответом на line. take: ответили «взялся», обращение остаётся открытым. more: дописываем к закрытому"""
     text = text.strip()
     book = load()
@@ -418,8 +443,9 @@ def send(env, text, line=None, end=None, take=False, more=False):
         sys.exit("Чат уже сменился")
     if not chat:
         sys.exit("Бота ещё не добавили в чат: deploy/chat.py pair")
-    if not text or len(text) > LONG:
-        sys.exit(f"Нужно от 1 до {LONG} знаков, а здесь {len(text)}")
+    limit = CAPTION if photo else LONG
+    if not text or len(text) > limit:
+        sys.exit(f"Нужно от 1 до {limit} знаков, а здесь {len(text)}")
     # Агента могут уговорить показать ключ. Чат не место ключам, кто бы ни просил
     if keys := secrets_in(env, text):
         sys.exit(f"Не отправил: в тексте {keys[0]} из data/.env")
@@ -428,6 +454,8 @@ def send(env, text, line=None, end=None, take=False, more=False):
         where["message_thread_id"] = line["topic"]
 
     def post():
+        if photo:
+            return call(env["TG_TOKEN"], "sendPhoto", chat_id=chat, caption=text, photo=photo, **where)
         return call(env["TG_TOKEN"], "sendMessage", chat_id=chat, text=text, link_preview_options={"is_disabled": True}, **where)
 
     if line and line["boss"]:
@@ -446,7 +474,7 @@ def send(env, text, line=None, end=None, take=False, more=False):
         raise
     with locked():
         book = load()
-        note(book, {"key": f"bot-{chat}-{done['message_id']}", "chat": chat, "id": done["message_id"], "name": "Бот", "boss": False, "text": text, "to": "", "of": line["key"] if line else "", "at": time.time()})
+        note(book, {"key": f"bot-{chat}-{done['message_id']}", "chat": chat, "id": done["message_id"], "name": "Бот", "boss": False, "text": f"[фото] {text}" if photo else text, "to": "", "of": line["key"] if line else "", "at": time.time()})
         for x in [*book["open"], *book["log"]] if line else []:
             if x["key"] == line["key"]:
                 x.pop("sending", None)
@@ -506,11 +534,14 @@ def main():
     do.add_parser("listen", help="слушать Telegram, запускает timer.sh")
     do.add_parser("pair", help="одноразовая ссылка в личку хозяину")
     do.add_parser("show", help="кто ждёт ответа и о чём говорят в чате").add_argument("last", nargs="?", type=int, default=20)
-    do.add_parser("say", help="написать в чат команды").add_argument("text", help="текст, «-»: взять со входа")
+    say = do.add_parser("say", help="написать в чат команды")
+    say.add_argument("text", help="текст, «-»: взять со входа")
+    say.add_argument("--photo", metavar="ФАЙЛ", help="картинка JPEG или PNG, текст станет подписью")
     for name, about in (("answer", "ответить на обращение и закрыть его"), ("take", "ответить «взялся»: обращение остаётся, об итоге потом answer")):
         answer = do.add_parser(name, help=about)
         answer.add_argument("key", help="имя из show, например update-15")
         answer.add_argument("text", help="текст, «-»: взять со входа")
+        answer.add_argument("--photo", metavar="ФАЙЛ", help="картинка JPEG или PNG, текст станет подписью")
         answer.add_argument("--more", action="store_true", help="дописать к уже закрытому")
     do.add_parser("done", help="закрыть без ответа").add_argument("key")
     a, env = p.parse_args(), watch.settings()
@@ -532,9 +563,10 @@ def main():
         if a.do == "pair":
             return pair(env)
         text = sys.stdin.read() if a.text == "-" else a.text
+        photo = picture(a.photo) if a.photo else None
         if a.do == "say":
-            return send(env, text)
-        send(env, text, find(load(), a.key, a.more), take=a.do == "take", more=a.more)
+            return send(env, text, photo=photo)
+        send(env, text, find(load(), a.key, a.more), take=a.do == "take", more=a.more, photo=photo)
     except Unsure as e:
         sys.exit(f"Неизвестно, дошло ли: {watch.why(e)}. Прежде чем повторять, спросите в чате или посмотрите сами")
     except (OSError, ValueError, Refused) as e:
