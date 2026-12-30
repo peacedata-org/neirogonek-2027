@@ -692,7 +692,7 @@ const STARVED = /PIPELINE_ERROR_(INITIALIZATION_FAILED|INVALID_STATE)/;
 /** Столько миллисекунд ждём, пока декодер освободится */
 const RELEASE = 2500;
 /** Какому отрывку такое ожидание уже дали */
-let begged = "";
+let spared = "";
 /** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера.
  *  spoiled: до декодера дошли испорченные байты. Браузер держит их в памяти и с того же адреса прочтёт их снова,
  *  на сервер даже не заглянет. С новым адресом скачает клип заново */
@@ -732,9 +732,9 @@ function broke() {
     halted = "Звук не загрузился";
     return phone?.silent();
   }
-  if (begged !== cue && STARVED.test(why)) {
+  if (spared !== cue && STARVED.test(why)) {
     if (heir && giveUp("clip does not open")) return; // прежняя страница ждать не станет
-    const was = (begged = cue);
+    const was = (spared = cue);
     const at = video.currentTime;
     unload(video);
     filmed = ""; // в видео пусто: понадобится раньше срока, откроют и без нас
