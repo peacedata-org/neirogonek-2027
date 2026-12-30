@@ -164,17 +164,24 @@ describe("песню переключили, а прежняя ещё стиха
     await pass();
     expect([cuts, page.headed("z")]).toEqual([["z"], false]);
   });
-  test("начало уже взято, едет или клип лежит целиком: второй раз не просим", async () => {
+  test("начало уже взято или едет: второй раз не просим", async () => {
     await look();
     page.rush("a");
     head = never;
     await look();
     page.rush("b");
+    await pass();
+    expect([asked, cuts]).toEqual([["a", "b"], []]);
+  });
+  test("клип лежит или едет целиком: начала не просим, а чужое бросаем", async () => {
     page.stock(["x"], [song("c")], true);
+    page.rush("c"); // ещё едет
     await pass();
-    page.rush("c");
+    head = never;
+    page.rush("z");
+    page.rush("c"); // уже здесь
     await pass();
-    expect([asked, cuts]).toEqual([["a", "b", "c весь"], []]);
+    expect([asked, cuts]).toEqual([["c весь", "z"], ["z"]]);
   });
 });
 

@@ -381,9 +381,10 @@ export function heads(playing: string[], next: Song[], { n, left, goes, at }: Ai
   const want = next.filter((s) => !playing.includes(s.clip) && !kept.has(s.clip)).map((s) => nearest(s.clip));
   return step(want, n, left, goes && straight && !busy && !night(at));
 }
-/** Песню переключили, прежняя ещё стихает (hurry в heads.ts). Клип уже едет целиком: пусть едет */
+/** Песню переключили, прежняя ещё стихает (hurry в heads.ts). Клип здесь или едет целиком: чужое начало только мешало бы */
 export function rush(clip: string) {
-  if (straight && !kept.has(clip) && !(busy && busy.clip === clip)) hurry(nearest(clip));
+  if (kept.has(clip) || (busy && busy.clip === clip)) cut();
+  else if (straight) hurry(nearest(clip));
 }
 /** Плеер возьмёт начало этой песни из кэша */
 export const headed = (clip: string) => !kept.has(clip) && has(nearest(clip));
