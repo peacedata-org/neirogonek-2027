@@ -1,5 +1,6 @@
 /** Смотрит на эфир со стороны: сравнивает, как было и как стало, и отмечает песни, игры и пропуски.
  *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
+import { AD } from "../ad.ts";
 import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import type { Place } from "./geo.ts";
@@ -68,10 +69,12 @@ export class Watch {
     if (on && !was.on) pulse.step(this.room, "on", undefined, this.place());
     if (on && (n !== was.n || !was.on)) {
       const at = Date.now();
-      pulse.tally(`song:${named(now.song)}`, at);
+      // Рекламу считаем отдельно, в песни она не идёт
+      if (now.song === AD.id) pulse.count("ad:shown");
+      else pulse.tally(`song:${named(now.song)}`, at);
       if (!was.on) pulse.started(this.room, named(now.song), n, at);
       const forward = i > was.i || (i === 0 && was.i > 0);
-      if (was.on && !this.broken) {
+      if (was.on && !this.broken && was.song !== AD.id) {
         if (cause === "ended") pulse.songLeft(this.room, named(was.song), was.n, null);
         // dur = 0: клип ещё не успел загрузиться, а его уже сменили
         else if (forward && was.song !== now.song && (was.dur - was.pos > END || !was.dur))

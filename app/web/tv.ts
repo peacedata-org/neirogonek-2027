@@ -1,5 +1,6 @@
 import { reloadRoom, save, stored, takeRoom } from "./storage.ts";
 import qrcode from "qrcode-generator";
+import { isAd } from "../ad.ts";
 import { potterQuestion } from "./air/potter.ts";
 import { makeBubble } from "./bubble.ts";
 import { telly } from "./arrows.ts";
@@ -1814,7 +1815,8 @@ let previewing = false;
 function drawPlate(ahead = false) {
   if (!S) return;
   // Без связи запас песен может кончиться, тогда объявлять нечего
-  const next = ahead && S.next[0];
+  // «Дальше» пропускает и рекламу: обещаем песню после неё
+  const next = ahead && S.next.find((x) => !isAd(x));
   const song = next || S.song;
   if (plateSong === song.id && previewing === !!next) return;
   const [label, title, artist] = child("now", 0).children as unknown as HTMLElement[];

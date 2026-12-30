@@ -46,6 +46,7 @@ export const AREAS: Row[] = [
   // Телефон и пульт
   [/^server\/(sms|moderator)\.ts$|^web\/(texting|bubble)\.ts$/, ["sms", "sms-stars", "same"]],
   [/^web\/(phone|solo)\.(ts|css)$/, ["mobile", "lock", "same"]],
+  [/^ad\.ts$|^server\/ad\.ts$|^web\/ad\.(ts|css)$|^web\/ad-cheese\.webp$/, ["ad"]],
   [/^web\/lock\.ts$|^web\/cover\//, ["lock", "mobile"]],
   [/^web\/(press|pace)\.ts$/, ["slow", "blink", "music", "same"]],
   [/^web\/(music|moods|search|said|hand|paths|plural)\.ts$/, ["music", "hearts"]],

@@ -3,7 +3,7 @@ import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { previousFrames } from "./frames.ts";
 import { previousPotter } from "./potter.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
-import { CHOICES, DEFAULT } from "./parts/midnight-plan.ts";
+import { CHOICES, DEFAULT, newYear } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL, tileKey } from "../tiles.ts";
 import { gameTurn, hhmm, MOSCOW, OWN_MIN } from "../shared.ts";
@@ -48,6 +48,9 @@ type Saved = State & {
   /** Полночь, из которой вышли, и пояс, поправленный с телефона */
   eveOff: number;
   zoneFix: number | null;
+  /** Реклама. from: с какого времени ждём следующего показа, shown: сколько уже было.
+   *  now: soon выйдет после этой песни, air идёт сейчас, null ни то ни другое */
+  ad: { from: number | null; shown: number; now: "soon" | "air" | null };
 };
 /** Куда вернуться после «Особого момента» и какую песню включить на «Да» */
 type Back = { mode: Mode; story: Saved["story"]; song: string | null };
@@ -73,6 +76,14 @@ const LOVED = 200;
 export const SHOWN = 40;
 /** Столько помним отменённое, если ту же песню следом ещё и смахнули */
 const UNDO = 60_000;
+/** Реклама: первый раз через полчаса, второй ещё через час, и на этот вечер всё. Ролик один и тот же, чаще он надоест */
+export const AD_FIRST = 30 * 60_000;
+export const AD_AGAIN = 60 * 60_000;
+export const AD_TIMES = 2;
+/** Телевизор не выключали до следующего дня: это уже другой вечер */
+const AD_FORGET = 12 * 3600_000;
+/** Столько до и после полуночи обходимся без рекламы */
+const AD_CLEAR = 20 * 60_000;
 /** Вечер сменился: на столько дальше уходит номер песни. Экран без связи листает их сам и мог уйти вперёд */
 const AHEAD = 100;
 
@@ -134,6 +145,8 @@ export class Show {
   readonly s: Saved;
   /** Пояс телевизора, в минутах от Гринвича. Сервер может стоять в другой стране */
   zone = MOSCOW;
+  /** Рекламный ролик. null: рекламы нет */
+  ad: Song | null = null;
 
   constructor(
     songs: Song[],
@@ -184,6 +197,7 @@ export class Show {
       eve: null,
       eveOff: 0,
       zoneFix: null,
+      ad: { from: null, shown: 0, now: null },
       since: 1, // первая перебивка уже после первой песни
       sayn: 0,
       again: null,
@@ -254,6 +268,7 @@ export class Show {
     const saved = { ...this.house, used: [...previousFrames(used), ...previousPotter(used)] };
     const next = new Show(songs, this.tiles, saved, this.random, this.quiz);
     next.zone = this.zone;
+    next.ad = this.ad;
     return next;
   }
   /** Этот вечер вернули вместо другого: идёт с того же места. Экран ещё открывает клип, и его первым отчётам
@@ -346,7 +361,31 @@ export class Show {
   }
 
   get cur(): Song {
+    return this.advert ? this.ad! : this.here;
+  }
+  /** Место в очереди. Ролик рекламы в ней не стоит: пока он идёт, здесь ещё песня, после которой он вышел */
+  private get here(): Song {
     return this.at(this.s.i);
+  }
+  /** Идёт реклама */
+  private get advert() {
+    return !!this.ad && this.s.ad.now === "air";
+  }
+  /** Доиграет песня, и выйдет реклама. Только поверх клипов: в меню, игре и за столом не мешаем */
+  private get adNext() {
+    return !!this.ad && this.s.ad.now === "soon" && this.s.mode === "clip" && this.adFits;
+  }
+  private get adFits() {
+    const now = Date.now();
+    return Math.abs(newYear(now, this.zone) - now) > AD_CLEAR;
+  }
+  /** Вступила песня: пора ли поставить после неё рекламу. Решаем заранее, чтобы экран успел её скачать */
+  private planAd() {
+    const { ad } = this.s;
+    if (!this.ad || !this.s.on || ad.now === "soon") return;
+    const past = ad.from === null ? 0 : Date.now() - ad.from;
+    if (ad.from === null || (ad.shown && past > AD_FORGET)) this.s.ad = { from: Date.now(), shown: 0, now: null };
+    else if (ad.shown < AD_TIMES && past >= (ad.shown ? AD_AGAIN : AD_FIRST) && this.adFits) ad.now = "soon";
   }
 
   /** Что звучит дальше, как это видят на пульте */
@@ -371,6 +410,7 @@ export class Show {
       held: _d,
       eveOff: _e,
       zoneFix: _z,
+      ad: _a,
       game,
       story,
       i: _i,
@@ -400,7 +440,7 @@ export class Show {
       game: game && viewGame(game),
       story: story && this.viewStory(),
       song: onAir(this.cur),
-      next: up.slice(0, 4).map(onAir), // столько начал экран берёт заранее, целиком он качает две первые
+      next: [...(this.adNext ? [this.ad!] : []), ...up].slice(0, 4).map(onAir), // столько начал экран берёт заранее, целиком он качает две первые
       up: up.map((s) => s.id),
       hist: hist.slice(-50).reverse(),
     };
@@ -417,10 +457,13 @@ export class Show {
   /** Песня, перебивка, две песни, перебивка. Только поверх клипов: в меню и за столом не мешаем. */
   get between(): Between | null {
     const { on, mode, talks, since, i } = this.s;
+    if (this.advert || this.adNext) return null;
     return on && mode === "clip" && talks && since >= 1 ? { prev: this.cur, next: this.at(i + 1) } : null;
   }
 
   private go(mode: Mode) {
+    // Полчаса считаем с включения эфира, в том числе время первой песни.
+    if (!this.s.on && this.ad) this.s.ad.from = Date.now();
     Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
   }
 
@@ -472,11 +515,16 @@ export class Show {
 
   private jump(back = false, ended = false) {
     const s = this.s;
-    // Пролистанное в историю не пишем
-    if (ended || s.pos >= 20) {
-      s.since++;
-      s.hist = [...s.hist, [this.cur.id, hhmm(this.zone)] as [string, string]].slice(-200);
-    }
+    if (this.advert) {
+      s.ad = { from: Date.now(), shown: s.ad.shown + 1, now: null };
+      // Песня перед рекламой уже в истории. «Назад» начинает её сначала, если 18+ за это время не выключили
+      if (back && this.allowed(this.here.id)) return this.start();
+    } else if (ended && !back && this.adNext) {
+      this.log();
+      this.quiet();
+      s.ad.now = "air";
+      return this.start();
+    } else if (ended || s.pos >= 20) this.log();
     // Песня доиграла под голос ведущего: он договаривает уже поверх новой
     // В приветствии названа первая песня: переключили её — объявление тоже снимаем
     if ((s.intro && !ended) || (s.say && s.say === entrance(this.cur))) this.quiet();
@@ -489,7 +537,18 @@ export class Show {
     this.wake(this.cur.id);
     this.away.delete(this.cur.id);
     this.settle();
-    Object.assign(s, { n: s.n + 1, pos: 0, dur: 0, paused: false });
+    this.planAd();
+    this.start();
+  }
+  /** Экран начинает то, что теперь в эфире, с нуля */
+  private start() {
+    Object.assign(this.s, { n: this.s.n + 1, pos: 0, dur: 0, paused: false });
+  }
+  /** Песня прозвучала: в историю. Пролистанное туда не пишем */
+  private log() {
+    const { s } = this;
+    s.since++;
+    s.hist = [...s.hist, [this.cur.id, hhmm(this.zone)] as [string, string]].slice(-200);
   }
 
   /** «Назад»: прерванная песня пойдёт следующей. Есть заказы: она встаёт перед ними, а сами они остаются как были */
@@ -593,7 +652,9 @@ export class Show {
   /** Песню перетащили и поставили сразу после `after`. Среди заказов она заказ, ниже них играет сама по себе */
   private put(id: string, after: string, who?: string) {
     const s = this.s;
-    const seen = [this.cur, ...this.up].map((x) => x.id);
+    // Пульт ставит первую песню сразу за тем, что сейчас в эфире.
+    if (this.advert && after === this.cur.id) after = this.here.id;
+    const seen = [this.here, ...this.up].map((x) => x.id);
     if (id === after || !seen.includes(after) || !(seen.includes(id) || s.later.includes(id))) return false;
     // Очередь идёт по кругу: после последней песни снова сыгранные
     const { length } = s.order;
@@ -629,8 +690,8 @@ export class Show {
    *  Сыгранные, убранные и исчезнувшие рукой больше не поставлены */
   private settle() {
     const { owners } = this;
-    this.s.held = this.s.held.filter((id) => id !== this.cur.id && !this.away.has(id) && this.songs.has(id));
-    const live = [this.cur.id, ...this.ordered];
+    this.s.held = this.s.held.filter((id) => id !== this.here.id && !this.away.has(id) && this.songs.has(id));
+    const live = [this.here.id, ...this.ordered];
     this.owners = Object.fromEntries(live.flatMap((id) => (owners[id] ? [[id, owners[id]]] : [])));
   }
   /** Песни очереди, которые заказал этот телефон */
@@ -893,7 +954,7 @@ export class Show {
     if (this.missed(c)) return false;
     const { a, x, after } = c;
     const s = this.s;
-    const other = typeof x === "string" && this.songs.has(x) && x !== this.cur.id ? x : null;
+    const other = typeof x === "string" && this.songs.has(x) && x !== this.here.id ? x : null;
     switch (a) {
       case "up":
       case "down":
@@ -1148,7 +1209,7 @@ export class Show {
           s.taste = { ...s.taste, [key]: s.taste[key] ? 0 : 1 };
           this.retune();
           // Выключили, пока такая песня звучит: сразу переходим к следующей
-          if (!this.allowed(this.cur.id)) this.jump();
+          if (!this.advert && !this.allowed(this.cur.id)) this.jump();
           return true;
         } else if (want === undefined || !this.tuning.pills.some((p) => p.key === key)) return false;
         else if (want) s.taste = { ...s.taste, [key]: want };

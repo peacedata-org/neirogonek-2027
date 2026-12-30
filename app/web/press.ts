@@ -8,7 +8,7 @@ import type { Command, ToServer, View } from "../shared.ts";
 const LEAST = 140;
 const FADE = 350;
 /** Эти списки листают пальцем: кнопка под ним отвечает, только когда ясно, что её нажали */
-const ROLLS = "#list, #sift, #moods, .ch, .ads";
+const ROLLS = "#list, #sift, #moods, .ch";
 const SURE = 80;
 /** Кадр эфира тоже кнопка, но вспыхивать всему экрану ни к чему */
 const PLAIN = "#tap";
