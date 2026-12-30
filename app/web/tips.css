@@ -192,6 +192,51 @@ h1 span + span {
   border-radius: 30px;
   background: url("./tips/one.webp") center / 50px no-repeat #fff;
 }
+/* Стрелочки справа от мандарина: туда и тянуть. Тронули ползунок, и их нет */
+.track {
+  position: relative;
+}
+.track svg {
+  position: absolute;
+  right: 22px;
+  top: 18px;
+  width: 60px;
+  height: 24px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  pointer-events: none;
+}
+.hint svg {
+  opacity: 1;
+}
+.track path {
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hint path {
+    animation: lead 1.4s 10 both;
+  }
+  .hint path:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .hint path:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+  @keyframes lead {
+    0%,
+    60%,
+    100% {
+      opacity: 0.2;
+    }
+    25% {
+      opacity: 1;
+    }
+  }
+}
 .exact {
   display: flex;
   align-items: center;
@@ -385,15 +430,26 @@ summary:focus-visible {
 }
 #coins li {
   margin-top: 12px;
-  padding: 18px;
   border-radius: 16px;
   background: var(--card);
   text-align: center;
 }
+#coins li summary {
+  padding: 15px 18px;
+  border-radius: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#coins li details {
+  padding: 0 18px;
+}
+#coins li details[open] {
+  padding-bottom: 18px;
+}
 .qr {
   display: block;
   width: 180px;
-  margin: 12px auto;
+  margin: 0 auto 12px;
 }
 .qr svg {
   width: 100%;

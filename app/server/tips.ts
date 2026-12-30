@@ -24,8 +24,8 @@ export function dressTips(html: string, { wallet, link, coins }: Ways, thanks: b
   if (!link) html = cut(html, "sbp");
   if (!coins.length) html = cut(html, "coins");
   const list = coins.map(
-    ({ name, address }) =>
-      `<li><b>${name}</b><i class="qr"></i><code>${address}</code><button type="button">Скопировать</button></li>`,
+    ({ name, address }, i) =>
+      `<li><details name="coin"${i ? "" : " open"}><summary>${name}</summary><i class="qr"></i><code>${address}</code><button type="button">Скопировать</button></details></li>`,
   );
   return cut(html, thanks ? "ask" : "thanks")
     .replace("COINS", list.join(""))

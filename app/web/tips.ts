@@ -36,25 +36,39 @@ const saying = (sum: number) => {
 
 const range = $<HTMLInputElement>("range");
 const heap = all(".box i");
-const pour = (count: number) => {
+/** Сколько мандаринов положено за сумму, столько и лежит */
+const pour = (sum: number) => {
+  const count = HEAP.filter((from) => sum >= from).length;
   for (const x of heap) x.classList.toggle("in", Number(x.dataset.n) < count);
 };
 // На «Спасибо» формы нет, а ящик полный
-if (!range) pour(14);
+if (!range) pour(1000);
 else {
   const own = $<HTMLInputElement>("own");
   const hero = document.querySelector(".hero")!;
+  const track = range.parentElement!;
   let sum = 0;
-  /** keep: гость ещё печатает, поле не трогаем */
-  const set = (x: number, keep = false) => {
-    sum = even(x);
-    // Шкала не ровная: у мелких сумм она подробная, иначе между мандарином и кило был бы один миллиметр
-    const p = Math.min(1, Math.log(sum / LEAST) / Math.log(MOST / LEAST));
+  let touched = false;
+  const touch = () => {
+    touched = true;
+    track.classList.remove("hint");
+  };
+  /** p: место на ползунке от 0 до 1. Шкала не ровная: у мелких сумм она подробная, иначе между мандарином
+   *  и кило был бы один миллиметр */
+  const place = (p: number) => {
     if (!range.matches(":active")) range.value = String(p * 1000);
     range.style.setProperty("--p", String(p));
+  };
+  const placeOf = (sum: number) => Math.min(1, Math.log(sum / LEAST) / Math.log(MOST / LEAST));
+  const sumAt = (p: number) => LEAST * (MOST / LEAST) ** p;
+  /** keep: гость ещё печатает, поле не трогаем */
+  const set = (x: number, keep = false) => {
+    touch();
+    sum = even(x);
+    place(placeOf(sum));
     if (!keep) own.value = String(sum);
     const name = NAMES.filter(([from]) => sum >= from).pop()![1];
-    pour(HEAP.filter((from) => sum >= from).length);
+    pour(sum);
     hero.classList.toggle("wow", sum >= 1000);
     $("name").textContent = name;
     $("saying").textContent = saying(sum);
@@ -70,7 +84,10 @@ else {
   own.name = "sum";
   own.closest<HTMLElement>(".exact")!.hidden = false;
 
-  range.oninput = () => set(LEAST * (MOST / LEAST) ** (Number(range.value) / 1000));
+  range.oninput = () => set(sumAt(Number(range.value) / 1000));
+  // Взяли мандарин посреди подсказки: под пальцем его не двигаем. Отпустили, не сдвинув: встаёт на свою сумму
+  range.onpointerdown = touch;
+  range.onpointerup = range.onpointercancel = () => setTimeout(() => set(sum));
   range.onkeydown = (e) => {
     const by = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 100, PageDown: -100 }[e.key];
     if (!by) return;
@@ -104,8 +121,43 @@ else {
     b.oncontextmenu = (e) => e.preventDefault(); // долгое нажатие на телефоне
   }
   // Вернулись со страницы оплаты: браузер помнит сумму
-  addEventListener("pageshow", () => set(Number(own.value) || 200));
+  addEventListener("pageshow", (e) => {
+    const early = touched;
+    set(Number(own.value) || 200);
+    if (!early && !e.persisted) hint();
+  });
   set(Number(own.value) || 200);
+  touched = false;
+
+  /** Подсказка, что мандарин тянут: он сам отъезжает вправо и назад, а в ящик сыплется ещё. Сумма при этом
+   *  прежняя. Тронули что угодно: подсказка кончилась */
+  const hint = () => {
+    const from = placeOf(sum);
+    if (from > 0.7) return; // правее ехать некуда
+    touched = false;
+    track.classList.add("hint");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const [WAIT, GO, TIMES] = [900, 1900, 5];
+    let start = 0;
+    const tick = (now: number) => {
+      if (touched) return;
+      start ||= now;
+      const t = now - start;
+      const part = Math.max(0, (t % (WAIT + GO)) - WAIT) / GO;
+      const over = t > (WAIT + GO) * TIMES;
+      const p = over ? from : from + 0.16 * Math.sin(Math.PI * part) ** 2;
+      place(p);
+      pour(sumAt(p) + 0.01);
+      if (!over) requestAnimationFrame(tick);
+    };
+    // На маленьком телефоне ползунок ниже экрана: ждём, пока до него долистают
+    const seen = new IntersectionObserver((list) => {
+      if (!list.some((x) => x.isIntersecting)) return;
+      seen.disconnect();
+      requestAnimationFrame(tick);
+    });
+    seen.observe(range);
+  };
 }
 
 const coins = $<HTMLDetailsElement>("coins");

@@ -16,13 +16,13 @@ const wallet = "4100100000000000";
 const link = "https://pay.cloudtips.ru/p/abc123";
 const site = await served();
 const address = "TXYZabcdefghijkmnopqrstuvwxyz12345";
-await Bun.write(`${site.data}/tips.txt`, `${wallet}\n${link}\nUSDT TRC20 ${address}\n`);
+await Bun.write(`${site.data}/tips.txt`, `${wallet}\n${link}\nUSDT TRC20 ${address}\nBTC ${address}btc\n`);
 const chrome = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
 /** paid: что ушло в ЮMoney последним */
 async function visit(options: BrowserContextOptions, path = "/tips") {
-  const context = await chrome.newContext(options);
+  const context = await chrome.newContext({ reducedMotion: "reduce", ...options });
   const seen = { paid: null as URLSearchParams | null };
   await context.route("https://yoomoney.ru/**", async (r) => {
     seen.paid = new URLSearchParams(r.request().postData() ?? "");
@@ -132,18 +132,55 @@ try {
     [...(seen.paid ?? [])],
   );
 
-  await page.locator("#coins summary").click();
-  await page.locator("#coins .qr svg").waitFor();
-  check("крипта: адрес и QR-код", (await page.locator("#coins code").innerText()) === address);
+  await page.locator("#coins > summary").click();
+  await page.locator("#coins .qr svg").first().waitFor();
+  check("крипта: адрес и QR-код", (await page.locator("#coins code:visible").allInnerTexts()).join() === address);
   await page.locator("#coins").screenshot({ path: `${shots}/coins.png` });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.locator("#coins button").click();
+  await page.locator("#coins button").first().click();
   await page.locator("#coins button", { hasText: "Скопировано" }).waitFor();
   check("адрес скопирован", (await page.evaluate(() => navigator.clipboard.readText())) === address);
 
   const sbp = await leaves(() => page.locator(".sbp").click());
   check("СБП ведёт на CloudTips", sbp === link, sbp);
   await context.close();
+
+  await page.locator("#coins li summary", { hasText: "BTC" }).click();
+  check(
+    "другая монета: открыт только её адрес",
+    (await page.locator("#coins code:visible").allInnerTexts()).join() === `${address}btc`,
+  );
+
+  // Подсказка: мандарин едет сам, сумма стоит. Тронули плюс или сам ползунок, и она кончилась
+  for (const how of ["плюс", "палец"]) {
+    const { page, context } = await visit({ ...PHONE, reducedMotion: "no-preference" });
+    const range = page.locator("#range");
+    await page.waitForFunction(
+      () =>
+        Number(document.querySelector<HTMLInputElement>("#range")!.value) > 580 &&
+        document.querySelectorAll(".box .in").length > 6,
+    );
+    const [total, own] = [page.locator("#total"), page.locator("#own")];
+    check(
+      `подсказка, ${how}: сумма прежняя`,
+      (await total.innerText()) === "200 ₽" && (await own.inputValue()) === "200",
+    );
+    await page.screenshot({ path: `${shots}/hint.png` });
+    const box = (await range.boundingBox())!;
+    if (how === "плюс") await page.locator("#more").click();
+    else await page.mouse.click(box.x + 30 + (box.width - 60) * 0.8, box.y + 30);
+    const sum = Number(await own.inputValue());
+    const want = how === "плюс" ? [202, 202] : [1300, 1600];
+    check(`подсказка, ${how}: сумма от гостя`, sum >= want[0]! && sum <= want[1]!, sum);
+    check(`подсказка, ${how}: стрелочек нет`, (await page.locator(".hint").count()) === 0);
+    const still = await range.evaluate(async (e: HTMLInputElement) => {
+      const was = e.value;
+      for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+      return e.value === was;
+    });
+    check(`подсказка, ${how}: ползунок больше не едет сам`, still);
+    await context.close();
+  }
 
   const small = await visit({ ...PHONE, viewport: { width: 320, height: 568 } });
   const over = () => small.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
