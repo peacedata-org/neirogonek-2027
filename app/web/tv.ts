@@ -1532,13 +1532,11 @@ function show(p: View) {
     cue = nextCue;
     change(turned);
     if (swap.passing) return; // остальное нарисует уже новая страница
-    // До и после рекламы по экрану проезжает то же полотно, что между сценами. Прежний клип ещё гаснет: выезжаем позже
+    // При ручном переключении полотно не успело выехать заранее. Уже идущий проезд live-cut не повторяет.
     if (turned && isAd(old.song) !== isAd(p.song))
       setTimeout(
         () => {
-          if (stage() !== "clip" || cue !== nextCue) return;
-          const detail = { direction: isAd(p.song) ? 1 : -1, ready: () => !fresh && !leaving };
-          tv.dispatchEvent(new CustomEvent("cross", { detail })); // рисует air/live-cut.js
+          if (stage() === "clip" && cue === nextCue) cross(isAd(p.song));
         },
         leaving ? 450 : 0,
       );
@@ -1889,11 +1887,25 @@ const count = () => {
     () => headed(clip),
   );
 };
+let crossed = 0;
+function cross(intoAd: boolean, previous?: number) {
+  const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
+  tv.dispatchEvent(new CustomEvent("cross", { detail }));
+}
+
 function step() {
   if (!S || swap.passing) return;
   count();
   if ((document.hidden ? player : video).readyState > 1) fresh = false; // кадр важен, только пока на него смотрят
-  tv.classList.toggle("swap", leaving || (loaded > 0 && (fresh || player.duration - player.currentTime < 0.7)));
+  const left = player.duration - player.currentTime;
+  // На стыке с рекламой вместо затемнения закрываем экран полотном до конца клипа.
+  const ending = loaded > 0 && left < 0.7;
+  const wipe = ending && loaded === S.n && stage() === "clip" && isAd(S.song) !== isAd(S.next[0]);
+  if (wipe && left < 0.55 && !player.paused && crossed !== loaded) {
+    crossed = loaded;
+    cross(isAd(S.next[0]), loaded);
+  }
+  tv.classList.toggle("swap", leaving || (loaded > 0 && fresh) || (ending && !wipe));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
     tv.classList.remove("wait");
   if (opening === "on" && video.currentTime > 0 && tv.matches(".power:not(.lit)")) lightUp();
