@@ -1,6 +1,6 @@
 /** Смотрит на эфир со стороны: сравнивает, как было и как стало, и отмечает песни, игры и пропуски.
  *  Сам эфир об этом не знает. Пробы на лендинге не считаем: они включаются сами. */
-import { AD } from "../ad.ts";
+import { AD, SEEN } from "../ad.ts";
 import type { Command } from "../shared.ts";
 import type { Kind } from "./device.ts";
 import type { Place } from "./geo.ts";
@@ -18,7 +18,17 @@ const named = (id: string) => (id.startsWith("link:") ? "link" : id);
 /** Вечера, где клип не открылся */
 export const stalled = new Homes();
 
-type Look = { on: boolean; n: number; i: number; song: string; pos: number; dur: number; game: unknown; story: Story };
+type Look = {
+  on: boolean;
+  n: number;
+  i: number;
+  song: string;
+  pos: number;
+  dur: number;
+  game: unknown;
+  story: Story;
+  ads: number;
+};
 type Story = Show["s"]["story"] | undefined;
 
 export class Watch {
@@ -59,7 +69,7 @@ export class Watch {
     // «Особый момент» это тайна, его не считаем совсем
     const story = show.s.story?.name === "moment" ? this.was?.story : show.s.story;
     const { was } = this;
-    const now: Look = { on, n, i, song: show.cur.id, pos, dur, game, story };
+    const now: Look = { on, n, i, song: show.cur.id, pos, dur, game, story, ads: show.s.ad.shown };
     this.was = now;
     // Вечер подняли из файла: с этого места и начинаем
     if (!was) {
@@ -67,11 +77,15 @@ export class Watch {
       return;
     }
     if (on && !was.on) pulse.step(this.room, "on", undefined, this.place());
+    // Ролик ушёл с экрана. Прервали игрой: показа не было, и счётчик вечера не вырос
+    if (was.song === AD.id && now.ads > was.ads && !this.broken) {
+      pulse.step(this.room, now.ads === 1 ? "ad-first" : "ad-second");
+      if (cause !== "ended") pulse.step(this.room, "ad-skip");
+    }
     if (on && (n !== was.n || !was.on)) {
       const at = Date.now();
       // Рекламу считаем отдельно, в песни она не идёт
-      if (now.song === AD.id) pulse.count("ad:shown");
-      else pulse.tally(`song:${named(now.song)}`, at);
+      if (now.song !== AD.id) pulse.tally(`song:${named(now.song)}`, at);
       if (!was.on) pulse.started(this.room, named(now.song), n, at);
       const forward = i > was.i || (i === 0 && was.i > 0);
       if (was.on && !this.broken && was.song !== AD.id) {
@@ -115,6 +129,10 @@ export class Watch {
     this.human ||= !robot;
     this.robot = !this.human;
     if (!this.off) pulse.step(this.room, "open", kind, place);
+  }
+  /** Реклама на пульте. Считаем комнаты: каждую раз за сутки, сколько бы гостей в ней ни нажали */
+  ad(what: unknown, robot = false) {
+    if (!this.off && !robot && SEEN.some((x) => x === what)) pulse.step(this.room, `ad-${what as string}`);
   }
   paired(robot = false) {
     if (!this.off && !robot) pulse.step(this.room, "pair");

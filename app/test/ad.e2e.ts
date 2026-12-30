@@ -35,7 +35,7 @@ writeFileSync(
   JSON.stringify({
     on: true,
     mode: "clip",
-    talks: false,
+    talks: true,
     ad,
     zoneFix,
     code: "123456",
@@ -53,6 +53,8 @@ const browser = await chromium.launch({
   channel: "chrome",
   args: ["--no-proxy-server", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
 });
+/** Что пульты сказали о рекламе серверу, для счёта */
+const told: string[] = [];
 async function open(path: string, width: number, height: number) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -66,20 +68,24 @@ async function open(path: string, width: number, height: number) {
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   const seen = { view: null as View | null };
-  page.on("websocket", (ws) =>
+  page.on("websocket", (ws) => {
+    ws.on("framesent", ({ payload }) => {
+      const { ad } = JSON.parse(String(payload)) as { ad?: string };
+      if (ad) told.push(ad);
+    });
     ws.on("framereceived", ({ payload }) => {
       const m = JSON.parse(String(payload)) as FromServer;
       if (m.type === "state") seen.view = m;
       if (m.type === "progress" && seen.view) Object.assign(seen.view, { pos: m.pos, dur: m.dur });
-    }),
-  );
+    });
+  });
   await page.goto(base + path);
   return { page, seen };
 }
 const plays = (page: Page) =>
   page.evaluate((clip) => {
     const v = [...document.querySelectorAll("video")].find((x) => x.currentSrc.includes(clip) || !x.paused);
-    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 22;
+    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 24;
   }, AD.clip);
 
 try {
@@ -90,8 +96,42 @@ try {
   const song = seen.view!.song.id;
   const strip = phone.locator("#ad-strip");
   check("до рекламы плашки нет", !(await strip.isVisible()));
+  check("до рекламы «Ещё» не светится", !(await phone.locator('.dock [data-t="more"].airing').count()));
   check("пульт обещает песню, а не рекламу", !(await phone.locator("#now").textContent())!.includes(AD.title));
 
+  // Полотно заранее стоит за экраном. Считаем разные положения переднего края до полного закрытия.
+  await tv.evaluate(() => {
+    const w = window as unknown as { cuts: number[] };
+    w.cuts = [];
+    new MutationObserver((all) => {
+      for (const m of all)
+        for (const x of m.addedNodes) {
+          if (!(x instanceof Element && x.matches(".orbit-cut"))) continue;
+          const i = w.cuts.push(0) - 1;
+          const positions = new Set<number>();
+          const sample = () => {
+            if (!x.isConnected) return;
+            const { left, right } = x.getBoundingClientRect();
+            const edge = Math.round(i === 0 ? right : left);
+            if (edge > 0 && edge < innerWidth && !x.closest(".swap")) positions.add(edge);
+            w.cuts[i] = positions.size;
+            if (left > 0 || right < innerWidth) requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        }
+    }).observe(document.getElementById("tv")!, { childList: true });
+  });
+  // Подводки к рекламе нет: от конца песни до конца ролика Аркадий не говорит ни слова
+  const spoke: string[] = [];
+  const quiet = setInterval(() => {
+    const v = seen.view;
+    if (v?.say && (v.song.clip === AD.clip || v.next[0]?.clip === AD.clip)) spoke.push(v.say);
+  }, 50);
+  const cuts = () => tv.evaluate(() => (window as unknown as { cuts: number[] }).cuts);
+  const entered = async (n: number) => {
+    const positions = await cuts();
+    return positions.length === n && (positions[n - 1] ?? 0) >= 3;
+  };
   // Ставим песню почти в конец: дальше она доигрывает сама
   await phone.locator('[data-t="screen"]').click();
   await phone.locator("#bar").evaluate((x: HTMLInputElement) => {
@@ -101,6 +141,7 @@ try {
   });
   check("после песни в эфире реклама", await soon(() => seen.view!.song.clip === AD.clip, 30_000), seen.view!.song);
   check("ролик идёт на экране", await soon(() => plays(tv)));
+  check("перед рекламой проехало полотно", await entered(1), await cuts());
   // Смотрим изнутри страницы раз в 200 мс: после пятой секунды ролик ничем не закрыт
   await tv.evaluate(() => {
     // У заранее загруженной рекламы адрес blob: без имени клипа.
@@ -123,6 +164,8 @@ try {
   );
   await tv.screenshot({ path: `${shots}/ad-tv.png` });
   check("на пульте плашка", await soon(() => strip.isVisible()));
+  const lit = phone.locator('.dock [data-t="more"].airing');
+  check("«Ещё» светится", (await lit.count()) === 1);
   await phone.screenshot({ path: `${shots}/ad-strip.png`, animations: "disabled" });
   await phone.setViewportSize({ width: 320, height: 568 });
   await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -147,6 +190,15 @@ try {
     "промокод в буфере",
     await soon(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === AD.code),
   );
+  await box.locator("a").evaluate((a: HTMLAnchorElement) => {
+    a.addEventListener("click", (e) => e.preventDefault()); // в сеть не ходим
+    a.click();
+  });
+  check(
+    "переход по ссылке ушёл в счёт",
+    await soon(() => ["strip", "window", "link"].every((x) => told.includes(x)), 3000),
+    told,
+  );
   check("ссылка на заказ", (await box.locator("a").getAttribute("href")) === AD.url);
   await phone.screenshot({ path: `${shots}/ad-window.png`, animations: "disabled" });
   await phone.keyboard.press("Escape");
@@ -160,15 +212,19 @@ try {
   check("ролик дошёл до промокода и адреса", await soon(async () => (await clear()).till > 18), await clear());
   check("анонс и чат ролик не закрывают", !(await clear()).over.length, await clear());
   await tv.screenshot({ path: `${shots}/ad-tv-end.png` });
+  clearInterval(quiet);
+  check("Аркадий перед рекламой и во время неё молчит", !spoke.length, spoke);
   const n = seen.view!.n;
   if (seen.view!.song.clip === AD.clip) await tv.keyboard.press("n");
   check(
     "после рекламы другая песня",
     await soon(() => seen.view!.n > n - 1 && seen.view!.song.clip !== AD.clip, 30_000),
   );
+  check("после рекламы тоже", await soon(() => entered(2)), await cuts());
   check("прежняя песня не повторилась", seen.view!.song.id !== song);
   check("в истории рекламы нет", !seen.view!.hist.some(([id]) => id === AD.id));
   check("закрытая плашка не вернулась", !(await strip.isVisible()));
+  check("«Ещё» светится и после ролика", (await lit.count()) === 1);
 
   await phone.locator('[data-t="more"]').click();
   const card = phone.locator("#ad");

@@ -51,6 +51,10 @@
   transform: translateX(-120%);
   pointer-events: none;
 }
+/* Ролик на экране: карточка в той же жёлтой рамке, что плитка идущей игры */
+#ad.airing {
+  box-shadow: 0 0 0 4px var(--gold);
+}
 /* Плашка внизу, пока ролик на экране */
 #ad-strip {
   position: fixed;
@@ -174,6 +178,39 @@
     }
     100% {
       transform: translateX(460%);
+    }
+  }
+  /* Огонёк на «Ещё» загорается с подскоком и трижды зовёт кольцом */
+  .dock [data-t="more"].airing .fi {
+    animation: ad-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .dock [data-t="more"].airing:not([aria-selected="true"])::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    width: 52px;
+    height: 30px;
+    margin-left: -26px;
+    border-radius: 15px;
+    background: var(--gold);
+    opacity: 0;
+    pointer-events: none;
+    animation: ad-ring 1.6s ease-out 0.5s 3;
+  }
+  @keyframes ad-pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+  @keyframes ad-ring {
+    from {
+      opacity: 0.7;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.7, 2);
     }
   }
   #ad-strip {

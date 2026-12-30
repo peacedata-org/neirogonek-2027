@@ -16,8 +16,16 @@ export function prepareSheet(sheet) {
   sheet.setAttribute("aria-hidden", "true");
 }
 
-export function sweep(box, sheet, name, sign, swap, signal, onStart) {
-  box.appendChild(sheet);
+/** Полотно ждёт за краем экрана уже нарисованным: иначе первые кадры уходят на рисунок и заезда не видно */
+export function park(box, sheet, name, sign) {
+  sheet.style.transform = "translate3d(" + -103 * sign + "%,0,0) skewX(" + tilt[name] + "deg)";
+  if (sheet.parentNode !== box) box.appendChild(sheet);
+}
+
+/** ready: полотно закрыло экран и стоит, пока не true, но не дольше HOLD */
+const HOLD = 1500;
+export function sweep(box, sheet, name, sign, swap, signal, onStart, ready) {
+  if (sheet.parentNode !== box) box.appendChild(sheet);
   const pose = (x, easing = "linear") => ({
     transform: "translate3d(" + x * sign + "%,0,0) skewX(" + tilt[name] + "deg)",
     easing,
@@ -25,7 +33,9 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
   const quick = name === "spark";
   return new Promise((resolve) => {
     let motion;
+    let wait;
     function done() {
+      clearInterval(wait);
       motion.onfinish = null;
       motion.cancel();
       document.removeEventListener("visibilitychange", finish);
@@ -40,14 +50,25 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
     document.addEventListener("visibilitychange", finish);
     if (signal) signal.addEventListener("abort", finish);
     onStart?.(name, signal);
-    motion = sheet.animate([pose(-103, "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
-      duration: quick ? 245 : 345,
+    // С рекламой заезд мягче и дольше: под ним стоит неподвижный кадр, и быстрый кажется рывком
+    motion = sheet.animate([pose(-103, ready ? "cubic-bezier(.4,0,.3,1)" : "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
+      duration: ready ? 600 : quick ? 245 : 345,
       fill: "both",
     });
     motion.onfinish = () => {
       if (!sheet.isConnected) return;
-      swap();
+      if (swap) swap();
       swap = null;
+      const till = Date.now() + HOLD;
+      const open = () => {
+        if (ready && !ready() && Date.now() < till) return;
+        clearInterval(wait);
+        leave();
+      };
+      if (ready) wait = setInterval(open, 50);
+      open();
+    };
+    function leave() {
       motion.onfinish = null;
       motion.cancel();
       motion = sheet.animate([pose(-2), { ...pose(2, "cubic-bezier(.76,0,.61,1)"), offset: 0.38 }, pose(103)], {
@@ -55,6 +76,6 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart) {
         fill: "both",
       });
       motion.onfinish = done;
-    };
+    }
   });
 }

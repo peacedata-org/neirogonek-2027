@@ -864,7 +864,10 @@ function drawDeal() {
   const start = [0, 20, 22, 24];
   steps.forEach((li, k) => li.classList.toggle("on", !k || (!days && now.getHours() >= start[k]!)));
 }
-const drawAd = mountAd(solo);
+const drawAd = mountAd(solo, (ad) => {
+  // При обрыве связи единственное место в очереди оставляем для нажатия гостя.
+  if (post.open()) post({ ad });
+});
 setInterval(drawDeal, 1000);
 if (solo) setInterval(() => metrika(!!S && S.on && !S.paused), 1000); // эфир в рамке, а Метрику зовёт сама страница
 drawDeal();

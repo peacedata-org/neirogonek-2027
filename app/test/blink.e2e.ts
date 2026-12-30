@@ -52,11 +52,28 @@ try {
   await page.screenshot({ path: `${shots}/blink.png` });
   await page.locator("#vol").fill(String(before + 5));
   check("нажали: заслонки по-прежнему нет", !(await curtain()));
+  // Пока вопрос ждёт связи, гость открыл рекламу. Её счётчик не должен вытеснить вопрос.
+  const question = "Сколько до Нового года?";
+  let asked = false;
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      if (JSON.parse(String(payload)).ask === question) asked = true;
+    }),
+  );
+  await page.locator(".dock [data-t=home]").click();
+  await page.locator("#home [data-open=host]").last().click();
+  await page.locator("#text").fill(question);
+  await page.locator("#text").press("Enter");
+  await page.locator(".dock [data-t=more]").click();
+  await page.locator("#ad").click();
+  await page.locator("dialog.advert .no").click();
+  await page.locator(".dock [data-t=screen]").click();
   server = await start();
   await page.clock.fastForward(2500); // один раз: пора пробовать снова, но до заслонки ещё далеко
   await page.waitForFunction(() => !document.body.classList.contains("blink"), undefined, { timeout: 9000 });
   await page.waitForTimeout(500);
   check(`нажатие дошло: громкость была ${before}, стала ${await vol()}`, Number(await vol()) === before + 5);
+  check("после обрыва ушёл вопрос Аркадию, хотя следом открыли рекламу", asked);
   check("после возвращения всё на месте", !(await curtain()));
 
   server.kill();

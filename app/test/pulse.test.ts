@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { AD } from "../ad.ts";
 import { PLACE } from "../day.ts";
 import { same, ticket, valid } from "../server/admin.ts";
 import { hear, visit } from "../server/beat.ts";
@@ -383,6 +384,43 @@ describe("наблюдатель за эфиром", () => {
     go("playNow", "link:секрет");
     expect(all("song:link")).toBe(1);
     expect(JSON.stringify(pulse.read(SPAN.day, 0))).not.toContain("секрет");
+  });
+
+  it("реклама: первый и второй показ, пропуск, прерванный игрой не в счёт, в песни не идёт", () => {
+    const show = new Show(SONGS, TILES, { on: true, mode: "clip", ad: { from: 0, shown: 0, now: "soon" } });
+    // Полдень: у полуночи рекламы нет
+    show.zone = 720 - (new Date().getUTCHours() * 60 + new Date().getUTCMinutes());
+    show.ad = { ...SONGS[0]!, ...AD };
+    const w = new Watch("вечер-с-рекламой", false);
+    const seen = () => ["first", "second", "skip"].map((x) => all(`way:ad-${x}:`));
+    const end = () => (show.report({ n: show.s.n, ended: true }), w.see(show, "ended"));
+    const links = all("song:link");
+    w.opened("tv");
+    w.see(show);
+    end();
+    show.do({ a: "guide" });
+    w.see(show);
+    expect(seen()).toEqual([0, 0, 0]);
+    show.do({ a: "go", x: "clip" });
+    end();
+    end();
+    expect(seen()).toEqual([1, 0, 0]);
+    show.s.ad.now = "soon";
+    end();
+    show.do({ a: "next" });
+    w.see(show);
+    expect(seen()).toEqual([1, 1, 1]);
+    expect(all("song:link")).toBe(links);
+  });
+
+  it("реклама на пульте: комната идёт в счёт один раз, чужое и пробы не идут", () => {
+    const rooms = (x: string) => all(`way:ad-${x}:`);
+    const [one, two, demo] = [new Watch("реклама-1", false), new Watch("реклама-2", false), new Watch("проба", true)];
+    for (const w of [one, two, demo]) w.opened("tv");
+    for (const w of [one, one, two, demo]) w.ad("link");
+    two.ad("window", true);
+    for (const x of ["first", "чужое", 1]) one.ad(x);
+    expect([rooms("link"), rooms("window")]).toEqual([2, 0]);
   });
 
   it("конец клипа без последнего отчёта о позиции не пропуск, свайп и отмена считаются отдельно", () => {

@@ -2278,6 +2278,50 @@ describe("реклама", () => {
     expect(other.cur.id).toBe(pick);
     expect(complete(other)).toBe(true);
   });
+  it("в игре и передаче её нет: не выходит, а начатая сразу уступает песне", () => {
+    const game = { name: "own", list: questions().map((q) => ({ ...q, kind: "" })), i: 0, phase: "ask", score: [0, 0] };
+    for (const mode of ["game", "story"] as const) {
+      const start = (s: Show) => {
+        if (mode === "story") return s.do({ a: "guide" });
+        s.s.game = game as never;
+        return s.do({ a: "go", x: "game" });
+      };
+      const s = due();
+      expect(start(s)).toBe(true);
+      expect(s.view().next[0]!.id).not.toBe(AD.id);
+      end(s);
+      expect(isAd(s.cur)).toBe(false);
+
+      const late = due();
+      const next = late.view().up[0]!;
+      end(late);
+      expect(isAd(late.cur)).toBe(true);
+      late.report({ n: late.s.n, pos: 21, dur: 22 });
+      const heard = late.s.hist.length;
+      expect(start(late)).toBe(true);
+      expect(late.cur.id).toBe(next);
+      expect(late.s.mode).toBe(mode);
+      expect(late.s.hist.length).toBe(heard);
+      expect(late.s.ad).toMatchObject({ shown: 0, now: "soon" });
+      // Доиграли, вернулись к клипам: после первой же песни ролик выходит заново
+      late.do({ a: "go", x: "clip" });
+      end(late);
+      expect(isAd(late.cur)).toBe(true);
+    }
+  });
+  it("подводки нет: готовая реплика не звучит ни перед рекламой, ни на стыках", () => {
+    const s = due({ talks: true });
+    const line = "А сейчас будет реклама!";
+    s.report({ n: s.s.n, pos: 195, dur: 200, near: true }, line);
+    expect(s.s.say).toBeNull();
+    s.report({ n: s.s.n, ended: true }, line);
+    expect(isAd(s.cur)).toBe(true);
+    expect(s.s.say).toBeNull();
+    s.report({ n: s.s.n, pos: 18, dur: 22, near: true }, line);
+    s.report({ n: s.s.n, ended: true }, line);
+    expect(isAd(s.cur)).toBe(false);
+    expect(s.s.say).toBeNull();
+  });
   it("в меню, у полуночи и без файла её нет, Аркадий рядом с ней молчит", () => {
     const s = due();
     expect(s.between).toBeNull();

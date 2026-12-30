@@ -465,6 +465,12 @@ export class Show {
     // Полчаса считаем с включения эфира, в том числе время первой песни.
     if (!this.s.on && this.ad) this.s.ad.from = Date.now();
     Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
+    // Игру или передачу включили посреди рекламы: ролик стихает и уступает песне. Показ не в счёт, выйдет позже ещё раз
+    if (this.advert && (mode === "game" || mode === "story")) {
+      this.s.ad.now = "soon";
+      this.s.pos = 0; // это место ролика, а не песни: в истории она уже есть
+      this.jump();
+    }
   }
 
   /** До какого времени место песни уже посчитано */

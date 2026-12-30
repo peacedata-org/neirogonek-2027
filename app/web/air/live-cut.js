@@ -1,5 +1,5 @@
 // Перебивка при переключении режима эфира. В редакторе сменой управляет editor.js.
-import { cutDirection, prepareSheet, sweep } from "./sweep.js";
+import { cutDirection, park, prepareSheet, sweep } from "./sweep.js";
 import orbit from "./orbit-sheet.webp";
 
 const tv = document.getElementById("tv");
@@ -46,6 +46,24 @@ function wipe(from, direction) {
   sweep(tv, print, "orbit", direction, swap, control.signal).finally(finish);
 }
 
+let parked;
+/** Скоро стык с рекламой. Не понадобилось: через пять секунд убираем */
+function ahead({ detail: { direction } }) {
+  if (!tv.animate || reduced.matches || document.hidden || !print.naturalWidth || active) return;
+  park(tv, print, "orbit", direction);
+  clearTimeout(parked);
+  parked = setTimeout(() => active || print.remove(), 5000);
+}
+/** То же полотно между песней и рекламой, зовёт tv.ts. Сцена прежняя, меняется клип. ready: новый клип показал первый кадр */
+function cross({ detail: { direction, ready } }) {
+  if (!tv.animate || reduced.matches || document.hidden || !print.naturalWidth || active) return;
+  const control = new AbortController();
+  active = control;
+  sweep(tv, print, "orbit", direction, null, control.signal, undefined, ready).finally(() => {
+    if (active === control) active = null;
+  });
+}
+
 function sync() {
   if (!tv.isConnected) return stop();
   const before = last;
@@ -61,7 +79,7 @@ function sync() {
 
   // Пока полотно не закрылось, зритель видит исходный кадр. От него можно
   // вернуться без перебивки или сразу уйти в третью сцену.
-  const from = active && tv.dataset.orbit !== "covered" ? tv.dataset.orbit : before;
+  const from = active && tv.dataset.orbit && tv.dataset.orbit !== "covered" ? tv.dataset.orbit : before;
   stop();
   const direction = cutDirection(from, last);
   if (direction) wipe(from, direction);
@@ -69,6 +87,8 @@ function sync() {
 const observer = new MutationObserver(sync);
 observer.observe(tv, { attributes: true, attributeFilter: ["data-m", "data-eve", "class"], childList: true });
 observer.observe(ident, { attributes: true, attributeFilter: ["class"] });
+tv.addEventListener("ahead", ahead);
+tv.addEventListener("cross", cross);
 document.addEventListener("visibilitychange", sync);
 reduced.addListener(stop);
 sync();

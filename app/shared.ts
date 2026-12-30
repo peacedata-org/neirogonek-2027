@@ -1,4 +1,5 @@
 /** Общее для сервера, телевизора и пульта. */
+import type { Seen } from "./ad.ts";
 import type { Choice, Eve } from "./server/parts/midnight-plan.ts";
 
 export type Mode = "studio" | "clip" | "rest" | "tv" | "menu" | "game" | "story";
@@ -315,6 +316,8 @@ export type ToServer = { era?: number } &
     | { part: PartName; data: unknown }
     /** Экран развернули или свернули */
     | { full: boolean }
+    /** Рекламу на пульте увидели или нажали, для счёта */
+    | { ad: Seen }
     /** Телевизор начал или закончил реплику после очка. reaction — номер реплики (sayn). */
     | { reaction: number; speaking: boolean }
     | { tv: Report }
@@ -483,6 +486,9 @@ export type AdminData = {
   games: { id: string; n: number; done: number }[];
   tour: Named[];
   asks: number;
+  /** Реклама, сколько комнат. first и second: который показ за вечер, skip: сколько из них пропустили.
+   *  На пульте: плашка, карточка в «Ещё», окно и переходы по ссылке */
+  ad: Record<"first" | "second" | "skip" | "strip" | "card" | "window" | "link", number>;
   /** Ссылки хозяина и чужие метки. hidden: сколько чужих не поместилось, tail: их числа одной строкой */
   links: {
     starts: number[];

@@ -84,6 +84,8 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
       }
     return map;
   };
+  /** Сколько комнат дошло до этого шага */
+  const rooms = (step: string) => [...top(`way:${step}:`).values()].reduce((a, b) => a + b, 0);
   const down = (map: Map<string, number>): Named[] => [...map].sort((a, b) => b[1] - a[1]);
 
   const [played, ordered, skipped, done] = [top("song:"), top("order:"), top("skip:"), top("done:")];
@@ -144,6 +146,15 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
     tour: [...top("tour:")],
     asks: total("ask"),
+    ad: {
+      first: rooms("ad-first"),
+      second: rooms("ad-second"),
+      skip: rooms("ad-skip"),
+      strip: rooms("ad-strip"),
+      card: rooms("ad-card"),
+      window: rooms("ad-window"),
+      link: rooms("ad-link"),
+    },
     links: tags.report(from, to, first),
     machine: {
       cpu: last("cpu"),
