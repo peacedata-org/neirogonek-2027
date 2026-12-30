@@ -4,9 +4,10 @@ import { afterAll, beforeAll, expect, test, vi } from "bun:test";
 let brief: (message: string) => string;
 let empty: (video: HTMLMediaElement) => boolean;
 let makeNudge: typeof import("../web/stall.ts").makeNudge;
+let makeDetour: typeof import("../web/stall.ts").makeDetour;
 beforeAll(async () => {
   vi.stubGlobal("document", { addEventListener() {} });
-  ({ brief, empty, makeNudge } = await import("../web/stall.ts"));
+  ({ brief, empty, makeDetour, makeNudge } = await import("../web/stall.ts"));
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -48,6 +49,21 @@ test("заголовка ещё нет: терпим дольше, и медле
 test("клип не ждёт сеть: просить нечего", () => {
   const look = makeNudge();
   for (let i = 0; i < 200; i++) expect(look(false, false, false)).toBe(false);
+});
+
+/** Через сколько секунд забираем клип в обход. waits: на каких взглядах он стоит */
+function detours(seconds: number, waits = (_: number) => true) {
+  const look = makeDetour();
+  const at: number[] = [];
+  for (let i = 1; i <= seconds * 2; i++) if (look(waits(i))) at.push(i / 2);
+  return at;
+}
+test("клип стоит, пусть и едет по капле: берём в обход, не вышло: нескоро снова", () => {
+  expect(detours(14.5)).toEqual([]);
+  expect(detours(800)).toEqual([15, 135, 435, 735]);
+});
+test("клип то идёт, то встаёт ненадолго: в обход не берём", () => {
+  expect(detours(300, (i) => i % 20 !== 0)).toEqual([]);
 });
 
 /** Клип в 200 секунд стоит на секунде at, скачаны такие отрезки */

@@ -10,7 +10,21 @@ import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { ending, voicing } from "./aloud.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
-import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
+import {
+  bent,
+  detour,
+  leave,
+  lyrics,
+  nearest,
+  note,
+  reach,
+  ready,
+  rush,
+  stock,
+  stocked,
+  weigh,
+  yieldTo,
+} from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -42,7 +56,7 @@ import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
-import { able, brief, cause, empty, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
+import { able, brief, cause, empty, makeDetour, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
 import { makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
@@ -603,6 +617,11 @@ const look = makeStill();
 /** Сколько секунд клипу с зеркала нечего играть. Больше шести: берём его с главного сервера */
 let dry = 0;
 let nudge = makeNudge();
+let bypass = makeDetour();
+/** Клип сейчас забирают в обход */
+let around = false;
+/** Чем кончился прошлый обход: о том же самом журналу второй раз не говорим */
+let outcome = "";
 /** С прошлого взгляда приехал кусок клипа */
 let fed = false;
 /** Клип просили заново, и он ещё не пошёл */
@@ -640,6 +659,9 @@ every(() => {
     nudged = noted = true;
     reopen(player === video, true);
   }
+  if (bypass(waits && player === video && !around)) void goAround();
+  // Клип уже здесь целиком, а плеер всё ждёт его из сети
+  if (waits && player === video && ready(playing)) here();
   fed = false;
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
   else if (owed && goes && report()) owed = false;
@@ -648,6 +670,24 @@ every(() => {
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
   drawWeak();
 }, 500);
+/** Забирает клип, который стоит, по новым связям. Поставит его here(), если он к тому времени не пойдёт сам */
+async function goAround() {
+  const [was, clip] = [loaded, playing];
+  around = true;
+  const ok = await detour(clip, () => loaded === was && playing === clip);
+  around = false;
+  const now = ok ? "arrived" : "no better";
+  if (loaded !== was || now === outcome) return;
+  outcome = now;
+  tell(`Clip took a detour: ${now}`);
+}
+/** Ставит клип из запаса с того же места */
+function here() {
+  const at = player.currentTime;
+  player.src = ready(playing)!.url;
+  player.currentTime = at;
+  run();
+}
 every(() => {
   if (!player.paused || stands()) report();
 }, 5000);
@@ -1009,7 +1049,7 @@ async function load(p: View) {
     return;
   }
   loaded = p.n;
-  nudge = makeNudge(); // у новой песни сроки с начала
+  [nudge, bypass] = [makeNudge(), makeDetour()]; // у новой песни сроки с начала
   fresh = true;
   open(p.song.clip, true);
   // Пока шёл отрывок, песня на мониторе ушла вперёд

@@ -68,8 +68,20 @@ type Saved = State & { i: number; n: number; on: boolean; order: string[] };
  *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ.
  *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места.
  *  thin: первый клип доезжает только до первых секунд. hush: то же, но новый запрос с нового адреса уже отвечает.
- *  drip: после первых секунд клип едет по капле */
-type Net = "good" | "lost" | "junk" | "first" | "only" | "torn" | "rotten" | "shifted" | "thin" | "hush" | "drip";
+ *  drip: после первых секунд клип едет по капле. jam: то же, но в обход (side в web/haul.ts) едет быстро */
+type Net =
+  | "good"
+  | "lost"
+  | "junk"
+  | "first"
+  | "only"
+  | "torn"
+  | "rotten"
+  | "shifted"
+  | "thin"
+  | "hush"
+  | "drip"
+  | "jam";
 /** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
  *  Кусок без конца отдаём по мегабайту, целый клип через проверку ехал бы долго */
 async function shift(url: string, range: string) {
@@ -131,6 +143,8 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     tries: [] as boolean[],
     /** Сколько раз клип просили заново с нового адреса */
     anew: 0,
+    /** Сколько кусков просили в обход */
+    round: 0,
     /** Запросы по особому адресу: сколько, и сколько из них с середины клипа */
     skew: { all: 0, inside: 0 },
   };
@@ -156,10 +170,12 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     if (it.net === "thin" && it.asked[0] === id)
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
     // Клип и тут один и тот же: песни случайные, а первых 600 КБ у одной хватает на секунду, у другой на полминуты
-    if ((it.net === "hush" || it.net === "drip") && it.asked[0] === id) {
+    if ((it.net === "hush" || it.net === "drip" || it.net === "jam") && it.asked[0] === id) {
       const anew = r.request().url().includes("again=");
       if (anew) it.anew++;
-      const way = it.net === "drip" ? "/drip" : anew ? "" : "/thin";
+      const round = r.request().url().includes("side=1");
+      if (round) it.round++;
+      const way = it.net === "hush" ? (anew ? "" : "/thin") : it.net === "jam" && round ? "" : "/drip";
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U${way}` });
     }
     if (r.request().resourceType() !== "fetch") return r.continue();
@@ -336,6 +352,28 @@ async function drip() {
   check("клип встал", (await stood(x.page)) > 0);
   await Bun.sleep(22_000); // дольше первого срока в NUDGE, web/stall.ts
   check("его не трогаем", x.it.anew === 0, x.it.anew);
+  const src = await x.page.evaluate(() => document.querySelector("video")!.src);
+  check("в обход так же медленно: клип остаётся на прежнем адресе", x.it.round > 0 && !src.startsWith("blob:"), [x.it.round, src]); // prettier-ignore
+  check("и связи не перебираем без конца", x.it.round <= 4, x.it.round);
+  await x.c.close();
+}
+/** 30 декабря 2026 вечер дважды простоял по 27 минут: одна связь еле везла, а новая с того же телевизора летала */
+async function jam() {
+  const x = await visit(chrome, "/tv?new", TV, "jam");
+  await begin(x);
+  check("связь задушена: начало клипа идёт", await soon(x.plays, 20_000));
+  const n = x.show().n;
+  const fell = await stood(x.page);
+  check("клип встал и едет по капле", fell > 0, fell);
+  const now = () =>
+    x.page.evaluate(() => {
+      const { currentTime, src } = document.querySelector("video")!;
+      return { at: currentTime, blob: src.startsWith("blob:") };
+    });
+  const goes = fell > 0 && (await soon(async () => (await now()).at > fell + 2, 45_000));
+  const then = await now();
+  check("клип забрали в обход, и он идёт дальше сам", goes && then.blob, { fell, then, round: x.it.round });
+  check("та же песня и с того же места", goes && x.show().n === n && then.at < fell + 15, [n, x.show().n, fell, then]);
   await x.c.close();
 }
 /** Обрыв посреди песни */
@@ -550,7 +588,7 @@ try {
     rotten(),
     shifted(),
     // Разом им нельзя: несколько стоящих вечеров для сервера уже общий сбой, и подсказки в thin не было бы
-    thin().then(() => Promise.all([hush(), drip()])),
+    thin().then(() => Promise.all([hush(), drip(), jam()])),
   ]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };

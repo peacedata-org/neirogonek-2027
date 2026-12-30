@@ -12,6 +12,10 @@ export const SOLID = `${SPOILED}, take it whole`;
 /** Клип, который берём кусками: что уже здесь. Следующая попытка продолжит отсюда */
 export type Part = { mark: string; size: number; got: number; blobs: Blob[] };
 export const blank = (): Part => ({ mark: "", size: 0, got: 0, blobs: [] });
+/** Дорога бывает душит одну связь с сервером, а новая едет быстро. Запросы страницы браузер шлёт по общей связи HTTP/2, но
+ *  те, что без cookie, по отдельной. А за ответом на side=1 Caddy связь закрывает: следующий такой запрос откроет новую */
+export const side = (url: string) => `${url}${url.includes("?") ? "&" : "?"}side=1`;
+const way = (url: string): RequestInit => (/[?&]side=1/.test(url) ? { credentials: "omit", cache: "no-store" } : {});
 /** Байт в куске. На 1 Мбит/с, пополам с клипом, который играет, это секунд пятнадцать */
 const STEP = 1e6;
 
@@ -19,7 +23,7 @@ const STEP = 1e6;
  *  part: берём кусками и складываем сюда, grew: лёг ещё один */
 export async function haul(url: string, room: number, signal?: AbortSignal, part?: Part, grew?: () => void) {
   if (part) return pieces(url, part, signal, grew);
-  const r = await fetch(url, { signal });
+  const r = await fetch(url, { ...way(url), signal });
   if (!r.ok) throw new Error(String(r.status));
   const size = Number(r.headers.get("content-length"));
   return { size, take: () => (size || !r.body ? r.blob() : measured(r, r.body, room)) };
@@ -42,7 +46,8 @@ async function measured(r: Response, body: ReadableStream<Uint8Array<ArrayBuffer
 
 async function pieces(url: string, p: Part, signal?: AbortSignal, grew = () => {}) {
   const ask = async () => {
-    const r = await fetch(url, { headers: { Range: `bytes=${p.got}-${p.got + STEP - 1}` }, signal });
+    const headers = { Range: `bytes=${p.got}-${p.got + STEP - 1}` };
+    const r = await fetch(url, { ...way(url), headers, signal });
     // Временная ошибка сервера ничего не говорит о файле: уже взятое пригодится
     if (r.status >= 500) throw new Error(`piece ${r.status}`);
     const [, from, to, size] = (/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("content-range") || "") || []).map(

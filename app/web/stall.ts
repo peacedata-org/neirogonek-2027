@@ -62,6 +62,22 @@ export function makeNudge() {
   };
 }
 
+/** Через сколько секунд стояния забираем клип в обход. Не вышло: следующий раз нескоро, канал, похоже, узкий */
+export const DETOURS = [15, 120, 300];
+/** Клип едет по капле, и makeNudge его не трогает, а играть нечего: так 30 декабря 2026 вечер дважды простоял по 27 минут.
+ *  true: пора забирать его в обход (detour в ahead.ts). Зовём раз в полсекунды. waits: клип стоит, а впереди пусто */
+export function makeDetour() {
+  let still = 0;
+  let tries = 0;
+  return (waits: boolean) => {
+    still = waits ? still + 0.5 : 0;
+    if (still < DETOURS[Math.min(tries, DETOURS.length - 1)]!) return false;
+    still = 0;
+    tries++;
+    return true;
+  };
+}
+
 /** Chrome называет пакет, на котором споткнулся декодер, но длинно: до размера журнал не дочитывал, а секунду прятал. По ним
  *  видно, что виновато. Первый пакет после перемотки, и со свежей закачкой он же: сам декодер. Каждый раз другой: байты */
 export const brief = (message: string) =>

@@ -128,6 +128,11 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
       );
       return true;
     }
+    // Клип ехал по капле, и страница забирала его по новым связям (detour в web/ahead.ts). Дорога чужая, но след нужен
+    if (page === "clip" && fail.startsWith("Clip took a detour: ")) {
+      journal.note("info", "Клип в обход", fail.slice(0, 400), place, true, "Клип еле ехал, брали его по новой связи");
+      return true;
+    }
     // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";

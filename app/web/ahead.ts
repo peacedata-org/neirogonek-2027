@@ -1,6 +1,6 @@
 import type { Line, View } from "../shared.ts";
 import { complain } from "./fail.ts";
-import { blank, haul, HEAVY, type Part, PULSE, SOLID, SPOILED } from "./haul.ts";
+import { blank, haul, HEAVY, type Part, PULSE, side, SOLID, SPOILED } from "./haul.ts";
 import { cut, has, hurry, step } from "./heads.ts";
 import { night } from "./ripe.ts";
 import type { Answer, Ask } from "./stock.ts";
@@ -330,6 +330,41 @@ export function forget(clip: string) {
   kept.delete(clip);
 }
 
+/** Кусок в мегабайт едет дольше: эта связь не лучше прежней. Выходит 1 Мбит/с, клипу хватает половины */
+const PATIENCE = 8000;
+/** Столько связей пробуем за один раз. Канал и правда узкий: больше не отнимаем его у клипа, который стоит */
+const LINKS = 4;
+/** Обход помог: следующие клипы в запас тоже берём мимо общей связи */
+let shunned = false;
+/** Клип, который играет, стоит: забирает его целиком по новым связям. needed: он ещё нужен. true: лежит в запасе */
+export async function detour(clip: string, needed: () => boolean) {
+  const url = side(address(clip));
+  const part = blank();
+  for (let i = 0; i < LINKS && needed() && !over && !skewed && fits(clip); i++) {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), PATIENCE);
+      if (!needed()) stop.abort();
+    };
+    wait();
+    try {
+      const { size, take } = await haul(url, room(), stop.signal, part, wait);
+      if (size > room()) return false;
+      const blob = await take();
+      if (over || !needed()) return false;
+      if (!kept.has(clip)) kept.set(clip, { ...lay(blob), lines: null });
+      return (shunned = true);
+    } catch (e) {
+      if (String(e).includes(SPOILED)) return false; // кусками этот клип не взять
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return false;
+}
+
 /** Запас прежней страницы. Она бывает и старше, и новее: чего не узнали, скачаем сами. Воркеры пока её, до claim() */
 export function inherit(list: unknown) {
   if (!Array.isArray(list)) return;
@@ -392,7 +427,8 @@ export const headed = (clip: string) => !kept.has(clip) && has(nearest(clip));
 async function fetchClip(song: Song) {
   const { clip } = song;
   const stop = new AbortController();
-  const url = nearest(clip);
+  const near = nearest(clip);
+  const url = shunned && !foreign(near) ? side(near) : near;
   busy = { clip, url, stop };
   // Сменился клип или перешли на зеркало: старые куски занимают место и к этой попытке не относятся
   if (begun && begun.url !== url) drop();

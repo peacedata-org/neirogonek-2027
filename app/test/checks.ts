@@ -122,6 +122,7 @@ Object.assign(CHECKS, {
   load: { file: "load.ts", args: () => [], aside: "мерит процессор и память", seats: ALL },
   flood: { file: "flood.ts", args: () => [], aside: "мерит ответ под нагрузкой", seats: ALL },
   caddy: { file: "caddy.e2e.ts", args: () => [], aside: "нужен Docker" },
+  side: { file: "side.e2e.ts", about: "Клип в обход больной связи, HTTP/2", args: () => [], aside: "нужен Docker" },
   "mirror-caddy": { file: "mirror-caddy.ts", args: () => [], aside: "нужен Docker" },
 } satisfies Record<string, Check>);
 

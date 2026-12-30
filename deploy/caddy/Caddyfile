@@ -58,6 +58,10 @@ neirogonek.dorblustudio.ru {
 	@clip path_regexp id ^/clip/([\w-]{11})$
 	handle @clip {
 		root * /clips
+		# Клип застрял на больной связи, и экран берёт его в обход, кусками (side в app/web/haul.ts). Связь после такого
+		# ответа закрываем: следующий кусок поедет по новой
+		@side query side=1
+		header @side Connection close
 		# Браузеру, который берёт куски не с того места, клип отдаёт приложение: skewed в app/web/ahead.ts
 		@skew query skew=1
 		handle @skew {

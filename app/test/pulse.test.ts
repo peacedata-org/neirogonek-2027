@@ -699,6 +699,13 @@ describe("вести со страниц", () => {
       const list = news(() => say({ fail, page: "clip", clip: undefined }, TV));
       expect(list.map((x) => `${x.level} ${x.source} ${x.n}`)).toEqual(["info Клип замолчал 1"]);
     });
+    it("клип брали в обход: тихая запись, удача и неудача порознь", () => {
+      const list = news(() => {
+        for (const x of ["arrived", "no better"])
+          say({ fail: `Clip took a detour: ${x}`, page: "clip", clip: undefined }, TV);
+      });
+      expect(list.map((x) => `${x.level} ${x.source} ${x.n}`)).toEqual(["info Клип в обход 1", "info Клип в обход 1"]);
+    });
     it("ошибка в чужом файле или в коде, вставленном в страницу: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
       const fail = "TypeError: Cannot read properties of undefined (reading 'x')";
       const at = (spot: string, page = "screen") =>
