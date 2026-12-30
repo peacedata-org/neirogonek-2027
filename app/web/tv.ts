@@ -1838,10 +1838,12 @@ function announce() {
   // Очередь уже сдвинулась, но в плеере ещё предыдущая песня. Держим её титр до первого нового кадра.
   if (leaving || fresh || loaded !== S.n) return;
   const t = video.currentTime;
-  const last = video.duration - t < 9 || Date.now() < peek;
+  // Поверх рекламы дальше ничего: внизу кадра у неё условия и адрес
+  const ad = isAd(S.song);
+  const last = (!ad && video.duration - t < 9) || Date.now() < peek;
   const visible = $("now").classList.contains("show");
   // Уже показанный анонс не прячем в первую секунду новой песни.
-  const on = last || (visible ? t < 9.5 : t > 0.8 && t < 6.5);
+  const on = last || (visible ? t < (ad ? 4 : 9.5) : t > 0.8 && t < (ad ? 3 : 6.5));
   // После одиночного ▶ анонс уезжает со своим текстом, даже когда класс show уже снят.
   if (on || !previewing) drawPlate(last);
   if (on === visible) return;
@@ -1947,6 +1949,7 @@ const smsFree = () =>
   !!S &&
   S.on &&
   S.sms &&
+  !isAd(S.song) &&
   (S.mode === "clip" || S.mode === "studio") &&
   !$("board").classList.contains("on") && // доска с названием стоит там же, где облако
   !S.paused &&
