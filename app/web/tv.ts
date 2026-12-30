@@ -865,6 +865,7 @@ function run() {
 
 /** Песня уходит: звук и картинка гаснут, новая ещё не поставлена */
 let leaving = false;
+let adCut = false;
 /** Новая песня поставлена, но первого кадра ещё нет */
 let fresh = false;
 /** Клип, который сейчас стоит в видео */
@@ -932,7 +933,8 @@ function drawMonitor(p: View) {
 }
 /** Ставит новый клип. Если песню переключили на ходу, сначала даёт ей стихнуть.
  *  turned: одна песня сменила другую, самое время сменить и страницу */
-function change(turned = false) {
+function change(turned = false, withAd = false) {
+  adCut = withAd;
   if (opening) return; // песня встанет, когда он кончится
   const now = cue;
   if (!loaded && tv.classList.contains("wait")) {
@@ -1530,16 +1532,16 @@ function show(p: View) {
     // После игры или «Особого момента» возвращается всё та же песня, или её место на экране было занято
     const turned = !!old && old.n !== p.n && old.mode === "clip" && cue.indexOf("song") === 0 && !m;
     cue = nextCue;
-    change(turned);
+    change(turned, turned && isAd(old.song) !== isAd(p.song));
     if (swap.passing) return; // остальное нарисует уже новая страница
     // При ручном переключении полотно не успело выехать заранее. Уже идущий проезд live-cut не повторяет.
-    if (turned && isAd(old.song) !== isAd(p.song)) {
+    if (adCut) {
       ahead(isAd(p.song));
       setTimeout(
         () => {
           if (stage() === "clip" && cue === nextCue) cross(isAd(p.song));
         },
-        leaving ? 250 : 0,
+        leaving ? 50 : 0,
       );
     }
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
@@ -1908,7 +1910,8 @@ function step() {
   // На стыке с рекламой вместо затемнения закрываем экран полотном до конца клипа.
   const ending = loaded > 0 && left < 0.7;
   const edge = loaded === S.n && stage() === "clip" && isAd(S.song) !== isAd(S.next[0]);
-  const wipe = ending && edge;
+  // При пропуске ролик ещё 700 мс стихает. До смены видео его закрывает полотно, без затемнения.
+  const wipe = (ending && edge) || (leaving && adCut);
   if (edge && left < 2.5 && parked !== loaded) {
     parked = loaded;
     ahead(isAd(S.next[0]));
@@ -1917,7 +1920,7 @@ function step() {
     crossed = loaded;
     cross(isAd(S.next[0]), loaded);
   }
-  tv.classList.toggle("swap", leaving || (loaded > 0 && fresh) || (ending && !wipe));
+  tv.classList.toggle("swap", ((leaving || ending) && !wipe) || (loaded > 0 && fresh));
   if (tv.classList.contains("wait") && loaded && moving() && !tv.classList.contains("swap"))
     tv.classList.remove("wait");
   if (opening === "on" && video.currentTime > 0 && tv.matches(".power:not(.lit)")) lightUp();
