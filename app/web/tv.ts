@@ -654,14 +654,15 @@ every(() => {
   } else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
   const waits = stands() && !document.hidden && !player.error && (player.seeking || empty(player));
   if (goes || !must) nudged = false;
-  if (nudge(waits, fed, goes, !player.readyState)) {
+  // Готовый клип важнее повторного запроса: reopen(true) выкинет его из запаса.
+  const localClip = waits && player === video && ready(playing);
+  if (localClip) resumeFromStock(localClip.url);
+  else if (nudge(waits, fed, goes, !player.readyState)) {
     if (!noted) tell(`Clip went silent: net ${player.networkState}, ready ${player.readyState}`);
     nudged = noted = true;
     reopen(player === video, true);
   }
-  if (bypass(waits && player === video && !around)) void goAround();
-  // Клип уже здесь целиком, а плеер всё ждёт его из сети
-  if (waits && player === video && ready(playing)) resumeFromStock();
+  if (bypass(waits && player === video && !localClip && !around && stocking)) void goAround();
   fed = false;
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
   else if (owed && goes && report()) owed = false;
@@ -682,9 +683,9 @@ async function goAround() {
   tell(`Clip took a detour: ${now}`);
 }
 /** Ставит клип из запаса с того же места */
-function resumeFromStock() {
+function resumeFromStock(url: string) {
   const at = player.currentTime;
-  player.src = ready(playing)!.url;
+  player.src = url;
   player.currentTime = at;
   run();
 }
@@ -2251,7 +2252,9 @@ const oneAhead = !!(demo || inPhone);
 const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 // Начала берём на телефоне и компьютере. На слабый телевизор память и диск не тратим, на лендинге песни только пробуют
 const begins = (inPhone || (pc && !telly)) && !saver && /^Google/.test(navigator.vendor);
-if (!oneAhead || !saver) {
+// Без уборки запаса и клип из обхода остался бы на странице до конца вечера.
+const stocking = !oneAhead || !saver;
+if (stocking) {
   // Видео из WebKit по ссылке из воркера здесь не проверить, а беда с местом бывает только на Android
   if (!/^Apple/.test(navigator.vendor)) carry(home as typeof window, carrier);
   every(() => {

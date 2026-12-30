@@ -353,13 +353,15 @@ export async function detour(clip: string, needed: () => boolean) {
       const { size, take } = await haul(url, room(), stop.signal, part, wait);
       if (size > room()) return false;
       const blob = await take();
-      if (over || !needed()) return false;
+      // Пока ехал обход, в запас мог лечь следующий клип или запись к полуночи.
+      if (over || !needed() || blob.size > room()) return false;
       if (!kept.has(clip)) kept.set(clip, { ...lay(blob), lines: null });
       return (shunned = true);
     } catch (e) {
       if (String(e).includes(SPOILED)) return false; // кусками этот клип не взять
     } finally {
       clearTimeout(timer);
+      stop.abort(); // не оставляем тело ответа в пути, если файл не влез или сервер не понял Range
     }
   }
   return false;
@@ -493,7 +495,7 @@ async function fetchClip(song: Song) {
       stop.abort();
     }, 10_000);
     const lines = await words;
-    if (!over && (!stop.signal.aborted || alone)) kept.set(clip, { ...file, lines });
+    if (!over && file.size <= room() && (!stop.signal.aborted || alone)) kept.set(clip, { ...file, lines });
     else free(file);
   } catch (e) {
     const why = String(e);
