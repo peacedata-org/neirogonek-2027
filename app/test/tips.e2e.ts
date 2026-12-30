@@ -39,14 +39,15 @@ try {
   const { context, page, seen } = await visit(PHONE);
   const card = page.locator("[value=AC]");
   const own = page.locator("#own");
+  const total = page.locator("#total");
   const pick = (name: string) => page.locator(".pick").filter({ hasText: name });
   await own.waitFor();
-  check("сразу выбрано кило", (await card.innerText()) === "Картой, 200 ₽", await card.innerText());
+  check("сразу выбрано кило", (await total.innerText()) === "200 ₽", await total.innerText());
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `${shots}/phone.png`, fullPage: true });
 
   await pick("Ящик").click();
-  check("сумма на кнопке идёт за выбором", (await card.innerText()) === "Картой, 1000 ₽", await card.innerText());
+  check("сумма на кнопке идёт за выбором", (await total.innerText()) === "1000 ₽", await total.innerText());
   await Promise.all([page.waitForURL("https://yoomoney.ru/**"), card.click()]);
   const paid = Object.fromEntries(seen.paid ?? []);
   check(
@@ -61,7 +62,7 @@ try {
   await card.click();
   check("меньше десяти рублей не берём", page.url().startsWith(site.base), page.url());
   await own.fill("333");
-  check("своя сумма видна на кнопке", (await card.innerText()) === "Картой, 333 ₽", await card.innerText());
+  check("своя сумма видна на кнопке", (await total.innerText()) === "333 ₽", await total.innerText());
   await page.screenshot({ path: `${shots}/own.png`, fullPage: true });
   await Promise.all([page.waitForURL("https://yoomoney.ru/**"), page.locator("[value=PC]").click()]);
   check(
@@ -80,9 +81,9 @@ try {
   await page.goto(`${site.base}/tips`);
   await page.locator("[value='200']").focus();
   await page.keyboard.press("ArrowRight");
-  check("стрелка выбирает ящик", (await card.innerText()) === "Картой, 1000 ₽", await card.innerText());
+  check("стрелка выбирает ящик", (await total.innerText()) === "1000 ₽", await total.innerText());
   await page.keyboard.press("ArrowRight");
-  check("стрелка не попадает на пустую сумму", (await card.innerText()) === "Картой, 50 ₽", await card.innerText());
+  check("стрелка не попадает на пустую сумму", (await total.innerText()) === "50 ₽", await total.innerText());
   await page.keyboard.press("Tab");
   check("Tab дошёл до своей суммы", await own.evaluate((e) => e === document.activeElement));
   await page.keyboard.press("Tab");

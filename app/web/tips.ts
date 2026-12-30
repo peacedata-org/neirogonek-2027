@@ -16,7 +16,7 @@ if (own) {
     mine.value = own.value;
     own.required = mine.checked;
     const sum = Number(document.querySelector<HTMLInputElement>("[name=sum]:checked")?.value);
-    $("total").textContent = sum ? `, ${sum} ₽` : "";
+    $("total").textContent = sum ? `${sum} ₽` : "";
   };
   own.parentElement!.hidden = false;
   own.oninput = draw;
