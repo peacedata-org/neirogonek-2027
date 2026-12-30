@@ -413,8 +413,22 @@ async function aside() {
   const p = await phone();
   await tv.locator("#hello.ready").waitFor();
   const idle = async () => !p.seen.view!.on && (await tv.locator("#tv.idle").count()) === 1;
+  /** Первое ОК лишь зовёт курсор: про стрелку сказано, и лишняя строка ничего не вытолкнула с доски */
+  const hint = async (what: string) => {
+    const x = await tv.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const [board, title, text, big] = ["#board", "#hello div b", "#hello small", "#big"].map(box);
+      const inside = title!.top >= board!.top && text!.left >= board!.left && text!.right <= board!.right;
+      const apart = title!.bottom <= text!.top + 8 && text!.bottom <= big!.top;
+      return { inside, apart, words: document.querySelector("#hello small")!.textContent! };
+    });
+    check(`${what}: есть «стрелка, потом ОК»`, x.words.includes("стрелка, потом ОК"), x);
+    check(`${what}: текст на доске и ничего не закрывает`, x.inside && x.apart, x);
+  };
+  await hint("телефон на связи");
   await tv.locator("#again").click();
   await tv.locator("#hello:not(.ready) .qr").waitFor();
+  await hint("на экране код");
   check("щелчок по «Показать QR-код» показывает код", await idle());
   await tv.locator("#enter").click();
   await tv.mouse.click(1240, 400);
