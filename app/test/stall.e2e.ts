@@ -155,9 +155,12 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     // На этом клипе Chrome встаёт на 4,16 с при buffered.end 7,819 с и readyState 2.
     if (it.net === "thin" && it.asked[0] === id)
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
-    if ((it.net === "hush" || it.net === "drip") && it.asked[0] === id && r.request().resourceType() === "media") {
-      if (r.request().url().includes("again=")) it.anew++;
-      else return r.continue({ url: `${file}/${it.net === "hush" ? "thin" : "drip"}` });
+    // Клип и тут один и тот же: песни случайные, а первых 600 КБ у одной хватает на секунду, у другой на полминуты
+    if ((it.net === "hush" || it.net === "drip") && it.asked[0] === id) {
+      const anew = r.request().url().includes("again=");
+      if (anew) it.anew++;
+      const way = it.net === "drip" ? "/drip" : anew ? "" : "/thin";
+      return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U${way}` });
     }
     if (r.request().resourceType() !== "fetch") return r.continue();
     if (it.net === "torn") return r.continue({ url: `${file}/torn` });
@@ -310,25 +313,24 @@ async function stood(page: Page, ms = 40_000) {
 /** 30 декабря 2026 вечер простоял на одной песне 27 минут, пока не обновили страницу: ответ с клипом замолчал, а связь
  *  не закрылась. Браузер ждёт такой ответ без конца */
 async function hush() {
-  const x = await visit(chrome, "/tv", TV, "hush");
+  // new: сценарий начинается позже других, а дома новая страница садится в вечер, который уже идёт
+  const x = await visit(chrome, "/tv?new", TV, "hush");
   await begin(x);
   check("ответ замолчит: начало клипа идёт", await soon(x.plays, 20_000));
   const n = x.show().n;
   const fell = await stood(x.page);
   check("ответ замолчал: клип встал", fell > 0, fell);
   const now = () => x.page.evaluate(() => document.querySelector("video")!.currentTime);
-  check("клип просят заново, и он идёт дальше сам", await soon(async () => (await now()) > fell + 2, 45_000), {
-    fell,
-    now: await now(),
-    anew: x.it.anew,
-  });
-  check("та же песня и с того же места", x.show().n === n && (await now()) < fell + 15, [n, x.show().n, fell]);
+  const goes = fell > 0 && (await soon(async () => (await now()) > fell + 2, 45_000));
+  const then = await now();
+  check("клип просят заново, и он идёт дальше сам", goes && x.it.anew > 0, { fell, then, anew: x.it.anew });
+  check("та же песня и с того же места", goes && x.show().n === n && then < fell + 15, [n, x.show().n, fell, then]);
   check("о слабой связи не говорим", !(await x.page.locator("#weak.on").count()));
   await x.c.close();
 }
 /** Клип едет медленно, но едет: начинать его заново значит потерять то, что приехало */
 async function drip() {
-  const x = await visit(chrome, "/tv", TV, "drip");
+  const x = await visit(chrome, "/tv?new", TV, "drip");
   await begin(x);
   check("клип едет по капле: начало идёт", await soon(x.plays, 20_000));
   check("клип встал", (await stood(x.page)) > 0);
