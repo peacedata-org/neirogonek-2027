@@ -3,9 +3,10 @@ import { afterAll, beforeAll, expect, test, vi } from "bun:test";
 
 let brief: (message: string) => string;
 let empty: (video: HTMLMediaElement) => boolean;
+let makeNudge: typeof import("../web/stall.ts").makeNudge;
 beforeAll(async () => {
   vi.stubGlobal("document", { addEventListener() {} });
-  ({ brief, empty } = await import("../web/stall.ts"));
+  ({ brief, empty, makeNudge } = await import("../web/stall.ts"));
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -22,6 +23,28 @@ test("чужие слова не трогаем", () => {
   const other = "PIPELINE_ERROR_READ: FFmpegDemuxer: data source error";
   expect(brief(other)).toBe(other);
   expect(brief("")).toBe("");
+});
+
+/** Через сколько секунд просим клип заново. fed: на каких взглядах что-то приехало, goes: на каких клип сдвинулся */
+function asks(seconds: number, fed = (_: number) => false, goes = (_: number) => false) {
+  const look = makeNudge();
+  const at: number[] = [];
+  for (let i = 1; i <= seconds * 2; i++) if (look(!goes(i), fed(i), goes(i))) at.push(i / 2);
+  return at;
+}
+test("ответ замолчал: просим заново, и каждый раз реже", () => {
+  expect(asks(19.5)).toEqual([]);
+  expect(asks(200)).toEqual([20, 60, 120, 180]);
+});
+test("клип едет хоть по капле: не трогаем", () => {
+  expect(asks(300, (i) => i % 38 === 0)).toEqual([]);
+});
+test("клип пошёл и замолчал снова: счёт с начала", () => {
+  expect(asks(100, undefined, (i) => i === 140)).toEqual([20, 60, 90]);
+});
+test("клип не ждёт сеть: просить нечего", () => {
+  const look = makeNudge();
+  for (let i = 0; i < 200; i++) expect(look(false, false, false)).toBe(false);
 });
 
 /** Клип в 200 секунд стоит на секунде at, скачаны такие отрезки */

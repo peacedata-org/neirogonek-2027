@@ -116,6 +116,18 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
       journal.note("info", "Голос", fail.slice(0, 400), place, true, "Реплика оборвалась на экране");
       return true;
     }
+    // Ответ с клипом замолчал, и страница попросила его заново. Само по себе это чужая сеть, но часто: повод взглянуть
+    if (page === "clip" && fail.startsWith("Clip went silent: ")) {
+      journal.note(
+        "info",
+        "Клип замолчал",
+        fail.slice(0, 400),
+        place,
+        true,
+        "Данные перестали приходить, просим клип заново",
+      );
+      return true;
+    }
     // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";

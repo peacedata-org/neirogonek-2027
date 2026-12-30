@@ -40,6 +40,24 @@ export function empty({ buffered, currentTime: at, duration, seeking, error, rea
   return true;
 }
 
+/** Сколько секунд тишины терпим, прежде чем просить клип заново. Не помогло: в следующий раз ждём дольше */
+export const NUDGE = [20, 40, 60];
+/** Ответ с клипом замолчал, а связь не закрылась: браузер ждёт его без конца, и ошибки нет. Так 30 декабря 2026 вечер простоял
+ *  27 минут, пока страницу не обновили. true: пора просить клип заново. Зовём раз в полсекунды. waits: клип стоит, а впереди
+ *  пусто, fed: с прошлого взгляда что-то приехало, goes: клип сдвинулся. Едет хоть по капле: не трогаем, начатое пропало бы */
+export function makeNudge() {
+  let quiet = 0;
+  let tries = 0;
+  return (waits: boolean, fed: boolean, goes: boolean) => {
+    if (goes) tries = 0;
+    quiet = waits && !fed ? quiet + 0.5 : 0;
+    if (quiet < NUDGE[Math.min(tries, NUDGE.length - 1)]!) return false;
+    quiet = 0;
+    tries++;
+    return true;
+  };
+}
+
 /** Chrome называет пакет, на котором споткнулся декодер, но длинно: до размера журнал не дочитывал, а секунду прятал. По ним
  *  видно, что виновато. Первый пакет после перемотки, и со свежей закачкой он же: сам декодер. Каждый раз другой: байты */
 export const brief = (message: string) =>

@@ -694,6 +694,11 @@ describe("вести со страниц", () => {
       });
       expect(list.map((x) => `${x.level} ${x.source} ${x.n}`).sort()).toEqual(["info Голос 1", "info Голос 2"]);
     });
+    it("ответ с клипом замолчал: тихая запись, дежурного не будит", () => {
+      const fail = "Clip went silent: net 2, ready 2";
+      const list = news(() => say({ fail, page: "clip", clip: undefined }, TV));
+      expect(list.map((x) => `${x.level} ${x.source} ${x.n}`)).toEqual(["info Клип замолчал 1"]);
+    });
     it("ошибка в чужом файле или в коде, вставленном в страницу: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
       const fail = "TypeError: Cannot read properties of undefined (reading 'x')";
       const at = (spot: string, page = "screen") =>

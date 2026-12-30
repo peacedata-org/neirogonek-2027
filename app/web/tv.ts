@@ -42,7 +42,7 @@ import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
-import { able, cause, empty, makeStill, tell, WAITS } from "./stall.ts";
+import { able, cause, empty, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
 import { makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
@@ -602,6 +602,11 @@ let owed = false;
 const look = makeStill();
 /** Сколько секунд клипу с зеркала нечего играть. Больше шести: берём его с главного сервера */
 let dry = 0;
+const nudge = makeNudge();
+/** С прошлого взгляда приехал кусок клипа */
+let fed = false;
+/** Какую песню просили заново, потому что ответ с ней замолчал */
+let nudged = "";
 const plays = able(video);
 /** Клип эфира сейчас должен идти сам, без кино, полуночи и отрывков. Браузер не дал звук или остановил клип: это не сеть.
  *  Но клип, который не открылся, Chrome останавливает тоже. Клип в запасе сети не ждёт */
@@ -626,6 +631,14 @@ every(() => {
     stuck = loaded;
     fell();
   } else if (stands() && (goes || !must)) stuck = 0; // пошёл, или идти ему уже незачем: поставили на паузу
+  const waits = stands() && !document.hidden && !player.error && (player.seeking || empty(player));
+  if (nudge(waits, fed, goes)) {
+    // Журнал берёт с одной страницы пять записей: этой хватит одной
+    if (!nudged) tell(`Clip went silent: net ${player.networkState}, ready ${player.readyState}`);
+    nudged = cue;
+    reopen(player === video, true);
+  }
+  fed = false;
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
   else if (owed && goes && report()) owed = false;
   // На телефоне об этом говорит пульт под кадром. В меню, играх и пока говорит Аркадий песня всего лишь фон
@@ -659,7 +672,8 @@ function report() {
   if (standing >= 1 && !stands()) return !(owed = true);
   const where = duration ? { pos, dur: duration } : {};
   // Экран занят другой просьбой: подсказку о слабой связи здесь не увидят, пусть сервер её и не считает
-  const dry = stands() && !asking() && empty(player);
+  // Новый запрос сначала ищет прежнее место: если молчит и он, это всё то же ожидание сети
+  const dry = stands() && !asking() && (empty(player) || (player.seeking && !player.error && nudged === cue));
   const stop = stands() ? { stuck: true, ...(dry ? { empty: true } : {}) } : {};
   const sent = post({ tv: { n: loaded, ...where, ...stop, ...gap.news() } });
   if (sent) gap.sent();
@@ -670,6 +684,7 @@ function wire(e: HTMLMediaElement) {
   e.onended = () => e === player && finish();
   e.onseeked = e.onloadedmetadata = () => e === player && report();
   e.onplaying = () => e === player && playingNow();
+  e.onprogress = () => void (e === player && (fed = true));
   e.onerror = () => e === player && broke();
 }
 /** Видео стоит на своём месте и слушается нас */
@@ -708,7 +723,7 @@ let spared = "";
 function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
   const at = player.currentTime;
   const own = !!S && !!playing && (anew || bent(player.src));
-  const src = own ? address(playing) : player.src;
+  const src = own ? address(playing) : player.src.replace(/[?&]again=\w+$/, "");
   if (spoiled && !src.startsWith("blob:"))
     player.src = `${src}${src.includes("?") ? "&" : "?"}again=${Date.now().toString(36)}`;
   else if (own) player.src = src;

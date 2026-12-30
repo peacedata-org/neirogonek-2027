@@ -332,7 +332,7 @@ async function drip() {
   await begin(x);
   check("клип едет по капле: начало идёт", await soon(x.plays, 20_000));
   check("клип встал", (await stood(x.page)) > 0);
-  await Bun.sleep(22_000); // дольше первого срока в HUSH, web/stall.ts
+  await Bun.sleep(22_000); // дольше первого срока в NUDGE, web/stall.ts
   check("его не трогаем", x.it.anew === 0, x.it.anew);
   await x.c.close();
 }
