@@ -73,6 +73,7 @@ export const AREAS: Row[] = [
   [/^web\/air\/|^air\.ts$|^web\/(dial|snow)\.ts$/, ["privacy", "subs"]],
   [/^web\/bubble\.ts$/, ["sms"]],
   [/^web\/(karaoke|rest|monitor)\.ts$/, ["e2e"]],
+  [/^web\/(monitor|stall)\.ts$/, ["lone"]],
   [/^web\/(channels|dishes)\.ts$/, ["same", "mobile"]],
   [/^web\/standby\.svg$|^web\/brand\/(icon|logo-still)\.svg$|^web\/fonts\//, ["fit", "hello", "same"]],
   [/^web\/fonts\/vow/, ["moment"]],

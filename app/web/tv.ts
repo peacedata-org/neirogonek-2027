@@ -37,7 +37,7 @@ import { closeSound, effect, openSources, sound, source } from "./sound.ts";
 import carrier from "./stock.ts?worker&url";
 import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
-import { lift, players, role, seat, tie } from "./players.ts";
+import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
 import { able, cause, empty, makeStill, tell, WAITS } from "./stall.ts";
 import { linked, unheard } from "./time.ts";
@@ -687,11 +687,16 @@ function playingNow() {
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
 let retried = "";
 let began = "";
+/** Телевизор не дал декодер: его ещё держит прошлый клип или второе видео. Сам клип цел, и листать песни незачем */
+const STARVED = /PIPELINE_ERROR_(INITIALIZATION_FAILED|INVALID_STATE)/;
+/** Столько миллисекунд ждём, пока декодер освободится */
+const RELEASE = 2500;
+/** Какому отрывку такое ожидание уже дали */
+let begged = "";
 /** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера.
  *  spoiled: до декодера дошли испорченные байты. Браузер держит их в памяти и с того же адреса прочтёт их снова,
  *  на сервер даже не заглянет. С новым адресом скачает клип заново */
-function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
-  const at = player.currentTime;
+function reopen(anew = player.src.startsWith("blob:"), spoiled = false, at = player.currentTime) {
   const own = !!S && !!playing && (anew || bent(player.src));
   const src = own ? address(playing) : player.src;
   if (spoiled && !src.startsWith("blob:"))
@@ -712,11 +717,11 @@ function broke() {
     return noOpener();
   }
   if (leave(player.src)) return reopen(true);
-  monitor.fail();
+  const twin = monitor.fail();
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места. 3: MEDIA_ERR_DECODE
   if (retried !== cue) {
     const was = (retried = cue);
-    began = why;
+    began = twin ? `${why}, second video` : why;
     const retry = () => cue === was && player.error && reopen(undefined, player.error.code === 3);
     setTimeout(() => void weigh().then(retry), 400);
     return;
@@ -726,6 +731,21 @@ function broke() {
     // Клип цел, не дошла только его звуковая дорожка: песню не листаем, ждём хозяина или «играть» на карточке
     halted = "Звук не загрузился";
     return phone?.silent();
+  }
+  if (begged !== cue && STARVED.test(why)) {
+    if (heir && giveUp("clip does not open")) return; // прежняя страница ждать не станет
+    const was = (begged = cue);
+    const at = video.currentTime;
+    unload(video);
+    filmed = ""; // в видео пусто: понадобится раньше срока, откроют и без нас
+    const retry = () => {
+      if (cue !== was || player !== video || video.getAttribute("src")) return;
+      filmed = playing;
+      fresh = true;
+      reopen(true, false, at);
+    };
+    setTimeout(retry, RELEASE);
+    return;
   }
   void refused(why);
 }

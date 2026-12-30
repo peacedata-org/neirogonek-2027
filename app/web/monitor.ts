@@ -4,6 +4,11 @@
 import { address } from "./ahead.ts";
 
 type Song = { clip: string };
+/** Samsung второе видео не роняет, а запускает, и ошибка достаётся главному: после отрывков у него не открывались песни
+ *  (журнал 30 декабря 2026). По отзывам разработчиков, видео там работает только одно. Второго не заводим, на мониторе заставка */
+const LONE = /tizen/i.test(navigator.userAgent);
+/** Столько миллисекунд после второго видео главное может споткнуться из-за него */
+const TRAIL = 10_000;
 type Playing = HTMLVideoElement & { getVideoPlaybackQuality?: () => VideoPlaybackQuality };
 
 /** Заставка вместо чёрного прямоугольника */
@@ -24,7 +29,9 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
   let from = 0;
   let small: HTMLVideoElement | null = null;
   /** Сколько раз телевизор не потянул два видео. Первый раз прощаем до следующего отрывка, дальше не пробуем */
-  let falls = 0;
+  let falls = LONE ? 2 : 0;
+  /** Когда второе видео убрали */
+  let gone = 0;
   let weak = false;
   /** Когда отрывок кончился: монитор ждёт первого кадра песни в главном видео */
   let left = 0;
@@ -52,6 +59,7 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
     small.load(); // без этого декодер остаётся занят
     small.remove();
     small = null;
+    gone = Date.now();
   }
   function clear() {
     drop();
@@ -145,8 +153,14 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
       drop();
       left = Date.now();
     },
-    /** Главное видео споткнулось. Второй декодер мог быть причиной */
-    fail: () => small && giveUp(),
+    /** Главное видео споткнулось. true: второе видео ещё идёт или только что было, и причиной могло быть оно.
+     *  Споткнулось сразу после него: декодер один, и второго больше не заводим */
+    fail() {
+      if (small) giveUp();
+      else if (Date.now() - gone < TRAIL) falls = 2;
+      else return false;
+      return true;
+    },
     /** Зовётся вместе с остальным ходом эфира. on: отрывок на экране, эфир не на паузе; ready: главное видео показывает кадр */
     step(on: boolean, ready: boolean) {
       if (!clip) return;
