@@ -2186,6 +2186,17 @@ describe("реклама", () => {
     return s;
   };
 
+  it("отсчёт начинается с включения эфира, а не с конца первой песни", () => {
+    const s = on({ on: false });
+    later(AD_FIRST);
+    s.do({ a: "ok" });
+    later(AD_FIRST - 1);
+    end(s);
+    expect(isAd(s.view().next[0])).toBe(false);
+    later(1);
+    end(s);
+    expect(isAd(s.view().next[0])).toBe(true);
+  });
   it("за вечер выходит дважды: через полчаса и ещё через час", () => {
     const s = on();
     const at: number[] = [];
@@ -2218,6 +2229,17 @@ describe("реклама", () => {
     end(s);
     expect(s.cur.id).toBe(ordered);
     expect(s.s.q).toBe(0);
+  });
+  it("во время ролика можно сменить настройку 18+ и поставить песню первой", () => {
+    const s = due();
+    end(s);
+    expect(s.do({ a: "want", x: `+${ADULT}` })).toBe(true);
+    expect(isAd(s.cur)).toBe(true);
+    const pick = s.view().up[3]!;
+    expect(s.do({ a: "place", x: pick, after: s.view().song.id })).toBe(true);
+    end(s);
+    expect(s.cur.id).toBe(pick);
+    expect(complete(s)).toBe(true);
   });
   it("«Дальше» с песни её не включает, а с неё самой ведёт к следующей", () => {
     const s = due();

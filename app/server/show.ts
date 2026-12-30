@@ -382,7 +382,7 @@ export class Show {
   /** Вступила песня: пора ли поставить после неё рекламу. Решаем заранее, чтобы экран успел её скачать */
   private planAd() {
     const { ad } = this.s;
-    if (!this.ad || ad.now === "soon") return;
+    if (!this.ad || !this.s.on || ad.now === "soon") return;
     const past = ad.from === null ? 0 : Date.now() - ad.from;
     if (ad.from === null || (ad.shown && past > AD_FORGET)) this.s.ad = { from: Date.now(), shown: 0, now: null };
     else if (ad.shown < AD_TIMES && past >= (ad.shown ? AD_AGAIN : AD_FIRST) && this.adFits) ad.now = "soon";
@@ -462,6 +462,8 @@ export class Show {
   }
 
   private go(mode: Mode) {
+    // Полчаса считаем с включения эфира, в том числе время первой песни.
+    if (!this.s.on && this.ad) this.s.ad.from = Date.now();
     Object.assign(this.s, { mode, card: null, say: null, intro: false, on: true, qr: false, again: null, panel: null });
   }
 
@@ -650,6 +652,8 @@ export class Show {
   /** Песню перетащили и поставили сразу после `after`. Среди заказов она заказ, ниже них играет сама по себе */
   private put(id: string, after: string, who?: string) {
     const s = this.s;
+    // Пульт ставит первую песню сразу за тем, что сейчас в эфире.
+    if (this.advert && after === this.cur.id) after = this.here.id;
     const seen = [this.here, ...this.up].map((x) => x.id);
     if (id === after || !seen.includes(after) || !(seen.includes(id) || s.later.includes(id))) return false;
     // Очередь идёт по кругу: после последней песни снова сыгранные
@@ -1205,7 +1209,7 @@ export class Show {
           s.taste = { ...s.taste, [key]: s.taste[key] ? 0 : 1 };
           this.retune();
           // Выключили, пока такая песня звучит: сразу переходим к следующей
-          if (!this.allowed(this.cur.id)) this.jump();
+          if (!this.advert && !this.allowed(this.cur.id)) this.jump();
           return true;
         } else if (want === undefined || !this.tuning.pills.some((p) => p.key === key)) return false;
         else if (want) s.taste = { ...s.taste, [key]: want };
