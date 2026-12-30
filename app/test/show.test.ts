@@ -2278,6 +2278,19 @@ describe("реклама", () => {
     expect(other.cur.id).toBe(pick);
     expect(complete(other)).toBe(true);
   });
+  it("подводки нет: готовая реплика не звучит ни перед рекламой, ни на стыках", () => {
+    const s = due({ talks: true });
+    const line = "А сейчас будет реклама!";
+    s.report({ n: s.s.n, pos: 195, dur: 200, near: true }, line);
+    expect(s.s.say).toBeNull();
+    s.report({ n: s.s.n, ended: true }, line);
+    expect(isAd(s.cur)).toBe(true);
+    expect(s.s.say).toBeNull();
+    s.report({ n: s.s.n, pos: 18, dur: 22, near: true }, line);
+    s.report({ n: s.s.n, ended: true }, line);
+    expect(isAd(s.cur)).toBe(false);
+    expect(s.s.say).toBeNull();
+  });
   it("в меню, у полуночи и без файла её нет, Аркадий рядом с ней молчит", () => {
     const s = due();
     expect(s.between).toBeNull();

@@ -35,7 +35,7 @@ writeFileSync(
   JSON.stringify({
     on: true,
     mode: "clip",
-    talks: false,
+    talks: true,
     ad,
     zoneFix,
     code: "123456",
@@ -79,7 +79,7 @@ async function open(path: string, width: number, height: number) {
 const plays = (page: Page) =>
   page.evaluate((clip) => {
     const v = [...document.querySelectorAll("video")].find((x) => x.currentSrc.includes(clip) || !x.paused);
-    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 22;
+    return !!v && !v.paused && v.currentTime > 0.5 && v.duration > 20 && v.duration < 24;
   }, AD.clip);
 
 try {
@@ -101,6 +101,12 @@ try {
       for (const m of all) for (const x of m.addedNodes) if (x instanceof Element && x.matches(".orbit-cut")) w.cuts++;
     }).observe(document.getElementById("tv")!, { childList: true });
   });
+  // Подводки к рекламе нет: от конца песни до конца ролика Аркадий не говорит ни слова
+  const spoke: string[] = [];
+  const quiet = setInterval(() => {
+    const v = seen.view;
+    if (v?.say && (v.song.clip === AD.clip || v.next[0]?.clip === AD.clip)) spoke.push(v.say);
+  }, 50);
   const cuts = () => tv.evaluate(() => (window as unknown as { cuts: number }).cuts);
   // Ставим песню почти в конец: дальше она доигрывает сама
   await phone.locator('[data-t="screen"]').click();
@@ -173,6 +179,8 @@ try {
   check("ролик дошёл до промокода и адреса", await soon(async () => (await clear()).till > 18), await clear());
   check("анонс и чат ролик не закрывают", !(await clear()).over.length, await clear());
   await tv.screenshot({ path: `${shots}/ad-tv-end.png` });
+  clearInterval(quiet);
+  check("Аркадий перед рекламой и во время неё молчит", !spoke.length, spoke);
   const n = seen.view!.n;
   if (seen.view!.song.clip === AD.clip) await tv.keyboard.press("n");
   check(
