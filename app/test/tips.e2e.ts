@@ -32,11 +32,19 @@ async function visit(options: BrowserContextOptions, path = "/tips") {
   page.setDefaultTimeout(6000);
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   await page.goto(site.base + path);
-  return { context, page, seen };
+  /** Оплата открывается отдельной вкладкой. Ждём её адрес и закрываем */
+  const leaves = async (press: () => Promise<unknown>) => {
+    const [tab] = await Promise.all([context.waitForEvent("page"), press()]);
+    await tab.waitForURL(/^https:/);
+    const url = tab.url();
+    await tab.close();
+    return url;
+  };
+  return { context, page, seen, leaves };
 }
 
 try {
-  const { context, page, seen } = await visit(PHONE);
+  const { context, page, seen, leaves } = await visit(PHONE);
   const card = page.locator("[value=AC]");
   const own = page.locator("#own");
   const total = page.locator("#total");
@@ -48,7 +56,12 @@ try {
 
   await pick("Ящик").click();
   check("сумма на кнопке идёт за выбором", (await total.innerText()) === "1000 ₽", await total.innerText());
-  await Promise.all([page.waitForURL("https://yoomoney.ru/**"), card.click()]);
+  const till = await leaves(() => card.click());
+  check(
+    "оплата в отдельной вкладке, страница на месте",
+    till.startsWith("https://yoomoney.ru/") && page.url() === `${site.base}/tips`,
+    till,
+  );
   const paid = Object.fromEntries(seen.paid ?? []);
   check(
     "в ЮMoney ушли кошелёк, сумма и способ",
@@ -57,14 +70,16 @@ try {
   );
   check("вернут на «Спасибо»", !!paid.successURL?.endsWith("/tips?spasibo"), paid);
 
-  await page.goBack();
   await own.fill("5");
   await card.click();
-  check("меньше десяти рублей не берём", page.url().startsWith(site.base), page.url());
+  check(
+    "меньше десяти рублей не берём",
+    (await own.evaluate((e: HTMLInputElement) => !e.validity.valid)) && context.pages().length === 1,
+  );
   await own.fill("333");
   check("своя сумма видна на кнопке", (await total.innerText()) === "333 ₽", await total.innerText());
   await page.screenshot({ path: `${shots}/own.png`, fullPage: true });
-  await Promise.all([page.waitForURL("https://yoomoney.ru/**"), page.locator("[value=PC]").click()]);
+  await leaves(() => page.locator("[value=PC]").click());
   check(
     "своя сумма уходит, способ «кошелёк»",
     seen.paid?.get("sum") === "333" && seen.paid.get("paymentType") === "PC" && seen.paid.getAll("sum").length === 1,
@@ -75,7 +90,7 @@ try {
   await own.fill("5");
   await pick("Мандарин").click();
   check("выбрали готовую: своя стирается", (await own.inputValue()) === "");
-  await Promise.all([page.waitForURL("https://yoomoney.ru/**"), card.click()]);
+  await leaves(() => card.click());
   check("забытое число не мешает", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
 
   await page.goto(`${site.base}/tips`);
@@ -87,12 +102,12 @@ try {
   await page.keyboard.press("Tab");
   check("Tab дошёл до своей суммы", await own.evaluate((e) => e === document.activeElement));
   await page.keyboard.press("Tab");
-  await Promise.all([page.waitForURL("https://yoomoney.ru/**"), page.keyboard.press("Enter")]);
+  await leaves(() => page.keyboard.press("Enter"));
   check("мимо своей суммы прошли, готовая осталась", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
 
   await page.goto(`${site.base}/tips`);
-  await Promise.all([page.waitForURL(link), page.locator(".sbp").click()]);
-  check("СБП ведёт на CloudTips", page.url() === link, page.url());
+  const sbp = await leaves(() => page.locator(".sbp").click());
+  check("СБП ведёт на CloudTips", sbp === link, sbp);
   await context.close();
 
   const small = await visit({ ...PHONE, viewport: { width: 320, height: 568 } });
@@ -109,7 +124,7 @@ try {
   // Без скрипта: сломался или не дошёл
   const plain = await visit({ ...PHONE, javaScriptEnabled: false });
   check("без скрипта поля для своей суммы нет", await plain.page.locator("#own").isHidden());
-  await Promise.all([plain.page.waitForURL("https://yoomoney.ru/**"), plain.page.locator("[value=AC]").click()]);
+  await plain.leaves(() => plain.page.locator("[value=AC]").click());
   check("без скрипта готовая сумма уходит", plain.seen.paid?.get("sum") === "200", [...(plain.seen.paid ?? [])]);
   await plain.context.close();
 
@@ -119,6 +134,20 @@ try {
   await done.page.evaluate(() => document.fonts.ready);
   await done.page.screenshot({ path: `${shots}/thanks.png`, fullPage: true });
   await done.context.close();
+
+  // На лендинге может идти эфир: он остаётся в своей вкладке
+  for (const [name, size] of Object.entries({ phone: PHONE, wide: { viewport: { width: 1280, height: 800 } } })) {
+    const hello = await visit(size, "/");
+    const treat = hello.page.locator("#mandarin");
+    await treat.locator("a").scrollIntoViewIfNeeded();
+    await hello.page.waitForFunction(() => document.querySelector<HTMLImageElement>("#mandarin img")!.naturalWidth > 0);
+    await treat.screenshot({ path: `${shots}/hello-${name}.png` });
+    const [tab] = await Promise.all([hello.context.waitForEvent("page"), treat.locator("a").click()]);
+    await tab.waitForLoadState();
+    check(`лендинг, ${name}: «Угостить» открывает /tips рядом`, tab.url() === `${site.base}/tips`, tab.url());
+    check(`лендинг, ${name}: сам на месте`, new URL(hello.page.url()).pathname === "/", hello.page.url());
+    await hello.context.close();
+  }
 } finally {
   await chrome.close();
   await site.stop();
