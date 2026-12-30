@@ -1,7 +1,7 @@
 import type { Line, View } from "../shared.ts";
 import { complain } from "./fail.ts";
 import { blank, haul, HEAVY, type Part, PULSE, SOLID, SPOILED } from "./haul.ts";
-import { cut, has, step } from "./heads.ts";
+import { cut, has, hurry, step } from "./heads.ts";
 import { night } from "./ripe.ts";
 import type { Answer, Ask } from "./stock.ts";
 
@@ -380,6 +380,11 @@ export function heads(playing: string[], next: Song[], { n, left, goes, at }: Ai
   if (goes) again = n;
   const want = next.filter((s) => !playing.includes(s.clip) && !kept.has(s.clip)).map((s) => nearest(s.clip));
   return step(want, n, left, goes && straight && !busy && !night(at));
+}
+/** Песню переключили, прежняя ещё стихает (hurry в heads.ts). Клип здесь или едет целиком: чужое начало только мешало бы */
+export function rush(clip: string) {
+  if (kept.has(clip) || (busy && busy.clip === clip)) cut();
+  else if (straight) hurry(nearest(clip));
 }
 /** Плеер возьмёт начало этой песни из кэша */
 export const headed = (clip: string) => !kept.has(clip) && has(nearest(clip));

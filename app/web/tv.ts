@@ -8,7 +8,7 @@ import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
-import { bent, leave, lyrics, nearest, note, reach, ready, stock, stocked, weigh, yieldTo } from "./ahead.ts";
+import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -949,6 +949,8 @@ function change(turned = false) {
   }
   leaving = loaded > 0 && !piece() && !player.paused && !player.ended && player.volume > 0.03;
   if (!leaving) return void ((turned && swap.pass()) || load(S!));
+  // 0,7 с прежняя стихает, а начало новой уже едет
+  if (begins && headsOn() && player === video && S!.song.clip !== playing) rush(S!.song.clip);
   setTimeout(() => {
     if (cue !== now) return;
     leaving = false;

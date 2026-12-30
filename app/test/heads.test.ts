@@ -146,6 +146,45 @@ describe("канал сначала песне, которая играет", ()
   });
 });
 
+describe("песню переключили, а прежняя ещё стихает", () => {
+  test("чужое начало бросаем и берём её, а потом очередь идёт дальше по одному", async () => {
+    head = (clip) => (clip === "a" ? never() : good());
+    await look();
+    page.rush("z");
+    await pass();
+    expect([asked, cuts, page.headed("z")]).toEqual([["a", "z"], ["a"], true]);
+    head = never;
+    await looks(3, { n: 2 });
+    expect(asked).toEqual(["a", "z", "a"]);
+  });
+  test("не успело: плеер открывает клип сам", async () => {
+    head = never;
+    page.rush("z");
+    page.yieldTo("z");
+    await pass();
+    expect([cuts, page.headed("z")]).toEqual([["z"], false]);
+  });
+  test("начало уже взято или едет: второй раз не просим", async () => {
+    await look();
+    page.rush("a");
+    head = never;
+    await look();
+    page.rush("b");
+    await pass();
+    expect([asked, cuts]).toEqual([["a", "b"], []]);
+  });
+  test("клип лежит или едет целиком: начала не просим, а чужое бросаем", async () => {
+    page.stock(["x"], [song("c")], true);
+    page.rush("c"); // ещё едет
+    await pass();
+    head = never;
+    page.rush("z");
+    page.rush("c"); // уже здесь
+    await pass();
+    expect([asked, cuts]).toEqual([["c весь", "z"], ["z"]]);
+  });
+});
+
 describe("не вышло", () => {
   test("не уложилось в десять секунд: до следующей песни не трогаем, остальные берём", async () => {
     head = (clip) => (clip === "a" ? never() : good());
