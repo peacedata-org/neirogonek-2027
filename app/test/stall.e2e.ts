@@ -37,8 +37,9 @@ const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/
 
 /** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
  *  поэтому страница узнаёт об этом только в конце. /thin: отдаёт первые секунды и замолкает, а связь держит.
- *  /drip: дальше шлёт по 16 КБ в секунду, для клипа это мало, но это не тишина */
+ *  /drip: дальше шлёт по 5 КБ в секунду, как 30 декабря. При 16 КБ/с клип успевал пойти до обхода */
 const TORN = 3_000_000;
+const DRIP = 1250;
 const caddy = createServer(async (req, res) => {
   const [, id, torn] = req.url!.split("/");
   const file = Bun.file(`${REAL}/clips/${id}.mp4`);
@@ -52,8 +53,8 @@ const caddy = createServer(async (req, res) => {
     const part = Buffer.from(await file.slice(from, Math.max(from, end)).arrayBuffer());
     if (part.length) res.write(part);
     if (torn === "thin") return;
-    for (let at = Math.max(from, end); at <= to && !res.destroyed; at += 4096) {
-      res.write(Buffer.from(await file.slice(at, Math.min(at + 4096, to + 1)).arrayBuffer()));
+    for (let at = Math.max(from, end); at <= to && !res.destroyed; at += DRIP) {
+      res.write(Buffer.from(await file.slice(at, Math.min(at + DRIP, to + 1)).arrayBuffer()));
       await Bun.sleep(250);
     }
     return;
@@ -370,7 +371,12 @@ async function jam() {
       const { currentTime, src } = document.querySelector("video")!;
       return { at: currentTime, blob: src.startsWith("blob:") };
     });
-  const goes = fell > 0 && (await soon(async () => (await now()).at > fell + 2, 45_000));
+  const goes =
+    fell > 0 &&
+    (await soon(async () => {
+      const { at, blob } = await now();
+      return blob && at > fell + 2;
+    }, 45_000));
   const then = await now();
   check("клип забрали в обход, и он идёт дальше сам", goes && then.blob, { fell, then, round: x.it.round });
   check("та же песня и с того же места", goes && x.show().n === n && then.at < fell + 15, [n, x.show().n, fell, then]);
