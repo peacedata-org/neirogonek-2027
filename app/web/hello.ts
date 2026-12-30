@@ -69,8 +69,9 @@ voice.onended =
       reading = false;
       balance();
     };
-function play(file: string, host: Element | null, asked = false) {
-  if (!on || (airing && !asked)) return host ? talk(host, 1800) : undefined;
+/** asked: нажали сами, отвечает и поверх эфира. aloud: просили именно вслух, «Без звука» на пульте не мешает */
+function play(file: string, host: Element | null, asked = false, aloud = false) {
+  if ((!on && !aloud) || (airing && !asked)) return host ? talk(host, 1800) : undefined;
   const mine = ++request;
   voice.src = file;
   voice.onloadedmetadata = () => host && talk(host, voice.duration * 1000);
@@ -605,7 +606,7 @@ $("off").onclick = () => {
 
 // Отзыв
 
-$("read").onclick = () => play(mamaSay, null, true);
+$("read").onclick = () => play(mamaSay, null, true, true);
 $("yes").onclick = () => ($("useful").textContent = "Мама благодарит");
 $("no").onclick = () => ($("useful").textContent = "Мама всё видит. Засчитано «Да»");
 

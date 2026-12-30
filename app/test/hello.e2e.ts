@@ -495,6 +495,10 @@ async function modern(name: keyof typeof sizes) {
       (await page.locator("#sound").getAttribute("aria-pressed")) === "false" &&
         (await tv.locator("#v").evaluate((v: HTMLVideoElement) => v.volume)) === 0,
     );
+    await page.locator("#off").click();
+    check(`${name}: без звука на кнопку «Выключить» отвечает только текстом`, (await say()).length === 3);
+    await page.locator("#read").click();
+    check(`${name}: отзыв просят прочитать вслух: звучит и при «Без звука»`, (await say()).length === 4);
   }
   await page.locator("#off").click();
   check(
