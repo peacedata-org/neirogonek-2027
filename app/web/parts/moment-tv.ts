@@ -3,6 +3,7 @@ import type { View } from "../../shared.ts";
 import { type Frame, makeFrame } from "./moment-frame.ts";
 import finaleFile from "./moment/finale.mp3";
 import themeFile from "./moment/theme.mp3";
+import { voiceAt } from "../ahead.ts";
 import { source } from "../sound.ts";
 
 /** Круг темы в секундах, из tools/moment/music.py. Дальше в файле только затухание: на него ложится следующий круг */
@@ -78,7 +79,7 @@ export function makeMoment(tv: HTMLElement, volume: Volume) {
   }
   function say(file: string) {
     quiet();
-    voice.src = `/voice/${file}`;
+    voice.src = voiceAt(file);
     // На «Да» сначала салют, потом слова
     speech = setTimeout(
       () => {

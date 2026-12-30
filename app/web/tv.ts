@@ -11,6 +11,7 @@ import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Pro
 import { ending, voicing } from "./aloud.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
 import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
+import { voiceAt } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
 import { drawDial } from "./dial.ts";
@@ -146,7 +147,7 @@ function type(digit: string) {
       refusal = x.say || "Не подошло";
       drawTyped();
       if (!x.voice) return;
-      voice.src = `/voice/${x.voice}`;
+      voice.src = voiceAt(x.voice);
       voice.volume = voiceVolume();
       voice.play().catch(() => {});
     })

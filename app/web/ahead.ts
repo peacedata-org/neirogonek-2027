@@ -89,6 +89,9 @@ export function address(clip: string, path = `/clip/${clip}`) {
   const query = [versions[clip] && `v=${versions[clip]}`, skewed && "skew=1"].filter(Boolean).join("&");
   return query ? `${path}?${query}` : path;
 }
+/** Запись голоса. Больному браузеру (skewed ниже) и ей нужен особый адрес: начало он берёт верно, а с четвёртой секунды
+ *  Аркадий замолкал на полуслове */
+export const voiceAt = (name: string) => address(name, `/voice/${name}`);
 
 /** Браузер, который сам пересылает запросы страницы (Яндекс Браузер lite на телевизорах), берёт кусок клипа не с того
  *  места: просим с байта N, а WebView отсчитывает начало ещё раз и отдаёт то, что лежит с 2N. Первый запрос идёт с нуля и

@@ -1,5 +1,6 @@
 /** Аркадий договаривает: второй экран не замолкает вслед за первым, перезапуск сервера не обрывает голос, а запись,
- *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Запуск: bun run test speech */
+ *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Телевизор, который берёт куски не с того
+ *  места, слышит запись целиком. Запуск: bun run test speech */
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -23,8 +24,13 @@ function check(what: string, ok: boolean, more: unknown = "") {
 const SAY =
   "Вот это было громко! Салат дослушал вместе с нами и просит добавки. Устраивайтесь поудобнее, ложки не убирайте: дальше ещё одна хорошая песня.";
 const SECONDS = 14;
-const tone = `-v error -f lavfi -i sine=f=220:d=${SECONDS} -b:a 64k -ar 44100 -f mp3 -`.split(" ");
-const mp3 = Buffer.from(await new Response(Bun.spawn(["ffmpeg", ...tone]).stdout).arrayBuffer());
+async function tone(seconds: number) {
+  const args = `-v error -f lavfi -i sine=f=220:d=${seconds} -b:a 64k -ar 44100 -f mp3 -`.split(" ");
+  return Buffer.from(await new Response(Bun.spawn(["ffmpeg", ...args]).stdout).arrayBuffer());
+}
+const mp3 = await tone(SECONDS);
+/** Что сервис голоса отдаёт сейчас */
+let take = mp3;
 /** Слова каждый раз новые: запись, которая уже в памяти, сеть не проверила бы */
 let times = 0;
 const words = () => JSON.stringify({ say: `Номер ${++times}! ${SAY}`, remember: [] });
@@ -32,7 +38,7 @@ const fake = Bun.serve({
   port: PORT + 1,
   hostname: "127.0.0.1",
   fetch: (r) =>
-    r.url.endsWith("/speak") ? new Response(mp3) : Response.json({ choices: [{ message: { content: words() } }] }),
+    r.url.endsWith("/speak") ? new Response(take) : Response.json({ choices: [{ message: { content: words() } }] }),
 });
 await Bun.write(`${data}/.env`, `LLM_BASE_URL=http://127.0.0.1:${PORT + 1}\nLLM_API_KEY=x\nLLM_MODEL=x\n`);
 /** Плохая сеть: половина записи пришла, дальше обрыв, и повторные просьбы не помогают */
@@ -52,6 +58,44 @@ const torn = createServer((req, res) => {
 await new Promise<void>((ok) => torn.listen(0, "127.0.0.1", ok));
 
 const base = `http://127.0.0.1:${PORT}`;
+/** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
+ *  Первый ответ на открытый Range ограничиваем 32 КиБ: иначе Chrome может скачать запись одним запросом.
+ *  Это условие опыта, размер куска на телевизоре неизвестен. */
+const ranges: string[] = [];
+const lite = createServer((req, res) => {
+  const { range } = req.headers;
+  const from = Number(/=(\d+)/.exec(range ?? "")?.[1] ?? 0);
+  const voice = req.url!.startsWith("/voice/");
+  if (voice && range) ranges.push(range);
+  const answer = async () => {
+    const r = await fetch(base + req.url, { headers: range ? { Range: range } : {} });
+    const body = Buffer.from(await r.arrayBuffer()).subarray(from);
+    if (!r.ok || !body.length) return void res.destroy();
+    const place = r.headers.get("content-range");
+    const first = voice && range === "bytes=0-" && place && body.length > 32768;
+    const part = first ? body.subarray(0, 32768) : body;
+    res.writeHead(r.status, {
+      "Content-Type": r.headers.get("content-type")!,
+      "Accept-Ranges": "bytes",
+      "Content-Length": part.length,
+      ...(place && { "Content-Range": first ? `bytes 0-32767/${place.split("/")[1]}` : place }),
+    });
+    res.end(part);
+  };
+  answer().catch(() => res.destroy());
+});
+await new Promise<void>((ok) => lite.listen(0, "127.0.0.1", ok));
+/** Пропускает через lite голос и пробу, с которой страница узнаёт такой браузер. Клипы проверяет stall, им хватит обычного адреса */
+async function bend(page: Page) {
+  const { port } = lite.address() as AddressInfo;
+  await page.route(/\/(voice|clip)\//, (r) => {
+    const asked = r.request().url();
+    const sick = /\/voice\/|\/clip\/toon\./.test(asked);
+    return r.continue({
+      url: sick ? asked.replace(base, `http://127.0.0.1:${port}`) : asked.replace(/[?&]skew=1/, ""),
+    });
+  });
+}
 async function start() {
   const env = {
     ...process.env,
@@ -90,7 +134,7 @@ type Look = {
   volume: number;
   links: number;
 };
-async function screen(room = "") {
+async function screen(room = "", before?: (page: Page) => Promise<void>) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.on("pageerror", (e) => check(`ошибка на странице: ${e.message}`, false));
   let links = 0;
@@ -102,6 +146,7 @@ async function screen(room = "") {
     });
   });
   if (room) await page.addInitScript((x) => localStorage.setItem("room", x), room);
+  if (before) await before(page);
   await page.goto(`${base}/tv${room ? "" : "?new"}`);
   await page.locator("#hello .codes:not(:empty)").waitFor({ state: "attached", timeout: 15_000 });
   await page.evaluate(() => {
@@ -144,10 +189,10 @@ async function phone(room: string) {
   return { view: () => view!, send: (x: unknown) => ws.send(JSON.stringify(x)), close: () => ws.close() };
 }
 /** Запись прошла один раз, до конца и без остановок. При конце Chrome шлёт ещё и pause */
-const whole = ({ heard }: Look) =>
+const whole = ({ heard }: Look, seconds = SECONDS) =>
   heard.filter((x) => x.what === "play").length === 1 &&
   heard.at(-1)?.what === "ended" &&
-  heard.every((x) => x.what !== "pause" || x.at > SECONDS - 0.5);
+  heard.every((x) => x.what !== "pause" || x.at > seconds - 0.5);
 
 const sings = (p: Page) =>
   p.evaluate(() => {
@@ -234,6 +279,33 @@ try {
   check("запись и правда не дошла до конца", !cut.heard.some((x) => x.what === "ended"), cut.heard);
   await until("музыка вернулась", async () => (await loud.look()).volume > quiet * 3, 8000);
   hand.close();
+  await loud.page.context().close();
+
+  // Браузер берёт куски не с того места. Запись как у живого приветствия, десять секунд.
+  take = await tone(10);
+  const telly = await screen("", bend);
+  const cuts: string[] = [];
+  telly.page.on("request", (r) => {
+    const { fail } = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
+    if (String(fail).startsWith("Voice cut")) cuts.push(fail);
+  });
+  hand = await phone((await telly.page.evaluate(() => localStorage.getItem("room")))!);
+  hand.send({ do: { a: "go", x: "clip" } });
+  await until("клип пошёл", () => sings(telly.page), 30_000);
+  await telly.forget();
+  ranges.length = 0;
+  hand.send({ ask: "Как дела?" });
+  await until("ответ", async () => talks(await telly.look()));
+  await until("договорил", async () => !(await telly.look()).aside, 30_000);
+  const last = await telly.look();
+  console.log("lite:", [...new Set(ranges)].join(", "), last.heard.at(-1)?.at, "с");
+  check("куски не с того места: реплика дошла до ended", whole(last, 10) && !cuts.length, [last.heard, cuts]);
+  check(
+    "она шла из сети, и середину просили отдельно",
+    last.heard[0]?.from === "сеть" && ranges.includes("bytes=32768-"),
+    ranges,
+  );
+  hand.close();
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);
 } finally {
@@ -241,8 +313,10 @@ try {
   server.kill();
   await server.exited;
   void fake.stop(true);
-  torn.closeAllConnections();
-  torn.close();
+  for (const x of [torn, lite]) {
+    x.closeAllConnections();
+    x.close();
+  }
   rmSync(data, { recursive: true });
 }
 process.exit(failed ? 1 : 0);

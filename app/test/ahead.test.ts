@@ -874,7 +874,7 @@ const shifted: typeof answer = (url, _probe, _cut, range) => {
 };
 const addresses = () => {
   page.note([{ clip: "a", v: "7" }]);
-  return [page.address("a"), page.address("opener"), page.address("b", "/tune/b/40")];
+  return [page.address("a"), page.address("opener"), page.address("b", "/tune/b/40"), page.voiceAt("0f")];
 };
 test("браузер берёт куски не с того места: дальше все клипы по особому адресу, зеркала ему ни к чему", async () => {
   page.guide(given());
@@ -882,7 +882,7 @@ test("браузер берёт куски не с того места: даль
   expect(page.nearest("a")).toBe(`${M1}/clip/a`);
   answer = shifted;
   await page.weigh();
-  expect(addresses()).toEqual(["/clip/a?v=7&skew=1", "/clip/opener?skew=1", "/tune/b/40?skew=1"]);
+  expect(addresses()).toEqual(["/clip/a?v=7&skew=1", "/clip/opener?skew=1", "/tune/b/40?skew=1", "/voice/0f?skew=1"]);
   expect(page.nearest("a")).toBe("/clip/a?v=7&skew=1");
   const site = "https://show.example.org";
   const urls = ["/clip/a?v=7", "/clip/a?v=7&skew=1", "/clip/a?skew=1&again=x", "/tune/a"].map((x) => site + x);
@@ -901,7 +901,7 @@ test("здоровому браузеру обычный адрес, и спра
   await page.weigh();
   await page.weigh();
   expect(asked).toEqual(["/clip/toon.ask"]);
-  expect(addresses()).toEqual(["/clip/a?v=7", "/clip/opener", "/tune/b/40"]);
+  expect(addresses()).toEqual(["/clip/a?v=7", "/clip/opener", "/tune/b/40", "/voice/0f"]);
   expect(page.bent("https://show.example.org/clip/a")).toBe(false);
 });
 test("первый ответ потерялся, а браузер здоров: особый адрес не включаем и в другой раз спросим снова", async () => {
