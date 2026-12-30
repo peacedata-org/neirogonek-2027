@@ -299,7 +299,7 @@ test.concurrent("картинка уходит с подписью в ответ
   try {
     for (const path of [`${dir}/home.jpg`, `${out}/card.jpg`]) writeFileSync(path, new Uint8Array(bytes));
     writeFileSync(`${out}/notes.jpg`, "заметки");
-    writeFileSync(`${out}/heavy.jpg`, new Uint8Array((10 << 20) + 1).fill(255));
+    writeFileSync(`${out}/heavy.jpg`, Buffer.concat([new Uint8Array(bytes), new Uint8Array(10 << 20)]));
     const wrong = [`${dir}/home.jpg`, `${out}/notes.jpg`, `${out}/heavy.jpg`, `${out}/none.jpg`, ""];
     for (const path of wrong) expect((await chat("answer", key, "вот", "--photo", path)).code).toBe(1);
     expect((await chat("answer", key, "я".repeat(1025), "--photo", `${out}/card.jpg`)).code).toBe(1);
