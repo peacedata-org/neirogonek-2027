@@ -40,8 +40,9 @@ ANSWERS = 60
 PAIR = 86400
 # В чат пишем коротко. У самого Telegram предел 4096
 LONG = 3500
-# Подпись к картинке: тут предел самого Telegram
+# Подпись к картинке и вес самой картинки: тут пределы самого Telegram
 CAPTION = 1024
+HEAVY = 10 << 20
 PICTURES = (b"\xff\xd8\xff", b"\x89PNG\r\n")
 
 
@@ -428,6 +429,8 @@ def picture(path):
     # В data/ лежит семейное, а агента могут уговорить
     if path.is_relative_to(watch.DATA.resolve()):
         sys.exit("Из data/ картинки не отправляю")
+    if not path.is_file() or path.stat().st_size > HEAVY:
+        sys.exit("Нужен файл с картинкой, не больше 10 МБ")
     raw = path.read_bytes()
     if not raw.startswith(PICTURES):
         sys.exit("Нужна картинка JPEG или PNG")
@@ -563,7 +566,7 @@ def main():
         if a.do == "pair":
             return pair(env)
         text = sys.stdin.read() if a.text == "-" else a.text
-        photo = picture(a.photo) if a.photo else None
+        photo = picture(a.photo) if a.photo is not None else None
         if a.do == "say":
             return send(env, text, photo=photo)
         send(env, text, find(load(), a.key, a.more), take=a.do == "take", more=a.more, photo=photo)
