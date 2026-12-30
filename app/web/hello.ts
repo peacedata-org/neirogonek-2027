@@ -59,6 +59,7 @@ let airing = false;
 
 /** Аркадия попросили прочитать отзыв или выключиться: эфир на это время без звука */
 let reading = false;
+let request = 0;
 /** Громкость эфира при листании не меняется */
 const balance = () => tv?.contentWindow?.postMessage(reading ? 0 : 1, location.origin);
 voice.onended =
@@ -70,11 +71,13 @@ voice.onended =
     };
 function play(file: string, host: Element | null, asked = false) {
   if (!on || (airing && !asked)) return host ? talk(host, 1800) : undefined;
+  const mine = ++request;
   voice.src = file;
   voice.onloadedmetadata = () => host && talk(host, voice.duration * 1000);
   reading = asked;
   balance();
   voice.play().catch(() => {
+    if (mine !== request) return; // смена src отменила прошлую реплику, новая ещё звучит
     reading = false;
     balance();
   });
