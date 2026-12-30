@@ -57,8 +57,9 @@ let phone: HTMLIFrameElement | null = null;
 /** Эфир идёт, не на паузе */
 let airing = false;
 
-/** Аркадия попросили прочитать отзыв: эфир на это время без звука */
+/** Аркадия попросили прочитать отзыв или выключиться: эфир на это время без звука */
 let reading = false;
+let request = 0;
 /** Громкость эфира при листании не меняется */
 const balance = () => tv?.contentWindow?.postMessage(reading ? 0 : 1, location.origin);
 voice.onended =
@@ -68,13 +69,16 @@ voice.onended =
       reading = false;
       balance();
     };
-function play(file: string, host: Element | null, asked = false) {
-  if (!on || (airing && !asked)) return host ? talk(host, 1800) : undefined;
+/** asked: нажали сами, отвечает и поверх эфира. aloud: просили именно вслух, «Без звука» на пульте не мешает */
+function play(file: string, host: Element | null, asked = false, aloud = false) {
+  if ((!on && !aloud) || (airing && !asked)) return host ? talk(host, 1800) : undefined;
+  const mine = ++request;
   voice.src = file;
   voice.onloadedmetadata = () => host && talk(host, voice.duration * 1000);
   reading = asked;
   balance();
   voice.play().catch(() => {
+    if (mine !== request) return; // смена src отменила прошлую реплику, новая ещё звучит
     reading = false;
     balance();
   });
@@ -597,12 +601,12 @@ let pressed = 0;
 $("off").onclick = () => {
   const [file, line] = LINES[pressed++ % LINES.length]!;
   $("answer").textContent = line;
-  play(file, hosts[hosts.length - 1]!);
+  play(file, hosts[hosts.length - 1]!, true); // нажали сами: отвечает вслух и поверх эфира
 };
 
 // Отзыв
 
-$("read").onclick = () => play(mamaSay, null, true);
+$("read").onclick = () => play(mamaSay, null, true, true);
 $("yes").onclick = () => ($("useful").textContent = "Мама благодарит");
 $("no").onclick = () => ($("useful").textContent = "Мама всё видит. Засчитано «Да»");
 

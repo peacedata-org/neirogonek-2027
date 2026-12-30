@@ -119,11 +119,6 @@ async function pairs(page: Page, name: string) {
   await tv.locator("#vol.on", { hasText: "Громкость 0" }).waitFor();
   check(`${name}: на нуле клип сразу молчит`, (await volume()) === 0);
   await page.locator('#sound[aria-pressed="false"]').waitFor({ state: "attached" });
-  await page.locator("#read").evaluate((e: HTMLElement) => e.click());
-  check(
-    `${name}: при нуле Аркадий не читает отзыв`,
-    await page.evaluate(() => !(window as unknown as { said: string[] }).said.length),
-  );
   const song = (at: { locator: Page["locator"] }) => at.locator("#now b").innerText();
   const was = await song(phone);
   const clip = () => tv.locator("#v").evaluate((v: HTMLVideoElement) => ({ src: v.src, t: v.currentTime }));
@@ -252,13 +247,16 @@ async function modern(name: keyof typeof sizes) {
   page.setDefaultTimeout(9000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // Записываем каждую реплику страницы: пока идёт эфир, их быть не должно
+  // В эфире страница говорит только по просьбе
   await page.addInitScript(() => {
     const said: string[] = [];
     Object.assign(window, { said });
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      if (this instanceof HTMLAudioElement && top === window) said.push(decodeURI(this.src).split("/").pop()!);
+      if (this instanceof HTMLAudioElement && top === window) {
+        said.push(decodeURI(this.src).split("/").pop()!);
+        Object.assign(window, { reply: this });
+      }
       return play.call(this);
     };
   });
@@ -459,10 +457,31 @@ async function modern(name: keyof typeof sizes) {
     const hints = async () => (await remote.locator("#lesson").innerText()).includes("Как ");
     check(`${name}: пульт подсказывает по разделу`, await until(hints));
     check(`${name}: облачко о том, что на экране`, speaks);
-    await page.locator("#off").click();
-    check(`${name}: в эфире Аркадий со страницы молчит`, !(await say()).length);
+    const levels = await page.evaluate(() => {
+      const screen = document.querySelector<HTMLIFrameElement>("#screen iframe")!.contentWindow!;
+      const heard: number[] = [];
+      return new Promise<number[]>((resolve) => {
+        function listen(e: MessageEvent) {
+          if (e.source !== window || typeof e.data !== "number") return;
+          heard.push(e.data);
+          if (e.data === 1 && (window as unknown as { reply: HTMLAudioElement }).reply.ended) finish();
+        }
+        function finish() {
+          clearTimeout(timer);
+          screen.removeEventListener("message", listen);
+          resolve(heard);
+        }
+        const timer = setTimeout(finish, 8000);
+        screen.addEventListener("message", listen);
+        const off = document.getElementById("off")!;
+        off.click();
+        off.click();
+      });
+    });
+    check(`${name}: на кнопку «Выключить» отвечает вслух и в эфире`, (await say()).length === 2);
+    check(`${name}: звук возвращается только после второй реплики`, levels.join() === "0,0,1");
     await page.locator("#read").click();
-    check(`${name}: отзыв читает, только когда попросили`, (await say()).length === 1);
+    check(`${name}: отзыв читает, когда попросили`, (await say()).length === 3);
     await remote.locator(".dock [data-t=screen]").click();
     await remote.locator("#screen [data-a=mute]").click();
     await page.waitForTimeout(500);
@@ -471,12 +490,15 @@ async function modern(name: keyof typeof sizes) {
       (await page.locator("#sound").getAttribute("aria-pressed")) === "false" &&
         (await tv.locator("#v").evaluate((v: HTMLVideoElement) => v.volume)) === 0,
     );
+    await page.locator("#off").click();
+    check(`${name}: без звука на кнопку «Выключить» отвечает только текстом`, (await say()).length === 3);
+    check(
+      `${name}: Аркадий не выключается`,
+      (await page.locator("#answer").innerText()).startsWith("Какая настойчивость"),
+    );
+    await page.locator("#read").click();
+    check(`${name}: отзыв просят прочитать вслух: звучит и при «Без звука»`, (await say()).length === 4);
   }
-  await page.locator("#off").click();
-  check(
-    `${name}: Аркадий не выключается`,
-    (await page.locator("#answer").innerText()).match(/^(Не работает|Опять вы)/) !== null,
-  );
   // Окно тянут за край прямо в эфире, пульт то открыт, то закрыт: экран всегда внутри телевизора
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   for (const [width, open] of [
