@@ -1,0 +1,268 @@
+/* «На мандарины»: донат каналу. Вид как у открытки «Поделиться»: почти чёрный фон, косые плашки, мандарины в 3D */
+@font-face {
+  font-family: "Dela";
+  font-display: swap;
+  src: url("./hello/dela-400-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Dela";
+  font-display: swap;
+  src: url("./hello/dela-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
+}
+@font-face {
+  font-family: "Golos";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/golos.woff2") format("woff2");
+}
+:root {
+  --night: #100f15;
+  --card: #1f1d29;
+  --lilac: #c0aefd;
+  --pink: #f237f0;
+  --dim: #b5b1c4;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 16px 16px 40px;
+  background: var(--night);
+  color: #fff;
+  font:
+    17px/1.4 Golos,
+    system-ui,
+    sans-serif;
+  overflow-x: hidden;
+}
+img,
+svg {
+  display: block;
+  height: auto;
+}
+.logo {
+  display: block;
+  width: 150px;
+}
+.logo img {
+  width: 100%;
+}
+main {
+  max-width: 440px;
+  margin: 0 auto;
+}
+.hero {
+  width: 270px;
+  margin: 4px auto 0;
+}
+.ark {
+  width: 100%;
+}
+/* Ящик закрывает Аркадия по пояс */
+.crate {
+  position: relative;
+  width: 100%;
+  margin-top: -52px;
+}
+h1 {
+  position: relative;
+  margin: -34px 0 0;
+  text-align: center;
+  font:
+    400 30px/1.1 Dela,
+    Golos,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--night);
+  transform: rotate(-3deg);
+}
+h1 span {
+  display: table;
+  margin: 0 auto;
+  padding: 5px 16px 10px;
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--pink);
+}
+h1 span + span {
+  position: relative;
+  left: 24px;
+  margin-top: -2px;
+  padding: 3px 14px 8px;
+  font-size: 22px;
+  background: var(--lilac);
+}
+.lead {
+  margin: 26px 0 0;
+  text-align: center;
+}
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.pick {
+  position: relative;
+  cursor: pointer;
+}
+.pick input {
+  position: absolute;
+  opacity: 0;
+}
+.face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 12px 6px;
+  border-radius: 20px;
+  background: var(--card);
+}
+.face img {
+  width: 72px;
+  height: 68px;
+  object-fit: contain;
+}
+.face b {
+  margin-top: 8px;
+}
+.face span {
+  color: var(--dim);
+}
+.pick input:checked + .face {
+  box-shadow: 0 0 0 3px var(--pink);
+}
+.pick input:checked + .face span {
+  color: #fff;
+}
+.own {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+}
+.own[hidden] {
+  display: none;
+}
+#mine {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+#own {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--card);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+#own::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+#own::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+  opacity: 1;
+}
+#own:focus,
+#mine:checked + #own {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--pink);
+}
+.pay {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--lilac);
+  color: var(--night);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sbp {
+  background: #fff;
+}
+.pay small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+.purse {
+  display: block;
+  min-height: 48px;
+  margin: 6px auto 0;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.fine {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  text-align: center;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+}
+.pick input:focus-visible + .face {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+/* Широкий экран: Аркадий слева, деньги справа */
+@media (min-width: 900px) {
+  body {
+    padding: 28px 40px 48px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 440px;
+    gap: 70px;
+    align-items: center;
+    max-width: 1040px;
+  }
+  .hero {
+    width: 100%;
+  }
+  .crate {
+    margin-top: -106px;
+  }
+  h1 {
+    margin-top: 0;
+    font-size: 40px;
+  }
+  h1 span + span {
+    font-size: 28px;
+  }
+}

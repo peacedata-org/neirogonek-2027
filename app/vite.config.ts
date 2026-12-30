@@ -60,6 +60,7 @@ export default defineConfig({
         help: "web/help.html",
         admin: "web/admin.html",
         privacy: "web/privacy.html",
+        tips: "web/tips.html",
         vitrina: "web/vitrina.html",
         guard: "web/guard.ts",
       },
