@@ -460,9 +460,9 @@ async function modern(name: keyof typeof sizes) {
     check(`${name}: пульт подсказывает по разделу`, await until(hints));
     check(`${name}: облачко о том, что на экране`, speaks);
     await page.locator("#off").click();
-    check(`${name}: в эфире Аркадий со страницы молчит`, !(await say()).length);
+    check(`${name}: на кнопку «Выключить» отвечает вслух и в эфире`, (await say()).length === 1);
     await page.locator("#read").click();
-    check(`${name}: отзыв читает, только когда попросили`, (await say()).length === 1);
+    check(`${name}: отзыв читает, когда попросили`, (await say()).length === 2);
     await remote.locator(".dock [data-t=screen]").click();
     await remote.locator("#screen [data-a=mute]").click();
     await page.waitForTimeout(500);

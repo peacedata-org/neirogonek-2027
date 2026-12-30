@@ -57,7 +57,7 @@ let phone: HTMLIFrameElement | null = null;
 /** Эфир идёт, не на паузе */
 let airing = false;
 
-/** Аркадия попросили прочитать отзыв: эфир на это время без звука */
+/** Аркадия попросили прочитать отзыв или выключиться: эфир на это время без звука */
 let reading = false;
 /** Громкость эфира при листании не меняется */
 const balance = () => tv?.contentWindow?.postMessage(reading ? 0 : 1, location.origin);
@@ -597,7 +597,7 @@ let pressed = 0;
 $("off").onclick = () => {
   const [file, line] = LINES[pressed++ % LINES.length]!;
   $("answer").textContent = line;
-  play(file, hosts[hosts.length - 1]!);
+  play(file, hosts[hosts.length - 1]!, true); // нажали сами: отвечает вслух и поверх эфира
 };
 
 // Отзыв
