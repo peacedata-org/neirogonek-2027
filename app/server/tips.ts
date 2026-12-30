@@ -32,8 +32,7 @@ export function ways(text: string): Ways {
   return { wallet: lines.find((x) => /^4100\d{7,16}$/.test(x)), link: link && new URL(link).href, nets };
 }
 
-const logo = (coin: string) =>
-  `<svg class="coin" aria-hidden="true"><use href="#coin-${coin.toLowerCase()}"/></svg>`;
+const logo = (coin: string) => `<svg class="coin" aria-hidden="true"><use href="#coin-${coin.toLowerCase()}"/></svg>`;
 /** Плитки в один-два ряда. Неполный ряд растягивается, дырок нет (tips.css) */
 function tiles(nets: Ways["nets"]) {
   if (nets.length < 2) return "";
@@ -42,12 +41,12 @@ function tiles(nets: Ways["nets"]) {
     ({ id }, i) =>
       `<label><input type="radio" name="net" value="${id}"${i ? "" : " checked"}><span>${logo(NETS[id].sign)}${NETS[id].name}</span></label>`,
   );
-  return `<p>В какой сети?</p><div class="nets" style="--row:${row}">${all.join("")}</div>`;
+  return `<p>Берём любые монеты. Выберите сеть:</p><div class="nets" style="--row:${row}">${all.join("")}</div>`;
 }
 function panel({ id, address }: Ways["nets"][number]) {
   const { name, note, coins, any }: Net = NETS[id];
   const take = coins.map((x) => `<span>${logo(x)}${x}</span>`);
-  if (any) take.push("<span>любые</span>");
+  if (any) take.push('<span class="any">и любые другие</span>');
   return `<section data-net="${id}"><h2>${name}${note ? ` <small>${note}</small>` : ""}</h2><div class="take">${take.join("")}</div><i class="qr"></i><code>${address}</code><button type="button">Скопировать</button><p>Только в сети ${name}: из другой перевод может пропасть.</p></section>`;
 }
 

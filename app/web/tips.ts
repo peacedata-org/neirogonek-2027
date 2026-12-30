@@ -162,10 +162,17 @@ else {
 
 const coins = $<HTMLDetailsElement>("coins");
 if (coins) {
+  const tiles = coins.querySelectorAll<HTMLInputElement>(".nets input");
+  const show = () => {
+    for (const tile of tiles) coins.querySelector<HTMLElement>(`[data-net=${tile.value}]`)!.hidden = !tile.checked;
+  };
+  for (const tile of tiles) tile.onchange = show;
+  addEventListener("pageshow", show); // после «Назад» браузер помнит выбранную сеть
+  show();
   coins.ontoggle = async () => {
     coins.ontoggle = null;
     const { default: qrcode } = await import("qrcode-generator");
-    for (const x of coins.querySelectorAll("li")) {
+    for (const x of coins.querySelectorAll("section")) {
       const code = qrcode(0, "M");
       code.addData(x.querySelector("code")!.textContent!);
       code.make();

@@ -16,7 +16,10 @@ const wallet = "4100100000000000";
 const link = "https://pay.cloudtips.ru/p/abc123";
 const site = await served();
 const address = "TXYZabcdefghijkmnopqrstuvwxyz12345";
-await Bun.write(`${site.data}/tips.txt`, `${wallet}\n${link}\nUSDT TRC20 ${address}\nBTC ${address}btc\n`);
+await Bun.write(
+  `${site.data}/tips.txt`,
+  `${wallet}\n${link}\nTRON ${address}\nEVM ${address}evm\nBITCOIN ${address}btc\n`,
+);
 const chrome = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
@@ -142,7 +145,7 @@ try {
   const drawn = await page
     .locator("#coins use:visible")
     .evaluateAll((all) => all.map((x) => (x as SVGUseElement).getBBox().width));
-  check("знаки монет и сети нарисованы", drawn.length === 5 && drawn.every((x) => x > 0), drawn);
+  check("знаки монет и сети нарисованы", drawn.length === 12 && drawn.every((x) => x > 0), drawn);
   await page.locator("#coins").screenshot({ path: `${shots}/coins.png` });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator("#coins button").first().click();
@@ -151,12 +154,14 @@ try {
 
   const sbp = await leaves(() => page.locator(".sbp").click());
   check("СБП ведёт на CloudTips", sbp === link, sbp);
-  await page.locator("#coins li summary", { hasText: "BTC" }).click();
-  check(
-    "другая монета: открыт только её адрес",
-    (await page.locator("#coins code:visible").allInnerTexts()).join() === `${address}btc`,
-  );
-
+  for (const [net, end] of [
+    ["Base", "evm"],
+    ["Bitcoin", "btc"],
+  ] as const) {
+    await page.locator(".nets label", { hasText: net }).click();
+    const shown = (await page.locator("#coins section:visible").allInnerTexts()).join();
+    check(`сеть ${net}: открыт только её адрес`, shown.startsWith(net) && shown.includes(address + end), shown);
+  }
   await context.close();
 
   // Подсказка: мандарин едет сам, сумма стоит. Тронули плюс или сам ползунок, и она кончилась

@@ -414,8 +414,7 @@ summary:focus-visible {
 #coins summary::-webkit-details-marker {
   display: none;
 }
-#coins details[open] .to,
-#coins[open] > summary .to {
+#coins[open] .to {
   transform: rotate(180deg);
 }
 #coins p {
@@ -424,31 +423,91 @@ summary:focus-visible {
   font-size: 14px;
   text-align: center;
 }
-#coins ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-#coins li {
-  margin-top: 12px;
-  border-radius: 16px;
-  background: var(--card);
-  text-align: center;
-}
 .coin {
   display: block;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--lilac);
-  color: var(--night);
-  font:
-    800 20px/36px Golos,
-    sans-serif;
+}
+/* Сети плитками: --row штук в ряду, неполный ряд тянется на всю ширину */
+.nets {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 10px -4px 0;
+}
+.nets label {
+  position: relative;
+  flex: 1 0 calc(100% / var(--row) - 8px);
+  margin: 4px;
+}
+.nets input {
+  position: absolute;
+  opacity: 0;
+}
+.nets span {
+  display: block;
+  padding: 12px 2px 10px;
+  border-radius: 16px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.nets .coin {
+  margin: 0 auto 7px;
+}
+.nets :checked + span {
+  box-shadow: 0 0 0 3px var(--pink);
+}
+.nets :focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+#coins section {
+  margin-top: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--card);
   text-align: center;
 }
-svg.coin {
-  background: none;
+#coins h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#coins small {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+/* Что эта сеть принимает */
+.take {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0 16px;
+}
+.take span {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 3px;
+  padding: 0 11px 0 4px;
+  border-radius: 15px;
+  background: var(--night);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Любые: главное слово, поэтому яркое */
+.take .any {
+  padding-left: 11px;
+  background: var(--lilac);
+  color: var(--night);
+}
+.take .coin {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
 }
 /* Монеты стопкой, каждая с каймой в цвет строки */
 .pay .rest {
@@ -460,53 +519,6 @@ svg.coin {
   height: 28px;
   margin-left: -7px;
   border: 2px solid var(--card);
-  font-size: 14px;
-  line-height: 24px;
-}
-.mark {
-  position: relative;
-  flex: none;
-  margin-right: 14px;
-}
-/* Сеть: маленький знак на углу монеты */
-.net {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--card);
-  border-radius: 50%;
-}
-#coins b {
-  font-weight: 700;
-}
-#coins small {
-  margin-left: 8px;
-  color: var(--dim);
-  font-size: 14px;
-  font-weight: 400;
-}
-#coins li .to {
-  width: 22px;
-  height: 22px;
-  margin-left: auto;
-  color: var(--dim);
-}
-#coins li summary {
-  display: flex;
-  align-items: center;
-  margin: 0 -18px;
-  padding: 13px 16px;
-  border-radius: 16px;
-  font-weight: 700;
-  cursor: pointer;
-}
-#coins li details {
-  padding: 0 18px;
-}
-#coins li details[open] {
-  padding-bottom: 18px;
 }
 .qr {
   display: block;
