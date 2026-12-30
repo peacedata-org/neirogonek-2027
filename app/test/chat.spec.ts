@@ -301,8 +301,7 @@ test.concurrent("картинка уходит с подписью в ответ
     writeFileSync(`${out}/notes.jpg`, "заметки");
     writeFileSync(`${out}/heavy.jpg`, new Uint8Array((10 << 20) + 1).fill(255));
     const wrong = [`${dir}/home.jpg`, `${out}/notes.jpg`, `${out}/heavy.jpg`, `${out}/none.jpg`, ""];
-    for (const path of wrong)
-      expect((await chat("answer", key, "вот", "--photo", path)).code).toBe(1);
+    for (const path of wrong) expect((await chat("answer", key, "вот", "--photo", path)).code).toBe(1);
     expect((await chat("answer", key, "я".repeat(1025), "--photo", `${out}/card.jpg`)).code).toBe(1);
     expect([state.sent.length, book().open.length]).toEqual([0, 1]);
     expect((await chat("answer", key, "Вот «она»\nНравится?", "--photo", `${out}/card.jpg`)).code).toBe(0);
