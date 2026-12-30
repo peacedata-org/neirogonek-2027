@@ -451,9 +451,9 @@ svg.coin {
   background: none;
 }
 /* Монеты стопкой, каждая с каймой в цвет строки */
-.rest {
+.pay .rest {
   display: flex;
-  margin-left: auto;
+  flex: none;
 }
 .rest .coin {
   width: 28px;
@@ -477,6 +477,9 @@ svg.coin {
   height: 18px;
   border: 2px solid var(--card);
   border-radius: 50%;
+}
+#coins b {
+  font-weight: 700;
 }
 #coins small {
   margin-left: 8px;

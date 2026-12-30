@@ -48,7 +48,7 @@ export function dressTips(html: string, { wallet, link, coins }: Ways, thanks: b
   const others = kinds.filter((x) => x !== main).slice(0, 4);
   return cut(html, thanks ? "ask" : "thanks")
     .replace("COINS", list.join(""))
-    .replace("MAIN", main && `<span class="sign">${logo(main)}</span>`)
+    .replace("MAIN", main && `<i class="sign">${logo(main)}</i>`)
     .replace("REST", others.map(logo).join(""))
     .replace('value="WALLET"', () => `value="${wallet}"`)
     .replace('href="LINK"', () => `href="${link?.replaceAll("&", "&amp;")}"`);
