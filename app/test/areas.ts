@@ -92,6 +92,7 @@ export const AREAS: Row[] = [
   [/^web\/heads\.ts$/, ["mobile", "stock"]],
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
+  [/^web\/tape\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее
   [/^web\/pins\.ts$/, ["sound", "lock"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
   [/^server\/(keyframes|taste|first|ties)\.ts$|^artists\.json$/, ["e2e", "dup", "links", "mirrors", "ahead"]],
@@ -189,6 +190,8 @@ export const EXTRA: Row[] = [
   [/^web\/tv\.ts$|^web\/index\.html$/, ["fit", "opener-start", "swap-rest", "lag-pair", "early"]],
   // Полночь это главный миг первого эфира: до него проверяем её при каждой правке экрана и комнаты
   [/^web\/tv\.ts$|^server\/(rooms|show)\.ts$/, ["midnight"]],
+  // Перезапуск сервера и второй экран обрывали Аркадия на полуслове
+  [/^server\/(rooms|show)\.ts$/, ["speech"]],
   [/^web\/tv\.css$/, ["fit", "frame", "art", "privacy"]],
   // На них стоят и телевизор, и пульт, и лендинг: связь со сменой страницы, жалобы, плееры
   [/^web\/(home|fail|guard)\.ts$/, ["fresh", "deploy", "early"]],

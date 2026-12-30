@@ -1373,6 +1373,60 @@ describe("перебивки", () => {
     end(s);
     expect(s.s.intro).toBe(false);
   });
+  it("экран договорил: слова остаются отставшему, прошлая реплика новую не снимает, «Дальше» обрывает и его", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    end(s);
+    const { n, sayn } = s.s;
+    for (const x of [sayn - 1, undefined]) expect(s.do({ a: "said", x })).toBe(false);
+    expect(s.s.intro).toBe(true);
+    expect(s.do({ a: "said", x: sayn })).toBe(true);
+    expect([s.s.intro, s.s.say, s.s.sayn]).toEqual([false, "Дальше песня", sayn]);
+    expect(s.do({ a: "said", x: sayn })).toBe(false); // второй экран договорил следом
+    s.do({ a: "next" });
+    expect([s.s.n, s.s.say]).toEqual([n + 1, null]);
+  });
+  it("клип не открылся: песню сменил не гость, он договаривает", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    end(s);
+    const { n } = s.s;
+    s.report({ n, ended: true, broken: true });
+    expect([s.s.n, s.s.intro, s.s.say]).toEqual([n + 1, true, "Дальше песня"]);
+  });
+  it("сервер перезапустили на полуслове: реплика жива, пока её ещё могут говорить, на паузе срок стоит", () => {
+    vi.useFakeTimers();
+    const s = start();
+    s.seconds = () => 12;
+    s.do({ a: "ok" });
+    end(s);
+    const { sayn } = s.s;
+    const seen = (x: Show) => [x.s.intro, x.s.say, x.s.sayn];
+    const alive = [true, "Дальше песня", sayn];
+    vi.advanceTimersByTime(20_000);
+    expect(seen(reopen(s))).toEqual(alive);
+    s.roll();
+    s.do({ a: "play", x: 0 });
+    vi.advanceTimersByTime(3600_000);
+    expect(seen(reopen(s))).toEqual(alive);
+    s.roll();
+    expect(s.overdue).toBe(false);
+    s.do({ a: "play", x: 1 });
+    vi.advanceTimersByTime(20_000);
+    expect(seen(reopen(s))).toEqual([false, null, sayn]);
+    s.roll();
+    expect(s.overdue).toBe(true);
+    vi.useRealTimers();
+  });
+  it("в старом файле срока нет: реплика уже не звучит", () => {
+    const s = start();
+    s.do({ a: "ok" });
+    end(s);
+    const { aloud: _, ...old } = s.s;
+    const back = start(JSON.parse(JSON.stringify(old)) as object);
+    expect([back.s.intro, back.s.say]).toEqual([false, null]);
+    expect(back.view()).not.toHaveProperty("aloud");
+  });
 });
 
 describe("игра", () => {

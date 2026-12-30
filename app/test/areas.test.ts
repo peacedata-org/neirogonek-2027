@@ -172,7 +172,7 @@ describe("примеры из истории main", () => {
     const rooms = choose("app/server/rooms.ts", "app/server/show.ts", "app/web/admin.css");
     expect(rooms.tier).toBe("ядро");
     expect(rooms.names).toEqual(
-      wide(...CORE, "two", "party-missions", "sms-stars", "midnight", "admin-flow", "admin-bare"),
+      wide(...CORE, "two", "party-missions", "sms-stars", "midnight", "speech", "admin-flow", "admin-bare"),
     );
   });
 

@@ -111,6 +111,11 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
       journal.note("info", "Новая версия", fail.slice(0, 400), place, true, "Осталась прежняя страница");
       return true;
     }
+    // Запись голоса замолчала раньше конца, дочитал субтитрами. Сеть у зрителя, но без следа мы узнавали бы об этом из жалоб
+    if (fail.startsWith("Voice cut: ")) {
+      journal.note("info", "Голос", fail.slice(0, 400), place, true, "Реплика оборвалась на экране");
+      return true;
+    }
     // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";

@@ -309,6 +309,141 @@ test("после очка ждём, пока Аркадий договорит �
   rooms.finish();
 });
 
+/** Вечер на двух экранах, и Аркадий объявляет песню. first и second получили перебивку, words это она */
+async function announced(more: Parameters<typeof studio>[0] = {}) {
+  const all = studio(more);
+  const { room, tv: first, anna, boris } = await all.evening();
+  const second = await all.enter(room, "second", true);
+  await anna.send({ do: { a: "ok" } });
+  const tell = (more: object) => first.send({ tv: { n: first.view().n, dur: 200, ...more } });
+  await tell({ pos: 150 });
+  const early = { tv: first.view(), all: anna.all.join() };
+  await tell({ pos: 193, near: true });
+  const { sayn, say: words, intro } = first.view();
+  expect([intro, second.view().intro, anna.view().intro]).toEqual([true, true, true]);
+  expect(words).toBeTruthy();
+  return { ...all, room, first, second, anna, boris, tell, early, sayn, words: words! };
+}
+const voiced = { ready: () => "voice", seconds: () => 12, say: async () => "voice" };
+
+test("перебивка на двух экранах: первый договорил, второй доигрывает, приказ обрывает и его", async () => {
+  const { rooms, first, second, anna, sayn, words } = await announced();
+  await first.send({ do: { a: "said", x: sayn - 1 } }); // это о прошлой реплике
+  expect(first.view().intro).toBe(true);
+  await first.send({ do: { a: "said", x: sayn } });
+  for (const tv of [first, second]) expect(tv.view()).toMatchObject({ intro: false, say: words, sayn });
+  expect(anna.view()).toMatchObject({ intro: false, say: null }); // пульт старое за живое не выдаёт
+  await anna.send({ do: { a: "talks", x: 0 } });
+  expect(second.view().say).toBeNull();
+  rooms.finish();
+
+  const old = await announced();
+  await old.first.send({ do: { a: "hush" } }); // страница, открытая до обновления
+  for (const x of [old.first, old.second, old.anna]) expect(x.view()).toMatchObject({ intro: false, say: null });
+  old.rooms.finish();
+});
+
+test("перебивка, о конце которой никто не сказал: через срок она кончается сама, на паузе срок стоит", async () => {
+  const { rooms, first, anna, words } = await announced({ voice: voiced });
+  await anna.send({ do: { a: "play", x: 0 } });
+  await wait(60_000);
+  expect(first.view().intro).toBe(true);
+  await anna.send({ do: { a: "play", x: 1 } });
+  await wait(25_000);
+  expect(first.view().intro).toBe(true);
+  await wait(15_000);
+  // Не приказ: экран, который всё ещё говорит, не обрываем
+  expect([first.view().intro, first.view().say, anna.view().intro]).toEqual([false, words, false]);
+  rooms.finish();
+});
+
+test("перезапуск сервера посреди перебивки: реплика та же, срок вышел раньше запуска: её нет", async () => {
+  const { dir, rooms, room, sayn, words } = await announced({ voice: voiced });
+  rooms.finish();
+  const file = `${dir}/rooms/${room}.json`;
+  const saved = JSON.parse(readFileSync(file, "utf8")) as { aloud: { at: number } };
+  const back = studio({ dir, voice: voiced });
+  const tv = await back.enter(room, "first", true);
+  await wait();
+  expect(tv.view()).toMatchObject({ intro: true, say: words, sayn, voice: "voice" });
+  expect(tv.view()).not.toHaveProperty("aloud");
+  await tv.send({ do: { a: "said", x: sayn } }); // договорил без связи и повторил, когда вернулся
+  expect(tv.view().intro).toBe(false);
+  back.rooms.finish();
+
+  const other = "late-room-0000001";
+  saved.aloud.at -= 60_000;
+  writeJson(`${dir}/rooms/${other}.json`, saved);
+  const late = await studio({ dir, voice: voiced }).enter(other, "first", true);
+  await wait();
+  expect(late.view()).toMatchObject({ intro: false, say: null, sayn });
+});
+
+test("запись перебивки экран узнаёт заранее, а пульт ни её, ни слов не видит", async () => {
+  const { rooms, first, early, words } = await announced({ voice: voiced });
+  expect(early.tv.soon).toBe("voice");
+  expect(early.tv.say).not.toBe(words); // там ещё приветствие
+  expect(early.all).not.toContain('"soon"');
+  expect(early.all).not.toContain(words);
+  expect(first.view().soon).toBeUndefined(); // уже звучит
+  rooms.finish();
+
+  // Следующей поставили другую песню: приготовленные слова не о ней
+  const { rooms: next, evening } = studio({ voice: voiced });
+  const { tv, anna } = await evening();
+  await anna.send({ do: { a: "ok" } });
+  await tv.send({ tv: { n: tv.view().n, pos: 150, dur: 200 } });
+  expect(tv.view().soon).toBe("voice");
+  await anna.send({ do: { a: "add", x: anna.view().up[5]! } });
+  expect(tv.view().soon).toBeUndefined();
+  next.finish();
+});
+
+test("вопрос посреди перебивки: ответ ждёт её конца, а попросили помолчать: не звучит", async () => {
+  const { rooms, first, anna, sayn, words } = await announced();
+  await anna.post({ ask: "Как дела?" });
+  await wait(1500);
+  expect(first.view()).toMatchObject({ say: words, sayn, thinking: true });
+  await first.send({ do: { a: "said", x: sayn } });
+  await until(() => first.view().say === "Угу");
+  expect(first.view()).toMatchObject({ sayn: sayn + 1, thinking: false });
+  rooms.finish();
+
+  for (const stop of [
+    { a: "talks", x: 0 },
+    { a: "go", x: "rest" },
+  ]) {
+    const quiet = await announced();
+    await quiet.anna.post({ ask: "Как дела?" });
+    await wait(1500);
+    await quiet.anna.send({ do: stop });
+    await until(() => !quiet.first.view().thinking);
+    expect(quiet.first.view()).toMatchObject({ say: null, sayn: quiet.sayn });
+    quiet.rooms.finish();
+  }
+});
+
+test("перезапуск посреди реплики о вопросе: её договаривают, и она кончается в свой срок", async () => {
+  const voice = { ...voiced, seconds: () => 3 };
+  const { dir, rooms, evening } = studio({ voice });
+  const { room, tv, anna } = await evening();
+  await anna.send({ do: { a: "collect" } });
+  await anna.send({ own: { text: "Кто пёк пирог?", answer: "Лена" } });
+  await until(() => tv.view().say);
+  const { say, sayn } = tv.view();
+  await wait(1000);
+  rooms.finish();
+  const next = studio({ dir, voice });
+  const back = await next.enter(room, "tv", true);
+  await wait();
+  expect(back.view()).toMatchObject({ say, sayn });
+  await wait(1500);
+  expect(back.view().say).toBe(say);
+  await wait(2500);
+  expect(back.view().say).toBeNull();
+  next.rooms.finish();
+});
+
 test("два пульта и телевизор: одно очко и один переход, даже если нажатия пришли вразнобой", async () => {
   const quiz = ["a", "b"].map((id) => ({ id, kind: "Вопрос", text: "Что?", answer: "Да" }));
   const { rooms, evening } = studio({ quiz });

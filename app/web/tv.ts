@@ -16,7 +16,7 @@ import { drawDial } from "./dial.ts";
 import { $, all, icon } from "./dom.ts";
 import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
-import { fails } from "./fail.ts";
+import { fails, send } from "./fail.ts";
 import { headsOn, mine as edition, pulse, queue, renew, stale, welcome, woke } from "./fresh.ts";
 import { makeGap } from "./gap.ts";
 import { lead } from "./heads.ts";
@@ -42,6 +42,7 @@ import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
 import { able, cause, empty, makeStill, tell, WAITS } from "./stall.ts";
+import { makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
 import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
@@ -337,10 +338,13 @@ function take(m: View) {
   moved = false;
   // Пока Wi-Fi возвращался, запись на этом экране могла продолжать играть.
   if (reconnected && reaction === m.sayn && m.say && !m.paused) post({ reaction, speaking: true });
+  // Пока связи не было, реплику сняли, а он ещё говорит
+  if (reconnected && !m.say && aside && spoken && !voice.paused) torn("link");
   reconnected = false;
   $("hello").classList.remove("full");
   if (demo) parent.postMessage("open", location.origin);
   show(m);
+  said(); // договорил, пока связи не было: сервер об этом не слышал
   phone?.show(m);
   drawLock?.();
   if (eager() && !m.on) {
@@ -481,7 +485,7 @@ function finish() {
   if (loaded <= 0) return;
   const n = loaded;
   // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
-  if (aside && !(S && S.intro)) return void setTimeout(() => loaded === n && finish(), 500);
+  if (aside && !announcing) return void setTimeout(() => loaded === n && finish(), 500);
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
@@ -500,7 +504,9 @@ function alone(n: number) {
   if (player === video && !ready(S.next[0].clip)) return false; // звук легче клипа: пробуем и без запаса
   const [song, ...next] = S.next as [View["song"], ...View["song"][]];
   solo.set(n, S.song.clip).set(n + 1, song.clip);
-  show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, say: null, intro: false });
+  // Перебивка идёт поверх новой песни, есть связь или нет
+  const talk = aside && announcing ? {} : { say: null, intro: false };
+  show({ ...S, n: n + 1, song, next, pos: 0, dur: 0, ...talk });
   return true;
 }
 /** Где вечер, пока ждём, подтянется ли он к нам */
@@ -1007,6 +1013,16 @@ let ducked = false;
 let line = "";
 let lineAt = 0;
 let spoken = false;
+/** Где была запись, когда мы смотрели в прошлый раз. Пока она идёт, lineAt это время, когда она последний раз сдвинулась */
+let spot = 0;
+/** Столько мс ждём запись, которая не пошла или встала, потом дочитываем без неё */
+const STUCK = 3000;
+/** Номер реплики, которая звучит здесь. finished: которую здесь уже договорили */
+let saying = 0;
+let finished = 0;
+/** Она объявляет песню. Сосед мог договорить раньше, и в S.intro этого уже не видно */
+let announcing = false;
+const tape = makeTape();
 let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
@@ -1052,6 +1068,7 @@ function hush() {
     reaction = undefined;
   }
   entrance = null;
+  announcing = false;
   clearTimeout(talking);
   talking = undefined; // запоздалый playing в enter() не должен вернуть отменённое приветствие
   frozen = false;
@@ -1075,8 +1092,11 @@ function speak() {
   if (phone?.idle()) return void (frozen = true);
   frozen = false;
   spoken = true;
+  spot = voice.currentTime;
+  lineAt = Date.now(); // звук могли разрешить не сразу: три секунды на начало считаем с этой попытки
   voice.volume = voiceVolume();
   voice.onended = finishTalk;
+  voice.onerror = () => !frozen && tv.classList.contains("talk") && readInstead("error");
   talking = setTimeout(finishTalk, 40_000);
   if (S?.mode === "game" && S.game?.phase === "react") {
     reaction = S.sayn;
@@ -1089,23 +1109,43 @@ function speak() {
       blocked = true;
       warn(ASK_SOUND);
     }
-    readInstead();
+    readInstead(e.name === "NotAllowedError" ? "" : "error");
   });
 }
-function readInstead() {
+/** Записи нет: остаток реплики дочитают сами, с того места, где она замолчала.
+ *  why: что случилось. Пусто: запись цела, это браузер не дал звук */
+function readInstead(why = "") {
+  if (!spoken) return; // об одной беде говорят и play(), и error
+  if (why) torn(why);
+  const done = heard();
+  const whole = reading(line) * 1000;
   clearTimeout(talking);
   spoken = false;
-  lineAt = Date.now();
-  talking = setTimeout(finishTalk, reading(line) * 1000);
+  voice.pause();
+  lineAt = Date.now() - done * whole;
+  talking = setTimeout(finishTalk, (1 - done) * whole);
+}
+/** Какая доля записи прозвучала */
+const heard = () => Math.min(1, voice.currentTime / voice.duration || 0);
+/** В журнал, тихой записью: реплика оборвалась, и никто этого не просил. Слов не шлём */
+function torn(why: string) {
+  const sec = (x: number) => (x || 0).toFixed(1);
+  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s`;
+  send({ fail, page: inPhone ? "phone" : "screen" });
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
 function finishTalk() {
   clearTimeout(talking);
   tv.classList.remove("talk", "open");
   talking = setTimeout(() => {
-    if (S && S.intro) act("hush"); // пульт должен знать, что он договорил
+    finished = saying;
+    said();
     hush();
   }, 600);
+}
+/** Пульт должен знать, что перебивку договорили. Это не act(): нажатия тут не было, и соседний экран не замолкает */
+function said() {
+  if (S && S.intro && S.sayn === finished) post({ do: { a: "said", x: finished } });
 }
 function say(p: View) {
   clearTimeout(talking);
@@ -1113,12 +1153,14 @@ function say(p: View) {
   voice.pause();
   tv.classList.remove("talk", "open");
   aside = true;
+  saying = p.sayn;
+  announcing = p.intro;
   duck(true);
   const text = p.say!;
   const file = p.voice;
   const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
   setStage();
-  if (file) voice.src = `/voice/${file}`;
+  if (file) voice.src = tape.url(file);
   // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
   const start = () => {
     line = text;
@@ -1145,15 +1187,14 @@ function subtitle(text: string, done: number) {
 }
 function follows() {
   if (frozen) lineAt = Date.now();
-  // Пока запись едет, держим первую строчку. Слишком поздно: дочитают сами, с начала уже не повторяем
-  if (spoken && !voice.currentTime && !voice.paused) {
-    tv.classList.remove("open");
-    if (Date.now() - lineAt > 3000) {
-      voice.pause();
-      readInstead();
-    }
+  // Запись ещё едет или встала посередине: держим ту же строчку. Слишком долго: дочитают сами, с начала не повторяем
+  if (spoken && !voice.paused) {
+    if (voice.currentTime !== spot) lineAt = Date.now();
+    spot = voice.currentTime;
+    if (!spot || Date.now() - lineAt > 500) tv.classList.remove("open");
+    if (Date.now() - lineAt > STUCK) readInstead(spot ? "stall" : "late");
   }
-  const done = spoken ? voice.currentTime / voice.duration || 0 : (Date.now() - lineAt) / 1000 / reading(line);
+  const done = spoken ? heard() : (Date.now() - lineAt) / 1000 / reading(line);
   subtitle(line, done);
 }
 
@@ -1449,6 +1490,7 @@ function show(p: View) {
   const film = p.midnight && p.midnight.rec;
   note([p.song, ...p.next, p.game && p.game.media, film ? { clip: film.id, v: `${film.size}` } : null]);
   guide(p.mirrors);
+  if (p.soon) tape.take(p.soon);
   // Пробу на лендинге открыли снова: она стоит на прошлой песне и ждёт большую кнопку
   if (demo && !old && p.on && !p.paused) {
     p.paused = true;
@@ -1523,7 +1565,8 @@ function show(p: View) {
   if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
   // Пока идёт опенинг, готовую подводку к песне может сменить свежая
   const rewritten = opening === "on" && !!old && (old.say !== p.say || old.voice !== p.voice);
-  const speak = !!p.say && p.on && p.mode !== "tv" && (old ? old.sayn !== p.sayn || rewritten : p.intro);
+  const news = old ? old.sayn !== p.sayn || rewritten : p.intro && p.sayn !== finished;
+  const speak = !!p.say && p.on && p.mode !== "tv" && news;
   const m = piece();
   const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
   drawMonitor(p);
@@ -1644,7 +1687,9 @@ function show(p: View) {
   drawGame(g);
   drawStory(p);
   if (stage() !== "clip") drawPlate();
-  if (!p.say || !p.on || p.mode === "tv") hush();
+  // Телефон убрали посреди перебивки, а телевизор её договорил: потом она прозвучала бы не к месту
+  const missedIt = announcing && !p.intro && !!phone?.idle();
+  if (!p.say || !p.on || p.mode === "tv" || missedIt) hush();
   else if (speak) say(p);
   freeze(p.paused);
   if (old && (old.vol !== p.vol || old.mute !== p.mute)) {
@@ -1882,7 +1927,7 @@ function tick() {
 
 const count = () => {
   const { clip } = S!.song;
-  const talk = !aside ? "" : S!.intro ? "song" : "answer";
+  const talk = !aside ? "" : announcing ? "song" : "answer";
   gap.step(
     place(),
     S!.n,
@@ -2083,6 +2128,7 @@ const swap = makeSwap({
     drawLock = undefined;
     closeStock();
     eve.close();
+    tape.close();
     closeSound();
     // Остальное заводится на один раз и без эфира ничего не найдёт. Перебирать все таймеры окна нельзя: среди них чужие
     for (const x of beats) clearInterval(x);

@@ -687,6 +687,13 @@ describe("вести со страниц", () => {
         ["info", "Новая версия", "Осталась прежняя страница: Fresh page: does not play"],
       ]);
     });
+    it("реплика оборвалась на экране: запись тихая, одна на причину", () => {
+      const list = news(() => {
+        for (const x of ["stall, 5.9 of 12.0 s", "stall, 2.1 of 9.4 s", "link, 3.0 of 12.0 s"])
+          say({ fail: `Voice cut: ${x}`, page: "screen", clip: undefined }, TV);
+      });
+      expect(list.map((x) => `${x.level} ${x.source} ${x.n}`).sort()).toEqual(["info Голос 1", "info Голос 2"]);
+    });
     it("ошибка в чужом файле или в коде, вставленном в страницу: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
       const fail = "TypeError: Cannot read properties of undefined (reading 'x')";
       const at = (spot: string, page = "screen") =>

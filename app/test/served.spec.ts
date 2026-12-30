@@ -20,6 +20,26 @@ test("пульт меняет громкость телевизора через
   tv.close();
 });
 
+test("перезапуск сервера посреди перебивки: экран возвращается к той же реплике, а «договорил» её заканчивает", async () => {
+  const room = "test-live-break1";
+  const tv = await site.tv(room);
+  tv.send({ do: { a: "ok" } });
+  await tv.until((v) => v.on);
+  const { n } = tv.view();
+  let pos = 150;
+  const near = setInterval(() => tv.send({ tv: { n, pos: (pos += 0.2), dur: 200, near: true } }), 200);
+  await tv.until((v) => v.intro).finally(() => clearInterval(near));
+  const { say, sayn } = tv.view();
+  await site.restart();
+  const [back, remote] = [await site.tv(room), await site.remote(room, "phone-of-anna-01")];
+  expect(back.view()).toMatchObject({ intro: true, say, sayn });
+  back.send({ do: { a: "said", x: sayn } });
+  await back.until((v) => !v.intro);
+  await remote.until((v) => !v.intro);
+  expect([back.view().say, remote.view().say]).toEqual([say, null]);
+  for (const x of [tv, back, remote]) x.close();
+}, 15_000);
+
 test("/tips ведёт на страницу донатов, ссылка меняется без перезапуска, а без неё открывается сайт", async () => {
   const file = `${site.data}/tips.txt`;
   const leads = async () => {

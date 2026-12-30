@@ -96,6 +96,8 @@ Object.assign(CHECKS, {
   slow: { file: "slow.e2e.ts", seats: 2 },
   lone: { file: "lone.e2e.ts", about: "Телевизор с одним видео: песня после отрывков в игре", seats: 2 },
   stock: { file: "stock.e2e.ts", seats: 2 },
+  // Два экрана с клипами в одном Chrome
+  speech: { file: "speech.e2e.ts", about: "Аркадий договаривает: второй экран, перезапуск, обрыв записи", seats: 2 },
   vitrina: { file: "vitrina.e2e.ts", seats: 2 },
   // Только сервер и запросы
   budget: { file: "budget.e2e.ts", seats: 0 },

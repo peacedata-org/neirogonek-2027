@@ -7,6 +7,7 @@ import { CHOICES, DEFAULT, newYear } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL, tileKey } from "../tiles.ts";
 import { gameTurn, hhmm, MOSCOW, OWN_MIN } from "../shared.ts";
+import { reading } from "../web/pieces.ts";
 import type {
   Command,
   Mode,
@@ -51,6 +52,9 @@ type Saved = State & {
   /** Реклама. from: с какого времени ждём следующего показа, shown: сколько уже было.
    *  now: soon выйдет после этой песни, air идёт сейчас, null ни то ни другое */
   ad: { from: number | null; shown: number; now: "soon" | "air" | null };
+  /** Сколько мс реплика say уже в эфире без пауз, когда это посчитали и сколько она может звучать. song: это перебивка.
+   *  Лежит в файле: сервер перезапустили на полуслове, и экраны договаривают */
+  aloud: { ran: number; at: number; max: number; song: boolean };
 };
 /** Куда вернуться после «Особого момента» и какую песню включить на «Да» */
 type Back = { mode: Mode; story: Saved["story"]; song: string | null };
@@ -84,6 +88,9 @@ export const AD_TIMES = 2;
 const AD_FORGET = 12 * 3600_000;
 /** Столько до и после полуночи обходимся без рекламы */
 const AD_CLEAR = 20 * 60_000;
+/** Столько мс сверх своей длины реплика ещё может звучать: перед приветствием идёт кино на 15 секунд, студия выезжает,
+ *  запись открывается не сразу. Срок никого не обрывает: по нему снимаем intro и решаем, жива ли реплика из файла */
+const LAG = 20_000;
 /** Вечер сменился: на столько дальше уходит номер песни. Экран без связи листает их сам и мог уйти вперёд */
 const AHEAD = 100;
 
@@ -147,6 +154,8 @@ export class Show {
   zone = MOSCOW;
   /** Рекламный ролик. null: рекламы нет */
   ad: Song | null = null;
+  /** Сколько секунд звучит запись этой реплики. null: записи нет */
+  seconds: (text: string) => number | null = () => null;
 
   constructor(
     songs: Song[],
@@ -204,11 +213,15 @@ export class Show {
       panel: null,
       intro: false,
       say: null,
+      aloud: { ran: 0, at: 0, max: 0, song: false },
       order: [],
     };
-    const { again, panel, intro, say, order } = fresh;
+    const { again, panel, intro, say, aloud, order } = fresh;
     const ours = Object.entries(saved).filter(([key]) => Object.hasOwn(fresh, key));
-    this.s = { ...fresh, ...Object.fromEntries(ours), again, panel, intro, say, order };
+    this.s = { ...fresh, ...Object.fromEntries(ours), again, panel, order };
+    // Экраны ещё договаривают: снять реплику значило бы оборвать их. В старых файлах срока нет, там она уже не звучит
+    this.wear();
+    if (this.s.aloud.ran >= this.s.aloud.max) Object.assign(this.s, { intro, say, aloud });
     // У открытой игры или карточки мог смениться номер в меню.
     const { game, story, mode, card } = this.s;
     if (card !== null && card !== tiles.length) {
@@ -269,6 +282,7 @@ export class Show {
     const next = new Show(songs, this.tiles, saved, this.random, this.quiz);
     next.zone = this.zone;
     next.ad = this.ad;
+    next.seconds = this.seconds;
     return next;
   }
   /** Этот вечер вернули вместо другого: идёт с того же места. Экран ещё открывает клип, и его первым отчётам
@@ -411,6 +425,7 @@ export class Show {
       eveOff: _e,
       zoneFix: _z,
       ad: _a,
+      aloud: _w,
       game,
       story,
       i: _i,
@@ -447,7 +462,26 @@ export class Show {
   }
 
   say(text: string, intro = false) {
-    Object.assign(this.s, { say: text, sayn: this.s.sayn + 1, intro });
+    const max = 1000 * Math.max(this.seconds(text) ?? 0, reading(text)) + LAG;
+    const aloud = { ran: 0, at: Date.now(), max, song: intro };
+    Object.assign(this.s, { say: text, sayn: this.s.sayn + 1, intro, aloud });
+  }
+  /** Время реплики идёт, а на паузе стоит вместе с ней */
+  private wear() {
+    const { say, paused, aloud } = this.s;
+    if (say === null) return;
+    const now = Date.now();
+    if (!paused) aloud.ran += Math.max(0, now - aloud.at);
+    aloud.at = now;
+  }
+  /** Перебивку должны были уже договорить, а экран пропал и не сказал */
+  get overdue() {
+    const { intro, aloud } = this.s;
+    return intro && aloud.ran >= aloud.max;
+  }
+  /** Перебивку договорили. Слова ещё лежат, но только для экрана, который отстал: пультам их больше не показываем */
+  get told() {
+    return this.s.aloud.song && !this.s.intro;
   }
 
   private quiet() {
@@ -505,6 +539,7 @@ export class Show {
   /** Между отчётами экрана место песни идёт само: зовут перед каждой переменой и рассылкой. stands: на экранах полночь */
   roll(stands = false) {
     const { s, trust } = this;
+    this.wear();
     if (this.cutaway) this.halt();
     const now = Date.now();
     if (stands || !this.goes || trust.n !== s.n || !trust.ms) {
@@ -519,7 +554,8 @@ export class Show {
     s.pos = round(Math.min(s.dur, s.pos + tenths / 10));
   }
 
-  private jump(back = false, ended = false) {
+  /** self: песню сменил не гость. Она доиграла или её клип не открылся */
+  private jump(back = false, ended = false, self = ended) {
     const s = this.s;
     if (this.advert) {
       s.ad = { from: Date.now(), shown: s.ad.shown + 1, now: null };
@@ -531,9 +567,10 @@ export class Show {
       s.ad.now = "air";
       return this.start();
     } else if (ended || s.pos >= 20) this.log();
-    // Песня доиграла под голос ведущего: он договаривает уже поверх новой
+    // Песня сменилась сама под голос ведущего: он договаривает уже поверх новой. Сменил гость: замолкает и тот экран,
+    // который отстал и ещё не договорил, поэтому смотрим не на intro
     // В приветствии названа первая песня: переключили её — объявление тоже снимаем
-    if ((s.intro && !ended) || (s.say && s.say === entrance(this.cur))) this.quiet();
+    if ((s.aloud.song && !self) || (s.say && s.say === entrance(this.cur))) this.quiet();
     if (back) this.stepBack();
     else {
       s.i = (s.i + 1) % s.order.length;
@@ -1236,6 +1273,12 @@ export class Show {
       case "hush":
         this.quiet();
         return true;
+      case "said":
+        // Экран сам договорил перебивку x. Это не приказ: слова оставляем, и сосед, который отстал, доиграет до конца.
+        // Старый номер к новой реплике не относится
+        if (!s.intro || x !== s.sayn) return false;
+        s.intro = false;
+        return true;
       default:
         return false;
     }
@@ -1246,7 +1289,7 @@ export class Show {
     if (r.n !== this.s.n) return false;
     if (r.ended) {
       const talk = line && !r.broken && !r.alone && this.between;
-      this.jump(false, !r.broken);
+      this.jump(false, !r.broken, true);
       if (talk) {
         this.say(line, true);
         this.s.since = 0;

@@ -530,6 +530,11 @@ class Room {
   ) {
     this.stalls = new Stalls(id);
     this.weak = new Weak(saved?.weak);
+    show.seconds = (text) => this.voice.seconds(text);
+    // Сервер перезапустили посреди реплики о вопросе: её договорят, и следующая встанет за ней
+    const { s } = show;
+    if (s.say && s.talks && s.mode === "studio" && s.card === TILES.length)
+      this.comments = [{ id: "", n: 0, sayn: s.sayn, line: s.say, spoken: true }];
     const write = async (task: string, max = 400) =>
       this.asks++ < ASKS && this.allowed() ? this.brain.write(task, this.facts, max, hhmm(this.show.zone)) : null;
     const air: Air = {
@@ -621,7 +626,7 @@ class Room {
     const { tvs } = this;
     if (!tvs.length && this.show.s.zoneFix === null) this.show.zone = ws.data.zone ?? this.show.zone;
     if (ws.readyState !== WebSocket.OPEN) return;
-    this.watched();
+    this.roll();
     this.clients.add(ws);
     this.watched();
     this.stalls.join(ws.data);
@@ -635,6 +640,7 @@ class Room {
     else if (!tv && !solo) this.watch.paired(robot);
     if (tag && !robot) this.watch.tagged(tag.raw, tag.ago);
     if (!ws.data.tv) this.show.s.qr = false; // пульт нашёлся, код больше не нужен
+    this.expire(); // пока никого не было, сказать, что он договорил, было некому
     this.publish();
     this.save();
     void this.compose();
@@ -974,7 +980,7 @@ class Room {
   /** Экран говорит, как идёт песня */
   private reported(ws: Socket, r: Report) {
     if (r.gap) hear(ws.data, r.gap);
-    const { pair, text, facts, news } = this.line;
+    const { facts, news } = this.line;
     const before = this.show.s.intro;
     this.stalls.hear(ws.data, r, this.show.s.n, before);
     this.hint(ws);
@@ -1006,9 +1012,8 @@ class Room {
       if (past + 1 >= REFUSED) return;
       this.refused = { n: r.n + 1, times: past + 1 };
     }
-    const usable = pair === this.pair && (!news || this.parts.news.holds(news));
     const stuck = !!ws.data.last?.stuck;
-    if (this.show.report({ ...r, pos: this.peak.pos, stuck }, usable ? text : null)) {
+    if (this.show.report({ ...r, pos: this.peak.pos, stuck }, this.upcoming)) {
       // Перебивка пошла в эфир: эти факты и новости комната услышала
       if (this.show.s.intro && !before) {
         this.breaks++;
@@ -1071,11 +1076,20 @@ class Room {
     return this.recIn === rec.id ? eve : make(null);
   }
 
+  /** Экран пропал и не сказал, что договорил перебивку. Говорим за него: иначе «Дальше» прерывало бы тишину */
+  private expire() {
+    if (!this.show.overdue) return;
+    this.show.do({ a: "said", x: this.show.s.sayn });
+    this.publish();
+    this.save();
+  }
+
   /** Раз в секунду: пора ли начинать, кончилось ли, не появилась ли запись. */
   tick() {
     if (this.empty) return;
     this.roll();
     this.relag();
+    this.expire();
     if (this.weak.over()) this.publish();
     const now = Date.now();
     if (this.past && now >= this.past.till) this.past = null;
@@ -1277,7 +1291,9 @@ class Room {
     if (reacting && duration) {
       this.turn.reaction = { id: sayn, playing: new Set(), waiting: false };
     }
-    const talk = script ? (duration ?? 3 + script.length / 15) + 2.6 : 0;
+    // После паузы и перезапуска сервера он не начинает заново, а продолжает
+    const gone = script && say === readable(script) ? this.show.s.aloud.ran / 1000 : 0;
+    const talk = script ? Math.max(0, (duration ?? 3 + script.length / 15) + 2.6 - gone) : 0;
     const read = slide ? Math.max(6, 4 + `${slide.title}${slide.text ?? ""}`.length / 14) : 0;
     this.turnAfter(key, Math.max(talk, slide?.stay ?? read, game?.phase === "end" ? 10 : 0));
   }
@@ -1345,15 +1361,17 @@ class Room {
       this.show.say(first.line);
       first.sayn = this.show.s.sayn;
       first.spoken = true;
+      this.save();
     }
     // Оставляем время на рассылку, появление Аркадия (450 мс) и паузу после слов (600 мс).
+    // Уже прозвучавшее не в счёт: после паузы и перезапуска сервера он продолжает
     const seconds = this.voice.seconds(first.line) ?? reading(first.line);
     first.timer = setTimeout(
       () => {
         this.discardComments(first.id);
         this.publish();
       },
-      seconds * 1000 + 1200 + this.gap(),
+      seconds * 1000 + 1200 + this.gap() - this.show.s.aloud.ran,
     );
   }
 
@@ -1419,6 +1437,11 @@ class Room {
     const b = this.show.between;
     return b ? `${b.prev.id}\n${b.next.id}` : "";
   }
+  /** Готовая перебивка. null: её нет, или она уже не к месту, потому что сменились очередь или новости */
+  private get upcoming() {
+    const { pair, text, news } = this.line;
+    return text && pair === this.pair && (!news || this.parts.news.holds(news)) ? text : null;
+  }
 
   /** Ближе к концу песни сочиняет и озвучивает перебивку. Сменилась очередь: сочиняет заново. */
   private async prepare() {
@@ -1449,6 +1472,7 @@ class Room {
     if (this.line.pair !== pair) return;
     this.line.text = text;
     this.lines = [...this.lines, text].slice(-5);
+    if (this.voice.ready(text)) this.publish(); // экраны возьмут запись заранее
   }
 
   /** Пока идёт опенинг, озвучивает приветствие с первой песней. */
@@ -1490,9 +1514,18 @@ class Room {
     const line = TIRED[this.asks % TIRED.length]!;
     const { show } = this;
     await this.voice.say(line);
-    if (this.show !== show || this.show.moment || this.eveOn) return;
+    if (!(await this.floor(show))) return;
     this.show.say(line);
     this.publish();
+    this.save();
+  }
+  /** Ответ не рвёт перебивку: ждёт, пока её договорят. Дольше своего срока она не живёт, поэтому ждём не вечно.
+   *  false: отвечать уже нельзя. Пока ждали, попросили помолчать или включили что-то другое */
+  private async floor(show: Show) {
+    const waited = show.s.intro;
+    while (this.show === show && show.s.intro && !this.closed) await Bun.sleep(300);
+    if (this.show !== show || show.moment || this.eveOn) return false;
+    return !waited || (show.s.talks && show.s.mode === "clip");
   }
 
   private async ask(text: string, me: string, solo: boolean) {
@@ -1519,13 +1552,14 @@ class Room {
     // Подсказка приходит сразу, пока голос ещё готовится
     if (aid) this.guide(aid, help, me);
     await this.voice.say(said);
+    const speaks = await this.floor(show);
     if (this.show !== show) return;
     this.talk = [...this.talk, { role: "user", content: text }, { role: "assistant", content: said } as Turn].slice(
       -12,
     ) as Turn[];
     this.remember(remember);
     this.thinking = false;
-    if (!this.show.moment && !this.eveOn) this.show.say(readable(said));
+    if (speaks) this.show.say(readable(said));
     this.publish();
     this.save();
   }
@@ -1541,7 +1575,8 @@ class Room {
     this.disk.ask();
   }
   finish() {
-    this.discardComments();
+    // Саму реплику не снимаем: сервер перезапускают, а экраны её договаривают
+    clearTimeout(this.comments[0]?.timer);
     this.disk.finish();
   }
   remind = () => this.publish();
@@ -1651,6 +1686,8 @@ class Room {
     const screens: string[] = [];
     const phones: string[] = [];
     const smsWait = this.sms.wait(this.id);
+    const { upcoming } = this;
+    const soon = (upcoming && this.voice.ready(upcoming)) || undefined;
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
@@ -1662,6 +1699,7 @@ class Room {
           ...(plain && { game: { ...state.game!, media: null } }),
           ...this.show.menuFor(ws.data),
           up: state.up.slice(0, SHOWN),
+          soon,
           home,
           mirrors: ws.data.legacyMenu
             ? undefined
@@ -1676,6 +1714,7 @@ class Room {
       }
       const phone = (phones[potterAt(ws.data)] ??= JSON.stringify({
         ...state,
+        ...(this.show.told && { say: null }),
         ...this.show.menuFor(ws.data),
         facts: this.facts,
         own: this.show.s.own.map(({ id, text }) => ({ id, text })),
