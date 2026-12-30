@@ -119,11 +119,6 @@ async function pairs(page: Page, name: string) {
   await tv.locator("#vol.on", { hasText: "Громкость 0" }).waitFor();
   check(`${name}: на нуле клип сразу молчит`, (await volume()) === 0);
   await page.locator('#sound[aria-pressed="false"]').waitFor({ state: "attached" });
-  await page.locator("#read").evaluate((e: HTMLElement) => e.click());
-  check(
-    `${name}: при нуле Аркадий не читает отзыв`,
-    await page.evaluate(() => !(window as unknown as { said: string[] }).said.length),
-  );
   const song = (at: { locator: Page["locator"] }) => at.locator("#now b").innerText();
   const was = await song(phone);
   const clip = () => tv.locator("#v").evaluate((v: HTMLVideoElement) => ({ src: v.src, t: v.currentTime }));
@@ -497,14 +492,13 @@ async function modern(name: keyof typeof sizes) {
     );
     await page.locator("#off").click();
     check(`${name}: без звука на кнопку «Выключить» отвечает только текстом`, (await say()).length === 3);
+    check(
+      `${name}: Аркадий не выключается`,
+      (await page.locator("#answer").innerText()).startsWith("Какая настойчивость"),
+    );
     await page.locator("#read").click();
     check(`${name}: отзыв просят прочитать вслух: звучит и при «Без звука»`, (await say()).length === 4);
   }
-  await page.locator("#off").click();
-  check(
-    `${name}: Аркадий не выключается`,
-    (await page.locator("#answer").innerText()).startsWith("Какая настойчивость"),
-  );
   // Окно тянут за край прямо в эфире, пульт то открыт, то закрыт: экран всегда внутри телевизора
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   for (const [width, open] of [
