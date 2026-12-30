@@ -143,13 +143,13 @@ try {
 
   const sbp = await leaves(() => page.locator(".sbp").click());
   check("СБП ведёт на CloudTips", sbp === link, sbp);
-  await context.close();
-
   await page.locator("#coins li summary", { hasText: "BTC" }).click();
   check(
     "другая монета: открыт только её адрес",
     (await page.locator("#coins code:visible").allInnerTexts()).join() === `${address}btc`,
   );
+
+  await context.close();
 
   // Подсказка: мандарин едет сам, сумма стоит. Тронули плюс или сам ползунок, и она кончилась
   for (const how of ["плюс", "палец"]) {
