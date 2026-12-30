@@ -32,14 +32,14 @@ export function lead({ src, buffered, currentTime: at, duration }: HTMLMediaElem
 }
 
 /** Раз в секунду. want: чьи начала нужны, по порядку очереди. n: номер песни, left: сколько у неё впереди. may: можно ли
- *  начинать новое. true: взяли ещё не всё */
+ *  начинать новое. true: начало едет, целым клипам подождать. На слабой связи до начал не дойдёт, и целые их не ждут */
 export function step(want: string[], n: number, left: number, may: boolean) {
   if (song !== n) failed.clear();
   song = n;
   if (busy && (left < LOW || !want.includes(busy.url))) cut();
   const url = want.filter((x) => !here.has(x) && !failed.has(x))[0];
   if (url && may && !busy && left >= ENOUGH) void take(url);
-  return !!busy || (may && !!url);
+  return !!busy;
 }
 
 async function take(url: string) {

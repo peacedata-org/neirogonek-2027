@@ -214,8 +214,9 @@ describe("целые клипы", () => {
     for (let i = 0; i < 6; i++) waits.push(await look());
     expect(waits).toEqual([true, true, true, true, false, false]);
   });
-  test("ждут и тогда, когда у песни впереди мало: канал пока её", async () => {
-    expect(await look({ left: 8 })).toBe(true);
+  test("на слабой связи начал не дождаться: целые едут, как раньше", async () => {
+    expect(await look({ left: 8 })).toBe(false);
+    expect(asked).toEqual([]);
   });
   test("на паузе и около полуночи начал не будет, и ждать нечего", async () => {
     expect([await look({ goes: false }), await look({ at: new Date(2026, 11, 31, 23, 45) })]).toEqual([false, false]);
