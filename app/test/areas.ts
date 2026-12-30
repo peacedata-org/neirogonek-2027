@@ -92,7 +92,7 @@ export const AREAS: Row[] = [
   [/^web\/heads\.ts$/, ["mobile", "stock"]],
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
-  [/^web\/tape\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее
+  [/^web\/(tape|aloud)\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее, и когда её начинать
   [/^web\/pins\.ts$/, ["sound", "lock"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
   [/^server\/(keyframes|taste|first|ties)\.ts$|^artists\.json$/, ["e2e", "dup", "links", "mirrors", "ahead"]],

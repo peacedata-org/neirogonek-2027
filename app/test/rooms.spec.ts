@@ -10,6 +10,7 @@ import { pulse, SPAN } from "../server/pulse.ts";
 import { writeJson } from "../server/files.ts";
 import { WEAK, WORDS } from "../server/weak.ts";
 import { STUDIO } from "../server/limits.ts";
+import { ending, voicing } from "../web/aloud.ts";
 import { gameTurn, type Progress, type Report as Said, SMS_PAUSE } from "../shared.ts";
 import { clock, studio, wait, until, LINGER, songs, ANNA, tube, idOf, pair, told, exact, time } from "./studio.ts";
 
@@ -343,6 +344,31 @@ test("перебивка на двух экранах: первый догово
   old.rooms.finish();
 });
 
+test("экран отстал по связи: договорённую перебивку не начинает, а начатую доигрывает", async () => {
+  const { rooms, room, enter, first, second, anna, early, sayn } = await announced();
+  const started = second.view();
+  expect([early.tv.told, started.told]).toEqual([false, false]);
+  expect(voicing(started, early.tv, 0)).toBe("start");
+  expect(ending(started, sayn)).toEqual({ a: "said", x: sayn });
+  expect(ending(started, sayn - 1)).toBeNull(); // договорил прошлую, а эта ещё впереди
+
+  await first.send({ do: ending(first.view(), sayn) });
+  expect(voicing(second.view(), started, 0)).toBe("go on");
+  expect(ending(second.view(), sayn)).toBeNull();
+  const back = await enter(room, "late", true);
+  await wait();
+  expect(back.view()).toMatchObject({ told: true, sayn });
+  expect(voicing(back.view(), early.tv, 0)).toBe("stop"); // связь пропала ещё до перебивки
+  expect(voicing(back.view(), null, 0)).toBe("go on"); // страницу открыли заново
+  expect(anna.all.join()).not.toContain('"told"');
+  rooms.finish();
+
+  // Сервер откатили на прежний: поля told нет, said он не поймёт
+  const { told: _, ...old } = started;
+  expect(voicing(old, early.tv, 0)).toBe("start");
+  expect(ending(old, sayn)).toEqual({ a: "hush" });
+});
+
 test("перебивка, о конце которой никто не сказал: через срок она кончается сама, на паузе срок стоит", async () => {
   const { rooms, first, anna, words } = await announced({ voice: voiced });
   await anna.send({ do: { a: "play", x: 0 } });
@@ -397,30 +423,6 @@ test("запись перебивки экран узнаёт заранее, а
   await anna.send({ do: { a: "add", x: anna.view().up[5]! } });
   expect(tv.view().soon).toBeUndefined();
   next.finish();
-});
-
-test("вопрос посреди перебивки: ответ ждёт её конца, а попросили помолчать: не звучит", async () => {
-  const { rooms, first, anna, sayn, words } = await announced();
-  await anna.post({ ask: "Как дела?" });
-  await wait(1500);
-  expect(first.view()).toMatchObject({ say: words, sayn, thinking: true });
-  await first.send({ do: { a: "said", x: sayn } });
-  await until(() => first.view().say === "Угу");
-  expect(first.view()).toMatchObject({ sayn: sayn + 1, thinking: false });
-  rooms.finish();
-
-  for (const stop of [
-    { a: "talks", x: 0 },
-    { a: "go", x: "rest" },
-  ]) {
-    const quiet = await announced();
-    await quiet.anna.post({ ask: "Как дела?" });
-    await wait(1500);
-    await quiet.anna.send({ do: stop });
-    await until(() => !quiet.first.view().thinking);
-    expect(quiet.first.view()).toMatchObject({ say: null, sayn: quiet.sayn });
-    quiet.rooms.finish();
-  }
 });
 
 test("перезапуск посреди реплики о вопросе: её договаривают, и она кончается в свой срок", async () => {

@@ -8,6 +8,7 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
+import { ending, voicing } from "./aloud.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
 import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
@@ -1145,7 +1146,8 @@ function finishTalk() {
 }
 /** Пульт должен знать, что перебивку договорили. Это не act(): нажатия тут не было, и соседний экран не замолкает */
 function said() {
-  if (S && S.intro && S.sayn === finished) post({ do: { a: "said", x: finished } });
+  const end = ending(S, finished);
+  if (end) post({ do: end });
 }
 function say(p: View) {
   clearTimeout(talking);
@@ -1565,8 +1567,7 @@ function show(p: View) {
   if (old && old.mode !== p.mode && (p.mode === "tv" || old.mode === "tv")) gentleUntil = Date.now() + 4000;
   // Пока идёт опенинг, готовую подводку к песне может сменить свежая
   const rewritten = opening === "on" && !!old && (old.say !== p.say || old.voice !== p.voice);
-  const news = old ? old.sayn !== p.sayn || rewritten : p.intro && p.sayn !== finished;
-  const speak = !!p.say && p.on && p.mode !== "tv" && news;
+  const aloud = voicing(p, old, finished, rewritten);
   const m = piece();
   const nextCue = m ? `${g ? g.step : ""}${m.clip}${m.at}${m.mute}` : `song${p.n}`;
   drawMonitor(p);
@@ -1689,8 +1690,8 @@ function show(p: View) {
   if (stage() !== "clip") drawPlate();
   // Телефон убрали посреди перебивки, а телевизор её договорил: потом она прозвучала бы не к месту
   const missedIt = announcing && !p.intro && !!phone?.idle();
-  if (!p.say || !p.on || p.mode === "tv" || missedIt) hush();
-  else if (speak) say(p);
+  if (aloud === "stop" || missedIt) hush();
+  else if (aloud === "start") say(p);
   freeze(p.paused);
   if (old && (old.vol !== p.vol || old.mute !== p.mute)) {
     showVolume(p);

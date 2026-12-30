@@ -1514,18 +1514,9 @@ class Room {
     const line = TIRED[this.asks % TIRED.length]!;
     const { show } = this;
     await this.voice.say(line);
-    if (!(await this.floor(show))) return;
+    if (this.show !== show || this.show.moment || this.eveOn) return;
     this.show.say(line);
     this.publish();
-    this.save();
-  }
-  /** Ответ не рвёт перебивку: ждёт, пока её договорят. Дольше своего срока она не живёт, поэтому ждём не вечно.
-   *  false: отвечать уже нельзя. Пока ждали, попросили помолчать или включили что-то другое */
-  private async floor(show: Show) {
-    const waited = show.s.intro;
-    while (this.show === show && show.s.intro && !this.closed) await Bun.sleep(300);
-    if (this.show !== show || show.moment || this.eveOn) return false;
-    return !waited || (show.s.talks && show.s.mode === "clip");
   }
 
   private async ask(text: string, me: string, solo: boolean) {
@@ -1552,14 +1543,13 @@ class Room {
     // Подсказка приходит сразу, пока голос ещё готовится
     if (aid) this.guide(aid, help, me);
     await this.voice.say(said);
-    const speaks = await this.floor(show);
     if (this.show !== show) return;
     this.talk = [...this.talk, { role: "user", content: text }, { role: "assistant", content: said } as Turn].slice(
       -12,
     ) as Turn[];
     this.remember(remember);
     this.thinking = false;
-    if (speaks) this.show.say(readable(said));
+    if (!this.show.moment && !this.eveOn) this.show.say(readable(said));
     this.publish();
     this.save();
   }
@@ -1700,6 +1690,7 @@ class Room {
           ...this.show.menuFor(ws.data),
           up: state.up.slice(0, SHOWN),
           soon,
+          told: this.show.told,
           home,
           mirrors: ws.data.legacyMenu
             ? undefined
