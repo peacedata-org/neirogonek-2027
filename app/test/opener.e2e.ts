@@ -421,13 +421,26 @@ async function aside() {
       const inside = title!.top >= board!.top && text!.left >= board!.left && text!.right <= board!.right;
       const apart = title!.bottom <= text!.top + 8 && text!.bottom <= big!.top;
       const words = document.querySelector("#hello small")!.textContent!;
-      const last = document.createRange();
       const node = document.querySelector("#hello small")!.firstChild!;
-      last.setStart(node, words.indexOf("\n") + 1);
-      last.setEnd(node, words.length);
-      return { inside, apart, words, lines: [...last.getClientRects()].filter((r) => r.width > 1).length };
+      /** Адрес и подсказка стоят каждый своей строкой: по скольку строк они занимают на самом деле */
+      let at = words.indexOf("\n") + 1;
+      const lines = words
+        .slice(at)
+        .split("\n")
+        .map((x) => {
+          const part = document.createRange();
+          part.setStart(node, at);
+          part.setEnd(node, at + x.length);
+          at += x.length + 1;
+          return new Set([...part.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size;
+        });
+      return { inside, apart, words, lines };
     });
-    check(`${what}: «стрелка, потом ОК» одной строкой`, x.words.endsWith("стрелка, потом\u00a0ОК") && x.lines === 1, x);
+    check(
+      `${what}: «стрелка, потом ОК» одной строкой`,
+      x.words.endsWith("стрелка, потом\u00a0ОК") && x.lines.every((n) => n === 1),
+      x,
+    );
     check(`${what}: текст на доске и ничего не закрывает`, x.inside && x.apart, x);
   };
   await hint("телефон на связи");
