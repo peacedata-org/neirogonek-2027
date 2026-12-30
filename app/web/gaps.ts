@@ -10,7 +10,7 @@ const sec = (x: number | null) =>
   x === null ? "…" : `${x < 10 ? x.toFixed(1).replace(".", ",").replace(",0", "") : num(x)} с`;
 const share = (part: number, all: number) => (all ? `${Math.round((part / all) * 100)}%` : "…");
 
-function paint({ n, kept, lost, talk, all, wait, longest, first, start, pages }: GapCard) {
+function paint({ n, kept, head, lost, talk, all, wait, longest, first, start, pages }: GapCard) {
   const often = ([usual, worst]: readonly [number | null, number | null]) =>
     `${sec(usual)}, каждая десятая дольше ${sec(worst)}`;
   put(
@@ -26,6 +26,7 @@ function paint({ n, kept, lost, talk, all, wait, longest, first, start, pages }:
     stats(
       stat("Смен песни", num(n), n ? `самая долгая ${sec(longest)}` : ""),
       stat("Клип был в запасе", share(kept, n), talk ? `опоздал под голос ${num(talk)}` : ""),
+      stat("Начало было готово", share(head, n)),
       stat("Клип так и не пошёл", num(lost), lost ? share(lost, n) : "", lost ? "warn" : ""),
       stat("Первый клип", sec(start[0]), first ? `всего ${num(first)}, десятый дольше ${sec(start[1])}` : ""),
     ),

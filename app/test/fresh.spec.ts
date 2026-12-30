@@ -3,7 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { markOf, stamp } from "../mark.ts";
-import { makeFresh, OFF, SWAP_OFF } from "../server/fresh.ts";
+import { HEADS_OFF, makeFresh, OFF, SWAP_OFF } from "../server/fresh.ts";
 import { swapPath } from "../shared.ts";
 
 const dir = mkdtempSync(`${tmpdir()}/fresh-`);
@@ -28,7 +28,9 @@ test("сервер называет метки своей сборки, а с р
   expect(makeFresh(dist, data).pages()).toEqual({ ...on, swap: false });
   expect(on).toMatchObject({ tv: markOf(stamp(page("index"))), remote: markOf(stamp(page("p"))) });
   writeFileSync(`${data}/${OFF}`, "");
-  expect(makeFresh(dist, data).pages()).toMatchObject({ tv: "", remote: "" });
+  expect(makeFresh(dist, data).pages()).toMatchObject({ tv: "", remote: "", heads: true });
+  writeFileSync(`${data}/${HEADS_OFF}`, "");
+  expect(makeFresh(dist, data).pages()).toMatchObject({ tv: "", heads: false });
 });
 
 test("сборки нет или она старая: обновлять не на что", () => {

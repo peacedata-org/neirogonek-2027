@@ -23,7 +23,16 @@ export type Place = "off" | "show" | "away" | "left" | "hold" | "clip";
  *  которая уже должна идти под его голос */
 export type Talk = "" | "answer" | "song";
 /** n: какой клип ждём. 0: прежний кончился, а новую песню сервер ещё не назвал */
-type Wait = { n: number; all: number; wait: number; talk?: number; kept: boolean; first: boolean; swap: boolean };
+type Wait = {
+  n: number;
+  all: number;
+  wait: number;
+  talk?: number;
+  kept: boolean;
+  head?: boolean;
+  first: boolean;
+  swap: boolean;
+};
 /** Счёт лежит в окне, которое держит эфир: сменится страница посреди паузы, и новая досчитает её с того же места.
  *  last: какой клип здесь шёл. 0: ещё никакой, -1: до песни были игра, меню или пауза, и мерить не от чего */
 type Box = { v: 1; last: number; open: Wait | null; at: number; pressed: number; news: Gap[] };
@@ -59,6 +68,7 @@ export function makeGap() {
       all: round(x.all),
       wait: round(x.wait),
       kept: x.kept,
+      ...(x.head ? { head: true } : {}),
       ...(x.first ? { first: true } : {}),
       ...(x.swap ? { swap: true } : {}),
       ...(lost ? { lost: true } : {}),
@@ -85,8 +95,16 @@ export function makeGap() {
     },
     /** Эфир уходит новой странице: досчитает она */
     pass: () => void (box.open && (box.open.swap = true)),
-    /** n: номер песни вечера. set: она уже в плеере */
-    step(place: Place, n: number, set: boolean, talk: Talk, player: HTMLMediaElement, kept: () => boolean) {
+    /** n: номер песни вечера. set: она уже в плеере. kept: клип в запасе, head: взято его начало */
+    step(
+      place: Place,
+      n: number,
+      set: boolean,
+      talk: Talk,
+      player: HTMLMediaElement,
+      kept: () => boolean,
+      head: () => boolean,
+    ) {
       const at = now();
       const dt = (at - box.at) / 1000;
       box.at = at;
@@ -132,6 +150,7 @@ export function makeGap() {
       if (!open.n && box.last !== n) {
         open.n = n;
         open.kept = kept();
+        open.head = head();
         box.pressed = -Infinity; // нажатие сработало, к следующей песне оно не относится
       }
       const went = open.n && set ? moved(player) : -1;

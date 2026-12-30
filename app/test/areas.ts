@@ -87,6 +87,8 @@ export const AREAS: Row[] = [
   // Клипы, запас, звук
   [/^web\/(ahead|stock|haul)\.ts$/, ["ahead", "stock", "stall", "mirrors", "lag", "opener-start"]],
   [/^web\/ahead\.ts$/, ["midnight"]], // запись полуночи лежит в том же запасе
+  [/^web\/(heads|ahead)\.ts$|^server\/fresh\.ts$/, ["heads"]], // рубильник начал лежит рядом с метками
+  [/^web\/heads\.ts$/, ["mobile", "stock"]],
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
   [/^web\/pins\.ts$/, ["sound", "lock"]],
@@ -201,7 +203,7 @@ export const EXTRA: Row[] = [
   [/^server\/(game|library)\.ts$/, ["fit", "frame", "art", "buttons"]],
   [/^server\/(songs|files)\.ts$/, ["dup", "links", "ready", "stock", "vitrina"]],
   // Эти проверки подключают файл сами: его правка может сломать их, а не эфир
-  [/^server\/files\.ts$/, ["mirrors"]],
+  [/^server\/files\.ts$/, ["mirrors", "heads"]],
   [/^server\/songs\.ts$/, ["same"]],
   [/^tiles\.ts$/, ["art", "frame", "help", "lag"]],
 ];
