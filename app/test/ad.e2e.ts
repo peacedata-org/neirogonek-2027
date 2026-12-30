@@ -174,6 +174,13 @@ try {
       .locator("dialog.advert")
       .evaluate((x) => x.scrollWidth <= x.clientWidth && x.querySelector(".film")!.getBoundingClientRect().top >= 0);
   check("на маленьком телефоне окно помещается", await soon(fits));
+  check(
+    "промокод виден целиком",
+    await small.locator(".advert .promo").evaluate((x) => {
+      const code = x.querySelector("b")!;
+      return code.scrollWidth <= code.clientWidth && x.scrollWidth <= x.clientWidth;
+    }),
+  );
   await small.screenshot({ path: `${shots}/ad-small.png`, animations: "disabled" });
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);

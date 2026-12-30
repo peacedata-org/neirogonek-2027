@@ -128,7 +128,7 @@
   padding-top: 18px;
   border-radius: 0;
 }
-.advert .row {
+.advert .promo-wrap {
   padding: 14px 14px 0;
 }
 .advert .promo {
@@ -144,6 +144,8 @@
   text-align: left;
 }
 .advert .promo b {
+  flex: none;
+  white-space: nowrap;
   padding: 8px 14px;
   border: 2px dashed var(--gold-hit);
   border-radius: 14px;

@@ -17,7 +17,7 @@ export function mountAd(solo: boolean) {
     if (document.querySelector("dialog.advert")) return;
     const box = document.createElement("dialog");
     box.className = "sure advert";
-    box.innerHTML = `<div class="film"></div><h2></h2><p>Скажите промокод, и к каждому чизкейку будет бесплатное клубничное конфи.</p><div class="row"><button type="button" class="promo"><b></b><span aria-live="polite">Скопировать</span></button></div><div class="g g2"><button type="button" class="no">Закрыть</button><a class="yes" target="_blank" rel="noopener">Заказать</a></div>`;
+    box.innerHTML = `<div class="film"></div><h2></h2><p>Скажите промокод, и к каждому чизкейку будет бесплатное клубничное конфи.</p><div class="promo-wrap"><button type="button" class="promo"><b></b><span aria-live="polite">Скопировать</span></button></div><div class="g g2"><button type="button" class="no">Закрыть</button><a class="yes" target="_blank" rel="noopener">Заказать</a></div>`;
     const film = document.createElement(solo ? "img" : "video");
     if (film instanceof HTMLVideoElement) {
       film.poster = picture;

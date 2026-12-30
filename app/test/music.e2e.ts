@@ -698,7 +698,10 @@ async function fingers() {
   const { a, b, did, line, side, button, playing, orders, rest, hold } = await duet();
   // Плюс, крестик и сердечко, пока на них палец, меняет сосед
   const first = await rest(0);
-  await hold(side(first), () => side(first, b).tap());
+  await hold(side(first), async () => {
+    await side(first, b).tap();
+    await line(first).and(a.locator(".q")).waitFor();
+  });
   check("палец на плюсе, а песню заказал сосед: заказ цел", !did.length && (await orders()).join() === first, did);
   check("и говорим, какая она", (await strip(a)).endsWith("следующая"), await strip(a));
   await hold(side(first), () => side(first, b).tap());
