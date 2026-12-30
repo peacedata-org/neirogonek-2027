@@ -92,7 +92,7 @@ try {
 
   // Ставим песню почти в конец: дальше она доигрывает сама
   await phone.locator('[data-t="screen"]').click();
-  await phone.locator("#seek input[type=range]").evaluate((x: HTMLInputElement) => {
+  await phone.locator("#bar").evaluate((x: HTMLInputElement) => {
     x.value = String(Number(x.max) - 5);
     x.dispatchEvent(new Event("input"));
     x.dispatchEvent(new Event("change"));
