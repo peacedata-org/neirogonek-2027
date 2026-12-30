@@ -1568,7 +1568,7 @@ function show(p: View) {
   title!.textContent = demo ? "" : ready ? "Пульт на связи" : "Это пульт";
   // Камеры нет или она не читает QR: то же самое цифрами
   const codes = p.code ? `Код ${p.code.slice(0, 3)}\u00a0${p.code.slice(3)}, пароль\u00a0${p.pin}` : "";
-  // Невидимые пробелы: длинный адрес переносится по точкам
+  // Невидимые пробелы: адрес стоит своей строкой, а не влез, переносится по точкам
   const address = `${p.home ?? location.host}/remote`.replace(".dorblu", ".\u200bdorblu").replace("/", "\u200b/");
   for (const e of all(".codes")) write(e, codes);
   if (old && p.on && old.mode !== p.mode) openPad(false);
@@ -1582,10 +1582,10 @@ function show(p: View) {
       : seen
         ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или нажмите ▼ и введите код вечера"
         : p.home
-          ? `Наведите камеру в том же Wi-Fi или откройте ${address}${remote}`
+          ? `Наведите камеру в том же Wi-Fi или откройте\n${address}${remote}`
           : pc
             ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
-            : `Наведите камеру или откройте на телефоне ${address}${remote}`;
+            : `Наведите камеру или откройте на телефоне\n${address}${remote}`;
   $("code").classList.toggle("on", p.on && p.qr);
   if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 

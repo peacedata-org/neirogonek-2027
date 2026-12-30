@@ -54,7 +54,7 @@ try {
         const small = $("#hello small");
         // На своём компьютере там адрес домашней сети, на сайте ему не место
         if (/\d+\.\d+\.\d+\.\d+/.test(small.textContent!))
-          small.textContent = "Наведите камеру или откройте на телефоне neirogonek.\u200bdorblustudio.ru\u200b/remote";
+          small.textContent = "Наведите камеру или откройте на телефоне\nneirogonek.\u200bdorblustudio.ru\u200b/remote";
         $("#kar").innerHTML = "";
         if (words) {
           const e = document.createElement("div");
