@@ -3,19 +3,19 @@ import { copy } from "./copy.ts";
 import { $, all } from "./dom.ts";
 
 const STEP = 2; // друг даёт по два рубля
-const LEAST = 10;
+const LEAST = 50;
 const MOST = 5000; // край ползунка, вписать можно больше
 const LIMIT = 15_000; // больше картой ЮMoney за раз не возьмёт
 /** С какой суммы в ящике лежит столько мандаринов. Четырнадцать это полный ящик, дальше гора закрывает Аркадия */
 const HEAP = [
-  ...[LEAST, 60, 100, 140, 180, 220, 280, 350, 430, 520, 620, 740, 870, 1000],
+  ...[LEAST, 80, 110, 150, 180, 220, 280, 350, 430, 520, 620, 740, 870, 1000],
   ...[1200, 1400, 1650, 1900, 2200, 2500, 2800, 3100, 3500, 3900, 4300, 4700, MOST],
 ];
 const NAMES: [number, string][] = [
   [LEAST, "Мандарин"],
-  [60, "Парочка"],
-  [100, "На троих"],
-  [140, "Почти кило"],
+  [80, "Парочка"],
+  [110, "На троих"],
+  [150, "Почти кило"],
   [180, "Кило"],
   [350, "Авоська"],
   [620, "Ведро"],
@@ -145,7 +145,7 @@ else {
       const t = now - start;
       const part = Math.max(0, (t % (WAIT + GO)) - WAIT) / GO;
       const over = t > (WAIT + GO) * TIMES;
-      const p = over ? from : from + 0.16 * Math.sin(Math.PI * part) ** 2;
+      const p = over ? from : from + 0.22 * Math.sin(Math.PI * part) ** 2;
       place(p);
       pour(sumAt(p) + 0.01);
       if (!over) requestAnimationFrame(tick);

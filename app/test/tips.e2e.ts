@@ -66,7 +66,7 @@ try {
   // Тянем мандарин пальцем до края и обратно
   const box = (await range.boundingBox())!;
   const at = (part: number) => box.x + 30 + (box.width - 60) * part;
-  await page.mouse.move(at(0.48), box.y + 30);
+  await page.mouse.move(at(0.3), box.y + 30);
   await page.mouse.down();
   await page.mouse.move(at(0.8), box.y + 30, { steps: 8 });
   const some = await heap();
@@ -80,12 +80,16 @@ try {
   await page.screenshot({ path: `${shots}/most.png` });
   await page.mouse.move(at(-0.2), box.y + 30, { steps: 8 });
   await page.mouse.up();
-  check("обратно до края: один мандарин за десять", (await costs(10)) && (await heap()) === 1, await total.innerText());
+  check(
+    "обратно до края: один мандарин за пятьдесят",
+    (await costs(50)) && (await heap()) === 1,
+    await total.innerText(),
+  );
 
   await own.fill("600");
   check("вписали 600: триста друзей", (await saying.innerText()).startsWith("Не имей 300 рублей, а имей 300 друзей!"));
   const place = Number(await range.inputValue());
-  check("ползунок встал на своё место", place > 600 && place < 700, place);
+  check("ползунок встал на своё место", place > 500 && place < 600, place);
   await page.locator("#more").click();
   check("плюс добавляет два рубля", await costs(602), await total.innerText());
   check("301 друга, а не друзей", (await saying.innerText()).startsWith("Не имей 301 рубля, а имей 301 друга!"));
@@ -97,7 +101,7 @@ try {
   check("нечётное поправили", await costs(334), await total.innerText());
   await own.fill("5");
   await own.press("Tab");
-  check("меньше десяти не берём", await costs(10), await total.innerText());
+  check("меньше пятидесяти не берём", await costs(50), await total.innerText());
   await own.fill("99999");
   await own.press("Tab");
   check("больше предела карты не берём", await costs(15_000), await total.innerText());
@@ -161,7 +165,7 @@ try {
     const range = page.locator("#range");
     await page.waitForFunction(
       () =>
-        Number(document.querySelector<HTMLInputElement>("#range")!.value) > 580 &&
+        Number(document.querySelector<HTMLInputElement>("#range")!.value) > 400 &&
         document.querySelectorAll(".box .in").length > 6,
     );
     const [total, own] = [page.locator("#total"), page.locator("#own")];
@@ -174,10 +178,10 @@ try {
     if (how === "плюс") await page.locator("#more").click();
     else await page.mouse.click(box.x + 30 + (box.width - 60) * 0.8, box.y + 30);
     const sum = Number(await own.inputValue());
-    const want = how === "плюс" ? [202, 202] : [1300, 1600];
+    const want = how === "плюс" ? [202, 202] : [1900, 2100];
     check(`подсказка, ${how}: сумма от гостя`, sum >= want[0]! && sum <= want[1]!, sum);
     check(`подсказка, ${how}: стрелочек нет`, (await page.locator(".hint").count()) === 0);
-    // Отпущенный ползунок встаёт на чётные рубли: это меньше единицы из тысячи. Подсказка возит его на 160
+    // Отпущенный ползунок встаёт на чётные рубли: это меньше единицы из тысячи. Подсказка возит его на 220
     const moved = await range.evaluate(async (e: HTMLInputElement) => {
       const was = Number(e.value);
       for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
