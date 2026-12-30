@@ -135,6 +135,10 @@ try {
   await page.locator("#coins > summary").click();
   await page.locator("#coins .qr svg").first().waitFor();
   check("крипта: адрес и QR-код", (await page.locator("#coins code:visible").allInnerTexts()).join() === address);
+  const drawn = await page
+    .locator("#coins use:visible")
+    .evaluateAll((all) => all.map((x) => (x as SVGUseElement).getBBox().width));
+  check("знаки монет и сети нарисованы", drawn.length === 5 && drawn.every((x) => x > 0), drawn);
   await page.locator("#coins").screenshot({ path: `${shots}/coins.png` });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator("#coins button").first().click();

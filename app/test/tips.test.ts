@@ -28,6 +28,12 @@ test("крипта: монета, сеть и адрес, чужая разме�
   expect(ways(`${address}\nBTC <b>${address}\n<i>BTC ${address}\nBTC коротко`).coins).toEqual([]);
 });
 
+test("незнакомой монете вместо знака первая буква", () => {
+  const page = dressTips("<!--coins-->MAIN REST COINS<!--/coins-->", { coins: [{ name: "DOGE", address }] }, false);
+  expect(page).toContain('<i class="coin" aria-hidden="true">D</i>');
+  expect(page).not.toMatch(/#coin-|undefined|<small>/);
+});
+
 describe("страница", () => {
   test("просит на мандарины: кошелёк в форме, СБП отдельной ссылкой", () => {
     const page = dressTips(html, { wallet, link, coins: [] }, false);
@@ -55,11 +61,17 @@ describe("страница", () => {
   test("крипта видна, только когда есть адреса", () => {
     const page = dressTips(html, { wallet, link, coins: [{ name: "USDT TRC20", address }] }, false);
     expect(page).toContain("Криптой");
+    for (const x of [
+      'href="#coin-usdt"',
+      'class="net" aria-hidden="true"><use href="#coin-trx"',
+      "<small>TRC20</small>",
+    ])
+      expect(page).toContain(x);
     expect(page).toContain(`<code>${address}</code>`);
     for (const x of [
       dressTips(html, { wallet, link, coins: [] }, false),
       dressTips(html, { wallet, link, coins: [] }, true),
     ])
-      expect(x).not.toMatch(/Криптой|COINS/);
+      expect(x).not.toMatch(/Криптой|COINS|MAIN|REST/);
   });
 });
