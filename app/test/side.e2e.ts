@@ -47,7 +47,16 @@ const box = `neirogonek-test-side-${door}`;
 const mounts = ["-v", `${dir}/caddy:/etc/caddy:ro`, "-v", `${REAL}/clips:/clips:ro`];
 Bun.spawnSync(["docker", "run", "-d", "--rm", "--network", "host", "--name", box, ...mounts, image]);
 const env = { ...process.env, SHOW_DATA: `${dir}/data`, SHOW_PORT: String(inner), VOICE_URL: "http://127.0.0.1:9" };
-const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/..`, env, stdout: "ignore" });
+// Одна и та же песня для сравнения версий: случайная может весить 80 МБ и не успеть за 90 с даже на здоровой связи.
+writeFileSync(
+  `${dir}/first.ts`,
+  `import { FIRST } from ${JSON.stringify(import.meta.resolve("../server/first.ts"))}; FIRST.splice(1);`,
+);
+const server = Bun.spawn(["bun", "--preload", `${dir}/first.ts`, "server/index.ts"], {
+  cwd: `${import.meta.dir}/..`,
+  env,
+  stdout: "ignore",
+});
 process.on("exit", () => {
   server.kill();
   Bun.spawnSync(["docker", "rm", "-f", box]);
@@ -86,6 +95,7 @@ const up = await soon(async () => (await fetch(`http://127.0.0.1:${inner}/m`)).o
 const chrome = await chromium.launch({
   channel: "chrome",
   args: [
+    `--log-net-log=${dir}/net.json`,
     "--no-proxy-server",
     "--mute-audio",
     "--autoplay-policy=no-user-gesture-required",
@@ -122,6 +132,7 @@ check("связи задушены: клип встал", still, await now());
 const from = Date.now();
 const goes = await soon(async () => (await now()).at > fell + 3, 90_000);
 const then = await now();
+console.log(`Позиция: ${fell.toFixed(2)} → ${then.at.toFixed(2)} с`);
 const fresh = links
   .slice(before)
   .map(({ slow, sent }) => `${slow ? "больная" : "здоровая"} ${Math.round(sent / 1e3)} КБ`);
@@ -131,6 +142,24 @@ check("с того же места", goes && then.at < fell + 15, { fell, then }
 check("первая новая связь была больной, и на ней не остановились", links.slice(before).some((x) => x.slow) && links.slice(before).filter((x) => !x.slow).length > 1, fresh); // prettier-ignore
 
 await chrome.close();
+// Номер источника в NetLog — это сессия HTTP/2. TCP-соединения считает посредник выше.
+const net = JSON.parse(readFileSync(`${dir}/net.json`, "utf8"));
+const types = net.constants.logEventTypes;
+const media = new Set<number>();
+const bypass = new Set<number>();
+const goodbye = new Set<number>();
+for (const { type, source, params } of net.events) {
+  if (type === types.HTTP2_SESSION_RECV_GOAWAY) goodbye.add(source.id);
+  if (type !== types.HTTP2_SESSION_SEND_HEADERS) continue;
+  const path = params.headers.find((h: string) => h.startsWith(":path: /clip/"));
+  if (path) (path.includes("side=1") ? bypass : media).add(source.id);
+}
+console.log(`HTTP/2: клипы ${[...media]}, обход ${[...bypass]}, GOAWAY ${[...goodbye]}`);
+check(
+  "обход по отдельным сессиям HTTP/2",
+  media.size > 0 && bypass.size > 0 && [...bypass].every((id) => !media.has(id)),
+);
+check("Chrome получил GOAWAY на обходе", bypass.size > 1 && [...bypass].every((id) => goodbye.has(id)));
 middle.close();
 console.log(failed ? `Не прошло: ${failed}` : "Всё прошло");
 process.exit(failed ? 1 : 0);
