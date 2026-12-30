@@ -185,7 +185,7 @@ async function screen(path: string, port: number, more: BrowserContextOptions = 
       return { at, src, plays: !paused && v.readyState > 2, ahead, holes: buffered.length - 1, stalls };
     });
   const it = {
-    ...{ net, heads, wholes, look },
+    ...{ net, heads, wholes, look, act },
     view: () => view!,
     /** Идёт эта песня, и не первый миг */
     sings: () =>
@@ -246,6 +246,22 @@ async function flips(path: string, x: Screen) {
   );
 }
 
+/** Песню выбрали в списке, начала её нет. Пока прежняя стихает, страница берёт, сколько успеет, и плеер продолжает оттуда */
+async function pick(path: string, x: Screen) {
+  const { n, up, next, song } = x.view();
+  const [heads, sent] = [x.heads.length, x.net.sent.length];
+  const known = new Set([song.clip, ...next.map((s) => s.clip), ...x.heads.map((h) => h.clip)]);
+  x.act("playNow", up[12]);
+  await until(() => x.view().n > n);
+  const { clip } = x.view().song;
+  const plays = await x.sings();
+  check(`${path}: выбранная песня новая, и она пошла`, plays && !known.has(clip), clip);
+  check(`${path}: её начало попросили, пока прежняя стихала`, x.heads[heads]?.clip === clip, x.heads.slice(heads));
+  const asked = () => x.net.sent.slice(sent).filter((s) => s.clip === clip && s.status !== 304);
+  const goes = (await until(() => asked().length, 5000)) && asked().every((s) => s.from > 0);
+  check(`${path}: плеер продолжил с того, что успело доехать`, goes, asked());
+}
+
 /** Рубильник: файл в data, и новых начал нет, а эфир идёт */
 async function lever(x: Screen) {
   writeFileSync(`${data}/${HEADS_OFF}`, "");
@@ -262,7 +278,7 @@ try {
   const phone = { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true };
   const [pc, , tv] = await Promise.all([
     screen("/pc", PORT + 1).then(async (x) => (await flips("/pc", x), x)),
-    screen("/m", PORT + 2, phone).then((x) => flips("/m", x)),
+    screen("/m", PORT + 2, phone).then(async (x) => (await flips("/m", x), pick("/m", x))),
     screen("/tv", PORT + 3),
   ]);
   check("/tv: впереди достаточно, а начал телевизор не берёт", (await until(async () => (await tv.look()).ahead > 16)) && !tv.heads.length, tv.heads); // prettier-ignore

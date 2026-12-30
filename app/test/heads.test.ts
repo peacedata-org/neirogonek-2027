@@ -146,6 +146,38 @@ describe("канал сначала песне, которая играет", ()
   });
 });
 
+describe("песню переключили, а прежняя ещё стихает", () => {
+  test("чужое начало бросаем и берём её, а потом очередь идёт дальше по одному", async () => {
+    head = (clip) => (clip === "a" ? never() : good());
+    await look();
+    page.rush("z");
+    await pass();
+    expect([asked, cuts, page.headed("z")]).toEqual([["a", "z"], ["a"], true]);
+    head = never;
+    await looks(3, { n: 2 });
+    expect(asked).toEqual(["a", "z", "a"]);
+  });
+  test("не успело: плеер открывает клип сам", async () => {
+    head = never;
+    page.rush("z");
+    page.yieldTo("z");
+    await pass();
+    expect([cuts, page.headed("z")]).toEqual([["z"], false]);
+  });
+  test("начало уже взято, едет или клип лежит целиком: второй раз не просим", async () => {
+    await look();
+    page.rush("a");
+    head = never;
+    await look();
+    page.rush("b");
+    page.stock(["x"], [song("c")], true);
+    await pass();
+    page.rush("c");
+    await pass();
+    expect([asked, cuts]).toEqual([["a", "b", "c весь"], []]);
+  });
+});
+
 describe("не вышло", () => {
   test("не уложилось в десять секунд: до следующей песни не трогаем, остальные берём", async () => {
     head = (clip) => (clip === "a" ? never() : good());

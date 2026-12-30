@@ -42,6 +42,13 @@ export function step(want: string[], n: number, left: number, may: boolean) {
   return !!busy;
 }
 
+/** Песню переключили, а её начала нет. Прежняя ещё стихает: берём, сколько успеем, остальное плеер попросит сам */
+export function hurry(url: string) {
+  if (busy && busy.url === url) return;
+  cut();
+  if (!here.has(url) && !failed.has(url)) void take(url);
+}
+
 async function take(url: string) {
   const stop = new AbortController();
   busy = { url, stop };
@@ -61,6 +68,6 @@ async function take(url: string) {
   } finally {
     clearTimeout(timer);
     stop.abort(); // ответ не подошёл: остальное не нужно
-    busy = null;
+    if (busy && busy.stop === stop) busy = null; // а то уже едет следующее
   }
 }
