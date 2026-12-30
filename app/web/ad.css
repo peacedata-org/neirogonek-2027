@@ -128,14 +128,19 @@
   padding-top: 18px;
   border-radius: 0;
 }
+.advert .row {
+  padding: 14px 14px 0;
+}
 .advert .promo {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin: 0;
-  padding: 16px 20px 0;
-  border-radius: 0;
+  padding: 8px 14px 8px 8px;
+  border-radius: 20px;
+  background: var(--soft);
   text-align: left;
 }
 .advert .promo b {
@@ -149,6 +154,9 @@
   font-size: 15px;
 }
 .advert .g a {
+  border-radius: 20px;
+  font-weight: 600;
+  text-decoration: none;
   display: flex;
   align-items: center;
   justify-content: center;

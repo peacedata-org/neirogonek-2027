@@ -2258,6 +2258,19 @@ describe("реклама", () => {
     end(s);
     s.do({ a: "prev" });
     expect(s.cur.id).toBe(was);
+    const adult = due({ taste: { [ADULT]: 1 } });
+    const last = adult.cur;
+    last.adult = true;
+    try {
+      end(adult);
+      adult.do({ a: "want", x: `+${ADULT}` });
+      expect(isAd(adult.cur)).toBe(true);
+      adult.do({ a: "prev" });
+      expect(adult.cur.id).not.toBe(last.id);
+      expect(isAd(adult.cur)).toBe(false);
+    } finally {
+      delete last.adult;
+    }
     const other = due();
     end(other);
     const pick = other.view().up[7]!;

@@ -517,8 +517,8 @@ export class Show {
     const s = this.s;
     if (this.advert) {
       s.ad = { from: Date.now(), shown: s.ad.shown + 1, now: null };
-      // Песня перед рекламой уже в истории. «Назад» начинает её сначала
-      if (back) return this.start();
+      // Песня перед рекламой уже в истории. «Назад» начинает её сначала, если 18+ за это время не выключили
+      if (back && this.allowed(this.here.id)) return this.start();
     } else if (ended && !back && this.adNext) {
       this.log();
       this.quiet();
