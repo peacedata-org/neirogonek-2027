@@ -11,13 +11,13 @@ export const wrap = (html: string) =>
     meta("property", "og:title", "Вам подарок: новогодний вечер"),
     meta("property", "og:description", "Караоке, 500+ песен и игры на телевизоре или прямо в телефоне. Открывайте!"),
     meta("property", "og:url", SITE + GIFT),
-    meta("property", "og:image", `${SITE}/gift.jpg`),
+    meta("property", "og:image", `${SITE}/gift.jpg?2`),
     meta("property", "og:image:width", "1200"),
     meta("property", "og:image:height", "630"),
     meta(
       "property",
       "og:image:alt",
-      "Вам подарок! Внутри Аркадий: усатый ведущий в крышке с бантом выглядывает из коробки",
+      "Ваши песни и готовые квизы! Усатый ведущий в крышке с бантом выглядывает из подарочной коробки",
     ),
     meta("name", "twitter:card", "summary_large_image"),
   ]);

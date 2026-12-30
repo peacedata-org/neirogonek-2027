@@ -64,14 +64,14 @@ await shot(
 @font-face{font-family:Golos;font-weight:400 900;src:url(${web}/fonts/golos.woff2)}
 *{margin:0}
 body{position:relative;width:1200px;height:630px;overflow:hidden;background:url(scene.png) 0 0/100% 100%;color:#100f15}
-.big{position:absolute;left:44px;top:92px;transform:rotate(-3deg);transform-origin:0 0;font:400 78px/1.1 Dela;letter-spacing:-.02em;color:#100f15}
-.big p{width:max-content;padding:4px 26px 16px;background:#100f15;color:#fff;box-shadow:9px 9px 0 #f237f0}
-.big p+p{margin:-2px 0 0 34px;padding:2px 24px 12px;font-size:56px;background:#fff;color:#100f15}
-.what{position:absolute;left:50px;top:312px;font:800 43px/1.2 Golos}
-.logo{position:absolute;left:46px;top:462px;padding:8px 24px 13px;background:#100f15;box-shadow:9px 9px 0 #f237f0;transform:rotate(-3deg)}
+.big{position:absolute;left:44px;top:84px;transform:rotate(-3deg);transform-origin:0 0;font:400 84px/1.1 Dela;letter-spacing:-.02em;color:#100f15}
+.big p{width:max-content;padding:4px 28px 17px;background:#fff;box-shadow:9px 9px 0 #f237f0}
+.big p+p{margin:0 0 0 30px;padding:3px 24px 14px;font-size:57px;background:#c0aefd}
+.what{position:absolute;left:50px;top:322px;font:800 41px/1.22 Golos;color:#fff}
+.logo{position:absolute;left:46px;top:466px;transform:rotate(-3deg)}
 .logo img{display:block;width:396px}
-</style><div class="big"><p>Вам подарок!</p><p>Внутри Аркадий</p></div>
-<p class="what">Поставит песню, скажет<br>тост, устроит игры</p><div class="logo"><img src="${web}/brand/logo-still.svg"></div>`,
+</style><div class="big"><p>Ваши песни</p><p>и готовые квизы!</p></div>
+<p class="what">Новогодний вечер<br>на телевизоре, бесплатно</p><div class="logo"><img src="${web}/brand/logo-still.svg"></div>`,
   `${tmp}/card.png`,
 );
 await browser.close();

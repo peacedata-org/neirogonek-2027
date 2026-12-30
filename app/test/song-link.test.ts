@@ -67,7 +67,7 @@ test("в страницу вписана песня, чужая разметка
 test("у главной, эфира, пульта и справки в мессенджере та же открытка", async () => {
   for (const name of ["hello", "index", "p", "help"]) {
     const html = await Bun.file(`${import.meta.dir}/../web/${name}.html`).text();
-    expect(html).toContain('"og:image" content="https://neirogonek.dorblustudio.ru/gift.jpg"');
+    expect(html).toContain('"og:image" content="https://neirogonek.dorblustudio.ru/gift.jpg?2"');
     expect(html).not.toContain("og.jpg");
   }
 });
@@ -77,7 +77,7 @@ test("«Поделиться»: лендинг прежний, а в мессе�
   const out = wrap(html);
   const tags = (x: string, name: string) =>
     [...x.matchAll(new RegExp(`"${name}" content="([^"]*)"`, "g"))].map((m) => m[1]);
-  expect(tags(out, "og:image")).toEqual(["https://neirogonek.dorblustudio.ru/gift.jpg"]);
+  expect(tags(out, "og:image")).toEqual(["https://neirogonek.dorblustudio.ru/gift.jpg?2"]);
   expect(tags(out, "og:url")).toEqual(["https://neirogonek.dorblustudio.ru/podarok"]);
   expect(tags(out, "og:title")).toEqual(["Вам подарок: новогодний вечер"]);
   expect(tags(out, "description")).toEqual(tags(html, "description"));

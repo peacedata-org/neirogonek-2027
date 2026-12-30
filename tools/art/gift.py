@@ -9,7 +9,7 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
-host, out, px, samples, paint = args + ["2", "256", "yellow,pink,white,pink"][len(args) - 2 :]
+host, out, px, samples, paint = args + ["2", "256", "night,pink,white,pink"][len(args) - 2 :]
 BACK, BOX, BAND, DOT = paint.split(",")
 random.seed(4)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -18,6 +18,7 @@ S = bpy.context.scene
 # Цвета эфира из app/web/air/palette.ts, остальное из рисунка Аркадия
 COLOR = dict(
     yellow="f8fa00", pink="f237f0", ink="17161f", white="ffffff", mandarin="ff7d0f", leaf="0f8a4f",
+    night="100f15",
 )  # fmt: skip
 
 
@@ -46,7 +47,8 @@ def backdrop(h):
     path, mix = n.nodes.new("ShaderNodeLightPath"), n.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     c = rgb(h)
-    grey = sum(c[:3]) / 3
+    # Тёмный фон светом не делится, и коробка тускнеет: на вещи он отсвечивает как серый
+    grey = max(sum(c[:3]) / 3, 0.6)
     mix.inputs[6].default_value = (*[v * 0.3 + grey * 0.7 for v in c[:3]], 1)
     mix.inputs[7].default_value = c
     n.links.new(path.outputs["Is Camera Ray"], mix.inputs[0])
