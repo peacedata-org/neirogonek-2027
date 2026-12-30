@@ -44,6 +44,9 @@ const sounds = (f: Page | Frame) => () =>
     const v = document.querySelector("video")!;
     return !v.paused && !v.muted && v.currentTime > 0.3 && v.src.includes("opener") === false;
   });
+const drawn = (page: Page, what: string) =>
+  page.locator(what).evaluate((x) => (x as HTMLImageElement).complete && (x as HTMLImageElement).naturalWidth > 0);
+const fits = (page: Page, what: string) => page.locator(what).evaluate((x) => x.scrollWidth <= x.clientWidth + 1);
 const at = (page: Page) => page.evaluate(() => location.pathname + location.search);
 /** Кино и заставка не показались ни разу за это время */
 const plain = (f: Page | Frame) =>
@@ -62,6 +65,8 @@ async function pc(clip: string, other: string) {
   check("компьютер: адрес /pc", (await at(page)) === `/pc?s=${clip}`, await at(page));
   await page.locator("#door button").waitFor();
   await page.waitForTimeout(800);
+  check("компьютер: кадр или обложка загрузились", await soon(() => drawn(page, "#door img")));
+  check("компьютер: название помещается", await soon(() => fits(page, "#door b")));
   await page.screenshot({ path: `${shots}/link-pc-door.png` });
   check("компьютер: без нажатия вечер стоит", !!seen.view && !seen.view.on, seen.view?.on);
   await page.locator("#door button").click();
@@ -104,6 +109,8 @@ async function phone(clip: string) {
   check("телефон: переехали на /m", (await at(page)) === `/m?s=${clip}`, await at(page));
   check("телефон: просит «Играть»", (await page.locator("#begin").innerText()).trim() === "Играть");
   await page.waitForTimeout(800);
+  check("телефон: кадр или обложка загрузились", await soon(() => drawn(page, "#from img")));
+  check("телефон: название помещается", await soon(() => fits(page, "#from b")));
   await page.screenshot({ path: `${shots}/link-phone-door.png` });
   check("телефон: без нажатия вечер стоит", !!seen.view && !seen.view.on);
   await page.locator("#begin").tap();

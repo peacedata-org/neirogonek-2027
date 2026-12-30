@@ -26,9 +26,10 @@ ROOT = Path(__file__).resolve().parents[2]
 W, H = 1200, 630
 FRAMES = 24
 MARK = """<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
-<rect x="28" y="528" width="312" height="78" rx="22" fill="#0b1c3a"/>
-<circle cx="1094" cy="528" r="78" fill="#f3c465"/>
-<path d="M1070 484v88l76-44z" fill="#241703" stroke="#241703" stroke-width="8" stroke-linejoin="round"/></svg>"""
+<path d="M0 534h366l-17 96H0z" fill="#f237f0"/><path d="M0 524h354l-19 106H0z" fill="#100f15"/>
+<g transform="rotate(-4 1086 528)"><path d="M1022 463h148l-14 146h-148z" fill="#f237f0"/>
+<path d="M1010 450h148l-14 146H996z" fill="#f8fa00"/>
+<path d="M1050 487v72l64-36z" fill="#100f15" stroke="#100f15" stroke-width="9" stroke-linejoin="round"/></g></svg>"""
 
 
 def draw(args: list[str], data: bytes | None = None) -> np.ndarray:
@@ -131,7 +132,7 @@ def build(job: tuple[str, str, str, float | None]) -> str:
     _, faces, best = max(seen, key=lambda x: x[0])
     card = fill(best, faces).astype(np.float32)
     put(card, draw([], MARK.encode()), 0, 0)
-    put(card, draw(["-w", "300", str(ROOT / "app/web/brand/logo-dark.svg")]), 34, 530)
+    put(card, draw(["-w", "290", str(ROOT / "app/web/brand/logo-dark.svg")]), 26, 542)
     part = Path(f"{target}.tmp")
     part.write_bytes(cv2.imencode(".jpg", card.clip(0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 82])[1])
     part.rename(target)
