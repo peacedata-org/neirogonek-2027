@@ -528,9 +528,11 @@ summary:focus-visible {
     display: none;
   }
 }
+/* Высота задана сразу: код рисуется чуть позже, а страница уже подъезжает к блоку */
 .qr {
   display: block;
   width: 180px;
+  height: 180px;
   margin: 0 auto 12px;
 }
 .qr svg {
