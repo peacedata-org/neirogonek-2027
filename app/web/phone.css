@@ -106,34 +106,105 @@
   gap: 10px;
   background: #050a16b3;
 }
-/* Пришли по ссылке на песню */
+@font-face {
+  font-family: Dela;
+  src: url("./hello/dela-400-cyrillic.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: Dela;
+  src: url("./hello/dela-400-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
+}
+/* Пришли по ссылке на песню: кадр клипа, под ним название с исполнителем и кнопка. Лица остаются открытыми */
+#air #veil.song {
+  isolation: isolate; /* кадр ложится под кнопку, но не под эфир */
+  grid-template-columns: minmax(0, 1fr) auto;
+  place-content: end stretch;
+  align-items: end;
+  justify-items: start;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--ink);
+}
 #from {
   display: flex;
-  align-items: center;
-  max-width: 88vw;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
 }
 #from img {
-  flex: none;
-  width: 84px;
-  height: 84px;
-  border-radius: 14px;
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  height: 130%; /* низ картинки с логотипом и кнопкой за краем и под строкой про звук */
+  min-width: 100%;
+  max-width: none;
   object-fit: cover;
+  transform: translateX(-50%);
 }
-#from p {
-  min-width: 0;
-  margin: 0 0 0 14px;
-  color: #fff;
-  font-size: 15px;
-  line-height: 1.3;
+@media (orientation: landscape) {
+  #from img {
+    height: 142%;
+  }
 }
 #from b {
-  display: block;
-  font-size: 20px;
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 4px 11px 0;
+  border-bottom: 7px solid var(--ink); /* не отступ: в нём видна верхушка третьей строки */
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  background: var(--ink);
+  color: #fff;
+  font:
+    400 20px/1.12 Dela,
+    sans-serif;
 }
-#from b,
+#from b.long {
+  font-size: 16px;
+}
 #from span {
+  z-index: 1;
+  max-width: 100%;
+  margin-top: -3px;
+  padding: 2px 9px 3px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--aqua);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  transform: rotate(-1.2deg);
+}
+#from span:empty {
+  display: none;
+}
+#air .song #begin {
+  min-height: 56px;
+  padding: 0 18px 2px 14px;
+  border-radius: 0;
+  box-shadow: 5px 5px var(--pink);
+  font:
+    400 19px/1.1 Dela,
+    sans-serif;
+  transform: rotate(-2deg);
+}
+#air .song small {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  justify-self: stretch;
+  max-width: none;
+  min-height: 25px;
+  margin: 0 -14px;
+  padding: 3px 14px 4px;
+  background: var(--ink);
 }
 #begin {
   display: flex;

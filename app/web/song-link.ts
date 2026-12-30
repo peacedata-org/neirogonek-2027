@@ -47,16 +47,34 @@ export function follow(song: View["song"]) {
   if (location.search !== tail) history.replaceState(history.state, "", location.pathname + tail);
 }
 
+/** Кадр клипа. У новой песни картинки может ещё не быть: тогда обложка */
+export function frame(img: HTMLImageElement, { clip }: Asked) {
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = `/cover/${clip}`;
+  };
+  img.src = `/card/${clip}`;
+}
+/** Размер названия в rem: самое длинное слово входит в строку, а всё название строк в пять */
+export function fit(title: string) {
+  const word = Math.max(...title.split(/[\s-]+/).map((x) => x.length));
+  return Math.round(Math.min(5.4, 46 / word, 27 / Math.sqrt(title.length)) * 10) / 10;
+}
+
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>`;
 /** Экран «Играть» на компьютере и телевизоре. Нажать можно куда угодно, с пульта это ОК.
  *  go зовём внутри нажатия: иначе браузер не пустит звук */
 export function door(song: Asked, go: () => void) {
   const box = document.createElement("div");
   box.id = "door";
-  box.innerHTML = `<img alt=""><div><b></b><span></span><button type="button">${PLAY}<i>Играть</i></button></div>`;
-  box.querySelector("img")!.src = `/cover/${song.clip}`;
-  box.querySelector("b")!.textContent = song.title;
-  box.querySelector("span")!.textContent = song.artist;
+  box.innerHTML = `<div class="shot"><img alt=""></div><div class="cut"></div><div><b></b><span></span><button type="button">${PLAY}<i>Играть</i></button></div>`;
+  frame(box.querySelector("img")!, song);
+  const name = box.querySelector("b")!;
+  name.textContent = song.title;
+  name.style.fontSize = `${fit(song.title)}rem`;
+  const who = box.querySelector("span")!;
+  if (song.artist) who.textContent = song.artist;
+  else who.remove();
   const label = box.querySelector("i")!;
   let gone = false;
   function press() {

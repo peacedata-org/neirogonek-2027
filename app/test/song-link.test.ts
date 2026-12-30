@@ -59,7 +59,7 @@ test("в страницу вписана песня, чужая разметка
   const html = `<title>Эфир</title><meta property="og:title" content="старое"><meta name="twitter:card" content="x"><meta name="mark" content="m">`;
   const out = dress(html, { clip: "abcdefghijk", artist: 'А "Б"', title: "<b>$&" }, true);
   expect(out).toContain('<meta property="og:title" content="А &quot;Б&quot; — &lt;b&gt;$&amp;">');
-  expect(out).toContain('content="https://neirogonek.dorblustudio.ru/card/abcdefghijk"');
+  expect(out).toContain('content="https://neirogonek.dorblustudio.ru/card/abcdefghijk?2"');
   expect(out).toContain('<meta name="mark" content="m">');
   expect(out).not.toContain("старое");
 });

@@ -1,6 +1,6 @@
 /** Весь вечер на одном телефоне: сверху эфир, под ним тот же пульт.
  *  Эфир это обычная страница телевизора в рамке, поэтому логика у них одна. Здесь только то, чего нет у пульта от телевизора. */
-import { type Asked, follow } from "./song-link.ts";
+import { type Asked, follow, frame as picture } from "./song-link.ts";
 import { save, saveRoom } from "./storage.ts";
 import "./phone.css";
 import qrcode from "qrcode-generator";
@@ -67,11 +67,13 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
   const over = make("div", "over");
   over.innerHTML = `<button data-a="play" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg></button><button id="small" aria-label="Клип в окошко" hidden>${icon(SMALL)}</button><button id="wide" aria-label="На весь экран">${icon(FULL)}</button>`;
   const veil = make("div", "veil");
-  veil.innerHTML = `<div id="from" hidden><img alt=""><p><b></b><span></span></p></div><button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
+  veil.innerHTML = `<div id="from" hidden><img alt=""><b></b><span></span></div><button id="begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span></span></button><small></small>`;
   const from = veil.firstElementChild as HTMLElement;
   if (song) {
-    from.querySelector("img")!.src = `/cover/${song.clip}`;
-    from.querySelector("b")!.textContent = song.title;
+    picture(from.querySelector("img")!, song);
+    const name = from.querySelector("b")!;
+    name.textContent = song.title;
+    name.classList.toggle("long", song.title.length > 12);
     from.querySelector("span")!.textContent = song.artist;
   }
   air.append(frame, tap, over, veil);
@@ -202,6 +204,7 @@ export async function mount({ room, hurry, song: asks, act, open, off, state, se
     const need = !!song || !s?.on || (!unlocked && !free && !x?.playing()) || !!x?.stuck();
     veil.hidden = !need;
     from.hidden = !song;
+    veil.classList.toggle("song", !!song);
     const trouble = x?.trouble() ?? "";
     const busy = wish || !!called || asked === "try";
     $("begin").lastElementChild!.textContent = busy

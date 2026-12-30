@@ -30,7 +30,7 @@ export function dress(html: string, { clip, artist, title }: Pick<Song, "clip" |
     meta("property", "og:title", artist ? `${artist} — ${title}` : title),
     meta("property", "og:description", "Нажмите, и песня заиграет. Дальше караоке, игры и Аркадий Мандаринов"),
     meta("property", "og:url", `${SITE}/s/${clip}`),
-    meta("property", "og:image", `${SITE}/${card ? "card" : "cover"}/${clip}`),
+    meta("property", "og:image", `${SITE}/${card ? "card" : "cover"}/${clip}?2`),
     ...(card ? [meta("property", "og:image:width", "1200"), meta("property", "og:image:height", "630")] : []),
     meta("name", "twitter:card", card ? "summary_large_image" : "summary"),
     meta("name", "song", clip),
