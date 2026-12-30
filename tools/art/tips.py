@@ -1,4 +1,4 @@
-"""Мандарины в 3D для страницы донатов: один, кило и ящик, без фона. Цвета и свет как у открытки (gift.py).
+"""Мандарин и ящик в 3D для страницы донатов, без фона: полный и пустой, задняя и передняя стенки порознь. Цвета и свет как у открытки (gift.py).
 blender -b --factory-startup -P tools/art/tips.py -- ПАПКА [пробы], потом magick в app/web/tips/*.webp"""
 
 import math
@@ -76,27 +76,33 @@ def one():
     mandarin((0, 0, 0.9), 1, (0.12, 0.1, 0.3))
 
 
-def kilo():
-    r = 0.62
-    for x, y, leaf in ((-1.22, 0, 1), (0, -0.1, 0), (1.22, 0, 1), (-0.6, 1.0, 0), (0.6, 1.0, 0)):
-        mandarin((x, y, r * 0.9), r, (random.uniform(-0.5, 0.3), random.uniform(-0.5, 0.5), random.uniform(-1, 1)), leaf)
-    mandarin((-0.61, 0.35, r * 2.45), r, (0.25, -0.35, 2.6), False)
-    mandarin((0.61, 0.35, r * 2.45), r, (0.2, 0.3, 0.2))
-    mandarin((0, 0.45, r * 4.0), r, (0.1, -0.1, 0.4))
+WIDE, DEEP, HIGH = 5.4, 2.6, 1.75
 
 
-def crate():
-    wide, deep, high = 5.4, 2.6, 1.75
+def back():
+    """Пустой ящик без передней стенки: в него страница сыплет мандарины"""
+    for k in range(3):
+        z = 0.3 + k * 0.58
+        box((0, DEEP / 2, z), (WIDE, 0.13, 0.48), "wood")
+        for s in (-1, 1):
+            box((s * WIDE / 2, 0, z), (0.13, DEEP, 0.48), "wood")
+    box((0, 0, 0.05), (WIDE, DEEP, 0.08), "dark")
+
+
+def front():
+    wide, deep, high = WIDE, DEEP, HIGH
     for k in range(3):
         z = 0.3 + k * 0.58
         box((0, -deep / 2, z), (wide, 0.13, 0.48), "wood", rot=(0, random.uniform(-0.008, 0.008), 0))
-        box((0, deep / 2, z), (wide, 0.13, 0.48), "wood")
-        for s in (-1, 1):
-            box((s * wide / 2, 0, z), (0.13, deep, 0.48), "wood")
     for s in (-1, 1):
         box((s * (wide / 2 - 0.22), -deep / 2 - 0.12, high / 2), (0.42, 0.13, high + 0.1), "dark")
         for k in range(3):
             ball((s * (wide / 2 - 0.22), -deep / 2 - 0.19, 0.3 + k * 0.58), 0.055, "nail", (1, 0.5, 1))
+
+
+def crate():
+    back()
+    front()
     r = 0.6
     for row, (y, z) in enumerate(((-0.72, 1.5), (0.1, 1.85), (0.8, 2.1))):
         n = 5 - row % 2
@@ -150,5 +156,6 @@ def render(name, draw, wide, middle, size, tilt=14):
 
 
 render("one", one, 3.0, 1.05, (600, 600))
-render("kilo", kilo, 4.2, 1.5, (600, 600))
-render("crate", crate, 6.1, 1.35, (1200, 720), 12)
+# Один кадр на троих: на странице слои ложатся точно друг на друга
+for name, draw in (("crate", crate), ("back", back), ("front", front)):
+    render(name, draw, 6.1, 1.35, (1200, 720), 12)

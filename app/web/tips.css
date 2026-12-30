@@ -61,11 +61,44 @@ main {
 .ark {
   width: 100%;
 }
-/* Ящик закрывает Аркадия по пояс */
-.crate {
+/* Ящик закрывает Аркадия по пояс. Мандарины лежат между задней и передней стенками: их сыплет tips.ts */
+.box {
+  position: relative;
+  margin-top: -2.3%;
+}
+.box img {
   position: relative;
   width: 100%;
-  margin-top: -19.4%;
+}
+.box i {
+  position: absolute;
+  width: 21%;
+  height: 54.4%;
+  background: url("./tips/one.webp") center / contain no-repeat;
+  opacity: 0;
+  transform: translate(-50%, -190%) rotate(calc(var(--r) * 3));
+}
+.box img:last-child {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.box .in {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(var(--r));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .box i {
+    transition:
+      transform 0.28s cubic-bezier(0.4, 0, 1, 1),
+      opacity 0.12s;
+  }
+  .brows {
+    transition: transform 0.25s;
+  }
+}
+.wow .brows {
+  transform: translateY(-16px);
 }
 h1 {
   position: relative;
@@ -99,95 +132,114 @@ h1 span + span {
   text-align: center;
   text-wrap: balance;
 }
-fieldset {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 22px 0 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-legend {
-  padding: 0;
-  margin-bottom: 10px;
-  font-size: 20px;
-  font-weight: 700;
-}
-.pick {
-  position: relative;
-  cursor: pointer;
-}
-.pick input {
-  position: absolute;
-  opacity: 0;
-}
-.face {
+/* Фраза растёт вместе с суммой, а ползунок под пальцем прыгать не должен: место под три строки есть всегда */
+#saying {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  height: 100%;
-  padding: 12px 6px;
-  border-radius: 20px;
-  background: var(--card);
+  justify-content: center;
+  min-height: 67px;
+  font-size: 16px;
 }
-.face img {
-  width: 72px;
-  height: 68px;
-  object-fit: contain;
+.much {
+  margin-top: 16px;
+  text-align: center;
 }
-.face b {
-  margin-top: 8px;
-}
-.face span {
+.much > label {
   color: var(--dim);
 }
-.pick input:checked + .face {
-  box-shadow: 0 0 0 3px var(--pink);
+#name {
+  display: block;
+  margin: 0 0 12px;
+  font:
+    400 24px/1.25 Dela,
+    Golos,
+    sans-serif;
+  letter-spacing: -0.02em;
 }
-.pick input:checked + .face span {
-  color: #fff;
+/* Как громкость на пульте, только вместо ручки мандарин. --p: доля от 0 до 1 */
+#range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 60px;
+  margin: 0;
+  padding: 0;
+  border-radius: 30px;
+  --p: 0.04;
+  background: linear-gradient(
+    90deg,
+    #ff7d0f calc(30px + (100% - 60px) * var(--p)),
+    var(--card) calc(30px + (100% - 60px) * var(--p))
+  );
+  cursor: grab;
+  touch-action: pan-y;
 }
-.own {
-  grid-column: 1 / -1;
+#range:active {
+  cursor: grabbing;
+}
+#range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  background: url("./tips/one.webp") center / 50px no-repeat #fff;
+}
+#range::-moz-range-thumb {
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: url("./tips/one.webp") center / 50px no-repeat #fff;
+}
+.exact {
   display: flex;
   align-items: center;
+  justify-content: center;
+  margin-top: 12px;
 }
-.own[hidden] {
+.exact[hidden] {
   display: none;
 }
-#mine {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-#own {
-  width: 100%;
-  min-height: 56px;
-  padding: 0 18px;
+.exact button {
+  width: 52px;
+  height: 52px;
+  padding: 0;
   border: 0;
-  border-radius: 20px;
+  border-radius: 26px;
   background: var(--card);
   color: #fff;
   font: inherit;
-  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.exact button:active {
+  background: #35313f;
+}
+.exact label {
+  margin: 0 12px;
+  font-size: 24px;
+  font-weight: 800;
+}
+#own {
+  width: 108px;
+  height: 52px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  color: #fff;
+  font: inherit;
+  text-align: center;
   -moz-appearance: textfield;
   appearance: textfield;
 }
 #own::-webkit-inner-spin-button {
   -webkit-appearance: none;
-}
-#own::placeholder {
-  color: var(--dim);
-  font-weight: 400;
-  opacity: 1;
-}
-#own:focus {
-  outline: 0;
-  box-shadow: 0 0 0 3px #fff;
-}
-#mine:checked + #own {
-  box-shadow: 0 0 0 3px var(--pink);
 }
 /* Плашки, как в заголовке: сплошной цвет и жёсткая тень. Нажали, и плашка садится на неё */
 .pay {
@@ -269,7 +321,7 @@ legend {
   font-size: 14px;
   font-weight: 400;
 }
-/* Кошелёк есть не у всех: та же строка, но тише */
+/* Кошелёк и крипта есть не у всех: та же строка, но тише */
 .purse,
 .purse:active {
   width: 100%;
@@ -305,9 +357,65 @@ button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
-.pick input:focus-visible + .face {
+input:focus-visible,
+summary:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
+}
+/* Крипта */
+#coins summary {
+  list-style: none;
+}
+#coins summary::-webkit-details-marker {
+  display: none;
+}
+#coins[open] .to {
+  transform: rotate(180deg);
+}
+#coins p {
+  margin: 14px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  text-align: center;
+}
+#coins ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#coins li {
+  margin-top: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--card);
+  text-align: center;
+}
+.qr {
+  display: block;
+  width: 180px;
+  margin: 12px auto;
+}
+.qr svg {
+  width: 100%;
+  border-radius: 10px;
+}
+#coins code {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+#coins button {
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--lilac);
+  color: var(--night);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 /* Широкий экран: Аркадий слева, деньги справа */
 @media (min-width: 900px) {

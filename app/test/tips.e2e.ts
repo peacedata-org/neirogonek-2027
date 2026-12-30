@@ -1,4 +1,4 @@
-/** «На мандарины»: готовая и своя сумма, оплата картой, из кошелька и через СБП, «Спасибо». Денег не трогает: адреса
+/** «На мандарины»: ползунок, точная сумма, фраза, оплата картой, из кошелька и через СБП, «Спасибо». Денег не трогает: адреса
  *  ЮMoney и CloudTips подменены. Запуск: bun run test tips */
 import { mkdirSync } from "node:fs";
 import { type BrowserContextOptions, chromium } from "playwright-core";
@@ -15,7 +15,8 @@ function check(what: string, ok: boolean, more: unknown = "") {
 const wallet = "4100100000000000";
 const link = "https://pay.cloudtips.ru/p/abc123";
 const site = await served();
-await Bun.write(`${site.data}/tips.txt`, `${wallet}\n${link}\n`);
+const address = "TXYZabcdefghijkmnopqrstuvwxyz12345";
+await Bun.write(`${site.data}/tips.txt`, `${wallet}\n${link}\nUSDT TRC20 ${address}\n`);
 const chrome = await chromium.launch({ channel: "chrome", args: ["--no-proxy-server"] });
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
@@ -48,14 +49,67 @@ try {
   const card = page.locator("[value=AC]");
   const own = page.locator("#own");
   const total = page.locator("#total");
-  const pick = (name: string) => page.locator(".pick").filter({ hasText: name });
+  const range = page.locator("#range");
+  const saying = page.locator("#saying");
+  const heap = () => page.locator(".box .in").count();
+  const costs = async (sum: number) =>
+    (await total.innerText()) === `${sum} ₽` && (await own.inputValue()) === `${sum}`;
   await own.waitFor();
-  check("сразу выбрано кило", (await total.innerText()) === "200 ₽", await total.innerText());
+  check("сразу кило за 200", (await costs(200)) && (await heap()) === 5, await total.innerText());
+  check(
+    "при двухстах фраза как в поговорке",
+    (await saying.innerText()).startsWith("Не имей сто рублей, а имей сто друзей!"),
+  );
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `${shots}/phone.png`, fullPage: true });
 
-  await pick("Ящик").click();
-  check("сумма на кнопке идёт за выбором", (await total.innerText()) === "1000 ₽", await total.innerText());
+  // Тянем мандарин пальцем до края и обратно
+  const box = (await range.boundingBox())!;
+  const at = (part: number) => box.x + 30 + (box.width - 60) * part;
+  await page.mouse.move(at(0.48), box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(at(0.8), box.y + 30, { steps: 8 });
+  const some = await heap();
+  check("тянем вправо: мандаринов больше", some > 10 && some < 27, some);
+  check("ползунок под пальцем не прыгает", (await range.boundingBox())!.y === box.y);
+  await page.mouse.move(at(1.2), box.y + 30, { steps: 8 });
+  check("до края: пять тысяч и вся гора", (await costs(5000)) && (await heap()) === 27, await total.innerText());
+  check("на краю ползунок не прыгает", (await range.boundingBox())!.y === box.y);
+  check("фраза выросла", (await saying.innerText()).includes("имей 2500 друзей! Каждый даст по 2 рубля, будет 5000"));
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== "running"));
+  await page.screenshot({ path: `${shots}/most.png` });
+  await page.mouse.move(at(-0.2), box.y + 30, { steps: 8 });
+  await page.mouse.up();
+  check("обратно до края: один мандарин за десять", (await costs(10)) && (await heap()) === 1, await total.innerText());
+
+  await own.fill("600");
+  check("вписали 600: триста друзей", (await saying.innerText()).startsWith("Не имей 300 рублей, а имей 300 друзей!"));
+  const place = Number(await range.inputValue());
+  check("ползунок встал на своё место", place > 600 && place < 700, place);
+  await page.locator("#more").click();
+  check("плюс добавляет два рубля", await costs(602), await total.innerText());
+  check("301 друга, а не друзей", (await saying.innerText()).startsWith("Не имей 301 рубля, а имей 301 друга!"));
+  await page.locator("#less").click();
+  await page.locator("#less").click();
+  check("минус убирает", await costs(598), await total.innerText());
+  await own.fill("333");
+  await own.press("Tab");
+  check("нечётное поправили", await costs(334), await total.innerText());
+  await own.fill("5");
+  await own.press("Tab");
+  check("меньше десяти не берём", await costs(10), await total.innerText());
+  await own.fill("99999");
+  await own.press("Tab");
+  check("больше предела карты не берём", await costs(15_000), await total.innerText());
+  await own.fill("");
+  await own.press("Tab");
+  check("пустое поле вернуло прежнюю сумму", await costs(15_000), await total.innerText());
+
+  await own.fill("1000");
+  await range.focus();
+  await page.keyboard.press("ArrowRight");
+  check("стрелка тоже двигает на два рубля", await costs(1002), await total.innerText());
+  await page.keyboard.press("ArrowLeft");
   const till = await leaves(() => card.click());
   check(
     "оплата в отдельной вкладке, страница на месте",
@@ -68,44 +122,25 @@ try {
     paid.receiver === wallet && paid.sum === "1000" && paid.paymentType === "AC" && paid["quickpay-form"] === "button",
     paid,
   );
+  check("сумма в запросе одна", seen.paid?.getAll("sum").length === 1, [...(seen.paid ?? [])]);
   check("вернут на «Спасибо»", !!paid.successURL?.endsWith("/tips?spasibo"), paid);
-
-  await own.fill("5");
-  await card.click();
-  check(
-    "меньше десяти рублей не берём",
-    (await own.evaluate((e: HTMLInputElement) => !e.validity.valid)) && context.pages().length === 1,
-  );
-  await own.fill("333");
-  check("своя сумма видна на кнопке", (await total.innerText()) === "333 ₽", await total.innerText());
-  await page.screenshot({ path: `${shots}/own.png`, fullPage: true });
+  await own.fill("77");
   await leaves(() => page.locator("[value=PC]").click());
   check(
-    "своя сумма уходит, способ «кошелёк»",
-    seen.paid?.get("sum") === "333" && seen.paid.get("paymentType") === "PC" && seen.paid.getAll("sum").length === 1,
+    "сразу после ввода уходит поправленная сумма, способ «кошелёк»",
+    seen.paid?.get("sum") === "78" && seen.paid.get("paymentType") === "PC",
     [...(seen.paid ?? [])],
   );
 
-  await page.goto(`${site.base}/tips`);
-  await own.fill("5");
-  await pick("Мандарин").click();
-  check("выбрали готовую: своя стирается", (await own.inputValue()) === "");
-  await leaves(() => card.click());
-  check("забытое число не мешает", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
+  await page.locator("#coins summary").click();
+  await page.locator("#coins .qr svg").waitFor();
+  check("крипта: адрес и QR-код", (await page.locator("#coins code").innerText()) === address);
+  await page.locator("#coins").screenshot({ path: `${shots}/coins.png` });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#coins button").click();
+  await page.locator("#coins button", { hasText: "Скопировано" }).waitFor();
+  check("адрес скопирован", (await page.evaluate(() => navigator.clipboard.readText())) === address);
 
-  await page.goto(`${site.base}/tips`);
-  await page.locator("[value='200']").focus();
-  await page.keyboard.press("ArrowRight");
-  check("стрелка выбирает ящик", (await total.innerText()) === "1000 ₽", await total.innerText());
-  await page.keyboard.press("ArrowRight");
-  check("стрелка не попадает на пустую сумму", (await total.innerText()) === "50 ₽", await total.innerText());
-  await page.keyboard.press("Tab");
-  check("Tab дошёл до своей суммы", await own.evaluate((e) => e === document.activeElement));
-  await page.keyboard.press("Tab");
-  await leaves(() => page.keyboard.press("Enter"));
-  check("мимо своей суммы прошли, готовая осталась", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
-
-  await page.goto(`${site.base}/tips`);
   const sbp = await leaves(() => page.locator(".sbp").click());
   check("СБП ведёт на CloudTips", sbp === link, sbp);
   await context.close();
@@ -123,9 +158,12 @@ try {
 
   // Без скрипта: сломался или не дошёл
   const plain = await visit({ ...PHONE, javaScriptEnabled: false });
-  check("без скрипта поля для своей суммы нет", await plain.page.locator("#own").isHidden());
+  check(
+    "без скрипта точного поля нет, ползунок есть",
+    (await plain.page.locator("#own").isHidden()) && (await plain.page.locator("#range").isVisible()),
+  );
   await plain.leaves(() => plain.page.locator("[value=AC]").click());
-  check("без скрипта готовая сумма уходит", plain.seen.paid?.get("sum") === "200", [...(plain.seen.paid ?? [])]);
+  check("без скрипта сумму шлёт ползунок", plain.seen.paid?.get("sum") === "200", [...(plain.seen.paid ?? [])]);
   await plain.context.close();
 
   const done = await visit(PHONE, "/tips?spasibo");
