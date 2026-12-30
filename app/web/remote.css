@@ -2473,10 +2473,16 @@ form.code button {
   font-weight: 700;
   line-height: 1.25;
 }
-/* Тень закрывает хвост буквы «р»: он ниже своей строки */
-#share small:not(:empty) {
-  background: var(--gold);
-  box-shadow: 0 0 0 5px var(--gold);
+#share b {
+  transition: opacity 0.15s;
+}
+/* Название прячем само: заплатка под цвет кнопки видна, пока та вспыхивает */
+#share.told b {
+  opacity: 0;
+}
+/* Большая кнопка целиком рыжей вспышкой режет глаз, ей хватает светлой */
+#share.gold-hit::before {
+  background: #ffee8c;
 }
 #share .ic {
   stroke-width: 2.4;

@@ -31,6 +31,7 @@ function mount(id: string, card: () => Card) {
     clearTimeout(back);
     back = undefined;
     note.textContent = ok ? "Ссылка скопирована" : about;
+    button.classList.toggle("told", ok);
     address.hidden = ok;
     if (!ok) {
       const link = address.querySelector("b")!;
@@ -41,6 +42,7 @@ function mount(id: string, card: () => Card) {
     back = setTimeout(() => {
       back = undefined;
       note.textContent = about;
+      button.classList.remove("told");
     }, 2500);
   };
   return (text: string) => {
