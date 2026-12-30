@@ -112,8 +112,10 @@ def why(e):
 
 
 def roads(path="/tv"):
-    """Просит начало страницы или клипа другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт opened"""
-    page = ["curl", "-fsS", "-m", "4", "-r", "0-1023", "-o", "/dev/null", f"{SITE}{path}"]
+    """Просит страницу или начало клипа другими дорогами: через прокси этого компьютера и прямо на сервере. Не ждёт, ответ заберёт opened"""
+    # Страница открылась, и ладно. А начало клипа opened посмотрит: вместо него может прийти страница ошибки
+    want, out = (["-o", "/dev/null"], subprocess.DEVNULL) if path == "/tv" else (["-r", "0-1023"], subprocess.PIPE)
+    page = ["curl", "-fsS", "-m", "4", *want, f"{SITE}{path}"]
     asks = {"server": ["ssh", "-oBatchMode=yes", "-oConnectTimeout=3", "neirogonek", shlex.join([*page, "--connect-to", "::127.0.0.1:"])]}
     ways = urllib.request.getproxies()
     if ways.get(SITE.split(":")[0]) or ways.get("all"):
@@ -121,7 +123,7 @@ def roads(path="/tv"):
     going = {}
     for road, ask in asks.items():
         try:
-            going[road] = subprocess.Popen(ask, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            going[road] = subprocess.Popen(ask, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)
         except OSError as e:
             print(f"Другой дорогой не спросил: {type(e).__name__}")
     return going
@@ -129,16 +131,21 @@ def roads(path="/tv"):
 
 def opened(going, end):
     """Какими дорогами открылось. Ждёт не дольше end, опоздавших гасит"""
-    # Прокси важнее: по нему видно, что сайт открывается снаружи
-    while time.monotonic() < end and any(p.poll() is None for p in going.values()):
-        if "proxy" in going and going["proxy"].poll() == 0:
+    good, left = [], dict(going)
+    while True:
+        for road, p in list(left.items()):
+            if p.poll() is not None:
+                del left[road]
+                # Ответ уже целиком в трубе: ждать, пока её закроют, незачем
+                if p.returncode == 0 and (not p.stdout or video(p.stdout.read1(1024))):
+                    good.append(road)
+        # Прокси важнее: по нему видно, что сайт открывается снаружи
+        if not left or "proxy" in good or time.monotonic() >= end:
             break
         time.sleep(0.1)
-    good = [road for road, p in going.items() if p.poll() == 0]
-    for p in going.values():
-        if p.poll() is None:
-            p.kill()
-            p.wait()
+    for p in left.values():
+        p.kill()
+        p.wait()
     return good
 
 
@@ -164,12 +171,17 @@ def admin(key, page):
         return json.load(r)
 
 
+def video(head):
+    """Начало ли это клипа, а не страницы ошибки"""
+    return b"ftyp" in head[:16]
+
+
 def clip(path):
     """Первый килобайт клипа, как его просит телевизор. Отдаёт его Caddy, а не приложение, поэтому страница может открываться, а клипы нет.
     Какой клип спросить, говорит сервер, каждый раз другой: пропал один файл, второй раз подряд не попадём"""
     with ask(f"{SITE}{path}", headers={"Range": "bytes=0-1023"}) as r:
         head = r.read(1024)
-    if b"ftyp" not in head[:16]:
+    if not video(head):
         raise ValueError(f"вместо клипа пришло другое, байт: {len(head)}")
 
 
@@ -288,13 +300,16 @@ def count(book, found, near, rooms, last, now):
         if book.get(key, {}).get("clear", 0) >= SURE:
             del book[key]
     held = {key for key in found if quiet(book, found, key)}
+    # Что клипы не отдаются совсем, видели пока один раз. Подтвердится: счёт простоя начнём заново. Нет: он на том же месте
+    once = CLIPS in found and book.get(CLIPS, {}).get("seen", 0) + 1 < SURE
     fresh = [key for key in found if not book.get(key, {}).get("seen") and key not in held]
     for key, (what, todo) in found.items():
         p = book.setdefault(key, {"clean": last, "seen": 0, "told": False})
         if not p["seen"]:
             # Сервер знает начало точнее: сам он видит беду, когда её уже набралось
             p["since"] = min(now, near.get(key) or now)
-        p.update(what=what, todo=todo, seen=-TAIL if key in held else p["seen"] + 1, clear=0)
+        seen = p["seen"] + 1 if key not in held else p["seen"] if once else -TAIL
+        p.update(what=what, todo=todo, seen=seen, clear=0)
     for key, p in list(book.items()):
         if key in found:
             p.pop("ended", None)
@@ -302,6 +317,10 @@ def count(book, found, near, rooms, last, now):
             # Лёг сайт: две неудачи подряд уже не выйдут, счёт начинаем заново. Не ответил один /admin: ничего не меняем
             if DOWN in found and 0 < p.get("seen", 0) < SURE:
                 p["seen"] = 0
+        elif key == HOME and CLIPS in found:
+            # Не пришёл ниоткуда, значит, и домой: беда та же и не прошла. Иначе, чередуясь, они не дали бы друг другу двух раз подряд
+            p.update(seen=p["seen"] + 1, clear=0)
+            p.pop("ended", None)
         elif not p["told"]:
             del book[key]
         elif key in near and p["clear"] < SURE:  # память была 97%, стала 96%: ещё не наладилось

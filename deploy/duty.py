@@ -75,6 +75,8 @@ def alarm(book, key, text, looked):
 def harm(book, broken, rooms, sure, looked):
     """Что сломалось с прошлого раза. sure: что было сломано и в прошлый взгляд, по одному разу не звоним"""
     now, seen = {watch.name(what) for what in broken}, watch.load()
+    if watch.CLIPS in now:
+        now.add(watch.HOME)  # клип не пришёл ниоткуда, значит, и домой: эта беда не прошла
     for what, about in broken.items():
         key = watch.name(what)
         # Об этой беде сторож уже позвал под другим именем и сам пока выжидает (TAIL)

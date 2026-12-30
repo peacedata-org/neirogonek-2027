@@ -300,6 +300,48 @@ for x in (home(ok), home(ok), home(idle(3)), home(idle(3)), ok, ok): turn(x)`;
   expect(await play(code)).toEqual(["З", "П", "З", "П", "", "НН"]);
 });
 
+test.concurrent("клип не приходит то домой, то никуда: счёт не сбивается, раньше времени «Наладилось» не пишем", async () => {
+  const code = (views: string) => `${IDLE}
+def home(view=ok): return {watch.HOME: "Причина", **view[0]}, *view[1:]
+book()
+for x in (${views}, ok, ok): turn(x)`;
+  const [turns, worse, stands] = await Promise.all([
+    play(code("home(), dead(), home(), dead()")),
+    play(code("home(), home(), dead(), dead()")),
+    play(code("home(idle(3)), dead(idle(3)), home(idle(3)), dead(idle(3))")),
+  ]);
+  expect(turns).toEqual(["З", "ЗП", "", "З", "", "Н"]);
+  expect(worse).toEqual(["З", "П", "З", "П", "", "НН"]);
+  // Письма два: о дороге домой и о простое у зрителей
+  expect(stands).toEqual(["З", "ЗП", "ЗП", "З", "", "НН"]);
+});
+
+test.concurrent("клип другой дорогой: страница ошибки вместо него не считается", async () => {
+  const site = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    routes: {
+      "/tv": () => new Response("<!doctype html>"),
+      "/clip/good": () => new Response("\0\0\0\x20ftypisom", { status: 206 }),
+      "/clip/page": () => new Response("<!doctype html>"),
+    },
+    fetch: () => new Response("", { status: 404 }),
+  });
+  // Вместо сервера этот же компьютер: команда для него идёт последней
+  mkdirSync(`${dir}/road`);
+  writeFileSync(`${dir}/road/ssh`, '#!/bin/sh\nfor x; do :; done\nexec sh -c "$x"\n');
+  chmodSync(`${dir}/road/ssh`, 0o755);
+  const code = `
+watch.urllib.request.getproxies = dict
+for path in ("/tv", "/clip/good", "/clip/page", "/clip/none"): out.append(watch.opened(watch.roads(path), time.monotonic() + 5))`;
+  try {
+    const more = { WATCH_SITE: `http://127.0.0.1:${site.port}`, PATH: `${dir}/road:${process.env.PATH}` };
+    expect(await py(code, more)).toEqual([["server"], ["server"], [], []]);
+  } finally {
+    site.stop(true);
+  }
+});
+
 test.concurrent("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {
   const code = `${IDLE}book()\nfor x in (dead(), down, down, dead(), ok, ok, ok): turn(x)`;
   expect(await play(code)).toEqual(["З", "З", "П", "", "Н", "", ""]);
@@ -362,7 +404,7 @@ import subprocess
 asked = []
 def roads(path):
     asked.append(path)
-    return {road: subprocess.Popen(["sh", "-c", way]) for road, way in ${JSON.stringify(ways)}.items()}
+    return {road: subprocess.Popen(["sh", "-c", way], stdout=subprocess.PIPE) for road, way in ${JSON.stringify(ways)}.items()}
 watch.online, watch.roads, watch.CLIP, watch.NET = lambda: ${online ? "True" : "False"}, roads, 0.5, 1
 out.extend([watch.look("x"), asked])`;
       const [seen, paths] = await py(code, { WATCH_SITE: `http://127.0.0.1:${site.port}` });
@@ -389,10 +431,12 @@ out.extend([watch.look("x"), asked])`;
     const late = "TimeoutError: не ответил за 0 с";
     expect(await look()).toEqual(bad(late));
     expect(other).toEqual(["/clip/abcdefghijk?v=1"]); // тем же клипом
+    const [film, page] = ["echo 0000ftypisom", "echo '<!doctype html>'"];
     expect(await look(true, { proxy: "exit 28", server: "exec sleep 30" })).toEqual(bad(late));
+    expect(await look(true, { proxy: page, server: page })).toEqual(bad(late));
     const home = [`Из дома клипы не отдаются, а сервер отвечает: Причина: ${late}`, memory];
-    expect(await look(true, { proxy: "exit 0", server: "exec sleep 30" })).toEqual(home);
-    expect(await look(true, { proxy: "exit 28", server: "exit 0" })).toEqual(home);
+    expect(await look(true, { proxy: film, server: "exec sleep 30" })).toEqual(home);
+    expect(await look(true, { proxy: page, server: `sleep 0.3; ${film}` })).toEqual(home);
     expect(await look(false)).toBe("неизвестно"); // дома как раз пропал интернет
   } finally {
     site.stop(true);
