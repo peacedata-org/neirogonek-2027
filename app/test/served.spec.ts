@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { served } from "./served.ts";
 
@@ -17,4 +18,27 @@ test("пульт меняет громкость телевизора через
   expect((await site.admin()).probe).toContain("fkOtn_o4XNU");
   remote.close();
   tv.close();
+});
+
+test("/tips ведёт на страницу донатов, ссылка меняется без перезапуска, а без неё открывается сайт", async () => {
+  const file = `${site.data}/tips.txt`;
+  const leads = async () => {
+    const r = await fetch(`${site.base}/tips`, { redirect: "manual" });
+    expect(r.status).toBe(302);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    return r.headers.get("location");
+  };
+  try {
+    expect(await leads()).toBe("/");
+    await Bun.write(file, "https://pay.cloudtips.ru/p/abc123\n");
+    expect(await leads()).toBe("https://pay.cloudtips.ru/p/abc123");
+    await Bun.write(file, "https://pay.cloudtips.ru/p/other\r\n");
+    expect(await leads()).toBe("https://pay.cloudtips.ru/p/other");
+    for (const bad of ["", "потом впишу", "http://pay.cloudtips.ru/p/abc123", "javascript:alert(1)"]) {
+      await Bun.write(file, bad);
+      expect(await leads(), bad).toBe("/");
+    }
+  } finally {
+    rmSync(file, { force: true });
+  }
 });

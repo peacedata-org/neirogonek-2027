@@ -124,6 +124,18 @@ const giftPage = async () => page("hello", wrap(await Bun.file(`${DIST}/hello.ht
 const songPage = async (name: string, song: Song) =>
   page(name, dress(await Bun.file(`${DIST}/${name}.html`).text(), song, existsSync(cardOf(song.clip))));
 
+/** Донаты: ссылку на страницу CloudTips хозяин кладёт в data/tips.txt. Читаем её каждый раз: сменить можно без выкладки.
+ *  Файла нет или в нём не адрес: открываем сайт как обычно */
+async function tips() {
+  const line = (
+    await Bun.file(`${DATA}/tips.txt`)
+      .text()
+      .catch(() => "")
+  ).trim();
+  const to = URL.canParse(line) && new URL(line).protocol === "https:" ? new URL(line).href : "/";
+  return new Response(null, { status: 302, headers: { ...NO_STORE, Location: to, "X-Robots-Tag": "noindex" } });
+}
+
 const video = (path: string, range: string | null, skew: boolean) => ranged(Bun.file(path), range, "video/mp4", skew);
 /** skew: тело шлём с самого начала файла, хотя в заголовках всё как просили. Зачем, сказано у skewed в web/ahead.ts */
 function ranged(file: Blob, range: string | null, type: string, skew: boolean) {
@@ -309,6 +321,7 @@ const server = Bun.serve<Client>({
     const asked = /^(index|p)$/.test(name ?? "") && byClip.get(url.searchParams.get("s") ?? "");
     if (name) return asked ? songPage(name, asked) : page(name);
     if (path === GIFT) return giftPage();
+    if (path === "/tips") return tips();
     const link = /^\/s\/([\w-]{11})\/?$/.exec(path);
     if (link) {
       // Песню убрали из эфира: открываем сайт как обычно
