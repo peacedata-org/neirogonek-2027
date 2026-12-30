@@ -78,6 +78,18 @@ try {
   check("забытое число не мешает", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
 
   await page.goto(`${site.base}/tips`);
+  await page.locator("[value='200']").focus();
+  await page.keyboard.press("ArrowRight");
+  check("стрелка выбирает ящик", (await card.innerText()) === "Картой, 1000 ₽", await card.innerText());
+  await page.keyboard.press("ArrowRight");
+  check("стрелка не попадает на пустую сумму", (await card.innerText()) === "Картой, 50 ₽", await card.innerText());
+  await page.keyboard.press("Tab");
+  check("Tab дошёл до своей суммы", await own.evaluate((e) => e === document.activeElement));
+  await page.keyboard.press("Tab");
+  await Promise.all([page.waitForURL("https://yoomoney.ru/**"), page.keyboard.press("Enter")]);
+  check("мимо своей суммы прошли, готовая осталась", seen.paid?.get("sum") === "50", [...(seen.paid ?? [])]);
+
+  await page.goto(`${site.base}/tips`);
   await Promise.all([page.waitForURL(link), page.locator(".sbp").click()]);
   check("СБП ведёт на CloudTips", page.url() === link, page.url());
   await context.close();

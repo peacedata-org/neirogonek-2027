@@ -55,7 +55,7 @@ main {
   margin: 0 auto;
 }
 .hero {
-  width: 270px;
+  width: 230px;
   margin: 4px auto 0;
 }
 .ark {
@@ -65,7 +65,7 @@ main {
 .crate {
   position: relative;
   width: 100%;
-  margin-top: -52px;
+  margin-top: -19.4%;
 }
 h1 {
   position: relative;
@@ -97,6 +97,7 @@ h1 span + span {
 .lead {
   margin: 26px 0 0;
   text-align: center;
+  text-wrap: balance;
 }
 fieldset {
   display: grid;
@@ -181,9 +182,11 @@ legend {
   font-weight: 400;
   opacity: 1;
 }
-#own:focus,
-#mine:checked + #own {
+#own:focus {
   outline: 0;
+  box-shadow: 0 0 0 3px #fff;
+}
+#mine:checked + #own {
   box-shadow: 0 0 0 3px var(--pink);
 }
 .pay {
@@ -203,6 +206,9 @@ legend {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+}
+.lead + .pay {
+  margin-top: 26px;
 }
 .sbp {
   background: #fff;
@@ -254,9 +260,6 @@ button:focus-visible {
   }
   .hero {
     width: 100%;
-  }
-  .crate {
-    margin-top: -106px;
   }
   h1 {
     margin-top: 0;
