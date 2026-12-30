@@ -154,11 +154,11 @@ export function makeMonitor(main: Playing, url: (clip: string) => string, sound:
       left = Date.now();
     },
     /** Главное видео споткнулось. true: второе видео ещё идёт или только что было, и причиной могло быть оно.
-     *  Споткнулось сразу после него: декодер один, и второго больше не заводим */
-    fail() {
+     *  starved: ему не достался декодер. Сразу после второго видео это значит, что декодер один: второго больше не заводим */
+    fail(starved: boolean) {
       if (small) giveUp();
-      else if (Date.now() - gone < TRAIL) falls = 2;
-      else return false;
+      else if (Date.now() - gone >= TRAIL) return false;
+      else if (starved) falls = 2;
       return true;
     },
     /** Зовётся вместе с остальным ходом эфира. on: отрывок на экране, эфир не на паузе; ready: главное видео показывает кадр */

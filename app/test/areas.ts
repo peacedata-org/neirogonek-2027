@@ -137,7 +137,7 @@ export const AREAS: Row[] = [
   // Помощники проверок
   [/^test\/story-fit\.ts$/, ["news", "party"]],
   [/^test\/old\.ts$/, ["hello", "mobile", "music", "party", "sms"]],
-  [/^test\/menu\.ts$/, ["art", "e2e", "frame", "game", "news", "pair", "party"]],
+  [/^test\/menu\.ts$/, ["art", "e2e", "frame", "game", "lone", "news", "pair", "party"]],
   [/^test\/release\.ts$/, ["fresh", "swap", "deploy", "buttons", "stock"]],
   [/^test\/firefox\.ts$/, ["mobile", "music", "slow", "stock", "swap-fox"]],
   [/^test\/sure\.ts$/, ["mobile", "sms", "moment", "party", "buttons", "fresh", "deploy", "midnight"]],

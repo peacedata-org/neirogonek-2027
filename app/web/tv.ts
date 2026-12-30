@@ -696,7 +696,8 @@ let spared = "";
 /** Ставит тот же клип заново с того же места. anew: прежний адрес не годится, берём с главного сервера.
  *  spoiled: до декодера дошли испорченные байты. Браузер держит их в памяти и с того же адреса прочтёт их снова,
  *  на сервер даже не заглянет. С новым адресом скачает клип заново */
-function reopen(anew = player.src.startsWith("blob:"), spoiled = false, at = player.currentTime) {
+function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
+  const at = player.currentTime;
   const own = !!S && !!playing && (anew || bent(player.src));
   const src = own ? address(playing) : player.src;
   if (spoiled && !src.startsWith("blob:"))
@@ -717,7 +718,7 @@ function broke() {
     return noOpener();
   }
   if (leave(player.src)) return reopen(true);
-  const twin = monitor.fail();
+  const twin = monitor.fail(STARVED.test(why));
   // Декодер слабого телевизора иногда спотыкается: один раз пробуем с того же места. 3: MEDIA_ERR_DECODE
   if (retried !== cue) {
     const was = (retried = cue);
@@ -737,12 +738,13 @@ function broke() {
     const was = (spared = cue);
     const at = video.currentTime;
     unload(video);
+    video.currentTime = at; // место помнит само видео: за это время песню могут перемотать или отдать звуковой дорожке
     filmed = ""; // в видео пусто: понадобится раньше срока, откроют и без нас
     const retry = () => {
       if (cue !== was || player !== video || video.getAttribute("src")) return;
       filmed = playing;
       fresh = true;
-      reopen(true, false, at);
+      reopen(true);
     };
     setTimeout(retry, RELEASE);
     return;

@@ -125,12 +125,18 @@ async function evening(browser: Browser, name: string, userAgent: string) {
   await page.locator("#ident.on").waitFor({ state: "hidden", timeout: 10_000 });
   await need(
     "песня эфира",
-    soon(() => {
-      const v = document.querySelector<HTMLVideoElement>("#v")!;
-      return v.src.includes("/clip/") && !v.src.includes("opener") && !v.paused && v.currentTime > 1;
-    }),
+    soon(
+      () => {
+        const v = document.querySelector<HTMLVideoElement>("#v")!;
+        return v.src.includes("/clip/") && !v.src.includes("opener") && !v.paused && v.currentTime > 4;
+      },
+      "",
+      20_000,
+    ),
   );
   const first = await song();
+  const place = () => page.evaluate(() => document.querySelector<HTMLVideoElement>("#v")!.currentTime);
+  let was = await place();
   await page.keyboard.press("Escape");
   await need(
     "меню",
@@ -162,7 +168,11 @@ async function evening(browser: Browser, name: string, userAgent: string) {
     await page.keyboard.press("Enter");
     const back = await soon(goes, first);
     if (!back) console.log(name, what, "песня была", first.slice(-40), "стала", (await song()).slice(-40));
-    return { second, holder, back };
+    const at = await place();
+    const further = at >= was; // начнись она заново, место было бы меньше
+    if (!further) console.log(name, what, "место было", was, "стало", at);
+    was = at;
+    return { second, holder, back: back && further };
   };
   const one = await round("первый отрывок");
   const two = await round("второй отрывок");
@@ -177,9 +187,12 @@ try {
   const [samsung, other] = await Promise.all([evening(browser, "samsung", SAMSUNG), evening(browser, "other", OTHER)]);
   if (process.env.OLD) console.log(JSON.stringify({ samsung, other }, null, 1));
   check("Samsung: второго видео нет, на мониторе заставка", !samsung.seconds && samsung.one.holder);
-  check("Samsung: после отрывков идёт та же песня", samsung.one.back && samsung.two.back && !samsung.refused);
+  check(
+    "Samsung: после отрывков идёт та же песня с того же места",
+    samsung.one.back && samsung.two.back && !samsung.refused,
+  );
   check("другой телевизор: второе видео сначала пробуем", other.one.second);
-  check("декодер не достался, песня подождала его и вернулась та же", other.refused > 0 && other.one.back);
+  check("декодер не достался, песня подождала его и пошла с того же места", other.refused > 0 && other.one.back);
   check("больше второго видео не заводим", !other.two.second && other.seconds === 1 && other.two.back);
   for (const [name, x] of Object.entries({ samsung, other })) {
     check(`${name}: в журнал ничего не ушло ${x.fails.join("; ")}`, !x.fails.length);
