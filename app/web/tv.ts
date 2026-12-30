@@ -661,7 +661,7 @@ every(() => {
   }
   if (bypass(waits && player === video && !around)) void goAround();
   // Клип уже здесь целиком, а плеер всё ждёт его из сети
-  if (waits && player === video && ready(playing)) here();
+  if (waits && player === video && ready(playing)) resumeFromStock();
   fed = false;
   if (stands() !== (told > 0 && told === loaded) && report()) told = stuck;
   else if (owed && goes && report()) owed = false;
@@ -670,7 +670,7 @@ every(() => {
   waitLine(still >= 2.5 && !quiet && (blocked || !$("warn").classList.contains("on")));
   drawWeak();
 }, 500);
-/** Забирает клип, который стоит, по новым связям. Поставит его here(), если он к тому времени не пойдёт сам */
+/** Забирает клип, который стоит, по новым связям. Поставит его resumeFromStock(), если он к тому времени не пойдёт сам */
 async function goAround() {
   const [was, clip] = [loaded, playing];
   around = true;
@@ -682,7 +682,7 @@ async function goAround() {
   tell(`Clip took a detour: ${now}`);
 }
 /** Ставит клип из запаса с того же места */
-function here() {
+function resumeFromStock() {
   const at = player.currentTime;
   player.src = ready(playing)!.url;
   player.currentTime = at;
