@@ -14,11 +14,16 @@ export function keepSound() {
   kept ??= audio();
   if (kept) wake(kept);
 }
+/** Часть телевизорных браузеров подсовывает вместо звуковой системы пустышку: close у неё нет, createGain() отдаёт null.
+ *  Узнаём сразу: иначе ошибка вылетит посреди игры или курантов, и экран не дорисуется */
+const works = (x: Partial<AudioContext>) =>
+  !!x.close && !!x.resume && !!x.suspend && !!x.createGain && !!x.createGain();
 /** Телевизор бывает без звукового выхода, а телефон занят звонком. Наши звуки не главное: промолчим, в следующий раз
  *  попросим снова */
 export function audio() {
   try {
     const ctx = new AudioContext();
+    if (!works(ctx)) return null;
     contexts = [...contexts.filter((x) => x.state !== "closed"), ctx];
     return ctx;
   } catch {

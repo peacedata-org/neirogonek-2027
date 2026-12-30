@@ -131,6 +131,37 @@ async function dumb() {
   check("и Аркадий здоровается", (await heard()) === "ok", await heard());
   check("и ошибок на странице нет", !errors.length, errors);
 }
+/** Вместо звуковой системы пустышка: создаётся, но close нет, а createGain() отдаёт null. Так ответил телевизор зрителя
+ *  30 декабря 2026. Игра рисуется, полночь идёт до конца, и после неё возвращается песня */
+async function hollow() {
+  const { page, errors, send, until, greeted, scene, view } = await screen(() => {
+    window.AudioContext = class {
+      currentTime = 0;
+      createGain() {
+        return null;
+      }
+    } as unknown as typeof AudioContext;
+  });
+  await greeted();
+  const board = () => page.evaluate(() => document.querySelector("#game")!.className.split(" ")[0]);
+  send({ do: { a: "tile", x: "battle" } });
+  await until("пустышка: правила игры", async () => (await board()) === "rules", 8000);
+  send({ do: { a: "open" } });
+  await until("пустышка: заставка рубрики", async () => (await board()) === "title", 8000);
+  send({ do: { a: "go", x: "clip" } });
+  await until("пустышка: снова песня", () => view()?.mode === "clip", 5000);
+  send({ do: { a: "eve", x: "bells" } });
+  send({ do: { a: "drill", x: "short" } });
+  const come = () => page.evaluate(() => document.querySelector(".say span")?.textContent === "С Новым");
+  await until("пустышка: полночь наступила", come, 60_000);
+  await Bun.sleep(2000); // куранты бьют, сервер замечает полночь раз в секунду
+  send({ do: { a: "eve", x: "off" } });
+  await until("пустышка: полночь ушла", async () => !(await scene()), 10_000);
+  const time = () => page.evaluate(() => document.querySelector<HTMLVideoElement>("#v")!.currentTime);
+  const from = await time();
+  await until("пустышка: после полуночи идёт песня", async () => (await time()) !== from, 10_000);
+  check("пустышка вместо звука: ошибок на странице нет", !errors.length, errors);
+}
 async function midnight() {
   const { send, greeted, heard, scene } = await screen();
   await greeted();
@@ -158,7 +189,7 @@ async function moment() {
   check("музыка и слова «Особого момента» звучат", /^ok(,ok){4,}$/.test(all), all);
 }
 try {
-  await Promise.all([talk(), midnight(), moment(), dumb()]);
+  await Promise.all([talk(), midnight(), moment(), dumb(), hollow()]);
 } finally {
   await browser.close();
   server.kill();
