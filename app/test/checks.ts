@@ -94,7 +94,7 @@ Object.assign(CHECKS, {
   // Chrome и рядом Firefox, у витрины два Chrome с разными правилами звука
   music: { file: "music.e2e.ts", seats: 2 },
   slow: { file: "slow.e2e.ts", seats: 2 },
-  lone: { file: "lone.e2e.ts", about: "Телевизор с одним видео: песня после отрывков в игре", seats: 2 },
+  lone: { file: "lone.e2e.ts", about: "Телевизор с одним видео: кино и песня после отрывков в игре", seats: 2 },
   stock: { file: "stock.e2e.ts", seats: 2 },
   // Два экрана с клипами в одном Chrome
   speech: { file: "speech.e2e.ts", about: "Аркадий договаривает: второй экран, перезапуск, обрыв записи", seats: 2 },

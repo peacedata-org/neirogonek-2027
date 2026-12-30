@@ -42,7 +42,7 @@ import { makeSwap } from "./swap.ts";
 import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
-import { able, cause, empty, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
+import { able, brief, cause, empty, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
 import { makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
@@ -740,7 +740,9 @@ function reopen(anew = player.src.startsWith("blob:"), spoiled = false) {
   run();
 }
 function broke() {
-  const why = cause(player);
+  let why = cause(player);
+  // Второй плеер на странице это ещё и голос. Мешает ли он песне, скажет журнал
+  if (STARVED.test(why) && !voice.paused) why += ", voice on";
   if (opening) {
     // Гость ответа сервера не ждёт: вечер начинается сразу, запись в журнал уходит следом
     void Promise.all([reach("opener"), stocked()]).then(([answer, shelf]) =>
@@ -1154,7 +1156,9 @@ const heard = () => Math.min(1, voice.currentTime / voice.duration || 0);
 /** В журнал, тихой записью: реплика оборвалась, и никто этого не просил. Слов не шлём */
 function torn(why: string) {
   const sec = (x: number) => (x || 0).toFixed(1);
-  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s`;
+  const { message = "" } = voice.error || {};
+  const words = message && ` (${brief(message).slice(0, 120)})`;
+  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s${words}`;
   send({ fail, page: inPhone ? "phone" : "screen" });
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */

@@ -91,6 +91,7 @@ export const AREAS: Row[] = [
   [/^web\/(heads|ahead)\.ts$|^server\/fresh\.ts$/, ["heads"]], // рубильник начал лежит рядом с метками
   [/^web\/heads\.ts$/, ["mobile", "stock"]],
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],
+  [/^web\/prelude\.ts$/, ["lone"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
   [/^web\/(tape|aloud)\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее, и когда её начинать
   [/^web\/pins\.ts$/, ["sound", "lock"]],
