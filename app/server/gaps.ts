@@ -1,8 +1,8 @@
 /** Пауза между клипами, главная метрика эфира. Меряет её экран (web/gap.ts), здесь проверяем, копим и показываем.
  *  Среднее врёт: сотня гладких смен прячет минуту тишины. Поэтому храним, сколько пауз какой длины было, и по ним находим
  *  обычную и худшую десятую часть. Всё по версиям страницы: после выкладки видно, стало ли лучше.
- *  Счётчики: gap:ЧТО:ОТ_СКОЛЬКИ_СЕКУНД:МЕТКА, gap:kept, gap:lost, gap:swap и gap:talk с меткой. Что: all, wait или first,
- *  см. Gap. gap:talk: клип опоздал на секунду и больше, пока Аркадий объявлял песню. Простой halt: копит idle.ts */
+ *  Счётчики: gap:ЧТО:ОТ_СКОЛЬКИ_СЕКУНД:МЕТКА, gap:kept, gap:head, gap:lost, gap:swap и gap:talk с меткой. Что: all, wait
+ *  или first, см. Gap. gap:talk: клип опоздал на секунду и больше, пока Аркадий объявлял песню. Простой halt: копит idle.ts */
 import { DAY, HOUR } from "../day.ts";
 import type { Gap, GapCard, GapLine } from "../shared.ts";
 import { cut, FOUR, type Kind, QUARTER, replies, type Slice } from "./card.ts";
@@ -20,7 +20,7 @@ const basket = (s: number) => FROM.filter((x) => x <= s).at(-1)!;
 /** Проверяет то, что прислал экран. null: это не пауза */
 export function sane(x: unknown): Required<Gap> | null {
   if (typeof x !== "object" || x === null) return null;
-  const { all, wait, kept, first, swap, lost, talk } = x as Record<string, unknown>;
+  const { all, wait, kept, head, first, swap, lost, talk } = x as Record<string, unknown>;
   if (typeof all !== "number" || typeof wait !== "number" || !(all >= 0) || !(wait >= 0)) return null;
   const whole = Math.min(all, MOST);
   const stood = Math.min(wait, whole);
@@ -29,6 +29,7 @@ export function sane(x: unknown): Required<Gap> | null {
     wait: stood,
     talk: typeof talk === "number" && talk > 0 ? Math.min(talk, stood) : 0,
     kept: kept === true,
+    head: head === true,
     first: first === true,
     swap: swap === true,
     lost: lost === true,
@@ -44,7 +45,7 @@ export function hear(who: { demo?: boolean; robot?: boolean; mark?: string }, sa
   if (gap.first) return put("first", gap.wait);
   put("all", gap.all);
   put("wait", gap.wait);
-  for (const what of ["kept", "swap", "lost"] as const) if (gap[what]) to.count(`gap:${what}:${mark}`);
+  for (const what of ["kept", "head", "swap", "lost"] as const) if (gap[what]) to.count(`gap:${what}:${mark}`);
   if (gap.talk >= 1) to.count(`gap:talk:${mark}`);
 }
 
@@ -69,11 +70,11 @@ export function reaches(baskets: Baskets, part: number) {
 /** Паузы одной версии страницы или всех вместе */
 type Sum = { all: Baskets; wait: Baskets; first: Baskets } & Record<Count, number>;
 /** Просто счётчики. sec и min: простой и время просмотра (idle.ts) */
-const COUNTS = ["kept", "swap", "lost", "talk", "sec", "min"] as const;
+const COUNTS = ["kept", "head", "swap", "lost", "talk", "sec", "min"] as const;
 type Count = (typeof COUNTS)[number];
 const nothing = (): Sum => ({
   ...{ all: new Map(), wait: new Map(), first: new Map() },
-  ...{ kept: 0, swap: 0, lost: 0, talk: 0, sec: 0, min: 0 },
+  ...{ kept: 0, head: 0, swap: 0, lost: 0, talk: 0, sec: 0, min: 0 },
 });
 function add(to: Sum, what: string, from: number, r: Row) {
   if (COUNTS.includes(what as Count)) to[what as Count] += r.sum;
@@ -81,12 +82,13 @@ function add(to: Sum, what: string, from: number, r: Row) {
   const old = to[what].get(from) ?? { n: 0, max: 0 };
   to[what].set(from, { n: old.n + r.n, max: Math.max(old.max, r.max) });
 }
-function line({ all, wait, first, kept, swap, lost, talk, sec, min }: Sum): GapLine {
+function line({ all, wait, first, kept, head, swap, lost, talk, sec, min }: Sum): GapLine {
   const total = (x: Baskets) => [...x.values()].reduce((s, { n }) => s + n, 0);
   const pair = (x: Baskets) => [reaches(x, 0.5), reaches(x, 0.9)] as const;
   return {
     n: total(all),
     kept,
+    head,
     swap,
     lost,
     talk,

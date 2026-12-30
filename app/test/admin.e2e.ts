@@ -425,6 +425,7 @@ function invent() {
       }
       wait(at, `gap:first:2:${mark}`, r(126), 2.4);
       add(at, `gap:kept:${mark}`, Math.round(songs * (0.9 - bad)));
+      add(at, `gap:head:${mark}`, Math.round(songs * 0.05));
       add(at, `gap:lost:${mark}`, Math.round(songs * 0.01));
       add(at, `gap:talk:${mark}`, Math.round(songs * 0.03));
       add(at, `halt:min:${mark}`, r(3400));
@@ -2947,6 +2948,8 @@ async function pauses(page: Page, name: string) {
         head,
       ),
   );
+  const [begun] = await page.locator("#gaps-sum .stat", { hasText: "Начало было готово" }).allInnerTexts();
+  check(`доля готовых начал: ${begun?.replace(/\s+/g, " ")}`, /\s[1-9]\d?%/.test(begun ?? ""));
   const rows = await page
     .locator("#gaps-pages tr:not(:first-child)")
     .evaluateAll((all) => all.map((tr) => [...tr.children].map((td) => (td as HTMLElement).innerText)));

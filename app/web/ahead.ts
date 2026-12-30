@@ -1,6 +1,8 @@
 import type { Line, View } from "../shared.ts";
 import { complain } from "./fail.ts";
 import { blank, haul, HEAVY, type Part, PULSE, SOLID, SPOILED } from "./haul.ts";
+import { cut, has, step } from "./heads.ts";
+import { night } from "./ripe.ts";
 import type { Answer, Ask } from "./stock.ts";
 
 type Song = View["song"];
@@ -93,6 +95,8 @@ export function address(clip: string, path = `/clip/${clip}`) {
  *  цел, а перемотка приводит в мусор, и клип падает. Такому браузеру сервер по адресу со skew=1 шлёт тело с нуля
  *  (ranged в server/index.ts): лишнее он отрежет сам, и всё встанет на место */
 let skewed = false;
+/** А этот проверен и берёт верно */
+let straight = false;
 let asking: Promise<void> | null = null;
 /** Этот клип лежит рядом с кодом и есть всегда. Байты с 4-го по 7-й у любого mp4 одни и те же */
 const SAMPLE = "/clip/toon.ask";
@@ -112,7 +116,7 @@ async function sample(url: string) {
  *  Не дозвонились: спросим в следующий раз */
 export function weigh() {
   const ask = async () => {
-    if ((await sample(SAMPLE)) === "ftyp") return;
+    if ((await sample(SAMPLE)) === "ftyp") return void (straight = true);
     skewed = (await sample(`${SAMPLE}?skew=1`)) === "ftyp";
     if (skewed) complain("clip parts are shifted", "", "clip");
     else asking = null;
@@ -210,8 +214,10 @@ export async function lyrics(song: Song, signal?: AbortSignal): Promise<Line[]> 
   return words && words.status !== "none" ? words.lines || [] : [];
 }
 
-/** Этот клип сейчас возьмёт из сети сам плеер. Пока его же качает запас, Chrome держит плеер у кэша: пусть сначала бросит */
+/** Этот клип сейчас возьмёт из сети сам плеер. Пока его же качает запас, Chrome держит плеер у кэша: пусть сначала бросит.
+ *  Начало бросаем любое: у новой песни впереди ещё пусто, канал нужен ей */
 export function yieldTo(clip: string) {
+  cut();
   if (busy && busy.clip === clip) busy.stop.abort();
 }
 
@@ -335,12 +341,15 @@ export function inherit(list: unknown) {
     else if (worker) kept.set(x.clip, { url: x.url!, size: Number(x.size) || 0, worker, lines });
   }
 }
-export const bequeath = () =>
-  [...kept].map(([clip, { url, size, blob, lines }]): Stocked =>
+export function bequeath() {
+  cut(); // следующую песню откроет уже новая страница
+  return [...kept].map(([clip, { url, size, blob, lines }]): Stocked =>
     blob ? { clip, blob, lines } : { clip, url, size, lines },
   );
+}
 export function closeStock() {
   over = true;
+  cut();
   drop();
   if (busy) busy.stop.abort();
   kept.forEach((_, clip) => forget(clip));
@@ -359,6 +368,21 @@ export function stock(playing: string[], next: Song[], calm: boolean) {
   const song = want.filter((s) => !kept.has(s.clip) && fits(s.clip))[0];
   if (song && calm && !busy && Date.now() > rest) void fetchClip(song);
 }
+
+/** n: номер песни, которая играет, left: сколько секунд у неё впереди. goes: идёт на глазах. at: часы вечера */
+type Air = { n: number; left: number; goes: boolean; at: Date };
+/** Для какой песни уже переспросили, здоров ли браузер: страницу могли открыть на плохой связи */
+let again = 0;
+/** Раз в секунду: начала следующих песен (heads.ts). true: они ещё едут, целым клипам подождать. Около полуночи новых не
+ *  берём: канал сервера нужен всем сразу */
+export function heads(playing: string[], next: Song[], { n, left, goes, at }: Air) {
+  if (goes && !straight && again !== n) void weigh();
+  if (goes) again = n;
+  const want = next.filter((s) => !playing.includes(s.clip) && !kept.has(s.clip)).map((s) => nearest(s.clip));
+  return step(want, n, left, goes && straight && !busy && !night(at));
+}
+/** Плеер возьмёт начало этой песни из кэша */
+export const headed = (clip: string) => !kept.has(clip) && has(nearest(clip));
 
 async function fetchClip(song: Song) {
   const { clip } = song;

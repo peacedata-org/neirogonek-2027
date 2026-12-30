@@ -48,10 +48,11 @@ const times = (n: number, s: number) => Array.from({ length: n }, () => s);
 
 describe("что прислал экран", () => {
   it("числа режем, лишнего не берём", () => {
-    const gap = { all: 3, wait: 1, talk: 0, kept: true, first: false, swap: false, lost: false };
+    const gap = { all: 3, wait: 1, talk: 0, kept: true, head: false, first: false, swap: false, lost: false };
     expect(sane({ all: 3, wait: 1, kept: true, name: "Маша" })).toEqual(gap);
     expect(sane({ all: 3, wait: 9, kept: 1, lost: true })).toEqual({ ...gap, wait: 3, kept: false, lost: true });
     expect(sane({ all: 1e9, wait: 1e9, talk: 1e9 })).toMatchObject({ all: 600, wait: 600, talk: 600 });
+    expect(sane({ all: 3, wait: 1, head: true })).toMatchObject({ kept: false, head: true });
     expect(sane({ all: 9, wait: 5, talk: 7 })).toMatchObject({ wait: 5, talk: 5 }); // под голос не дольше, чем ждали
     expect(sane({ all: 9, wait: 5, talk: -1 })).toMatchObject({ talk: 0 });
   });
@@ -103,8 +104,9 @@ describe("обычная и каждая десятая", () => {
     x.say([12, 12], { first: true });
     x.say([40], { lost: true });
     x.say([3], { swap: true });
+    x.say([0.3, 0.3], { head: true }); // клипа в запасе не было, было только начало
     const d = x.look();
-    expect([d.n, d.kept, d.lost, d.swap, d.first]).toEqual([12, 10, 1, 1, 2]);
+    expect([d.n, d.kept, d.head, d.lost, d.swap, d.first]).toEqual([14, 10, 2, 1, 1, 2]);
     expect(d.all[0]).toBeGreaterThan(7);
     expect(d.wait[0]).toBeLessThan(0.5);
     expect(d.start[0]).toBeGreaterThanOrEqual(10);

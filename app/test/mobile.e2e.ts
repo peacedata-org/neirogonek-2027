@@ -4,6 +4,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium, type BrowserContextOptions, type Page, type Route } from "playwright-core";
+import { HEAD } from "../web/heads.ts";
 import { firefox, found } from "./firefox.ts";
 import { mute, old } from "./old.ts";
 import { agree } from "./sure.ts";
@@ -167,8 +168,10 @@ async function callTv(page: Page, readOnly = false) {
 /** Начало вечера, блокировка экрана */
 async function evening1() {
   const page = await phone(360, 640);
+  // Начала следующих песен телефон берёт заранее, их проверяет heads
   const clips = new Set<string>();
-  page.on("request", (r) => /\/clip\/(opener|[\w-]{11})/.test(r.url()) && clips.add(r.url()));
+  const whole = /\/clip\/(opener|[\w-]{11})/;
+  page.on("request", (r) => whole.test(r.url()) && r.headers().range !== HEAD && clips.add(r.url()));
   await page.goto(`${base}/m`);
   await page.locator("#begin:enabled").waitFor();
   await page.screenshot({ path: `${shots}/mobile-start.png` });
@@ -188,7 +191,7 @@ async function evening1() {
   const a = await look(page);
   check("телефон: клип идёт со звуком", !a.paused && !a.muted && a.t > 0);
   check("телефон: экран не гаснет", (await locks(page)) === 1);
-  check("телефон: заранее следующий клип не качаем", clips.size === 1);
+  check("телефон: заранее следующий клип целиком не качаем", clips.size === 1);
   check("телефон: адрес прежний", new URL(page.url()).pathname === "/m");
   await away(page, true);
   await wait(1500);
@@ -203,7 +206,7 @@ async function evening1() {
   const later = (x: Awaited<ReturnType<typeof radio>>) => x.src !== r.src && !x.paused && x.t > 3;
   const next = await until("следующая песня под погасшим экраном", () => radio(page), later, 15_000);
   check("блокировка: следующая песня включилась сама", next.src !== r.src && !next.paused && next.t > 0);
-  check("блокировка: клипы не качаем", clips.size === before);
+  check("блокировка: клипы целиком не качаем", clips.size === before);
   await away(page, false);
   await tell(page, "hush"); // перебивку после песни до конца не слушаем
   // Клип трогается раньше, чем звук переходит на него с дорожки: ждём и то и другое

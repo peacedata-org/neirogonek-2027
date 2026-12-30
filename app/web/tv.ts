@@ -7,7 +7,7 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
-import { address, bequeath, carry, claim, closeStock, enough, forget, guide, inherit } from "./ahead.ts";
+import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
 import { bent, leave, lyrics, nearest, note, reach, ready, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -16,8 +16,9 @@ import { $, all, icon } from "./dom.ts";
 import { eager } from "./early.ts";
 import { drawKaraoke, setLines } from "./karaoke.ts";
 import { fails } from "./fail.ts";
-import { mine as edition, pulse, queue, renew, stale, welcome, woke } from "./fresh.ts";
+import { headsOn, mine as edition, pulse, queue, renew, stale, welcome, woke } from "./fresh.ts";
 import { makeGap } from "./gap.ts";
+import { lead } from "./heads.ts";
 import { giveUp, sing, wait } from "./heir.ts";
 import { heir, home, pathname, tell as inform } from "./home.ts";
 import { metrika, visit, watching } from "./visit.ts";
@@ -1862,7 +1863,15 @@ function tick() {
 const count = () => {
   const { clip } = S!.song;
   const talk = !aside ? "" : S!.intro ? "song" : "answer";
-  gap.step(place(), S!.n, loaded === S!.n && !leaving, talk, player, () => !!ready(clip));
+  gap.step(
+    place(),
+    S!.n,
+    loaded === S!.n && !leaving,
+    talk,
+    player,
+    () => !!ready(clip),
+    () => headed(clip),
+  );
 };
 function step() {
   if (!S || swap.passing) return;
@@ -2079,8 +2088,10 @@ every(step, 80);
 every(second, 1000);
 // На телефоне и главной часто листают песни. Берём одну следующую со второй половины текущей.
 const oneAhead = !!(demo || inPhone);
-const saver = oneAhead && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-if (!saver) {
+const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+// Начала берём на телефоне и компьютере. На слабый телевизор память и диск не тратим, на лендинге песни только пробуют
+const begins = (inPhone || (pc && !telly)) && !saver && /^Google/.test(navigator.vendor);
+if (!oneAhead || !saver) {
   // Видео из WebKit по ссылке из воркера здесь не проверить, а беда с местом бывает только на Android
   if (!/^Apple/.test(navigator.vendor)) carry(home as typeof window, carrier);
   every(() => {
@@ -2096,7 +2107,10 @@ if (!saver) {
       ? !document.hidden && !video.paused && loaded === S.n && video.currentTime > video.duration / 2
       : video.currentTime > 4 || video.paused;
     // Песня идёт звуком, экран телефона погас: в видео ещё стоит прошлый клип
-    stock([playing, filmed, S.song.clip], oneAhead ? S.next.slice(0, 1) : S.next, video.readyState > 3 && calm);
+    const ours = [playing, filmed, S.song.clip];
+    const seen = !document.hidden && player === video && loaded === S.n && !video.paused && video.readyState > 2;
+    const first = begins && heads(ours, S.next, { n: S.n, left: lead(video), goes: seen && headsOn(), at: local() });
+    stock(ours, oneAhead ? S.next.slice(0, 1) : S.next, video.readyState > 3 && calm && !first);
   }, 1000);
 }
 if (inPhone)

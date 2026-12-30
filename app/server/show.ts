@@ -400,7 +400,7 @@ export class Show {
       game: game && viewGame(game),
       story: story && this.viewStory(),
       song: onAir(this.cur),
-      next: up.slice(0, 3).map(onAir),
+      next: up.slice(0, 4).map(onAir), // столько начал экран берёт заранее, целиком он качает две первые
       up: up.map((s) => s.id),
       hist: hist.slice(-50).reverse(),
     };

@@ -28,6 +28,7 @@ async function screen() {
     set: true,
     talk: "" as Talk,
     kept: false,
+    head: false,
     goes: false,
     player: { src: "a", currentTime: 0, seeking: false, ended: false },
     said: [] as object[],
@@ -36,7 +37,15 @@ async function screen() {
       for (let left = Math.round((s * 1000) / TICK); left > 0; left--) {
         now += TICK;
         if (it.goes) it.player.currentTime += TICK / 1000;
-        it.gap.step(it.place, it.n, it.set, it.talk, it.player as HTMLMediaElement, () => it.kept);
+        it.gap.step(
+          it.place,
+          it.n,
+          it.set,
+          it.talk,
+          it.player as HTMLMediaElement,
+          () => it.kept,
+          () => it.head,
+        );
         for (let x = it.gap.news(); x.gap; x = it.gap.news()) {
           it.said.push(x.gap);
           it.gap.sent();
@@ -110,6 +119,18 @@ describe("что считаем", () => {
     x.next(true).load().pass(0.16);
     x.go().pass(5);
     told(x, 0.72, 0.16, { kept: true });
+  });
+  test("клипа в запасе нет, но начало взяли: об этом сказано, а про следующую, без начала, молчим", async () => {
+    const x = await singing();
+    x.end().next();
+    x.head = true;
+    x.load().pass(0.16);
+    x.go().pass(1);
+    x.head = false;
+    x.end().next().load().pass(0.4);
+    x.go().pass(1);
+    expect(x.said).toMatchObject([{ kept: false, head: true }, { kept: false }]);
+    expect(x.said[1]).not.toHaveProperty("head");
   });
   test("нажатие относится к одной смене: следующую сделали с телефона, и прошлое время в неё не входит", async () => {
     const x = await singing();
