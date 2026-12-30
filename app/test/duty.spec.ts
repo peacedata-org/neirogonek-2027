@@ -305,15 +305,18 @@ test.concurrent("клип не приходит то домой, то никуд
 def home(view=ok): return {watch.HOME: "Причина", **view[0]}, *view[1:]
 book()
 for x in (${views}, ok, ok): turn(x)`;
-  const [turns, worse, stands] = await Promise.all([
+  const [turns, worse, stands, after] = await Promise.all([
     play(code("home(), dead(), home(), dead()")),
     play(code("home(), home(), dead(), dead()")),
     play(code("home(idle(3)), dead(idle(3)), home(idle(3)), dead(idle(3))")),
+    play(code("home(), down, dead(), dead()")),
   ]);
   expect(turns).toEqual(["З", "ЗП", "", "З", "", "Н"]);
   expect(worse).toEqual(["З", "П", "З", "П", "", "НН"]);
   // Письма два: о дороге домой и о простое у зрителей
   expect(stands).toEqual(["З", "ЗП", "ЗП", "З", "", "НН"]);
+  // Между ними лежал сайт: что было до него, уже не в счёт, письмо одно
+  expect(after).toEqual(["З", "З", "З", "П", "", "Н"]);
 });
 
 test.concurrent("клип другой дорогой: страница ошибки вместо него не считается", async () => {
@@ -340,6 +343,13 @@ for path in ("/tv", "/clip/good", "/clip/page", "/clip/none"): out.append(watch.
   } finally {
     site.stop(true);
   }
+  // Ответа нет, а трубу держит открытой потомок: его не ждём
+  const held = `
+import subprocess
+p = subprocess.Popen(["sh", "-c", "sleep 8 2>/dev/null & exit 0"], stdout=subprocess.PIPE)
+began = time.monotonic()
+out.extend([watch.opened({"server": p}, began + 0.25), time.monotonic() - began < 5])`;
+  expect(await py(held)).toEqual([[], true]);
 });
 
 test.concurrent("сайт лёг, пока о клипах ещё не решили: письмо одно, о сайте", async () => {

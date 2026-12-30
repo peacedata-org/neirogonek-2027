@@ -13,6 +13,7 @@ import json
 import os
 import queue
 import re
+import select
 import shlex
 import smtplib
 import subprocess
@@ -136,8 +137,8 @@ def opened(going, end):
         for road, p in list(left.items()):
             if p.poll() is not None:
                 del left[road]
-                # Ответ уже целиком в трубе: ждать, пока её закроют, незачем
-                if p.returncode == 0 and (not p.stdout or video(p.stdout.read1(1024))):
+                # Ответ уже целиком в трубе. Пусто: не ждём, трубу может держать открытой чужой потомок
+                if p.returncode == 0 and (not p.stdout or select.select([p.stdout], [], [], 0)[0] and video(p.stdout.read1(1024))):
                     good.append(road)
         # Прокси важнее: по нему видно, что сайт открывается снаружи
         if not left or "proxy" in good or time.monotonic() >= end:
@@ -317,8 +318,9 @@ def count(book, found, near, rooms, last, now):
             # Лёг сайт: две неудачи подряд уже не выйдут, счёт начинаем заново. Не ответил один /admin: ничего не меняем
             if DOWN in found and 0 < p.get("seen", 0) < SURE:
                 p["seen"] = 0
-        elif key == HOME and CLIPS in found:
-            # Не пришёл ниоткуда, значит, и домой: беда та же и не прошла. Иначе, чередуясь, они не дали бы друг другу двух раз подряд
+        elif key == HOME and CLIPS in found and p["seen"]:
+            # Не пришёл ниоткуда, значит, и домой: беда та же и не прошла. Иначе, чередуясь, они не дали бы друг другу двух раз подряд.
+            # Счёт сбил лёгший сайт: прежний взгляд устарел, его забываем
             p.update(seen=p["seen"] + 1, clear=0)
             p.pop("ended", None)
         elif not p["told"]:
