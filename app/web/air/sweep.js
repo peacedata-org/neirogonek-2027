@@ -16,10 +16,16 @@ export function prepareSheet(sheet) {
   sheet.setAttribute("aria-hidden", "true");
 }
 
+/** Полотно ждёт за краем экрана уже нарисованным: иначе первые кадры уходят на рисунок и заезда не видно */
+export function park(box, sheet, name, sign) {
+  sheet.style.transform = "translate3d(" + -103 * sign + "%,0,0) skewX(" + tilt[name] + "deg)";
+  if (sheet.parentNode !== box) box.appendChild(sheet);
+}
+
 /** ready: полотно закрыло экран и стоит, пока не true, но не дольше HOLD */
 const HOLD = 1500;
 export function sweep(box, sheet, name, sign, swap, signal, onStart, ready) {
-  box.appendChild(sheet);
+  if (sheet.parentNode !== box) box.appendChild(sheet);
   const pose = (x, easing = "linear") => ({
     transform: "translate3d(" + x * sign + "%,0,0) skewX(" + tilt[name] + "deg)",
     easing,
@@ -44,8 +50,9 @@ export function sweep(box, sheet, name, sign, swap, signal, onStart, ready) {
     document.addEventListener("visibilitychange", finish);
     if (signal) signal.addEventListener("abort", finish);
     onStart?.(name, signal);
-    motion = sheet.animate([pose(-103, "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
-      duration: quick ? 245 : 345,
+    // С рекламой заезд мягче и дольше: под ним стоит неподвижный кадр, и быстрый кажется рывком
+    motion = sheet.animate([pose(-103, ready ? "cubic-bezier(.4,0,.3,1)" : "cubic-bezier(.39,0,.1,1)"), pose(-2)], {
+      duration: ready ? 600 : quick ? 245 : 345,
       fill: "both",
     });
     motion.onfinish = () => {

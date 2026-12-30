@@ -1533,13 +1533,15 @@ function show(p: View) {
     change(turned);
     if (swap.passing) return; // остальное нарисует уже новая страница
     // При ручном переключении полотно не успело выехать заранее. Уже идущий проезд live-cut не повторяет.
-    if (turned && isAd(old.song) !== isAd(p.song))
+    if (turned && isAd(old.song) !== isAd(p.song)) {
+      ahead(isAd(p.song));
       setTimeout(
         () => {
           if (stage() === "clip" && cue === nextCue) cross(isAd(p.song));
         },
-        leaving ? 450 : 0,
+        leaving ? 250 : 0,
       );
+    }
   } else if (old && !m && !leaving && loaded > 0 && p.seek !== old.seek) {
     prelude.drop();
     player.currentTime = p.pos;
@@ -1888,6 +1890,11 @@ const count = () => {
   );
 };
 let crossed = 0;
+let parked = 0;
+/** Полотно рисует air/live-cut.js: сначала ставит за край экрана, потом везёт */
+function ahead(intoAd: boolean) {
+  tv.dispatchEvent(new CustomEvent("ahead", { detail: { direction: intoAd ? 1 : -1 } }));
+}
 function cross(intoAd: boolean, previous?: number) {
   const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
   tv.dispatchEvent(new CustomEvent("cross", { detail }));
@@ -1900,8 +1907,13 @@ function step() {
   const left = player.duration - player.currentTime;
   // На стыке с рекламой вместо затемнения закрываем экран полотном до конца клипа.
   const ending = loaded > 0 && left < 0.7;
-  const wipe = ending && loaded === S.n && stage() === "clip" && isAd(S.song) !== isAd(S.next[0]);
-  if (wipe && left < 0.55 && !player.paused && crossed !== loaded) {
+  const edge = loaded === S.n && stage() === "clip" && isAd(S.song) !== isAd(S.next[0]);
+  const wipe = ending && edge;
+  if (edge && left < 2.5 && parked !== loaded) {
+    parked = loaded;
+    ahead(isAd(S.next[0]));
+  }
+  if (edge && left < 0.85 && !player.paused && crossed !== loaded) {
     crossed = loaded;
     cross(isAd(S.next[0]), loaded);
   }
