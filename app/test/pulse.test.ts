@@ -687,31 +687,33 @@ describe("вести со страниц", () => {
         ["info", "Новая версия", "Осталась прежняя страница: Fresh page: does not play"],
       ]);
     });
-    it("ошибка в чужом файле, то есть в расширении зрителя: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
+    it("ошибка в чужом файле или в коде, вставленном в страницу: тихая запись, а наши файлы и ошибки без места остаются бедой", () => {
       const fail = "TypeError: Cannot read properties of undefined (reading 'x')";
       const at = (spot: string, page = "screen") =>
         news(() => hear({ fail, page, at: spot }, PC, `чужой ${++ip}`, songs)).map((x) => [x.level, x.source]);
-      for (const spot of ["200.js:1:761", "content-script.js:1:5", "inject.bundle.js:7"])
-        for (const page of ["hello", "screen"]) expect(at(spot, page)).toEqual([["info", "Браузер зрителя"]]);
       for (const spot of [
-        "index-CYfjitCd.js:1:761",
-        "moment-frame-DCE85soQ.js:1:7",
-        "p-4LSDjNbM.js:2:1",
+        "200.js:1:761",
+        "content-script.js:1:5",
+        "inject.bundle.js:7",
+        "m:1:19",
         "tv:12:3",
-        "",
+        "hello:1:5",
       ])
+        for (const page of ["hello", "screen"]) expect(at(spot, page)).toEqual([["info", "Браузер зрителя"]]);
+      for (const spot of ["index-CYfjitCd.js:1:761", "moment-frame-DCE85soQ.js:1:7", "p-4LSDjNbM.js:2:1", ""])
         expect(at(spot)).toEqual([["warn", "Экран"]]);
     });
     it("чужой код в самой странице: место видно и на главной, где у адреса нет имени", () => {
-      for (const [path, want] of [
-        ["", "hello:1:1325"],
-        ["?t=vk#top", "hello:1:1325"],
-        ["m?t=vk", "m:1:1325"],
-        ["assets/hello-B0vTXFfW.js", "hello-B0vTXFfW.js:1:1325"],
-      ]) {
+      const quiet = ["info", "Браузер зрителя"];
+      for (const [path, want, as] of [
+        ["", "hello:1:1325", quiet],
+        ["?t=vk#top", "hello:1:1325", quiet],
+        ["m?t=vk", "m:1:1325", quiet],
+        ["assets/hello-B0vTXFfW.js", "hello-B0vTXFfW.js:1:1325", ["warn", "Лендинг"]],
+      ] as const) {
         const at = spotOf({ filename: `https://example.com/${path}`, lineno: 1, colno: 1325 });
         const list = news(() => hear({ fail: `беда ${path}`, page: "hello", at }, PC, `место ${++ip}`, songs));
-        expect(list.map((x) => [x.level, x.source, x.place.split(", ")[0]])).toEqual([["warn", "Лендинг", want]]);
+        expect(list.map((x) => [x.level, x.source, x.place.split(", ")[0]])).toEqual([[...as, want]]);
       }
     });
     it("адрес вместо имени файла в журнал не проходит, имя с версией проходит", () => {
