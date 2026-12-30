@@ -301,22 +301,31 @@ for x in (home(ok), home(ok), home(idle(3)), home(idle(3)), ok, ok): turn(x)`;
 });
 
 test.concurrent("клип не приходит то домой, то никуда: счёт не сбивается, раньше времени «Наладилось» не пишем", async () => {
-  const code = (views: string) => `${IDLE}
+  const start = `${IDLE}
 def home(view=ok): return {watch.HOME: "Причина", **view[0]}, *view[1:]
 book()
-for x in (${views}, ok, ok): turn(x)`;
-  const [turns, worse, stands, after] = await Promise.all([
+`;
+  const code = (views: string) => `${start}for x in (${views}, ok, ok): turn(x)`;
+  const [turns, worse, stands, after, once, first, late] = await Promise.all([
     play(code("home(), dead(), home(), dead()")),
     play(code("home(), home(), dead(), dead()")),
     play(code("home(idle(3)), dead(idle(3)), home(idle(3)), dead(idle(3))")),
     play(code("home(), down, dead(), dead()")),
+    play(code("dead(idle(3)), idle(3)")),
+    play(code("idle(3), idle(3), dead(), dead()")),
+    play(`${start}turn(home()); mail[0] = False; turn(dead()); mail[0] = True; turn(dead())`),
   ]);
   expect(turns).toEqual(["З", "ЗП", "", "З", "", "Н"]);
   expect(worse).toEqual(["З", "П", "З", "П", "", "НН"]);
   // Письма два: о дороге домой и о простое у зрителей
-  expect(stands).toEqual(["З", "ЗП", "ЗП", "З", "", "НН"]);
+  expect(stands).toEqual(["З", "ЗПП", "", "З", "", "НН"]);
   // Между ними лежал сайт: что было до него, уже не в счёт, письмо одно
   expect(after).toEqual(["З", "З", "З", "П", "", "Н"]);
+  // Клипы не отдались один раз, а стоят оба: о простое пишем. Стояли, а теперь не отдаются совсем: ещё не наладилось
+  expect(once).toEqual(["З", "ЗП", "", "Н"]);
+  expect(first).toEqual(["З", "П", "З", "П", "", "НН"]);
+  // Письмо о дороге домой не ушло, а потом клип дважды не пришёл ниоткуда: пишем только об этом
+  expect(late).toEqual(["З", "З", "П"]);
 });
 
 test.concurrent("клип другой дорогой: страница ошибки вместо него не считается", async () => {

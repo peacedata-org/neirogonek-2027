@@ -301,7 +301,7 @@ def count(book, found, near, rooms, last, now):
         if book.get(key, {}).get("clear", 0) >= SURE:
             del book[key]
     held = {key for key in found if quiet(book, found, key)}
-    # Что клипы не отдаются совсем, видели пока один раз. Подтвердится: счёт простоя начнём заново. Нет: он на том же месте
+    # Что клипы не отдаются совсем, видели пока один раз. Может и не подтвердиться, остальные до тех пор считаем как обычно
     once = CLIPS in found and book.get(CLIPS, {}).get("seen", 0) + 1 < SURE
     fresh = [key for key in found if not book.get(key, {}).get("seen") and key not in held]
     for key, (what, todo) in found.items():
@@ -309,8 +309,7 @@ def count(book, found, near, rooms, last, now):
         if not p["seen"]:
             # Сервер знает начало точнее: сам он видит беду, когда её уже набралось
             p["since"] = min(now, near.get(key) or now)
-        seen = p["seen"] + 1 if key not in held else p["seen"] if once else -TAIL
-        p.update(what=what, todo=todo, seen=seen, clear=0)
+        p.update(what=what, todo=todo, seen=-TAIL if key in held and not once else p["seen"] + 1, clear=0)
     for key, p in list(book.items()):
         if key in found:
             p.pop("ended", None)
@@ -318,14 +317,14 @@ def count(book, found, near, rooms, last, now):
             # Лёг сайт: две неудачи подряд уже не выйдут, счёт начинаем заново. Не ответил один /admin: ничего не меняем
             if DOWN in found and 0 < p.get("seen", 0) < SURE:
                 p["seen"] = 0
-        elif key == HOME and CLIPS in found and p["seen"]:
-            # Не пришёл ниоткуда, значит, и домой: беда та же и не прошла. Иначе, чередуясь, они не дали бы друг другу двух раз подряд.
-            # Счёт сбил лёгший сайт: прежний взгляд устарел, его забываем
-            p.update(seen=p["seen"] + 1, clear=0)
-            p.pop("ended", None)
+        elif key == HOME and once and p["seen"] and not p["told"]:
+            # Не пришёл ниоткуда, значит, и домой. Иначе, чередуясь, они не дали бы друг другу двух раз подряд.
+            # Подтвердилось, что ниоткуда, или счёт сбил лёгший сайт: о дороге домой забываем
+            p["seen"] += 1
         elif not p["told"]:
             del book[key]
-        elif key in near and p["clear"] < SURE:  # память была 97%, стала 96%: ещё не наладилось
+        # Память была 97%, стала 96%: ещё не наладилось. И с клипами не наладилось, раз они не отдаются совсем
+        elif (key in near or CLIPS in found and (key == HOME or key.startswith(SAME))) and p["clear"] < SURE:
             p["clear"] = 0
             p.pop("ended", None)
         else:
