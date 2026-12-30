@@ -1573,17 +1573,23 @@ function show(p: View) {
   for (const e of all(".codes")) write(e, codes);
   if (old && p.on && old.mode !== p.mode) openPad(false);
   if (old && !old.on && p.on) openPad(false);
+  // Одного ОК мало и здесь (ASK_SOUND): первое нажатие лишь зовёт курсор
+  const remote = pc
+    ? ""
+    : ready
+      ? "\nС пульта телевизора: стрелка, потом ОК"
+      : "\nБез телефона: на пульте стрелка, потом ОК";
   text!.textContent = demo
     ? "" // на лендинге поверх доски лежит большая кнопка
     : ready
-      ? "Нажмите «Окей», и начнём"
+      ? `Нажмите «Окей», и начнём${remote}`
       : seen
         ? "Здесь уже был эфир. Продолжить: наведите тот же телефон или нажмите ▼ и введите код вечера"
         : p.home
-          ? `Наведите камеру в том же Wi-Fi или откройте ${address}`
+          ? `Наведите камеру в том же Wi-Fi или откройте ${address}${remote}`
           : pc
             ? "Наведите камеру телефона. Или управляйте с клавиатуры: Enter и стрелки"
-            : `Наведите камеру или откройте на телефоне ${address}`;
+            : `Наведите камеру или откройте на телефоне ${address}${remote}`;
   $("code").classList.toggle("on", p.on && p.qr);
   if (old && old.wide !== p.wide) void toggleFull(false, p.full);
 
