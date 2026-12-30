@@ -101,6 +101,19 @@ try {
   });
   check("после песни в эфире реклама", await soon(() => seen.view!.song.clip === AD.clip, 30_000), seen.view!.song);
   check("ролик идёт на экране", await soon(() => plays(tv)));
+  // Смотрим изнутри страницы раз в 200 мс: после пятой секунды ролик ничем не закрыт
+  await tv.evaluate(() => {
+    // У заранее загруженной рекламы адрес blob: без имени клипа.
+    const v = [...document.querySelectorAll("video")].find((x) => !x.paused)!;
+    const src = v.currentSrc;
+    const w = window as unknown as { over: string[]; till: number };
+    Object.assign(w, { over: [], till: 0 });
+    setInterval(() => {
+      if (v.currentSrc !== src || v.paused || v.currentTime < 5) return;
+      w.till = v.currentTime;
+      for (const x of ["#now.show", "#sms.on"]) if (document.querySelector(x)) w.over.push(`${x} ${v.currentTime}`);
+    }, 200);
+  });
   check(
     "на экране подписано «Реклама»",
     await soon(async () => {
@@ -139,6 +152,14 @@ try {
   await phone.keyboard.press("Escape");
   check("окно закрылось", await soon(async () => !(await box.count())));
 
+  const clear = () =>
+    tv.evaluate(() => {
+      const { over, till } = window as unknown as { over: string[]; till: number };
+      return { over, till };
+    });
+  check("ролик дошёл до промокода и адреса", await soon(async () => (await clear()).till > 18), await clear());
+  check("анонс и чат ролик не закрывают", !(await clear()).over.length, await clear());
+  await tv.screenshot({ path: `${shots}/ad-tv-end.png` });
   const n = seen.view!.n;
   if (seen.view!.song.clip === AD.clip) await tv.keyboard.press("n");
   check(
