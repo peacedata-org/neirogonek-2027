@@ -63,6 +63,7 @@ export function mountAd(solo: boolean) {
     clearTimeout(hiding);
     hiding = undefined;
     strip.hidden = true;
+    document.body.classList.remove("with-ad");
   };
   strip.querySelector<HTMLElement>(".shut")!.onclick = hide;
   strip.querySelector<HTMLElement>(".more")!.onclick = () => {
@@ -79,6 +80,7 @@ export function mountAd(solo: boolean) {
       clearTimeout(hiding);
       hiding = undefined;
       strip.hidden = false;
+      document.body.classList.add("with-ad");
     } else if (!strip.hidden) hiding ??= setTimeout(hide, STAYS);
   };
 }

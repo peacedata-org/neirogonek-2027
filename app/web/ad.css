@@ -30,7 +30,7 @@
 }
 #ad i {
   position: absolute;
-  left: 10px;
+  right: 10px;
   top: 10px;
   padding: 2px 8px;
   border-radius: 9px;
@@ -54,7 +54,7 @@
 /* Плашка внизу, пока ролик на экране */
 #ad-strip {
   position: fixed;
-  z-index: 4;
+  z-index: 3;
   left: 14px;
   right: 14px;
   bottom: calc(84px + env(safe-area-inset-bottom));
@@ -66,6 +66,10 @@
   border-radius: 18px;
   background: #0b3fae;
   color: #fff;
+}
+/* Даже последнюю строку кнопок можно прокрутить выше плашки. */
+.with-ad main {
+  padding-bottom: calc(172px + env(safe-area-inset-bottom));
 }
 #ad-strip[hidden],
 .typing #ad-strip,

@@ -58,6 +58,8 @@ async function open(path: string, width: number, height: number) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.addInitScript((id) => {
     localStorage.setItem("taught", "1");
+    localStorage.setItem("tip-screen", "1");
+    localStorage.setItem("tip-more", "1");
     localStorage.setItem("room", id);
   }, room);
   const page = await context.newPage();
@@ -108,8 +110,20 @@ try {
   );
   await tv.screenshot({ path: `${shots}/ad-tv.png` });
   check("на пульте плашка", await soon(() => strip.isVisible()));
-  await phone.waitForTimeout(500); // плашка въезжает
-  await phone.screenshot({ path: `${shots}/ad-strip.png` });
+  await phone.screenshot({ path: `${shots}/ad-strip.png`, animations: "disabled" });
+  await phone.setViewportSize({ width: 320, height: 568 });
+  await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  check(
+    "нижние кнопки можно прокрутить выше плашки",
+    await soon(() =>
+      strip.evaluate(
+        (x) => document.querySelector("#smsOn")!.getBoundingClientRect().bottom <= x.getBoundingClientRect().top,
+      ),
+    ),
+  );
+  await phone.screenshot({ path: `${shots}/ad-strip-small.png` });
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.evaluate(() => window.scrollTo(0, 0));
 
   await strip.locator(".more").click();
   const box = phone.locator("dialog.advert");
@@ -121,7 +135,7 @@ try {
     await soon(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === AD.code),
   );
   check("ссылка на заказ", (await box.locator("a").getAttribute("href")) === AD.url);
-  await phone.screenshot({ path: `${shots}/ad-window.png` });
+  await phone.screenshot({ path: `${shots}/ad-window.png`, animations: "disabled" });
   await phone.keyboard.press("Escape");
   check("окно закрылось", await soon(async () => !(await box.count())));
 
@@ -141,9 +155,12 @@ try {
     "картинка карточки загрузилась",
     await soon(() => card.locator("img").evaluate((x: HTMLImageElement) => x.naturalWidth > 0)),
   );
-  await phone.screenshot({ path: `${shots}/ad-card.png` });
+  await phone.screenshot({ path: `${shots}/ad-card.png`, animations: "disabled" });
+  await phone.emulateMedia({ colorScheme: "dark" });
+  await phone.screenshot({ path: `${shots}/ad-card-dark.png`, animations: "disabled" });
   await card.click();
   await box.waitFor();
+  await phone.screenshot({ path: `${shots}/ad-window-dark.png`, animations: "disabled" });
   await box.locator("video").evaluate((v: HTMLVideoElement) => v.play());
   check("ролик играет в окне", await soon(() => plays(phone)));
   await box.locator(".no").click();
@@ -157,7 +174,7 @@ try {
       .locator("dialog.advert")
       .evaluate((x) => x.scrollWidth <= x.clientWidth && x.querySelector(".film")!.getBoundingClientRect().top >= 0);
   check("на маленьком телефоне окно помещается", await soon(fits));
-  await small.screenshot({ path: `${shots}/ad-small.png` });
+  await small.screenshot({ path: `${shots}/ad-small.png`, animations: "disabled" });
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);
 } finally {
