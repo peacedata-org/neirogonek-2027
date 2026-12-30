@@ -451,6 +451,14 @@ function invent() {
     gauge(at, "sent:rate", 11.5e6 * c, 15e6 * c);
     gauge(at, "answer", 0.6 + 3 * c, 9 * c + 1);
   }
+  // Пустой раздел не раскрывается: для проверки запоминания нужны показы за сегодня.
+  add(now, "ad:first", 1248);
+  add(now, "ad:second", 386);
+  add(now, "ad:skip", 94);
+  add(now, "ad:strip", 2025);
+  add(now, "ad:card", 364);
+  add(now, "ad:window", 233);
+  add(now, "ad:link", 107);
   for (const name in total)
     for (const day in total[name]) put.run(2, Number(day), name, total[name]![Number(day)]!, 1, 0);
   // Откуда смотрят: у каждого места своя доля зрителей, вместе не больше, чем включили. Имена бывают и очень длинные
@@ -3362,7 +3370,7 @@ async function look() {
     await clean; // в эфире должно остаться пять сообщений
     const narrow = await open(360, "dark");
     const long = await narrow.evaluate(() => document.documentElement.scrollHeight);
-    check(`360: страница ${long} точек, было 13 000`, long < 4500);
+    check(`360: страница ${long} точек, было 13 000`, long < 4570); // ещё одна свёрнутая карточка «Реклама»
     const seen = narrow.locator(".talk:visible");
     check(
       "360: из окон чата видно одно, «В эфире»",
