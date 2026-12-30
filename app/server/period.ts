@@ -144,6 +144,15 @@ export function period(pulse: Pulse, tags: Tags, asked: View, now: number, name:
     games: down(top("game:")).map(([id, n]) => ({ id, n, done: done.get(id) ?? 0 })),
     tour: [...top("tour:")],
     asks: total("ask"),
+    ad: {
+      first: total("ad:first"),
+      second: total("ad:second"),
+      skip: total("ad:skip"),
+      strip: total("ad:strip"),
+      card: total("ad:card"),
+      window: total("ad:window"),
+      link: total("ad:link"),
+    },
     links: tags.report(from, to, first),
     machine: {
       cpu: last("cpu"),

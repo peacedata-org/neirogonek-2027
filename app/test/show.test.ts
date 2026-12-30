@@ -2296,10 +2296,17 @@ describe("реклама", () => {
       const next = late.view().up[0]!;
       end(late);
       expect(isAd(late.cur)).toBe(true);
+      late.report({ n: late.s.n, pos: 21, dur: 22 });
+      const heard = late.s.hist.length;
       expect(start(late)).toBe(true);
       expect(late.cur.id).toBe(next);
       expect(late.s.mode).toBe(mode);
-      expect(late.s.ad).toMatchObject({ shown: 1, now: null });
+      expect(late.s.hist.length).toBe(heard);
+      expect(late.s.ad).toMatchObject({ shown: 0, now: "soon" });
+      // Доиграли, вернулись к клипам: после первой же песни ролик выходит заново
+      late.do({ a: "go", x: "clip" });
+      end(late);
+      expect(isAd(late.cur)).toBe(true);
     }
   });
   it("подводки нет: готовая реплика не звучит ни перед рекламой, ни на стыках", () => {

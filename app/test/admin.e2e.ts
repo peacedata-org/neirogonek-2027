@@ -3379,7 +3379,19 @@ async function look() {
     await narrow.waitForTimeout(900);
     await origins(narrow, "dark");
     await narrow.getByRole("button", { name: "Сегодня" }).click();
-    for (const name of ["ways", "studio", "geo", "links", "songs", "games", "tour", "helpers", "machine", "journal"])
+    for (const name of [
+      "ways",
+      "studio",
+      "geo",
+      "links",
+      "songs",
+      "games",
+      "ad",
+      "tour",
+      "helpers",
+      "machine",
+      "journal",
+    ])
       await unfold(narrow, name);
     await narrow.waitForTimeout(500);
     await narrow.screenshot({ path: `${shots}/admin-360-dark-open.png`, fullPage: true });

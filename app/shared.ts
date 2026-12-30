@@ -483,6 +483,9 @@ export type AdminData = {
   games: { id: string; n: number; done: number }[];
   tour: Named[];
   asks: number;
+  /** Реклама, сколько раз. first и second: который показ за вечер, skip: сколько из них пропустили.
+   *  На пульте: плашка, карточка в «Ещё», окно и переходы по ссылке */
+  ad: Record<"first" | "second" | "skip" | "strip" | "card" | "window" | "link", number>;
   /** Ссылки хозяина и чужие метки. hidden: сколько чужих не поместилось, tail: их числа одной строкой */
   links: {
     starts: number[];

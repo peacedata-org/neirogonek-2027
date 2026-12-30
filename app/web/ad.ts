@@ -4,12 +4,18 @@ import { AD, isAd } from "../ad.ts";
 import type { View } from "../shared.ts";
 import { copy } from "./copy.ts";
 import { $ } from "./dom.ts";
+import { send } from "./fail.ts";
+import { robot } from "./tag.ts";
 
 /** Ролик кончился: столько плашка и огонёк ещё ждут тех, кто не успел взять телефон */
 const STAYS = 60_000;
 
-/** solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
-export function mountAd(solo: boolean) {
+/** Для счёта на странице хозяина: только сколько раз, без номеров и имён */
+const tell = (ad: "strip" | "card" | "window" | "link") => !robot && send({ ad });
+
+/** trial: проба на лендинге, её не считаем. solo: эфир в этом же телефоне. Второе видео перебило бы ему звук, поэтому в окне только картинка */
+export function mountAd(solo: boolean, trial: boolean) {
+  const count = (what: Parameters<typeof tell>[0]) => void (!trial && tell(what));
   const card = $("ad");
   const picture = card.querySelector("img")!.src;
 
@@ -32,7 +38,10 @@ export function mountAd(solo: boolean) {
     box.querySelector(".film")!.append(film);
     box.querySelector("h2")!.textContent = AD.title;
     box.querySelector(".promo b")!.textContent = AD.code;
-    box.querySelector("a")!.href = AD.url;
+    const link = box.querySelector("a")!;
+    link.href = AD.url;
+    link.addEventListener("click", () => count("link"));
+    count("window");
     const close = () => {
       if (film instanceof HTMLVideoElement) film.pause();
       box.remove();
@@ -50,6 +59,18 @@ export function mountAd(solo: boolean) {
     else box.setAttribute("open", ""); // старый iPhone
   }
   card.onclick = open;
+  // Карточку увидели: раз за открытие страницы
+  if (window.IntersectionObserver) {
+    const eye = new IntersectionObserver(
+      (list) => {
+        if (!list.some((x) => x.isIntersecting)) return;
+        eye.disconnect();
+        count("card");
+      },
+      { threshold: 0.5 },
+    );
+    eye.observe(card);
+  }
 
   const strip = document.createElement("div");
   strip.id = "ad-strip";
@@ -84,6 +105,7 @@ export function mountAd(solo: boolean) {
       hiding = undefined;
       light(true);
       strip.hidden = false;
+      if (!document.hidden) count("strip"); // телефон с погасшим экраном её не показал
       document.body.classList.add("with-ad");
     } else if (tab.classList.contains("airing"))
       hiding ??= setTimeout(() => {

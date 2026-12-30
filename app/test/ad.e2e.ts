@@ -58,6 +58,7 @@ async function open(path: string, width: number, height: number) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.addInitScript((id) => {
     localStorage.setItem("taught", "1");
+    Object.defineProperty(navigator, "webdriver", { get: () => false }); // роботов в счёт не берём, а проверяем и его
     localStorage.setItem("tip-screen", "1");
     localStorage.setItem("tip-more", "1");
     localStorage.setItem("room", id);
@@ -166,6 +167,13 @@ try {
     "промокод в буфере",
     await soon(async () => (await phone.evaluate(() => navigator.clipboard.readText())) === AD.code),
   );
+  const beats: string[] = [];
+  phone.on("request", (r) => r.url().endsWith("/beat") && beats.push(r.postData() ?? ""));
+  await box.locator("a").evaluate((a: HTMLAnchorElement) => {
+    a.addEventListener("click", (e) => e.preventDefault()); // в сеть не ходим
+    a.click();
+  });
+  check("переход по ссылке посчитан", await soon(() => beats.includes(`{"ad":"link"}`), 3000), beats);
   check("ссылка на заказ", (await box.locator("a").getAttribute("href")) === AD.url);
   await phone.screenshot({ path: `${shots}/ad-window.png`, animations: "disabled" });
   await phone.keyboard.press("Escape");

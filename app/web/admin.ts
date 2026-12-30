@@ -606,6 +606,28 @@ function draw(d: AdminData) {
     split([{ name: "Вопросы Аркадию", n: d.asks }]),
   );
 
+  // Реклама: в эфире и на пультах
+  const { ad } = d;
+  const shows = ad.first + ad.second;
+  const onPult = ad.strip + ad.card;
+  key("ad", `показали ${num(shows)}`, "", !shows && !onPult && !ad.window && !ad.link);
+  put(
+    "ad",
+    make("h3", "", "В эфире"),
+    stats(
+      stat("Первый показ", num(ad.first)),
+      stat("Второй показ", num(ad.second)),
+      stat("Из них пропустили", num(ad.skip)),
+    ),
+    make("h3", "", "На пульте"),
+    stats(
+      stat("Плашка", num(ad.strip)),
+      stat("Карточка в «Ещё»", num(ad.card)),
+      stat("Открыли окно", num(ad.window)),
+      stat("Перешли по ссылке", num(ad.link)),
+    ),
+  );
+
   // Туториал: начали = до конца + бросили. Шаги знаем только у нынешней версии, прежние и ещё не кончившие в «Остальных»
   const tour = (end: string) => add(d.tour.filter(([k]) => k.endsWith(`:${end}`)).map(([, n]) => n));
   const done = tour("done");
