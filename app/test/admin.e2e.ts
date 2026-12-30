@@ -1203,7 +1203,7 @@ async function bare() {
       check(`${name} ${width}: гостей ${guests}, всё сходится`, adds(now, 4) && adds(who) && who[0]!.total === guests);
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
       const nil = await unfolded(page, `${name} ${width}`);
-      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Песни,Игры и передачи,Туториал");
+      check(`${name} ${width}: с нулём не раскрываются ${nil}`, nil === "Песни,Игры и передачи,Реклама,Туториал");
       // На телефоне этой линии нет
       if (guests && width > 500) {
         const days = page.locator("#links .days").first();
@@ -1687,7 +1687,7 @@ async function days() {
     check("сегодня с нулём разделов нет", (await unfolded(page, "сегодня")) === "");
     await go(dateOf(day(THIN)), long(day(THIN)));
     const nil = await unfolded(page, "песни по разу-другому");
-    check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи");
+    check(`в тот день не играли, и раздел не раскрывается: ${nil}`, nil === "Игры и передачи,Реклама");
     check(
       "откуда смотрели, в тот день не считали",
       (await page.locator("#geo").innerText()).startsWith("Считаем с 28 декабря, в эти сутки никого"),
@@ -1804,7 +1804,7 @@ async function days() {
     await shot(page, "day-thin-light");
     await go(dateOf(day(QUIET)), long(day(QUIET)));
     const quiet = await unfolded(page, "тихий день");
-    check(`в тихий день не раскрываются: ${quiet}`, quiet.endsWith("Песни,Игры и передачи,Туториал"));
+    check(`в тихий день не раскрываются: ${quiet}`, quiet.endsWith("Песни,Игры и передачи,Реклама,Туториал"));
     await go("week", "С ");
     check("из тихого дня в неделю: всё снова раскрыто", (await unfolded(page, "7 дней")) === "");
     await go("month", long(dayOf(now) - 29 * DAY));
