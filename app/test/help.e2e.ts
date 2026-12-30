@@ -278,11 +278,11 @@ async function arkady() {
     fits: e.scrollWidth <= e.offsetWidth,
   });
   const [mine, like] = [await tips.evaluate(row), await phone.locator("#handbook").evaluate(row)];
-  check("строка доната как соседние", mine.tall && mine.fits && mine.width === like.width, { mine, like });
+  check("строка доната как соседние", mine.tall && mine.fits && mine.width === like.width);
   const [paying] = await Promise.all([phone.waitForEvent("popup"), tips.click()]);
   await paying.waitForLoadState();
   check("донат открывается отдельно", new URL(paying.url()).pathname === "/tips");
-  check("пульт при этом остаётся", (await tips.isVisible()) && phone.url().includes("/remote"), phone.url());
+  check("пульт при этом остаётся", (await tips.isVisible()) && phone.url().includes("/remote"));
   await paying.close();
   for (const p of [tv, phone, other]) await p.context().close();
 }
