@@ -694,6 +694,13 @@ describe("вести со страниц", () => {
       });
       expect(list.map((x) => `${x.level} ${x.source} ${x.n}`).sort()).toEqual(["info Голос 1", "info Голос 2"]);
     });
+    it("запись голоса не открылась из памяти, играем по адресу: запись тихая", () => {
+      const fail = "Voice by address: memory refused (MEDIA_ELEMENT_ERROR: Format error)";
+      const list = news(() => say({ fail, page: "screen", clip: undefined }, TV));
+      expect(list.map((x) => [x.level, x.source, x.text])).toEqual([
+        ["info", "Голос", `Из памяти запись не открылась, играем по адресу: ${fail}`],
+      ]);
+    });
     it("ответ с клипом замолчал: тихая запись, дежурного не будит", () => {
       const fail = "Clip went silent: net 2, ready 2";
       const list = news(() => say({ fail, page: "clip", clip: undefined }, TV));

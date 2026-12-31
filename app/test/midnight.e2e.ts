@@ -17,6 +17,7 @@ import { type BrowserContext, chromium, type Page } from "playwright-core";
 import { agree } from "./sure.ts";
 import { EVE_LINES, type Rec } from "../server/parts/midnight-plan.ts";
 import { Voice } from "../server/voice.ts";
+import { refuse, sounded } from "./refuse.ts";
 import type { View } from "../shared.ts";
 import { PORT } from "./port.ts";
 
@@ -239,14 +240,15 @@ async function midnight() {
     const real = Date.now;
     Date.now = () => real() + 180_000;
   };
-  const [main, game, tv, pause, broken] = await Promise.all([
+  const [main, game, tv, pause, broken, lg] = await Promise.all([
     open(free, "", fast, holds),
     open(),
     open(free, "", holds),
     open(),
     open(),
+    open(free, "", holds, refuse), // запись и голос возьмёт заранее, а открыть из памяти не сможет
   ]);
-  const screens = [main, game, tv, pause, broken];
+  const screens = [main, game, tv, pause, broken, lg];
   /** Время сервера сразу после последнего перевода часов */
   let landed = 0;
   const heard = (x: Screen) => x.pings.filter((at) => at > landed - 500).length;
@@ -265,6 +267,7 @@ async function midnight() {
   pause.act("play");
   tv.act("eve", "show");
   broken.act("eve", "show");
+  lg.act("eve", "show");
   await broken.page.route(/\/clip\/mn/, (r) => r.abort());
   game.act("tile", "reviews");
   await Bun.sleep(500);
@@ -299,7 +302,8 @@ async function midnight() {
     check("и запись место отдала", came && (await until(async () => !(await kept(tv)), 3000)));
   })().catch((x) => check(String(x), false));
   // Меньше чем за минуту до записи телевизор её уже не качает, а главному она нужна без связи: сначала ждём, потом мотаем
-  const stocked = await until(() => kept(main), 25_000);
+  const [stocked = false, held = false] = await Promise.all([main, lg].map((x) => until(() => kept(x), 25_000)));
+  check("и у того, который из памяти её не откроет, тоже", held);
   check("у экрана, который останется без связи, запись в запасе", stocked);
   await leaves;
   if (stocked) await skip(-61);
@@ -330,6 +334,13 @@ async function midnight() {
   await main.page.screenshot({ path: `${shots}/film.png` });
   const b = await look(broken.page);
   check("запись не открылась: вместо неё часы", b.eve === "clock", b);
+  const net = async () => {
+    const x = await look(lg.page);
+    return x.eve === "film" && !x.paused && x.ready > 2 && x.src.includes(`/clip/${rec.id}`);
+  };
+  check("из памяти не открылась: запись идёт из сети", await until(net, 3000), await look(lg.page));
+  const said = (await lg.page.evaluate(sounded)).filter((x) => x.includes("/voice/"));
+  check("и голос Аркадия перед ней прозвучал по адресу", said.length > 0, await lg.page.evaluate(sounded));
   await till(-6);
   await game.page.screenshot({ path: `${shots}/last.png` });
   // Насколько точно попали: спрашиваем раз в четверть секунды вокруг полуночи
