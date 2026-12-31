@@ -459,9 +459,19 @@ try {
   await until("приветствие кончилось", silent, 45_000);
   hand.send({ ask: "Как дела?" });
   await until("LG: ответ", async () => (await single.look()).talks);
+  // Пока голос держит плеер, новое состояние с пульта зовёт run(): клип снова забирает плеер себе.
+  // Без обновления состояния голос мог доиграть целиком, а клип всё это время стоял.
+  await until("LG: голос пошёл", async () => (await single.look()).at > 0.5 || cries.length > 0);
+  hand.send({ do: { a: "vol", x: hand.view().vol === 35 ? 40 : 35 } });
   await until("LG: договорил", silent, 45_000);
   const rest = await mixed();
-  check("LG: остановленную реплику договорил мимо плеера", whollyMixed(rest.at(-1)), [rest, cries]);
+  const cutAt = Number(/^Voice cut: paused, mixing, ([\d.]+) of/.exec(cries[0] ?? "")?.[1]);
+  check("LG: продолжил с места остановки", rest.length === 1 && Math.abs(rest[0]!.from - cutAt) < 0.1, [rest, cries]);
+  check("LG: остановленную реплику договорил мимо плеера", whollyMixed(rest.at(-1)), [
+    rest,
+    cries,
+    (await single.look()).heard,
+  ]);
   const count = rest.length;
   const song = hand.view().n;
   await near(16);
