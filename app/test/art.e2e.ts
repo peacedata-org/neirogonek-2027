@@ -168,7 +168,7 @@ try {
     const ready = ([name, step]: [string, string]) => {
       const img = document.querySelector<HTMLImageElement>("#pic")!;
       const foot = document.querySelector("#game footer")!.textContent!;
-      return img.src.endsWith(name) && img.complete && img.naturalWidth === 1280 && foot.startsWith(step);
+      return img.src.endsWith(name) && img.complete && img.naturalWidth === 996 && foot.startsWith(step);
     };
     await tv.waitForFunction(ready, [q.picture, `Вопрос ${i + 1} `] as [string, string], { timeout: 5000 });
     const want = g.list.slice(0, i + 2).map((x) => x.picture);

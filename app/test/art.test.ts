@@ -24,8 +24,8 @@ describe("странные картины", () => {
       expect(file).toMatch(/^p\d{2,3}\.webp$/);
       expect(statSync(`${DIR}/${file}`).size).toBeLessThan(150_000);
       const b = readFileSync(`${DIR}/${file}`);
-      expect(b.toString("latin1", 8, 16)).toBe("WEBPVP8X");
-      expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]).toEqual([1280, 720]);
+      expect(b.toString("latin1", 8, 16)).toBe("WEBPVP8 ");
+      expect([b.readUInt16LE(26), b.readUInt16LE(28)]).toEqual([996, 560]);
     }
   });
 

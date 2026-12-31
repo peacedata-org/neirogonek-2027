@@ -1794,6 +1794,9 @@ body {
 .art #pic {
   display: block;
 }
+#pic.late {
+  visibility: hidden;
+}
 .art #game #ask {
   top: 37.4rem;
   font-size: 2.6rem;

@@ -1912,7 +1912,7 @@ function drawGame(g: Game | null) {
   const cinema = g?.name === "frame" && !!g.picture;
   tv.classList.toggle("cinema", cinema);
   tv.classList.toggle("wizard", g?.name === "potter");
-  drawPicture(g && g.picture, g && g.soon);
+  drawPicture(g && g.picture, g && g.soon, !!g && g.phase !== "answer" && g.phase !== "react");
   if (!g) return;
   const end = g.phase === "end";
   const [a, b] = g.score;
@@ -2000,15 +2000,35 @@ const pictureUrl = (name: string) => `/art/${name}${name.startsWith("potter") ? 
 let picture = "";
 // Одна запасная картина: вместе с той, что на экране, в памяти их не больше двух
 const spare = new Image();
-function drawPicture(name: string | null, soon: string | null) {
+let coming = "";
+/** Берёт картины заранее, по одной и по порядку */
+function takeAhead(names: (string | null)[]) {
+  const line = names.filter((x): x is string => !!x);
+  if (!line.length || line.join() === coming) return;
+  coming = line.join();
+  const next = () => {
+    const name = line.shift();
+    if (name) spare.src = pictureUrl(name);
+  };
+  spare.onload = spare.onerror = next;
+  next();
+}
+/** asks: вопрос ещё без ответа, картина в нём своя */
+function drawPicture(name: string | null, soon: string | null, asks: boolean) {
   tv.classList.toggle("art", !!name);
-  if (!name || name === picture) return;
+  if (!name) return takeAhead([soon]); // правила или вопрос без картины: самое время взять следующую
+  if (name === picture) return;
   picture = name;
   const pic = $<HTMLImageElement>("pic");
-  // Следующую грузим, когда эта уже на экране
-  pic.onload = pic.onerror = () => {
-    if (soon) spare.src = pictureUrl(soon);
+  // Картина прошлого вопроса под новым сбивает с толку: пока своя едет, место пустое. Кадр до ответа ждёт на экране
+  if (asks) pic.classList.add("late");
+  pic.onload = () => {
+    pic.classList.remove("late");
+    // В «Что за кадром?» ответ это тот же кадр целиком, имена у них парные (server/frames.ts)
+    takeAhead([name.indexOf("frame") ? null : name.replace("frame", "scene"), soon]);
   };
+  // Связь моргнула: без повтора картины не было бы до конца вопроса
+  pic.onerror = () => setTimeout(() => picture === name && (pic.src = pictureUrl(name)), 2000);
   pic.src = pictureUrl(name);
 }
 

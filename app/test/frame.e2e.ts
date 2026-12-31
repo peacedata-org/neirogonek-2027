@@ -171,6 +171,80 @@ async function anew(previous: string) {
   return room;
 }
 
+/** Картинки едут медленно, как у гостя со слабой связью: берём их заранее, а чужую под новым вопросом не показываем */
+async function slow() {
+  await tv.locator("#tv[data-m=game] #game.end").waitFor();
+  await tv.keyboard.press("Escape");
+  await tv.locator("#tv[data-m=menu]").waitFor();
+  const asked: string[] = [];
+  let hold: (() => void) | null = null;
+  let gate: Promise<void> | null = null;
+  let broken = "";
+  await tv.route("**/art/{frame,scene}*.webp", async (r) => {
+    const name = new URL(r.request().url()).pathname;
+    asked.push(name);
+    if (broken === "next" && name.includes("/scene")) {
+      broken = name;
+      return r.abort();
+    }
+    if (gate && name.includes("/frame")) await gate;
+    await r.continue().catch(() => {}); // страница могла передумать
+  });
+  const until = (what: string, ok: () => boolean) =>
+    (async () => {
+      for (let i = 0; i < 70 && !ok(); i++) await Bun.sleep(100);
+      assert.ok(ok(), `${what}: ${asked.join()}`);
+    })();
+  const src = () => tv.evaluate(() => document.querySelector("#pic")!.getAttribute("src")!);
+  await selectTile(tv, "frame");
+  await enter();
+  await tv.locator("#game.rules.club").waitFor();
+  await until("первый кадр берём ещё на правилах", () => asked.length === 1);
+  const [first] = asked;
+  await enter();
+  await tv.locator("#game.ask").waitFor();
+  assert.equal((await image()).src, first);
+  await until("потом ответ и следующий кадр", () => new Set(asked).size === 3);
+  const [, scene, second] = [...new Set(asked)];
+  assert.equal(scene, first!.replace("/frame", "/scene"));
+  assert.match(second!, /^\/art\/frame/);
+  console.log("ok первый кадр едет уже на правилах, за ним ответ и следующий кадр");
+
+  // Второй вопрос открываем, третий кадр придерживаем, а ответ на второй срываем
+  gate = new Promise((ok) => (hold = ok));
+  await enter();
+  await tv.locator("#game.answer").waitFor();
+  broken = "next";
+  await enter();
+  await tv.locator("#game.react").waitFor();
+  await enter();
+  await tv.locator("#game.ask").waitFor();
+  assert.equal((await image()).src, second);
+  await until("ответ ко второму сорвался", () => broken.includes("/scene"));
+  await until("третий кадр просим", () => new Set(asked.filter((x) => x.includes("/frame"))).size === 3);
+  broken = "next"; // и когда ответ откроют, он тоже придёт не сразу
+  await enter();
+  await tv.locator("#game.answer").waitFor();
+  await tv.waitForFunction(
+    (x) => {
+      const pic = document.querySelector<HTMLImageElement>("#pic")!;
+      return pic.getAttribute("src") === x && pic.complete && pic.naturalWidth > 0;
+    },
+    second!.replace("/frame", "/scene"),
+  );
+  console.log("ok ответ сорвался и пришёл со второго раза сам");
+  await enter();
+  await tv.locator("#game.react").waitFor();
+  await enter();
+  await tv.locator("#game.ask").waitFor();
+  assert.notEqual(await src(), second!.replace("/frame", "/scene"));
+  assert.ok(!(await tv.locator("#pic").isVisible()), "под новым вопросом прежняя картинка");
+  hold!();
+  await image();
+  assert.ok(await tv.locator("#pic").isVisible());
+  console.log("ok пока кадр едет, место пустое, прежнего кадра под новым вопросом нет");
+}
+
 async function play(previous?: string) {
   const room = previous ? await anew(previous) : await evening();
   if (!previous) {
@@ -274,6 +348,8 @@ try {
   assert.equal(seen.size, 20);
   assert.deepEqual(errors, []);
   console.log("ok в новой комнате ещё десять кадров без повторов, «Все» с телевизора");
+  await slow();
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }
