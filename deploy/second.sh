@@ -8,6 +8,7 @@
 #   deploy/second.sh data     песни, реплики и настройки: с домашнего компьютера, канал главного не занимаем
 #   deploy/second.sh sync     свежие вечера и база из последней копии data/server. Раз в десять минут: second.sh timer
 #   deploy/second.sh check    запас поднимается и отвечает; гости его не видят. Потом снова остановлен
+#   deploy/second.sh cert     сертификат сайта с главного; code зовёт сам, если его там нет
 #   deploy/second.sh status   что там лежит и насколько оно свежее
 #   deploy/second.sh timer [off]
 #
@@ -90,6 +91,17 @@ code() {
     rm -rf "$tmp/ship"
   fi
   far "$compose create --no-build >/dev/null 2>&1; docker image prune -f >/dev/null; docker images --format '{{.Repository}} {{.ID}} {{.Size}}' neirogonek-app"
+  far "[ -n \"\$(find $vault -name '$site.crt' 2>/dev/null)\" ]" || cert
+}
+
+# Сертификат сайта и учётная запись Let's Encrypt с главного. С ними запас открывается под тем же именем сразу, а не ждёт
+# нового сертификата, пока гости смотрят на ошибку. Ключ идёт из машины в машину, на диск этого компьютера не ложится
+vault=/var/lib/docker/volumes/neirogonek_caddy/_data
+cert() {
+  far "[ -d $vault ]" || die "Тома Caddy там ещё нет: сначала second.sh code"
+  ssh -o ConnectTimeout=10 "$main" "tar -C $vault -cf - caddy/certificates caddy/acme" | far "tar -C $vault -xpf -" ||
+    die "Сертификат не доехал: главный не отвечает? Повторите: second.sh cert"
+  say "Сертификат сайта: до $(far "openssl x509 -in \$(find $vault -name '$site.crt' | head -1) -noout -enddate" | cut -d= -f2)"
 }
 
 data() {
@@ -158,7 +170,7 @@ check() {
   say "   Остановил. Вечера проверки сотрёт следующий sync"
   # Сертификат главного: с ним запас открывается под тем же именем сразу, не дожидаясь нового
   local till
-  till=$(far "f=\$(find /var/lib/docker/volumes/neirogonek_caddy/_data -name '$site.crt' 2>/dev/null | head -1); [ -n \"\$f\" ] && openssl x509 -in \"\$f\" -noout -enddate" 2>/dev/null | cut -d= -f2 || true)
+  till=$(far "f=\$(find $vault -name '$site.crt' 2>/dev/null | head -1); [ -n \"\$f\" ] && openssl x509 -in \"\$f\" -noout -enddate" 2>/dev/null | cut -d= -f2 || true)
   [ -n "$till" ] && say "   Сертификат на месте, до $till" || { bad=1; say "   ПЛОХО: сертификата сайта нет, см. docs/second.md"; }
   return $bad
 }
@@ -195,6 +207,6 @@ timer() {
 }
 
 case ${1:-} in
-code | data | sync | check | status | timer) "$@" ;;
+code | data | sync | check | cert | status | timer) "$@" ;;
 *) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0" ;;
 esac
