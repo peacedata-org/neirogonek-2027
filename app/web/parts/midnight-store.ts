@@ -1,6 +1,7 @@
 /** Запись к полуночи и голос Аркадия на телевизоре заранее. Каждый телевизор качает в своё случайное время, чтобы не прийти к серверу всем вместе. */
 import { type Eve, type Plan, type Rec } from "../../server/parts/midnight-plan.ts";
 import { address, reserve, voiceAt } from "../ahead.ts";
+import { remembers } from "../tape.ts";
 
 const MINUTE = 60_000;
 /** Кончить закачку хотим за это время до начала */
@@ -71,7 +72,7 @@ export function makeStore(calm: () => boolean) {
 
   return {
     film: (id: string) => (film && film.id === id ? film.url : null),
-    voice: (x: string) => voices.get(x) || voiceAt(x),
+    voice: (x: string) => (remembers() && voices.get(x)) || voiceAt(x),
     rest,
     /** Страница уходит из эфира: запись и голос отдают память */
     close() {

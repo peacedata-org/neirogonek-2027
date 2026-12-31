@@ -116,6 +116,11 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
       journal.note("info", "Голос", fail.slice(0, 400), place, true, "Реплика оборвалась на экране");
       return true;
     }
+    // Телевизор не открыл запись из памяти, страница поставила её по адресу (web/tape.ts). Оборвётся и так: придёт «Voice cut»
+    if (fail.startsWith("Voice by address: ")) {
+      journal.note("info", "Голос", fail.slice(0, 400), place, true, "Из памяти запись не открылась, играем по адресу");
+      return true;
+    }
     // Ответ с клипом замолчал, и страница попросила его заново. Само по себе это чужая сеть, но часто: повод взглянуть
     if (page === "clip" && fail.startsWith("Clip went silent: ")) {
       journal.note(

@@ -44,7 +44,7 @@ import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
 import { able, brief, cause, empty, makeDetour, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
-import { makeTape } from "./tape.ts";
+import { byAddress, makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
 import { COUNTRIES, DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
@@ -1111,6 +1111,8 @@ let announcing = false;
 /** Голоса ещё нет, уже нет или не будет: клип на iPad и iPhone может звучать, а новый вступать */
 let uttered = false;
 const tape = makeTape();
+/** Имя записи, которая стоит в плеере */
+let record = "";
 let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
@@ -1185,7 +1187,14 @@ function speak() {
   voice.volume = voiceVolume();
   muffle(piece(), true); // голос вступает только при немом клипе, иначе Safari остановит то одно, то другое
   voice.onended = finishTalk;
-  voice.onerror = () => !frozen && tv.classList.contains("talk") && readInstead("error");
+  const { src } = voice;
+  const failed = () => {
+    if (voice.src !== src) return; // об одной беде говорят и play(), и error, а запись мы уже сменили
+    if (!spoken || !byAddress(voice, record)) return readInstead("error");
+    clearTimeout(talking);
+    if (!frozen) speak(); // на паузе ждёт freeze()
+  };
+  voice.onerror = () => !frozen && tv.classList.contains("talk") && failed();
   talking = setTimeout(finishTalk, 40_000);
   if (S?.mode === "game" && S.game?.phase === "react") {
     reaction = S.sayn;
@@ -1198,7 +1207,8 @@ function speak() {
       blocked = true;
       warn(ASK_SOUND);
     }
-    readInstead(e.name === "NotAllowedError" ? "" : "error");
+    if (e.name === "NotAllowedError") readInstead();
+    else failed();
   });
 }
 /** Записи нет: остаток реплики дочитают сами, с того места, где она замолчала.
@@ -1278,7 +1288,7 @@ function say(p: View) {
   const file = p.voice;
   const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
   setStage();
-  if (file) voice.src = tape.url(file);
+  if (file) voice.src = tape.url((record = file));
   // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
   const start = () => {
     line = text;

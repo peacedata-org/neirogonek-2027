@@ -96,6 +96,7 @@ export const AREAS: Row[] = [
   [/^web\/prelude\.ts$/, ["lone"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
   [/^web\/(tape|aloud)\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее, и когда её начинать
+  [/^web\/tape\.ts$/, ["midnight"]], // оттуда полночь узнаёт, открывает ли телевизор звук из памяти
   [/^web\/pins\.ts$/, ["sound", "lock"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],
   [/^server\/(keyframes|taste|first|ties)\.ts$|^artists\.json$/, ["e2e", "dup", "links", "mirrors", "ahead"]],
@@ -169,6 +170,7 @@ export const AREAS: Row[] = [
   ],
   [/^test\/midnight-clock\.ts$/, ["midnight", "swap-wait"]],
   [/^test\/mirrors-clock\.ts$/, ["mirrors"]],
+  [/^test\/refuse\.ts$/, ["speech", "midnight"]],
 ];
 
 /** Эти файлы проверяет быстрая, или страницы и сервер эфира их не подключают */

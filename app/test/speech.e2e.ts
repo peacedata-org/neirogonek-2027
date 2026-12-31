@@ -1,6 +1,6 @@
 /** Аркадий договаривает: второй экран не замолкает вслед за первым, перезапуск сервера не обрывает голос, а запись,
  *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Телевизор, который берёт куски не с того
- *  места, слышит запись целиком. На iPad новый клип его не перебивает, а музыка уходит и возвращается без щелчка.
+ *  места, слышит запись целиком, а тот, что не открывает звук из памяти, берёт её по адресу. На iPad новый клип его не перебивает, а музыка уходит и возвращается без щелчка.
  *  Запуск: bun run test speech */
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
 import { PORT } from "./port.ts";
+import { denied, refuse } from "./refuse.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/speech-`);
@@ -367,6 +368,40 @@ try {
   );
   hand.close();
   await telly.page.context().close();
+
+  // Из памяти ничего не открывается. Перебивка взята заранее, а прозвучать должна по адресу, и песня после неё тоже
+  take = mp3;
+  const lg = await screen("", async (page) => void (await page.addInitScript(refuse)));
+  const notes: string[] = [];
+  lg.page.on("request", (r) => {
+    const { fail } = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
+    if (String(fail).startsWith("Voice")) notes.push(fail);
+  });
+  hand = await phone((await lg.page.evaluate(() => localStorage.getItem("room")))!);
+  hand.send({ do: { a: "go", x: "clip" } });
+  await until("клип пошёл", () => sings(lg.page), 30_000);
+  await until("приветствие кончилось", async () => !(await lg.look()).aside, 30_000);
+  await lg.forget();
+  const { n: earlier } = hand.view();
+  await near(16);
+  await until("перебивка", () => hand.view().intro, 25_000);
+  await until("Аркадий вступил", async () => (await lg.look()).talks);
+  await until("договорил", async () => !(await lg.look()).aside, 45_000);
+  const spoken = await lg.look();
+  check("перебивку сначала пробовали взять из памяти", (await lg.page.evaluate(denied)).includes("AUDIO"));
+  check(
+    "из памяти не открылась: прозвучала по адресу, один раз и до конца",
+    whole(spoken) && spoken.heard[0]?.from === "сеть",
+    spoken.heard,
+  );
+  check(
+    "в журнале одна тихая запись, и это не обрыв",
+    notes.length === 1 && /^Voice by address: /.test(notes[0]!),
+    notes,
+  );
+  await until("следующая песня идёт", async () => hand.view().n > earlier && (await sings(lg.page)), 25_000);
+  hand.close();
+  await lg.page.context().close();
 
   // iPad. Аркадий вступает за восемь секунд до конца песни и говорит дольше: новый клип ждёт, пока он закончит
   take = mp3;

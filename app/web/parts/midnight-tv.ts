@@ -16,6 +16,7 @@ import type { Media, View } from "../../shared.ts";
 import { local } from "../zone.ts";
 import { audio, source } from "../sound.ts";
 import { now } from "../time.ts";
+import { byAddress } from "../tape.ts";
 import { makeStore } from "./midnight-store.ts";
 import "./midnight.css";
 
@@ -136,10 +137,16 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
     subtitle(cur!, t);
     if (!line.voice) return;
     voice.src = store.voice(line.voice);
+    play(line, line.voice, cur!.from);
+  }
+  function play(said: Said, name: string, from: number) {
     // Открыли посреди фразы: продолжаем с этого же места
-    if (t - cur!.from > 1000) voice.currentTime = (t - cur!.from) / 1000;
+    const past = now() - from;
+    if (past > 1000) voice.currentTime = past / 1000;
     voice.volume = hooks.voice();
-    voice.play().catch(() => {});
+    voice.play().catch(() => {
+      if (line === said && byAddress(voice, name)) play(said, name, from);
+    });
   }
   /** Держит запись вровень с часами: далеко отстала, перематываем, чуть-чуть, догоняем скоростью. */
   function follow(t: number) {
