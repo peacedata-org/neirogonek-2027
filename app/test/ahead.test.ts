@@ -221,6 +221,52 @@ test("слова дошли: они в запасе вместе с клипом
   expect(page.ready("a")).toMatchObject({ lines });
 });
 
+/** Связь оборвалась посреди ответа: запрос удался, а чтение падает. Chrome говорит это теми же словами */
+const halved = () =>
+  Object.assign(new Response(null), { json: () => Promise.reject(new TypeError("Failed to fetch")) });
+describe("слова песни, которая уже идёт", () => {
+  const lines = [{ t: 1, text: "ла" }];
+  const whole = () => Response.json({ status: "ok", lines });
+  const down = () => Promise.reject(new TypeError("Failed to fetch"));
+  /** Ответы по очереди, последний повторяется */
+  const reply = (...all: (() => Response | Promise<Response>)[]) => {
+    answer = () => (all.length > 1 ? all.shift()! : all[0]!)();
+  };
+  test("ответ оборвался посередине, потом не было связи, потом сервер перезапускался: слова всё равно приходят", async () => {
+    reply(halved, down, () => new Response("", { status: 502 }), whole);
+    const got = page.karaoke(sung("a"), () => true);
+    await pass(13_000);
+    expect(asked.length).toBe(3);
+    await pass(1000);
+    expect(await got).toEqual(lines as never);
+  });
+  test("слова не доходят совсем: пять попыток, и песня идёт без них, без ошибки в журнале", async () => {
+    reply(halved);
+    const got = page.karaoke(sung("a"), () => true);
+    await pass(300_000);
+    expect([await got, asked.length]).toEqual([[], 5]);
+  });
+  test("песню переключили, пока ждали: больше не просим", async () => {
+    reply(halved);
+    let on = true;
+    const got = page.karaoke(sung("a"), () => on);
+    await pass(500);
+    on = false;
+    await pass(300_000);
+    expect([await got, asked.length]).toEqual([[], 1]);
+  });
+  test("слов у сервера нет: спрашиваем один раз", async () => {
+    reply(() => new Response("", { status: 404 }));
+    expect([await page.karaoke(sung("a"), () => true), asked.length]).toEqual([[], 1]);
+  });
+  test("слова оборвались, пока клип ложился в запас: запас помнит, что их ещё нет", async () => {
+    answer = (url) => (url.startsWith("/words/") ? halved() : new Response("клип"));
+    page.stock(["x"], [sung("a")], true);
+    await pass();
+    expect(page.ready("a")).toMatchObject({ lines: null });
+  });
+});
+
 /** Телевизору негде держать клип: он приезжает, а blob() срывается */
 const crammed = () =>
   Object.assign(new Response(null), { blob: () => Promise.reject(new TypeError("Failed to fetch")) });
@@ -874,7 +920,7 @@ const shifted: typeof answer = (url, _probe, _cut, range) => {
 };
 const addresses = () => {
   page.note([{ clip: "a", v: "7" }]);
-  return [page.address("a"), page.address("opener"), page.address("b", "/tune/b/40")];
+  return [page.address("a"), page.address("opener"), page.address("b", "/tune/b/40"), page.voiceAt("0f")];
 };
 test("браузер берёт куски не с того места: дальше все клипы по особому адресу, зеркала ему ни к чему", async () => {
   page.guide(given());
@@ -882,7 +928,7 @@ test("браузер берёт куски не с того места: даль
   expect(page.nearest("a")).toBe(`${M1}/clip/a`);
   answer = shifted;
   await page.weigh();
-  expect(addresses()).toEqual(["/clip/a?v=7&skew=1", "/clip/opener?skew=1", "/tune/b/40?skew=1"]);
+  expect(addresses()).toEqual(["/clip/a?v=7&skew=1", "/clip/opener?skew=1", "/tune/b/40?skew=1", "/voice/0f?skew=1"]);
   expect(page.nearest("a")).toBe("/clip/a?v=7&skew=1");
   const site = "https://show.example.org";
   const urls = ["/clip/a?v=7", "/clip/a?v=7&skew=1", "/clip/a?skew=1&again=x", "/tune/a"].map((x) => site + x);
@@ -901,7 +947,7 @@ test("здоровому браузеру обычный адрес, и спра
   await page.weigh();
   await page.weigh();
   expect(asked).toEqual(["/clip/toon.ask"]);
-  expect(addresses()).toEqual(["/clip/a?v=7", "/clip/opener", "/tune/b/40"]);
+  expect(addresses()).toEqual(["/clip/a?v=7", "/clip/opener", "/tune/b/40", "/voice/0f"]);
   expect(page.bent("https://show.example.org/clip/a")).toBe(false);
 });
 test("первый ответ потерялся, а браузер здоров: особый адрес не включаем и в другой раз спросим снова", async () => {

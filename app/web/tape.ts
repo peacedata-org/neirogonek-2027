@@ -1,3 +1,5 @@
+import { voiceAt } from "./ahead.ts";
+
 /** Запись следующей перебивки, взятая заранее. Аркадий вступает, когда экран качает новый клип: по медленной сети запись
  *  не успевала начаться за три секунды или обрывалась посередине. Держим одну, это около 100 КБ */
 export function makeTape() {
@@ -35,7 +37,7 @@ export function makeTape() {
     url(name: string) {
       if (name === kept.name) return kept.url;
       if (name === asked) drop();
-      return `/voice/${name}`;
+      return voiceAt(name);
     },
     /** Страница уходит из эфира */
     close() {

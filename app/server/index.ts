@@ -384,9 +384,7 @@ const server = Bun.serve<Client>({
     if (said) {
       const file = voice.file(said[1]!);
       if (!existsSync(file)) return fail(404);
-      return new Response(Bun.file(file), {
-        headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
-      });
+      return ranged(Bun.file(file), req.headers.get("range"), "audio/mpeg", skew);
     }
     if (path === "/clip/opener")
       return opener.ready ? video(`${DATA}/opener.mp4`, req.headers.get("range"), skew) : fail(404);

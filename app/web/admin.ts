@@ -130,11 +130,14 @@ let pause = 1000;
 async function load() {
   clearTimeout(again);
   const mine = ++asked;
-  const r = await fetch(`/admin/data?span=${span}`, { signal: AbortSignal.timeout(9000) }).catch(() => null);
+  // Срок обрывает и тело ответа: ловим всё вместе, иначе страница встанет и больше не спросит
+  const got = await fetch(`/admin/data?span=${span}`, { signal: AbortSignal.timeout(9000) })
+    .then(async (r) => ({ data: r.ok ? ((await r.json()) as AdminData) : null, status: r.status }))
+    .catch(() => null);
   if (mine !== asked) return; // уже спросили за другой срок
-  if (r?.status === 401) return door(true);
-  if (r?.ok) {
-    take((await r.json()) as AdminData);
+  if (got?.status === 401) return door(true);
+  if (got?.data) {
+    take(got.data);
     door(false);
     draw(last!);
     listen();

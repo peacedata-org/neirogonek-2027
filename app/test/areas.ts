@@ -87,7 +87,7 @@ export const AREAS: Row[] = [
 
   // Клипы, запас, звук
   [/^web\/(ahead|stock|haul)\.ts$/, ["ahead", "stock", "stall", "mirrors", "lag", "opener-start"]],
-  [/^web\/ahead\.ts$/, ["midnight"]], // запись полуночи лежит в том же запасе
+  [/^web\/ahead\.ts$/, ["midnight", "speech"]], // запись полуночи лежит в том же запасе, адрес голоса тоже оттуда
   [/^web\/(heads|ahead)\.ts$|^server\/fresh\.ts$/, ["heads"]], // рубильник начал лежит рядом с метками
   [/^web\/heads\.ts$/, ["mobile", "stock"]],
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],

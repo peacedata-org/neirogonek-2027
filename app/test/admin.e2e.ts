@@ -1257,6 +1257,68 @@ async function bare() {
       late.doing.off === 1,
   );
   await reading(census, cookie);
+  await torn(cookie);
+}
+
+/** Слабая связь у хозяина: заголовки дошли, а числа застряли до срока. Страница это переживает и спрашивает снова */
+async function torn(cookie: string) {
+  let hits = 0;
+  const stuck = Bun.serve({
+    port: 0,
+    idleTimeout: 0,
+    fetch() {
+      hits++;
+      const body = new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"now":')) });
+      return new Response(body, { headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const [name, value] = cookie.split("=") as [string, string];
+  await context.addCookies([{ name, value, url: `${base}/admin` }]);
+  // Девять секунд срока здесь одна
+  await context.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => real(ms / 9);
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${e.name}: ${e.message}`));
+  const jam = () =>
+    page.route("**/admin/data?*", (r) => r.continue({ url: `http://localhost:${stuck.port}/` }), { times: 1 });
+  const shown = (selector: string) =>
+    page
+      .locator(selector)
+      .waitFor({ timeout: 15_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  await jam();
+  await page.goto(`${base}/admin`);
+  const told = await shown('#wrong:text("Сервер не отвечает")');
+  check(`числа застряли при входе: страница говорит об этом ${errors.join()}`, told && hits === 1 && !errors.length);
+
+  errors.length = 0;
+  await page.reload();
+  check("обновили: числа пришли, живая связь есть", await shown("#fresh.live"));
+  const look = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await look(true);
+  await shown("#fresh:not(.live)");
+  await jam();
+  await look(false);
+  await reach(
+    "застрявший ответ",
+    () => hits,
+    (x) => x === 2,
+  );
+  const back = await shown("#fresh.live");
+  check(`вернулись на вкладку, числа застряли: спросила снова ${errors.join()}`, back && !errors.length);
+  await context.close();
+  await stuck.stop(true);
 }
 
 /** Люди на лендинге: телефон без пробы, компьютер с пробой. Каждый всё время один */

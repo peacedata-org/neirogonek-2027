@@ -40,6 +40,26 @@ test("перезапуск сервера посреди перебивки: э�
   for (const x of [tv, back, remote]) x.close();
 }, 15_000);
 
+test("запись голоса кусками: обычному браузеру с того места, которое просил, а по адресу со skew=1 с самого начала", async () => {
+  const name = "0123456789abcdef";
+  const file = `${site.data}/voice/${name}.mp3`;
+  const body = "0123456789";
+  await Bun.write(file, body);
+  const take = async (query: string, range?: string) => {
+    const r = await fetch(`${site.base}/voice/${name}${query}`, { headers: range ? { Range: range } : {} });
+    expect(r.headers.get("content-type")).toBe("audio/mpeg");
+    return [r.status, r.headers.get("content-range"), await r.text()];
+  };
+  try {
+    expect(await take("")).toEqual([200, null, body]);
+    expect(await take("", "bytes=4-")).toEqual([206, "bytes 4-9/10", "456789"]);
+    expect(await take("?skew=1", "bytes=4-")).toEqual([206, "bytes 4-9/10", body]);
+    expect(await take("?skew=1", "bytes=4-6")).toEqual([206, "bytes 4-6/10", "0123456"]);
+  } finally {
+    rmSync(file, { force: true });
+  }
+});
+
 test("/tips ведёт на страницу донатов, ссылка меняется без перезапуска, а без неё открывается сайт", async () => {
   const file = `${site.data}/tips.txt`;
   const leads = async () => {
