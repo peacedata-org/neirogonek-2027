@@ -394,17 +394,19 @@ try {
   const under = await pad.page.evaluate(() => (window as unknown as { under: string[] }).under);
   check("iPad: под его голосом новый клип не вступал", !under.length, under);
   await until("после слов песня снова со звуком", loudly, 5000);
-  const edges = await pad.page.evaluate(() => (window as unknown as { cuts: Cut[] }).cuts);
-  const [off, on] = [edges.filter((x) => x.muted).at(-1), edges.filter((x) => !x.muted).at(-1)];
+  const cutsOnPad = () => pad.page.evaluate(() => (window as unknown as { cuts: Cut[] }).cuts);
+  const edges = await cutsOnPad();
+  const off = edges.filter((x) => x.muted).at(-1);
   check(
     "iPad: клип сначала стих и только потом замолчал, голос ещё не вступил",
     !!off && off.from <= 0.021 && off.loudest > 0.1 && off.steps > 5 && !off.voice,
     edges,
   );
-  check("iPad: звук вернулся с тишины", !!on && on.from <= 0.021 && !on.voice, edges);
-  const full = await pad.look();
-  await until("и дошёл до обычной громкости", async () => (await pad.look()).volume > off!.loudest * 0.8, 6000);
-  check("iPad: громкость росла плавно", full.volume < off!.loudest * 0.8, [full.volume, off!.loudest]);
+  // Первая песня уже кончилась. Возврат звука слышен после ответа внутри второй песни, у неё своя громкость.
+  const song = hand.view();
+  const normal = (song.vol / 100) ** 1.6 * song.song.gain;
+  const rises = () => until("и дошёл до обычной громкости", async () => (await pad.look()).volume > normal * 0.8, 6000);
+  await rises();
 
   // Голос остановил сам браузер: сначала один раз, потом при каждой попытке продолжить
   await pad.forget();
@@ -430,6 +432,12 @@ try {
   const took = (Date.now() - from) / 1000;
   check("браузер стоит на своём: дочитал и не завис", took < 20, took);
   await until("и песня снова со звуком", loudly, 5000);
+  const after = (await cutsOnPad()).slice(edges.length);
+  const on = after.filter((x) => !x.muted).at(-1);
+  check("iPad: звук вернулся с тишины", !!on && on.from <= 0.021 && !on.voice, after);
+  const full = await pad.look();
+  await rises();
+  check("iPad: громкость росла плавно", full.volume < normal * 0.8, [full.volume, normal]);
   hand.close();
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);
