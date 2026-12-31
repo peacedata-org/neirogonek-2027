@@ -403,9 +403,26 @@ try {
     edges,
   );
   // Первая песня уже кончилась. Возврат звука слышен после ответа внутри второй песни, у неё своя громкость.
-  const song = hand.view();
-  const normal = (song.vol / 100) ** 1.6 * song.song.gain;
-  const rises = () => until("и дошёл до обычной громкости", async () => (await pad.look()).volume > normal * 0.8, 6000);
+  const normal = () => (hand.view().vol / 100) ** 1.6 * hand.view().song.gain;
+  const rises = () =>
+    until("и дошёл до обычной громкости", async () => (await pad.look()).volume > normal() * 0.8, 6000);
+  await rises();
+
+  // Запись не пришла вовсе. Под субтитрами была бы полная тишина: музыка возвращается сразу, и следующая песня их не ждёт.
+  // Перебивка бывает через песню
+  await pad.page.route("**/voice/*", () => {});
+  const plain = hand.view().n;
+  await near(3);
+  await until("песня без перебивки прошла", () => hand.view().n > plain && hand.view().dur, 25_000);
+  const wordless = hand.view().n;
+  await near(16);
+  await until("перебивка, а записи нет", () => hand.view().intro, 25_000);
+  const lettered = async () => (await pad.look()).talks && (await loudly());
+  await until("начал", async () => (await pad.look()).talks);
+  await until("iPad: голоса нет, музыка вернулась под субтитры", lettered, 5000);
+  await until("iPad: новая песня субтитров не ждёт", async () => hand.view().n > wordless && (await lettered()), 8000);
+  await until("дочитал", async () => !(await pad.look()).aside);
+  await pad.page.unroute("**/voice/*");
   await rises();
 
   // Голос остановил сам браузер: сначала один раз, потом при каждой попытке продолжить
@@ -437,7 +454,7 @@ try {
   check("iPad: звук вернулся с тишины", !!on && on.from <= 0.021 && !on.voice, after);
   const full = await pad.look();
   await rises();
-  check("iPad: громкость росла плавно", full.volume < normal * 0.8, [full.volume, normal]);
+  check("iPad: громкость росла плавно", full.volume < normal() * 0.8, [full.volume, normal()]);
   hand.close();
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);

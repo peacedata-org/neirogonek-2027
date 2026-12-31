@@ -1106,7 +1106,7 @@ let saying = 0;
 let finished = 0;
 /** Она объявляет песню. Сосед мог договорить раньше, и в S.intro этого уже не видно */
 let announcing = false;
-/** Голос отзвучал: новому клипу уже можно вступать */
+/** Голос отзвучал, или его не будет: новому клипу уже можно вступать */
 let uttered = false;
 const tape = makeTape();
 let reaction: number | undefined;
@@ -1176,7 +1176,7 @@ function freeze(on: boolean) {
 }
 function speak() {
   if (phone?.idle()) return void (frozen = true);
-  frozen = false;
+  frozen = uttered = false;
   spoken = true;
   spot = voice.currentTime;
   lineAt = Date.now(); // звук могли разрешить не сразу: три секунды на начало считаем с этой попытки
@@ -1209,6 +1209,7 @@ function readInstead(why = "") {
   clearTimeout(talking);
   spoken = false;
   voice.pause();
+  unspoken();
   lineAt = Date.now() - done * whole;
   talking = setTimeout(finishTalk, (1 - done) * whole);
 }
@@ -1231,14 +1232,23 @@ function torn(why: string) {
   const sec = (x: number) => (x || 0).toFixed(1);
   const { message = "" } = voice.error || {};
   const words = message && ` (${brief(message).slice(0, 120)})`;
-  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s${words}`;
+  // Не пришло даже начало: сеть это или сам браузер, видно по состоянию плеера
+  const from = voice.src.indexOf("blob:") ? "network" : "memory";
+  const state = voice.duration ? "" : `, ${from}, net ${voice.networkState}, ready ${voice.readyState}`;
+  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s${state}${words}`;
   send({ fail, page: inPhone ? "phone" : "screen" });
+}
+/** Голоса уже не будет: договорил, оборвался, или записи нет. На iPad и iPhone звук клипа возвращается сейчас, и следующая
+ *  песня не ждёт: под субтитрами стояла бы полная тишина */
+function unspoken() {
+  if (uttered) return;
+  uttered = true;
+  if (jealous) gentleUntil = Date.now() + 3000;
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
 function finishTalk() {
   clearTimeout(talking);
-  uttered = true;
-  if (jealous) gentleUntil = Date.now() + 3000; // звук клипа возвращается уже сейчас
+  unspoken();
   tv.classList.remove("talk", "open");
   talking = setTimeout(() => {
     finished = saying;
@@ -1264,6 +1274,7 @@ function say(p: View) {
   duck(true);
   const text = p.say!;
   const file = p.voice;
+  if (!file) unspoken();
   const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
   setStage();
   if (file) voice.src = tape.url(file);
@@ -1283,7 +1294,7 @@ function say(p: View) {
   // На iPad и iPhone клип как раз вступает: ждём, пока пойдёт, иначе он щёлкнет под голосом. Не дождались: говорим так
   const late = Date.now() + delay + 2000;
   const calm = () => {
-    const opens = jealous && (leaving || (!video.paused && !moving())) && Date.now() < late;
+    const opens = jealous && !uttered && (leaving || (!video.paused && !moving())) && Date.now() < late;
     if (opens) talking = setTimeout(calm, 100);
     else start();
   };
