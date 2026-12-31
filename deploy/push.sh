@@ -14,6 +14,10 @@ ssh neirogonek "docker run --rm -i $caddy sh -c 'cat >/tmp/Caddyfile && caddy va
 rm "$tmp/caddy.log"
 rsync -a --delete "$tmp/" "neirogonek:$to/src/"
 ssh neirogonek "cd $to/src/deploy && docker compose up -d --build --remove-orphans && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && docker image prune -f >/dev/null && docker builder prune -f --max-used-space 2gb >/dev/null && docker compose ps"
-curl -fsS --retry 8 --retry-delay 2 --retry-all-errors -o /dev/null https://neirogonek.dorblustudio.ru/tv
+# У домена бывает и второй адрес, вход через второй сервер (docs/second.md). Только что обновили главный: спрашиваем его в упор
+at=$(ssh -G neirogonek 2>/dev/null | awk '$1 == "hostname" {print $2}')
+case $at in *[!0-9.]* | "") only="" ;; *) only="--resolve neirogonek.dorblustudio.ru:443:$at" ;; esac
+# shellcheck disable=SC2086
+curl -fsS $only --retry 8 --retry-delay 2 --retry-all-errors -o /dev/null https://neirogonek.dorblustudio.ru/tv
 tag="v$(date +%Y.%m.%d-%H%M%S)"
 git tag "$tag" "$sha" && git push -q --no-verify origin "$tag" && echo "Выложено: $tag"

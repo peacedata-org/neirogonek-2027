@@ -83,7 +83,11 @@ clip=$(STAGE=$stage bun -e '
   console.log(`${file.slice(0, -4).replace("clips", "clip")}?v=${version(`${process.env.SHOW_DATA}/${file}`)}`);
 ')
 bad=0
-if curl -fsSI --retry 5 --retry-delay 2 --retry-all-errors "https://neirogonek.dorblustudio.ru/$clip" | grep -qi "^cache-control:.*max-age=2592000"; then
+# У домена бывает и второй адрес, вход через второй сервер (docs/second.md). Проверяем Caddy главного: спрашиваем его в упор
+at=$(ssh -G neirogonek 2>/dev/null | awk '$1 == "hostname" {print $2}')
+case $at in *[!0-9.]* | "") only="" ;; *) only="--resolve neirogonek.dorblustudio.ru:443:$at" ;; esac
+# shellcheck disable=SC2086
+if curl -fsSI $only --retry 5 --retry-delay 2 --retry-all-errors "https://neirogonek.dorblustudio.ru/$clip" | grep -qi "^cache-control:.*max-age=2592000"; then
   echo "   Клипы отдаёт Caddy"
 else
   bad=1

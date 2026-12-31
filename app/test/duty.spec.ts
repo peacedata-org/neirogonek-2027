@@ -462,6 +462,35 @@ out.extend([watch.look("x"), asked])`;
   }
 }, 20_000);
 
+test("у домена два адреса: молчит один, и сторож говорит про вход, а не про весь сайт", async () => {
+  const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+  const here = `http://127.0.0.1:${site.port}`;
+  /** doors: что ответил каждый адрес домена, команда оболочки на каждый. Настоящие адреса не трогаем */
+  const look = (doors: Record<string, string>, base = here) => {
+    const code = `
+import subprocess
+doors = ${JSON.stringify(doors)}
+watch.addresses = lambda: sorted(doors)
+watch.knock = lambda address: subprocess.Popen(["sh", "-c", doors[address]])
+watch.online, watch.DOOR = lambda: True, 0.5
+began = time.monotonic()
+out.extend([sorted(watch.look("")[0]), time.monotonic() - began < 3])`;
+    return py(code, { WATCH_SITE: base });
+  };
+  const second = "Один из входов на сайт не отвечает";
+  try {
+    expect(await look({ a: "exit 0", b: "exit 0" })).toEqual([[], true]);
+    expect(await look({ a: "exit 7" })).toEqual([[], true]); // адрес один: отдельно в него не стучимся
+    expect(await look({ a: "exit 0", b: "exit 7" })).toEqual([[second], true]);
+    expect(await look({ a: "exit 0", b: "exec sleep 30" })).toEqual([[second], true]); // молчит: его не ждём
+    // Сторожу самому достался молчащий адрес, а второй страницу открывает: сайт жив
+    expect(await look({ a: "exit 0", b: "exit 7" }, "http://127.0.0.1:9")).toEqual([[second], true]);
+    expect(await look({ a: "exit 7", b: "exit 7" }, "http://127.0.0.1:9")).toEqual([["Сайт не открывается"], true]);
+  } finally {
+    site.stop(true);
+  }
+}, 20_000);
+
 test("сторож укладывается в срок, что бы ни застряло", async () => {
   // Сроки сжаты в двадцать раз: 50 секунд это 2,5
   const slow = (mail: number) => `
