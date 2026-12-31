@@ -1000,7 +1000,10 @@ function change(turned = false, withAd = false) {
   }, 700);
 }
 
+/** Который раз ставим клип */
+let loads = 0;
 async function load(p: View) {
+  const mine = ++loads;
   const m = piece();
   setLines([]);
   player.loop = lesson();
@@ -1027,8 +1030,10 @@ async function load(p: View) {
   else if (pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const lines = (kept && kept.lines) || (await karaoke(p.song, () => loaded === p.n));
-  if (loaded === p.n) setLines(lines);
+  // Ушли в урок и вернулись к той же песне: слова просит уже новый вызов, а опоздавший прежний стёр бы их
+  const still = () => mine === loads && loaded === p.n;
+  const lines = (kept && kept.lines) || (await karaoke(p.song, still));
+  if (still()) setLines(lines);
 }
 
 // Экран
