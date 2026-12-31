@@ -17,54 +17,66 @@ export function byAddress(voice: HTMLMediaElement, name: string) {
   return true;
 }
 
+/** Дольше этого запись в 100 КБ не едет: закачка зависла, просим заново. Перебивка готова секунд за пятьдесят до конца песни */
+const HUNG = 15_000;
+const TRIES = 3;
+
 /** Запись следующей реплики, взятая заранее: перебивки или того, что Аркадий скажет в игре. Он вступает, когда экран
  *  качает новый клип: по медленной сети запись не успевала начаться за три секунды или обрывалась посередине.
- *  Держим её и ту, что ещё может звучать, каждая около 100 КБ */
+ *  Держим её и ту, что была до неё: в игре следующая приезжает, пока прежняя звучит или ещё только ждёт своей очереди.
+ *  Каждая около 100 КБ */
 export function makeTape() {
-  let kept = { name: "", url: "" };
-  let last = "";
+  let kept: { name: string; url: string }[] = [];
   let asked = "";
   let stop: AbortController | undefined;
 
-  async function load(name: string) {
-    stop = new AbortController();
-    const r = await fetch(`/voice/${name}`, { signal: stop.signal });
-    const blob = r.ok ? await r.blob() : null;
-    if (asked !== name) return;
-    asked = "";
-    if (!blob) return;
-    // В игре прежняя реплика ещё звучит, когда приходит следующая. Отпускаем ту, что была до неё
-    if (last) URL.revokeObjectURL(last);
-    last = kept.url;
-    kept = { name, url: URL.createObjectURL(blob) };
+  const find = (name: string) => kept.filter((x) => x.name === name)[0];
+  async function load(name: string, tries: number): Promise<void> {
+    const mine = (stop = new AbortController());
+    const hung = setTimeout(() => mine.abort(), HUNG);
+    try {
+      const r = await fetch(`/voice/${name}`, { signal: mine.signal });
+      const blob = r.ok ? await r.blob() : null;
+      if (stop !== mine) return;
+      asked = "";
+      if (!blob) return;
+      kept.push({ name, url: URL.createObjectURL(blob) });
+      if (kept.length > 2) URL.revokeObjectURL(kept.shift()!.url);
+    } catch {
+      if (stop !== mine) return; // закачку сняли сами
+      if (tries > 1) return load(name, tries - 1);
+      asked = "";
+    } finally {
+      clearTimeout(hung);
+    }
   }
   function drop() {
+    const old = stop;
     asked = "";
-    if (stop) stop.abort();
+    stop = undefined;
+    if (old) old.abort();
   }
 
   return {
     /** Сервер назвал запись, которая скоро прозвучит. Не скачалась: попробуем ещё раз, когда он её назовёт снова */
     take(name: string) {
-      if (refused || name === kept.name || name === asked) return;
+      if (refused || name === asked || find(name)) return;
       if (asked) drop();
       asked = name;
-      load(name).catch(() => {
-        if (asked === name) asked = "";
-      });
+      void load(name, TRIES);
     },
     /** Откуда играть. Не успела скачаться: по адресу, как любую другую, а закачка плееру не мешает */
     url(name: string) {
-      if (name === kept.name && !refused) return kept.url;
+      const have = find(name);
+      if (have && !refused) return have.url;
       if (name === asked) drop();
       return voiceAt(name);
     },
     /** Страница уходит из эфира */
     close() {
       drop();
-      for (const url of [last, kept.url]) if (url) URL.revokeObjectURL(url);
-      last = "";
-      kept = { name: "", url: "" };
+      for (const { url } of kept) URL.revokeObjectURL(url);
+      kept = [];
     },
   };
 }
