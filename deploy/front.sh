@@ -86,7 +86,7 @@ install() {
     unit() { printf '[Unit]\nDescription=Нейрогонёк: %s\nAfter=network-online.target\n\n[Service]\nExecStart=%s\nRestart=always\nRestartSec=3\n\n[Install]\nWantedBy=multi-user.target\n' \"\$2\" \"\$3\" >/etc/systemd/system/\$1.service; }
     unit neirogonek-front 'вход закрывается сам, если главный не отвечает' /usr/local/sbin/neirogonek-front-watch
     unit neirogonek-rooms 'вечера с главного раз в десять секунд' /usr/local/sbin/neirogonek-rooms
-    mkdir -p /srv/neirogonek/live && chown 1000:1000 /srv/neirogonek/live && cp /dev/stdin /srv/neirogonek/live/relay.ts
+    mkdir -p /srv/neirogonek/live && chown 1000:1000 /srv/neirogonek/live && cp /dev/stdin /srv/neirogonek/live/relay.ts && chmod 644 /srv/neirogonek/live/relay.ts
     docker rm -f neirogonek-rooms-take >/dev/null 2>&1
     if docker image inspect neirogonek-app >/dev/null 2>&1; then
       docker run -d --name neirogonek-rooms-take --restart unless-stopped -m 200m --read-only --tmpfs /tmp --tmpfs /cache --cap-drop ALL \

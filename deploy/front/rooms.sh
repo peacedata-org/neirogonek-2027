@@ -5,7 +5,8 @@
 set -u
 . /etc/mirror/front/env
 to=/srv/neirogonek/data
-via="ssh -i /root/.ssh/neirogonek-pull -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o ControlMaster=auto -o ControlPath=/run/neirogonek-pull.sock -o ControlPersist=120 -o StrictHostKeyChecking=accept-new"
+ssh="ssh -i /root/.ssh/neirogonek-pull -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=accept-new"
+via="$ssh -o ControlMaster=auto -o ControlPath=/run/neirogonek-pull.sock -o ControlPersist=120"
 n=0
 while :; do
   if [ -n "$(docker ps -q --filter name=neirogonek-app --filter status=running 2>/dev/null)" ]; then
@@ -18,8 +19,9 @@ while :; do
       date +%s >/srv/neirogonek/synced
       timeout 30 rsync -a --chown=1000:1000 -e "$via" "root@$FRONT_UP:sms.json" "$to/sms.json" 2>/dev/null
       # Новые и заменённые клипы эфира: запись полуночи, песня с правкой. Иначе гость, вошедший через эту машину, ждал бы
-      # их с главного через дверь, а заменённую песню получил бы старой. Раз в минуту; что не изменилось, не едет
-      [ $((n % 6)) != 3 ] || timeout 900 rsync -a --chmod=F644 -e "$via" "root@$FRONT_UP:clips/" /srv/mirror/clips/ 2>/run/neirogonek-clips.why
+      # их с главного через дверь, а заменённую песню получил бы старой. Раз в минуту; что не изменилось, не едет.
+      # В стороне и своим соединением: клип едет минутами, вечера его не ждут. Второй раз, пока идёт первый, не начинаем
+      [ $((n % 6)) != 3 ] || flock -n /run/neirogonek-clips.lock timeout 1800 rsync -a --chmod=F644 -e "$ssh" "root@$FRONT_UP:clips/" /srv/mirror/clips/ 2>/run/neirogonek-clips.why &
       # База: готовая копия, которую раз в десять минут снимает sync.sh copy. Живую базу простым копированием не берём
       if [ $((n % 30)) = 0 ] && timeout 120 rsync -a -e "$via" "root@$FRONT_UP:copy.db" "$to/copy.db.new" 2>/dev/null &&
         ! cmp -s "$to/copy.db.new" "$to/show.db"; then
