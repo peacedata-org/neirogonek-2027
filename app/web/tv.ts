@@ -718,7 +718,7 @@ function playingNow() {
   if ((opening || ((!demo || jealous) && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
   const m = piece();
-  if (demo && !(m && m.mute) && !hushed()) video.muted = false;
+  if (demo && !jealous && !(m && m.mute)) video.muted = false; // там звук возвращает muffle(): он заметит, если клип встанет
   warn();
 }
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
@@ -1321,6 +1321,7 @@ function armOpener() {
   if (opening || spoiled) return;
   opening = "armed";
   loaded = 0;
+  if (jealous && !blocked) video.muted = false; // новый вечер начали, пока говорил Аркадий: кино идёт со звуком
   if (!demo) video.src = address("opener"); // на лендинге многие так и не нажмут «Начать»: качаем только после
 }
 /** Выяснили, что этому браузеру нужен особый адрес, а клип уже открыт по обычному */
@@ -2001,9 +2002,11 @@ function cross(intoAd: boolean, previous?: number) {
   const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
   tv.dispatchEvent(new CustomEvent("cross", { detail }));
 }
-/** Глушит клип под голосом и возвращает звук после него. Немым отрывком и запретом браузера ведают другие */
+/** Глушит клип под голосом и возвращает звук после него. Немым отрывком и запретом браузера ведают другие. В полночь и в
+ *  «Особый момент» клип стихает и уходит: вернули бы звук «Немому клипу», он выдал бы ответ */
 function muffle(m: Media | null) {
-  if (!jealous || blocked || opening || player !== video || (m && m.mute) || video.muted === hushed()) return;
+  if (!jealous || blocked || opening || moment.on || eve.scene || player !== video || (m && m.mute)) return;
+  if (video.muted === hushed()) return;
   video.muted = hushed();
   // Вернуть звук без нажатия Safari может не дать и остановит клип: run() тогда попросит нажать
   if (!video.muted) setTimeout(run, 150);
