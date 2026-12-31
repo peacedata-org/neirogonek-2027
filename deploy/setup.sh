@@ -8,6 +8,8 @@ O="-y -o Dpkg::Options::=--force-confold"
 apt-get update
 apt-get $O full-upgrade
 apt-get $O install curl ca-certificates gnupg ufw unattended-upgrades rsync htop ncdu
+# У части хостеров в свежем образе этой папки нет
+mkdir -p /etc/apt/keyrings
 curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg > /usr/share/keyrings/tailscale-archive-keyring.gpg
 curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list > /etc/apt/sources.list.d/tailscale.list
 curl -fsSL https://download.docker.com/linux/debian/gpg > /etc/apt/keyrings/docker.asc
@@ -19,10 +21,15 @@ apt-get $O install tailscale docker-ce docker-ce-cli containerd.io docker-buildx
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 printf 'Unattended-Upgrade::Automatic-Reboot "false";\n' > /etc/apt/apt.conf.d/52neirogonek
 # вход только по ключу; 00- читается раньше cloud-init, а sshd берёт первое значение
+mkdir -p /etc/ssh/sshd_config.d
+grep -qi '^Include /etc/ssh/sshd_config.d' /etc/ssh/sshd_config || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\nMaxAuthTries 3\nX11Forwarding no\n' > /etc/ssh/sshd_config.d/00-neirogonek.conf
 sshd -t; systemctl reload ssh
+[[ $(sshd -T) == *'passwordauthentication no'* ]] || { echo "Вход по паролю не выключился, смотрите /etc/ssh/sshd_config"; exit 1; }
 # LLMNR наружу не нужен
-mkdir -p /etc/systemd/resolved.conf.d; printf '[Resolve]\nLLMNR=no\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/quiet.conf; systemctl restart systemd-resolved
+# Где systemd-resolved не стоит, глушить нечего
+mkdir -p /etc/systemd/resolved.conf.d; printf '[Resolve]\nLLMNR=no\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/quiet.conf
+! systemctl -q is-enabled systemd-resolved 2>/dev/null || systemctl restart systemd-resolved
 if [ ! -e /swapfile ]; then fallocate -l 2G /swapfile; chmod 600 /swapfile; mkswap /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; swapon -a; fi
 printf 'vm.swappiness=10\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\nnet.core.rmem_max=7500000\nnet.core.wmem_max=7500000\n' > /etc/sysctl.d/90-neirogonek.conf
 echo tcp_bbr > /etc/modules-load.d/bbr.conf; modprobe tcp_bbr; sysctl --system >/dev/null

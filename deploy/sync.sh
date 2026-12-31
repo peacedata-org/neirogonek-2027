@@ -101,6 +101,12 @@ echo "5. Песни на зеркала"
 # Зеркал обычно нет. Не доехало: гости берут эти песни с главного сервера, а выкладка идёт дальше
 timeout 1800 deploy/mirror.sh sync || echo "   Не вышло, довезти: deploy/mirror.sh sync"
 
+# Запас всего сайта на втором сервере, если он заведён (docs/second.md). Главному это не мешает: не вышло, идём дальше
+if [ "$(ssh -G neirogonek-msk 2>/dev/null | awk '$1 == "hostname" {print $2}')" != neirogonek-msk ]; then
+  echo "5а. Запас на втором сервере"
+  { timeout 3600 deploy/second.sh code && timeout 3600 deploy/second.sh data; } 9>&- || echo "   Не вышло, довезти: deploy/second.sh code, потом data"
+fi
+
 # В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
 echo "6. Реплики Аркадия"
 exec 8>"$near/server/.voice.lock"
