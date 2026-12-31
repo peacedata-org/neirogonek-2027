@@ -12,6 +12,8 @@
 			# Каждому запросу своё соединение: в одном общем потеря пакета тормозила бы всех разом
 			versions 1.1
 			dial_timeout 3s
+			# Дорога пропала посреди запроса: не висим минутами. Самый долгий честный ответ, клип гостя по ссылке, идёт до полуминуты
+			response_header_timeout 60s
 		}
 	}
 }
@@ -47,10 +49,12 @@
 				request_header If-Match "\"{query.v}\""
 				intercept {
 					@other status 412
+					# Версия не та: на главном файл только что заменили, а сюда он ещё не доехал. Наш старый не отдаём,
+					# иначе клип разошёлся бы со словами. Просим у главного, под прежним адресом
 					handle_response @other {
 						request_header -If-Match
-						header Cache-Control no-cache
-						file_server
+						rewrite * {http.request.orig_uri}
+						import main
 					}
 				}
 				file_server
@@ -69,6 +73,9 @@
 		import main
 	}
 	handle_errors {
+		# Главный не ответил. Сторож уже отказывает новым соединениям, а по этому, старому, гость так и стучался бы сюда:
+		# просим браузер открыть новое, оно уйдёт на другой адрес домена
+		header Connection close
 		header Alt-Svc clear
 		header Content-Type "text/plain; charset=utf-8"
 		header Refresh 5

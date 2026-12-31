@@ -19,7 +19,8 @@ while :; do
   if [ -e /etc/mirror/front/off ]; then
     shut || { close; echo "Вход закрыт руками"; }
   elif [ $bad -ge 3 ]; then
-    # Кто уже вошёл, тех Caddy отпустит сам: главный им не отвечает
+    # Отказываем только новым соединениям. Кто уже вошёл, получит от Caddy ошибку с просьбой закрыть соединение
+    # (handle_errors в deploy/front/Caddyfile), а следующее уйдёт на главный
     shut || { close; echo "Главный не отвечает, вход закрыт: гости идут на него напрямую"; }
   elif [ $good -ge 5 ] && shut; then
     open
