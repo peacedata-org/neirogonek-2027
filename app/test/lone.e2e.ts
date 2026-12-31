@@ -1,6 +1,7 @@
 /** Телевизор, где работает только одно видео. Второе он запускает, но декодер после этого какое-то время никому не отдаёт,
  *  и песня после отрывка не открывается: PIPELINE_ERROR_INITIALIZATION_FAILED. Так выглядел Samsung в журнале 30 декабря 2026.
  *  Вечером того же дня у него споткнулось и кино: через секунду после начала под ним грузится песня вторым плеером.
+ *  На LG 31 декабря 2026 песня под «Немым клипом» звучала, а сам клип был чёрным: <audio> и <video> вместе там не играют.
  *  Декодер здесь поддельный, видео настоящие. Кино и песня должны идти дальше, без записи в журнал.
  *  OLD=1: только показать, что было, для опыта на прежнем коде */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
@@ -106,6 +107,9 @@ function fake(strict: boolean) {
 
 const SAMSUNG =
   "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/5.0 Chrome/94.0.4606.31 TV Safari/537.36";
+/** Так браузер LG назвал себя в журнале сервера */
+const LG =
+  "Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.3945.79 Safari/537.36 SmartTV/10.0 Colt/2.0";
 const OTHER =
   "Mozilla/5.0 (Linux; Android 9; BRAVIA 4K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
 
@@ -113,7 +117,8 @@ async function evening(browser: Browser, name: string, userAgent: string) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent })).newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(fake, userAgent === SAMSUNG);
+  const lone = userAgent !== OTHER;
+  await page.addInitScript(fake, lone);
   const soon = (state: (x: string) => unknown, x = "", timeout = 10_000) =>
     page.waitForFunction(state, x, { timeout }).then(
       () => true,
@@ -217,7 +222,7 @@ async function evening(browser: Browser, name: string, userAgent: string) {
   const one = await round("первый отрывок");
   const two = await round("второй отрывок");
   // До «Немого клипа», седьмого вопроса, доходим одними нажатиями: под ним песня звучала вторым плеером
-  const mute = userAgent === SAMSUNG && (await silent());
+  const mute = lone && (await silent());
   const { seconds, tunes, refused, told } = await lab();
   const fails = told.filter((x) => x.includes('"fail"'));
   await page.context().close();
@@ -263,18 +268,21 @@ try {
   check("Samsung: после кино идёт песня", movie.song);
   check(`Samsung, кино: в журнал ничего не ушло ${movie.fails.join("; ")}`, !movie.fails.length);
   check(`Samsung, кино: ошибок на странице нет ${movie.errors.join("; ")}`, !movie.errors.length);
-  const [samsung, other] = await Promise.all([evening(browser, "samsung", SAMSUNG), evening(browser, "other", OTHER)]);
-  if (process.env.OLD) console.log(JSON.stringify({ samsung, other }, null, 1));
-  check("Samsung: второго видео нет, на мониторе заставка", !samsung.seconds && samsung.one.holder);
-  check("Samsung: немой клип идёт, песню вторым плеером под ним не заводим", samsung.mute && !samsung.tunes);
-  check(
-    "Samsung: после отрывков идёт та же песня с того же места",
-    samsung.one.back && samsung.two.back && !samsung.refused,
-  );
+  const [samsung, lg, other] = await Promise.all([
+    evening(browser, "samsung", SAMSUNG),
+    evening(browser, "lg", LG),
+    evening(browser, "other", OTHER),
+  ]);
+  if (process.env.OLD) console.log(JSON.stringify({ samsung, lg, other }, null, 1));
+  for (const [name, x] of Object.entries({ Samsung: samsung, LG: lg })) {
+    check(`${name}: второго видео нет, на мониторе заставка`, !x.seconds && x.one.holder);
+    check(`${name}: немой клип идёт, песню вторым плеером под ним не заводим`, x.mute && !x.tunes);
+    check(`${name}: после отрывков идёт та же песня с того же места`, x.one.back && x.two.back && !x.refused);
+  }
   check("другой телевизор: второе видео сначала пробуем", other.one.second);
   check("декодер не достался, песня подождала его и пошла с того же места", other.refused > 0 && other.one.back);
   check("больше второго видео не заводим", !other.two.second && other.seconds === 1 && other.two.back);
-  for (const [name, x] of Object.entries({ samsung, other })) {
+  for (const [name, x] of Object.entries({ samsung, lg, other })) {
     check(`${name}: в журнал ничего не ушло ${x.fails.join("; ")}`, !x.fails.length);
     check(`${name}: ошибок на странице нет ${x.errors.join("; ")}`, !x.errors.length);
   }
