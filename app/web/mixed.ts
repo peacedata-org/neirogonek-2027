@@ -1,3 +1,4 @@
+import { pin } from "./pins.ts";
 import { audio } from "./sound.ts";
 
 /** Что эфиру нужно от голоса. Обычный <audio> всё это умеет сам */
@@ -46,7 +47,10 @@ export function makeMixed(): Speech {
     const old = ctx;
     if (node) node.onended = null;
     ctx = out = node = null;
-    if (old) setTimeout(() => void old.close().catch(() => {}), tail);
+    if (!old) return;
+    const close = () => void old.close().catch(() => {});
+    if (tail) setTimeout(close, tail);
+    else close(); // при сворачивании страницы таймеры могут уснуть раньше звука
   }
   async function load(to: AudioContext) {
     const r = await fetch(src);
@@ -90,7 +94,7 @@ export function makeMixed(): Speech {
   }
 
   // Свернули страницу или ушли на другой канал: плеер телевизор остановил бы сам, а этот звук играл бы дальше
-  document.addEventListener("visibilitychange", () => document.hidden && !paused && stop());
+  pin(document, "visibilitychange", () => document.hidden && !paused && stop());
 
   const me: Speech = {
     get src() {
