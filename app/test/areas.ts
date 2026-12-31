@@ -21,6 +21,8 @@ export const AREAS: Row[] = [
   [/^web\/(hello|leap)\.ts$/, ["lock", "back"]],
   [/^web\/(consent|visit|tag|air)\.ts$|^web\/privacy\.html$/, ["metrika", "hello"]],
   [/^server\/seo\.ts$/, ["hello"]],
+  [/^web\/hello\.(html|css)$/, ["tips"]], // блок «Аркадию на мандарины» на лендинге
+  [/^web\/tips\.(ts|css|html)$|^server\/tips\.ts$|^web\/tips\//, ["tips"]],
   [/^(help|find)\.ts$|^server\/help\.ts$|^web\/help(\.|\/)/, ["help"]],
   [/^vitrina\.ts$|^server\/(vitrina|vitrina-scenes)\.ts$|^web\/vitrina(\.|\/)/, ["vitrina"]],
   [

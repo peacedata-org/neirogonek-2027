@@ -2731,6 +2731,46 @@ body:not(.on) .remote {
   padding: 12px 0;
   font-weight: 700;
 }
+/* Донат: тёмная карточка в цвет страницы /tips, куда она ведёт */
+.treat {
+  background: var(--night);
+  padding-top: clamp(20px, 3vw, 48px);
+  padding-bottom: 0;
+}
+.treat > div {
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  max-width: 1100px;
+  padding: clamp(28px, 4vw, 56px);
+  border-radius: 36px;
+  background: #100f15;
+}
+.treat img {
+  flex: none;
+  width: 38%;
+}
+.treat h2 {
+  font-size: clamp(28px, 3.4vw, 50px);
+}
+.treat p {
+  margin: 16px 0 24px;
+  max-width: 40ch;
+}
+/* С телевизора не платят */
+.telly .treat {
+  display: none;
+}
+@media (max-width: 760px) {
+  .treat > div {
+    display: block;
+    text-align: center;
+  }
+  .treat img {
+    width: min(100%, 260px);
+    margin: 0 auto 22px;
+  }
+}
 footer {
   background: var(--night);
   padding: clamp(56px, 6vw, 96px) var(--pad) 96px;

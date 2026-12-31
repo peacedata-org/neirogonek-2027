@@ -279,6 +279,26 @@ async function arkady() {
   });
   const [mine, like] = [await tips.evaluate(row), await phone.locator("#handbook").evaluate(row)];
   check("строка доната как соседние", mine.tall && mine.fits && mine.width === like.width);
+  const drawn = (e: HTMLImageElement) => e.complete && e.naturalWidth > 0;
+  check("мандарины на строке доната видны", await tips.locator("img").evaluate(drawn));
+  const tops = await phone.evaluate(() =>
+    ["#share", "#basics", "#eve-remote:not([hidden])", "#tips", "#evening", ".deal", "#ad", ".jokes"]
+      .map((x) => document.querySelector(`#more ${x}`)?.getBoundingClientRect().top)
+      .filter((x) => x !== undefined),
+  );
+  check(
+    "«Ещё» блоками: друзья, главное, полночь, остальное, внизу реклама и шутки",
+    tops.length >= 7 && tops.every((x, i) => !i || x > tops[i - 1]!),
+  );
+  check(
+    "реклама первой под «Может пригодиться»",
+    (await phone.locator("#ad").evaluate((e) => e.previousElementSibling?.textContent)) === "Может пригодиться",
+  );
+  const joke = phone.locator(".joke").first();
+  await joke.click();
+  check("шуточный товар отвечает", (await joke.locator("small").innerText()) === "Забрали. Держитесь");
+  await phone.locator(".jokes").scrollIntoViewIfNeeded();
+  await phone.screenshot({ path: `${shots}/phone-jokes.png` });
   const [paying] = await Promise.all([phone.waitForEvent("popup"), tips.click()]);
   await paying.waitForLoadState();
   check("донат открывается отдельно", new URL(paying.url()).pathname === "/tips");

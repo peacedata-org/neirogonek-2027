@@ -37,6 +37,7 @@ import { wrap } from "./gift.ts";
 import { dress, songUrl } from "./song-link.ts";
 import { GIFT } from "../tags.ts";
 import { listed } from "./taste.ts";
+import { dressTips, PAYS, ways } from "./tips.ts";
 import { Trivia } from "./trivia.ts";
 import { Voice } from "./voice.ts";
 
@@ -126,16 +127,20 @@ const giftPage = async () => page("hello", wrap(await Bun.file(`${DIST}/hello.ht
 const songPage = async (name: string, song: Song) =>
   page(name, dress(await Bun.file(`${DIST}/${name}.html`).text(), song, existsSync(cardOf(song.clip))));
 
-/** Донаты: ссылку на страницу CloudTips хозяин кладёт в data/tips.txt. Читаем её каждый раз: сменить можно без выкладки.
- *  Файла нет или в нём не адрес: открываем сайт как обычно */
-async function tips() {
-  const line = (
+async function tips(thanks: boolean) {
+  const found = ways(
     await Bun.file(`${DATA}/tips.txt`)
       .text()
-      .catch(() => "")
-  ).trim();
-  const to = URL.canParse(line) && new URL(line).protocol === "https:" ? new URL(line).href : "/";
-  return new Response(null, { status: 302, headers: { ...NO_STORE, Location: to, "X-Robots-Tag": "noindex" } });
+      .catch(() => ""),
+  );
+  if (!found.wallet)
+    return new Response(null, {
+      status: 302,
+      headers: { ...NO_STORE, Location: found.link ?? "/", "X-Robots-Tag": "noindex" },
+    });
+  const r = page("tips", dressTips(await Bun.file(`${DIST}/tips.html`).text(), found, thanks));
+  r.headers.set("Content-Security-Policy", GUARD.replace("form-action 'self'", `$& ${PAYS}`));
+  return r;
 }
 
 const video = (path: string, range: string | null, skew: boolean) => ranged(Bun.file(path), range, "video/mp4", skew);
@@ -323,7 +328,7 @@ const server = Bun.serve<Client>({
     const asked = /^(index|p)$/.test(name ?? "") && byClip.get(url.searchParams.get("s") ?? "");
     if (name) return asked ? songPage(name, asked) : page(name);
     if (path === GIFT) return giftPage();
-    if (path === "/tips") return tips();
+    if (path === "/tips") return tips(url.searchParams.has("spasibo"));
     const link = /^\/s\/([\w-]{11})\/?$/.exec(path);
     if (link) {
       // Песню убрали из эфира: открываем сайт как обычно

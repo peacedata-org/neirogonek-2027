@@ -847,6 +847,9 @@ function drawHome(p: View) {
   const g = p.game;
   $("score").textContent = g ? `${g.teams[0]} ${g.score[0]} : ${g.score[1]} ${g.teams[1]}` : "";
 }
+/** Шуточные товары в самом низу «Ещё»: нажали, и подпись отвечает */
+for (const b of all(".like")) b.onclick = () => (b.ariaPressed = String(b.ariaPressed !== "true"));
+for (const b of all(".joke")) b.onclick = () => (b.querySelector("small")!.textContent = b.dataset.after!);
 /** Карточка с обратным отсчётом: этапы вечера закрашиваются 31 декабря по часам. */
 const steps = [...$("more").querySelectorAll(".deal li")];
 for (const li of steps) {
@@ -872,7 +875,7 @@ setInterval(drawDeal, 1000);
 if (solo) setInterval(() => metrika(!!S && S.on && !S.paused), 1000); // эфир в рамке, а Метрику зовёт сама страница
 drawDeal();
 const midnight = document.createElement("section");
-$("teach").after(midnight);
+$("basics").after(midnight);
 const drawMidnight = mountMidnight(midnight, act);
 /** «Начать новый вечер», а сразу после него «Вернуть прошлый»: пультов в гостях много, и нажать мог кто угодно */
 const renewal = document.createElement("button");
