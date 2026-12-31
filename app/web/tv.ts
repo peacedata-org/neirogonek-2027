@@ -1097,6 +1097,8 @@ let spoken = false;
 let spot = 0;
 /** Столько мс ждём запись, которая не пошла или встала, потом дочитываем без неё */
 const STUCK = 3000;
+/** На iPad и iPhone клип под голосом немой. Столько мс ждём, пока запись приедет, прежде чем его заглушить */
+const COMING = 5000;
 /** Сколько раз эту реплику поднимали после чужой паузы и когда в последний раз. Браузер стоит на своём: дочитают субтитры */
 const LIFTS = 5;
 let lifts = 0;
@@ -1106,7 +1108,7 @@ let saying = 0;
 let finished = 0;
 /** Она объявляет песню. Сосед мог договорить раньше, и в S.intro этого уже не видно */
 let announcing = false;
-/** Голос отзвучал, или его не будет: новому клипу уже можно вступать */
+/** Голоса ещё нет, уже нет или не будет: клип на iPad и iPhone может звучать, а новый вступать */
 let uttered = false;
 const tape = makeTape();
 let reaction: number | undefined;
@@ -1269,12 +1271,11 @@ function say(p: View) {
   aside = true;
   saying = p.sayn;
   announcing = p.intro;
-  uttered = false;
+  uttered = true;
   lifts = lifted = 0;
   duck(true);
   const text = p.say!;
   const file = p.voice;
-  if (!file) unspoken();
   const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
   setStage();
   if (file) voice.src = tape.url(file);
@@ -1291,15 +1292,22 @@ function say(p: View) {
   };
   if (opening) return void (entrance = start);
   const delay = ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450;
-  // На iPad и iPhone клип как раз вступает: ждём, пока пойдёт, иначе он щёлкнет под голосом. Не дождались: говорим так
-  const late = Date.now() + delay + 2000;
+  if (!jealous || !file) return void (talking = setTimeout(start, delay)); // здоровается сразу после заставки
+  // На iPad и iPhone клип замолкает, только когда запись приехала: иначе вместо неё стояла бы тишина. Клипу надо успеть
+  // стихнуть, а новому пойти, не то он щёлкнет под голосом. Не дождались: говорим так
+  const since = Date.now();
+  let came = 0;
   const calm = () => {
-    const opens = jealous && !uttered && (leaving || (!video.paused && !moving())) && Date.now() < late;
-    if (opens) talking = setTimeout(calm, 100);
+    const now = Date.now();
+    if (!came && (voice.readyState || now - since > COMING)) {
+      came = now;
+      uttered = false;
+    }
+    const opens = leaving || video.ended || (!video.paused && !(moving() && video.muted));
+    if (!came || now - since < delay || (opens && now - came < delay + 2000)) talking = setTimeout(calm, 100);
     else start();
   };
-  // Здоровается сразу после заставки. На iPad клипу надо успеть стихнуть
-  talking = setTimeout(calm, delay);
+  calm();
 }
 
 /** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */

@@ -408,7 +408,7 @@ try {
     until("и дошёл до обычной громкости", async () => (await pad.look()).volume > normal() * 0.8, 6000);
   await rises();
 
-  // Запись не пришла вовсе. Под субтитрами была бы полная тишина: музыка возвращается сразу, и следующая песня их не ждёт.
+  // Запись не пришла вовсе. Клип немым её не ждёт, под субтитрами музыка возвращается, и следующая песня их не ждёт.
   // Перебивка бывает через песню
   await pad.page.route("**/voice/*", () => {});
   const plain = hand.view().n;
@@ -418,12 +418,38 @@ try {
   await near(16);
   await until("перебивка, а записи нет", () => hand.view().intro, 25_000);
   const lettered = async () => (await pad.look()).talks && (await loudly());
+  await until("Аркадий в кадре", async () => (await pad.look()).aside);
+  await Bun.sleep(3000); // за это время музыка не замолкла
+  check("iPad: записи ещё нет, музыка играет", !(await pad.look()).talks && (await loudly()), await pad.look());
   await until("начал", async () => (await pad.look()).talks);
-  await until("iPad: голоса нет, музыка вернулась под субтитры", lettered, 5000);
+  await until("iPad: голоса нет, музыка вернулась под субтитры", lettered, 6000);
   await until("iPad: новая песня субтитров не ждёт", async () => hand.view().n > wordless && (await lettered()), 8000);
   await until("дочитал", async () => !(await pad.look()).aside);
   await pad.page.unroute("**/voice/*");
   await rises();
+
+  // Запись едет четыре секунды: музыка её дожидается, и Аркадий говорит голосом
+  take = await tone(4);
+  let slow = true;
+  await pad.page.route("**/voice/*", async (r) => {
+    const first = slow && r.request().resourceType() === "media";
+    if (first) slow = false;
+    if (first) await Bun.sleep(4000);
+    await r.continue();
+  });
+  await pad.forget();
+  hand.send({ ask: "Как дела?" });
+  await until("Аркадий в кадре", async () => (await pad.look()).aside);
+  const asked = Date.now();
+  await until("клип замолчал", async () => (await pad.look()).muted);
+  const played = Date.now() - asked;
+  await until("договорил", async () => !(await pad.look()).aside);
+  const tardy = await pad.look();
+  check("iPad: пока запись едет, музыка играет", !slow && played > 3000, [slow, played]);
+  check("iPad: запись опоздала, но прозвучала целиком", whole(tardy, 4), tardy.heard);
+  await pad.page.unroute("**/voice/*");
+  await rises();
+  take = mp3;
 
   // Голос остановил сам браузер: сначала один раз, потом при каждой попытке продолжить
   await pad.forget();
