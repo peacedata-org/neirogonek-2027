@@ -154,7 +154,6 @@ export class Show {
   readonly s: Saved;
   /** Пояс телевизора, в минутах от Гринвича. Сервер может стоять в другой стране */
   zone = MOSCOW;
-  suggested?: Country;
   /** Рекламный ролик. null: рекламы нет */
   ad: Song | null = null;
   /** Сколько секунд звучит запись этой реплики. null: записи нет */
@@ -941,9 +940,9 @@ export class Show {
     const { key } = PANEL[at]!;
     if (key === "kar" || key === "talks") return this.do({ a: key });
     if (key === "eve") {
-      const first = this.suggested ?? "ru";
-      const options = ["bells", first, ...lands.filter((c) => c !== first), "tv"];
-      const current = s.eve === "show" ? (s.country ?? first) : (s.eve ?? DEFAULT);
+      const options = ["bells", ...lands, "tv"];
+      const choice = s.eve ?? DEFAULT;
+      const current = choice === "show" ? (s.country ?? "ru") : choice;
       const at = options.indexOf(current) + (a === "left" ? -1 : 1);
       const x = options[(at + options.length) % options.length]!;
       return this.do({ a: x === "bells" || x === "tv" ? "eve" : "country", x });

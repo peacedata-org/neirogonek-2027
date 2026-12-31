@@ -826,6 +826,52 @@ test("рассылка ждёт, но не для него: телевизору
   expect(anna.news().at(-1)).toEqual({ type: "did", id: 6 });
 });
 
+test("полночь: только старый выбор сбрасывается, следующая смена переживает перезапуск", async () => {
+  const first = studio();
+  const { room, anna } = await first.evening();
+  await anna.send({ do: { a: "zone", x: 300 } });
+  first.rooms.finish();
+  const file = `${first.dir}/rooms/${room}.json`;
+  const old = JSON.parse(readFileSync(file, "utf8"));
+  delete old.eveRussia2027;
+  writeJson(file, { ...old, eve: "tv", country: "kz", eveOff: 123 });
+  const updated = studio({ dir: first.dir });
+  const current = await updated.evening(room);
+  expect(current.tv.view().midnight).toMatchObject({ choice: "show", country: "ru", picked: false });
+  expect(current.anna.view().zone).toBe(300);
+  await current.anna.send({ do: { a: "eve", x: "bells" } });
+  updated.rooms.finish();
+  const again = studio({ dir: first.dir });
+  expect((await again.evening(room)).tv.view().midnight).toMatchObject({ choice: "bells", picked: true });
+  again.rooms.finish();
+});
+
+test("полночь: первый экран начинает с России независимо от места, после перезапуска остаётся выбор гостя", async () => {
+  const first = studio();
+  const cases = [
+    { area: "Казахстан", pick: { a: "country", x: "by" }, expected: { choice: "show", country: "by" } },
+    { area: "Украина", pick: { a: "eve", x: "bells" }, expected: { choice: "bells" } },
+    { area: null, pick: { a: "eve", x: "tv" }, expected: { choice: "tv" } },
+  ].map((item) => ({ ...item, room: crypto.randomUUID() }));
+  for (const { room, area, pick, expected } of cases) {
+    const place = area ? { area, net: "Сеть", host: false } : null;
+    const tv = await first.enter(room, "tv", true, { place });
+    const phone = await first.enter(room, ANNA);
+    await wait();
+    for (const x of [tv, phone]) expect(x.view().midnight).toMatchObject({ choice: "show", country: "ru" });
+    await phone.send({ do: pick });
+    expect(tv.view().midnight).toMatchObject(expected);
+  }
+  first.rooms.finish();
+  const later = studio({ dir: first.dir });
+  for (const { room, expected } of cases) {
+    const tv = await later.enter(room, "tv", true, { place: { area: "Москва", net: "Сеть", host: false } });
+    await wait();
+    expect(tv.view().midnight).toMatchObject(expected);
+  }
+  later.rooms.finish();
+});
+
 test("полночь забрала команду: ответ сразу, а «Без звука» делает, что просили", async () => {
   const { anna, first, say } = await pair();
   await anna.send({ do: { a: "drill", x: "short" }, id: 1 });

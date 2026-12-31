@@ -233,7 +233,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
           : !repeat && kind && t < noticeUntil
             ? alertText(e, kind) + (kind === "choose" ? " " + how : "")
             : offer
-              ? `В полночь будут Аркадий и куранты. Можно и с обращением президента. ${how}`
+              ? `Включено обращение президента России. Изменить выбор можно в настройках. ${how}`
               : warning(e, t, S.mode === "game" || S.mode === "story")
         : "";
     if (text) put(notice, text);

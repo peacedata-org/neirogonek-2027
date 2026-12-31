@@ -320,6 +320,7 @@ export class Rooms {
       facts?: Fact[];
       parts?: Parts;
       used?: string[];
+      eveRussia2027?: boolean;
       menuSize?: number;
       menu?: (string | undefined)[];
       sel?: number;
@@ -351,6 +352,8 @@ export class Rooms {
     }
     const known = this.remember(id, ip, !!demo);
     const show = new Show(this.songs, TILES, alive, Math.random, this.quiz, parts?.owners);
+    // Один раз возвращаем старые комнаты к российскому обращению. Выбор после обновления сохраняем.
+    if (saved && !saved.eveRussia2027) Object.assign(show.s, { eve: null, country: null, announcedAt: 0, eveOff: 0 });
     if (!known.demo) show.ad = this.ad;
     const watch = new Watch(id, known.demo);
     return new Room(
@@ -1046,24 +1049,6 @@ class Room {
   private hushed = 0;
   private announcementCountry?: Country;
 
-  /** Для России геобаза возвращает регион, для остальных стран — название по-русски. */
-  private country(): Country {
-    if (this.show.s.country) return this.show.s.country;
-    if (!this.show.suggested) {
-      const area = this.tvs[0]?.data.place?.area;
-      if (area)
-        this.show.suggested =
-          area === "Казахстан"
-            ? "kz"
-            : area === "Украина"
-              ? "ua"
-              : area === "Беларусь" || area === "Белоруссия"
-                ? "by"
-                : "ru";
-    }
-    return this.show.suggested ?? "ru";
-  }
-
   private eve(): Eve {
     const now = Date.now();
     if (this.frozen) {
@@ -1071,8 +1056,8 @@ class Room {
       e.canSkip = now >= e.at && sceneAt(plan(e), now) === "film";
       return e;
     }
-    const country = this.country();
     const { s, zone } = this.show;
+    const country = s.country ?? "ru";
     const { drill } = this;
     const at = drill || newYear(now, zone);
     const choice: Choice = s.eve ?? DEFAULT;
@@ -1649,6 +1634,7 @@ class Room {
     safely("Файл вечера", () =>
       writeJson(this.file, {
         ...this.show.s,
+        eveRussia2027: true,
         menuSize: TILES.length,
         menu: TILES.map(tileKey),
         code: known.code,
