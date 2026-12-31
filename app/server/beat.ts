@@ -138,6 +138,12 @@ export function hear(x: unknown, agent: string, ip: string, songs: Songs = new M
       journal.note("info", "Клип в обход", fail.slice(0, 400), place, true, "Клип еле ехал, брали его по новой связи");
       return true;
     }
+    // Проба зеркала не прошла (taste в web/ahead.ts): дорога чужая или медленная, песни идут с главного сервера, зритель
+    // ничего не заметил. Подвело посреди клипа («mirror let us down»): это уже предупреждение
+    if (page === "clip" && fail === "mirror is out of reach") {
+      journal.note("info", "Зеркала", fail, place, true, "Экран до зеркала не дошёл, берёт клипы с главного сервера");
+      return true;
+    }
     // Ни наш файл, ни сервер ни при чём, и песня тоже любая: одна тихая запись на браузер
     if (page === "clip" && SHUT.test(fail)) {
       const why = "Не пускает видео: сервер отдал, а браузер не взял. Блокировщик, запрет в настройках или робот";
