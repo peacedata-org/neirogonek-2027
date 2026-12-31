@@ -1,5 +1,8 @@
 /** Полночь по секундам. Один и тот же расчёт на сервере и на телевизоре: кто знает время, тот знает, что на экране. */
 
+export const COUNTRIES = { ru: "Россия", by: "Беларусь", kz: "Казахстан", ua: "Украина" } as const;
+export type Country = keyof typeof COUNTRIES;
+export const lands = Object.keys(COUNTRIES) as Country[];
 /** show: Аркадий, обращение президента и куранты. bells: Аркадий и наши часы. tv: эфир молчит, смотрим обычный канал */
 export type Choice = "show" | "bells" | "tv";
 export const CHOICES: Choice[] = ["bells", "show", "tv"];
@@ -31,6 +34,12 @@ export type Rec = {
 export type Said = { text: string; voice: string | null; seconds: number };
 export type Eve = {
   choice: Choice;
+  country?: Country;
+  confirmed?: boolean;
+  announcement?: { from: number; said: Said };
+  canSkip?: boolean;
+  skippedAt?: number;
+  reminder?: "choose" | "missing";
   /** Выбрали сами или стоит по умолчанию */
   picked: boolean;
   /** Момент полуночи, миллисекунды по серверу */
@@ -76,6 +85,7 @@ export function trueZone(zone: number, tvClock: number, now: number) {
 
 export type Scene = "" | "host" | "film" | "clock" | "party";
 export type Plan = {
+  announcement?: Eve["announcement"];
   from: number;
   /** Начало записи, null: идут наши часы */
   film: number | null;
@@ -100,12 +110,24 @@ export function plan(e: Eve, broken = false): Plan | null {
     t += (said.seconds + GAP) * 1000;
     return line;
   });
-  const party = rec ? next + rec.end * 1000 : e.at + (STROKES[11]! + STROKE) * 1000;
+  const party = e.skippedAt ?? (rec ? next + rec.end * 1000 : e.at + (STROKES[11]! + STROKE) * 1000);
   lines.push({ from: party + 1200, said: e.cheer });
-  return { from, film: rec ? next : null, clock: next, party, to: party + (e.cheer.seconds + 6) * 1000, lines };
+  if (e.announcement) lines.unshift(e.announcement);
+  return {
+    announcement: e.announcement,
+    from,
+    film: rec ? next : null,
+    clock: next,
+    party,
+    to: party + (e.cheer.seconds + 6) * 1000,
+    lines,
+  };
 }
 export function sceneAt(p: Plan | null, now: number): Scene {
-  if (!p || now < p.from || now >= p.to) return "";
+  if (!p) return "";
+  const a = p.announcement;
+  if (a && now >= a.from - 1500 && now < a.from + a.said.seconds * 1000 + 500) return "host";
+  if (now < p.from || now >= p.to) return "";
   if (now < p.clock) return "host";
   if (now >= p.party) return "party";
   return p.film === null ? "clock" : "film";
@@ -115,6 +137,29 @@ export function sceneAt(p: Plan | null, now: number): Scene {
 const startOf = (e: Eve) => (e.choice === "tv" ? e.at - HUSH : plan(e)!.from);
 /** О полуночи вот-вот предупредят, уже предупредили, или она идёт: другим плашкам на экране не место */
 export const eveNear = (e: Eve, now: number) => !e.off && now > startOf(e) - 11 * MINUTE && now < (plan(e)?.to ?? e.at);
+const presidentOf = { ru: "России", by: "Беларуси", kz: "Казахстана", ua: "Украины" };
+export const unavailable = (country: Country) => `Обращения президента ${presidentOf[country]} в нашем эфире не будет.`;
+export function noAddress(e: Eve) {
+  return !!e.country && e.country !== "ru" && !e.drill && !e.off && (!e.picked || e.choice === "show");
+}
+export const announcement = (country: Country) =>
+  `Друзья, через полчаса Новый год! К сожалению, президент ${presidentOf[country]} в нашу студию сегодня не заглянет. Видимо, выбрал канал покрупнее. Я не обижаюсь! Если хотите послушать его поздравление, переключайтесь на телевидение, а потом бегом обратно! Ну а кто остаётся — того поздравлю лично я, Аркадий Мандаринов!`;
+
+export function reminder(e: Eve, now: number): Eve["reminder"] {
+  if (e.drill || e.off || e.at <= now || (e.picked && e.choice !== "show")) return;
+  const left = (e.at - now) / MINUTE;
+  if (left > 30) return;
+  if (noAddress(e) || (e.choice === "show" && !e.rec && left <= 15)) return "missing";
+  if (e.confirmed === false) return "choose";
+}
+export function alertText(e: Eve, kind: NonNullable<Eve["reminder"]>) {
+  if (noAddress(e))
+    return `${unavailable(e.country!)} Посмотрите его по ТВ и возвращайтесь! Здесь вас поздравит Аркадий.`;
+  const name = COUNTRIES[e.country ?? "ru"];
+  return kind === "choose"
+    ? `В полночь · ${name}. Проверьте страну и выберите, что смотреть.`
+    : `${name}: записи обращения пока нет. Хотите услышать президента — включите местный телеканал. У нас будут Аркадий и куранты.`;
+}
 /** Предупреждаем заранее, чтобы ничего не оборвать на полуслове */
 export function warning(e: Eve, now: number, busy: boolean): string {
   if (e.off || now >= e.at) return "";
@@ -141,4 +186,10 @@ export const BEFORE = {
 };
 export const CHEER =
   "Ура! С Новым годом, дорогие мои! С новым счастьем! Обнимайте всех, до кого дотянетесь. А теперь музыка: праздник только начинается!";
-export const EVE_LINES = [...SPEECH, BEFORE.show, BEFORE.bells, CHEER];
+export const EVE_LINES = [
+  ...SPEECH,
+  BEFORE.show,
+  BEFORE.bells,
+  CHEER,
+  ...lands.filter((c) => c !== "ru").map(announcement),
+];

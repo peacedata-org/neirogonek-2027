@@ -3,7 +3,7 @@ import { FIRST, LATER_ARTISTS } from "./first.ts";
 import { previousFrames } from "./frames.ts";
 import { previousPotter } from "./potter.ts";
 import { entrance, HELLOS, opener } from "./hello.ts";
-import { CHOICES, DEFAULT, newYear } from "./parts/midnight-plan.ts";
+import { CHOICES, type Country, DEFAULT, lands, newYear } from "./parts/midnight-plan.ts";
 import { ADULT, allowed, byDefault, fits, type Phase, phaseAt, rough, SHELVES, type Taste, tuning } from "./taste.ts";
 import { GUIDE, PANEL, tileKey } from "../tiles.ts";
 import { gameTurn, hhmm, MOSCOW, OWN_MIN } from "../shared.ts";
@@ -47,6 +47,8 @@ type Saved = State & {
   /** Клипы гостей по ссылке, живут сутки */
   mine: Song[];
   /** Полночь, из которой вышли, и пояс, поправленный с телефона */
+  country: Country | null;
+  announcedAt: number;
   eveOff: number;
   zoneFix: number | null;
   /** Реклама. from: с какого времени ждём следующего показа, shown: сколько уже было.
@@ -152,6 +154,7 @@ export class Show {
   readonly s: Saved;
   /** Пояс телевизора, в минутах от Гринвича. Сервер может стоять в другой стране */
   zone = MOSCOW;
+  suggested?: Country;
   /** Рекламный ролик. null: рекламы нет */
   ad: Song | null = null;
   /** Сколько секунд звучит запись этой реплики. null: записи нет */
@@ -204,6 +207,8 @@ export class Show {
       held: [],
       wide: undefined,
       eve: null,
+      country: null,
+      announcedAt: 0,
       eveOff: 0,
       zoneFix: null,
       ad: { from: null, shown: 0, now: null },
@@ -269,8 +274,23 @@ export class Show {
   /** Относится к дому, а не к компании за столом: переходит и в новый вечер, и обратно. Выбор на полночь и выход из неё
    *  тоже, иначе куранты пропали бы или пробили второй раз. Счётчики только растут: по ним узнаём опоздавшее */
   private get house() {
-    const { vol, mute, kar, sms, shift, wide, eve, eveOff, zoneFix, n, seek, sayn } = this.s;
-    return { vol, mute, kar, sms, shift: { ...shift }, wide, eve, eveOff, zoneFix, n: n + AHEAD, seek, sayn };
+    const { vol, mute, kar, sms, shift, wide, eve, country, announcedAt, eveOff, zoneFix, n, seek, sayn } = this.s;
+    return {
+      vol,
+      mute,
+      kar,
+      sms,
+      shift: { ...shift },
+      wide,
+      eve,
+      country,
+      announcedAt,
+      eveOff,
+      zoneFix,
+      n: n + AHEAD,
+      seek,
+      sayn,
+    };
   }
   /** Новый вечер в том же доме. Из прошлого берём ещё номера показанных кадров и вопросов про Гарри Поттера,
    *  чтобы они не повторялись. Настроение уходит, а с ним и разрешение на песни 18+ */
@@ -422,6 +442,8 @@ export class Show {
       phase: _h,
       later: _l,
       held: _d,
+      country: _country,
+      announcedAt: _announced,
       eveOff: _e,
       zoneFix: _z,
       ad: _a,
@@ -919,8 +941,12 @@ export class Show {
     const { key } = PANEL[at]!;
     if (key === "kar" || key === "talks") return this.do({ a: key });
     if (key === "eve") {
-      const at = CHOICES.indexOf(s.eve ?? DEFAULT) + (a === "left" ? -1 : 1);
-      return this.do({ a: "eve", x: CHOICES[(at + CHOICES.length) % CHOICES.length] });
+      const first = this.suggested ?? "ru";
+      const options = ["bells", first, ...lands.filter((c) => c !== first), "tv"];
+      const current = s.eve === "show" ? (s.country ?? first) : (s.eve ?? DEFAULT);
+      const at = options.indexOf(current) + (a === "left" ? -1 : 1);
+      const x = options[(at + options.length) % options.length]!;
+      return this.do({ a: x === "bells" || x === "tv" ? "eve" : "country", x });
     }
     if (a === "ok") return false;
     return this.do({ a: a === "right" ? "vp" : "vm" });
@@ -932,14 +958,18 @@ export class Show {
     Object.assign(this.s, { panel: null, again: null, qr: false });
   }
   /** Новый год наступил. Игру и передачу продолжаем с того же места, иначе ставим новогоднюю песню. */
-  celebrate() {
+  celebrate(watched = false) {
     const s = this.s;
     s.paused = false;
     if (s.mode === "game" || s.mode === "story") return;
     if (s.mode !== "rest") this.go("clip");
     const ahead = s.order.map((_, k) => this.at(s.i + 1 + k));
-    const song = ahead.find((x) => x.group === "ng" && x.id !== this.cur.id && this.fits(x.id));
-    if (song) this.do({ a: "playNow", x: song.id });
+    const song =
+      (watched && ahead.find((x) => x.clip === "ng-vyuga-77" && this.fits(x.id))) ||
+      ahead.find((x) => x.group === "ng" && x.id !== this.cur.id && this.fits(x.id));
+    if (song?.id === this.cur.id) this.start();
+    else if (song) this.do({ a: "playNow", x: song.id });
+    else this.jump();
     s.since = 0;
   }
 
@@ -1258,6 +1288,13 @@ export class Show {
         else if (want) s.taste = { ...s.taste, [key]: want };
         else delete s.taste[key];
         this.retune();
+        return true;
+      }
+      case "country": {
+        const country = lands.find((code) => code === x);
+        if (!country || (country === s.country && s.eve === "show")) return false;
+        s.country = country;
+        s.eve = "show";
         return true;
       }
       case "eve": {

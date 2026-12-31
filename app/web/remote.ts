@@ -20,7 +20,7 @@ import { paths, prepareQuestions } from "./paths.ts";
 import { follow, mountLearn } from "./learn.ts";
 import { lazy } from "./lazy.ts";
 import { live } from "./live.ts";
-import { midnightOn, mount as mountMidnight, mountTile } from "./parts/midnight.ts";
+import { midnightOn, mount as mountMidnight, mountReminder, mountTile } from "./parts/midnight.ts";
 import { moodArt, MOODS } from "./moods.ts";
 import { button, mountMusic } from "./music.ts";
 import { Pace } from "./pace.ts";
@@ -877,6 +877,11 @@ drawDeal();
 const midnight = document.createElement("section");
 $("basics").after(midnight);
 const drawMidnight = mountMidnight(midnight, act);
+const drawReminder = mountReminder(() => {
+  leaveTip();
+  open("more");
+  midnight.scrollIntoView({ block: "start" });
+});
 /** «Начать новый вечер», а сразу после него «Вернуть прошлый»: пультов в гостях много, и нажать мог кто угодно */
 const renewal = document.createElement("button");
 renewal.id = "renew";
@@ -970,6 +975,7 @@ function show(p: View) {
   setVol(p);
   drawHome(p);
   drawMidnight(p);
+  drawReminder(p);
   drawEvening(p);
   drawTile(p);
   drawPad(p, old);

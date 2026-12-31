@@ -42,6 +42,10 @@ import {
   BEFORE,
   CHEER,
   type Choice,
+  type Country,
+  announcement,
+  noAddress,
+  reminder,
   DEFAULT,
   type Eve,
   eveNear,
@@ -1040,10 +1044,34 @@ class Room {
   /** Запись, которую успели узнать до начала */
   private recIn = "";
   private hushed = 0;
+  private announcementCountry?: Country;
+
+  /** Для России геобаза возвращает регион, для остальных стран — название по-русски. */
+  private country(): Country {
+    if (this.show.s.country) return this.show.s.country;
+    if (!this.show.suggested) {
+      const area = this.tvs[0]?.data.place?.area;
+      if (area)
+        this.show.suggested =
+          area === "Казахстан"
+            ? "kz"
+            : area === "Украина"
+              ? "ua"
+              : area === "Беларусь" || area === "Белоруссия"
+                ? "by"
+                : "ru";
+    }
+    return this.show.suggested ?? "ru";
+  }
 
   private eve(): Eve {
-    if (this.frozen) return this.frozen;
     const now = Date.now();
+    if (this.frozen) {
+      const e = this.frozen;
+      e.canSkip = now >= e.at && sceneAt(plan(e), now) === "film";
+      return e;
+    }
+    const country = this.country();
     const { s, zone } = this.show;
     const { drill } = this;
     const at = drill || newYear(now, zone);
@@ -1055,6 +1083,8 @@ class Room {
     });
     const make = (rec: Eve["rec"]): Eve => ({
       choice: drill && choice === "tv" ? "bells" : choice,
+      country,
+      confirmed: !!s.country,
       picked: s.eve !== null,
       at,
       rec,
@@ -1067,13 +1097,17 @@ class Room {
       drill: !!drill,
       off: s.eveOff === at,
     });
-    const rec = drill ? this.midnight.any() : this.midnight.real(yearOf(at, zone));
-    const eve = make(rec);
-    if (!rec || drill) return eve;
-    // Запись пришла, когда её начало уже позади: не врываемся на полуслове. Только что открытой комнате можно
-    const start = plan({ ...eve, choice: "show", off: false })!.from;
-    if (now < start || now - this.born < 60_000) this.recIn = rec.id;
-    return this.recIn === rec.id ? eve : make(null);
+    // В этом году в эфир берём только российское обращение. Репетировать можно с любым местным файлом.
+    const rec = drill ? this.midnight.any(country) : country === "ru" ? this.midnight.real(yearOf(at, zone)) : null;
+    let eve = make(rec);
+    if (rec && !drill) {
+      // Не врываемся на полуслове, если запись появилась слишком поздно.
+      const start = plan({ ...eve, choice: "show", off: false })!.from;
+      if (now < start || now - this.born < 60_000) this.recIn = rec.id;
+      if (this.recIn !== rec.id) eve = make(null);
+    }
+    if (!sceneAt(plan(eve), now)) eve.reminder = reminder(eve, now);
+    return eve;
   }
 
   /** Экран пропал и не сказал, что договорил перебивку. Говорим за него: иначе «Дальше» прерывало бы тишину */
@@ -1097,6 +1131,20 @@ class Room {
     const { show } = this;
     const { on, mode } = show.s;
     const eve = this.eve();
+    const until = eve.at - now;
+    if (!this.eveOn && noAddress(eve) && until < HORIZON && until > 29 * 60_000 && show.s.announcedAt !== eve.at) {
+      const country = eve.country!;
+      const text = announcement(country);
+      if (this.announcementCountry !== country) {
+        this.announcementCountry = country;
+        void this.voice.say(text);
+      }
+      if (until <= 30 * 60_000 && on && mode !== "tv" && !show.moment && this.tvs.length) {
+        show.s.announcedAt = eve.at;
+        const seconds = this.voice.seconds(text) ?? 1.5 + text.length / 14;
+        eve.announcement = { from: now + 1500, said: { text, seconds, voice: this.voice.ready(text) } };
+      }
+    }
     const p = plan(eve);
     if (eve.choice === "tv" && !eve.off && on && !show.moment && now >= eve.at - HUSH && now < eve.at)
       if (this.hushed !== eve.at) {
@@ -1112,7 +1160,7 @@ class Room {
       this.frozen = active ? eve : null;
       if (active) show.giveWay();
       else {
-        if (now >= eve.at && !eve.drill && !eve.off) show.celebrate();
+        if (now >= eve.at && !eve.off) show.celebrate(p?.film != null && eve.skippedAt === undefined);
         this.drill = 0;
       }
       this.publish();
@@ -1132,6 +1180,13 @@ class Room {
 
   /** Команды полуночи. true: дальше команду не пускаем */
   private eveDo({ a, x }: Command): boolean {
+    if (this.frozen?.announcement && (a === "country" || a === "eve")) {
+      if (!(a === "eve" && x === "off") && !this.show.do({ a, x })) return true;
+      // Выход из объявления не отменяет настоящую полночь.
+      this.frozen = null;
+      this.tick();
+      return true;
+    }
     if (a === "drill") {
       const { on, mode } = this.show.s;
       const now = Date.now();
@@ -1143,6 +1198,17 @@ class Room {
       this.drill = x === "short" ? now + 40_000 : now + 6000 + this.drill - p.from;
       for (const { said } of p.lines) if (!said.voice) void this.voice.say(said.text);
       this.publish();
+      return true;
+    }
+    if ((a === "next" || a === "right") && this.frozen) {
+      const now = Date.now();
+      if (now >= this.frozen.at && sceneAt(plan(this.frozen), now) === "film") {
+        // После поздравления не возвращаемся в ещё идущую запись, даже после перезапуска.
+        if (!this.frozen.drill) this.show.s.eveOff = this.frozen.at;
+        this.frozen.skippedAt = now;
+        this.save();
+        this.publish();
+      }
       return true;
     }
     if (a === "eve" && x === "off") {

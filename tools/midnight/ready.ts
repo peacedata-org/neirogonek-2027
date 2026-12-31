@@ -2,7 +2,9 @@
  *  bun tools/midnight/ready.ts ФАЙЛ            31 декабря: файл или страница kremlin.ru
  *    --mark 5:12.4   полночь на этой секунде исходника, если поиск ошибся
  *    --at first      полночь на первом ударе (peal начало перезвона, last последний удар)
- *    --end 6:30      докуда показывать. По умолчанию до конца последнего удара. --full: до конца записи
+ *    --end 6:30      докуда показывать. Локальный файл без --end идёт целиком
+ *    --country ru    ru (по умолчанию), by, kz или ua
+ *    --declick       ослабить щелчки в речи до перезвона
  *    --test          для репетиций: в настоящую полночь такая запись не попадёт
  *    --local         только сюда, без сервера
  *    --yes           не переспрашивать
@@ -14,19 +16,19 @@ import { parseArgs } from "node:util";
 import { gainOf, loudness } from "../../app/server/songs.ts";
 import { readRec } from "../../app/server/midnight.ts";
 import { RATE } from "../../app/server/rate.ts";
-import type { Rec } from "../../app/server/parts/midnight-plan.ts";
+import { lands, type Rec } from "../../app/server/parts/midnight-plan.ts";
 import { findChimes } from "./chimes.ts";
 
 const text = { type: "string" } as const;
 const flag = { type: "boolean" } as const;
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
-  options: { mark: text, at: text, end: text, full: flag, test: flag, local: flag, yes: flag, remove: flag },
+  options: { country: text, declick: flag, mark: text, at: text, end: text, full: flag, test: flag, local: flag, yes: flag, remove: flag },
 });
 const DATA = process.env.SHOW_DATA ?? `${import.meta.dir}/../../data`;
 const FAR = "neirogonek:/srv/neirogonek/data";
 const SITE = "https://neirogonek.dorblustudio.ru";
-const NAME = opt.test ? "test" : "current";
+
 /** Больше на телевизор не отправляем: файл должен уместиться в запасе рядом с песнями */
 const MAX = 60e6;
 const HEAD = 480;
@@ -48,6 +50,9 @@ const seconds = (x: string) => {
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 const ask = (question: string) => opt.yes || /^(y|yes|д|да)$/i.test(prompt(`${question} [да/нет]`)?.trim() ?? "");
 
+const country = lands.find((code) => code === (opt.country ?? "ru")) ?? stop(`--country: укажите ${lands.join(", ")}`);
+const suffix = country === "ru" ? "" : `-${country}`;
+const NAME = (opt.test ? "test" : "current") + suffix;
 if (opt.remove) {
   rmSync(`${DATA}/midnight/${NAME}.json`, { force: true });
   if (!opt.local) await sh(["ssh", "neirogonek", `rm -f /srv/neirogonek/data/midnight/${NAME}.json`]);
@@ -61,7 +66,9 @@ const tmp = mkdtempSync(`${tmpdir()}/midnight-`);
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 
 let credit = "Запись обращения";
-if (/^https?:/.test(source)) {
+const remote = /^https?:/i.test(source);
+if (remote) {
+  if (country !== "ru") stop("ссылка на kremlin.ru подходит только для России. Для другой страны укажите файл");
   const { hostname } = new URL(source);
   if (hostname !== "kremlin.ru" && !hostname.endsWith(".kremlin.ru"))
     stop("по ссылке берём только с kremlin.ru: там разрешено. С других сайтов нужно согласие, см. docs/midnight.md");
@@ -89,7 +96,7 @@ const probe = async (file: string) =>
 const was = await probe(source);
 const long = Number(was.format.duration);
 for (const kind of ["video", "audio"]) if (!was.streams.some((s) => s.codec_type === kind)) stop(`в файле нет дорожки ${kind}`);
-if (!(long > 20 && long < 1200)) stop(`странная длина: ${long} с`);
+if (!(long > 20 && long <= 1800)) stop(`странная длина: ${long} с`);
 
 const found = await findChimes(source);
 if (found)
@@ -100,20 +107,27 @@ else console.log("Боя курантов не слышно");
 if (!found && !opt.mark) stop("поставьте метку сами: --mark 5:12.4");
 const mark = opt.mark ? seconds(opt.mark) : found![(opt.at ?? "peal") as "peal"];
 const last = found && found.last > mark - 60 ? found.last : mark + 60;
-const end = opt.full ? long - 0.2 : Math.min(long - 0.2, opt.end ? seconds(opt.end) : last + 7);
+const end = Math.min(long, opt.end ? seconds(opt.end) : remote && !opt.full ? last + 7 : long);
+if (remote && end === long) credit = "Источник: kremlin.ru, CC BY 4.0, запись сжата";
 if (mark >= end) stop("полночь оказалась позже конца показа, поправьте --mark или --end");
 
 console.log(`Перекодирую до ${clock(end)}`);
 const ready = `${tmp}/ready.mp4`;
 const fade = Math.max(0, end - 1.5);
+// Оставляем запас под контейнер, колебания скорости AAC и две секунды буфера.
+const videoRate = Math.min(900, Math.floor(((MAX * 8 * 0.94) / 1000 - 128 * end) / (end + 2)));
+const until = found?.peal ?? mark;
+const sound = ["aresample=async=1:first_pts=0"];
+if (opt.declick) sound.push(`adeclick=t=2.5:b=2:m=s:enable='lt(t,${until})'`);
+sound.push(`afade=t=out:st=${fade}:d=1.5`);
 await sh([
   ..."ffmpeg -v error -y -i".split(" "),
   source,
   ...["-t", String(end), "-map", "0:v:0", "-map", "0:a:0", "-sn", "-dn", "-map_metadata", "-1"],
   // Ключевой кадр каждые две секунды: опоздавший телевизор быстро встаёт на нужное место
   ...["-vf", `scale=-2:'min(${HEAD},ih)',fps=25,format=yuv420p,fade=t=out:st=${fade}:d=1.5`],
-  ..."-c:v libx264 -preset medium -profile:v main -level 3.1 -crf 23 -maxrate 900k -bufsize 1800k -g 50 -sc_threshold 0".split(" "),
-  ...["-af", `aresample=async=1:first_pts=0,afade=t=out:st=${fade}:d=1.5`],
+  ...`-c:v libx264 -preset medium -profile:v main -level 3.1 -crf 23 -maxrate ${videoRate}k -bufsize ${videoRate * 2}k -g 50 -sc_threshold 0`.split(" "),
+  ...["-af", sound.join(",")],
   // Не 48 кГц: на таком звуке приставка Яндекс ТВ роняет плеер
   ...`-c:a aac -b:a 128k -ar ${RATE} -ac 2 -movie_timescale 1000 -movflags +faststart`.split(" "),
   ready,
@@ -126,8 +140,10 @@ if (v.codec_name !== "h264" || a.codec_name !== "aac" || a.sample_rate !== `${RA
   stop("после перекодирования файл не подходит телевизору");
 if (Math.abs(Number(now.format.duration) - end) > 0.5) stop("после перекодирования изменилась длина");
 if (size > MAX) stop(`${Math.round(size / 1e6)} МБ, для телевизора много. Укоротите: --end`);
-const again = found && (await findChimes(ready));
-if (found && found.sure >= 2 && (!again || Math.abs(again.first - found.first) > 0.1)) stop("после перекодирования сдвинулся звук");
+if (found && found.sure >= 2 && end > found.last + 0.5) {
+  const again = await findChimes(ready);
+  if (!again || Math.abs(again.first - found.first) > 0.1) stop("после перекодирования сдвинулся звук");
+}
 
 const file = readFileSync(ready);
 const id = `mn${createHash("sha256").update(file).digest("base64url").slice(0, 9)}`;
@@ -137,7 +153,7 @@ if (!readRec(JSON.stringify(rec))) stop("описание получилось �
 
 // Проба на слух: восемь секунд до метки, на самой метке гудок и белый кадр
 mkdirSync(`${DATA}/midnight`, { recursive: true });
-const trial = `${DATA}/midnight/check.mp4`;
+const trial = `${DATA}/midnight/check${suffix}.mp4`;
 const from = Math.max(0, mark - 8);
 const at = mark - from;
 await sh([
