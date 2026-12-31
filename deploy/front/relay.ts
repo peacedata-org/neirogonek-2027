@@ -27,7 +27,9 @@ const pack = (name: string) => {
   let fd: number;
   try {
     fd = openSync(`${dir}/${name}`, "r");
-  } catch {
+  } catch (e) {
+    // Ошибка чтения не означает, что вечер удалён.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     return JSON.stringify({ gone: name });
   }
   let r: Row, file: Buffer;
@@ -105,7 +107,7 @@ if (process.argv[2] === "send") {
   let since = 0;
   const note = (on: boolean) => writeFileSync(beat, JSON.stringify({ on, got, since, at: Date.now() }));
   const put = (r: Row, body: Uint8Array) => {
-    if (!NAME.test(r.name)) return;
+    if (!NAME.test(r.name) || r.size !== body.byteLength) return;
     const tmp = `${dir}/.${r.name}.live`;
     writeFileSync(tmp, body);
     utimesSync(tmp, r.at / 1000, r.at / 1000);
