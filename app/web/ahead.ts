@@ -210,11 +210,27 @@ export async function reach(clip: string) {
 
 export const ready = (clip: string): Ready | undefined => kept.get(clip);
 
-export async function lyrics(song: Song, signal?: AbortSignal): Promise<Line[]> {
+/** null: слова не дошли, стоит спросить ещё раз. Связь рвётся и посреди ответа, тогда падает уже чтение, а не запрос */
+export async function lyrics(song: Song, signal?: AbortSignal): Promise<Line[] | null> {
   if (!song.words) return [];
-  const r = await fetch(`/words/${song.clip}`, { signal }).catch(() => null);
-  const words = r && r.ok ? ((await r.json()) as { status: string; lines?: Line[] }) : null;
-  return words && words.status !== "none" ? words.lines || [] : [];
+  try {
+    const r = await fetch(`/words/${song.clip}`, { signal });
+    if (!r.ok) return r.status < 500 ? [] : null;
+    const words = (await r.json()) as { status: string; lines?: Line[] };
+    return words.status !== "none" ? words.lines || [] : [];
+  } catch {
+    return null;
+  }
+}
+/** Слова к песне, которая уже идёт. Не дошли: просим ещё через 2, 4, 8 и 16 секунд, а то караоке не было бы до конца
+ *  песни. still: она ещё в эфире? */
+export async function karaoke(song: Song, still: () => boolean): Promise<Line[]> {
+  for (let wait = 2000; ; wait *= 2) {
+    const lines = await lyrics(song);
+    if (lines || wait > 16_000) return lines || [];
+    await new Promise((ok) => setTimeout(ok, wait));
+    if (!still()) return [];
+  }
 }
 
 /** Этот клип сейчас возьмёт из сети сам плеер. Пока его же качает запас, Chrome держит плеер у кэша: пусть сначала бросит.
@@ -445,10 +461,7 @@ async function fetchClip(song: Song) {
       return stop.abort();
     }
     // Слова идут с главного сервера и видео не держат: клип на месте, а их всё нет, ждём ещё десять секунд и берём его без них
-    const words = lyrics(song, stop.signal).then(
-      (lines) => (stop.signal.aborted ? null : lines),
-      () => null,
-    );
+    const words = lyrics(song, stop.signal).then((lines) => (stop.signal.aborted ? null : lines));
     const file = await take();
     row = 0;
     if (byHand) broken++;

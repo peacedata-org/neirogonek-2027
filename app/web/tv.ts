@@ -10,7 +10,7 @@ import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
 import { ending, stopped, voicing } from "./aloud.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
-import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
+import { bent, karaoke, leave, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { voiceAt } from "./ahead.ts";
 import { PANEL, TILES, tileKey } from "../tiles.ts";
 import { countdown, drawClock } from "./clock.ts";
@@ -1027,7 +1027,7 @@ async function load(p: View) {
   else if (pos > 3) player.currentTime = pos;
   player.volume = Math.min(player.volume, 0.02);
   gentleUntil = Date.now() + 1500;
-  const lines = (kept && kept.lines) || (await lyrics(p.song));
+  const lines = (kept && kept.lines) || (await karaoke(p.song, () => loaded === p.n));
   if (loaded === p.n) setLines(lines);
 }
 
