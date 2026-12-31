@@ -105,3 +105,95 @@
 #eve-tile[aria-pressed="true"] .sw {
   background: var(--gold);
 }
+
+/* Одинаковый выбор под башней на «Играх» и под тремя вариантами в «Ещё». */
+.eve-countries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 22px;
+  background: var(--card);
+}
+.eve-countries p {
+  grid-column: 1 / -1;
+  margin: 2px 6px 4px;
+  font-size: 14px;
+}
+.eve-countries .eve-unavailable {
+  margin: 2px 0 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff3d9;
+  color: #21201f;
+}
+.eve-unavailable b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+.eve-countries button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--lift);
+  font-size: 15px;
+}
+.eve-countries i {
+  font: 20px/1 system-ui;
+}
+.eve-countries [aria-pressed="true"] {
+  background: var(--gold);
+  color: #21201f;
+}
+@media (max-width: 355px) {
+  .eve-countries button {
+    gap: 4px;
+    padding: 8px 6px;
+    font-size: 14px;
+  }
+}
+#eve-remote {
+  scroll-margin-top: calc(12px + var(--notch));
+}
+#eve-reminder {
+  position: fixed;
+  z-index: 6;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 14px;
+  right: 14px;
+  margin: auto;
+  max-width: 412px;
+  border-radius: 22px;
+  background: #0a2a63;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+  color: #fff;
+  padding: 16px;
+  font-size: 15px;
+}
+#eve-reminder p {
+  padding-right: 32px;
+}
+#eve-reminder [data-k="choose"] {
+  margin-top: 12px;
+  min-height: 44px;
+  width: 100%;
+  border-radius: 14px;
+  background: var(--gold);
+  color: #21201f;
+}
+#eve-reminder [data-k="close"] {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: none;
+  min-height: 44px;
+  width: 44px;
+}

@@ -841,19 +841,25 @@ async function aged() {
   await page.tap(".dock [data-t=home]");
   const tile = page.locator("#eve-tile");
   const face = () =>
-    tile.evaluate(
-      (e) => [e.getAttribute("aria-pressed"), getComputedStyle(e.querySelector(".sw")!).backgroundColor] as const,
-    );
+    tile.evaluate((e) => ({
+      on: e.getAttribute("aria-pressed"),
+      color: getComputedStyle(e.querySelector(".sw")!).backgroundColor,
+      country: document.querySelector<HTMLElement>('#home [data-country][aria-pressed="true"]')?.dataset.country,
+    }));
   const was = await face();
-  await tile.tap();
-  await wait(700);
-  const now = await face();
-  await tile.tap();
-  await wait(700);
   check(
-    "старый телефон: «Президент и куранты» загорается и гаснет",
-    was[0] === "false" && now[0] === "true" && now[1] !== was[1] && (await face()).join() === was.join(),
-    [...was, ...now].join(),
+    "старый телефон: по умолчанию включено обращение России",
+    was.on === "true" && was.country === "ru",
+    JSON.stringify(was),
+  );
+  await tile.tap();
+  const off = await until("обращение выключено", face, (x) => x.on === "false");
+  await tile.tap();
+  const back = await until("обращение снова включено", face, (x) => x.on === "true");
+  check(
+    "старый телефон: «Президент и куранты» гаснет и загорается вместе с Россией",
+    !off.country && off.color !== was.color && back.country === "ru" && back.color === was.color,
+    JSON.stringify({ was, off, back }),
   );
   const lost = await mute(page);
   check("старый телефон: все aria дошли до атрибутов", !lost.length, lost.slice(0, 4).join("; "));

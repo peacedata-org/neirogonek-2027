@@ -150,7 +150,7 @@ export function paths(solo: boolean): Record<string, Legend | undefined> {
       question,
     ),
     contact: early("Куда написать", more, {
-      at: "#evening ~ .talk summary",
+      at: "#contact summary",
       name: "Обратная связь",
       text: "Здесь почта и Телеграм",
     }),

@@ -156,6 +156,51 @@ describe("первая песня нового вечера", () => {
   });
 });
 
+describe("первая песня после обращения", () => {
+  const song = { ...SONGS[1]!, id: "Нина Бродская — Звенит январская вьюга", clip: "ng-vyuga-77" };
+  const party = () => {
+    const s = new Show([...SONGS, song], TILES, {}, seeded(1));
+    s.do({ a: "go", x: "clip" });
+    if (s.cur.id === song.id) s.do({ a: "next" });
+    return s;
+  };
+
+  it("после полной записи сначала вьюга, затем заказы гостей в прежнем порядке", () => {
+    const s = party();
+    const [a, b] = SONGS.filter((x) => x.id !== s.cur.id).map((x) => x.id) as [string, string];
+    s.do({ a: "add", x: a }, "Аня");
+    s.do({ a: "add", x: b }, "Боря");
+    s.giveWay();
+    s.celebrate(true);
+    expect([s.cur.id, s.s.q, s.ordersOf("Аня"), s.ordersOf("Боря")]).toEqual([song.id, 2, [a], [b]]);
+    s.do({ a: "next" });
+    expect([s.cur.id, s.view().up[0]]).toEqual([a, b]);
+  });
+
+  it("если вьюгу уже заказали, играет один раз; если играла до обращения, начинаем сначала", () => {
+    const s = party();
+    s.do({ a: "add", x: song.id }, "Аня");
+    s.celebrate(true);
+    expect([s.cur.id, s.s.q, s.ordersOf("Аня")]).toEqual([song.id, 0, []]);
+    const n = s.s.n;
+    s.report({ n, pos: 25, dur: 100 });
+    s.celebrate(true);
+    expect([s.cur.id, s.s.n, s.s.pos]).toEqual([song.id, n + 1, 0]);
+  });
+
+  it("при пропуске и без клипа остаётся обычная новогодняя песня", () => {
+    for (const [s, watched] of [
+      [party(), false],
+      [start(), true],
+    ] as const) {
+      const first = SONGS.find((x) => x.group === "ng" && x.id !== s.cur.id)!;
+      s.do({ a: "add", x: first.id });
+      s.celebrate(watched);
+      expect(s.cur.id).toBe(first.id);
+    }
+  });
+});
+
 describe("музыка", () => {
   it("играет заказы по очереди, даже уже сыгранные", () => {
     const s = start();
@@ -1673,8 +1718,11 @@ describe("пульт во время клипа", () => {
     expect([s.s.vol, s.s.panel]).toEqual([vol + 5, 2]);
     s.do({ a: "down" });
     s.do({ a: "right" });
-    expect(s.s.eve).toBe("show");
+    expect([s.s.eve, s.s.country]).toEqual(["show", "by"]);
     s.do({ a: "left" });
+    expect([s.s.eve, s.s.country]).toEqual(["show", "ru"]);
+    s.do({ a: "left" });
+    expect(s.s.eve).toBe("bells");
     s.do({ a: "left" });
     expect(s.s.eve).toBe("tv");
     s.do({ a: "down" });

@@ -1,0 +1,586 @@
+/* «На мандарины»: донат каналу. Вид как у открытки «Поделиться»: почти чёрный фон, косые плашки, мандарины в 3D */
+@font-face {
+  font-family: "Dela";
+  font-display: swap;
+  src: url("./hello/dela-400-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Dela";
+  font-display: swap;
+  src: url("./hello/dela-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC;
+}
+@font-face {
+  font-family: "Golos";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/golos.woff2") format("woff2");
+}
+:root {
+  --night: #100f15;
+  --card: #1f1d29;
+  --lilac: #c0aefd;
+  --pink: #f237f0;
+  --dim: #b5b1c4;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 16px 16px 40px;
+  background: var(--night);
+  color: #fff;
+  font:
+    17px/1.4 Golos,
+    system-ui,
+    sans-serif;
+  overflow-x: hidden;
+}
+img,
+svg {
+  display: block;
+  height: auto;
+}
+.logo {
+  display: block;
+  width: 150px;
+}
+.logo img {
+  width: 100%;
+}
+main {
+  max-width: 440px;
+  margin: 0 auto;
+}
+.hero {
+  width: 230px;
+  margin: 4px auto 0;
+}
+.ark {
+  width: 100%;
+}
+/* Ящик закрывает Аркадия по пояс. Мандарины лежат между задней и передней стенками: их сыплет tips.ts */
+.box {
+  position: relative;
+  margin-top: -2.3%;
+}
+.box img {
+  position: relative;
+  width: 100%;
+}
+.box i {
+  position: absolute;
+  width: 21%;
+  height: 54.4%;
+  background: url("./tips/one.webp") center / contain no-repeat;
+  opacity: 0;
+  transform: translate(-50%, -190%) rotate(calc(var(--r) * 3));
+}
+.box img:last-child {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.box .in {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(var(--r));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .box i {
+    transition:
+      transform 0.28s cubic-bezier(0.4, 0, 1, 1),
+      opacity 0.12s;
+  }
+  .brows {
+    transition: transform 0.25s;
+  }
+}
+.wow .brows {
+  transform: translateY(-16px);
+}
+h1 {
+  position: relative;
+  margin: -34px 0 0;
+  text-align: center;
+  font:
+    400 30px/1.1 Dela,
+    Golos,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--night);
+  transform: rotate(-3deg);
+}
+h1 span {
+  display: table;
+  margin: 0 auto;
+  padding: 5px 16px 10px;
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--pink);
+}
+h1 span + span {
+  position: relative;
+  left: 24px;
+  margin-top: -2px;
+  padding: 3px 14px 8px;
+  font-size: 22px;
+  background: var(--lilac);
+}
+.lead {
+  margin: 26px 0 0;
+  text-align: center;
+  text-wrap: balance;
+}
+/* Фраза растёт вместе с суммой, а ползунок под пальцем прыгать не должен: место под три строки есть всегда */
+#saying {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 67px;
+  font-size: 16px;
+}
+.much {
+  margin-top: 16px;
+  text-align: center;
+}
+.much > label {
+  color: var(--dim);
+}
+#name {
+  display: block;
+  margin: 0 0 12px;
+  font:
+    400 24px/1.25 Dela,
+    Golos,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+/* Как громкость на пульте, только вместо ручки мандарин. --p: доля от 0 до 1 */
+#range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 60px;
+  margin: 0;
+  padding: 0;
+  border-radius: 30px;
+  --p: 0.04;
+  background: linear-gradient(
+    90deg,
+    #ff7d0f calc(30px + (100% - 60px) * var(--p)),
+    var(--card) calc(30px + (100% - 60px) * var(--p))
+  );
+  cursor: grab;
+  touch-action: pan-y;
+}
+#range:active {
+  cursor: grabbing;
+}
+#range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  background: url("./tips/one.webp") center / 50px no-repeat #fff;
+}
+#range::-moz-range-thumb {
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: url("./tips/one.webp") center / 50px no-repeat #fff;
+}
+/* Стрелочки справа от мандарина: туда и тянуть. Тронули ползунок, и их нет */
+.track {
+  position: relative;
+}
+.track svg {
+  position: absolute;
+  right: 22px;
+  top: 18px;
+  width: 60px;
+  height: 24px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  pointer-events: none;
+}
+.hint svg {
+  opacity: 1;
+}
+.track path {
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hint path {
+    animation: lead 1.4s 10 both;
+  }
+  .hint path:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .hint path:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+  @keyframes lead {
+    0%,
+    60%,
+    100% {
+      opacity: 0.2;
+    }
+    25% {
+      opacity: 1;
+    }
+  }
+}
+.exact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+}
+.exact[hidden] {
+  display: none;
+}
+.exact button {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: var(--card);
+  color: #fff;
+  font: inherit;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.exact button:active {
+  background: #35313f;
+}
+.exact label {
+  margin: 0 12px;
+  font-size: 24px;
+  font-weight: 800;
+}
+#own {
+  width: 108px;
+  height: 52px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+#own::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+/* Плашки, как в заголовке: сплошной цвет и жёсткая тень. Нажали, и плашка садится на неё */
+.pay {
+  display: block;
+  width: calc(100% - 5px);
+  min-height: 66px;
+  margin-top: 16px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--lilac);
+  box-shadow: 5px 5px 0 var(--pink);
+  color: var(--night);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pay:active {
+  transform: translate(4px, 4px);
+  box-shadow: 1px 1px 0 var(--pink);
+}
+#thanks .pay {
+  padding-top: 21px;
+}
+.lead + .pay {
+  margin-top: 26px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+.row span {
+  flex: 1;
+  min-width: 0;
+}
+.sign {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 14px;
+}
+#total {
+  font:
+    400 24px/1 Dela,
+    Golos,
+    sans-serif;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* Знака рубля в Dela нет, а обычный рядом с ней тонкий */
+#total b {
+  font:
+    800 22px/1 Golos,
+    sans-serif;
+}
+.to {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sbp {
+  background: #fff;
+}
+.pay small {
+  display: block;
+  margin-top: 2px;
+  color: #5b5768;
+  font-size: 14px;
+  font-weight: 400;
+}
+/* Кошелёк и крипта есть не у всех: та же строка, но тише */
+.purse,
+.purse:active {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 18px;
+  background: var(--card);
+  box-shadow: none;
+  color: #fff;
+  font-size: 17px;
+}
+.purse .to {
+  width: 22px;
+  height: 22px;
+  color: var(--dim);
+}
+@media (hover: hover) {
+  .pay:hover:not(:active) {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 var(--pink);
+  }
+  .purse:hover:not(:active) {
+    box-shadow: none;
+  }
+}
+.fine {
+  margin: 20px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  text-align: center;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+/* Крипта */
+#coins {
+  scroll-margin: 16px;
+}
+#coins summary {
+  list-style: none;
+}
+#coins summary::-webkit-details-marker {
+  display: none;
+}
+#coins[open] .to {
+  transform: rotate(180deg);
+}
+#coins p {
+  margin: 14px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  text-align: center;
+}
+.coin {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+/* Сети плитками: --row штук в ряду, неполный ряд тянется на всю ширину */
+.nets {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 10px -4px 0;
+}
+.nets label {
+  position: relative;
+  flex: 1 0 calc(100% / var(--row) - 8px);
+  margin: 4px;
+}
+.nets input {
+  position: absolute;
+  opacity: 0;
+}
+.nets span {
+  display: block;
+  padding: 12px 2px 10px;
+  border-radius: 16px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.nets .coin {
+  margin: 0 auto 7px;
+}
+.nets :checked + span {
+  box-shadow: 0 0 0 3px var(--pink);
+}
+.nets :focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+#coins section {
+  margin-top: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--card);
+  text-align: center;
+}
+#coins h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#coins small {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+/* Что эта сеть принимает */
+.take {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0 16px;
+}
+.take span {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 3px;
+  padding: 0 11px 0 4px;
+  border-radius: 15px;
+  background: var(--night);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Любые: главное слово, поэтому яркое */
+.take .any {
+  padding-left: 11px;
+  background: var(--lilac);
+  color: var(--night);
+}
+.take .coin {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+}
+/* Монеты стопкой, каждая с каймой в цвет строки */
+.pay .rest {
+  display: flex;
+  flex: none;
+}
+.rest .coin {
+  width: 28px;
+  height: 28px;
+  margin-left: -7px;
+  border: 2px solid var(--card);
+}
+@media (max-width: 359px) {
+  .rest .coin:last-child {
+    display: none;
+  }
+}
+/* Высота задана сразу: код рисуется чуть позже, а страница уже подъезжает к блоку */
+.qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 0 auto 12px;
+}
+.qr svg {
+  width: 100%;
+  border-radius: 10px;
+}
+#coins code {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+#coins button {
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--lilac);
+  color: var(--night);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Широкий экран: Аркадий слева, деньги справа */
+@media (min-width: 900px) {
+  body {
+    padding: 28px 40px 48px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 440px;
+    gap: 70px;
+    align-items: center;
+    max-width: 1040px;
+  }
+  /* Аркадий всегда посередине окна: открыли крипту, страница выросла, а он на месте */
+  .hero {
+    position: sticky;
+    top: max(20px, calc(50vh - 294px));
+    align-self: start;
+    width: 100%;
+  }
+  h1 {
+    margin-top: 0;
+    font-size: 40px;
+  }
+  h1 span + span {
+    font-size: 28px;
+  }
+}

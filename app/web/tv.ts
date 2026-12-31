@@ -44,10 +44,10 @@ import { pin, unpin } from "./pins.ts";
 import { lift, players, role, seat, tie, unload } from "./players.ts";
 import { quiet } from "./ripe.ts";
 import { able, brief, cause, empty, makeDetour, makeNudge, makeStill, tell, WAITS } from "./stall.ts";
-import { makeTape } from "./tape.ts";
+import { byAddress, makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
-import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
+import { COUNTRIES, DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
 visit();
@@ -389,7 +389,16 @@ const pc = pathname() === "/pc";
  *  не трогает. iPad называет себя Маком, но у Мака нет сенсорного экрана */
 const jealous = /^Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
 /** Поэтому под Аркадием клип там молчит совсем: новая песня вступает посреди перебивки и обрывала его на полуслове */
-const hushed = () => jealous && ducked && !opening && !eve.scene && player === video;
+const hushed = () => jealous && ducked && !uttered && !opening && !eve.scene && player === video;
+/** Тише этого клип под голосом уже не слышно: можно глушить, и щелчка не будет */
+const FAINT = 0.02;
+/** iPhone громкость странице не даёт: новое значение видно сразу, а отменяется отдельной задачей. Плавно там не выйдет */
+let locked = false;
+if (jealous) {
+  const probe = document.createElement("video");
+  probe.volume = 0.5;
+  setTimeout(() => (locked = probe.volume !== 0.5), 100);
+}
 if (demo) {
   // Большой экран и пульт у пробы свои, кнопки лендинга
   $("full").style.display = $("again2").style.display = "none";
@@ -491,8 +500,14 @@ function finish() {
   if (opening) return closeOpener();
   if (loaded <= 0) return;
   const n = loaded;
-  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
-  if (aside && !announcing) return void setTimeout(() => loaded === n && finish(), 500);
+  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни, но не на iPad и
+  // iPhone: там клип, который вступает под голосом, громко щёлкает, даже немой. Пока ждём, песню могут перемотать назад
+  // или поставить вечер на паузу: тогда она ещё не кончилась
+  const holds = jealous && !eve.scene && (S!.paused || (announcing && !uttered));
+  if (holds || (aside && !announcing)) {
+    const over = () => loaded === n && (!jealous || player.ended || !!player.error);
+    return void setTimeout(() => over() && finish(), holds ? 100 : 500);
+  }
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
@@ -1082,6 +1097,8 @@ let spoken = false;
 let spot = 0;
 /** Столько мс ждём запись, которая не пошла или встала, потом дочитываем без неё */
 const STUCK = 3000;
+/** На iPad и iPhone клип под голосом немой. Столько мс ждём, пока запись приедет, прежде чем его заглушить */
+const COMING = 5000;
 /** Сколько раз эту реплику поднимали после чужой паузы и когда в последний раз. Браузер стоит на своём: дочитают субтитры */
 const LIFTS = 5;
 let lifts = 0;
@@ -1091,7 +1108,11 @@ let saying = 0;
 let finished = 0;
 /** Она объявляет песню. Сосед мог договорить раньше, и в S.intro этого уже не видно */
 let announcing = false;
+/** Голоса ещё нет, уже нет или не будет: клип на iPad и iPhone может звучать, а новый вступать */
+let uttered = false;
 const tape = makeTape();
+/** Имя записи, которая стоит в плеере */
+let record = "";
 let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
 let frozen = false;
@@ -1159,13 +1180,21 @@ function freeze(on: boolean) {
 }
 function speak() {
   if (phone?.idle()) return void (frozen = true);
-  frozen = false;
+  frozen = uttered = false;
   spoken = true;
   spot = voice.currentTime;
   lineAt = Date.now(); // звук могли разрешить не сразу: три секунды на начало считаем с этой попытки
   voice.volume = voiceVolume();
+  muffle(piece(), true); // голос вступает только при немом клипе, иначе Safari остановит то одно, то другое
   voice.onended = finishTalk;
-  voice.onerror = () => !frozen && tv.classList.contains("talk") && readInstead("error");
+  const { src } = voice;
+  const failed = () => {
+    if (voice.src !== src) return; // об одной беде говорят и play(), и error, а запись мы уже сменили
+    if (!spoken || !byAddress(voice, record)) return readInstead("error");
+    clearTimeout(talking);
+    if (!frozen) speak(); // на паузе ждёт freeze()
+  };
+  voice.onerror = () => !frozen && tv.classList.contains("talk") && failed();
   talking = setTimeout(finishTalk, 40_000);
   if (S?.mode === "game" && S.game?.phase === "react") {
     reaction = S.sayn;
@@ -1178,7 +1207,8 @@ function speak() {
       blocked = true;
       warn(ASK_SOUND);
     }
-    readInstead(e.name === "NotAllowedError" ? "" : "error");
+    if (e.name === "NotAllowedError") readInstead();
+    else failed();
   });
 }
 /** Записи нет: остаток реплики дочитают сами, с того места, где она замолчала.
@@ -1191,6 +1221,7 @@ function readInstead(why = "") {
   clearTimeout(talking);
   spoken = false;
   voice.pause();
+  unspoken();
   lineAt = Date.now() - done * whole;
   talking = setTimeout(finishTalk, (1 - done) * whole);
 }
@@ -1213,12 +1244,23 @@ function torn(why: string) {
   const sec = (x: number) => (x || 0).toFixed(1);
   const { message = "" } = voice.error || {};
   const words = message && ` (${brief(message).slice(0, 120)})`;
-  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s${words}`;
+  // Не пришло даже начало: сеть это или сам браузер, видно по состоянию плеера
+  const from = voice.src.indexOf("blob:") ? "network" : "memory";
+  const state = voice.duration ? "" : `, ${from}, net ${voice.networkState}, ready ${voice.readyState}`;
+  const fail = `Voice cut: ${why}, ${sec(voice.currentTime)} of ${sec(voice.duration)} s${state}${words}`;
   send({ fail, page: inPhone ? "phone" : "screen" });
+}
+/** Голоса уже не будет: договорил, оборвался, или записи нет. На iPad и iPhone звук клипа возвращается сейчас, и следующая
+ *  песня не ждёт: под субтитрами стояла бы полная тишина */
+function unspoken() {
+  if (uttered) return;
+  uttered = true;
+  if (jealous) gentleUntil = Date.now() + 3000;
 }
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
 function finishTalk() {
   clearTimeout(talking);
+  unspoken();
   tv.classList.remove("talk", "open");
   talking = setTimeout(() => {
     finished = saying;
@@ -1239,13 +1281,14 @@ function say(p: View) {
   aside = true;
   saying = p.sayn;
   announcing = p.intro;
+  uttered = true;
   lifts = lifted = 0;
   duck(true);
   const text = p.say!;
   const file = p.voice;
   const arriving = tv.dataset.m === "clip" || tv.dataset.m === "menu";
   setStage();
-  if (file) voice.src = tape.url(file);
+  if (file) voice.src = tape.url((record = file));
   // Сначала стихает музыка и приезжает студия, потом Аркадий открывает рот
   const start = () => {
     line = text;
@@ -1257,11 +1300,27 @@ function say(p: View) {
     else if (S && S.paused) frozen = true;
     else speak();
   };
-  if (opening) return void (entrance = start);
-  talking = setTimeout(
-    start,
-    ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
-  );
+  if (opening) {
+    uttered = !file; // приветствие вступает сразу за клипом, и глушить его тогда поздно: он начинает немым
+    return void (entrance = start);
+  }
+  const delay = ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450;
+  if (!jealous || !file) return void (talking = setTimeout(start, delay)); // здоровается сразу после заставки
+  // На iPad и iPhone клип замолкает, только когда запись приехала: иначе вместо неё стояла бы тишина. Клипу надо успеть
+  // стихнуть, а новому пойти, не то он щёлкнет под голосом. Не дождались: говорим так
+  const since = Date.now();
+  let came = 0;
+  const calm = () => {
+    const now = Date.now();
+    if (!came && (voice.readyState || now - since > COMING)) {
+      came = now;
+      uttered = false;
+    }
+    const opens = leaving || video.ended || (!video.paused && !(moving() && video.muted));
+    if (!came || now - since < delay || (opens && now - came < delay + 2000)) talking = setTimeout(calm, 100);
+    else start();
+  };
+  calm();
 }
 
 /** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */
@@ -1316,7 +1375,14 @@ function drawPlayer(p: View, old: View | null) {
   $("panel").classList.toggle("on", p.panel !== null);
   if (p.panel === null) return clearTimeout(idlePanel);
   const yes = (x: boolean) => (x ? "Да" : "Нет");
-  const value = { kar: yes(p.kar), talks: yes(p.talks), vol: `◀ ${p.vol} ▶`, eve: `◀ ${NAMES[p.eve ?? DEFAULT]} ▶` };
+  const country = p.midnight?.country ?? "ru";
+  const midnight = country === "ru" ? "Президент · Россия" : "Аркадий · " + COUNTRIES[country];
+  const value = {
+    kar: yes(p.kar),
+    talks: yes(p.talks),
+    vol: `◀ ${p.vol} ▶`,
+    eve: `◀ ${(p.eve ?? DEFAULT) === "show" ? midnight : NAMES[p.eve ?? DEFAULT]} ▶`,
+  };
   PANEL.forEach(({ key }, i) => {
     rows[i + 1]!.classList.toggle("on", p.panel === i);
     write(rows[i + 1]!.lastElementChild!, value[key]);
@@ -1548,7 +1614,9 @@ function drawEve(p: View, old: View | null) {
   $("board").classList.toggle("on", eve.scene === "host");
   if (eve.scene === "host") {
     $("card").classList.add("on");
-    $("card").innerHTML = "<span>С наступающим!</span><small>Осталось совсем чуть-чуть</small>";
+    $("card").innerHTML = p.midnight?.announcement
+      ? "<span>До Нового года полчаса</span><small>В полночь — Аркадий и куранты</small>"
+      : "<span>С наступающим!</span><small>Осталось совсем чуть-чуть</small>";
   }
   const m = piece();
   if (m && cue !== `eve${m.clip}`) {
@@ -2013,7 +2081,7 @@ function tick() {
 
 const count = () => {
   const { clip } = S!.song;
-  const talk = !aside ? "" : announcing ? "song" : "answer";
+  const talk = !aside ? "" : announcing && !jealous ? "song" : "answer";
   gap.step(
     place(),
     S!.n,
@@ -2034,11 +2102,15 @@ function cross(intoAd: boolean, previous?: number) {
   const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
   tv.dispatchEvent(new CustomEvent("cross", { detail }));
 }
-/** Глушит клип под голосом и возвращает звук после него. Немым отрывком и запретом браузера ведают другие. В полночь и в
- *  «Особый момент» клип стихает и уходит: вернули бы звук «Немому клипу», он выдал бы ответ */
-function muffle(m: Media | null) {
+/** Глушит клип под голосом и возвращает звук после него. now: ждать, пока клип стихнет, уже некогда. Немым отрывком и
+ *  запретом браузера ведают другие. В полночь и в «Особый момент» клип стихает и уходит: вернули бы звук «Немому клипу»,
+ *  он выдал бы ответ */
+function muffle(m: Media | null, now = locked) {
   if (!jealous || blocked || opening || moment.on || eve.scene || player !== video || (m && m.mute)) return;
   if (video.muted === hushed()) return;
+  // Оборвать волну на полной громкости значит громко щёлкнуть. Сначала клип стихает в step(), и возвращается тоже с тишины
+  if (!now && hushed() && !video.paused && video.volume > FAINT) return;
+  if (!hushed()) video.volume = Math.min(video.volume, FAINT);
   video.muted = hushed();
   // Вернуть звук без нажатия Safari может не дать и остановит клип: run() тогда попросит нажать
   if (!video.muted) setTimeout(run, 150);
@@ -2069,6 +2141,7 @@ function step() {
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
   let want = target();
+  if (hushed()) want = Math.min(want, 0.01);
   let now = false;
   if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
   else if (prelude.on() && loaded) [want, now] = prelude.hand(player, want, continues());
@@ -2081,7 +2154,7 @@ function step() {
     player.volume =
       now || player !== video || Math.abs(delta) <= 0.004
         ? want
-        : player.volume + delta * (Date.now() < gentleUntil ? 0.11 : 0.45);
+        : player.volume + delta * (hushed() ? 0.35 : Date.now() < gentleUntil ? 0.11 : 0.45);
   // Пока отрывок грузится, на доске заставка. Реклама доиграла: на её место возвращается открытый кадр
   const cut = !!m && S.mode === "game" && !eve.scene;
   const over = video.ended && tv.classList.contains("cinema");
@@ -2588,6 +2661,7 @@ onkeydown = (e) => {
     const a = meant(e);
     if (a) e.preventDefault();
     if (unblock()) return;
+    if ((a === "next" || a === "right") && !e.repeat && eve.scene === "film") return act("next");
     return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? act(a) : undefined;
   }
   if (S && S.on && S.qr && e.key === "ArrowDown" && !demo) {

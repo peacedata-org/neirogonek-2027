@@ -1,4 +1,21 @@
 import { voiceAt } from "./ahead.ts";
+import { send } from "./fail.ts";
+
+/** Часть телевизоров не открывает звук из памяти, а по адресу играет ту же запись. Так на форуме LG описывают webOS 22
+ *  (Chrome 87), и 31 декабря 2026 с Chrome 87 пришла та же ошибка: «Format error». Узнаём по первой неудаче, и дальше
+ *  весь голос идёт по адресу */
+let refused = false;
+/** Можно ли давать этому браузеру запись из памяти */
+export const remembers = () => !refused;
+/** Запись не открылась. Была из памяти: ставит её же по адресу, и её можно играть снова. false: дело не в памяти */
+export function byAddress(voice: HTMLMediaElement, name: string) {
+  if (!voice.error || voice.readyState || !voice.src.startsWith("blob:")) return false;
+  const why = (voice.error.message || "no words").slice(0, 120);
+  if (!refused) send({ fail: `Voice by address: memory refused (${why})`, page: "screen" });
+  refused = true;
+  voice.src = voiceAt(name);
+  return true;
+}
 
 /** Запись следующей перебивки, взятая заранее. Аркадий вступает, когда экран качает новый клип: по медленной сети запись
  *  не успевала начаться за три секунды или обрывалась посередине. Держим одну, это около 100 КБ */
@@ -26,7 +43,7 @@ export function makeTape() {
   return {
     /** Сервер назвал запись, которая скоро прозвучит. Не скачалась: попробуем ещё раз, когда он её назовёт снова */
     take(name: string) {
-      if (name === kept.name || name === asked) return;
+      if (refused || name === kept.name || name === asked) return;
       if (asked) drop();
       asked = name;
       load(name).catch(() => {
@@ -35,7 +52,7 @@ export function makeTape() {
     },
     /** Откуда играть. Не успела скачаться: по адресу, как любую другую, а закачка плееру не мешает */
     url(name: string) {
-      if (name === kept.name) return kept.url;
+      if (name === kept.name && !refused) return kept.url;
       if (name === asked) drop();
       return voiceAt(name);
     },
