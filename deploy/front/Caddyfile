@@ -31,6 +31,10 @@
 		-Server
 		-Via
 	}
+	# Репликация вечеров идёт прямо в дверь, публичному сайту она не нужна.
+	handle /door/rooms* {
+		respond 404
+	}
 	@clip path_regexp id ^/clip/([\w-]{11})$
 	handle @clip {
 		root * /srv/mirror/clips

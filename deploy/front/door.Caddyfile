@@ -32,6 +32,12 @@ https://{$FRONT_SITE}:8444 {
 		# Каким дверь видит адрес гостя: его же она передаёт приложению. Проверка: deploy/front.sh check
 		respond /door/ip "{client_ip}" 200
 		# Вечера гостей по живой связи, для запаса на второй машине: deploy/front/relay.ts
+		# Приёмник подключается сам. Через публичный вход приходят только запросы гостей.
+		@forwardedRooms {
+			path /door/rooms
+			header X-Forwarded-For *
+		}
+		respond @forwardedRooms 404
 		reverse_proxy /door/rooms 127.0.0.1:2998
 		# Дальше как в deploy/caddy/Caddyfile: живая связь без ожидания, остальное ждёт приложение при выкладке
 		reverse_proxy /live 127.0.0.1:2028 {
