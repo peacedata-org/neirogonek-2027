@@ -29,6 +29,8 @@ https://{$FRONT_SITE}:8444 {
 		abort @stranger
 		# По этому ответу вторая машина решает, жива ли дорога (deploy/front/watch.sh)
 		respond /door "ok" 200
+		# Каким дверь видит адрес гостя: его же она передаёт приложению. Проверка: deploy/front.sh check
+		respond /door/ip "{client_ip}" 200
 		# Дальше как в deploy/caddy/Caddyfile: живая связь без ожидания, остальное ждёт приложение при выкладке
 		reverse_proxy /live 127.0.0.1:2028 {
 			header_up X-Forwarded-For {client_ip}

@@ -95,6 +95,14 @@ check() {
   [ "$(look -o /dev/null -w '%{http_code}' "https://$site/tv")" = 200 ] && say "   Страница эфира через вторую машину: открывается" || { bad=1; say "   ПЛОХО: страница эфира через вторую машину не открылась"; }
   # Тот же сертификат, что у главного: иначе гость увидел бы предупреждение
   [ "$(look -o /dev/null -w '%{ssl_verify_result}' "https://$site/robots.txt")" = 0 ] && say "   Сертификат настоящий" || { bad=1; say "   ПЛОХО: сертификат не прошёл проверку"; }
+  # Приложение должно получить адрес гостя, а не второй машины: иначе все её гости один адрес, и сработают пределы на адрес
+  local mine seen
+  mine=$(curl --noproxy '*' "${card[@]}" -sS -m 10 https://ifconfig.me/ip 2>/dev/null || true)
+  seen=$(look "https://$site/door/ip" || true)
+  if [[ $seen =~ ^[0-9a-f.:]+$ ]] && [ "$seen" != "$there" ] && { [ -z "$mine" ] || [ "$seen" = "$mine" ]; }; then say "   Адрес гостя доезжает до главного настоящим"; else
+    bad=1
+    say "   ПЛОХО: главный видит гостя как «${seen:0:40}», а не его адресом"
+  fi
   far "curl -fsS -m 5 -o /dev/null --resolve $site:8444:$here https://$site:8444/door" && say "   Дорога до главного жива" || { bad=1; say "   ПЛОХО: дверь на главном со второй машины не отвечает"; }
   return $bad
 }
@@ -105,15 +113,13 @@ line() {
     echo "соединений гостей: $(ss -Htn state established "( sport = :443 )" | wc -l), отдаёт $(( (b - a) * 4 / 1000000 )) Мбит/с, нагрузка $(cut -d" " -f1 /proc/loadavg), память занята $(free -m | awk "/^Mem/{printf \"%d%%\", (\$2-\$7)*100/\$2}")"'
 }
 status() {
-  local now
-  now=$(date +%s)
   echo "Главный:  $(line near)"
   echo "Москва:   $(line far)"
   near "echo \"Дверь на главном: \$(docker ps --filter name=neirogonek-door --format '{{.Status}}' | grep . || echo 'НЕ РАБОТАЕТ'), соединений со второй машины: \$(ss -Htn state established '( sport = :8444 )' | wc -l)\""
   far "echo \"Вход на второй машине: \$(iptables -C INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j REJECT --reject-with tcp-reset 2>/dev/null && echo ЗАКРЫТ || echo открыт)\$([ -e /etc/mirror/front/off ] && echo ', закрыт руками')\"
-    echo \"Сторож входа: \$(systemctl is-active neirogonek-front), последняя проверка \$(( $now - \$(cat /run/neirogonek-front.beat 2>/dev/null || echo 0) )) с назад\"
-    echo \"Вечера с главного: \$(systemctl is-active neirogonek-rooms), привезены \$(( $now - \$(cat /srv/neirogonek/synced 2>/dev/null || echo 0) )) с назад, файлов \$(ls /srv/neirogonek/data/rooms 2>/dev/null | wc -l)\"
-    journalctl -u neirogonek-front -o cat --no-pager -n 3 --since '-6 hours' | sed 's/^/   /'"
+    echo \"Сторож входа: \$(systemctl is-active neirogonek-front), последняя проверка \$(( \$(date +%s) - \$(cat /run/neirogonek-front.beat 2>/dev/null || echo 0) )) с назад\"
+    echo \"Вечера с главного: \$(systemctl is-active neirogonek-rooms), привезены \$(( \$(date +%s) - \$(cat /srv/neirogonek/synced 2>/dev/null || echo 0) )) с назад, файлов \$(ls /srv/neirogonek/data/rooms 2>/dev/null | wc -l)\"
+    journalctl -u neirogonek-front -o cat --no-pager --since '-6 hours' | grep -E 'Вход|вход' | grep -v service | tail -3 | sed 's/^/   /'"
   echo "Домен сейчас ведёт на: $(dig +short "$site" A | tr '\n' ' ')"
 }
 

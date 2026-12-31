@@ -1,6 +1,6 @@
 #!/bin/bash
 # Работает на второй машине: ставит deploy/front.sh. Вход через неё живёт, пока жива дорога до главного сервера.
-# Дорога пропала на шесть секунд: новым соединениям на 443 отвечаем отказом. Браузер гостя получает его сразу и сам
+# Дорога пропала секунд на семь: новым соединениям на 443 отвечаем отказом. Браузер гостя получает его сразу и сам
 # идёт по второму адресу домена, на главный. Ждать DNS не нужно. Дорога вернулась и держится десять секунд: открываем.
 # Тот же выключатель руками: файл /etc/mirror/front/off (deploy/front.sh off).
 # Закрывается и зеркало: сайт заметит это за десять секунд и отдаст песни с главного.
@@ -11,7 +11,7 @@ close() { shut || iptables -I INPUT -p tcp --dport 443 -m conntrack --ctstate NE
 open() { while shut; do iptables -D INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j REJECT --reject-with tcp-reset; done; }
 bad=0 good=0
 while :; do
-  if curl -fsS -m 3 -o /dev/null --resolve "$FRONT_SITE:8444:$FRONT_UP" "https://$FRONT_SITE:8444/door" 2>/dev/null; then
+  if curl -fsS -m 2 -o /dev/null --resolve "$FRONT_SITE:8444:$FRONT_UP" "https://$FRONT_SITE:8444/door" 2>/dev/null; then
     good=$((good + 1)) bad=0
   else
     bad=$((bad + 1)) good=0
@@ -26,5 +26,5 @@ while :; do
     echo "Главный отвечает, вход открыт"
   fi
   date +%s >/run/neirogonek-front.beat
-  sleep 2
+  sleep 1
 done
