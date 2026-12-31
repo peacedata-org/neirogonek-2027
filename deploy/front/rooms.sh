@@ -1,6 +1,6 @@
 #!/bin/bash
 # Работает на второй машине: ставит deploy/front.sh. Раз в десять секунд забирает с главного вечера гостей:
-# довозит то, что пропустила живая связь (deploy/front/relay.ts), и убирает удалённые. Она же включает и гасит приёмник. Ключ на главном умеет только читать его data.
+# довозит то, что пропустила живая связь (deploy/front/relay.ts), и убирает удалённые. Она же следит, чтобы живая связь работала. Ключ на главном умеет только читать его data.
 # Пока здесь работает приложение, ничего не трогаем: тогда вечера ведёт оно.
 set -u
 . /etc/mirror/front/env
@@ -27,11 +27,9 @@ n=0
 while :; do
   # Если Docker не ответил, подменять данные приложения нельзя.
   app=$(docker ps -q --filter name=neirogonek-app) || { sleep 10; continue; }
-  if [ -n "$app" ]; then
-    # Здесь заработало приложение: вечера теперь его, приёмник по живой связи тоже молчит
-    docker stop -t 2 neirogonek-rooms-take >/dev/null 2>&1
-  else
-    [ -n "$(docker ps -q --filter name=neirogonek-rooms-take --filter status=running)" ] || docker start neirogonek-rooms-take >/dev/null 2>&1
+  # Живая связь работает всегда и сама знает, чья очередь класть: работает здесь приложение, и она только шлёт
+  [ -n "$(docker ps -q --filter name=neirogonek-rooms-relay --filter status=running)" ] || docker start neirogonek-rooms-relay >/dev/null 2>&1
+  if [ -z "$app" ]; then
     # Файл вечера пишется целиком и переименованием (app/server/files.ts): половинку не заберём
     if timeout 60 rsync -a --delete --exclude='*.tmp' --exclude='.*.live' --chown=1000:1000 -e "$via" "root@$FRONT_UP:rooms/" "$to/rooms/" 2>/run/neirogonek-rooms.why; then
       date +%s >/srv/neirogonek/synced

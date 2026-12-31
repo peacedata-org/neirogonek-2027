@@ -31,7 +31,7 @@ https://{$FRONT_SITE}:8444 {
 		respond /door "ok" 200
 		# Каким дверь видит адрес гостя: его же она передаёт приложению. Проверка: deploy/front.sh check
 		respond /door/ip "{client_ip}" 200
-		# Вечера гостей по живой связи, для запаса на второй машине: deploy/front/relay.ts
+		# Вечера гостей по живой связи между машинами, в обе стороны: deploy/front/relay.ts
 		# Приёмник подключается сам. Через публичный вход приходят только запросы гостей.
 		@forwardedRooms {
 			path /door/rooms

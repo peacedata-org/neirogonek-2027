@@ -54,11 +54,13 @@ install() {
   # Вечера по живой связи: на главном рядом с приложением только читает его папку, памяти и процессора ему дано в обрез
   # Ключ знают только две машины: без него отправитель не отвечает, даже если запрос как-то дошёл до него через дверь
   near "mkdir -p $door/relay && cat >$door/relay/relay.ts && { [ -s $door/relay.key ] || (umask 077; openssl rand -hex 24 >$door/relay.key); }" <deploy/front/relay.ts
-  near "docker rm -f neirogonek-rooms-send >/dev/null 2>&1
-    docker run -d --name neirogonek-rooms-send --restart unless-stopped -m 150m --cpus 0.3 --network host --read-only --tmpfs /tmp --tmpfs /cache \
+  # Папка вечеров ему дана на запись ради обратной дороги: кладёт он туда, только пока приложение здесь молчит
+  # полминуты подряд, и только то, что новее здешнего (правила в начале relay.ts). В обычный день не пишет ничего
+  near "docker rm -f neirogonek-rooms-relay neirogonek-rooms-send >/dev/null 2>&1
+    docker run -d --name neirogonek-rooms-relay --restart unless-stopped -m 150m --cpus 0.3 --network host --read-only --tmpfs /tmp --tmpfs /cache \
       --cap-drop ALL --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 \
-      -e RELAY_KEY=\$(cat $door/relay.key) -v /srv/neirogonek/data/rooms:/data/rooms:ro -v $door/relay:/relay:ro neirogonek-app bun /relay/relay.ts send >/dev/null
-    sleep 2; docker ps --filter name=neirogonek-rooms-send --format '   {{.Names}}: {{.Status}}'"
+      -e RELAY_KEY=\$(cat $door/relay.key) -v /srv/neirogonek/data/rooms:/data/rooms -v $door/relay:/relay:ro neirogonek-app bun /relay/relay.ts serve >/dev/null
+    sleep 2; docker ps --filter name=neirogonek-rooms-relay --format '   {{.Names}}: {{.Status}}'"
 
   say "2. Ключ, которым вторая машина читает вечера с главного (только чтение, только data)"
   local pub
@@ -94,11 +96,11 @@ install() {
     unit neirogonek-front 'вход закрывается сам, если главный не отвечает' /usr/local/sbin/neirogonek-front-watch
     unit neirogonek-rooms 'вечера с главного раз в десять секунд' /usr/local/sbin/neirogonek-rooms
     mkdir -p /srv/neirogonek/live && chown 1000:1000 /srv/neirogonek/live && cp /dev/stdin /srv/neirogonek/live/relay.ts && chmod 644 /srv/neirogonek/live/relay.ts
-    docker rm -f neirogonek-rooms-take >/dev/null 2>&1
+    docker rm -f neirogonek-rooms-relay neirogonek-rooms-take >/dev/null 2>&1
     if docker image inspect neirogonek-app >/dev/null 2>&1; then
-      docker run -d --name neirogonek-rooms-take --restart unless-stopped -m 200m --read-only --tmpfs /tmp --tmpfs /cache --cap-drop ALL \
+      docker run -d --name neirogonek-rooms-relay --restart unless-stopped -m 200m --network host --read-only --tmpfs /tmp --tmpfs /cache --cap-drop ALL \
         --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 --add-host $site:$here -e RELAY=wss://$site:8444/door/rooms -e RELAY_KEY=\$(cat /etc/mirror/front/relay.key) \
-        -v /srv/neirogonek/data/rooms:/data/rooms -v /srv/neirogonek/live:/live neirogonek-app bun /live/relay.ts take >/dev/null
+        -v /srv/neirogonek/data/rooms:/data/rooms -v /srv/neirogonek/live:/live neirogonek-app bun /live/relay.ts join >/dev/null
     else echo '   Образа приложения здесь нет: вечера поедут только раз в десять секунд. Сначала deploy/second.sh code'; fi
     systemctl daemon-reload
     systemctl restart mirror
@@ -148,7 +150,7 @@ status() {
     # Приёмник отмечается раз в пять секунд. Отметка старая: он остановлен или завис, что бы в ней ни стояло
     if [ -z \"\$at\" ]; then echo 'Вечера по живой связи: приёмника нет'
     elif [ \$old -gt 30 ]; then echo \"Вечера по живой связи: ПРИЁМНИК МОЛЧИТ \$old с\"
-    else echo \"Вечера по живой связи: \$(echo \"\$beat\" | sed -E 's/.*\"on\":(true|false),\"got\":([0-9]+).*/\\1, принято \\2/; s/true/связь есть/; s/false/СВЯЗИ НЕТ/')\"; fi
+    else echo \"Вечера по живой связи: \$(echo \"\$beat\" | sed -E 's/.*\"on\":(true|false),\"got\":([0-9]+).*\"free\":(true|false).*/\\1, принято \\2, \\3/; s/^true/связь есть/; s/^false/СВЯЗИ НЕТ/; s/true\$/здесь запас: вечера с главного кладём/; s/false\$/здесь работает приложение: вечера идут на главный/')\"; fi
     echo \"Вечера с главного: \$(systemctl is-active neirogonek-rooms), привезены \$(( \$(date +%s) - \$(cat /srv/neirogonek/synced 2>/dev/null || echo 0) )) с назад, файлов \$(ls /srv/neirogonek/data/rooms 2>/dev/null | wc -l)\"
     journalctl -u neirogonek-front -o cat --no-pager --since '-6 hours' | grep -E 'Вход|вход' | grep -v service | tail -3 | sed 's/^/   /'"
   echo "Домен сейчас ведёт на: $(dig +short "$site" A | tr '\n' ' ')"
@@ -171,8 +173,8 @@ drop)
   far "systemctl disable -q --now neirogonek-front neirogonek-rooms 2>/dev/null; rm -f /etc/systemd/system/neirogonek-front.service /etc/systemd/system/neirogonek-rooms.service /etc/systemd/system/mirror.service.d/front.conf
     while iptables -D INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j REJECT --reject-with tcp-reset 2>/dev/null; do :; done
     systemctl daemon-reload; rm -f /etc/mirror/extra-front; systemctl restart mirror; rm -rf /etc/mirror/front"
-  far "docker rm -f neirogonek-rooms-take >/dev/null 2>&1; rm -rf /srv/neirogonek/live" || true
-  near "docker rm -f neirogonek-door neirogonek-rooms-send >/dev/null 2>&1; ufw delete allow from $there to any port 8444 proto tcp >/dev/null 2>&1; sed -i '/neirogonek-second-pull/d' ~/.ssh/authorized_keys; rm -rf $door"
+  far "docker rm -f neirogonek-rooms-relay >/dev/null 2>&1; rm -rf /srv/neirogonek/live" || true
+  near "docker rm -f neirogonek-door neirogonek-rooms-relay >/dev/null 2>&1; ufw delete allow from $there to any port 8444 proto tcp >/dev/null 2>&1; sed -i '/neirogonek-second-pull/d' ~/.ssh/authorized_keys; rm -rf $door"
   echo "Убрано: вторая машина снова только зеркало и запас"
   ;;
 *) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0" ;;
