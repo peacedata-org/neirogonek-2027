@@ -47,7 +47,7 @@ import { able, brief, cause, empty, makeDetour, makeNudge, makeStill, tell, WAIT
 import { makeTape } from "./tape.ts";
 import { linked, unheard } from "./time.ts";
 import { local, setZone, zone } from "./zone.ts";
-import { DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
+import { COUNTRIES, DEFAULT, NAMES } from "../server/parts/midnight-plan.ts";
 
 fails();
 visit();
@@ -1316,7 +1316,14 @@ function drawPlayer(p: View, old: View | null) {
   $("panel").classList.toggle("on", p.panel !== null);
   if (p.panel === null) return clearTimeout(idlePanel);
   const yes = (x: boolean) => (x ? "Да" : "Нет");
-  const value = { kar: yes(p.kar), talks: yes(p.talks), vol: `◀ ${p.vol} ▶`, eve: `◀ ${NAMES[p.eve ?? DEFAULT]} ▶` };
+  const country = p.midnight?.country ?? "ru";
+  const midnight = country === "ru" ? "Президент · Россия" : "Аркадий · " + COUNTRIES[country];
+  const value = {
+    kar: yes(p.kar),
+    talks: yes(p.talks),
+    vol: `◀ ${p.vol} ▶`,
+    eve: `◀ ${p.eve === "show" ? midnight : NAMES[p.eve ?? DEFAULT]} ▶`,
+  };
   PANEL.forEach(({ key }, i) => {
     rows[i + 1]!.classList.toggle("on", p.panel === i);
     write(rows[i + 1]!.lastElementChild!, value[key]);
@@ -1548,7 +1555,9 @@ function drawEve(p: View, old: View | null) {
   $("board").classList.toggle("on", eve.scene === "host");
   if (eve.scene === "host") {
     $("card").classList.add("on");
-    $("card").innerHTML = "<span>С наступающим!</span><small>Осталось совсем чуть-чуть</small>";
+    $("card").innerHTML = p.midnight?.announcement
+      ? "<span>До Нового года полчаса</span><small>В полночь — Аркадий и куранты</small>"
+      : "<span>С наступающим!</span><small>Осталось совсем чуть-чуть</small>";
   }
   const m = piece();
   if (m && cue !== `eve${m.clip}`) {
@@ -2588,6 +2597,7 @@ onkeydown = (e) => {
     const a = meant(e);
     if (a) e.preventDefault();
     if (unblock()) return;
+    if ((a === "next" || a === "right") && !e.repeat && eve.scene === "film") return act("next");
     return a === "back" ? eve.back() : a === "vp" || a === "vm" || a === "mute" ? act(a) : undefined;
   }
   if (S && S.on && S.qr && e.key === "ArrowDown" && !demo) {

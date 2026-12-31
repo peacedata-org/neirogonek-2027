@@ -1,5 +1,17 @@
 /** Полночь на телевизоре. Всё идёт по точному времени, поэтому связь может пропасть, а страницу можно перезагрузить. */
-import { type Plan, plan, type Said, type Scene, sceneAt, STROKES, warning } from "../../server/parts/midnight-plan.ts";
+import {
+  alertText,
+  noAddress,
+  unavailable,
+  type Plan,
+  plan,
+  reminder,
+  type Said,
+  type Scene,
+  sceneAt,
+  STROKES,
+  warning,
+} from "../../server/parts/midnight-plan.ts";
 import type { Media, View } from "../../shared.ts";
 import { local } from "../zone.ts";
 import { audio, source } from "../sound.ts";
@@ -63,6 +75,8 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
   let rung = new Set<number>();
   let moved = { pos: 0, at: 0, sought: 0 };
   let seconds = 0;
+  let previousNotice = "";
+  let noticeUntil = 0;
 
   /** Колокол: удар и долгий гул из нескольких тонов */
   function toll(at: number, low: number, long: number, gain: number) {
@@ -198,16 +212,29 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
     const e = S.midnight;
     const free = S.on && S.mode !== "tv" && !hooks.taken();
     const minutes = (e.at - t) / 60_000;
-    const offer = !e.picked && e.rec && !e.drill && [60, 30].some((x) => minutes <= x && minutes > x - 0.25);
+    const offer = !e.picked && e.rec && !e.drill && minutes <= 60 && minutes > 59.75;
+    const kind = free && !scene ? reminder(e, t) : undefined;
+    const repeat = kind === "missing" && noAddress(e);
+    const key = kind ? `${kind}:${e.country}:${e.at}` : "";
+    if (previousNotice !== key) {
+      previousNotice = key;
+      noticeUntil = t + (repeat ? 10_000 : 20_000);
+    }
     const how = S.remotes ? "На пульте: «Ещё», «В полночь»" : "Стрелка ▲ во время клипа, строка «В полночь»";
     const text = scene
-      ? e.drill && scene !== "film"
-        ? "Репетиция"
-        : ""
+      ? scene === "film" && minutes <= 0 && minutes > -0.2
+        ? "К поздравлению Аркадия: → на телевизоре или «Дальше» на пульте"
+        : e.drill && scene !== "film"
+          ? "Репетиция"
+          : ""
       : free && !e.off && e.at !== left
-        ? offer
-          ? `В полночь будут Аркадий и куранты. Можно и с обращением президента. ${how}`
-          : warning(e, t, S.mode === "game" || S.mode === "story")
+        ? repeat && (t < noticeUntil || (t - e.at + 30 * 60_000) % 60_000 < 10_000)
+          ? unavailable(e.country!) + " В полночь вас поздравит Аркадий."
+          : !repeat && kind && t < noticeUntil
+            ? alertText(e, kind) + (kind === "choose" ? " " + how : "")
+            : offer
+              ? `В полночь будут Аркадий и куранты. Можно и с обращением президента. ${how}`
+              : warning(e, t, S.mode === "game" || S.mode === "story")
         : "";
     if (text) put(notice, text);
     notice.classList.toggle("on", !!text);
@@ -238,8 +265,9 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
       if (!quiet) hooks.changed();
       second(t);
     }
-    if (Math.floor(t / 1000) !== seconds) {
-      seconds = Math.floor(t / 1000);
+    const secondIndex = Math.floor((t - (S?.midnight?.at ?? 0)) / 1000);
+    if (secondIndex !== seconds) {
+      seconds = secondIndex;
       second(t);
     }
     if (!scene) return;
@@ -274,7 +302,7 @@ export function makeEve(tv: HTMLElement, hooks: Hooks) {
         return hooks.hud("Ещё раз «Назад»: выйти к музыке");
       }
       hooks.hud("");
-      left = S!.midnight!.at;
+      if (!S!.midnight!.announcement) left = S!.midnight!.at;
       hooks.leave();
       replan();
       step();

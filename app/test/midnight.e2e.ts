@@ -79,7 +79,7 @@ async function studio(port: number, shifted: boolean) {
   await run(["ffmpeg", ...tone, `${data}/one.mp3`]);
   for (const x of EVE_LINES) await Bun.write(`${data}/phrases/${voice.name(x)}.mp3`, Bun.file(`${data}/one.mp3`));
   const env = { ...process.env, SHOW_DATA: data, SHOW_PORT: String(port), VOICE_URL: "http://127.0.0.1:9", NOW_IS: "" };
-  env.NOW_IS = String(shifted ? T - BEFORE : Date.now());
+  env.NOW_IS = String(T - (shifted ? BEFORE : 60 * 60_000));
   const cmd = ["bun", "--preload", "./test/midnight-clock.ts", "server/index.ts"];
   const born = Date.now();
   let moved = () => {};
@@ -110,6 +110,12 @@ const errors: string[] = [];
 async function screen(s: Studio, ctx: BrowserContext, id = "", ...init: (() => void)[]) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
+  // Переводим и часы телевизора. Иначе около конца каждого часа trueZone примет разницу с
+  // настоящим временем за вручную подведённый пояс. У спешащего экрана ниже добавятся ещё три минуты.
+  await page.addInitScript((offset) => {
+    const real = Date.now;
+    Date.now = () => real() + offset;
+  }, s.now() - Date.now());
   for (const f of init) await page.addInitScript(f);
   if (id) await page.addInitScript((x) => localStorage.setItem("room", x), id);
   const views: View[] = [];
@@ -177,6 +183,18 @@ const look = (page: Page) =>
 async function until(ok: () => Promise<boolean> | boolean, ms = 10_000) {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ok()) return true;
   return false;
+}
+async function afterSkip(x: Screen, old: string, label: string) {
+  check(`${label}: «Дальше» включает поздравление`, await until(async () => (await look(x.page)).eve === "party"));
+  check(
+    `${label}: после поздравления играет новая песня`,
+    await until(async () => {
+      const v = await look(x.page);
+      return (
+        !x.last().midnight!.drill && x.last().song.id !== old && !v.eve && v.m === "clip" && !v.paused && v.ready > 2
+      );
+    }, 15_000),
+  );
 }
 
 const free = await chromium.launch({
@@ -258,6 +276,15 @@ async function midnight() {
   check("запись появилась на ходу, пока её нет в комнате", main.last().midnight!.rec === null);
   lay(s.data, false);
   check("сервер подхватил запись без перезапуска", await until(() => !!main.last().midnight!.rec));
+  pause.act("country", "kz");
+  check(
+    "для Казахстана российская запись не подходит",
+    await until(() => {
+      const e = pause.last().midnight!;
+      return e.choice === "show" && e.country === "kz" && !!e.confirmed && e.rec === null;
+    }),
+    pause.last().midnight,
+  );
   const spare = Math.round((T - s.now()) / 1000) - MARK - 60;
   check(`подготовка успела, в запасе ${spare} с`, spare > 0);
   const rec = main.last().midnight!.rec as Rec;
@@ -325,6 +352,18 @@ async function midnight() {
   await main.net(true);
   const back = until(() => main.views.length > seen, 24_000);
 
+  // Сеть снова отдаёт запись. После перезагрузки её можно пропустить, пока главный экран досматривает до конца.
+  const skipped = (async () => {
+    await broken.page.unroute(/\/clip\/mn/);
+    await broken.page.reload();
+    const film = await until(async () => !!broken.last().midnight?.canSkip && (await look(broken.page)).eve === "film");
+    check("после полуночи запись можно пропустить", film);
+    if (!film) return;
+    const old = broken.last().song.id;
+    broken.act("next");
+    await afterSkip(broken, old, "Эфир");
+  })().catch((x) => check(String(x), false));
+
   // Опоздавший открывает телевизор уже во время курантов, а другой перезагружает страницу
   const late1 = await open();
   screens.push(late1);
@@ -380,6 +419,7 @@ async function midnight() {
   // Долго не ждём: у наших часов поздравление через 36 секунд после полуночи, и сорванная запись сошла бы за доигранную
   check("после записи поздравление", await until(async () => (await look(main.page)).eve === "party", 5000));
   const { n: old } = main.last();
+  const beforeSong = main.views.length;
   await Bun.sleep(1500);
   await main.page.screenshot({ path: `${shots}/party.png` });
   await till(37);
@@ -400,6 +440,15 @@ async function midnight() {
     }, 30_000),
     m,
   );
+  if (existsSync(`${s.data}/clips/ng-vyuga-77.mp4`)) {
+    // «Вьюга» могла играть и до обращения. Новый запуск отличаем по номеру, а не по названию песни.
+    const first = main.views.slice(beforeSong).find((v) => v.n !== old && v.mode === "clip")?.song;
+    check(
+      "сразу после полной записи — «Звенит январская вьюга» Нины Бродской",
+      first?.id === "Нина Бродская — Звенит январская вьюга" && first.clip === "ng-vyuga-77",
+      first,
+    );
+  }
   await till(42);
   const same = () => g.eve === "" && g.m === "game" && game.last().game?.text === asked.text;
   await until(async () => ((g = await look(game.page)), same()));
@@ -409,6 +458,17 @@ async function midnight() {
   await until(async () => ((q = await look(pause.page)), plays()));
   check("после полуночи музыка идёт, паузы нет", plays(), q);
   check("телевизор на обычном канале так и молчит", (await look(tv.page)).m === "tv");
+  await skipped;
+}
+
+async function phone(s: Studio, a: Screen) {
+  const remote = await (await free.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  remote.on("pageerror", (e) => errors.push(e.message));
+  await remote.addInitScript(() => localStorage.setItem("taught", "1"));
+  await agree(remote);
+  await remote.goto(`${s.base}/remote#${a.room}`);
+  await remote.locator("[data-t=more]").click();
+  return remote;
 }
 
 async function rehearsal() {
@@ -416,27 +476,54 @@ async function rehearsal() {
   lay(s.data, true);
   const ctx = await free.newContext(size);
   const a = await screen(s, ctx);
+  a.act("zone", 180);
   a.act("go", "clip");
-  a.act("eve", "show");
-  await Bun.sleep(1500);
-  check("тестовая запись в настоящую полночь не попадёт", a.last().midnight!.rec === null);
-  const remote = await (await free.newContext({ viewport: { width: 390, height: 844 } })).newPage();
-  remote.on("pageerror", (e) => errors.push(e.message));
-  await remote.addInitScript(() => localStorage.setItem("taught", "1"));
-  await agree(remote);
-  await remote.goto(`${s.base}/remote#${a.room}`);
-  await remote.locator("[data-t=more]").click();
+  const remote = await phone(s, a);
+  const country = (code: string) => remote.locator(`#eve-remote [data-country=${code}]`);
+  await country("kz").click();
+  check(
+    "выбор Казахстана на пульте подтверждает страну и включает обращение",
+    await until(() => {
+      const e = a.last().midnight!;
+      return e.country === "kz" && !!e.confirmed && e.choice === "show";
+    }),
+    a.last().midnight,
+  );
+  await country("ru").click();
+  check(
+    "тестовая запись в настоящую полночь не попадёт",
+    await until(() => a.last().midnight!.country === "ru" && a.last().midnight!.rec === null),
+  );
   await remote.getByText("Репетиция целиком").scrollIntoViewIfNeeded();
   await remote.screenshot({ path: `${shots}/remote.png` });
   await remote.getByText("Репетиция целиком").click();
   check("репетиция: Аркадий", await until(async () => (await look(a.page)).eve === "host"));
-  await Bun.sleep(1500);
-  check("пульт предлагает выйти", await remote.getByText("Выйти из полуночи к музыке").isVisible());
+  const exit = remote.getByText("Выйти из полуночи к музыке");
+  check("пульт предлагает выйти", await until(() => exit.isVisible()));
   a.act("next");
   check("репетиция: запись", await until(async () => (await look(a.page)).eve === "film", 20_000));
-  const { n } = a.last();
-  await remote.getByText("Выйти из полуночи к музыке").click();
-  check("вышли к той же песне", (await until(async () => !(await look(a.page)).eve)) && a.last().n === n);
+  const { n, song } = a.last();
+  await exit.click();
+  check(
+    "вышли к той же песне",
+    (await until(async () => !a.last().midnight!.drill && !(await look(a.page)).eve)) &&
+      a.last().n === n &&
+      a.last().song.id === song.id,
+  );
+  await remote.getByText("Только куранты").click();
+  if (!(await until(() => a.last().midnight!.drill))) throw new Error("репетиция с записью не началась");
+  const at = a.last().midnight!.at;
+  const jumpTo = async (target: number) => {
+    const ms = target - s.now();
+    if (ms > 0) await s.jump(ms);
+  };
+  await jumpTo(at - 12_000);
+  check("короткая репетиция с записью", await until(async () => (await look(a.page)).eve === "film"));
+  const skip = remote.locator("#eve-remote [data-k=next]");
+  check("до полуночи на пульте нельзя пропустить обращение", await skip.isHidden());
+  await jumpTo(at + 1000);
+  await skip.click();
+  await afterSkip(a, song.id, "Репетиция");
   await remote.getByText("Аркадий и куранты", { exact: true }).click();
   await remote.getByText("Только куранты").click();
   check("короткая репетиция: наши часы", await until(async () => (await look(a.page)).eve === "clock"));
@@ -444,16 +531,96 @@ async function rehearsal() {
   // Отсчёт проматываем, но не до конца: «С Новым годом» должно смениться на глазах
   const wait = a.last().midnight!.at - s.now() - 10_000;
   if (wait > 5000) await s.jump(wait);
-  const next = new Date(Date.now() + 180 * 24 * 3600_000).getUTCFullYear();
   check(
     "и поздравляют со следующим годом, а не с этим",
-    await until(async () => (await look(a.page)).say.includes(`${next} годом`), 60_000),
+    await until(async () => (await look(a.page)).say.includes("2027 годом"), 60_000),
     (await look(a.page)).say,
   );
+  await remote.context().close();
+  await ctx.close();
+}
+
+async function announcement() {
+  const s = calm;
+  const half = T - 30 * 60_000;
+  await s.jump(half - 60_000 - s.now());
+  const a = await screen(s, await free.newContext(size));
+  a.act("zone", 180);
+  a.act("go", "clip");
+  a.act("tile", "reviews");
+  const remote = await phone(s, a);
+  await remote.locator("#eve-remote [data-country=kz]").click();
+  const missing = "Обращения президента Казахстана в нашем эфире не будет";
+  const details = remote.locator("#eve-remote .eve-unavailable");
+  check(
+    "пульт сразу предупреждает об отсутствии обращения",
+    await until(async () => (await details.innerText()).includes(missing)),
+  );
+  if (!(await until(() => a.last().game?.phase === "rules"))) throw new Error("нет правил игры");
+  a.act("ok");
+  if (!(await until(() => a.last().game?.phase !== "rules"))) throw new Error("игра не началась");
+  if (a.last().game?.phase === "title") a.act("ok");
+  if (!(await until(() => a.last().game?.phase === "ask"))) throw new Error("нет вопроса");
+  const question = a.last().game!.text;
+  const same = () => a.last().game?.phase === "ask" && a.last().game?.text === question;
+  const banner = a.page.locator("#eve-notice.on").filter({ hasText: missing });
+  const hint = remote.locator("#eve-reminder").filter({ hasText: missing });
+  check("до 23:30 предупреждение не перекрывает игру", (await banner.isHidden()) && (await hint.isHidden()));
+  // Пинг приходит раз в четыре секунды: даём экрану узнать точное время до секундной тестовой реплики.
+  await s.jump(half - 7000 - s.now());
+  check(
+    "в 23:30 в игре появляется Аркадий с голосом",
+    await until(
+      () =>
+        a.page.evaluate(() => {
+          const audio = window.players!.all.midnight!;
+          return (
+            document.getElementById("tv")!.dataset.eve === "host" &&
+            !audio.paused &&
+            !audio.muted &&
+            audio.volume > 0 &&
+            audio.currentTime > 0
+          );
+        }),
+      15_000,
+    ),
+  );
+  check(
+    "в объявлении названа правильная страна",
+    a.views.some((v) => v.midnight?.announcement?.said.text.includes("президент Казахстана")),
+  );
+  check("напоминание на пульте видно в игре", await until(() => hint.isVisible()));
+  check(
+    "после объявления тот же вопрос",
+    await until(async () => same() && (await look(a.page)).m === "game" && !(await look(a.page)).eve),
+  );
+  const to = async (ms: number) => {
+    const target = half + ms;
+    await s.jump(target - s.now());
+    if (!(await until(() => a.pings.some((at) => at >= target)))) throw new Error("телевизор не услышал время");
+  };
+  await to(35_000);
+  check("между напоминаниями плашки нет", await until(() => banner.isHidden()));
+  await to(61_000);
+  check("через минуту плашка повторяется поверх игры", (await until(() => banner.isVisible())) && same());
+  await hint.locator("[data-k=choose]").click();
+  await remote.getByText("Аркадий и куранты", { exact: true }).click();
+  check(
+    "выбор своих часов убирает предупреждения",
+    await until(
+      async () =>
+        a.last().midnight!.choice === "bells" &&
+        (await hint.isHidden()) &&
+        (await banner.isHidden()) &&
+        (await details.isHidden()),
+    ),
+  );
+  await to(121_000);
+  check("предупреждение отключено, игра продолжается", same() && (await banner.isHidden()) && (await hint.isHidden()));
 }
 
 try {
-  const done = await Promise.allSettled([midnight(), rehearsal()]);
+  const done = await Promise.allSettled([midnight(), rehearsal().then(announcement)]);
   for (const x of done) if (x.status === "rejected") check(String(x.reason), false);
   check("ошибок на страницах нет", !errors.length, errors);
 } finally {

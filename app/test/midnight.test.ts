@@ -7,6 +7,7 @@ import {
   newYear,
   plan,
   type Rec,
+  reminder,
   sceneAt,
   SPEECH,
   trueZone,
@@ -25,6 +26,8 @@ const REC: Rec = { id: "mn123456789", year: 2027, size: 4e7, mark: 290, end: 345
 const said = (text: string) => ({ text, voice: null, seconds: 8 });
 const eve = (x: Partial<Eve> = {}): Eve => ({
   choice: "show",
+  country: "ru",
+  confirmed: true,
   picked: true,
   at: T,
   rec: REC,
@@ -56,6 +59,39 @@ describe("когда полночь", () => {
     expect(trueZone(180, 0, T)).toBe(180);
     expect(trueZone(720, T + 600 * MIN, T)).toBe(720);
   });
+});
+
+describe("напоминания о полуночи", () => {
+  it("за полчаса уточняем страну, но не тревожим тех, кто уже выбрал", () => {
+    const when = T - 30 * MIN;
+    const undecided = eve({ choice: "bells", picked: false, confirmed: false, rec: null });
+    expect(reminder(undecided, when - 1)).toBeUndefined();
+    expect(reminder(undecided, when)).toBe("choose");
+    expect(reminder(eve({ confirmed: false }), when)).toBe("choose");
+    expect(reminder(eve(), when)).toBeUndefined();
+    for (const choice of ["bells", "tv"] as const)
+      expect(reminder(eve({ choice, confirmed: false, rec: null }), T - MIN)).toBeUndefined();
+  });
+  it("Россия: предупреждаем за 15 минут, если запись ещё не появилась", () => {
+    const e = eve({ rec: null });
+    const when = T - 15 * MIN;
+    expect(reminder(e, when - 1)).toBeUndefined();
+    expect(reminder(e, when)).toBe("missing");
+    expect(reminder({ ...e, rec: REC }, when)).toBeUndefined();
+  });
+  for (const country of ["by", "kz", "ua"] as const)
+    it(`${country}: за полчаса предупреждаем и при автовыборе, и при ручном выборе страны`, () => {
+      const e = eve({ country, rec: null });
+      const auto = eve({ country, choice: "bells", picked: false, confirmed: false, rec: null });
+      const when = T - 30 * MIN;
+      for (const state of [e, auto]) {
+        expect(reminder(state, when - 1)).toBeUndefined();
+        expect(reminder(state, when)).toBe("missing");
+      }
+      for (const choice of ["bells", "tv"] as const) expect(reminder({ ...e, choice }, when)).toBeUndefined();
+      expect(reminder({ ...e, drill: true }, when)).toBeUndefined();
+      expect(reminder(e, T)).toBeUndefined();
+    });
 });
 
 describe("расписание", () => {
