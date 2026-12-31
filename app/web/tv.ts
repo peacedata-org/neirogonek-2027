@@ -1290,7 +1290,10 @@ function say(p: View) {
     else if (S && S.paused) frozen = true;
     else speak();
   };
-  if (opening) return void (entrance = start);
+  if (opening) {
+    uttered = !file; // приветствие вступает сразу за клипом, и глушить его тогда поздно: он начинает немым
+    return void (entrance = start);
+  }
   const delay = ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450;
   if (!jealous || !file) return void (talking = setTimeout(start, delay)); // здоровается сразу после заставки
   // На iPad и iPhone клип замолкает, только когда запись приехала: иначе вместо неё стояла бы тишина. Клипу надо успеть
