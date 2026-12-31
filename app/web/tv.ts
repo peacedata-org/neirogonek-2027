@@ -501,9 +501,13 @@ function finish() {
   if (loaded <= 0) return;
   const n = loaded;
   // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни, но не на iPad и
-  // iPhone: там клип, который вступает под голосом, громко щёлкает, даже немой
-  if (aside && (!announcing || (jealous && !uttered)))
-    return void setTimeout(() => loaded === n && finish(), announcing ? 100 : 500);
+  // iPhone: там клип, который вступает под голосом, громко щёлкает, даже немой. Пока ждём, песню могут перемотать назад
+  // или поставить вечер на паузу: тогда она ещё не кончилась
+  const holds = jealous && !eve.scene && (S!.paused || (announcing && !uttered));
+  if (holds || (aside && !announcing)) {
+    const over = () => loaded === n && (!jealous || player.ended || !!player.error);
+    return void setTimeout(() => over() && finish(), holds ? 100 : 500);
+  }
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
