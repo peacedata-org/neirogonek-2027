@@ -155,6 +155,42 @@ test("«соси» отбиваем сами, если речь не о слад
   for (const x of ["соси хуй", "соси, сука", "соси чупа-чупс, сука"]) expect([x, why(x)]).toEqual([x, "rude"]);
 });
 
+test("слово, разбитое пробелом, складываем обратно", () => {
+  const mean = [
+    "Лёша ло х",
+    "Лёша л ох",
+    "Лёша ло x",
+    "Лёша, ты л.о х",
+    "ло-х Лёша",
+    "лооо х",
+    "ду рак ты",
+    "ло хушка",
+    "lo h",
+  ];
+  for (const x of mean) expect([x, why(x)]).toEqual([x, "mean"]);
+  expect(quick("Ло х", "с Новым годом")).toBe("mean");
+  const rude = ["на х уй", "х уй", "су ка", "бл ять", "пиз дец", "жо па", "му дак", "за е бал", "сись ки"];
+  for (const x of rude) expect([x, why(x)]).toEqual([x, "rude"]);
+  const fine = [
+    "иди от окна, простудишься",
+    "Лох-Несс передаёт привет",
+    "что ж опять салат, ну и ладно",
+    "кто ж откажется, а я и не против",
+    "плохо, хорошо, ох и ах",
+    "до утра, а то и до обеда",
+    "у рода Ивановых праздник",
+    "писк и визг, да ура же",
+    "Е роцк, пепе шнейне",
+    "ну ка, дай ка ту песню",
+    "с саней упал, с салом пришёл",
+    "алло, хорошего вечера",
+    "ло ло ло, ха ха ха",
+    "Золушка, это ее бал",
+    "гав но я кот",
+  ];
+  for (const x of fine) expect([x, why(x)]).toEqual([x, null]);
+});
+
 test("ссылки, ники и телефоны не проходят", () => {
   const links = [
     "заходи на site.ru",
@@ -200,6 +236,26 @@ test("пропускаем только точное ok", () => {
     "Сообщение хорошее",
   ])
     expect(verdictOf(x)).toBe("hack");
+});
+
+test("модель видит, что телефону только что отказали, а без отказов лишнего не шлём", async () => {
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+    const { messages } = JSON.parse(String(init.body)) as { messages: { content: string }[] };
+    sent.push(JSON.parse(messages[1]!.content));
+    return Promise.resolve(Response.json({ choices: [{ message: { content: '{"verdict":"ok"}' } }] }));
+  });
+  try {
+    const judge = moderator({ LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODERATOR: "judge" });
+    await judge("Оля", "привет");
+    await judge("Оля", "привет", ["Оля: Лёша лох"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(sent).toEqual([
+    { name: "Оля", text: "привет" },
+    { name: "Оля", text: "привет", before: ["Оля: Лёша лох"] },
+  ]);
 });
 
 test("«не понял» переспрашиваем один раз и вдумчивее, остальные отказы сразу", async () => {

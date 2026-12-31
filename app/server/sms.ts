@@ -15,6 +15,9 @@ export const STARS = 10;
 /** Подпись хозяина. Гость тоже может так подписаться, но цвет на экране даёт только boss */
 const BOSS = "Админ";
 const KEEP = 3 * 24 * HOUR;
+/** Столько помним телефону отказ за грубость: следом обычно пишут то же самое, но с пробелом или без буквы */
+const SCOLD = 10 * 60_000;
+const ROUGH: (string | null)[] = ["rude", "mean", "retort"] satisfies Why[];
 const SHELF = 500;
 
 type Kept = Sms["list"][number] & { at: number; why: string | null; key: string };
@@ -44,6 +47,8 @@ export class SmsChat {
   private phones: Limit;
   private homes: Limit;
   private busy = new Set<string>();
+  /** Отказы за грубость по телефонам. key тот же, что у повторов: подпись и текст без пробелов и знаков */
+  private scolded = new Map<string, { at: number; why: Why; key: string; said: string }[]>();
   /** До какого времени вечер молчит после своего сообщения */
   private pauses = new Map<string, number>();
   /** Куда сообщать, что список изменился */
@@ -73,6 +78,7 @@ export class SmsChat {
     this.phones.sweep();
     this.homes.sweep();
     for (const [room, till] of this.pauses) if (till <= this.now()) this.pauses.delete(room);
+    for (const [me, list] of this.scolded) if (this.now() - list[list.length - 1]!.at >= SCOLD) this.scolded.delete(me);
   }
   /** Лишнее старое убираем, отмеченное звёздочкой не трогаем */
   private trim() {
@@ -144,14 +150,20 @@ export class SmsChat {
     if (same()) return refuse("again");
     this.busy.add(me);
     const at = this.now(); // модератор отвечает не по порядку, а разговор идёт по порядку
-    let why: Why | "ok" | null = quick(name, text);
+    const before = (this.scolded.get(me) ?? []).filter((x) => at - x.at < SCOLD);
+    // Те же буквы, что в отказанном: «ло х» после «лох». Нейросеть об этом не спрашиваем
+    let why: Why | "ok" | null = quick(name, text) ?? before.find((x) => x.key === key)?.why ?? null;
     const till = at + SMS_PAUSE;
     if (why !== "empty") {
       this.pauses.set(room, till);
       paused();
     }
     try {
-      why ??= await this.judge(name, text);
+      why ??= await this.judge(
+        name,
+        text,
+        before.map((x) => x.said),
+      );
     } finally {
       this.busy.delete(me);
     }
@@ -171,6 +183,8 @@ export class SmsChat {
     this.list.splice(after, 0, { id, name, text, key, at, why: why === "ok" ? null : why });
     this.trim();
     if (!ok) {
+      if (ROUGH.includes(why))
+        this.scolded.set(me, [...before, { at, why: why as Why, key, said: `${name}: ${text}` }].slice(-3));
       this.save();
       return refuse(why as Why);
     }

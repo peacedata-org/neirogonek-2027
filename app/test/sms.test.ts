@@ -222,6 +222,42 @@ test("«соси»: отвечает модератор, на экраны не 
   expect(asked).toBe(1);
 });
 
+test("после отказа за грубость те же буквы не проходят, а модератор помнит, что было", async () => {
+  const asked: [text: string, before?: string[]][] = [];
+  const { x, clock } = chat(async (_, text, before) => {
+    asked.push([text, before]);
+    return text.startsWith("Лёша бяка") ? "mean" : "ok";
+  });
+  const say = (text: string, me = "p1", name = "Оля") => x.send(name, text, guest(me, `вечер ${asked.length} ${text}`));
+  expect(await say("Лёша бяка")).toMatchObject({ refused: true });
+  // Пробел и точка не помогают, нейросеть второй раз не спрашиваем
+  for (const text of ["Лёша бя ка", "лёша б.я.к.а"])
+    expect(await say(text)).toMatchObject({ refused: true, say: WHY.mean });
+  expect(asked).toEqual([["Лёша бяка", []]]);
+  // Другое сообщение решает нейросеть, но знает, что было. Чужому телефону прошлое не припоминаем
+  expect(await say("Лёша молодец")).toMatchObject({ ok: true });
+  expect(asked[1]![1]).toEqual(["Оля: Лёша бяка", "Оля: Лёша бя ка", "Оля: лёша б.я.к.а"]);
+  expect(await say("Лёша бя ка", "p2")).toMatchObject({ ok: true });
+  expect(asked[2]![1]).toEqual([]);
+  clock.now += 10 * 60_000;
+  await say("Лёша, с праздником");
+  expect(asked[3]![1]).toEqual([]);
+});
+
+test("грубой была подпись: исправил её, и тот же текст проходит", async () => {
+  const { x } = chat(async (name) => (name === "Бяка" ? "mean" : "ok"));
+  expect(await x.send("Бяка", "Всем привет", guest("p1", "а"))).toMatchObject({ refused: true });
+  expect(await x.send("Оля", "Всем привет", guest("p1", "б"))).toMatchObject({ ok: true });
+});
+
+test("отказ не за грубость не припоминаем: человек мог просто поправить", async () => {
+  const before: (string[] | undefined)[] = [];
+  const { x } = chat(async (_, text, was) => (before.push(was), text === "раз два" ? "private" : "ok"));
+  await x.send("", "раз два", guest("p1", "а"));
+  expect(await x.send("", "раз, два", guest("p1", "б"))).toMatchObject({ ok: true });
+  expect(before).toEqual([[], []]);
+});
+
 test("экран получает последние, старое уходит", async () => {
   const { x, clock } = chat();
   for (let i = 0; i < ROUND + 5; i++) await x.send("", `привет номер ${i}`, guest(`p${i}`));
