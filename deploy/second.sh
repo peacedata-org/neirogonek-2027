@@ -53,7 +53,7 @@ haul() {
     grep -vxFf "$tmp/have" "$tmp/want" | sed 's/ [0-9]* [0-9.]*$//' >"$tmp/miss" || true
     [ -s "$tmp/miss" ] || return 0
     say "   Везу файлов: $(wc -l <"$tmp/miss"), потоков: $streams"
-    FROM=$from INTO=$into SECOND=$second xargs -d '\n' -n "$((round < 3 ? 20 : 1))" -P "$streams" sh -c '
+    FROM=$from INTO=$into SECOND=$second xargs -d '\n' -n "$((round < 3 ? 5 : 1))" -P "$streams" sh -c '
       tar -C "$FROM" --format=posix -chf - -- "$@" |
         ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 "$SECOND" "tar -C $INTO --no-same-owner -xf -"' sh <"$tmp/miss" 2>>"$tmp/why" || true
   done
