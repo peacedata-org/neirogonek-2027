@@ -8,7 +8,7 @@ import { CHANNELS } from "./channels.ts";
 import { intro } from "./intro.ts";
 import { EMBLEMS } from "./rubrics.ts";
 import { gameTurn, OWN_MAX, OWN_MIN, type Entry, type Game, type Media, type Progress, type View } from "../shared.ts";
-import { ending, voicing } from "./aloud.ts";
+import { ending, stopped, voicing } from "./aloud.ts";
 import { address, bequeath, carry, claim, closeStock, enough, forget, guide, headed, heads, inherit } from "./ahead.ts";
 import { bent, leave, lyrics, nearest, note, reach, ready, rush, stock, stocked, weigh, yieldTo } from "./ahead.ts";
 import { voiceAt } from "./ahead.ts";
@@ -385,6 +385,11 @@ const act = (
 let moved = false;
 /** На компьютере под рукой клавиатура, у телевизора её нет: буквы не подсказываем */
 const pc = pathname() === "/pc";
+/** Safari на iPad и iPhone, там он внутри любого браузера. Видео, которое пошло со звуком, ставит чужой звук на паузу, а немое
+ *  не трогает. iPad называет себя Маком, но у Мака нет сенсорного экрана */
+const jealous = /^Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
+/** Поэтому под Аркадием клип там молчит совсем: новая песня вступает посреди перебивки и обрывала его на полуслове */
+const hushed = () => jealous && ducked && !opening && !eve.scene && player === video;
 if (demo) {
   // Большой экран и пульт у пробы свои, кнопки лендинга
   $("full").style.display = $("again2").style.display = "none";
@@ -710,10 +715,10 @@ function playingNow() {
   refusals.clear();
   resume();
   if (!opening) stood = player.currentTime; // заставку снимет step(), когда клип сдвинется
-  if ((opening || (!demo && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
+  if ((opening || ((!demo || jealous) && blocked)) && video.muted) return; // идёт без звука: просьба остаётся на экране
   blocked = false;
   const m = piece();
-  if (demo && !(m && m.mute)) video.muted = false;
+  if (demo && !(m && m.mute) && !hushed()) video.muted = false;
   warn();
 }
 /** Какой отрывок уже перезапускали после сбоя и с чего сбой начался */
@@ -999,7 +1004,8 @@ async function load(p: View) {
   const m = piece();
   setLines([]);
   player.loop = lesson();
-  player.muted = (!!m && m.mute) || (blocked && !demo && !inPhone); // не нулевая громкость: после неё браузер молча ставит на паузу
+  const dumb = blocked ? !inPhone && (!demo || jealous) : hushed();
+  player.muted = (!!m && m.mute) || dumb; // не нулевая громкость: после неё браузер молча ставит на паузу
   if (m) {
     stuck = standing = 0;
     report(); // после отрывка песня продолжится отсюда
@@ -1044,6 +1050,10 @@ let spoken = false;
 let spot = 0;
 /** Столько мс ждём запись, которая не пошла или встала, потом дочитываем без неё */
 const STUCK = 3000;
+/** Сколько раз эту реплику поднимали после чужой паузы и когда в последний раз. Браузер стоит на своём: дочитают субтитры */
+const LIFTS = 5;
+let lifts = 0;
+let lifted = 0;
 /** Номер реплики, которая звучит здесь. finished: которую здесь уже договорили */
 let saying = 0;
 let finished = 0;
@@ -1108,7 +1118,7 @@ function hush() {
 }
 /** Пауза: замолкает на полуслове и продолжает с него же. */
 function freeze(on: boolean) {
-  if (on && !voice.paused) {
+  if (on && (!voice.paused || silenced())) {
     clearTimeout(talking);
     voice.pause();
     tv.classList.remove("open");
@@ -1152,6 +1162,18 @@ function readInstead(why = "") {
   lineAt = Date.now() - done * whole;
   talking = setTimeout(finishTalk, (1 - done) * whole);
 }
+/** Реплика идёт, а запись остановил браузер. Раньше Аркадий молча открывал рот, пока не кончатся 40 секунд */
+const silenced = () => spoken && !frozen && tv.classList.contains("talk") && stopped(voice);
+/** Поднимает её с того же места. На телевизоре голос и клип могут делить один декодер: там не спорим, дочитываем */
+function relight() {
+  if (heard() > 0.97) return finishTalk(); // пауза в самом конце это уже конец
+  if (telly || lifts >= LIFTS) return readInstead("paused");
+  if (Date.now() - lifted < 500) return;
+  lifts++;
+  lifted = Date.now();
+  clearTimeout(talking);
+  speak();
+}
 /** Какая доля записи прозвучала */
 const heard = () => Math.min(1, voice.currentTime / voice.duration || 0);
 /** В журнал, тихой записью: реплика оборвалась, и никто этого не просил. Слов не шлём */
@@ -1185,6 +1207,7 @@ function say(p: View) {
   aside = true;
   saying = p.sayn;
   announcing = p.intro;
+  lifts = lifted = 0;
   duck(true);
   const text = p.say!;
   const file = p.voice;
@@ -1217,6 +1240,7 @@ function subtitle(text: string, done: number) {
 }
 function follows() {
   if (frozen) lineAt = Date.now();
+  if (silenced()) relight();
   // Запись ещё едет или встала посередине: держим ту же строчку. Слишком долго: дочитают сами, с начала не повторяем
   if (spoken && !voice.paused) {
     if (voice.currentTime !== spot) lineAt = Date.now();
@@ -1977,6 +2001,13 @@ function cross(intoAd: boolean, previous?: number) {
   const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
   tv.dispatchEvent(new CustomEvent("cross", { detail }));
 }
+/** Глушит клип под голосом и возвращает звук после него. Немым отрывком и запретом браузера ведают другие */
+function muffle(m: Media | null) {
+  if (!jealous || blocked || opening || player !== video || (m && m.mute) || video.muted === hushed()) return;
+  video.muted = hushed();
+  // Вернуть звук без нажатия Safari может не дать и остановит клип: run() тогда попросит нажать
+  if (!video.muted) setTimeout(run, 150);
+}
 
 function step() {
   if (!S || swap.passing) return;
@@ -2006,6 +2037,7 @@ function step() {
   let now = false;
   if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
   else if (prelude.on() && loaded) [want, now] = prelude.hand(player, want, continues());
+  muffle(m);
   want = Math.min(1, want);
   const delta = want - player.volume;
   if (S.mute && player.volume) player.volume = 0;
@@ -2092,7 +2124,7 @@ const fine = () => {
   const parked = S.paused && (S.mode === "clip" || S.mode === "menu");
   if (!parked && (S.paused || S.mode !== "clip")) return true;
   if (loaded !== S.n || player.error) return false;
-  return parked ? player.readyState > 1 : !player.paused && !player.muted && moving();
+  return parked ? player.readyState > 1 : !player.paused && (!player.muted || hushed()) && moving();
 };
 function settle() {
   // Оборвалась связь: прежнюю не отпускаем, пока она у нас не живая. linked() верит в неё ещё несколько секунд
@@ -2417,7 +2449,7 @@ function unblock() {
   if (!blocked) return false;
   blocked = false;
   warn();
-  if (!demo || opening) video.muted = !opening && !!piece()?.mute;
+  if (!demo || opening || jealous) video.muted = !opening && !!piece()?.mute;
   if (!again(true)) run();
   if (inPhone && opening === "on") patience();
   // Нажатие браузеру не подошло, и он остановил клип: снова пускаем без звука

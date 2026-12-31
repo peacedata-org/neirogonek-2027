@@ -1,6 +1,6 @@
 /** Аркадий договаривает: второй экран не замолкает вслед за первым, перезапуск сервера не обрывает голос, а запись,
  *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Телевизор, который берёт куски не с того
- *  места, слышит запись целиком. Запуск: bun run test speech */
+ *  места, слышит запись целиком. На iPad новый клип его не перебивает. Запуск: bun run test speech */
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -96,6 +96,20 @@ async function bend(page: Page) {
     });
   });
 }
+/** Как Safari на iPad: видео, которое пошло со звуком, ставит чужой звук на паузу. Так в коде WebKit
+ *  (ConcurrentPlaybackNotPermitted), сам iPad здесь не проверить */
+async function ipad(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "vendor", { get: () => "Apple Computer, Inc." });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
+    const cut = ({ target }: Event) => {
+      const v = target as HTMLVideoElement;
+      if (v.tagName !== "VIDEO" || v.muted || v.paused) return;
+      for (const x of Object.values(window.players?.all ?? {})) if (x !== v && !x.paused) x.pause();
+    };
+    for (const what of ["playing", "volumechange"]) document.addEventListener(what, cut, true);
+  });
+}
 async function start() {
   const env = {
     ...process.env,
@@ -132,6 +146,7 @@ type Look = {
   aside: boolean;
   at: number;
   volume: number;
+  muted: boolean;
   links: number;
 };
 async function screen(room = "", before?: (page: Page) => Promise<void>) {
@@ -169,6 +184,7 @@ async function screen(room = "", before?: (page: Page) => Promise<void>) {
         aside: classList.contains("aside"),
         at: voice!.currentTime,
         volume: video!.volume,
+        muted: video!.muted,
       };
     })),
     links,
@@ -305,6 +321,57 @@ try {
     last.heard[0]?.from === "сеть" && ranges.includes("bytes=32768-"),
     ranges,
   );
+  hand.close();
+  await telly.page.context().close();
+
+  // iPad. Аркадий вступает за восемь секунд до конца песни, и новый клип начинается посреди его слов
+  take = mp3;
+  const pad = await screen("", ipad);
+  const loudly = () =>
+    pad.page.evaluate(() => {
+      const v = document.querySelector("video")!;
+      return !v.muted && !v.paused && v.currentTime > 0;
+    });
+  hand = await phone((await pad.page.evaluate(() => localStorage.getItem("room")))!);
+  hand.send({ do: { a: "go", x: "clip" } });
+  await until("клип пошёл", () => sings(pad.page), 30_000);
+  await until("песня со звуком", async () => !(await pad.look()).aside && (await loudly()));
+  await pad.forget();
+  const before = hand.view().n;
+  await near(16);
+  await until("перебивка", () => hand.view().intro, 25_000);
+  await until("голос", async () => (await pad.look()).at > 0.5);
+  const under = await pad.look();
+  check("iPad: под голосом клип молчит", under.muted, under);
+  await until("договорил", async () => !(await pad.look()).aside, 45_000);
+  const spoke = await pad.look();
+  check("iPad: новый клип его не перебил", whole(spoke) && hand.view().n > before, [spoke.heard, hand.view().n]);
+  await until("после слов песня снова со звуком", loudly, 5000);
+
+  // Голос остановил сам браузер: сначала один раз, потом при каждой попытке продолжить
+  await pad.forget();
+  hand.send({ ask: "Как дела?" });
+  await until("ответ", async () => talks(await pad.look()));
+  await pad.page.evaluate(() => window.players!.all.voice!.pause());
+  const again = async () => {
+    const { heard } = await pad.look();
+    return heard.length > 2 && heard.at(-1)!.what === "play" ? heard : null;
+  };
+  const [stop, go] = (await until("голос продолжил сам", again, 3000)).slice(-2);
+  check("чужая пауза: продолжил с того же места", stop!.what === "pause" && Math.abs(go!.at - stop!.at) < 0.3, [
+    stop,
+    go,
+  ]);
+  await pad.page.evaluate(() => {
+    const { voice } = window.players!.all;
+    voice!.addEventListener("play", () => voice!.pause());
+    voice!.pause();
+  });
+  const from = Date.now();
+  await until("дочитал субтитрами", async () => !(await pad.look()).aside, 45_000);
+  const took = (Date.now() - from) / 1000;
+  check("браузер стоит на своём: дочитал и не завис", took < 20, took);
+  await until("и песня снова со звуком", loudly, 5000);
   hand.close();
 } catch (e) {
   check(e instanceof Error ? e.message : String(e), false);

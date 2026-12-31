@@ -15,3 +15,7 @@ export function ending(p: View | null, finished: number): Command | null {
   if (!p || !p.intro || p.sayn !== finished) return null;
   return p.told === undefined ? { a: "hush" } : { a: "said", x: finished };
 }
+
+/** Запись стоит, хотя её не доиграли. Кто остановил, решает tv.ts. Safari на iPad и iPhone делает это сам, когда рядом
+ *  вступает видео со звуком, и ни ошибки, ни отказа не присылает */
+export const stopped = (x: Pick<HTMLMediaElement, "paused" | "ended">) => x.paused && !x.ended;
