@@ -60,8 +60,11 @@ export function makeTape() {
   return {
     /** Сервер назвал запись, которая скоро прозвучит. Не скачалась: попробуем ещё раз, когда он её назовёт снова */
     take(name: string) {
-      if (refused || name === asked || find(name)) return;
+      if (refused || name === asked) return;
       if (asked) drop();
+      const have = find(name);
+      // Уже здесь и снова нужна: пусть следующая вытеснит не её
+      if (have) return void (kept = kept.filter((x) => x !== have).concat(have));
       asked = name;
       void load(name, TRIES);
     },

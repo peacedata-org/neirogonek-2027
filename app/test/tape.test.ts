@@ -102,3 +102,20 @@ test("реплика началась раньше записи: играем п
   expect(asks.length).toBe(1);
   expect(alive).toEqual([]);
 });
+
+test("сервер вернулся к записи, которая уже здесь: чужую закачку снимаем, а вытесняем потом не её", async () => {
+  const tape = makeTape();
+  for (const name of ["one", "two"]) {
+    tape.take(name);
+    await come();
+  }
+  tape.take("three");
+  tape.take("one");
+  await settle();
+  expect(asks.at(-1)!.signal.aborted).toBe(true);
+  expect(names()).toEqual(["one", "two", "three"]);
+  tape.take("four");
+  await come();
+  expect(tape.url("two")).toBe("/voice/two");
+  expect(alive).toEqual([tape.url("one"), tape.url("four")]);
+});
