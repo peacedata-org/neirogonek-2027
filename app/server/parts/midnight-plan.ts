@@ -6,8 +6,8 @@ export const lands = Object.keys(COUNTRIES) as Country[];
 /** show: Аркадий, обращение президента и куранты. bells: Аркадий и наши часы. tv: эфир молчит, смотрим обычный канал */
 export type Choice = "show" | "bells" | "tv";
 export const CHOICES: Choice[] = ["bells", "show", "tv"];
-/** Пока никто не выбрал: подходит любой стране и не нужна запись. Почему так, написано в docs/midnight.md */
-export const DEFAULT: Choice = "bells";
+/** Общий выбор до первого нажатия. Без готовой записи пробьют наши часы. */
+export const DEFAULT: Choice = "show";
 export const NAMES: Record<Choice, string> = {
   bells: "Аркадий и куранты",
   show: "Президент и куранты",
