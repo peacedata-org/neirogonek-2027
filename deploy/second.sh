@@ -31,7 +31,12 @@ where() { ssh -G "$1" 2>/dev/null | awk '$1 == "hostname" {print $2}'; }
   die "Не знаю машину «$second»: заведите её в ~/.ssh/config, и она не должна быть главным сервером"
 compose="cd $to/src/deploy && docker compose"
 # Работает ли там приложение. Тогда вечера ведёт оно, и подкладывать ему файлы нельзя
-alive() { [ -n "$(far "docker ps -q --filter name=neirogonek-app --filter status=running" 2>/dev/null)" ]; }
+alive() {
+  local ids
+  ids=$(far "docker ps -q --filter label=com.docker.compose.project=neirogonek --filter label=com.docker.compose.service=app") ||
+    die "Не удалось проверить, остановлено ли приложение на втором сервере"
+  [ -n "$ids" ]
+}
 idle() { ! alive || die "На втором сервере работает приложение: он уже ведёт эфир или идёт проверка. Ничего не трогаю"; }
 last() { ls -1d "$data"/server/20* 2>/dev/null | tail -1; }
 lock() {
@@ -46,15 +51,17 @@ streams=${SECOND_STREAMS:-24}
 # haul ОТКУДА КУДА <список путей: везёт то, чего там нет или что отличается размером и датой. Дата до наносекунды:
 # по ней приложение узнаёт версию клипа (app/server/files.ts)
 haul() {
-  local from=$1 into=$2 round
+  local from=$1 into=$2 round batch=64
+  [ "$into" != "$to/ship" ] || batch=1
   cat >"$tmp/list"
-  (cd "$from" && xargs -r -d '\n' stat -L -c '%n %s %.9Y' -- 2>/dev/null) <"$tmp/list" >"$tmp/want" || true
-  for round in 1 2 3 4; do
-    far "mkdir -p $into && cd $into && xargs -r -d '\n' stat -c '%n %s %.9Y' -- 2>/dev/null" <"$tmp/list" >"$tmp/have" || true
+  (cd "$from" && xargs -r -d '\n' stat -L -c '%n %s %.9Y' -- 2>/dev/null) <"$tmp/list" >"$tmp/want" || { echo "Не удалось прочитать список исходных файлов" >&2; return 1; }
+  for round in 1 2 3 4 5; do
+    far "mkdir -p $into && cd $into && xargs -r -d '\n' stat -c '%n %s %.9Y' -- 2>/dev/null; rc=\$?; [ \$rc = 0 ] || [ \$rc = 123 ]" <"$tmp/list" >"$tmp/have" || return 1
     grep -vxFf "$tmp/have" "$tmp/want" | sed 's/ [0-9]* [0-9.]*$//' >"$tmp/miss" || true
     [ -s "$tmp/miss" ] || return 0
+    [ "$round" -lt 5 ] || break
     say "   Везу файлов: $(wc -l <"$tmp/miss"), потоков: $streams"
-    FROM=$from INTO=$into SECOND=$second xargs -d '\n' -n "$((round < 3 ? 5 : 1))" -P "$streams" sh -c '
+    FROM=$from INTO=$into SECOND=$second xargs -d '\n' -n "$((round < 3 ? batch : 1))" -P "$streams" sh -c '
       tar -C "$FROM" --format=posix -chf - -- "$@" |
         ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 "$SECOND" "tar -C $INTO --no-same-owner -xf -"' sh <"$tmp/miss" 2>>"$tmp/why" || true
   done
@@ -90,7 +97,9 @@ code() {
     far "cat $to/ship/p* | gunzip | docker load >/dev/null && rm -rf $to/ship && docker tag neirogonek-second-app neirogonek-app"
     rm -rf "$tmp/ship"
   fi
-  far "$compose create --no-build >/dev/null 2>&1; docker image prune -f >/dev/null; docker images --format '{{.Repository}} {{.ID}} {{.Size}}' neirogonek-app"
+  # На чистой машине Compose читает env_file ещё до создания тома Caddy. Настройки привезёт data.
+  far "[ -e $to/data/deploy.env ] || touch $to/data/deploy.env"
+  far "$compose create --no-build && docker images --format '{{.Repository}} {{.ID}} {{.Size}}' neirogonek-app"
   far "[ -n \"\$(find $vault -name '$site.crt' 2>/dev/null)\" ]" || cert
 }
 
