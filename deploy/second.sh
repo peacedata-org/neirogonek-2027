@@ -178,12 +178,12 @@ check() {
 status() {
   local now
   now=$(date +%s)
-  far "echo \"Машина: \$(nproc) ядра, память \$(free -m | awk '/^Mem/{print \$2}') МБ, диск свободно \$(df -h --output=avail $to | tail -1 | tr -d ' ')\"
+  far "echo \"Машина: \$(nproc) ядра, память \$(free -m | awk '/^Mem/{print \$2}') МБ, диск свободно \$(df -h --output=avail /srv | tail -1 | tr -d ' ')\"
     echo \"Стена: \$(ufw status 2>/dev/null | head -1)\"
     echo \"Код: \$(cat $to/src/app/version 2>/dev/null || echo нет)\"
     echo \"Образ: \$(docker images --format '{{.ID}} {{.CreatedSince}}' neirogonek-app 2>/dev/null | head -1)\"
     echo \"Песен: \$(ls $to/data/clips 2>/dev/null | wc -l), вечеров: \$(ls $to/data/rooms 2>/dev/null | wc -l)\"
-    echo \"Вечера привезены: \$(( ($now - \$(cat $to/synced 2>/dev/null || echo 0)) / 60 )) мин назад\"
+    echo \"Вечера привезены: \$([ -e $to/synced ] && echo \$(( ($now - \$(cat $to/synced)) / 60 )) мин назад || echo 'ещё не привозили')\"
     echo \"Приложение: \$(docker ps --filter name=neirogonek-app --format '{{.Status}}' | grep . || echo 'остановлено, как и должно быть')\"
     echo \"Зеркало: \$(systemctl is-active mirror 2>/dev/null || true)\""
 }
