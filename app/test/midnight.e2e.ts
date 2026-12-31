@@ -263,7 +263,7 @@ async function midnight() {
       check("экраны услышали новое время", false, screens.map(heard));
   };
   for (const x of screens) x.act("go", "clip");
-  main.act("eve", "show");
+  game.act("eve", "bells");
   pause.act("play");
   tv.act("eve", "show");
   broken.act("eve", "show");
@@ -276,9 +276,17 @@ async function midnight() {
   game.act("ok");
   await Bun.sleep(300);
   const asked = game.last().game!;
-  check("запись появилась на ходу, пока её нет в комнате", main.last().midnight!.rec === null);
+  const initial = main.last().midnight!;
+  check(
+    "без выбора на пульте ждём российское обращение, записи пока нет",
+    initial.choice === "show" && initial.country === "ru" && !initial.picked && initial.rec === null,
+    initial,
+  );
   lay(s.data, false);
-  check("сервер подхватил запись без перезапуска", await until(() => !!main.last().midnight!.rec));
+  check(
+    "без ручного выбора подхватили российскую запись на ходу",
+    await until(() => main.last().midnight!.rec?.id === "mn-eve-stub"),
+  );
   pause.act("country", "kz");
   check(
     "для Казахстана российская запись не подходит",

@@ -1359,7 +1359,7 @@ function drawPlayer(p: View, old: View | null) {
     kar: yes(p.kar),
     talks: yes(p.talks),
     vol: `◀ ${p.vol} ▶`,
-    eve: `◀ ${p.eve === "show" ? midnight : NAMES[p.eve ?? DEFAULT]} ▶`,
+    eve: `◀ ${(p.eve ?? DEFAULT) === "show" ? midnight : NAMES[p.eve ?? DEFAULT]} ▶`,
   };
   PANEL.forEach(({ key }, i) => {
     rows[i + 1]!.classList.toggle("on", p.panel === i);

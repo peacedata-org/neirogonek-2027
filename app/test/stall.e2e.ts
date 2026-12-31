@@ -37,9 +37,10 @@ const server = Bun.spawn(["bun", "server/index.ts"], { cwd: `${import.meta.dir}/
 
 /** Отдаёт клипы с меткой файла, как Caddy на сайте. /torn: бросает связь посреди клипа. Ответ начат как положено,
  *  поэтому страница узнаёт об этом только в конце. /thin: отдаёт первые секунды и замолкает, а связь держит.
- *  /drip: дальше шлёт по 5 КБ в секунду, как 30 декабря. При 16 КБ/с клип успевал пойти до обхода */
+ *  /drip: дальше шлёт по 5 КБ в секунду, как 30 декабря, и клип стоит. /jerk: по 16 КБ в секунду, и он то и дело дёргается */
 const TORN = 3_000_000;
 const DRIP = 1250;
+const JERK = 4000;
 const caddy = createServer(async (req, res) => {
   const [, id, torn] = req.url!.split("/");
   const file = Bun.file(`${REAL}/clips/${id}.mp4`);
@@ -47,14 +48,15 @@ const caddy = createServer(async (req, res) => {
   const [from, to] = m ? [Number(m[1]), Math.min(Number(m[2] || Infinity), file.size - 1)] : [0, file.size - 1];
   const headers = { "Content-Type": "video/mp4", "Content-Length": to + 1 - from, ETag: `"${file.lastModified}"` };
   res.writeHead(m ? 206 : 200, m ? { ...headers, "Content-Range": `bytes ${from}-${to}/${file.size}` } : headers);
-  if (torn === "thin" || torn === "drip") {
+  if (torn === "thin" || torn === "drip" || torn === "jerk") {
     res.flushHeaders();
     const end = Math.min(to + 1, (await mdat(file)) + 600_000);
     const part = Buffer.from(await file.slice(from, Math.max(from, end)).arrayBuffer());
     if (part.length) res.write(part);
     if (torn === "thin") return;
-    for (let at = Math.max(from, end); at <= to && !res.destroyed; at += DRIP) {
-      res.write(Buffer.from(await file.slice(at, Math.min(at + DRIP, to + 1)).arrayBuffer()));
+    const step = torn === "jerk" ? JERK : DRIP;
+    for (let at = Math.max(from, end); at <= to && !res.destroyed; at += step) {
+      res.write(Buffer.from(await file.slice(at, Math.min(at + step, to + 1)).arrayBuffer()));
       await Bun.sleep(250);
     }
     return;
@@ -69,7 +71,8 @@ type Saved = State & { i: number; n: number; on: boolean; order: string[] };
  *  only: идёт только первый, в запас ничего не скачать. torn: клип играет, а каждая закачка в запас рвётся через 3 МБ.
  *  rotten: у первого клипа с этого адреса испорчены байты. shifted: браузер берёт куски не с того места.
  *  thin: первый клип доезжает только до первых секунд. hush: то же, но новый запрос с нового адреса уже отвечает.
- *  drip: после первых секунд клип едет по капле. jam: то же, но в обход (side в web/haul.ts) едет быстро */
+ *  drip: после первых секунд клип едет по капле. jam: то же, но в обход (side в web/haul.ts) едет быстро.
+ *  jerk: как jam, но капля побольше, и клип то и дело сдвигается */
 type Net =
   | "good"
   | "lost"
@@ -82,7 +85,8 @@ type Net =
   | "thin"
   | "hush"
   | "drip"
-  | "jam";
+  | "jam"
+  | "jerk";
 /** Как Яндекс Браузер lite: просит у сервера с байта N, а от ответа отрезает ещё N. Заголовки при этом верные.
  *  Кусок без конца отдаём по мегабайту, целый клип через проверку ехал бы долго */
 async function shift(url: string, range: string) {
@@ -171,12 +175,12 @@ async function visit(browser: Browser, path: string, userAgent: string, start: N
     if (it.net === "thin" && it.asked[0] === id)
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U/thin` });
     // Клип и тут один и тот же: песни случайные, а первых 600 КБ у одной хватает на секунду, у другой на полминуты
-    if ((it.net === "hush" || it.net === "drip" || it.net === "jam") && it.asked[0] === id) {
+    if (["hush", "drip", "jam", "jerk"].includes(it.net) && it.asked[0] === id) {
       const anew = r.request().url().includes("again=");
       if (anew) it.anew++;
       const round = r.request().url().includes("side=1");
       if (round) it.round++;
-      const way = it.net === "hush" ? (anew ? "" : "/thin") : it.net === "jam" && round ? "" : "/drip";
+      const way = it.net === "hush" ? (anew ? "" : "/thin") : it.net === "drip" ? "/drip" : round ? "" : it.net === "jerk" ? "/jerk" : "/drip"; // prettier-ignore
       return r.continue({ url: `http://127.0.0.1:${PORT + 1}/-66fWsPnG_U${way}` });
     }
     if (r.request().resourceType() !== "fetch") return r.continue();
@@ -358,14 +362,15 @@ async function drip() {
   check("и связи не перебираем без конца", x.it.round <= 4, x.it.round);
   await x.c.close();
 }
-/** 30 декабря 2026 вечер дважды простоял по 27 минут: одна связь еле везла, а новая с того же телевизора летала */
-async function jam() {
-  const x = await visit(chrome, "/tv?new", TV, "jam");
+/** 30 декабря 2026 вечер дважды простоял по 27 минут: одна связь еле везла, а новая с того же телевизора летала.
+ *  jerk: капля то и дело двигает клип, и счёт до обхода раньше каждый раз начинался с нуля */
+async function jam(net: "jam" | "jerk") {
+  const x = await visit(chrome, "/tv?new", TV, net);
   await begin(x);
-  check("связь задушена: начало клипа идёт", await soon(x.plays, 20_000));
+  check(`${net}, связь задушена: начало клипа идёт`, await soon(x.plays, 20_000));
   const n = x.show().n;
   const fell = await stood(x.page);
-  check("клип встал и едет по капле", fell > 0, fell);
+  check(`${net}: клип встал и едет по капле`, fell > 0, fell);
   const now = () =>
     x.page.evaluate(() => {
       const { currentTime, src } = document.querySelector("video")!;
@@ -373,13 +378,20 @@ async function jam() {
     });
   const goes =
     fell > 0 &&
-    (await soon(async () => {
-      const { at, blob } = await now();
-      return blob && at > fell + 2;
-    }, 45_000));
+    (await soon(
+      async () => {
+        const { at, blob } = await now();
+        return blob && at > fell + 2;
+      },
+      net === "jerk" ? 60_000 : 45_000,
+    ));
   const then = await now();
-  check("клип забрали в обход, и он идёт дальше сам", goes && then.blob, { fell, then, round: x.it.round });
-  check("та же песня и с того же места", goes && x.show().n === n && then.at < fell + 15, [n, x.show().n, fell, then]);
+  check(`${net}: клип забрали в обход, и он идёт дальше сам`, goes && then.blob, { fell, then, round: x.it.round });
+  check(
+    `${net}: та же песня и с того же места`,
+    goes && x.show().n === n && then.at < fell + (net === "jerk" ? 25 : 15),
+    [n, x.show().n, fell, then],
+  );
   await x.c.close();
 }
 /** Обрыв посреди песни */
@@ -594,7 +606,7 @@ try {
     rotten(),
     shifted(),
     // Разом им нельзя: несколько стоящих вечеров для сервера уже общий сбой, и подсказки в thin не было бы
-    thin().then(() => Promise.all([hush(), drip(), jam()])),
+    thin().then(() => Promise.all([hush(), drip(), jam("jam"), jam("jerk")])),
   ]);
   const enter = await fetch(`${base}/admin/enter`, { method: "POST", body: KEY, headers: { Origin: base } });
   const headers = { Cookie: enter.headers.get("set-cookie")!.split(";")[0]! };

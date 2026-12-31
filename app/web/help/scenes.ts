@@ -150,7 +150,7 @@ class Pult {
     const eve = make("section");
     this.$("#teach").after(eve);
     mountMidnight(eve, () => {});
-    this.press("#eve-remote .picks button");
+    this.press("#eve-remote .picks button:nth-child(2)");
     this.text("#eve-remote .tip", "Часы на экране показывают 21:40");
     this.text("#ownTip", "Собрано для старта: 0 из 3");
     this.text("#code", "204 815");
@@ -421,7 +421,7 @@ const SCENES: Record<string, Step[]> = {
   midnight: [
     { text: "На телефоне откройте «Ещё»", tv: "clip", at: tab("more") },
     {
-      text: "Выберите, как встретить полночь. Аркадий и куранты стоят сами",
+      text: "По умолчанию включено обращение президента России. Здесь можно изменить выбор",
       tv: "clip",
       at: "#eve-remote .picks button:nth-child(2)",
       make: (p) => p.open("more"),
@@ -430,10 +430,6 @@ const SCENES: Record<string, Step[]> = {
       text: "Хотите проверить? «Только куранты» покажет их прямо сейчас",
       tv: "clip",
       at: "#eve-remote [data-k=try] button:last-child",
-      make: (p) => {
-        p.press("#eve-remote .picks button:nth-child(1)", false);
-        p.press("#eve-remote .picks button:nth-child(2)");
-      },
     },
     { text: "В полночь всё начнётся само", tv: "bells" },
   ],

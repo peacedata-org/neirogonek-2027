@@ -73,7 +73,12 @@ function countries(after: Element, act: Act) {
     if (!e || panel.hidden) return;
     const country = e.country ?? "ru";
     const prompt = country === "ru" ? "Чьё обращение включить?" : "Какую страну выбрать?";
-    panel.querySelector("p")!.textContent = e.confirmed ? prompt : `${prompt} По умолчанию: ${COUNTRIES[country]}`;
+    panel.querySelector("p")!.textContent =
+      e.choice !== "show"
+        ? "Страна для обращения"
+        : e.confirmed
+          ? prompt
+          : `${prompt} По умолчанию: ${COUNTRIES[country]}`;
     notice.hidden = !noAddress(e);
     if (!notice.hidden) {
       const title = notice.querySelector("b")!;

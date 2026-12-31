@@ -1718,8 +1718,11 @@ describe("пульт во время клипа", () => {
     expect([s.s.vol, s.s.panel]).toEqual([vol + 5, 2]);
     s.do({ a: "down" });
     s.do({ a: "right" });
-    expect(s.s.eve).toBe("show");
+    expect([s.s.eve, s.s.country]).toEqual(["show", "by"]);
     s.do({ a: "left" });
+    expect([s.s.eve, s.s.country]).toEqual(["show", "ru"]);
+    s.do({ a: "left" });
+    expect(s.s.eve).toBe("bells");
     s.do({ a: "left" });
     expect(s.s.eve).toBe("tv");
     s.do({ a: "down" });
