@@ -117,8 +117,7 @@ async function evening(browser: Browser, name: string, userAgent: string) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent })).newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const lone = userAgent !== OTHER;
-  await page.addInitScript(fake, lone);
+  await page.addInitScript(fake, userAgent !== OTHER);
   const soon = (state: (x: string) => unknown, x = "", timeout = 10_000) =>
     page.waitForFunction(state, x, { timeout }).then(
       () => true,
@@ -222,7 +221,7 @@ async function evening(browser: Browser, name: string, userAgent: string) {
   const one = await round("первый отрывок");
   const two = await round("второй отрывок");
   // До «Немого клипа», седьмого вопроса, доходим одними нажатиями: под ним песня звучала вторым плеером
-  const mute = lone && (await silent());
+  const mute = await silent();
   const { seconds, tunes, refused, told } = await lab();
   const fails = told.filter((x) => x.includes('"fail"'));
   await page.context().close();
@@ -276,13 +275,13 @@ try {
   if (process.env.OLD) console.log(JSON.stringify({ samsung, lg, other }, null, 1));
   for (const [name, x] of Object.entries({ Samsung: samsung, LG: lg })) {
     check(`${name}: второго видео нет, на мониторе заставка`, !x.seconds && x.one.holder);
-    check(`${name}: немой клип идёт, песню вторым плеером под ним не заводим`, x.mute && !x.tunes);
     check(`${name}: после отрывков идёт та же песня с того же места`, x.one.back && x.two.back && !x.refused);
   }
   check("другой телевизор: второе видео сначала пробуем", other.one.second);
   check("декодер не достался, песня подождала его и пошла с того же места", other.refused > 0 && other.one.back);
   check("больше второго видео не заводим", !other.two.second && other.seconds === 1 && other.two.back);
   for (const [name, x] of Object.entries({ samsung, lg, other })) {
+    check(`${name}: немой клип идёт, песню вторым плеером под ним не заводим`, x.mute && !x.tunes);
     check(`${name}: в журнал ничего не ушло ${x.fails.join("; ")}`, !x.fails.length);
     check(`${name}: ошибок на странице нет ${x.errors.join("; ")}`, !x.errors.length);
   }

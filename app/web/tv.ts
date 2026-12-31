@@ -1001,7 +1001,9 @@ function unlisten() {
   listen(null);
   phone?.silent();
 }
-const monitor = makeMonitor(video, urlOf, source("monitor"));
+const monitor = makeMonitor(video, urlOf);
+// Сам он не нужен. Но если вернём прежнюю версию, без этого плеера она у открытых экранов в эфир не попросится (role)
+source("monitor");
 const prelude = makePrelude(video, source("prelude"), run);
 $("clip").insertAdjacentHTML("beforeend", holder("Отрывок на подходе"));
 /** Отрывок из вопроса занял главное видео: песня уходит на монитор за Аркадием и идёт там без звука */
@@ -2176,9 +2178,6 @@ function step() {
   const cut = !!m && S.mode === "game" && !eve.scene;
   const over = video.ended && tv.classList.contains("cinema");
   tv.classList.toggle("dull", cut && (loaded >= 0 || video.readyState < 2 || over));
-  // Немой отрывок музыку не перебивает. На телефоне громкостью ведает solo.ts, там одного источника хватит
-  const sings = cut && m.mute && loaded < 0 && !inPhone && S.on && !S.paused && !moment.on;
-  monitor.sing(sings ? master() * S.song.gain * 0.3 * (ducked ? 0.2 : 1) : 0);
   monitor.step(
     loaded < 0 && S.on && !S.paused && !moment.on && !eve.scene,
     loaded > 0 && !fresh && !video.seeking && video.readyState > 2,

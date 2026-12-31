@@ -145,16 +145,10 @@ try {
   const auto = () => document.querySelector("#game")!.className.startsWith("ask");
   check("вопрос открылся сам", await soon(tv, auto, "", 35_000));
   await snap(r, "game-remote");
-  /** Громкость отдельных источников, которые сейчас ведут песню */
-  const songs = () =>
-    tv.evaluate(() => {
-      const all = (window as unknown as { sounds: HTMLAudioElement[] }).sounds;
-      return all.filter((a) => !a.paused && a.currentTime > 0 && a.src.includes("/tune/")).map((a) => a.volume);
-    });
-  /** Песню под немой клип просим, когда он уже открылся, поэтому она всегда чуть позже него: ждём, а не смотрим сразу */
-  const hums = () =>
-    (window as unknown as { sounds: HTMLAudioElement[] }).sounds.some(
-      (a) => !a.paused && a.currentTime > 0 && a.volume > 0 && a.src.includes("/tune/"),
+  /** Песню дали отдельному источнику звука. Смотрим на адрес: он появляется раньше самого звука */
+  const extra = () =>
+    tv.evaluate(() =>
+      (window as unknown as { sounds: HTMLAudioElement[] }).sounds.some((a) => a.src.includes("/tune/")),
     );
   let was = 0;
   // Удержание кнопок пульта смотрим на первых трёх вопросах, дальше отвечаем с телевизора
@@ -219,8 +213,7 @@ try {
     });
     const v = await video();
     if (q.ask) check(`${i + 1} немой клип идёт без звука`, !v.paused && v.volume < 0.01);
-    if (q.ask) check(`${i + 1} под немым клипом тихо звучит песня эфира`, await soon(tv, hums));
-    else check(`${i + 1} песня звучит только один раз`, !(await songs()).length);
+    check(`${i + 1} ${q.ask ? "под немым клипом тишина" : "песня звучит только один раз"}`, !(await extra()));
     check(`${i + 1} ${q.kind}: ответ не утёк`, !leak && (await tv.locator("#ans").innerText()) === "");
     if (i < 5) await snap(tv, `game-${i + 1}a`);
     if (i === 1) await r.click("#open", { delay: 650 });
