@@ -7,6 +7,8 @@ import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, 
 
 const dir = process.env.ROOMS ?? "/data/rooms";
 const NAME = /^[\w-]+\.json$/;
+/** Общий ключ двух машин, его раздаёт front.sh install. Без него отправитель не отвечает никому: в вечерах имена и слова гостей */
+const key = process.env.RELAY_KEY ?? "";
 /** Один вечер шлём не чаще раза в секунду: пишется он до трёх раз в секунду, запасу хватит последнего */
 const EVERY = 1000;
 type Row = { name: string; at: number; size: number };
@@ -50,7 +52,8 @@ if (process.argv[2] === "send") {
     hostname: "127.0.0.1",
     port: 2998,
     fetch(req, srv) {
-      if (new URL(req.url).pathname === "/door/rooms" && srv.upgrade(req)) return;
+      const ours = key.length >= 32 && req.headers.get("authorization") === `Bearer ${key}`;
+      if (ours && new URL(req.url).pathname === "/door/rooms" && srv.upgrade(req)) return;
       return new Response("", { status: 404 });
     },
     websocket: {
@@ -110,7 +113,8 @@ if (process.argv[2] === "send") {
     got++;
   };
   const connect = () => {
-    const ws = new WebSocket(url);
+    // Заголовки при подключении умеет Bun, в браузере такого нет
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${key}` } });
     ws.binaryType = "arraybuffer";
     let alive = Date.now();
     // Сверка идёт пачками по пятьдесят: следующую просим, когда приехала прежняя. Иначе две тысячи вечеров разом

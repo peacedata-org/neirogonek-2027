@@ -52,11 +52,12 @@ install() {
     sleep 2; docker ps --filter name=neirogonek-door --format '   {{.Names}}: {{.Status}}'"
 
   # Вечера по живой связи: на главном рядом с приложением только читает его папку, памяти и процессора ему дано в обрез
-  near "mkdir -p $door/relay && cat >$door/relay/relay.ts" <deploy/front/relay.ts
+  # Ключ знают только две машины: без него отправитель не отвечает, даже если запрос как-то дошёл до него через дверь
+  near "mkdir -p $door/relay && cat >$door/relay/relay.ts && { [ -s $door/relay.key ] || (umask 077; openssl rand -hex 24 >$door/relay.key); }" <deploy/front/relay.ts
   near "docker rm -f neirogonek-rooms-send >/dev/null 2>&1
     docker run -d --name neirogonek-rooms-send --restart unless-stopped -m 150m --cpus 0.3 --network host --read-only --tmpfs /tmp --tmpfs /cache \
       --cap-drop ALL --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 \
-      -v /srv/neirogonek/data/rooms:/data/rooms:ro -v $door/relay:/relay:ro neirogonek-app bun /relay/relay.ts send >/dev/null
+      -e RELAY_KEY=\$(cat $door/relay.key) -v /srv/neirogonek/data/rooms:/data/rooms:ro -v $door/relay:/relay:ro neirogonek-app bun /relay/relay.ts send >/dev/null
     sleep 2; docker ps --filter name=neirogonek-rooms-send --format '   {{.Names}}: {{.Status}}'"
 
   say "2. Ключ, которым вторая машина читает вечера с главного (только чтение, только data)"
@@ -73,6 +74,8 @@ install() {
   # Сертификат и ключ идут из машины в машину, на диск этого компьютера не ложатся
   near "tar -C $vault/$(dirname "$crt") -cf - $site.crt $site.key" | far "tar -C /etc/mirror/front -xf - && cd /etc/mirror/front &&
     mv $site.crt site.crt && mv $site.key site.key && chown mirror: site.crt site.key && chmod 600 site.key" || die "Сертификат не доехал"
+  # Ключ живой связи тоже из машины в машину
+  near "cat $door/relay.key" | far "umask 077; cat >/etc/mirror/front/relay.key && [ -s /etc/mirror/front/relay.key ]" || die "Ключ живой связи не доехал"
   far "printf 'FRONT_SITE=%s\nFRONT_UP=%s\n' '$site' '$here' >/etc/mirror/front/env
     printf 'import /etc/mirror/Caddyfile\nimport /etc/mirror/front/site.Caddyfile\n' >/etc/mirror/front/Caddyfile
     # Общие настройки зеркало читает из extra*: при остановке Caddy не ждёт, пока докачаются клипы, а отпускает гостей сразу
@@ -90,7 +93,7 @@ install() {
     docker rm -f neirogonek-rooms-take >/dev/null 2>&1
     if docker image inspect neirogonek-app >/dev/null 2>&1; then
       docker run -d --name neirogonek-rooms-take --restart unless-stopped -m 200m --read-only --tmpfs /tmp --tmpfs /cache --cap-drop ALL \
-        --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 --add-host $site:$here -e RELAY=wss://$site:8444/door/rooms \
+        --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 --add-host $site:$here -e RELAY=wss://$site:8444/door/rooms -e RELAY_KEY=\$(cat /etc/mirror/front/relay.key) \
         -v /srv/neirogonek/data/rooms:/data/rooms -v /srv/neirogonek/live:/live neirogonek-app bun /live/relay.ts take >/dev/null
     else echo '   Образа приложения здесь нет: вечера поедут только раз в десять секунд. Сначала deploy/second.sh code'; fi
     systemctl daemon-reload
