@@ -313,7 +313,15 @@ test("после очка ждём, пока Аркадий договорит �
 
 test("в игре экран заранее знает запись следующей реплики, пульт нет, а после ответа называть ещё нечего", async () => {
   // Имя записи здесь сами слова: видно, какую реплику назвали
-  const { rooms, evening } = studio({ voice: { ...voiced, ready: readable } });
+  const quiz = [1, 2].map((n) => ({
+    id: "frame:" + n,
+    kind: "Что за кадром?",
+    source: "Кино",
+    text: "Вопрос " + n + "?",
+    answer: "1. Да",
+    picture: "frame" + n + ".webp",
+  }));
+  const { rooms, evening } = studio({ quiz, voice: { ...voiced, ready: readable } });
   const { tv, anna } = await evening();
   await tv.send({ do: { a: "ok" } });
   await anna.send({ do: { a: "tile", x: "frame" } });
