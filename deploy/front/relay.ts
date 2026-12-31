@@ -266,12 +266,28 @@ if (process.argv[2] === "serve") {
     ws.binaryType = "arraybuffer";
     const link: Link = { send: (data) => ws.readyState === WebSocket.OPEN && ws.send(data) };
     const p = peer(link);
+    // Заново идём сами, события close не ждём: у связи, которая так и не открылась, его может не быть
+    let done = false;
+    const again = () => {
+      if (done) return;
+      done = true;
+      clearInterval(watchdog);
+      peers.delete(link);
+      note(false);
+      setTimeout(connect, 2000 + Math.random() * 2000);
+    };
     const watchdog = setInterval(() => {
       // Связь бывает открыта и мертва: тишина дольше полутора минут, и идём заново. И если главный не читает наше
-      if (Date.now() - p.alive() > 90_000 || ws.bufferedAmount > 8 << 20) return ws.close();
+      if (Date.now() - p.alive() > 90_000 || ws.bufferedAmount > 8 << 20) {
+        try {
+          ws.close();
+        } catch {}
+        return again();
+      }
       note(ws.readyState === WebSocket.OPEN);
     }, 5000);
     ws.onopen = () => {
+      if (done) return ws.close();
       since = Date.now();
       peers.set(link, p);
       p.hello();
@@ -279,18 +295,14 @@ if (process.argv[2] === "serve") {
       log("Связь с главным есть");
     };
     ws.onmessage = ({ data }) => {
+      if (done) return;
       try {
         p.hear(data as string | ArrayBuffer);
       } catch (e) {
         log(`Сообщение не разобрано: ${String(e).slice(0, 200)}`);
       }
     };
-    ws.onclose = () => {
-      clearInterval(watchdog);
-      peers.delete(link);
-      note(false);
-      setTimeout(connect, 2000 + Math.random() * 2000);
-    };
+    ws.onclose = again;
     ws.onerror = () => {};
   };
   note(false);
