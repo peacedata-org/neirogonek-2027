@@ -706,6 +706,14 @@ describe("вести со страниц", () => {
       const list = news(() => say({ fail, page: "clip", clip: undefined }, TV));
       expect(list.map((x) => `${x.level} ${x.source} ${x.n}`)).toEqual(["info Клип замолчал 1"]);
     });
+    it("экран не дошёл до зеркала: тихая запись, а подвело посреди клипа: предупреждение", () => {
+      const told = (fail: string) =>
+        news(() => say({ fail, page: "clip", clip: undefined }, TV)).map((x) => [x.level, x.source, x.text]);
+      expect(told("mirror is out of reach")).toEqual([
+        ["info", "Зеркала", "Экран до зеркала не дошёл, берёт клипы с главного сервера: mirror is out of reach"],
+      ]);
+      expect(told("mirror let us down")).toEqual([["warn", "Клип не открылся", "mirror let us down"]]);
+    });
     it("клип брали в обход: тихая запись, удача и неудача порознь", () => {
       const list = news(() => {
         for (const x of ["arrived", "no better"])
