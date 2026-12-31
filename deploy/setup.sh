@@ -24,6 +24,9 @@ printf 'Unattended-Upgrade::Automatic-Reboot "false";\n' > /etc/apt/apt.conf.d/5
 mkdir -p /etc/ssh/sshd_config.d
 grep -qi '^Include /etc/ssh/sshd_config.d' /etc/ssh/sshd_config || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\nMaxAuthTries 3\nX11Forwarding no\n' > /etc/ssh/sshd_config.d/00-neirogonek.conf
+# Новый sshd наказывает адрес отказами за рукопожатия, не успевшие в срок. Песни сюда едут десятками соединений разом,
+# и на тонкой входящей наказанным оказывался наш же компьютер. Перебор паролей не грозит: вход только по ключу
+! sshd -T 2>/dev/null | grep -q '^persourcepenalties' || printf 'PerSourcePenalties no\nLoginGraceTime 90\n' > /etc/ssh/sshd_config.d/00-0-haul.conf
 sshd -t; systemctl reload ssh
 [[ $(sshd -T) == *'passwordauthentication no'* ]] || { echo "Вход по паролю не выключился, смотрите /etc/ssh/sshd_config"; exit 1; }
 # LLMNR наружу не нужен
