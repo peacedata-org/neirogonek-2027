@@ -7,6 +7,22 @@ set -u
 to=/srv/neirogonek/data
 ssh="ssh -i /root/.ssh/neirogonek-pull -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=accept-new"
 via="$ssh -o ControlMaster=auto -o ControlPath=/run/neirogonek-pull.sock -o ControlPersist=120"
+# Всё, что едет долго: в стороне и своим соединением, вечера его не ждут
+carry() {
+  # Новые и заменённые клипы эфира: запись полуночи, песня с правкой. Иначе гость, вошедший через эту машину, ждал бы
+  # их с главного через дверь, а заменённую песню получил бы старой
+  timeout 1800 rsync -a --chmod=F644 -e "$ssh" "root@$FRONT_UP:clips/" /srv/mirror/clips/
+  # Запасу сайта те же клипы жёсткими ссылками, места они не занимают
+  rsync -a --link-dest=/srv/mirror/clips /srv/mirror/clips/ "$to/clips/"
+  # Остальное, что главный пишет по ходу эфира и без чего запас поднялся бы другим: тайная добавка к отпечаткам гостей,
+  # описание записи к полуночи, клипы гостей по ссылке, голос. Сначала мелкое, потом всё. Вечера, базу и чат везёт цикл ниже,
+  # настройки и список зеркал у запаса свои, geo приложение скачает само
+  for size in --max-size=2m --max-size=4g; do
+    timeout 1800 rsync -a $size --chown=1000:1000 -e "$ssh" --exclude=/clips --exclude=/rooms --exclude='/show.db*' --exclude=/copy.db \
+      --exclude=/sms.json --exclude='/mirrors*' --exclude=/.running --exclude=/.env --exclude=/deploy.env --exclude=/geo \
+      --exclude='*.tmp' --exclude='*.part' "root@$FRONT_UP:./" "$to/"
+  done
+}
 n=0
 while :; do
   if [ -n "$(docker ps -q --filter name=neirogonek-app --filter status=running 2>/dev/null)" ]; then
@@ -18,10 +34,8 @@ while :; do
     if timeout 60 rsync -a --delete --exclude='*.tmp' --exclude='.*.live' --chown=1000:1000 -e "$via" "root@$FRONT_UP:rooms/" "$to/rooms/" 2>/run/neirogonek-rooms.why; then
       date +%s >/srv/neirogonek/synced
       timeout 30 rsync -a --chown=1000:1000 -e "$via" "root@$FRONT_UP:sms.json" "$to/sms.json" 2>/dev/null
-      # Новые и заменённые клипы эфира: запись полуночи, песня с правкой. Иначе гость, вошедший через эту машину, ждал бы
-      # их с главного через дверь, а заменённую песню получил бы старой. Раз в минуту; что не изменилось, не едет.
-      # В стороне и своим соединением: клип едет минутами, вечера его не ждут. Второй раз, пока идёт первый, не начинаем
-      [ $((n % 6)) != 3 ] || flock -n /run/neirogonek-clips.lock timeout 1800 rsync -a --chmod=F644 -e "$ssh" "root@$FRONT_UP:clips/" /srv/mirror/clips/ 2>/run/neirogonek-clips.why &
+      # Раз в минуту; что не изменилось, не едет. Второй раз, пока идёт первый, не начинаем
+      [ $((n % 6)) != 3 ] || (flock -n 9 || exit 0; carry) 9>/run/neirogonek-clips.lock 2>/run/neirogonek-clips.why &
       # База: готовая копия, которую раз в десять минут снимает sync.sh copy. Живую базу простым копированием не берём
       if [ $((n % 30)) = 0 ] && timeout 120 rsync -a -e "$via" "root@$FRONT_UP:copy.db" "$to/copy.db.new" 2>/dev/null &&
         ! cmp -s "$to/copy.db.new" "$to/show.db"; then

@@ -68,7 +68,8 @@ install() {
 
   say "3. Вход на второй машине: тот же Caddy, что у зеркала, плюс сайт"
   far "mkdir -p /etc/mirror/front /srv/neirogonek/data/rooms && chmod 755 /etc/mirror/front"
-  far "cat >/etc/mirror/front/site.Caddyfile" <deploy/front/Caddyfile
+  # Новую настройку кладём рядом и ставим на место только после проверки: прежняя до тех пор цела и на диске
+  far "cat >/etc/mirror/front/site.Caddyfile.new" <deploy/front/Caddyfile
   far "cat >/usr/local/sbin/neirogonek-front-watch && chmod 755 /usr/local/sbin/neirogonek-front-watch" <deploy/front/watch.sh
   far "cat >/usr/local/sbin/neirogonek-rooms && chmod 755 /usr/local/sbin/neirogonek-rooms" <deploy/front/rooms.sh
   # Сертификат и ключ идут из машины в машину, на диск этого компьютера не ложатся
@@ -76,13 +77,16 @@ install() {
     mv $site.crt site.crt && mv $site.key site.key && chown mirror: site.crt site.key && chmod 600 site.key" || die "Сертификат не доехал"
   # Ключ живой связи тоже из машины в машину
   near "cat $door/relay.key" | far "umask 077; cat >/etc/mirror/front/relay.key && [ -s /etc/mirror/front/relay.key ]" || die "Ключ живой связи не доехал"
-  far "printf 'FRONT_SITE=%s\nFRONT_UP=%s\n' '$site' '$here' >/etc/mirror/front/env
-    printf 'import /etc/mirror/Caddyfile\nimport /etc/mirror/front/site.Caddyfile\n' >/etc/mirror/front/Caddyfile
+  far "cd /etc/mirror/front
+    printf 'FRONT_SITE=%s\nFRONT_UP=%s\n' '$site' '$here' >env.new
+    printf 'import /etc/mirror/Caddyfile\nimport /etc/mirror/front/site.Caddyfile.new\n' >Caddyfile.new
     # Общие настройки зеркало читает из extra*: при остановке Caddy не ждёт, пока докачаются клипы, а отпускает гостей сразу
     printf 'grace_period 3s\n' >/etc/mirror/extra-front
-    set -a; . /etc/mirror/env; . /etc/mirror/front/env; set +a
-    /usr/local/bin/caddy validate --adapter caddyfile --config /etc/mirror/front/Caddyfile 2>&1 | tail -2 | grep -q 'Valid configuration'" ||
-    die "Настройка входа с ошибкой: зеркало работает как раньше, вход не поставлен"
+    set -a; . /etc/mirror/env; . ./env.new; set +a
+    /usr/local/bin/caddy validate --adapter caddyfile --config Caddyfile.new 2>&1 | tail -2 | grep -q 'Valid configuration' || { rm -f Caddyfile.new; exit 1; }
+    mv site.Caddyfile.new site.Caddyfile && mv env.new env && rm Caddyfile.new &&
+      printf 'import /etc/mirror/Caddyfile\nimport /etc/mirror/front/site.Caddyfile\n' >Caddyfile" ||
+    die "Настройка входа с ошибкой: прежняя на месте, вход и зеркало работают как раньше"
   # Отдельной вставкой к юниту зеркала: повторный mirror.sh add переписывает сам юнит, а вставку не трогает
   far "mkdir -p /etc/systemd/system/mirror.service.d
     printf '[Service]\nEnvironmentFile=/etc/mirror/front/env\nExecStart=\nExecStart=/usr/local/bin/caddy run --config /etc/mirror/front/Caddyfile --adapter caddyfile\n' >/etc/systemd/system/mirror.service.d/front.conf
@@ -140,7 +144,11 @@ status() {
   near "echo \"Дверь на главном: \$(docker ps --filter name=neirogonek-door --format '{{.Status}}' | grep . || echo 'НЕ РАБОТАЕТ'), соединений со второй машины: \$(ss -Htn state established '( sport = :8444 )' | wc -l)\""
   far "echo \"Вход на второй машине: \$(iptables -C INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j REJECT --reject-with tcp-reset 2>/dev/null && echo ЗАКРЫТ || echo открыт)\$([ -e /etc/mirror/front/off ] && echo ', закрыт руками')\"
     echo \"Сторож входа: \$(systemctl is-active neirogonek-front), последняя проверка \$(( \$(date +%s) - \$(cat /run/neirogonek-front.beat 2>/dev/null || echo 0) )) с назад\"
-    echo \"Вечера по живой связи: \$(cat /srv/neirogonek/live/beat 2>/dev/null | sed -E 's/.*\\\"on\\\":(true|false),\\\"got\\\":([0-9]+).*/\\1, принято \\2/; s/true/связь есть/; s/false/СВЯЗИ НЕТ/' || echo 'приёмника нет')\"
+    beat=\$(cat /srv/neirogonek/live/beat 2>/dev/null); at=\$(echo \"\$beat\" | sed -nE 's/.*\"at\":([0-9]+).*/\\1/p'); old=\$(( \$(date +%s) - \${at:-0} / 1000 ))
+    # Приёмник отмечается раз в пять секунд. Отметка старая: он остановлен или завис, что бы в ней ни стояло
+    if [ -z \"\$at\" ]; then echo 'Вечера по живой связи: приёмника нет'
+    elif [ \$old -gt 30 ]; then echo \"Вечера по живой связи: ПРИЁМНИК МОЛЧИТ \$old с\"
+    else echo \"Вечера по живой связи: \$(echo \"\$beat\" | sed -E 's/.*\"on\":(true|false),\"got\":([0-9]+).*/\\1, принято \\2/; s/true/связь есть/; s/false/СВЯЗИ НЕТ/')\"; fi
     echo \"Вечера с главного: \$(systemctl is-active neirogonek-rooms), привезены \$(( \$(date +%s) - \$(cat /srv/neirogonek/synced 2>/dev/null || echo 0) )) с назад, файлов \$(ls /srv/neirogonek/data/rooms 2>/dev/null | wc -l)\"
     journalctl -u neirogonek-front -o cat --no-pager --since '-6 hours' | grep -E 'Вход|вход' | grep -v service | tail -3 | sed 's/^/   /'"
   echo "Домен сейчас ведёт на: $(dig +short "$site" A | tr '\n' ' ')"

@@ -101,12 +101,16 @@ code() {
     far "rm -rf $to/ship"
     ls "$tmp/ship" | haul "$tmp/ship" "$to/ship" || die "Образ доехал не весь, повторите ту же команду"
     [ "$(cat "$tmp/ship"/p* | sha256sum)" = "$(far "cat $to/ship/p* | sha256sum")" ] || die "Образ доехал битым, повторите ту же команду"
+    # Образ ехал минуты: за это время запас могли поднять по аварии. Тогда его контейнеры не трогаем
+    idle
     far "cat $to/ship/p* | gunzip | docker load >/dev/null && rm -rf $to/ship && docker tag neirogonek-second-app neirogonek-app"
     rm -rf "$tmp/ship"
   fi
   # На чистой машине Compose читает env_file ещё до создания тома Caddy. Настройки привезёт data.
   far "[ -e $to/data/deploy.env ] || touch $to/data/deploy.env"
-  far "$compose create --no-build && docker images --format '{{.Repository}} {{.ID}} {{.Size}}' neirogonek-app"
+  idle
+  # Прежние образы без имени убираем, как push.sh на главном. Занятый приёмником вечеров prune не тронет
+  far "$compose create --no-build && docker image prune -f >/dev/null && docker images --format '{{.Repository}} {{.ID}} {{.Size}}' neirogonek-app"
   far "[ -n \"\$(find $vault -name '$site.crt' 2>/dev/null)\" ]" || cert
 }
 
@@ -151,6 +155,12 @@ rooms() {
   from=$(last)
   [ -n "$from" ] && [ -s "$from/copy.db" ] || die "Нет свежей копии сервера: ./deploy/sync.sh copy"
   idle
+  # Вечера, базу и чат вторая машина уже забирает с главного сама, раз в секунды (deploy/front/rooms.sh). Копия отсюда
+  # старше: ею свежее не затираем
+  if far "systemctl is-active -q neirogonek-rooms"; then
+    say "Вечера вторая машина забирает с главного сама: копию отсюда не везу"
+    return 0
+  fi
   # В первый раз там пусто: пачками, как всё большое. Потом rsync довозит изменившееся и убирает лишнее
   (cd "$from" && find rooms -type f) | haul "$from" "$to/data" || true
   rsync -a --delete "$from/rooms/" "$second:$to/data/rooms/"

@@ -40,7 +40,7 @@ CLIPS = "Клипы не отдаются"
 # Отдельная поломка, и не на «Клипы »: дело в дороге от дома, а жалобу самих зрителей она глушить не должна
 HOME = "Из дома клипы не отдаются, а сервер отвечает"
 # У домена два адреса, когда гостей принимает и второй сервер (docs/second.md). Гость попадает на любой из них
-SECOND = "Один из входов на сайт не отвечает"
+SECOND = "Один из входов на сайт молчит"
 FINE = "Наладилось"
 # Беда с клипами бывает видна по-разному: не отдаются, не открываются, подолгу стоят. Письмо о ней одно, первое. Остальные
 # молчат, пока она не прошла, и ещё столько проверок после: у экранов в счёте лежат последние минуты
@@ -49,7 +49,7 @@ SAME, TAIL = "Клипы ", 5
 # Открывается, но всё тянет: сайт 10, здоровье 10, клип 6, интернет и другие дороги 6, звонок 4, письмам 14.
 # Весь запуск не дольше END: systemd гасит на 55-й секунде (deploy/timer.sh), а на 60-й следующая проверка
 SITED, NET, LAUNCH, ROADS, BELL, CLIP, END = 10, 6, 3, 5, 4, 6, 50
-# Входы домена спрашиваем разом с сайтом и ждём не дольше этого: в его срок они укладываются
+# Входы домена спрашиваем первыми и ждём не дольше этого. Молчит один: письмам остаётся на столько же меньше
 DOOR = 4.5
 # Занято столько комнат: пишем хозяину. Второе письмо только после того, как их станет меньше CALM
 CROWD, CALM = 150, 100
@@ -153,7 +153,7 @@ def knock(address):
 
 
 def doors():
-    """Стучится в каждый адрес домена, если их несколько. Не ждёт, ответ заберёт entered"""
+    """Стучится в каждый адрес домена, если их несколько. Не ждёт, ответ заберёт entered. None: спросить не вышло"""
     going = {}
     try:
         found = within(2, addresses)
@@ -161,20 +161,39 @@ def doors():
             going[address] = knock(address)
     except (OSError, TimeoutError) as e:
         print(f"Входы не проверил: {type(e).__name__}")
+        return None
     return going
 
 
 def entered(going, end):
-    """{} или поломка: страницу открывают не все адреса домена. Не открыл ни один: это уже «Сайт не открывается»"""
+    """Поломка или {} и адреса, которые страницу открыли. Не открыл ни один: это уже «Сайт не открывается»"""
     good = opened(going, end)
-    if not good or len(good) == len(going):
-        return {}
+    # Отказ в соединении, у curl это 7: вход закрыт нарочно, руками или сторожем второй машины (deploy/front.sh off,
+    # deploy/front/watch.sh). Гость получает отказ сразу и идёт на другой адрес, никто не ждёт: это не поломка
+    silent = [a for a, p in going.items() if a not in good and p.returncode != 7]
+    if good and len(good) + len(silent) < len(going):
+        print(f"Входов закрыто отказом: {len(going) - len(good) - len(silent)}, гости идут на другой адрес")
+    if not good or not silent:
+        return {}, good
     todo = (
-        "Половина гостей ждёт страницу или не дожидается. Какая машина молчит: deploy/front.sh status. "
-        "Молчит вторая: deploy/front.sh off, гости уйдут на главный за секунды. Не достучались и до неё: "
-        "убрать её запись A у регистратора домена, это может только Саша"
+        "Кому из гостей достался молчащий адрес, тот ждёт страницу дольше. Сначала откройте сайт с телефона без Wi-Fi: "
+        "молчать может и одна дорога от дома. Потом deploy/front.sh status. Молчит вторая машина, а ssh на неё есть: "
+        "deploy/front.sh off, гости уйдут на главный за секунды. Нет и ssh: убрать её запись A у регистратора домена, "
+        "это может только Саша"
     )
-    return {SECOND: f"Адресов у домена {len(going)}, страницу открыли {len(good)}. {todo}"}
+    return {SECOND: f"Адресов у домена {len(going)}, не ответили за 4 с: {len(silent)}. {todo}"}, good
+
+
+def pin(address):
+    """Дальше в этом запуске ходим на сайт только по этому адресу. Другой молчит, а urllib пробует адреса по очереди и ждал
+    бы молчащий до своего срока: тогда здоровье и клипы мы бы видели через раз"""
+    host = urllib.parse.urlsplit(SITE).hostname
+    try:
+        socket.inet_aton(address)
+    except (OSError, TypeError):
+        return
+    real = socket.getaddrinfo
+    socket.getaddrinfo = lambda name, *more, **kind: real(address if name == host else name, *more, **kind)
 
 
 def opened(going, end):
@@ -261,20 +280,23 @@ def probe(path):
 def look(key):
     """Что сломано: {название: что делать}, что ещё не в порядке: {название: с какого времени или None} и сколько комнат занято:
     (занято, всего) или None, если не узнать. Вместо всего None: сказать нельзя, дома нет интернета."""
-    # В каждый адрес домена стучимся отдельно и заранее: общий срок это не растягивает
-    going, began = doors(), time.monotonic()
+    # Сначала в каждый адрес домена отдельно. Обычно это доли секунды; молчит один: ждём его не дольше DOOR
+    going = doors()
+    second, good = entered(going or {}, time.monotonic() + DOOR)
+    # Что со входами, неизвестно: спросить не вышло или не ответил ни один. Прежнюю запись о них тогда не трогаем
+    blind = {SECOND: None} if going is None or (going and not good) else {}
+    if second:
+        pin(good[0])
     try:
         within(SITED, lambda: ask(f"{SITE}/tv").close())
     except (OSError, ValueError) as e:
         print(f"Сайт не открылся: {why(e)}")
-        second = entered(going, began + DOOR)
         if not online():
             return None
-        # Нам достался молчащий адрес, а другой страницу открывает: сайт жив, сломан один вход
-        return second or {DOWN: f"Причина: {why(e)}"}, {}, None
-    second = entered(going, began + DOOR)
+        # Один адрес страницу только что открыл: сайт жив, сломан вход
+        return second or {DOWN: f"Причина: {why(e)}"}, blind, None
     if not key:
-        return second, {}, None
+        return second, blind, None
     try:
         data = within(SITED, lambda: admin(key, "data"))
         signs = data["signs"]
@@ -285,13 +307,13 @@ def look(key):
         path = data.get("probe")
     except urllib.error.HTTPError as e:
         print(f"/admin ответил {e.code}: ключ в data/.env тот же, что на сервере?")
-        return second, {}, None
+        return second, blind, None
     except (OSError, ValueError, KeyError, AttributeError) as e:
         print(f"Здоровье не узнал: {why(e)}")
-        return second, {}, None
+        return second, blind, None
     # Прежний сервер о пробе не знает
     clips = probe(path) if path else {}
-    return None if clips is None else ({**clips, **broken, **second}, near, rooms)
+    return None if clips is None else ({**clips, **broken, **second}, {**near, **blind}, rooms)
 
 
 def name(what):
@@ -346,7 +368,7 @@ def count(book, found, near, rooms, last, now):
     """found: сломано, near: ещё не в порядке, last: прошлая проверка. Обновляет книгу поломок, отдаёт новые"""
     found = {name(what): (what, todo) for what, todo in found.items()}
     near = {name(what): since for what, since in near.items()}
-    # Сайт лежит или /admin не ответил: обо всём, кроме самого сайта, ничего не известно
+    # Сайт лежит или /admin не ответил: обо всём, кроме самого сайта и его входов, ничего не известно
     unsure = rooms is None
     for key in found:
         # Успела пройти, а «Наладилось» так и не ушло: теперь это другая поломка
@@ -365,7 +387,7 @@ def count(book, found, near, rooms, last, now):
     for key, p in list(book.items()):
         if key in found:
             p.pop("ended", None)
-        elif key == CROWDED or (unsure and key != DOWN):
+        elif key == CROWDED or (unsure and key not in (DOWN, SECOND)):
             # Лёг сайт: две неудачи подряд уже не выйдут, счёт начинаем заново. Не ответил один /admin: ничего не меняем
             if DOWN in found and 0 < p.get("seen", 0) < SURE:
                 p["seen"] = 0

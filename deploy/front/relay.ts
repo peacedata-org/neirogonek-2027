@@ -61,7 +61,7 @@ if (process.argv[2] === "send") {
     websocket: {
       maxPayloadLength: 64 << 20,
       // Второй сервер отстал и не читает: рвём, вернётся и сверится заново. Копить для него память не будем
-      backpressureLimit: 32 << 20,
+      backpressureLimit: 4 << 20,
       closeOnBackpressureLimit: true,
       open(ws) {
         ws.subscribe("rooms");
@@ -108,6 +108,9 @@ if (process.argv[2] === "send") {
   const note = (on: boolean) => writeFileSync(beat, JSON.stringify({ on, got, since, at: Date.now() }));
   const put = (r: Row, body: Uint8Array) => {
     if (!NAME.test(r.name) || r.size !== body.byteLength) return;
+    // Здешний вечер новее присланного: его уже привёз rsync или здесь заработало приложение. Старым не затираем
+    const mine = row(r.name);
+    if (mine && mine.at > r.at + 2) return;
     const tmp = `${dir}/.${r.name}.live`;
     writeFileSync(tmp, body);
     utimesSync(tmp, r.at / 1000, r.at / 1000);
@@ -169,7 +172,8 @@ if (process.argv[2] === "send") {
             .filter((r) => {
               const mine = NAME.test(r.name) ? row(r.name) : null;
               // Дату ставим с точностью до миллисекунды, а rsync потом до наносекунды: расхождение в пару мс не в счёт
-              return !mine || Math.abs(mine.at - r.at) > 2 || mine.size !== r.size;
+              // Здешний новее: не просим, см. put
+              return !mine || r.at > mine.at + 2 || (mine.at <= r.at + 2 && mine.size !== r.size);
             })
             .map((r) => r.name);
           console.log(`Вечеров на главном: ${said.list.length}, прошу: ${want.length}`);

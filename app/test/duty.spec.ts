@@ -465,7 +465,8 @@ out.extend([watch.look("x"), asked])`;
 test("у домена два адреса: молчит один, и сторож говорит про вход, а не про весь сайт", async () => {
   const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
   const here = `http://127.0.0.1:${site.port}`;
-  /** doors: что ответил каждый адрес домена, команда оболочки на каждый. Настоящие адреса не трогаем */
+  /** doors: что ответил каждый адрес домена, команда оболочки на каждый. Настоящие адреса не трогаем.
+   *  Ответ: что сломано, о чём сторож судить не берётся, и уложился ли он в срок */
   const look = (doors: Record<string, string>, base = here) => {
     const code = `
 import subprocess
@@ -474,21 +475,46 @@ watch.addresses = lambda: sorted(doors)
 watch.knock = lambda address: subprocess.Popen(["sh", "-c", doors[address]])
 watch.online, watch.DOOR = lambda: True, 0.5
 began = time.monotonic()
-out.extend([sorted(watch.look("")[0]), time.monotonic() - began < 3])`;
+broken, near, rooms = watch.look("")
+out.extend([sorted(broken), sorted(near), time.monotonic() - began < 3])`;
     return py(code, { WATCH_SITE: base });
   };
-  const second = "Один из входов на сайт не отвечает";
+  const second = "Один из входов на сайт молчит";
+  // 28 у curl это «не ответил за срок», 7 это отказ в соединении
   try {
-    expect(await look({ a: "exit 0", b: "exit 0" })).toEqual([[], true]);
-    expect(await look({ a: "exit 7" })).toEqual([[], true]); // адрес один: отдельно в него не стучимся
-    expect(await look({ a: "exit 0", b: "exit 7" })).toEqual([[second], true]);
-    expect(await look({ a: "exit 0", b: "exec sleep 30" })).toEqual([[second], true]); // молчит: его не ждём
-    // Сторожу самому достался молчащий адрес, а второй страницу открывает: сайт жив
-    expect(await look({ a: "exit 0", b: "exit 7" }, "http://127.0.0.1:9")).toEqual([[second], true]);
-    expect(await look({ a: "exit 7", b: "exit 7" }, "http://127.0.0.1:9")).toEqual([["Сайт не открывается"], true]);
+    expect(await look({ a: "exit 0", b: "exit 0" })).toEqual([[], [], true]);
+    expect(await look({ a: "exit 28" })).toEqual([[], [], true]); // адрес один: отдельно в него не стучимся
+    expect(await look({ a: "exit 0", b: "exit 28" })).toEqual([[second], [], true]);
+    expect(await look({ a: "exit 0", b: "exec sleep 30" })).toEqual([[second], [], true]); // молчит: его не ждём
+    // Вход закрыт отказом, руками или своим сторожем: гость сразу идёт на другой адрес, это не поломка
+    expect(await look({ a: "exit 0", b: "exit 7" })).toEqual([[], [], true]);
+    // Не ответил ни один, а сайт открылся: о входах судить не берёмся, прежняя запись о них остаётся
+    expect(await look({ a: "exit 28", b: "exit 28" })).toEqual([[], [second], true]);
+    // Сайт у сторожа не открылся, а один адрес страницу только что отдал: сайт жив, сломан вход
+    expect(await look({ a: "exit 0", b: "exit 28" }, "http://127.0.0.1:9")).toEqual([[second], [], true]);
+    expect(await look({ a: "exit 28", b: "exit 28" }, "http://127.0.0.1:9")).toEqual([["Сайт не открывается"], [second], true]);
   } finally {
     site.stop(true);
   }
+  // Молчащий адрес сторож дальше обходит: иначе здоровье и клипы он видел бы через раз
+  const pinned = `
+import socket
+watch.SITE = "https://example.test"
+seen = []
+socket.getaddrinfo = lambda name, *more, **kind: seen.append(name) or []
+watch.pin("192.0.2.7")
+socket.getaddrinfo("example.test", 443)
+socket.getaddrinfo("ya.ru", 443)
+out.extend(seen)`;
+  expect(await py(pinned)).toEqual(["192.0.2.7", "ya.ru"]);
+  // «Наладилось» о входе приходит и без /admin, а пока о входах судить нельзя, запись остаётся
+  const counted = `
+told = lambda: {watch.SECOND: {"clean": 0, "seen": 2, "told": True, "clear": 0, "what": watch.SECOND, "todo": ""}}
+for near in ({}, {watch.SECOND: None}):
+    book = told()
+    watch.count(book, {}, near, None, 0, 1)
+    out.append(book[watch.SECOND]["clear"])`;
+  expect(await py(counted)).toEqual([1, 0]);
 }, 20_000);
 
 test("сторож укладывается в срок, что бы ни застряло", async () => {

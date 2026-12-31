@@ -85,6 +85,8 @@
 		# Главный не ответил. Сторож уже отказывает новым соединениям, а по этому, старому, гость так и стучался бы сюда:
 		# просим браузер открыть новое, оно уйдёт на другой адрес домена
 		header Connection close
+		# Ошибку не запоминать: у клипа к этой минуте уже стоит срок в месяц
+		header Cache-Control no-store
 		header Alt-Svc clear
 		header Content-Type "text/plain; charset=utf-8"
 		header Refresh 5
