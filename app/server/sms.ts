@@ -189,7 +189,9 @@ export class SmsChat {
       if (ROUGH.includes(why)) {
         const said = was?.said ?? `${name}: ${text}`; // первое написание самое ясное
         const last = { at, why: why as Why, key, judged: !plainly || !!was?.judged, said };
-        this.scolded.set(me, [...before.filter((x) => x !== was), last].slice(-3));
+        // Берём память заново: пока модератор думал, хозяин мог пустить прежнее в эфир
+        const rest = (this.scolded.get(me) ?? []).filter((x) => x.key !== key && at - x.at < SCOLD);
+        this.scolded.set(me, [...rest, last].slice(-3));
       }
       this.save();
       return refuse(why as Why);

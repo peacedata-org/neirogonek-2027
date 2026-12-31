@@ -273,6 +273,22 @@ test("хозяин пустил отказанное: телефону его б
   expect(seen).toEqual([0, 0]);
 });
 
+test("хозяин пустил прежнее, пока модератор думал над новым: в память оно не возвращается", async () => {
+  const seen: (string[] | undefined)[] = [];
+  let during = () => {};
+  const { x } = chat(async (_, text, before) => {
+    seen.push(before?.map((b) => b.said));
+    during();
+    return text.startsWith("Лёша") ? "mean" : "ok";
+  });
+  await x.send("", "Лёша бяка", guest("p1", "а"));
+  during = () => void x.pass(x.report().refused.list[0]!.id);
+  await x.send("", "Лёша жадина", guest("p1", "б"));
+  during = () => {};
+  await x.send("", "всем привет", guest("p1", "в"));
+  expect(seen.at(-1)).toEqual(["Гость: Лёша жадина"]);
+});
+
 test("отказ не за грубость не припоминаем: человек мог просто поправить", async () => {
   const before: unknown[] = [];
   const { x } = chat(async (_, text, was) => (before.push(was), text === "раз два" ? "private" : "ok"));
