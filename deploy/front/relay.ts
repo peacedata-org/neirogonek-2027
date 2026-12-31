@@ -68,15 +68,21 @@ const QUIET = Number(process.env.QUIET ?? 30_000);
 let silent = 0;
 let was = false;
 const free = () => silent > 0 && Date.now() - silent >= QUIET;
-const probe = async () => {
+const inspect = async () => {
   try {
-    await fetch(app, { signal: AbortSignal.timeout(1500), redirect: "manual" });
+    const response = await fetch(app, { signal: AbortSignal.timeout(1500), redirect: "manual", keepalive: false });
     silent = 0;
-  } catch {
-    silent ||= Date.now();
+    void response.body?.cancel().catch(() => {});
+  } catch (e) {
+    // Таймаут бывает и у работающего приложения под нагрузкой. Только отказ порта разрешает запись.
+    if ((e as NodeJS.ErrnoException).code === "ECONNREFUSED") silent ||= Date.now();
+    else silent = 0;
   }
   if (free() !== was) log((was = free()) ? "Приложение здесь молчит: вечера с той стороны кладу" : "Приложение здесь работает: чужие вечера не кладу");
 };
+// Одновременные записи делят одну пробу, но не пользуются результатом уже законченной.
+let checking: Promise<void> | undefined;
+const probe = () => (checking ??= inspect().finally(() => { checking = undefined; }));
 setInterval(probe, Math.min(5000, QUIET / 4));
 void probe();
 
@@ -153,15 +159,19 @@ const peer = (link: Link) => {
         }
         return;
       }
-      const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
-      const cut = bytes.indexOf(10);
-      // Один битый или не записавшийся вечер связь не рвёт: его довезёт rsync
-      try {
-        put(JSON.parse(new TextDecoder().decode(bytes.subarray(0, cut))) as Row, Bun.gunzipSync(bytes.subarray(cut + 1)));
-      } catch (e) {
-        log(`Вечер не лёг: ${String(e).slice(0, 200)}`);
-      }
-      came();
+      // За пять секунд между пробами здесь уже мог начаться эфир. Перед записью проверяем ещё раз.
+      if (!free()) return came();
+      void probe().then(() => {
+        if (!free()) return;
+        const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+        const cut = bytes.indexOf(10);
+        // Один битый или не записавшийся вечер связь не рвёт: его довезёт rsync
+        try {
+          put(JSON.parse(new TextDecoder().decode(bytes.subarray(0, cut))) as Row, Bun.gunzipSync(bytes.subarray(cut + 1)));
+        } catch (e) {
+          log(`Вечер не лёг: ${String(e).slice(0, 200)}`);
+        }
+      }).finally(came);
     },
   };
 };

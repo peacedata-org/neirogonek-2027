@@ -51,10 +51,10 @@ install() {
     docker run -d --name neirogonek-door --restart unless-stopped -m 400m --log-opt max-size=10m --log-opt max-file=3 $run $image >/dev/null
     sleep 2; docker ps --filter name=neirogonek-door --format '   {{.Names}}: {{.Status}}'"
 
-  # Вечера по живой связи: на главном рядом с приложением только читает его папку, памяти и процессора ему дано в обрез
+  # Вечера по живой связи: рядом с приложением, с ограничением памяти и процессора
   # Ключ знают только две машины: без него отправитель не отвечает, даже если запрос как-то дошёл до него через дверь
   near "mkdir -p $door/relay && cat >$door/relay/relay.ts && { [ -s $door/relay.key ] || (umask 077; openssl rand -hex 24 >$door/relay.key); }" <deploy/front/relay.ts
-  # Папка вечеров ему дана на запись ради обратной дороги: кладёт он туда, только пока приложение здесь молчит
+  # Папка вечеров ему дана на запись ради обратной дороги: кладёт он туда, только пока порт приложения здесь отвечает отказом
   # полминуты подряд, и только то, что новее здешнего (правила в начале relay.ts). В обычный день не пишет ничего
   near "docker rm -f neirogonek-rooms-relay neirogonek-rooms-send >/dev/null 2>&1
     docker run -d --name neirogonek-rooms-relay --restart unless-stopped -m 150m --cpus 0.3 --network host --read-only --tmpfs /tmp --tmpfs /cache \
