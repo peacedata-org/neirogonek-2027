@@ -1,0 +1,88 @@
+# Вход домена на второй машине: ставит deploy/front.sh, живёт в том же Caddy, что и зеркало (deploy/mirror/Caddyfile).
+# Песни отдаёт сама, всё остальное пересылает единственному приложению на главном сервере через его дверь
+# (deploy/front/door.Caddyfile). Вечер по-прежнему один на все экраны и пульты, с какого бы адреса домена гость ни вошёл.
+# Правила для клипа и заголовки те же, что в deploy/caddy/Caddyfile: поменяли там, поменяйте и здесь
+(main) {
+	reverse_proxy https://{$FRONT_UP}:8444 {
+		header_up Host {host}
+		# Настоящий адрес гостя: дверь верит ему только от этой машины
+		header_up X-Forwarded-For {remote_host}
+		transport http {
+			tls_server_name {$FRONT_SITE}
+			# Каждому запросу своё соединение: в одном общем потеря пакета тормозила бы всех разом
+			versions 1.1
+			dial_timeout 3s
+		}
+	}
+}
+
+{$FRONT_SITE} {
+	# Сертификат главного, копия: свой эта машина не получает, пока проверка Let's Encrypt может прийти на другой адрес
+	tls /etc/mirror/front/site.crt /etc/mirror/front/site.key
+	encode zstd gzip
+	header {
+		Strict-Transport-Security max-age=31536000
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		Alt-Svc clear
+		-Server
+		-Via
+	}
+	@clip path_regexp id ^/clip/([\w-]{11})$
+	handle @clip {
+		root * /srv/mirror/clips
+		@side query side=1
+		header @side Connection close
+		@skew query skew=1
+		handle @skew {
+			import main
+		}
+		@ours file /{re.id.1}.mp4
+		handle @ours {
+			rewrite * /{re.id.1}.mp4
+			@version query v=*
+			handle @version {
+				header Cache-Control "public, max-age=2592000"
+				request_header If-Match "\"{query.v}\""
+				intercept {
+					@other status 412
+					handle_response @other {
+						request_header -If-Match
+						header Cache-Control no-cache
+						file_server
+					}
+				}
+				file_server
+			}
+			handle {
+				header Cache-Control "public, max-age=86400"
+				file_server
+			}
+		}
+		# Клипа здесь нет: клип гостя по ссылке или песня ещё не доехала. Его отдаст главный
+		handle {
+			import main
+		}
+	}
+	handle {
+		import main
+	}
+	handle_errors {
+		header Alt-Svc clear
+		header Content-Type "text/plain; charset=utf-8"
+		header Refresh 5
+		respond "Аркадий вышел за мандаринами. Сейчас вернётся." {err.status_code}
+	}
+}
+
+http://{$FRONT_SITE} {
+	# Сертификат сайта продлевает главный сервер. Проверка Let's Encrypt может прийти сюда: отдаём её ему
+	@acme path /.well-known/acme-challenge/*
+	handle @acme {
+		reverse_proxy {$FRONT_UP}:80
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
+}

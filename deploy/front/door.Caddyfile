@@ -1,0 +1,42 @@
+# Дверь на главном сервере для второго: ставит deploy/front.sh, работает отдельным Caddy рядом с живым и его не трогает.
+# Через неё вторая машина пересылает приложению страницы, пульты и живую связь гостей, которые вошли через неё.
+# Зачем отдельная: приложение верит адресу гостя только от своего Caddy (app/server/limits.ts), а живой Caddy чужому
+# X-Forwarded-For не верит. Без двери все гости второй машины были бы одним адресом и упёрлись бы в пределы на адрес
+{
+	admin off
+	# Порт 80 занят живым Caddy
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		trusted_proxies static {$FRONT_IP}
+	}
+	log {
+		level ERROR
+		format filter {
+			request delete
+		}
+	}
+}
+
+https://{$FRONT_SITE}:8444 {
+	# Сертификат сайта из тома живого Caddy, только на чтение
+	tls {$DOOR_CERT} {$DOOR_KEY}
+	# На дальней дороге между машинами страницы едут сжатыми
+	encode zstd gzip
+	route {
+		# Кроме второй машины сюда никому: стена пускает только её, это вторая проверка
+		@stranger not remote_ip {$FRONT_IP}
+		abort @stranger
+		# По этому ответу вторая машина решает, жива ли дорога (deploy/front/watch.sh)
+		respond /door "ok" 200
+		# Дальше как в deploy/caddy/Caddyfile: живая связь без ожидания, остальное ждёт приложение при выкладке
+		reverse_proxy /live 127.0.0.1:2028 {
+			header_up X-Forwarded-For {client_ip}
+		}
+		reverse_proxy 127.0.0.1:2028 {
+			header_up X-Forwarded-For {client_ip}
+			lb_try_duration 10s
+			lb_try_interval 100ms
+		}
+	}
+}
