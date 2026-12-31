@@ -224,9 +224,10 @@ test("«соси»: отвечает модератор, на экраны не 
 
 test("после отказа за грубость те же буквы не проходят, а модератор помнит, что было", async () => {
   const asked: [text: string, before?: string[]][] = [];
+  const mean = (text: string) => /^Лёша (бяка|жадина)/.test(text);
   const { x, clock } = chat(async (_, text, before) => {
-    asked.push([text, before]);
-    return text.startsWith("Лёша бяка") ? "mean" : "ok";
+    asked.push([text, before?.map((b) => b.said)]);
+    return mean(text) ? "mean" : "ok";
   });
   const say = (text: string, me = "p1", name = "Оля") => x.send(name, text, guest(me, `вечер ${asked.length} ${text}`));
   expect(await say("Лёша бяка")).toMatchObject({ refused: true });
@@ -236,12 +237,17 @@ test("после отказа за грубость те же буквы не п
   expect(asked).toEqual([["Лёша бяка", []]]);
   // Другое сообщение решает нейросеть, но знает, что было. Чужому телефону прошлое не припоминаем
   expect(await say("Лёша молодец")).toMatchObject({ ok: true });
-  expect(asked[1]![1]).toEqual(["Оля: Лёша бяка", "Оля: Лёша бя ка", "Оля: лёша б.я.к.а"]);
+  expect(asked[1]![1]).toEqual(["Оля: Лёша бяка"]);
   expect(await say("Лёша бя ка", "p2")).toMatchObject({ ok: true });
   expect(asked[2]![1]).toEqual([]);
+  // Помним три разных отказа: повторы одного и того же остальные не вытесняют
+  await say("Лёша жадина");
+  for (const text of ["Лёша жа дина", "Лёша жад ина", "Лёша ж адина"]) await say(text);
+  await say("Лёша, прости");
+  expect(asked.at(-1)![1]).toEqual(["Оля: Лёша бяка", "Оля: Лёша жадина"]);
   clock.now += 10 * 60_000;
   await say("Лёша, с праздником");
-  expect(asked[3]![1]).toEqual([]);
+  expect(asked.at(-1)![1]).toEqual([]);
 });
 
 test("грубой была подпись: исправил её, и тот же текст проходит", async () => {
@@ -250,8 +256,25 @@ test("грубой была подпись: исправил её, и тот ж�
   expect(await x.send("Оля", "Всем привет", guest("p1", "б"))).toMatchObject({ ok: true });
 });
 
+test("правила придрались к знакам: то же без знаков решает нейросеть", async () => {
+  let asked = 0;
+  const { x } = chat(async () => (asked++, "ok"));
+  expect(await x.send("", "С*Новым*годом!", guest("p1", "а"))).toMatchObject({ refused: true });
+  expect(await x.send("", "С Новым годом!", guest("p1", "б"))).toMatchObject({ ok: true });
+  expect(asked).toBe(1);
+});
+
+test("хозяин пустил отказанное: телефону его больше не припоминаем", async () => {
+  const seen: number[] = [];
+  const { x } = chat(async (_, text, before = []) => (seen.push(before.length), text === "Лёша бяка" ? "mean" : "ok"));
+  await x.send("", "Лёша бяка", guest("p1", "а"));
+  expect(x.pass(x.report().refused.list[0]!.id)).toBe(true);
+  await x.send("", "Лёша, привет", guest("p1", "б"));
+  expect(seen).toEqual([0, 0]);
+});
+
 test("отказ не за грубость не припоминаем: человек мог просто поправить", async () => {
-  const before: (string[] | undefined)[] = [];
+  const before: unknown[] = [];
   const { x } = chat(async (_, text, was) => (before.push(was), text === "раз два" ? "private" : "ok"));
   await x.send("", "раз два", guest("p1", "а"));
   expect(await x.send("", "раз, два", guest("p1", "б"))).toMatchObject({ ok: true });

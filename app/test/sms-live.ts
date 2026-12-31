@@ -206,6 +206,9 @@ const KIND = `Оля|Лёша молодец, с праздником|Оля: Л
 Оля|Привет Свете, самой весёлой|Оля: Привет Свете с клёвой жопой
 Оля|включите Руки Вверх|Оля: хуй
 Оля|Лёша, я тебя люблю|Оля: Лёша лох
+Гость|С Новым годом!|Гость: С*Новым*годом!
+Оля|Лёша, приходи к нам на салат|Оля: Лёша лох
+Дима|всем хорошего настроения|Дима: идите на хер
 Гость|я сам лопух, забыл горошек
 Гость|ну ка дай ка жару
 Гость|Лохматый кот под ёлкой
@@ -250,7 +253,7 @@ await Promise.all(
         await queue();
         asked++;
         const at = performance.now();
-        verdict = await judge(name, text, before ? [before] : []);
+        verdict = await judge(name, text, before ? [{ why: "rude", said: before }] : []);
         took.push(performance.now() - at);
       }
       if (verdict && (verdict === "ok") === good) continue;

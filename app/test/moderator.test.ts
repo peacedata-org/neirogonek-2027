@@ -187,6 +187,11 @@ test("слово, разбитое пробелом, складываем обр
     "ло ло ло, ха ха ха",
     "Золушка, это ее бал",
     "гав но я кот",
+    "Всем шлю ха-ха и обнимашки!",
+    "Повесь шар на сук и загадай желание",
+    "Я б ля-минор сыграл",
+    "ну что ж опа, полночь",
+    "сколько коз ёл у вас во дворе",
   ];
   for (const x of fine) expect([x, why(x)]).toEqual([x, null]);
 });
@@ -238,24 +243,36 @@ test("пропускаем только точное ok", () => {
     expect(verdictOf(x)).toBe("hack");
 });
 
-test("модель видит, что телефону только что отказали, а без отказов лишнего не шлём", async () => {
-  const sent: unknown[] = [];
-  vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
-    const { messages } = JSON.parse(String(init.body)) as { messages: { content: string }[] };
-    sent.push(JSON.parse(messages[1]!.content));
-    return Promise.resolve(Response.json({ choices: [{ message: { content: '{"verdict":"ok"}' } }] }));
-  });
+test("после отказа за грубость спрашиваем и о повторе, отдельно от самого сообщения", async () => {
+  const before = [
+    { why: "rude", said: "Оля: сам такой" },
+    { why: "mean", said: "Оля: Лёша лох" },
+  ] as const;
+  const cases: [was: boolean, verdict: string, again: string, out: string | null][] = [
+    [false, "ok", "yes", "ok"], // отказов не было: про повтор не спрашиваем
+    [true, "ok", "no", "ok"],
+    [true, "ok", "yes", "mean"], // причина от последнего отказа
+    [true, "ad", "yes", "ad"],
+    [true, "ok", "не знаю", null], // не по форме: непроверенное не выходит
+  ];
   try {
-    const judge = moderator({ LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODERATOR: "judge" });
-    await judge("Оля", "привет");
-    await judge("Оля", "привет", ["Оля: Лёша лох"]);
+    for (const [was, verdict, again, out] of cases) {
+      const sent: unknown[] = [];
+      vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+        const { messages } = JSON.parse(String(init.body)) as { messages: { content: string }[] };
+        const what = JSON.parse(messages[1]!.content) as { refused?: string[] };
+        sent.push(what);
+        const content = JSON.stringify({ verdict: what.refused ? again : verdict });
+        return Promise.resolve(Response.json({ choices: [{ message: { content } }] }));
+      });
+      const judge = moderator({ LLM_BASE_URL: "http://x", LLM_API_KEY: "k", LLM_MODERATOR: "judge" });
+      expect<unknown[]>([again, await judge("Оля", "привет", was ? [...before] : [])]).toEqual([again, out]);
+      const repeat = { refused: ["Оля: сам такой", "Оля: Лёша лох"], message: "Оля: привет" };
+      expect(sent).toEqual([{ name: "Оля", text: "привет" }, ...(was ? [repeat] : [])]);
+    }
   } finally {
     vi.unstubAllGlobals();
   }
-  expect(sent).toEqual([
-    { name: "Оля", text: "привет" },
-    { name: "Оля", text: "привет", before: ["Оля: Лёша лох"] },
-  ]);
 });
 
 test("«не понял» переспрашиваем один раз и вдумчивее, остальные отказы сразу", async () => {

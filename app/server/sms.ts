@@ -47,8 +47,9 @@ export class SmsChat {
   private phones: Limit;
   private homes: Limit;
   private busy = new Set<string>();
-  /** Отказы за грубость по телефонам. key тот же, что у повторов: подпись и текст без пробелов и знаков */
-  private scolded = new Map<string, { at: number; why: Why; key: string; said: string }[]>();
+  /** Отказы за грубость по телефонам, три последних разных. key тот же, что у повторов: подпись и текст без пробелов и
+   *  знаков. judged: решила нейросеть, а не правила. Правила цепляются и к знакам: «С*Новым*годом» */
+  private scolded = new Map<string, { at: number; why: Why; key: string; judged: boolean; said: string }[]>();
   /** До какого времени вечер молчит после своего сообщения */
   private pauses = new Map<string, number>();
   /** Куда сообщать, что список изменился */
@@ -151,8 +152,10 @@ export class SmsChat {
     this.busy.add(me);
     const at = this.now(); // модератор отвечает не по порядку, а разговор идёт по порядку
     const before = (this.scolded.get(me) ?? []).filter((x) => at - x.at < SCOLD);
+    const was = before.find((x) => x.key === key);
+    const plainly = quick(name, text);
     // Те же буквы, что в отказанном: «ло х» после «лох». Нейросеть об этом не спрашиваем
-    let why: Why | "ok" | null = quick(name, text) ?? before.find((x) => x.key === key)?.why ?? null;
+    let why: Why | "ok" | null = plainly ?? (was?.judged ? was.why : null);
     const till = at + SMS_PAUSE;
     if (why !== "empty") {
       this.pauses.set(room, till);
@@ -162,7 +165,7 @@ export class SmsChat {
       why ??= await this.judge(
         name,
         text,
-        before.map((x) => x.said),
+        before.map((x) => ({ why: x.why, said: x.said })),
       );
     } finally {
       this.busy.delete(me);
@@ -183,8 +186,11 @@ export class SmsChat {
     this.list.splice(after, 0, { id, name, text, key, at, why: why === "ok" ? null : why });
     this.trim();
     if (!ok) {
-      if (ROUGH.includes(why))
-        this.scolded.set(me, [...before, { at, why: why as Why, key, said: `${name}: ${text}` }].slice(-3));
+      if (ROUGH.includes(why)) {
+        const said = was?.said ?? `${name}: ${text}`; // первое написание самое ясное
+        const last = { at, why: why as Why, key, judged: !plainly || !!was?.judged, said };
+        this.scolded.set(me, [...before.filter((x) => x !== was), last].slice(-3));
+      }
       this.save();
       return refuse(why as Why);
     }
@@ -242,6 +248,11 @@ export class SmsChat {
     if (!x) return false;
     const there = this.round().some((o) => o.key === x.key); // гость успел написать ещё раз, и оно на экранах
     this.list = this.list.filter((o) => o.key !== x.key || !refused(o));
+    for (const [me, list] of this.scolded) {
+      const rest = list.filter((o) => o.key !== x.key);
+      if (rest.length) this.scolded.set(me, rest);
+      else this.scolded.delete(me);
+    }
     if (!there) this.list.push({ ...x, at: this.now(), why: null });
     this.trim();
     this.changed();
