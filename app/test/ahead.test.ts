@@ -222,7 +222,8 @@ test("слова дошли: они в запасе вместе с клипом
 });
 
 /** Связь оборвалась посреди ответа: запрос удался, а чтение падает. Chrome говорит это теми же словами */
-const torn = () => Object.assign(new Response(null), { json: () => Promise.reject(new TypeError("Failed to fetch")) });
+const halved = () =>
+  Object.assign(new Response(null), { json: () => Promise.reject(new TypeError("Failed to fetch")) });
 describe("слова песни, которая уже идёт", () => {
   const lines = [{ t: 1, text: "ла" }];
   const whole = () => Response.json({ status: "ok", lines });
@@ -232,7 +233,7 @@ describe("слова песни, которая уже идёт", () => {
     answer = () => (all.length > 1 ? all.shift()! : all[0]!)();
   };
   test("ответ оборвался посередине, потом не было связи, потом сервер перезапускался: слова всё равно приходят", async () => {
-    reply(torn, down, () => new Response("", { status: 502 }), whole);
+    reply(halved, down, () => new Response("", { status: 502 }), whole);
     const got = page.karaoke(sung("a"), () => true);
     await pass(13_000);
     expect(asked.length).toBe(3);
@@ -240,13 +241,13 @@ describe("слова песни, которая уже идёт", () => {
     expect(await got).toEqual(lines as never);
   });
   test("слова не доходят совсем: пять попыток, и песня идёт без них, без ошибки в журнале", async () => {
-    reply(torn);
+    reply(halved);
     const got = page.karaoke(sung("a"), () => true);
     await pass(300_000);
     expect([await got, asked.length]).toEqual([[], 5]);
   });
   test("песню переключили, пока ждали: больше не просим", async () => {
-    reply(torn);
+    reply(halved);
     let on = true;
     const got = page.karaoke(sung("a"), () => on);
     await pass(500);
@@ -259,7 +260,7 @@ describe("слова песни, которая уже идёт", () => {
     expect([await page.karaoke(sung("a"), () => true), asked.length]).toEqual([[], 1]);
   });
   test("слова оборвались, пока клип ложился в запас: запас помнит, что их ещё нет", async () => {
-    answer = (url) => (url.startsWith("/words/") ? torn() : new Response("клип"));
+    answer = (url) => (url.startsWith("/words/") ? halved() : new Response("клип"));
     page.stock(["x"], [sung("a")], true);
     await pass();
     expect(page.ready("a")).toMatchObject({ lines: null });
