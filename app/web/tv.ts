@@ -389,7 +389,7 @@ const pc = pathname() === "/pc";
  *  не трогает. iPad называет себя Маком, но у Мака нет сенсорного экрана */
 const jealous = /^Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
 /** Поэтому под Аркадием клип там молчит совсем: новая песня вступает посреди перебивки и обрывала его на полуслове */
-const hushed = () => jealous && ducked && !opening && !eve.scene && player === video;
+const hushed = () => jealous && ducked && !uttered && !opening && !eve.scene && player === video;
 /** Тише этого клип под голосом уже не слышно: можно глушить, и щелчка не будет */
 const FAINT = 0.02;
 /** iPhone громкость странице не даёт: новое значение видно сразу, а отменяется отдельной задачей. Плавно там не выйдет */
@@ -500,8 +500,10 @@ function finish() {
   if (opening) return closeOpener();
   if (loaded <= 0) return;
   const n = loaded;
-  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни
-  if (aside && !announcing) return void setTimeout(() => loaded === n && finish(), 500);
+  // Песня кончилась посреди ответа: даём Аркадию договорить. Перебивка идёт прямо поверх новой песни, но не на iPad и
+  // iPhone: там клип, который вступает под голосом, громко щёлкает, даже немой
+  if (aside && (!announcing || (jealous && !uttered)))
+    return void setTimeout(() => loaded === n && finish(), announcing ? 100 : 500);
   if (!post({ tv: { n, ended: true, broken: !!player.error } }) && alone(n)) return;
   setTimeout(() => {
     if (loaded !== n || !(player.ended || player.error)) return;
@@ -1100,6 +1102,8 @@ let saying = 0;
 let finished = 0;
 /** Она объявляет песню. Сосед мог договорить раньше, и в S.intro этого уже не видно */
 let announcing = false;
+/** Голос отзвучал: новому клипу уже можно вступать */
+let uttered = false;
 const tape = makeTape();
 let reaction: number | undefined;
 /** Пауза застала Аркадия на полуслове: договорит, когда её снимут */
@@ -1229,6 +1233,8 @@ function torn(why: string) {
 /** Договорил сам: короткая пауза, как у живого ведущего, потом музыка. */
 function finishTalk() {
   clearTimeout(talking);
+  uttered = true;
+  if (jealous) gentleUntil = Date.now() + 3000; // звук клипа возвращается уже сейчас
   tv.classList.remove("talk", "open");
   talking = setTimeout(() => {
     finished = saying;
@@ -1249,6 +1255,7 @@ function say(p: View) {
   aside = true;
   saying = p.sayn;
   announcing = p.intro;
+  uttered = false;
   lifts = lifted = 0;
   duck(true);
   const text = p.say!;
@@ -1268,11 +1275,16 @@ function say(p: View) {
     else speak();
   };
   if (opening) return void (entrance = start);
-  talking = setTimeout(
-    start,
-    // Здоровается сразу после заставки. На iPad клипу надо успеть стихнуть
-    ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450,
-  );
+  const delay = ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450;
+  // На iPad и iPhone клип как раз вступает: ждём, пока пойдёт, иначе он щёлкнет под голосом. Не дождались: говорим так
+  const late = Date.now() + delay + 2000;
+  const calm = () => {
+    const opens = jealous && (leaving || (!video.paused && !moving())) && Date.now() < late;
+    if (opens) talking = setTimeout(calm, 100);
+    else start();
+  };
+  // Здоровается сразу после заставки. На iPad клипу надо успеть стихнуть
+  talking = setTimeout(calm, delay);
 }
 
 /** Длинная реплика закрыла бы ведущему лицо: показываем её частями вслед за голосом. */
@@ -2024,7 +2036,7 @@ function tick() {
 
 const count = () => {
   const { clip } = S!.song;
-  const talk = !aside ? "" : announcing ? "song" : "answer";
+  const talk = !aside ? "" : announcing && !jealous ? "song" : "answer";
   gap.step(
     place(),
     S!.n,

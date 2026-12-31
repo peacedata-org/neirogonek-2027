@@ -112,6 +112,18 @@ async function ipad(page: Page) {
       for (const x of Object.values(window.players?.all ?? {})) if (x !== v && !x.paused) x.pause();
     };
     for (const what of ["playing", "volumechange"]) document.addEventListener(what, cut, true);
+    // Клип, который вступил под голосом, на настоящем iPad громко щёлкает, даже немой
+    const under: string[] = [];
+    Object.assign(window, { under });
+    for (const what of ["loadstart", "playing"])
+      document.addEventListener(
+        what,
+        ({ target }) => {
+          const { voice, video } = window.players?.all ?? {};
+          if (target === video && voice && !voice.paused) under.push(`${what} ${voice.currentTime}`);
+        },
+        true,
+      );
     // Щелчок это звук, оборванный на полной громкости. Записываем, какой она была, когда клип глушили и возвращали
     const cuts: Cut[] = [];
     Object.assign(window, { cuts });
@@ -356,7 +368,7 @@ try {
   hand.close();
   await telly.page.context().close();
 
-  // iPad. Аркадий вступает за восемь секунд до конца песни, и новый клип начинается посреди его слов
+  // iPad. Аркадий вступает за восемь секунд до конца песни и говорит дольше: новый клип ждёт, пока он закончит
   take = mp3;
   const pad = await screen("", ipad);
   const loudly = () =>
@@ -373,11 +385,14 @@ try {
   await near(16);
   await until("перебивка", () => hand.view().intro, 25_000);
   await until("голос", async () => (await pad.look()).at > 0.5);
-  const under = await pad.look();
-  check("iPad: под голосом клип молчит", under.muted, under);
+  const talking = await pad.look();
+  check("iPad: под голосом клип молчит", talking.muted, talking);
   await until("договорил", async () => !(await pad.look()).aside, 45_000);
   const spoke = await pad.look();
-  check("iPad: новый клип его не перебил", whole(spoke) && hand.view().n > before, [spoke.heard, hand.view().n]);
+  check("iPad: договорил без остановок", whole(spoke), spoke.heard);
+  await until("iPad: новая песня началась", () => hand.view().n > before, 3000);
+  const under = await pad.page.evaluate(() => (window as unknown as { under: string[] }).under);
+  check("iPad: под его голосом новый клип не вступал", !under.length, under);
   await until("после слов песня снова со звуком", loudly, 5000);
   const edges = await pad.page.evaluate(() => (window as unknown as { cuts: Cut[] }).cuts);
   const [off, on] = [edges.filter((x) => x.muted).at(-1), edges.filter((x) => !x.muted).at(-1)];
