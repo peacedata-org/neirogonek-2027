@@ -2016,7 +2016,10 @@ function takeAhead(names: (string | null)[]) {
 /** asks: вопрос ещё без ответа, картина в нём своя */
 function drawPicture(name: string | null, soon: string | null, asks: boolean) {
   tv.classList.toggle("art", !!name);
-  if (!name) return takeAhead([soon]); // правила или вопрос без картины: самое время взять следующую
+  if (!name) {
+    picture = ""; // ушли с картины: сорванную больше не просим
+    return takeAhead([soon]); // правила или вопрос без картины: самое время взять следующую
+  }
   if (name === picture) return;
   picture = name;
   const pic = $<HTMLImageElement>("pic");
