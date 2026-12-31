@@ -140,15 +140,30 @@ def addresses():
     """Адреса домена. Больше одного, когда гостей принимает и второй сервер"""
     try:
         found = socket.getaddrinfo(urllib.parse.urlsplit(SITE).hostname, 443, socket.AF_INET, socket.SOCK_STREAM)
-    except (OSError, UnicodeError):
-        return []
+    except UnicodeError as e:
+        raise OSError("Неверное имя сайта") from e
     return sorted({a[4][0] for a in found})
+
+
+def direct(address):
+    """VPN может принять соединение сам и оборвать TLS вместо отказа TCP. Как front.sh check, спрашиваем напрямую."""
+    def route(*args):
+        return subprocess.check_output(["ip", "-4", "route", *args], stderr=subprocess.DEVNULL, text=True, timeout=0.25)
+
+    try:
+        if re.search(r"\bdev (tun|wg|ppp)", route("get", address)):
+            for dev in re.findall(r"\bdev (\S+)", route("show", "default")):
+                if not dev.startswith(("tun", "wg", "ppp")):
+                    return ["--interface", dev]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return []
 
 
 def knock(address):
     """Просит страницу эфира по одному адресу домена, мимо остальных. Не ждёт"""
     to = f"{urllib.parse.urlsplit(SITE).hostname}:443:{address}"
-    page = ["curl", "-fsS", "-m", "4", "--noproxy", "*", "-o", "/dev/null", "--resolve", to, f"{SITE}/tv"]
+    page = ["curl", "-fsS", "-m", "4", "--noproxy", "*", *direct(address), "-o", "/dev/null", "--resolve", to, f"{SITE}/tv"]
     return subprocess.Popen(page, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -285,7 +300,7 @@ def look(key):
     second, good = entered(going or {}, time.monotonic() + DOOR)
     # Что со входами, неизвестно: спросить не вышло или не ответил ни один. Прежнюю запись о них тогда не трогаем
     blind = {SECOND: None} if going is None or (going and not good) else {}
-    if second:
+    if good and len(good) < len(going):
         pin(good[0])
     try:
         within(SITED, lambda: ask(f"{SITE}/tv").close())

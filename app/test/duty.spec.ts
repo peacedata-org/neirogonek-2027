@@ -492,7 +492,11 @@ out.extend([sorted(broken), sorted(near), time.monotonic() - began < 3])`;
     expect(await look({ a: "exit 28", b: "exit 28" })).toEqual([[], [second], true]);
     // Сайт у сторожа не открылся, а один адрес страницу только что отдал: сайт жив, сломан вход
     expect(await look({ a: "exit 0", b: "exit 28" }, "http://127.0.0.1:9")).toEqual([[second], [], true]);
-    expect(await look({ a: "exit 28", b: "exit 28" }, "http://127.0.0.1:9")).toEqual([["Сайт не открывается"], [second], true]);
+    expect(await look({ a: "exit 28", b: "exit 28" }, "http://127.0.0.1:9")).toEqual([
+      ["Сайт не открывается"],
+      [second],
+      true,
+    ]);
   } finally {
     site.stop(true);
   }
@@ -507,6 +511,14 @@ socket.getaddrinfo("example.test", 443)
 socket.getaddrinfo("ya.ru", 443)
 out.extend(seen)`;
   expect(await py(pinned)).toEqual(["192.0.2.7", "ya.ru"]);
+  // VPN может принять соединение и оборвать TLS: отказ входа виден только по прямому маршруту.
+  const routes = `
+import subprocess
+subprocess.check_output = lambda cmd, **kw: "default dev tun0\\ndefault dev eth0" if cmd[-1] == "default" else "dev tun0"
+out.append(watch.direct("192.0.2.7"))
+subprocess.check_output = lambda *args, **kw: "dev eth0"
+out.append(watch.direct("192.0.2.7"))`;
+  expect(await py(routes)).toEqual([["--interface", "eth0"], []]);
   // «Наладилось» о входе приходит и без /admin, а пока о входах судить нельзя, запись остаётся
   const counted = `
 told = lambda: {watch.SECOND: {"clean": 0, "seen": 2, "told": True, "clear": 0, "what": watch.SECOND, "todo": ""}}

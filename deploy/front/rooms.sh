@@ -11,21 +11,23 @@ via="$ssh -o ControlMaster=auto -o ControlPath=/run/neirogonek-pull.sock -o Cont
 carry() {
   # Новые и заменённые клипы эфира: запись полуночи, песня с правкой. Иначе гость, вошедший через эту машину, ждал бы
   # их с главного через дверь, а заменённую песню получил бы старой
-  timeout 1800 rsync -a --chmod=F644 -e "$ssh" "root@$FRONT_UP:clips/" /srv/mirror/clips/
+  timeout 1800 rsync -a --modify-window=-1 --chmod=F644 -e "$ssh" "root@$FRONT_UP:clips/" /srv/mirror/clips/
   # Запасу сайта те же клипы жёсткими ссылками, места они не занимают
-  rsync -a --link-dest=/srv/mirror/clips /srv/mirror/clips/ "$to/clips/"
+  rsync -a --modify-window=-1 --link-dest=/srv/mirror/clips /srv/mirror/clips/ "$to/clips/"
   # Остальное, что главный пишет по ходу эфира и без чего запас поднялся бы другим: тайная добавка к отпечаткам гостей,
   # описание записи к полуночи, клипы гостей по ссылке, голос. Сначала мелкое, потом всё. Вечера, базу и чат везёт цикл ниже,
   # настройки и список зеркал у запаса свои, geo приложение скачает само
   for size in --max-size=2m --max-size=4g; do
     timeout 1800 rsync -a $size --chown=1000:1000 -e "$ssh" --exclude=/clips --exclude=/rooms --exclude='/show.db*' --exclude=/copy.db \
       --exclude=/sms.json --exclude='/mirrors*' --exclude=/.running --exclude=/.env --exclude=/deploy.env --exclude=/geo \
-      --exclude='*.tmp' --exclude='*.part' "root@$FRONT_UP:./" "$to/"
+      --exclude='/links/.*/' --exclude='*.tmp' --exclude='*.part' "root@$FRONT_UP:./" "$to/"
   done
 }
 n=0
 while :; do
-  if [ -n "$(docker ps -q --filter name=neirogonek-app --filter status=running 2>/dev/null)" ]; then
+  # Если Docker не ответил, подменять данные приложения нельзя.
+  app=$(docker ps -q --filter name=neirogonek-app) || { sleep 10; continue; }
+  if [ -n "$app" ]; then
     # Здесь заработало приложение: вечера теперь его, приёмник по живой связи тоже молчит
     docker stop -t 2 neirogonek-rooms-take >/dev/null 2>&1
   else

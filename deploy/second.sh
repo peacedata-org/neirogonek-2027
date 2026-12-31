@@ -157,10 +157,14 @@ rooms() {
   idle
   # Вечера, базу и чат вторая машина уже забирает с главного сама, раз в секунды (deploy/front/rooms.sh). Копия отсюда
   # старше: ею свежее не затираем
-  if far "systemctl is-active -q neirogonek-rooms"; then
+  # Только подтверждённая остановка разрешает заменить свежие файлы домашней копией.
+  local state
+  state=$(far "systemctl show -p ActiveState --value neirogonek-rooms") || die "Не удалось проверить подвоз вечеров"
+  if [ "$state" = active ]; then
     say "Вечера вторая машина забирает с главного сама: копию отсюда не везу"
     return 0
   fi
+  [ "$state" = inactive ] || die "Подвоз вечеров: $state, копию не везу"
   # В первый раз там пусто: пачками, как всё большое. Потом rsync довозит изменившееся и убирает лишнее
   (cd "$from" && find rooms -type f) | haul "$from" "$to/data" || true
   rsync -a --delete "$from/rooms/" "$second:$to/data/rooms/"
