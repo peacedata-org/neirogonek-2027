@@ -176,7 +176,7 @@ async function taste(host: string) {
   if (!it.good) complain("mirror is out of reach", "", "clip");
 }
 const foreign = (url: string) => /^https?:/.test(url) && url.indexOf(`${location.origin}/`) !== 0;
-/** Откуда брать песню эфира: с зеркала, если оно проверено и песня там есть, иначе с главного сервера */
+/** Откуда брать песню эфира или ролик викторины: с зеркала, если оно проверено и клип там есть, иначе с главного сервера */
 export function nearest(clip: string) {
   const m = skewed ? undefined : holder(clip); // зеркало отдаёт файлы как есть
   const it = m && known[m.host];

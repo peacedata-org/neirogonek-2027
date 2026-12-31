@@ -952,14 +952,14 @@ let fresh = false;
 let playing = "";
 /** Из запаса, а если его нет, из сети */
 const urlOf = (clip: string) => ready(clip)?.url ?? eve.url(clip) ?? address(clip);
-/** song: песня эфира, её можно взять и с зеркала. Отрывкам игр, монитору и записи полуночи оно ни к чему */
-function open(clip: string, song = false) {
+/** far: песню эфира и ролик викторины можно взять и с зеркала. Монитору и записи полуночи оно ни к чему */
+function open(clip: string, far = false) {
   resume();
   dry = 0;
   playing = clip;
   if (player === video) filmed = clip;
   yieldTo(clip);
-  player.src = player === video ? (song && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
+  player.src = player === video ? (far && !ready(clip) ? nearest(clip) : urlOf(clip)) : address(clip, `/tune/${clip}`);
 }
 /** Клип, который стоит именно в видео */
 let filmed = "";
@@ -1059,7 +1059,7 @@ async function load(p: View) {
     report(); // после отрывка песня продолжится отсюда
     owed = true; // и как только пойдёт, скажем сразу
     loaded = -1;
-    open(m.clip);
+    open(m.clip, !eve.scene);
     video.currentTime = m.at;
     return;
   }

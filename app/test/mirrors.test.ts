@@ -221,6 +221,27 @@ describe("раздача", () => {
       ["https://m1.example.org", [A]],
     ]);
   });
+  test("ролик викторины с зеркала той же версии, что в вопросе. Мест и счёта песен он не меняет", async () => {
+    const [film, old, gone] = ["film_scene1", "film_scene2", "film_scene3"] as const;
+    const clips = { ...whole, [film]: v(1_700_000_100_000, 77), [old]: v(1_700_000_100_000, 78) };
+    const { it, look } = lab({ m1: { up: true, clips } });
+    it.know(SONGS);
+    it.load(plan([m("m1", 400)]));
+    await look(3);
+    expect(it.share).toBeCloseTo(260 / 660);
+    expect(it.report()[0]).toMatchObject({ clips: SONGS.length, songs: SONGS.length });
+    const reels = [
+      { clip: film, v: clips[film] },
+      { clip: old, v: v(1_700_000_200_000, 78) },
+      { clip: gone, v: clips[film] },
+      { clip: B, v: whole[B] },
+      { clip: A, v: whole[A] },
+    ];
+    const room = lucky(it);
+    expect(it.give(room, [A], reels)![0]!.clips).toEqual([A, film, B]);
+    // Версии не знаем: на зеркале может лежать другой файл
+    expect(it.give(room, [A], [{ clip: film }])![0]!.clips).toEqual([A]);
+  });
   test("у порога экраны не прыгают: включаем от 100 вечеров, выключаем меньше чем на 80", async () => {
     const { it, look } = lab({ m1: { up: true, clips: whole } });
     it.know(SONGS);

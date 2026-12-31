@@ -73,13 +73,14 @@ export function readList(json: unknown): Map<string, string> {
 }
 
 /** Что знаем о машине. run: сколько удач подряд, с минусом отказов. since: когда признали годной в последний раз.
- *  clips: что на ней лежит той же версии, что у нас.
+ *  clips: какие наши песни на ней лежат той же версии. list: весь её перечень, в нём есть и отрывки из фильмов.
  *  sent: сколько байт отдала с запуска, rate: сколько отдаёт в секунду */
 type Seen = {
   ok: boolean;
   run: number;
   since: number;
   clips: Set<string>;
+  list: Map<string, string>;
   listed: number;
   sent: [n: number, at: number];
   rate: number;
@@ -152,13 +153,15 @@ export class Mirrors {
   }
   private async check(m: Machine) {
     const old = this.seen.get(m.host);
-    const s: Seen = old ?? { ok: false, run: 0, since: 0, clips: new Set(), listed: -Infinity, sent: [0, 0], rate: 0 };
+    const none = { clips: new Set<string>(), list: new Map<string, string>(), listed: -Infinity };
+    const s: Seen = old ?? { ok: false, run: 0, since: 0, ...none, sent: [0, 0], rate: 0 };
     this.seen.set(m.host, s);
     if (this.clock() - s.listed >= LISTS[s.clips.size < this.songs.size ? 0 : 1]) {
       const r = await this.get(m, "/clip/", { Accept: "application/json" });
       const list = r?.ok ? readList(await r.json().catch(() => null)) : null;
       // Не ответила: прежний перечень ещё верен, а жива ли машина, решит следующий вопрос
       if (list) {
+        s.list = list;
         s.clips = new Set([...this.songs].filter(([clip, v]) => list.get(clip) === v).map(([clip]) => clip));
         s.listed = this.clock();
       }
@@ -209,12 +212,17 @@ export class Mirrors {
   }
 
   /** Откуда этому вечеру брать клипы. Чего в ответе нет, отдаёт главный сервер. undefined: он отдаёт всё.
-   *  Называем все зеркала в деле, и те, что этому вечеру сейчас не нужны: по ним страница видит, что они живы */
-  give(room: string, clips: string[]): View["mirrors"] {
+   *  Называем все зеркала в деле, и те, что этому вечеру сейчас не нужны: по ним страница видит, что они живы.
+   *  songs: песни вечера. reels: ролики викторины, среди них бывают отрывки из фильмов, их сверяем по версии из вопроса.
+   *  В share они не входят: места считаем по песням */
+  give(room: string, songs: string[], reels: { clip: string; v?: string }[] = []): View["mirrors"] {
     if (!this.live) return undefined;
+    const clips = [...new Set([...songs, ...reels.map((x) => x.clip)])];
+    const cut = new Map(reels.map((x) => [x.clip, x.v]));
+    const holds = ({ clips, list }: Seen, x: string) => clips.has(x) || (!!cut.get(x) && list.get(x) === cut.get(x));
     const own: Machine = { name: "", host: "", mbit: OWN, on: true };
     const line = queue(room, [own, ...this.ready]);
-    const from = clips.map((x) => line.find((m) => m === own || this.seen.get(m.host)!.clips.has(x)));
+    const from = clips.map((x) => line.find((m) => m === own || holds(this.seen.get(m.host)!, x)));
     return line
       .filter((m) => m !== own)
       .map((m) => ({

@@ -1763,6 +1763,7 @@ class Room {
             : mirrors.give(
                 this.id,
                 [state.song, ...state.next].map((x) => x.clip),
+                state.mode === "game" && state.game?.media ? [state.game.media] : [],
               ),
         } satisfies FromServer));
         const weak = this.clip && this.weak.words(ws.data);
