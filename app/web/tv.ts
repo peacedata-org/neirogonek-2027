@@ -390,6 +390,15 @@ const pc = pathname() === "/pc";
 const jealous = /^Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
 /** Поэтому под Аркадием клип там молчит совсем: новая песня вступает посреди перебивки и обрывала его на полуслове */
 const hushed = () => jealous && ducked && !opening && !eve.scene && player === video;
+/** Тише этого клип под голосом уже не слышно: можно глушить, и щелчка не будет */
+const FAINT = 0.02;
+/** iPhone громкость странице не даёт: новое значение видно сразу, а отменяется отдельной задачей. Плавно там не выйдет */
+let locked = false;
+if (jealous) {
+  const probe = document.createElement("video");
+  probe.volume = 0.5;
+  setTimeout(() => (locked = probe.volume !== 0.5), 100);
+}
 if (demo) {
   // Большой экран и пульт у пробы свои, кнопки лендинга
   $("full").style.display = $("again2").style.display = "none";
@@ -1164,6 +1173,7 @@ function speak() {
   spot = voice.currentTime;
   lineAt = Date.now(); // звук могли разрешить не сразу: три секунды на начало считаем с этой попытки
   voice.volume = voiceVolume();
+  muffle(piece(), true); // голос вступает только при немом клипе, иначе Safari остановит то одно, то другое
   voice.onended = finishTalk;
   voice.onerror = () => !frozen && tv.classList.contains("talk") && readInstead("error");
   talking = setTimeout(finishTalk, 40_000);
@@ -1260,7 +1270,8 @@ function say(p: View) {
   if (opening) return void (entrance = start);
   talking = setTimeout(
     start,
-    ident ? IDENT + 300 : arriving ? MOVE + 250 : 450, // здоровается сразу после заставки
+    // Здоровается сразу после заставки. На iPad клипу надо успеть стихнуть
+    ident ? IDENT + 300 : arriving || jealous ? MOVE + 250 : 450,
   );
 }
 
@@ -2034,11 +2045,15 @@ function cross(intoAd: boolean, previous?: number) {
   const detail = { direction: intoAd ? 1 : -1, ready: () => loaded !== previous && !fresh && !leaving };
   tv.dispatchEvent(new CustomEvent("cross", { detail }));
 }
-/** Глушит клип под голосом и возвращает звук после него. Немым отрывком и запретом браузера ведают другие. В полночь и в
- *  «Особый момент» клип стихает и уходит: вернули бы звук «Немому клипу», он выдал бы ответ */
-function muffle(m: Media | null) {
+/** Глушит клип под голосом и возвращает звук после него. now: ждать, пока клип стихнет, уже некогда. Немым отрывком и
+ *  запретом браузера ведают другие. В полночь и в «Особый момент» клип стихает и уходит: вернули бы звук «Немому клипу»,
+ *  он выдал бы ответ */
+function muffle(m: Media | null, now = locked) {
   if (!jealous || blocked || opening || moment.on || eve.scene || player !== video || (m && m.mute)) return;
   if (video.muted === hushed()) return;
+  // Оборвать волну на полной громкости значит громко щёлкнуть. Сначала клип стихает в step(), и возвращается тоже с тишины
+  if (!now && hushed() && !video.paused && video.volume > FAINT) return;
+  if (!hushed()) video.volume = Math.min(video.volume, FAINT);
   video.muted = hushed();
   // Вернуть звук без нажатия Safari может не дать и остановит клип: run() тогда попросит нажать
   if (!video.muted) setTimeout(run, 150);
@@ -2069,6 +2084,7 @@ function step() {
   const m = piece();
   if (m && m.mute && !video.muted) video.muted = true;
   let want = target();
+  if (hushed()) want = Math.min(want, 0.01);
   let now = false;
   if (opening === "on") want = prelude.under(early(), want, master() * S.song.gain);
   else if (prelude.on() && loaded) [want, now] = prelude.hand(player, want, continues());
@@ -2081,7 +2097,7 @@ function step() {
     player.volume =
       now || player !== video || Math.abs(delta) <= 0.004
         ? want
-        : player.volume + delta * (Date.now() < gentleUntil ? 0.11 : 0.45);
+        : player.volume + delta * (hushed() ? 0.35 : Date.now() < gentleUntil ? 0.11 : 0.45);
   // Пока отрывок грузится, на доске заставка. Реклама доиграла: на её место возвращается открытый кадр
   const cut = !!m && S.mode === "game" && !eve.scene;
   const over = video.ended && tv.classList.contains("cinema");

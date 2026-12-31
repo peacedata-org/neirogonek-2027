@@ -1,6 +1,7 @@
 /** Аркадий договаривает: второй экран не замолкает вслед за первым, перезапуск сервера не обрывает голос, а запись,
  *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Телевизор, который берёт куски не с того
- *  места, слышит запись целиком. На iPad новый клип его не перебивает. Запуск: bun run test speech */
+ *  места, слышит запись целиком. На iPad новый клип его не перебивает, а музыка уходит и возвращается без щелчка.
+ *  Запуск: bun run test speech */
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -96,6 +97,9 @@ async function bend(page: Page) {
     });
   });
 }
+/** Клип заглушили или вернули ему звук. from: какой была громкость, loudest: самая большая за 1,2 с до этого,
+ *  steps: сколько раз она за это время менялась, voice: звучал ли уже голос */
+type Cut = { muted: boolean; from: number; loudest: number; steps: number; voice: boolean };
 /** Как Safari на iPad: видео, которое пошло со звуком, ставит чужой звук на паузу. Так в коде WebKit
  *  (ConcurrentPlaybackNotPermitted), сам iPad здесь не проверить */
 async function ipad(page: Page) {
@@ -108,6 +112,34 @@ async function ipad(page: Page) {
       for (const x of Object.values(window.players?.all ?? {})) if (x !== v && !x.paused) x.pause();
     };
     for (const what of ["playing", "volumechange"]) document.addEventListener(what, cut, true);
+    // Щелчок это звук, оборванный на полной громкости. Записываем, какой она была, когда клип глушили и возвращали
+    const cuts: Cut[] = [];
+    Object.assign(window, { cuts });
+    const past: { at: number; volume: number }[] = [];
+    const of = HTMLMediaElement.prototype;
+    const [volume, muted] = [
+      Object.getOwnPropertyDescriptor(of, "volume")!,
+      Object.getOwnPropertyDescriptor(of, "muted")!,
+    ];
+    const main = (x: HTMLMediaElement) => x === window.players?.all.video;
+    Object.defineProperty(of, "volume", {
+      ...volume,
+      set(this: HTMLMediaElement, x: number) {
+        if (main(this)) past.push({ at: performance.now(), volume: this.volume });
+        volume.set!.call(this, x);
+      },
+    });
+    Object.defineProperty(of, "muted", {
+      ...muted,
+      set(this: HTMLMediaElement, x: boolean) {
+        if (main(this) && this.muted !== x && !this.paused) {
+          const lately = past.filter((p) => performance.now() - p.at < 1200).map((p) => p.volume);
+          const voice = !window.players!.all.voice!.paused;
+          cuts.push({ muted: x, from: this.volume, loudest: Math.max(0, ...lately), steps: lately.length, voice });
+        }
+        muted.set!.call(this, x);
+      },
+    });
   });
 }
 async function start() {
@@ -347,6 +379,17 @@ try {
   const spoke = await pad.look();
   check("iPad: новый клип его не перебил", whole(spoke) && hand.view().n > before, [spoke.heard, hand.view().n]);
   await until("после слов песня снова со звуком", loudly, 5000);
+  const edges = await pad.page.evaluate(() => (window as unknown as { cuts: Cut[] }).cuts);
+  const [off, on] = [edges.filter((x) => x.muted).at(-1), edges.filter((x) => !x.muted).at(-1)];
+  check(
+    "iPad: клип сначала стих и только потом замолчал, голос ещё не вступил",
+    !!off && off.from <= 0.021 && off.loudest > 0.1 && off.steps > 5 && !off.voice,
+    edges,
+  );
+  check("iPad: звук вернулся с тишины", !!on && on.from <= 0.021 && !on.voice, edges);
+  const full = await pad.look();
+  await until("и дошёл до обычной громкости", async () => (await pad.look()).volume > off!.loudest * 0.8, 6000);
+  check("iPad: громкость росла плавно", full.volume < off!.loudest * 0.8, [full.volume, off!.loudest]);
 
   // Голос остановил сам браузер: сначала один раз, потом при каждой попытке продолжить
   await pad.forget();
