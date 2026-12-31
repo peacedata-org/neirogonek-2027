@@ -257,11 +257,11 @@ test("грубой была подпись: исправил её, и тот ж�
 });
 
 test("правила придрались к знакам: то же без знаков решает нейросеть", async () => {
-  let asked = 0;
-  const { x } = chat(async () => (asked++, "ok"));
+  const asked: unknown[] = [];
+  const { x } = chat(async (_, __, before) => (asked.push(before), "ok"));
   expect(await x.send("", "С*Новым*годом!", guest("p1", "а"))).toMatchObject({ refused: true });
   expect(await x.send("", "С Новым годом!", guest("p1", "б"))).toMatchObject({ ok: true });
-  expect(asked).toBe(1);
+  expect(asked).toEqual([[]]);
 });
 
 test("хозяин пустил отказанное: телефону его больше не припоминаем", async () => {

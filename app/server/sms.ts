@@ -165,7 +165,8 @@ export class SmsChat {
       why ??= await this.judge(
         name,
         text,
-        before.map((x) => ({ why: x.why, said: x.said })),
+        // Те же буквы, а правилам теперь придраться не к чему: значит, дело было в знаках, о повторе не спрашиваем
+        before.filter((x) => x !== was).map((x) => ({ why: x.why, said: x.said })),
       );
     } finally {
       this.busy.delete(me);
