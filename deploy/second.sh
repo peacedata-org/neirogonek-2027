@@ -20,6 +20,7 @@ second=${SECOND:-neirogonek-msk}
 main=${MIRROR_SERVER:-neirogonek}
 site=${SECOND_SITE:-neirogonek.dorblustudio.ru}
 data=${SHOW_DATA:-$PWD/data}
+[[ $site =~ ^[a-zA-Z0-9.-]+$ ]] || { echo "Неверное имя сайта" >&2; exit 1; }
 to=/srv/neirogonek
 say() { echo "$(date +%T) $*"; }
 die() { echo "$*" >&2; exit 1; }
@@ -47,23 +48,29 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Один поток туда идёт на полутора мегабитах: хостер режет входящие по соединениям, а соединения складываются.
 # Поэтому всё большое везём пачками во много потоков, как песни в deploy/mirror.sh
-streams=${SECOND_STREAMS:-24}
+streams=${SECOND_STREAMS:-8}
 # haul ОТКУДА КУДА <список путей: везёт то, чего там нет или что отличается размером и датой. Дата до наносекунды:
 # по ней приложение узнаёт версию клипа (app/server/files.ts)
 haul() {
-  local from=$1 into=$2 round batch=64
+  local from=$1 into=$2 round batch=64 attempt
   [ "$into" != "$to/ship" ] || batch=1
-  cat >"$tmp/list"
+  cat >"$tmp/list" || return 1
   (cd "$from" && xargs -r -d '\n' stat -L -c '%n %s %.9Y' -- 2>/dev/null) <"$tmp/list" >"$tmp/want" || { echo "Не удалось прочитать список исходных файлов" >&2; return 1; }
   for round in 1 2 3 4 5; do
-    far "mkdir -p $into && cd $into && xargs -r -d '\n' stat -c '%n %s %.9Y' -- 2>/dev/null; rc=\$?; [ \$rc = 0 ] || [ \$rc = 123 ]" <"$tmp/list" >"$tmp/have" || return 1
+    # После пачки соединений sshd может временно отказывать. Без описи нельзя считать, что там пусто.
+    for attempt in 1 2 3; do
+      far "mkdir -p $into && cd $into && xargs -r -d '\n' stat -c '%n %s %.9Y' -- 2>/dev/null; rc=\$?; [ \$rc = 0 ] || [ \$rc = 123 ]" <"$tmp/list" >"$tmp/have" && break
+      [ "$attempt" -lt 3 ] || return 1
+      sleep 10
+    done
     grep -vxFf "$tmp/have" "$tmp/want" | sed 's/ [0-9]* [0-9.]*$//' >"$tmp/miss" || true
     [ -s "$tmp/miss" ] || return 0
     [ "$round" -lt 5 ] || break
     say "   Везу файлов: $(wc -l <"$tmp/miss"), потоков: $streams"
+    # Код 255 от ssh останавливает всю очередь xargs. Повторить надо только пропущенные пачки.
     FROM=$from INTO=$into SECOND=$second xargs -d '\n' -n "$((round < 3 ? batch : 1))" -P "$streams" sh -c '
       tar -C "$FROM" --format=posix -chf - -- "$@" |
-        ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 "$SECOND" "tar -C $INTO --no-same-owner -xf -"' sh <"$tmp/miss" 2>>"$tmp/why" || true
+        ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 "$SECOND" "tar -C $INTO --no-same-owner -xf -" || exit 1' sh <"$tmp/miss" 2>>"$tmp/why" || true
   done
   tail -3 "$tmp/why" >&2
   return 1
@@ -122,7 +129,7 @@ data() {
   far "mkdir -p $to/src $to/secrets $to/data/clips $to/data/karaoke"
   # Песни зеркала и песни сайта это одни и те же файлы: жёсткие ссылки, второй раз не везём и места не занимаем
   far "[ ! -d /srv/mirror/clips ] || { cd /srv/mirror/clips && cp -ln -- ./*.mp4 $to/data/clips/ 2>/dev/null; true; }"
-  say "Песни, слова и обложки: $(wc -l <"$data/server/files") файлов"
+  say "Песни, слова и обложки: $(awk 'END {print NR}' "$data/server/files") файлов"
   haul "$data" "$to/data" <"$data/server/files" || die "Доехало не всё, повторите ту же команду"
   say "Реплики Аркадия"
   if [ -d "$data/phrases" ]; then
@@ -166,6 +173,7 @@ check() {
   local bad=0 took
   far "[ -s $to/data/deploy.env ] && [ -d $to/src/deploy ]" || die "Запас не собран: сначала second.sh code и second.sh data"
   say "Запускаю приложение, гости его не видят"
+  trap 'far "$compose stop app >/dev/null && rm -f $to/data/.running" || echo "Проверьте остановку приложения на $second" >&2; rm -rf "$tmp"' EXIT
   took=$(far "s=\$(date +%s); $compose up -d --no-build --no-deps app >/dev/null 2>&1; for i in \$(seq 120); do curl -fsS -m 3 -o /dev/null http://127.0.0.1:2028/tv 2>/dev/null && break; sleep 1; done; echo \$((\$(date +%s) - s))")
   if far "curl -fsS -m 5 -o /dev/null http://127.0.0.1:2028/tv"; then say "   Страница эфира отвечает, от запуска $took с"; else
     bad=1
@@ -174,7 +182,8 @@ check() {
   fi
   far "curl -fsS -m 5 -o /dev/null -H 'Host: $site' http://127.0.0.1:2028/pc" && say "   Эфир для компьютера отвечает" || bad=1
   far "$compose logs --tail 400 app 2>&1 | grep -ciE 'error|ошибк' || true" | sed 's/^/   Строк с ошибками в журнале: /'
-  far "$compose stop app >/dev/null 2>&1; rm -f $to/data/.running"
+  far "$compose stop app >/dev/null && rm -f $to/data/.running"
+  trap 'rm -rf "$tmp"' EXIT
   alive && die "Приложение не остановилось: ssh $second, docker compose stop app"
   say "   Остановил. Вечера проверки сотрёт следующий sync"
   # Сертификат главного: с ним запас открывается под тем же именем сразу, не дожидаясь нового

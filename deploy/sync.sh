@@ -60,7 +60,8 @@ STAGE=$stage bun -e '
   await Bun.write(`${process.env.STAGE}/files`, [...files, "loudness.json", "still.json", "keyframes.json"].filter((f) => existsSync(`${data}/${f}`)).join("\n"));
 '
 rsync -a --partial --stats --files-from="$stage/files" "$near/" "$far/" | grep "files transferred"
-cp "$stage/files" "$near/server/files" # по нему check.py сверяет копии
+cp "$stage/files" "$near/server/files.new"
+mv "$near/server/files.new" "$near/server/files" # по нему check.py сверяет копии
 rm "$stage/files"
 
 echo "3. Код на сервере"
@@ -104,7 +105,7 @@ timeout 1800 deploy/mirror.sh sync || echo "   Не вышло, довезти: 
 # Запас всего сайта на втором сервере, если он заведён (docs/second.md). Главному это не мешает: не вышло, идём дальше
 if [ "$(ssh -G neirogonek-msk 2>/dev/null | awk '$1 == "hostname" {print $2}')" != neirogonek-msk ]; then
   echo "5а. Запас на втором сервере"
-  { timeout 900 deploy/second.sh code && timeout 900 deploy/second.sh data; } 9>&- || echo "   Не вышло, довезти: deploy/second.sh code, потом data"
+  { timeout -k 10 900 deploy/second.sh code && timeout -k 10 900 deploy/second.sh data; } 9>&- || echo "   Не вышло, довезти: deploy/second.sh code, потом data"
 fi
 
 # В самом конце: новых реплик может набраться на полчаса, выкладка их не ждёт
