@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { chromium, type Page } from "playwright-core";
 import type { FromServer, View } from "../shared.ts";
 import { PORT } from "./port.ts";
-import { refuse } from "./refuse.ts";
+import { denied, refuse } from "./refuse.ts";
 
 const REAL = process.env.HOME_DATA ?? `${import.meta.dir}/../../data`;
 const data = mkdtempSync(`${tmpdir()}/speech-`);
@@ -387,15 +387,12 @@ try {
   await until("перебивка", () => hand.view().intro, 25_000);
   await until("Аркадий вступил", async () => (await lg.look()).talks);
   await until("договорил", async () => !(await lg.look()).aside, 45_000);
-  const { heard: tried } = await lg.look();
-  const [end] = tried.slice(-1);
+  const spoken = await lg.look();
+  check("перебивку сначала пробовали взять из памяти", (await lg.page.evaluate(denied)).includes("AUDIO"));
   check(
-    "из памяти не открылась: прозвучала по адресу, до конца",
-    tried
-      .filter((x) => x.what === "play")
-      .map((x) => x.from)
-      .join() === "память,сеть" && end?.what === "ended",
-    tried,
+    "из памяти не открылась: прозвучала по адресу, один раз и до конца",
+    whole(spoken) && spoken.heard[0]?.from === "сеть",
+    spoken.heard,
   );
   check(
     "в журнале одна тихая запись, и это не обрыв",
