@@ -1,15 +1,16 @@
-"""Мандарин и ящик в 3D для страницы донатов, без фона: полный и пустой, задняя и передняя стенки порознь. Цвета и свет как у открытки (gift.py).
-blender -b --factory-startup -P tools/art/tips.py -- ПАПКА [пробы], потом magick в app/web/tips/*.webp"""
+"""Мандарин и ящик в 3D для страницы донатов, без фона: полный и пустой, задняя и передняя стенки порознь. Пара с разрезанным мандарином для пульта. Цвета и свет как у открытки (gift.py).
+blender -b --factory-startup -P tools/art/tips.py -- ПАПКА [пробы [картинка]], потом magick в app/web/tips/*.webp"""
 
 import math
 import random
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
-out, samples = (sys.argv[sys.argv.index("--") + 1 :] + ["192"])[:2]
-COLOR = dict(mandarin="ff7d0f", leaf="0f8a4f", wood="d9985a", dark="a8683a", nail="6b4226")
+out, samples, only = [*(args := sys.argv[sys.argv.index("--") + 1 :]), *["192", ""][len(args) - 1 :]]
+COLOR = dict(mandarin="ff7d0f", leaf="0f8a4f", wood="d9985a", dark="a8683a", nail="6b4226", pith="fff1d2", pulp="ff9a1f")
 
 
 def rgb(h):
@@ -74,6 +75,46 @@ def mandarin(p, r, rot=(0, 0, 0), leaf=True):
 
 def one():
     mandarin((0, 0, 0.9), 1, (0.12, 0.1, 0.3))
+
+
+def half(p, r, rot):
+    """Половинка срезом вверх: корка, белая кайма и десять долек"""
+    was = set(S.objects)
+    peel = ball((0, 0, 0), 1, "mandarin")
+    me = bmesh.new()
+    me.from_mesh(peel.data)
+    bmesh.ops.delete(me, geom=[v for v in me.verts if v.co.z > 0.01], context="VERTS")
+    me.to_mesh(peel.data)
+    me.free()
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.95, depth=0.06, vertices=96)
+    fin(bpy.context.object, "pith").modifiers.new("b", "BEVEL").width = 0.02
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.955, minor_radius=0.05, major_segments=96, minor_segments=24)
+    fin(bpy.context.object, "mandarin")
+    n = 10
+    for k in range(n):
+        mid, side = 2 * math.pi * k / n, math.pi / n
+        rim = [(0.88, mid + side * t) for t in (-0.92, -0.5, 0, 0.5, 0.92)]
+        flat = [(q * math.cos(a), q * math.sin(a)) for q, a in [(0.09, mid), *rim]]
+        size = len(flat)
+        mesh = bpy.data.meshes.new("s")
+        sides = [(i, (i + 1) % size, size + (i + 1) % size, size + i) for i in range(size)]
+        faces = [tuple(range(size))[::-1], tuple(range(size, 2 * size)), *sides]
+        mesh.from_pydata([(x, y, z) for z in (0, 0.1) for x, y in flat], [], faces)
+        o = bpy.data.objects.new("s", mesh)
+        S.collection.objects.link(o)
+        b = o.modifiers.new("b", "BEVEL")
+        b.width, b.segments = 0.05, 5
+        fin(o, "pulp")
+    e = bpy.data.objects.new("e", None)
+    S.collection.objects.link(e)
+    for o in set(S.objects) - was - {e}:
+        o.parent = e
+    e.location, e.rotation_euler, e.scale = p, rot, (r, r, r)
+
+
+def pair():
+    mandarin((-0.62, 0.5, 0.95), 1, (0.12, -0.12, 0.3))
+    half((0.72, -0.75, 0.72), 0.8, (1.12, 0.12, 0.25))
 
 
 WIDE, DEEP, HIGH = 5.4, 2.6, 1.75
@@ -155,7 +196,14 @@ def render(name, draw, wide, middle, size, tilt=14):
     bpy.ops.render.render(write_still=True)
 
 
-render("one", one, 3.0, 1.05, (600, 600))
-# Один кадр на троих: на странице слои ложатся точно друг на друга
-for name, draw in (("crate", crate), ("back", back), ("front", front)):
-    render(name, draw, 6.1, 1.35, (1200, 720), 12)
+SHOTS = {
+    "one": (one, 3.0, 1.05, (600, 600)),
+    "pair": (pair, 3.9, 0.95, (900, 700)),
+    # Один кадр на троих: на странице слои ложатся точно друг на друга
+    "crate": (crate, 6.1, 1.35, (1200, 720), 12),
+    "back": (back, 6.1, 1.35, (1200, 720), 12),
+    "front": (front, 6.1, 1.35, (1200, 720), 12),
+}
+for name, shot in SHOTS.items():
+    if only in ("", name):
+        render(name, *shot)

@@ -446,8 +446,27 @@ input::placeholder {
 #more h1 {
   margin-bottom: 14px;
 }
+/* Блок «Ещё»: строки одной плиткой, между ними тонкая черта */
+#more .pack {
+  margin: 22px 0 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--tile);
+}
+#more .pack > * {
+  margin: 0;
+  border-radius: 0;
+  background: none;
+}
+#more .pack > * + * {
+  border-top: 1px solid var(--line);
+}
+/* Плитка режет всё, что вылезло, поэтому рамка внутри */
+#more .pack :focus-visible {
+  outline-offset: -3px;
+}
 .deal {
-  margin-top: 16px;
+  margin-top: 14px;
   background: var(--card);
   border-radius: 30px;
   padding: 20px 10px 10px;
@@ -544,6 +563,79 @@ input::placeholder {
 .deal .go {
   font-size: 17px;
   font-weight: 500;
+}
+/* Шуточные товары под настоящей рекламой. Классов «ad» не даём: блокировщики их прячут */
+.jokes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 8px;
+  margin-top: 12px;
+}
+.jokes article {
+  position: relative;
+}
+.joke {
+  width: 100%;
+  background: none;
+  padding: 0;
+  text-align: left;
+  display: block;
+  font-weight: 400;
+}
+.joke svg {
+  display: block;
+  width: 100%;
+  background: var(--card);
+  border-radius: 24px;
+  margin-bottom: 8px;
+  padding: 14px 10px;
+}
+.joke b {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--money);
+}
+.joke s {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+  margin-left: 6px;
+}
+.joke span {
+  display: block;
+  font-size: 15px;
+  margin: 2px 0;
+}
+.jokes i {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  background: var(--lift);
+  color: var(--dim);
+  border-radius: 9px;
+  font-size: 11px;
+  padding: 2px 7px;
+}
+.like {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 48px;
+  min-height: 48px;
+  background: none !important;
+  padding: 0;
+  color: var(--mute);
+}
+.like .fi {
+  margin: auto;
+}
+.like[aria-pressed="true"] {
+  color: #ff4a3d;
+}
+.fake {
+  text-align: center;
+  margin-top: 18px;
 }
 .ava {
   width: 52px;
