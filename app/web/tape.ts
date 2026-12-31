@@ -17,10 +17,12 @@ export function byAddress(voice: HTMLMediaElement, name: string) {
   return true;
 }
 
-/** Запись следующей перебивки, взятая заранее. Аркадий вступает, когда экран качает новый клип: по медленной сети запись
- *  не успевала начаться за три секунды или обрывалась посередине. Держим одну, это около 100 КБ */
+/** Запись следующей реплики, взятая заранее: перебивки или того, что Аркадий скажет в игре. Он вступает, когда экран
+ *  качает новый клип: по медленной сети запись не успевала начаться за три секунды или обрывалась посередине.
+ *  Держим её и ту, что ещё может звучать, каждая около 100 КБ */
 export function makeTape() {
   let kept = { name: "", url: "" };
+  let last = "";
   let asked = "";
   let stop: AbortController | undefined;
 
@@ -31,8 +33,9 @@ export function makeTape() {
     if (asked !== name) return;
     asked = "";
     if (!blob) return;
-    // Прежняя давно отзвучала: следующую сервер готовит не раньше, чем через полминуты
-    if (kept.url) URL.revokeObjectURL(kept.url);
+    // В игре прежняя реплика ещё звучит, когда приходит следующая. Отпускаем ту, что была до неё
+    if (last) URL.revokeObjectURL(last);
+    last = kept.url;
     kept = { name, url: URL.createObjectURL(blob) };
   }
   function drop() {
@@ -59,7 +62,8 @@ export function makeTape() {
     /** Страница уходит из эфира */
     close() {
       drop();
-      if (kept.url) URL.revokeObjectURL(kept.url);
+      for (const url of [last, kept.url]) if (url) URL.revokeObjectURL(url);
+      last = "";
       kept = { name: "", url: "" };
     },
   };

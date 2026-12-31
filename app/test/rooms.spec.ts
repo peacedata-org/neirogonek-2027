@@ -11,6 +11,7 @@ import { writeJson } from "../server/files.ts";
 import { WEAK, WORDS } from "../server/weak.ts";
 import { STUDIO } from "../server/limits.ts";
 import { ending, voicing } from "../web/aloud.ts";
+import { readable } from "../server/voice.ts";
 import { gameTurn, type Progress, type Report as Said, SMS_PAUSE } from "../shared.ts";
 import { clock, studio, wait, until, LINGER, songs, ANNA, tube, idOf, pair, told, exact, time } from "./studio.ts";
 
@@ -307,6 +308,31 @@ test("после очка ждём, пока Аркадий договорит �
   expect(tv.view().game).toMatchObject({ phase: "ask", step: 1 });
   await anna.send({ do: { a: "open", turn } });
   expect(tv.view().game?.phase).toBe("ask");
+  rooms.finish();
+});
+
+test("в игре экран заранее знает запись следующей реплики, пульт нет, а после ответа называть ещё нечего", async () => {
+  // Имя записи здесь сами слова: видно, какую реплику назвали
+  const { rooms, evening } = studio({ voice: { ...voiced, ready: readable } });
+  const { tv, anna } = await evening();
+  await tv.send({ do: { a: "ok" } });
+  await anna.send({ do: { a: "tile", x: "frame" } });
+  const step = async () => {
+    const { soon } = tv.view();
+    await anna.send({ do: { a: "open" } });
+    return [tv.view().game?.phase, soon, tv.view().say ?? "молчит"] as const;
+  };
+  const [ask, question, asked] = await step();
+  expect([ask, question]).toEqual(["ask", asked]);
+  const [answer, reply, told] = await step();
+  expect([answer, reply]).toEqual(["answer", told]);
+  expect(tv.view().soon).toBeUndefined();
+  await anna.send({ do: { a: "score", x: 0 } });
+  expect(tv.view().game?.phase).toBe("react");
+  const [again, next, heard] = await step();
+  expect([again, next]).toEqual(["ask", heard]);
+  expect(next).not.toBe(question);
+  expect(JSON.stringify(anna.view())).not.toContain('"soon":"');
   rooms.finish();
 });
 

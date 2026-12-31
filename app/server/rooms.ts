@@ -22,7 +22,7 @@ import type { Kind } from "./device.ts";
 import { type Brain, called, plain, type Trivium, type Turn } from "./brain.ts";
 import { previousPotter } from "./potter.ts";
 import { previousFrames } from "./frames.ts";
-import { type Quiz, reaction, speech } from "./game.ts";
+import { opening, type Quiz, reaction, speech } from "./game.ts";
 import { readJson, writeJson } from "./files.ts";
 import { Fail, type Kind as Why, SAY } from "./errors.ts";
 import type { Owner } from "./admin.ts";
@@ -1484,6 +1484,20 @@ class Room {
     for (const x of lines) if (x) void this.voice.say(x);
   }
 
+  /** Реплика, которая в игре точно прозвучит следующей: экран возьмёт её запись заранее. Кто угадал, ещё неизвестно,
+   *  поэтому после ответа не называем ничего */
+  private get following() {
+    const { game: g, mode } = this.show.s;
+    if (!g || mode !== "game") return null;
+    const { phase, i } = g;
+    if (phase === "title") return speech(g, i, "ask");
+    if (phase === "ask") return speech(g, i, "answer");
+    if (phase === "rules") return speech(g, i, opening(g, i));
+    if (phase !== "react") return null;
+    if (i + 1 === g.list.length) return speech(g, i, "end");
+    return speech(g, i + 1, opening(g, i + 1));
+  }
+
   private get pair() {
     const b = this.show.between;
     return b ? `${b.prev.id}\n${b.next.id}` : "";
@@ -1728,8 +1742,8 @@ class Room {
     const screens: string[] = [];
     const phones: string[] = [];
     const smsWait = this.sms.wait(this.id);
-    const { upcoming } = this;
-    const soon = (upcoming && this.voice.ready(upcoming)) || undefined;
+    const next = this.upcoming ?? this.following;
+    const soon = (next && this.voice.ready(next)) || undefined;
     for (const ws of this.clients) {
       const { tv, me, home } = ws.data;
       if (!this.gets(ws, to)) continue;
