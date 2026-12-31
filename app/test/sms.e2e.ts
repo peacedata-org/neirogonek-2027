@@ -42,7 +42,9 @@ const model = Bun.serve({
     const last = body.messages.at(-1)!.content;
     let content = '{"say":"Привет","remember":[]}';
     if (body.model === "small") {
-      const letter = JSON.parse(last) as { name: string; text: string };
+      const letter = JSON.parse(last) as { name: string; text: string; refused?: string[] };
+      // Второй вопрос после отказа за грубость: не то же ли самое
+      if (letter.refused) return Response.json({ choices: [{ message: { content: '{"verdict":"no"}' } }] });
       asked.push({ model: body.model, ...letter });
       await Bun.sleep(400);
       if (letter.text.includes("молчи")) return new Response("", { status: 500 });
