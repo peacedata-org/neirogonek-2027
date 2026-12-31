@@ -95,7 +95,7 @@ export const AREAS: Row[] = [
   [/^web\/stall\.ts$/, ["stall", "lag", "mirrors", "lock", "mobile"]],
   [/^web\/prelude\.ts$/, ["lone"]],
   [/^web\/(sound|prelude)\.ts$/, ["sound", "opener", "mobile", "moment", "midnight", "swap-telly"]],
-  [/^web\/(tape|aloud)\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее, и когда её начинать
+  [/^web\/(tape|aloud|mixed)\.ts$/, ["speech", "sound"]], // запись перебивки, взятая заранее, когда её начинать и голос мимо плеера
   [/^web\/tape\.ts$/, ["midnight"]], // оттуда полночь узнаёт, открывает ли телевизор звук из памяти
   [/^web\/pins\.ts$/, ["sound", "lock"]],
   [/^web\/gap\.ts$|^server\/(gaps|stalls|idle)\.ts$/, ["gap", "swap"]],

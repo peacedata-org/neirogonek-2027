@@ -31,6 +31,7 @@ import { live } from "./live.ts";
 import { makeEve } from "./parts/midnight-tv.ts";
 import { makeMoment } from "./parts/moment-tv.ts";
 import { pieceAt, reading } from "./pieces.ts";
+import { makeMixed, type Speech } from "./mixed.ts";
 import { holder, makeMonitor } from "./monitor.ts";
 import { makePrelude } from "./prelude.ts";
 import { makeRest } from "./rest.ts";
@@ -1082,7 +1083,9 @@ async function load(p: View) {
 
 /** Сколько клип едет между кадром и полным экраном, столько же в tv.css */
 const MOVE = 900;
-const voice = source("voice");
+const speaker = source("voice");
+/** Обычно это сам speaker. Телевизор не даёт ему играть вместе с клипом: голос идёт мимо плеера, remix() */
+let voice: Speech = speaker;
 let talking: ReturnType<typeof setTimeout> | undefined;
 let covering: ReturnType<typeof setTimeout> | undefined;
 /** Ради ответа прерываем клип студией, а потом возвращаемся */
@@ -1190,7 +1193,7 @@ function speak() {
   const { src } = voice;
   const failed = () => {
     if (voice.src !== src) return; // об одной беде говорят и play(), и error, а запись мы уже сменили
-    if (!spoken || !byAddress(voice, record)) return readInstead("error");
+    if (!spoken || voice !== speaker || !byAddress(speaker, record)) return readInstead("error");
     clearTimeout(talking);
     if (!frozen) speak(); // на паузе ждёт freeze()
   };
@@ -1227,13 +1230,27 @@ function readInstead(why = "") {
 }
 /** Реплика идёт, а запись остановил браузер. Раньше Аркадий молча открывал рот, пока не кончатся 40 секунд */
 const silenced = () => spoken && !frozen && tv.classList.contains("talk") && stopped(voice);
-/** Поднимает её с того же места. На телевизоре голос и клип могут делить один декодер: там не спорим, дочитываем */
+/** Поднимает её с того же места. На телевизоре голос и клип могут делить один плеер: там не спорим, а уходим мимо него.
+ *  Остановили и там: дочитываем */
 function relight() {
   if (heard() > 0.97) return finishTalk(); // пауза в самом конце это уже конец
+  if (telly && !inPhone && !document.hidden && voice === speaker) return remix();
   if (telly || lifts >= LIFTS) return readInstead("paused");
   if (Date.now() - lifted < 500) return;
   lifts++;
   lifted = Date.now();
+  clearTimeout(talking);
+  speak();
+}
+/** Остаток этой реплики и все следующие играем через Web Audio, а плеер оставляем клипу. В журнале это видно один раз */
+function remix() {
+  torn("paused, mixing");
+  const { src, currentTime } = speaker;
+  speaker.onended = speaker.onerror = null;
+  unload(speaker);
+  voice = makeMixed();
+  voice.src = src;
+  voice.currentTime = currentTime;
   clearTimeout(talking);
   speak();
 }
@@ -2382,7 +2399,7 @@ if (inPhone)
     phone = x.mount({
       tv,
       video,
-      voice,
+      voice: speaker,
       state: () => S,
       songHeld: () => ident || moment.on,
       run,

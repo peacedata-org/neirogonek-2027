@@ -1,6 +1,7 @@
 /** Аркадий договаривает: второй экран не замолкает вслед за первым, перезапуск сервера не обрывает голос, а запись,
  *  которая оборвалась посередине, дочитывают субтитры, и музыка возвращается. Телевизор, который берёт куски не с того
  *  места, слышит запись целиком, а тот, что не открывает звук из памяти, берёт её по адресу. На iPad новый клип его не перебивает, а музыка уходит и возвращается без щелчка.
+ *  На LG, где плеер один на голос и клип, голос идёт мимо плеера.
  *  Запуск: bun run test speech */
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
@@ -153,6 +154,43 @@ async function ipad(page: Page) {
         muted.set!.call(this, x);
       },
     });
+  });
+}
+/** Что прозвучало мимо плеера: с какой секунды начали, сколько отыграли, сколько всего и шёл ли в это время клип */
+type Mixed = { from: number; spent: number; seconds: number; film: boolean };
+/** Как телевизор LG: играет что-то одно, <audio> или <video>, и новое останавливает прежнее. Так описывает LG,
+ *  на самом телевизоре не проверено */
+async function lone(page: Page) {
+  await page.addInitScript(() => {
+    const agent =
+      "Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 SmartTV/10.0 Colt/2.0";
+    Object.defineProperty(navigator, "userAgent", { get: () => agent });
+    const of = HTMLMediaElement.prototype;
+    const play = Object.getOwnPropertyDescriptor(of, "play")!.value as () => Promise<void>;
+    const known = new Set<HTMLMediaElement>();
+    of.play = function () {
+      for (const x of known) if (x !== this && !x.paused) x.pause();
+      known.add(this);
+      return play.call(this);
+    };
+    const mixed: Mixed[] = [];
+    Object.assign(window, { mixed });
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (when = 0, from = 0) {
+      const seconds = this.buffer!.duration;
+      if (seconds > 3) {
+        const one = { from, spent: 0, seconds, film: false };
+        const began = this.context.currentTime;
+        const look = setInterval(() => {
+          const v = document.querySelector("video")!;
+          one.spent = this.context.currentTime - began;
+          one.film ||= !v.paused && v.currentTime > 0;
+          if (this.context.state === "closed") clearInterval(look);
+        }, 100);
+        mixed.push(one);
+      }
+      return start.call(this, when, from);
+    };
   });
 }
 async function start() {
@@ -402,6 +440,77 @@ try {
   await until("следующая песня идёт", async () => hand.view().n > earlier && (await sings(lg.page)), 25_000);
   hand.close();
   await lg.page.context().close();
+
+  // LG. Первую реплику телевизор останавливает, и остаток идёт мимо плеера. Дальше голос звучит целиком, а клип под ним идёт
+  take = mp3;
+  const single = await screen("", lone);
+  const cries: string[] = [];
+  single.page.on("request", (r) => {
+    const { fail } = r.url().endsWith("/beat") ? JSON.parse(r.postData() ?? "{}") : {};
+    if (String(fail).startsWith("Voice")) cries.push(fail);
+  });
+  const mixed = () => single.page.evaluate(() => (window as unknown as { mixed: Mixed[] }).mixed);
+  /** Дозвучала до конца. Часы звуковой системы смотрим раз в 0,1 с */
+  const whollyMixed = (x?: Mixed) => !!x && x.from + x.spent > x.seconds - 0.3;
+  const silent = async () => !(await single.look()).aside;
+  hand = await phone((await single.page.evaluate(() => localStorage.getItem("room")))!);
+  hand.send({ do: { a: "go", x: "clip" } });
+  await until("клип пошёл", () => sings(single.page), 30_000);
+  await until("приветствие кончилось", silent, 45_000);
+  hand.send({ ask: "Как дела?" });
+  await until("LG: ответ", async () => (await single.look()).talks);
+  await until("LG: договорил", silent, 45_000);
+  const rest = await mixed();
+  check("LG: остановленную реплику договорил мимо плеера", whollyMixed(rest.at(-1)), [rest, cries]);
+  const count = rest.length;
+  const song = hand.view().n;
+  await near(16);
+  await until("LG: перебивка", () => hand.view().intro, 25_000);
+  await until("LG: Аркадий вступил", async () => (await single.look()).talks);
+  await until("LG: договорил перебивку", silent, 45_000);
+  const line = (await mixed()).slice(count);
+  check(
+    "LG: следующая реплика прозвучала один раз и целиком",
+    line.length === 1 && !line[0]!.from && whollyMixed(line[0]),
+    line,
+  );
+  check("LG: клип под голосом шёл", !!line[0]?.film, line);
+  check("LG: в журнале одна запись", cries.length === 1 && /^Voice cut: paused, mixing/.test(cries[0]!), cries);
+  await until("LG: следующая песня идёт", async () => hand.view().n > song && (await sings(single.page)), 25_000);
+  // Ушли со страницы посреди реплики: этот звук телевизор сам не остановит
+  hand.send({ ask: "Как дела?" });
+  await until(
+    "LG: ответ голосом",
+    async () => ((await mixed()).at(-1)?.spent ?? 0) > 1 && (await mixed()).length > count + 1,
+  );
+  await single.page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await Bun.sleep(500);
+  const gone = (await mixed()).at(-1)!.spent;
+  await Bun.sleep(1000); // за это время голос не продолжился
+  const later = (await mixed()).at(-1)!.spent;
+  check("LG: страницу свернули, и голос замолчал", later === gone && later < SECONDS - 2, [gone, later]);
+  await single.page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await until("LG: дочитал после возвращения", silent, 30_000);
+  // Звуковой системы нет: субтитры, как раньше
+  await single.page.evaluate(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new Error("нет звука");
+      }
+    } as unknown as typeof AudioContext;
+  });
+  hand.send({ ask: "Как дела?" });
+  await until("LG: ответ без звука", async () => (await single.look()).talks);
+  await until("LG: дочитал субтитрами", silent, 20_000);
+  check("LG: мимо плеера больше ничего не звучало", (await mixed()).length === count + 2, await mixed());
+  hand.close();
+  await single.page.context().close();
 
   // iPad. Аркадий вступает за восемь секунд до конца песни и говорит дольше: новый клип ждёт, пока он закончит
   take = mp3;
