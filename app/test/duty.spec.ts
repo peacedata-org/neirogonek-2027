@@ -68,7 +68,7 @@ watch.roads = dict
 def post(env, subject, text, *a):
     if not mail[0]: raise OSError("почта лежит")
     said.append("Н" if "Наладилось" in subject else "П")
-watch.post = post
+real, watch.post = watch.post, post
 duty.ring = lambda hook: said.append("З")
 duty.journal = watch.admin = lambda *a: [{"key": k, "level": "error", "source": k, "text": k, "place": k, "n": 1, "last": 1} for k in entries]
 duty.SOON = duty.LATER = 0
@@ -189,6 +189,27 @@ test.concurrent("упал, поднялся, снова упал между пя
     "",
     "З",
   ]);
+});
+
+test.concurrent("письма на паузе: почту не трогаем, дежурного зовём как обычно", async () => {
+  // Здесь настоящий post, подменена только сама почта
+  const code = `
+watch.post = real
+class Box:
+    def __init__(self, *a, **k): said.append("П")
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def login(self, *a): pass
+    def send_message(self, m): pass
+watch.smtplib.SMTP_SSL = Box
+env = watch.DATA / ".env"
+plain = env.read_text()
+def days():
+    for x in (down, down, down, ok, ok): turn(x)
+book()
+env.write_text(plain + "MAIL_PAUSE=1\\n"); days()
+env.write_text(plain + "MAIL_PAUSE=\\n"); days()`;
+  expect(await play(code)).toEqual(["З", "", "", "", "", "З", "П", "", "", "П"]);
 });
 
 test.concurrent("дежурство увидело первым: сторож о том же второй раз не зовёт", async () => {
