@@ -27,6 +27,10 @@ export async function renew() {
   }
 }
 
+/** Файл нашей сборки. Браузеры и расширения вставляют в страницу своё (Via на Android так прячет рекламу): не дошло оно или
+ *  закрыто от чтения, а страница цела, обновлять её незачем */
+const ours = (url: string) => url.startsWith(`${location.origin}/assets/`);
+
 async function broken(file: string) {
   if (heir) return tell(parent, "fail", { why: "did not load" }); // прежняя версия в эфире, она и останется
   if (!(await renew())) complain(`Page did not load: ${file.split("/").pop()}`);
@@ -35,11 +39,15 @@ async function broken(file: string) {
 export function guard() {
   addEventListener(
     "error",
-    (e) => e.target instanceof HTMLScriptElement && e.target.type === "module" && void broken(e.target.src),
+    (e) =>
+      e.target instanceof HTMLScriptElement &&
+      e.target.type === "module" &&
+      ours(e.target.src) &&
+      void broken(e.target.src),
     true,
   );
   /** Стили самой страницы. Те, что придут с ленивой частью, она и повторит */
-  const styles = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")];
+  const styles = [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].filter((x) => ours(x.href));
   addEventListener("load", () => {
     const lost = styles.find((x) => {
       // Стили не дошли: Chrome и Safari не дают прочитать их правила, а в Firefox правил просто нет

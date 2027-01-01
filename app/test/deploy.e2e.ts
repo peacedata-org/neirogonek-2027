@@ -194,6 +194,47 @@ async function dead() {
   );
 }
 
+/** Браузер вставил в страницу своё, как Via на Android. Чужое не дошло или закрыто от чтения, а страница цела */
+async function foreign() {
+  const far = "https://foreign.example";
+  const ways: [string, string, string, number, string, BrowserContextOptions?][] = [
+    ["чужие стили не дошли", "/m", "/via_inject_blocker.css", 404, "#begin:enabled", phone],
+    ["чужие стили закрыты от чтения", "/tv", `${far}/look.css`, 200, CODE],
+    ["чужой скрипт не дошёл", "/tv", `${far}/extra.js`, 404, CODE],
+  ];
+  await Promise.all(
+    ways.map(async ([name, path, url, status, what, more]) => {
+      const it = await guest(more);
+      let asked = 0;
+      await it.page.route(new URL(url, calm).href, (r) => {
+        asked++;
+        return r.fulfill({ status, contentType: "text/css", body: "html{--foreign:1}" });
+      });
+      await it.page.addInitScript((src) => {
+        // Вставляем, едва появился <head>: сторож запоминает стили, как только придёт
+        new MutationObserver((_, eye) => {
+          if (!document.head) return;
+          eye.disconnect();
+          const style = src.endsWith(".css");
+          const tag = document.createElement(style ? "link" : "script");
+          if (style) Object.assign(tag, { rel: "stylesheet", href: src });
+          else Object.assign(tag, { type: "module", src });
+          document.head.append(tag);
+        }).observe(document, { childList: true, subtree: true });
+      }, url);
+      await it.page.goto(calm + path); // ждёт load, а с ним и чужой файл
+      const ok = await sees(it.page, what);
+      await Bun.sleep(1000); // сторож уже посмотрел: будь здесь лишнее обновление, оно бы началось
+      check(`${name}: ${path} работает и не обновляется, журнал молчит`, ok && asked === 1 && quiet(it), [
+        ok,
+        asked,
+        it.loads,
+        it.fails,
+      ]);
+    }),
+  );
+}
+
 /** Компьютер остался без карточки плеера: эфиру она не нужна, обновлять из-за неё страницу нельзя */
 async function spare() {
   const it = await guest();
@@ -219,7 +260,7 @@ check(
 );
 
 const fall = (e: unknown) => check(`проверка дошла до конца: ${String(e)}`, false);
-await Promise.all([between(), flaky(), never(), dead(), spare()].map((x) => x.catch(fall)));
+await Promise.all([between(), flaky(), never(), dead(), foreign(), spare()].map((x) => x.catch(fall)));
 await browser.close();
 await Promise.all(servers.map((x) => x.stop()));
 rmSync(dir, { recursive: true, force: true });
