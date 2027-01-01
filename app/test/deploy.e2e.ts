@@ -196,11 +196,10 @@ async function dead() {
 
 /** Браузер вставил в страницу своё, как Via на Android. Чужое не дошло или закрыто от чтения, а страница цела */
 async function foreign() {
-  const far = "https://foreign.example";
   const ways: [string, string, string, number, string, BrowserContextOptions?][] = [
     ["чужие стили не дошли", "/m", "/via_inject_blocker.css", 404, "#begin:enabled", phone],
-    ["чужие стили закрыты от чтения", "/tv", `${far}/look.css`, 200, CODE],
-    ["чужой скрипт не дошёл", "/tv", `${far}/extra.js`, 404, CODE],
+    ["чужие стили закрыты от чтения", "/tv", "https://foreign.example/look.css", 200, CODE],
+    ["чужой скрипт не дошёл", "/tv", "/extra.js", 404, CODE],
   ];
   await Promise.all(
     ways.map(async ([name, path, url, status, what, more]) => {
@@ -211,15 +210,19 @@ async function foreign() {
         return r.fulfill({ status, contentType: "text/css", body: "html{--foreign:1}" });
       });
       await it.page.addInitScript((src) => {
-        // Вставляем, едва появился <head>: сторож запоминает стили, как только придёт
-        new MutationObserver((_, eye) => {
-          if (!document.head) return;
-          eye.disconnect();
-          const style = src.endsWith(".css");
+        const style = src.endsWith(".css");
+        const put = () => {
           const tag = document.createElement(style ? "link" : "script");
           if (style) Object.assign(tag, { rel: "stylesheet", href: src });
           else Object.assign(tag, { type: "module", src });
           document.head.append(tag);
+        };
+        // Скрипт вставляем, когда сторож уже слушает ошибки, а стили до него: он запоминает их, как только придёт
+        if (!style) return addEventListener("DOMContentLoaded", put);
+        new MutationObserver((_, eye) => {
+          if (!document.head) return;
+          eye.disconnect();
+          put();
         }).observe(document, { childList: true, subtree: true });
       }, url);
       await it.page.goto(calm + path); // ждёт load, а с ним и чужой файл
